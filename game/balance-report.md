@@ -4,8 +4,8 @@
 
 | Play style | Win rate | Avg length | Riflemen lost | Specials lost | Specials called | Olive melted | Losses reached wave |
 |---|---|---|---|---|---|---|---|
-| commander | 100% | 9:31 (wins 9:31) | 62 | 12.7 | 8.4 | 85 | none |
-| grunts | 75% | 15:34 (wins 12:38) | 217 | 0.0 | 0.0 | 84 | 8, 8, 8 |
+| commander | 100% | 9:07 (wins 9:07) | 52 | 11.1 | 7.7 | 85 | none |
+| grunts | 25% | 12:49 (wins 18:20) | 206 | 0.0 | 0.0 | 65 | 8, 8, 8, 8, 8, 8, 8, 7, 8 |
 
 `commander` plays the triangle and the standard powers. `grunts` only ever uses riflemen, no specials and no powers: it should be able to win, but slower and bloodier.
 
@@ -16,5 +16,5 @@ Even-cost fights in open desert, 40 seeds each. The counter should win most of t
 | Matchup | Counter wins | Counter loses | Draw |
 |---|---|---|---|
 | MG team vs bazookas | 86% | 14% | 0% |
-| Bazookas vs tank | 79% | 21% | 0% |
+| Bazookas vs tank | 83% | 18% | 0% |
 | Tank vs MG team | 100% | 0% | 0% |

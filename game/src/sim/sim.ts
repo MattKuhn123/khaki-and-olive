@@ -506,6 +506,7 @@ export class Sim {
     const cands: { u: Unit; along: number }[] = []
     for (const u of this.units) {
       if (!u.alive || u === s || u === t) continue
+      if (!STATS.friendlyFire && u.side === s.side) continue // passes harmlessly through your own men
       const rx = u.x - s.x, ry = u.y - s.y, along = rx * ux + ry * uy
       if (along < 12 || along > reach) continue
       const off = Math.abs(rx * uy - ry * ux)
@@ -590,6 +591,7 @@ export class Sim {
     }
     for (const u of this.units) {
       if (!u.alive) continue
+      if (!STATS.friendlyFire && side && u.side === side) continue
       const d = Math.hypot(u.x - x, u.y - y)
       if (d < r) this.damage(u, (dmg * (1 - d / r) + 20) * (u.armored ? armorMult : 1), 'burst', null)
       if (u.alive && !u.armored && d < r * 1.7 && d > 0.1) { const push = STATS.blastPush * (1 - d / (r * 1.7)); u.x += ((u.x - x) / d) * push; u.y += ((u.y - y) / d) * push }
@@ -753,7 +755,7 @@ export class Sim {
       f.acc += _dt
       if (f.acc < 0.25) continue
       f.acc -= 0.25
-      for (const u of this.units) { if (!u.alive) continue; const d = Math.hypot(u.x - f.x, u.y - f.y); if (d < f.r) { this.damage(u, P.damage * (u.armored ? 0.5 : 1), 'burn', null); u.supp = Math.min(1, u.supp + 0.3) } }
+      for (const u of this.units) { if (!u.alive || (!STATS.friendlyFire && u.side === 'khaki')) continue; const d = Math.hypot(u.x - f.x, u.y - f.y); if (d < f.r) { this.damage(u, P.damage * (u.armored ? 0.5 : 1), 'burn', null); u.supp = Math.min(1, u.supp + 0.3) } }
     }
     this.burning = false
     for (const f of this.fires) if (this.t >= f.until) this.emit({ e: 'decal', k: 'scorch', x: f.x, y: f.y, r: f.r * 1.3 })

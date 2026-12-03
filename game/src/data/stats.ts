@@ -58,6 +58,8 @@ export const STATS = {
   // A bullet that misses keeps flying. It can hit the first other soldier
   // (friend or foe) within `width` px of its line, out to range x `reach`,
   // with this `chance` per soldier it passes (cover still helps).
+  // Friendly fire: true lets stray bullets, splash, napalm and flames hurt your own side. Off by default (Matt: too brutal).
+  friendlyFire: false,
   stray: { width: 6, reach: 1.3, chance: 0.4 },
 
   // ---------------- Orders ----------------
