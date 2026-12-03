@@ -1,0 +1,851 @@
+// The deterministic simulation. No DOM, no audio, no Math.random: give it a
+// mission and a seed and it plays out the same way every time. The game, the
+// tests and the balance bots all drive this same class.
+import { STATS, type OrderType, type PowerId, type SpecialId, type UnitKind } from '../data/stats'
+import { ORDER_ACK, SPECIAL_ARRIVE } from '../data/lines'
+import type { MissionDef } from '../missions/types'
+import { angleDiff, clamp, compass, dist, mulberry32, type Pt } from './geom'
+import { World } from './world'
+import type {
+  BlastRun, ControlPoint, Crate, DeathKind, Fire, GameStats, Order, ParaDrop, Plane, PowerState, Rocket, SeenRecord,
+  Shell, Side, SimEvent, Smoke, SpecialState, Squad, Stance, Transport, Uav, Unit,
+} from './types'
+
+export const DT = 1 / 60
+const ORDER_STANCE: Record<OrderType, Stance> = { move: 'cautious', attack: 'aggressive', defend: 'cautious', recon: 'stealthy', fallback: 'aggressive' }
+const SPECIAL_KEY: Record<SpecialId, string> = { mg: 'G', bazooka: 'Z', tank: 'T', flame: 'F' }
+
+export interface SimOptions { seed?: number; powers?: PowerId[]; events?: boolean; noRifles?: boolean }
+
+export class Sim {
+  readonly mission: MissionDef
+  readonly world: World
+  readonly W: number; readonly H: number
+  t = 0
+  private rng: () => number
+  private nextId = 1
+  readonly keepEvents: boolean
+  events: SimEvent[] = []
+
+  units: Unit[] = []
+  squads: Squad[] = []
+  points: ControlPoint[] = []
+  rockets: Rocket[] = []
+  shells: Shell[] = []
+  planes: Plane[] = []
+  fires: Fire[] = []
+  smokes: Smoke[] = []
+  uavs: Uav[] = []
+  crates: Crate[] = []
+  paraFall: ParaDrop[] = []
+  transports: Transport[] = []
+
+  visK = new Set<Unit>(); visO = new Set<Unit>()
+  seenK = new Map<number, SeenRecord>(); seenO = new Map<number, SeenRecord>()
+  revealUntil = 0
+  private visTimer = 0; private sqTimer = 0
+
+  powers: PowerId[]
+  powerReadyAt: PowerState
+  cp: number
+  specials: Record<SpecialId, SpecialState>
+  stats: GameStats = {
+    kLost: 0, riflesLost: 0, specialsLost: 0, oLost: 0, specialsCalled: 0, respawns: 0, multi: 0, multiBonus: 0, bestBlast: 0,
+    trucks: 0, tanksKilled: 0, bazookaTankKills: 0, ff: 0, sgtLost: 0, airBest: 0, artyBest: 0, tankCap: false, oliveTanksSeen: 0,
+  }
+  over: { result: 'win' | 'lose'; t: number } | null = null
+  /** Free-form state for the mission script. */
+  ms: Record<string, any> = {}
+  private blast: { x: number; y: number; run: BlastRun | null; kills: number; side?: Side } | null = null
+  private burning = false
+
+  constructor(mission: MissionDef, opts: SimOptions = {}) {
+    this.mission = mission
+    this.W = mission.size.w; this.H = mission.size.h
+    this.world = new World(this.W, this.H, mission.obstacles, mission.mapSeed)
+    this.rng = mulberry32(opts.seed ?? 1)
+    this.keepEvents = opts.events !== false
+    this.powers = (opts.powers ?? mission.standardPowers).filter(p => mission.powers.includes(p))
+    this.powerReadyAt = Object.fromEntries(Object.keys(STATS.powers).map(k => [k, (STATS.powers as any)[k].firstReady ?? 0])) as PowerState
+    this.cp = STATS.commandPoints.start
+    this.specials = Object.fromEntries(Object.entries(STATS.specials).map(([k, s]) => [k, { left: s.pool, readyAt: s.firstReady, called: 0 }])) as Record<SpecialId, SpecialState>
+    this.points = mission.points.map(p => ({ ...p, base: !!p.base, prog: p.owner === 'khaki' ? 100 : -100, k: 0, o: 0 }))
+    // Khaki rifle squads: cheap, endless grunts.
+    const names = ['Alpha', 'Bravo', 'Charlie', 'Delta']
+    for (let i = 0; i < (opts.noRifles ? 0 : STATS.riflemen.squads); i++) {
+      const home = mission.anchors[`rifles${i + 1}`] ?? mission.anchors.rally
+      const n = STATS.riflemen.squadSize, spots: Pt[] = []
+      for (let j = 0; j < n; j++) spots.push(this.world.openPoint(home.x - 30 + (j % 4) * 20, home.y - 10 + Math.floor(j / 4) * 20))
+      const sq = this.makeSquad('khaki', 'rifle', names[i], names[i][0], spots, spots.map(() => 'rifle'), { home })
+      sq.leader = sq.members[0]; sq.leader.isLeader = true
+    }
+    this.renumber()
+    mission.setup(this)
+  }
+
+  // ---------------- randomness ----------------
+  rand() { return this.rng() }
+  R(a: number, b: number) { return a + this.rng() * (b - a) }
+  pick<T>(a: T[]): T { return a[Math.floor(this.rng() * a.length)] }
+
+  // ---------------- events ----------------
+  emit(ev: SimEvent) { if (this.keepEvents) this.events.push(ev) }
+  drainEvents() { const e = this.events; this.events = []; return e }
+  radio(from: string, text: string) { this.emit({ e: 'radio', from, text }) }
+  callout(x: number, y: number, text: string, col: string) { this.emit({ e: 'callout', x, y, text, col }) }
+  banner(t: string, p: string) { this.emit({ e: 'banner', t, p }) }
+  say(sq: Squad, key: string, text: string, gap: number) {
+    if (this.t - (sq.lastMsg[key] ?? -999) < gap) return false
+    sq.lastMsg[key] = this.t; this.radio(sq.name, text); return true
+  }
+
+  // ---------------- units and squads ----------------
+  makeUnit(side: Side, kind: UnitKind, x: number, y: number, sq: Squad): Unit {
+    const U = STATS.units[kind]
+    const u: Unit = {
+      id: this.nextId++, side, kind, weapon: U.weapon as any, armored: U.armor === 'armor', x, y, face: side === 'khaki' ? -Math.PI / 2 : Math.PI / 2,
+      hp: U.hp, maxHp: U.hp, alive: true, cool: this.rand(), burstLeft: 0, grenadeCool: this.rand() * 3,
+      path: null, pi: 0, spot: null, supp: 0, target: null, nextScan: 0, lastFired: -99, lastShotAt: -99, lastTargetAt: -99,
+      moving: false, holding: false, flaming: -99, squad: sq, attacker: null, isLeader: false, respawnAt: null,
+    }
+    this.units.push(u); return u
+  }
+  makeSquad(side: Side, role: Squad['role'], name: string, key: string, spots: Pt[], kinds: UnitKind[], opts: { ai?: Squad['ai']; home?: Pt; special?: SpecialId } = {}): Squad {
+    const sq: Squad = {
+      id: this.nextId++, side, role, special: opts.special, name, key, num: 0, members: [], leader: null,
+      order: { type: 'defend', x: 0, y: 0, stance: 'cautious', at: 0, quiet: true, initial: true }, arrived: true, ai: opts.ai ?? null,
+      home: opts.home ?? spots[0], lastMsg: {}, dead: false, lastReeval: 0, compromisedUntil: 0, noRespawn: role !== 'rifle', wp: 0, engaged: false, calledAt: this.t,
+    }
+    spots.forEach((p, i) => sq.members.push(this.makeUnit(side, kinds[i] ?? 'rifle', p.x, p.y, sq)))
+    const c = centroid(sq.members); sq.order.x = c.x; sq.order.y = c.y
+    this.squads.push(sq); return sq
+  }
+  renumber() { this.khakiSquads().forEach((q, i) => (q.num = i + 1)) }
+  khakiSquads() { return this.squads.filter(q => q.side === 'khaki' && !(q.role !== 'rifle' && q.dead)) }
+  aliveOf(sq: Squad) { return sq.members.filter(m => m.alive) }
+  point(id: string) { return this.points.find(p => p.id === id)! }
+  knownEnemies(side: Side) {
+    const map = side === 'khaki' ? this.seenK : this.seenO, out: SeenRecord[] = []
+    for (const v of map.values()) if (v.e.alive && this.t - v.t < 25) out.push(v)
+    return out
+  }
+  addCp(n: number) { this.cp = Math.min(STATS.commandPoints.max, this.cp + n) }
+
+  // ---------------- orders ----------------
+  issue(sq: Squad, type: OrderType, x: number, y: number, quiet = false) {
+    const alive = this.aliveOf(sq); if (!alive.length) return
+    const stance = ORDER_STANCE[type], W = this.world
+    if (type === 'fallback') { x = sq.home.x; y = sq.home.y }
+    const p = W.openPoint(x, y); x = p.x; y = p.y
+    sq.order = { type, x, y, stance, at: this.t, quiet }; sq.arrived = false; sq.lastReeval = this.t
+    const c = centroid(alive)
+    let dir = { x: x - c.x, y: y - c.y }; const dl = Math.hypot(dir.x, dir.y)
+    dir = dl > 1 ? { x: dir.x / dl, y: dir.y / dl } : sq.side === 'khaki' ? { x: 0, y: -1 } : { x: 0, y: 1 }
+    let spots: Pt[]
+    if (type === 'attack') {
+      const pt = this.points.find(q => Math.hypot(q.x - x, q.y - y) < q.r)
+      let cands = W.coverSpots(x, y, 85, dir, false)
+      if (pt) cands = cands.filter(c2 => Math.hypot(c2.x - pt.x, c2.y - pt.y) < pt.r - 12)
+      spots = this.pickSpots(cands, x, y, alive.length, dir)
+    } else if (type === 'defend') { const th = this.threatDir(sq.side, x, y, dir); spots = this.pickSpots(W.coverSpots(x, y, 105, th, false), x, y, alive.length, th) }
+    else if (type === 'recon') spots = this.pickSpots(W.coverSpots(x, y, 110, dir, true), x, y, alive.length, dir)
+    else spots = this.formation(x, y, alive.length, dir.x, dir.y, 20)
+    W.buildDanger(this.knownEnemies(sq.side), type === 'fallback' ? 'fallback' : stance)
+    const a = assign(alive, spots)
+    for (const m of alive) { const sp = a.get(m)!; m.path = W.findPath(m.x, m.y, sp.x, sp.y, type === 'fallback' ? 'fallback' : stance); m.pi = 0; m.spot = sp }
+    if (sq.side === 'khaki' && !quiet) { this.emit({ e: 'radio', from: sq.name, text: ORDER_ACK[type], cmd: true }); this.emit({ e: 'orderFlash', x, y }) }
+  }
+  private setPath(m: Unit, p: Pt, st: Stance) { this.world.buildDanger(this.knownEnemies(m.side), st); m.path = this.world.findPath(m.x, m.y, p.x, p.y, st); m.pi = 0; m.spot = p }
+  formation(x: number, y: number, n: number, dx: number, dy: number, sp = 20) {
+    const px = -dy, py = dx, per = Math.min(n, 4), out: Pt[] = []
+    for (let i = 0; i < n; i++) {
+      const row = Math.floor(i / per), col = i % per, rowN = Math.min(per, n - row * per), off = (col - (rowN - 1) / 2) * sp
+      out.push(this.world.openPoint(x + px * off - dx * row * sp, y + py * off - dy * row * sp))
+    }
+    return out
+  }
+  private pickSpots(cands: { x: number; y: number; q: number }[], x: number, y: number, n: number, dir: Pt) {
+    const scored = cands.map(c => ({ ...c, s: Math.hypot(c.x - x, c.y - y) - (c.q === 2 ? 25 : 0) })).sort((a, b) => a.s - b.s)
+    const out: Pt[] = []
+    for (const c of scored) { if (out.length >= n) break; if (out.every(o => Math.hypot(o.x - c.x, o.y - c.y) >= 17)) out.push({ x: c.x, y: c.y }) }
+    if (out.length < n) for (const p of this.formation(x, y, n, dir.x, dir.y, 20)) { if (out.length >= n) break; if (out.every(o => Math.hypot(o.x - p.x, o.y - p.y) >= 14)) out.push(p) }
+    while (out.length < n) out.push(this.world.openPoint(x + this.R(-28, 28), y + this.R(-28, 28)))
+    return out
+  }
+  private threatDir(side: Side, x: number, y: number, fallback: Pt) {
+    let best: Pt | null = null, bd = 420
+    for (const e of this.knownEnemies(side)) { const d = Math.hypot(e.x - x, e.y - y); if (d > 30 && d < bd) { bd = d; best = e } }
+    return best ? { x: (best.x - x) / bd, y: (best.y - y) / bd } : fallback
+  }
+
+  // ---------------- command posts and specials ----------------
+  commandPosts() {
+    const cps: { name: string; x: number; y: number; id: string }[] = []
+    for (const pt of this.points) if (pt.owner === 'khaki') cps.push({ id: pt.id, name: pt.base ? 'trucks' : pt.name, x: pt.x, y: pt.y + 20 })
+    if (!cps.length) { const r = this.mission.anchors.rally; cps.push({ id: 'rally', name: 'trucks', x: r.x, y: r.y }) }
+    return cps
+  }
+  nearestCp(p: Pt) { let best = this.commandPosts()[0], bd = 1e9; for (const c of this.commandPosts()) { const d = Math.hypot(c.x - p.x, c.y - p.y); if (d < bd) { bd = d; best = c } } return best }
+  specialReady(id: SpecialId) { const s = this.specials[id]; return !this.over && s.left > 0 && this.t >= s.readyAt }
+  /** Call a special unit to the command post nearest `near`. Returns the new squad. */
+  callSpecial(id: SpecialId, near?: Pt): Squad | null {
+    if (!this.specialReady(id)) return null
+    const S = STATS.specials[id], st = this.specials[id]
+    st.left--; st.readyAt = this.t + S.cooldown; st.called++; this.stats.specialsCalled++
+    const cp = this.nearestCp(near ?? this.mission.anchors.rally)
+    const men = S.men as UnitKind[]
+    const spots = men.map((_, i) => this.world.openPoint(cp.x - 10 + i * 20 + this.R(-4, 4), cp.y + this.R(-6, 6)))
+    const sq = this.makeSquad('khaki', 'special', `${S.short} ${st.called}`, SPECIAL_KEY[id], spots, men, { special: id, home: this.mission.anchors.rally })
+    sq.calledAt = this.t
+    this.renumber()
+    this.radio(sq.name, SPECIAL_ARRIVE[id])
+    this.callout(cp.x, cp.y, `${S.label.toUpperCase()} ARRIVED`, '#e6d39e')
+    if (id === 'tank') this.emit({ e: 'sfx', kind: 'engine', x: cp.x, y: cp.y })
+    return sq
+  }
+
+  // ---------------- powers ----------------
+  powerReady(k: PowerId) {
+    const P = STATS.powers[k] as any
+    if (this.over || !this.powers.includes(k) || this.t < this.powerReadyAt[k]) return false
+    return P.kind === 'timer' || this.cp >= P.cost
+  }
+  callPower(k: PowerId, p: Pt) {
+    if (!this.powerReady(k)) return false
+    const P = STATS.powers[k] as any
+    if (P.kind === 'timer') this.powerReadyAt[k] = this.t + P.cooldown
+    else { this.cp -= P.cost; this.powerReadyAt[k] = this.t + STATS.commandPoints.lockout }
+    p = { x: clamp(p.x, 20, this.W - 20), y: clamp(p.y, 20, this.H - 20) }
+    const H = this.H
+    if (k === 'uav') {
+      this.uavs.push({ x: p.x, y: p.y, r: P.radius, t0: this.t, until: this.t + P.duration }); this.visTimer = 0
+      this.radio('HQ', 'UAV on station. Marking everything under it.'); this.callout(p.x, p.y, 'UAV', '#9fb7c9'); this.emit({ e: 'sfx', kind: 'drone' })
+    } else if (k === 'smoke') {
+      this.smokes.push({ x: p.x, y: p.y, R: P.radius, t0: this.t + 1.2, until: this.t + P.duration + 1, seed: this.rand() * 100 })
+      this.radio('HQ', 'Smoke out. You have cover for twenty seconds.'); this.callout(p.x, p.y, 'SMOKE', '#c9c3b2'); this.emit({ e: 'sfx', kind: 'pop', x: p.x, y: p.y })
+    } else if (k === 'supply') {
+      this.crates.push({ x: p.x, y: p.y, t0: this.t, land: this.t + 2.6 })
+      this.radio('HQ', 'Supply crate on the way. Gather round it.'); this.callout(p.x, p.y, 'SUPPLY DROP', '#e6d39e'); this.emit({ e: 'sfx', kind: 'plane' })
+    } else if (k === 'napalm') {
+      this.planes.push({ kind: 'napalm', x: p.x, y: H + 140, bombs: [-100, -60, -20, 20, 60, 100].map(o => ({ y: p.y + o, dropped: false })) })
+      this.radio('HQ', 'Napalm run inbound. Keep your men out of that line.'); this.emit({ e: 'sfx', kind: 'plane' }); this.callout(p.x, p.y, 'NAPALM', '#e27a3b')
+    } else if (k === 'para') {
+      this.planes.push({ kind: 'para', x: p.x, y: H + 140, bombs: [{ y: p.y, dropped: false }], target: p })
+      this.radio('HQ', 'Paratroopers inbound. Five men, no reinforcements for them.'); this.emit({ e: 'sfx', kind: 'plane' }); this.callout(p.x, p.y, 'PARATROOPERS', '#e6d39e')
+    } else if (k === 'arty') {
+      const run: BlastRun = { k: 'arty', kills: 0, left: P.shells }
+      for (let i = 0; i < P.shells; i++) this.shells.push({ x: p.x + this.R(-P.spread, P.spread), y: p.y + this.R(-P.spread * 0.85, P.spread * 0.85), land: this.t + 2.2 + i * 0.45, r: P.radius, dmg: P.damage, run })
+      this.radio('HQ', 'Artillery on the way. Heads down.'); this.callout(p.x, p.y, 'ARTILLERY INBOUND', '#e27a3b')
+    } else if (k === 'air') {
+      const n = P.bombs, offs = Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * 55)
+      this.planes.push({ kind: 'air', run: { k: 'air', kills: 0, left: n }, x: p.x, y: H + 140, bombs: offs.map(o => ({ y: p.y + o, dropped: false })) })
+      this.radio('HQ', 'Fighter-bomber inbound from the south.'); this.emit({ e: 'sfx', kind: 'plane' }); this.callout(p.x, p.y, 'AIRSTRIKE', '#e27a3b')
+    }
+    return true
+  }
+
+  // ---------------- the tick ----------------
+  tick(dt = DT) {
+    if (this.over) return
+    this.t += dt
+    this.visTimer -= dt; if (this.visTimer <= 0) { this.visTimer = 0.2; this.computeVis() }
+    this.sqTimer -= dt; if (this.sqTimer <= 0) { this.sqTimer = 0.5; for (const sq of this.squads) this.squadThink(sq) }
+    for (const u of this.units) if (u.alive) this.unitTick(u, dt)
+    this.rocketsTick()
+    this.respawnTick(); this.physics(); this.captureTick(dt)
+    this.mission.tick(this, dt)
+    this.planesTick(dt); this.shellsTick(); this.powersTick(dt); this.transportsTick(dt)
+    // forget dead special squads' units to keep loops short
+    if (Math.floor(this.t) !== Math.floor(this.t - dt)) this.cleanup()
+    if (!this.over) { const r = this.mission.checkEnd(this); if (r) this.end(r) }
+  }
+  end(result: 'win' | 'lose') { if (this.over) return; this.over = { result, t: this.t }; this.emit({ e: 'end', result }) }
+  private cleanup() {
+    const gone = new Set<Unit>()
+    for (const sq of this.squads) if (sq.noRespawn && sq.members.every(m => !m.alive)) { sq.dead = true; for (const m of sq.members) gone.add(m) }
+    for (const u of this.units) if (!u.alive && u.squad.noRespawn) gone.add(u)
+    if (gone.size) this.units = this.units.filter(u => !gone.has(u))
+    this.squads = this.squads.filter(sq => !(sq.dead && sq.noRespawn && (sq.side === 'olive' || this.t - sq.calledAt > 2)))
+    for (const sq of this.squads) if (sq.noRespawn) sq.members = sq.members.filter(m => m.alive)
+  }
+
+  // ---------------- sight ----------------
+  sightOf(u: Unit) { let r: number = STATS.units[u.kind].sight; if (u.squad.order.type === 'recon') r *= STATS.orders.recon.sight; return r }
+  private concealOf(e: Unit) {
+    const fired = this.t - e.lastFired < 1.5, o = e.squad.order
+    if (fired) return 1
+    let c = 1
+    if (e.armored) return 1.15
+    if (this.world.inScrub(e)) c *= 0.55
+    if (this.smokes.length && this.inSmoke(e)) c *= 0.35
+    if (o.type === 'recon') c *= STATS.orders.recon.conceal
+    if (!e.moving) c *= 0.9
+    return c
+  }
+  private computeVis() {
+    const ks = this.units.filter(s => s.alive && s.side === 'khaki'), os = this.units.filter(s => s.alive && s.side === 'olive')
+    const prev = new Set(this.visK); this.visK.clear(); this.visO.clear()
+    const pass = (viewers: Unit[], targets: Unit[], set: Set<Unit>, map: Map<number, SeenRecord>, reveal: boolean, khakiView: boolean) => {
+      for (const e of targets) {
+        let seen = reveal || (khakiView && this.uavs.some(u => (e.x - u.x) ** 2 + (e.y - u.y) ** 2 < u.r * u.r))
+        if (!seen) {
+          const cf = this.concealOf(e)
+          for (const u of viewers) {
+            const r = this.sightOf(u) * cf, dx = u.x - e.x, dy = u.y - e.y
+            if (dx * dx + dy * dy < r * r && this.los(u, e)) { seen = true; break }
+          }
+        }
+        if (seen) {
+          if (khakiView && !prev.has(e)) {
+            const old = map.get(e.id)
+            if (!old || this.t - old.t > 4) { this.emit({ e: 'ping', x: e.x, y: e.y }); if (e.armored && !old) this.spotArmor(e) }
+          }
+          set.add(e); map.set(e.id, { x: e.x, y: e.y, t: this.t, e })
+        }
+      }
+    }
+    pass(ks, os, this.visK, this.seenK, this.t < this.revealUntil, true)
+    pass(os, ks, this.visO, this.seenO, false, false)
+  }
+  private spotArmor(e: Unit) {
+    this.stats.oliveTanksSeen++
+    if (this.t - (this.ms.armorSaid ?? -99) > 20) { this.ms.armorSaid = this.t; this.radio('HQ', `Olive tank ${compass(e.x - this.W / 2, e.y - this.H / 2)}! Get bazookas on it.`); this.callout(e.x, e.y, 'ENEMY ARMOR', '#e27a3b') }
+  }
+  los(a: Pt, b: Pt) { if (this.smokes.length && this.smokeBlocks(a, b)) return false; return this.world.los(a, b) }
+  inSmoke(p: Pt) { return this.smokes.some(m => this.t > m.t0 && (p.x - m.x) ** 2 + (p.y - m.y) ** 2 < (m.R * 0.85) ** 2) }
+  private smokeBlocks(a: Pt, b: Pt) {
+    for (const m of this.smokes) {
+      if (this.t < m.t0) continue
+      const rr = m.R * 0.8, dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy || 1, t = clamp(((m.x - a.x) * dx + (m.y - a.y) * dy) / L, 0, 1)
+      const px = a.x + dx * t - m.x, py = a.y + dy * t - m.y
+      if (px * px + py * py < rr * rr && L > 45 * 45) return true
+    }
+    return false
+  }
+
+  // ---------------- soldiers ----------------
+  /** Lower is better. Each weapon prefers the targets it is built to kill. */
+  private targetScore(s: Unit, e: Unit, d: number) {
+    let sc = d
+    switch (s.weapon) {
+      case 'bazooka': sc += e.armored ? -180 : 60; break
+      case 'mg': sc += e.armored ? 400 : e.kind === 'bazooka' ? -40 : 0; break
+      case 'cannon': sc += e.kind === 'mg' ? -70 : e.armored ? -20 : 0; break
+      case 'rifle': sc += e.armored ? (d < STATS.grenade.range + 10 ? -50 : 150) : 0; break
+      case 'flame': sc += e.armored ? 80 : 0; break
+    }
+    return sc
+  }
+  private pickTarget(s: Unit) {
+    const vis = s.side === 'khaki' ? this.visK : this.visO
+    let best: Unit | null = null, bs = 1e9
+    const r = STATS.weapons[s.weapon].range * (s.weapon === 'flame' ? 1.9 : 1) // flamers chase what they see
+    for (const e of vis) {
+      if (!e.alive) continue
+      const d = dist(s, e); if (d > r) continue
+      let sc = this.targetScore(s, e, d)
+      if (e === s.target) sc -= 40
+      if (s.attacker === e && this.t - s.lastShotAt < 3) sc -= 60
+      if (sc < bs && this.los(s, e)) { bs = sc; best = e }
+    }
+    return best
+  }
+  private speedOf(u: Unit) {
+    const o = u.squad.order
+    let v: number = STATS.units[u.kind].speed
+    if (u.armored) return v * (this.world.inScrub(u) ? 0.8 : 1) * (o.type === 'fallback' ? 1.15 : 1)
+    v *= STATS.orders[o.type].speed
+    if (u.squad.ai === 'patrol' && o.type === 'move') v *= 0.75
+    if (this.world.inScrub(u)) v *= 0.85
+    if (u.supp > 0.5) v *= 0.65
+    return v
+  }
+  private unitTick(s: Unit, dt: number) {
+    s.supp = Math.max(0, s.supp - dt * STATS.suppressionRecovery)
+    s.cool -= dt; s.grenadeCool -= dt
+    const sq = s.squad, o = sq.order
+    if (this.t >= s.nextScan) {
+      s.nextScan = this.t + 0.25 + this.rand() * 0.1
+      const prev = s.target; s.target = this.pickTarget(s)
+      if (s.target && !prev && s.side === 'khaki' && this.say(sq, 'contact', `Contact ${compass(s.target.x - s.x, s.target.y - s.y)}!`, 20)) this.callout(s.x, s.y, 'CONTACT', '#f3e3a6')
+    }
+    if (s.target && !s.target.alive) s.target = null
+    if (s.target) s.lastTargetAt = this.t
+    const comp = this.t < sq.compromisedUntil, d = s.target ? dist(s, s.target) : 0
+    const W = STATS.weapons[s.weapon]
+    let fire = !!s.target && d <= W.range
+    // a flamer with a target out of reach walks at it
+    const chase = !!s.target && s.weapon === 'flame' && d > W.range * 0.85 && o.type !== 'fallback' && o.type !== 'recon'
+    s.holding = false
+    if (fire && s.side === 'khaki' && o.type === 'recon' && !comp && d > 60) { fire = false; s.holding = true }
+    let halt = false
+    if (s.path && o.type !== 'fallback') {
+      if (fire && o.stance === 'cautious') halt = true
+      if (fire && W.setup) halt = true
+      if (fire && comp && o.type === 'recon') halt = true
+      if (s.supp > STATS.pinnedAt && o.stance !== 'aggressive' && !s.armored) halt = true
+    }
+    s.moving = false
+    if (chase && !s.path) { const tg = s.target!; const k = (d - W.range * 0.6) / d; this.moveToward(s, s.x + (tg.x - s.x) * k, s.y + (tg.y - s.y) * k, dt) }
+    else if (s.path && !halt) {
+      const tg = s.path[s.pi], dx = tg.x - s.x, dy = tg.y - s.y, dd = Math.hypot(dx, dy)
+      if (dd < 3) { s.pi++; if (s.pi >= s.path.length) s.path = null }
+      else { const mv = Math.min(dd, this.speedOf(s) * dt); s.x += (dx / dd) * mv; s.y += (dy / dd) * mv; s.moving = true; if (!fire) this.turn(s, Math.atan2(dy, dx), dt) }
+    }
+    if (fire) {
+      const t = s.target!
+      this.turn(s, Math.atan2(t.y - s.y, t.x - s.x), dt * (s.armored ? 0.8 : 2))
+      // tanks fire along their facing; everyone else snaps round
+      const aligned = !s.armored || Math.abs(angleDiff(Math.atan2(t.y - s.y, t.x - s.x), s.face)) < 0.35
+      if (s.cool <= 0 && aligned) this.shoot(s, t)
+    }
+    // riflemen lob grenades at armor that gets close
+    if (s.weapon === 'rifle' && s.grenadeCool <= 0) {
+      const G = STATS.grenade, vis = s.side === 'khaki' ? this.visK : this.visO
+      for (const e of vis) if (e.alive && e.armored && dist(s, e) < G.range) {
+        s.grenadeCool = G.cooldown * this.R(0.8, 1.2)
+        const hit = this.rand() < G.chance, gx = hit ? e.x : e.x + this.R(-24, 24), gy = hit ? e.y : e.y + this.R(-24, 24)
+        this.emit({ e: 'sfx', kind: 'grenade', x: gx, y: gy })
+        if (hit) this.damage(e, G.damage, 'burst', s)
+        this.explode(gx, gy, 16, 40, { k: 'grenade', kills: 0, left: 1 }, 0, s.side, true)
+        break
+      }
+    }
+  }
+  private moveToward(s: Unit, x: number, y: number, dt: number) {
+    const dx = x - s.x, dy = y - s.y, dd = Math.hypot(dx, dy); if (dd < 2) return
+    const mv = Math.min(dd, this.speedOf(s) * dt); s.x += (dx / dd) * mv; s.y += (dy / dd) * mv; s.moving = true
+  }
+  private turn(s: Unit, a: number, dt: number) { const d = angleDiff(a, s.face); s.face += clamp(d, -8 * dt, 8 * dt) }
+
+  private hitChance(s: Unit, t: Unit, d: number, coverOK = true) {
+    const W = STATS.weapons[s.weapon]
+    let p = W.accuracy * (1 - W.falloff * Math.pow(d / W.range, 1.2))
+    if (!t.armored) p *= W.vsSoftAccuracy
+    if (s.moving) p *= STATS.movingShooter
+    p *= 1 - STATS.suppressedAccuracy * s.supp
+    if (coverOK) p *= this.world.coverMult(s, t, STATS.coverHard, STATS.coverScrub)
+    if (t.moving) p *= STATS.movingTarget
+    p *= STATS.units[t.kind].profile
+    if (s.squad.leader && !s.squad.leader.alive) p *= STATS.leaderlessAccuracy
+    return p
+  }
+  private shoot(s: Unit, t: Unit) {
+    const W = STATS.weapons[s.weapon], d = dist(s, t), ang = Math.atan2(t.y - s.y, t.x - s.x)
+    s.lastFired = this.t
+    const tq = t.squad
+    if (tq.side === 'khaki' && this.t >= tq.compromisedUntil && tq.order.type === 'recon') this.callout(t.x, t.y, 'SPOTTED · RETURNING FIRE', '#e27a3b')
+    t.lastShotAt = this.t; t.attacker = s; tq.compromisedUntil = this.t + 8
+
+    if (s.weapon === 'flame') {
+      s.flaming = this.t; s.cool = W.cooldown
+      this.emit({ e: 'flame', x: s.x, y: s.y, a: ang, side: s.side })
+      for (const u of this.units) {
+        if (!u.alive || u.side === s.side) continue
+        const dd = dist(s, u); if (dd > W.range || dd < 1) continue
+        if (Math.abs(angleDiff(Math.atan2(u.y - s.y, u.x - s.x), ang)) > STATS.flameCone) continue
+        if (!this.world.los(s, u)) continue
+        u.supp = Math.min(1, u.supp + W.suppress); u.squad.compromisedUntil = this.t + 6
+        this.damage(u, W.damage * (u.armored ? W.vsArmor : 1) * this.R(0.8, 1.2), 'burn', s)
+      }
+      return
+    }
+    if (s.weapon === 'bazooka') {
+      const hit = this.rand() < this.hitChance(s, t, d)
+      // a miss against a man sails past him: rockets overshoot small targets
+      let tx = t.x, ty = t.y
+      if (!hit) { const over = t.armored ? this.R(-25, 25) : this.R(30, 70), side = this.R(-18, 18); tx += Math.cos(ang) * over - Math.sin(ang) * side; ty += Math.sin(ang) * over + Math.cos(ang) * side }
+      const fl = Math.hypot(tx - s.x, ty - s.y) / STATS.rocketSpeed
+      this.rockets.push({ x: s.x, y: s.y, sx: s.x, sy: s.y, tx, ty, t0: this.t, land: this.t + fl, side: s.side, targetId: t.id, direct: hit, owner: s.id })
+      this.emit({ e: 'rocket', x: s.x, y: s.y })
+      s.cool = W.cooldown * this.R(0.9, 1.15)
+      return
+    }
+    const hit = this.rand() < this.hitChance(s, t, d)
+    let ex = t.x, ey = t.y
+    if (!hit) { const off = this.R(7, 22) * (this.rand() < 0.5 ? -1 : 1), lng = this.R(-8, 26); ex += -Math.sin(ang) * off + Math.cos(ang) * lng; ey += Math.cos(ang) * off + Math.sin(ang) * lng }
+    if (s.weapon === 'cannon') {
+      this.emit({ e: 'shot', x1: s.x + Math.cos(ang) * 18, y1: s.y + Math.sin(ang) * 18, x2: ex, y2: ey, side: s.side, weapon: 'cannon', hit, heavy: true })
+      if (hit && t.armored) this.damage(t, W.damage * W.vsArmor, 'burst', s)
+      this.explode(ex, ey, W.splash, W.splashDamage, { k: 'tank', kills: 0, left: 1 }, 0.35, s.side)
+      s.cool = W.cooldown * this.R(0.85, 1.15)
+      return
+    }
+    // rifles and machine guns. A miss is a real round: it flies on along the miss
+    // line and can hit the first other soldier it passes close to, friend or foe.
+    let victim: Unit = t, landed = hit
+    if (!hit) {
+      const stray = this.strayRound(s, t, ex, ey)
+      if (stray) { victim = stray.u; landed = true; ex = stray.x; ey = stray.y }
+      else { const ml = Math.hypot(ex - s.x, ey - s.y) || 1, far = Math.min(W.range * STATS.stray.reach, ml + 60); ex = s.x + ((ex - s.x) / ml) * Math.max(ml, far * 0.75); ey = s.y + ((ey - s.y) / ml) * Math.max(ml, far * 0.75) }
+    }
+    this.emit({ e: 'shot', x1: s.x + Math.cos(ang) * 9, y1: s.y + Math.sin(ang) * 9, x2: ex, y2: ey, side: s.side, weapon: s.weapon, hit: landed })
+    if (victim !== t) {
+      if (victim.armored) this.emit({ e: 'spark', x: victim.x, y: victim.y })
+      victim.lastShotAt = this.t
+      if (victim.side === s.side && s.side === 'khaki') this.callout(victim.x, victim.y, 'FRIENDLY FIRE', '#e27a3b')
+      this.damage(victim, W.damage * (victim.armored ? W.vsArmor : 1) * this.R(0.8, 1.2), 'melt', s)
+    }
+    for (const u of this.units) {
+      if (!u.alive || u.side !== t.side || u.armored) continue
+      const dd = Math.hypot(u.x - ex, u.y - ey)
+      if (dd < 26) u.supp = Math.min(1, u.supp + W.suppress * (u === t ? 1 : 0.5))
+    }
+    if (hit) {
+      if (t.armored) this.emit({ e: 'spark', x: t.x + this.R(-6, 6), y: t.y + this.R(-6, 6) })
+      this.damage(t, W.damage * (t.armored ? W.vsArmor : 1) * this.R(0.8, 1.2), 'melt', s)
+    }
+    if (W.burst > 1) { if (s.burstLeft <= 0) s.burstLeft = W.burst; s.burstLeft--; s.cool = s.burstLeft > 0 ? W.burstGap : W.cooldown * this.R(0.85, 1.2) }
+    else s.cool = W.cooldown * this.R(0.8, 1.25)
+  }
+  /** Follow a missed bullet past its target; return the first soldier it hits, if any. */
+  strayRound(s: Unit, t: Unit, mx: number, my: number): { u: Unit; x: number; y: number } | null {
+    const W = STATS.weapons[s.weapon], ST = STATS.stray
+    const dx = mx - s.x, dy = my - s.y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L
+    const reach = W.range * ST.reach
+    const cands: { u: Unit; along: number }[] = []
+    for (const u of this.units) {
+      if (!u.alive || u === s || u === t) continue
+      const rx = u.x - s.x, ry = u.y - s.y, along = rx * ux + ry * uy
+      if (along < 12 || along > reach) continue
+      const off = Math.abs(rx * uy - ry * ux)
+      if (off > (u.armored ? 14 : ST.width)) continue
+      cands.push({ u, along })
+    }
+    cands.sort((a, b) => a.along - b.along || a.u.id - b.u.id)
+    for (const c of cands) {
+      const p = { x: s.x + ux * c.along, y: s.y + uy * c.along }
+      if (!this.world.los(s, p)) return null // the round hit a wall first
+      let chance: number = ST.chance * this.world.coverMult(s, c.u, STATS.coverHard, STATS.coverScrub)
+      if (c.u.armored) chance = 0.9
+      if (this.rand() < chance) return { u: c.u, x: c.u.x, y: c.u.y }
+    }
+    return null
+  }
+  private rocketsTick() {
+    for (const r of this.rockets) {
+      // a rocket on target follows it (it was aimed with a lead); a miss flies straight on
+      if (r.direct) { const tg = this.units.find(u => u.id === r.targetId); if (tg && tg.alive) { r.tx = tg.x; r.ty = tg.y } }
+      const f = clamp((this.t - r.t0) / (r.land - r.t0), 0, 1)
+      r.x = r.sx + (r.tx - r.sx) * f; r.y = r.sy + (r.ty - r.sy) * f
+      if (f < 1) continue
+      const W = STATS.weapons.bazooka, tgt = this.units.find(u => u.id === r.targetId)
+      let cx = r.tx, cy = r.ty
+      if (r.direct && tgt && tgt.alive && Math.hypot(tgt.x - r.tx, tgt.y - r.ty) < (tgt.armored ? 26 : 12)) {
+        cx = tgt.x; cy = tgt.y
+        const shooter = this.units.find(u => u.id === r.owner)
+        const before = tgt.alive
+        this.blast = { x: r.sx, y: r.sy, run: null, kills: 0, side: r.side }
+        this.damage(tgt, W.damage * (tgt.armored ? W.vsArmor : 1), 'burst', shooter ?? null)
+        this.blast = null
+        if (before && !tgt.alive && tgt.armored) this.stats.bazookaTankKills++
+      }
+      this.explode(cx, cy, W.splash, W.splashDamage, { k: 'rocket', kills: 0, left: 1 }, 0.5, r.side, true)
+    }
+    this.rockets = this.rockets.filter(r => this.t < r.land)
+  }
+
+  damage(t: Unit, amt: number, how: DeathKind, src: Unit | null) {
+    if (!t.alive) return
+    t.hp -= amt
+    this.emit({ e: 'hurt', x: t.x, y: t.y, side: t.side })
+    if (t.hp <= 0) this.kill(t, how, src)
+  }
+  kill(t: Unit, how: DeathKind, src: Unit | null = null) {
+    if (!t.alive) return
+    const khaki = t.side === 'khaki', sq = t.squad
+    t.alive = false; t.path = null
+    if (khaki && sq.role === 'rifle') t.respawnAt = this.t + (t.isLeader ? STATS.riflemen.respawnSergeant : STATS.riflemen.respawnMan)
+    if (khaki) { this.stats.kLost++; if (sq.role === 'special') this.stats.specialsLost++; else this.stats.riflesLost++ }
+    else { this.stats.oLost++; this.addCp(STATS.commandPoints.perKill); if (t.armored) { this.stats.tanksKilled++; this.addCp(1) } }
+    if (khaki && (this.burning || (src && src.side === 'khaki'))) this.stats.ff++
+    if (this.blast && how === 'burst') { if (!khaki) this.blast.kills++; else if (this.blast.side === 'khaki') this.stats.ff++ }
+    if (khaki && t.isLeader) this.stats.sgtLost++
+    const b = this.blast ?? { x: t.x + this.R(-1, 1), y: t.y + this.R(-1, 1) }
+    this.emit({ e: 'death', x: t.x, y: t.y, face: t.face, side: t.side, kind: t.kind, how: t.armored ? 'melt' : how, bx: b.x, by: b.y })
+    if (t.armored) {
+      this.emit({ e: 'decal', k: 'wreck', x: t.x, y: t.y, face: t.face, side: t.side }); this.emit({ e: 'explosion', x: t.x, y: t.y, r: 50 })
+      this.callout(t.x, t.y, khaki ? 'TANK DESTROYED' : 'OLIVE TANK DESTROYED', khaki ? '#e27a3b' : '#e6d39e')
+      if (khaki) this.radio('HQ', 'We lost a tank!')
+      else this.radio('HQ', src?.weapon === 'bazooka' ? 'Olive tank brewed up. Nice shooting, bazookas!' : 'Olive tank destroyed!')
+      return
+    }
+    if (khaki && t.isLeader) { this.callout(t.x, t.y, 'SERGEANT DOWN', '#e27a3b'); this.radio(sq.name, "Sergeant's down! Holding until he's back.") }
+    else if (khaki) this.callout(t.x, t.y, sq.role === 'special' ? `${STATS.units[t.kind].name.toUpperCase()} LOST` : 'MAN DOWN', '#e27a3b')
+    else if (this.visK.has(t)) this.callout(t.x, t.y, 'OLIVE DOWN', '#e6d39e')
+    if (khaki) {
+      const left = this.aliveOf(sq).length
+      if (sq.role === 'special') { if (left === 0) this.radio('HQ', `We've lost ${sq.name}.`); else this.say(sq, 'down', `Lost one! ${left} left.`, 3) }
+      else if (left === 0) this.radio('HQ', `${sq.name} is down. They'll regroup at a command post.`)
+      else this.say(sq, 'down', how === 'burst' ? `Shell hit! ${left} left.` : how === 'burn' ? 'They\'re burning us!' : `Man down. ${left} left.`, 3)
+    }
+  }
+  explode(x: number, y: number, r: number, dmg: number, run: BlastRun | null, armorMult = 0.5, side?: Side, small = false) {
+    const prevBlast = this.blast
+    this.blast = { x, y, run, kills: 0, side }
+    for (const tr of this.transports) {
+      if (tr.dead) continue
+      const d = Math.hypot(tr.x - x, tr.y - y)
+      if (d < r + 14) { tr.hp -= dmg * (1 - Math.min(d, r) / (r + 14)) + 20; if (tr.hp <= 0) this.transportDestroyed(tr) }
+    }
+    for (const u of this.units) {
+      if (!u.alive) continue
+      const d = Math.hypot(u.x - x, u.y - y)
+      if (d < r) this.damage(u, (dmg * (1 - d / r) + 20) * (u.armored ? armorMult : 1), 'burst', null)
+      if (u.alive && !u.armored && d < r * 1.7 && d > 0.1) { const push = STATS.blastPush * (1 - d / (r * 1.7)); u.x += ((u.x - x) / d) * push; u.y += ((u.y - y) / d) * push }
+      if (u.alive && d < 110 && !u.armored) { u.supp = Math.min(1, u.supp + 0.6 * (1 - d / 110)); u.squad.compromisedUntil = this.t + 6 }
+    }
+    const bk = this.blast.kills; this.blast = prevBlast
+    if (run) {
+      run.kills += bk; run.left--
+      if (run.left <= 0) { if (run.k === 'air') this.stats.airBest = Math.max(this.stats.airBest, run.kills); if (run.k === 'arty') this.stats.artyBest = Math.max(this.stats.artyBest, run.kills) }
+    }
+    if (bk >= 3) { this.stats.multi++; this.stats.multiBonus += (bk - 2) * 5; this.callout(x, y - 14, bk >= 5 ? `MEGA KILL ×${bk}` : `MULTI KILL ×${bk}`, '#e6d39e') }
+    this.stats.bestBlast = Math.max(this.stats.bestBlast, bk)
+    this.emit({ e: 'explosion', x, y, r, small })
+  }
+  private transportDestroyed(tr: Transport) {
+    const wx = tr.x, wy = Math.max(tr.y, 20), n = tr.state === 'out' ? 0 : tr.men.length
+    tr.dead = true
+    this.stats.oLost += n; this.stats.trucks++; if (this.blast) this.blast.kills += n
+    this.addCp(1 + n * STATS.commandPoints.perKill)
+    this.emit({ e: 'decal', k: 'wreck', x: wx, y: wy, face: Math.PI / 2, side: 'olive' }); this.emit({ e: 'explosion', x: wx, y: wy, r: 46 })
+    this.callout(wx, wy, n ? `TRUCK DESTROYED · ${n} ABOARD` : 'TRUCK DESTROYED', '#e6d39e')
+    this.radio('HQ', n ? `Truck destroyed! ${n} olive never made it off.` : 'Truck destroyed!')
+  }
+
+  // ---------------- squads ----------------
+  private squadThink(sq: Squad) {
+    const alive = this.aliveOf(sq)
+    if (!alive.length) { sq.dead = true; return }
+    sq.dead = false
+    const o = sq.order, arrived = alive.every(m => !m.path)
+    if (arrived && !sq.arrived) {
+      sq.arrived = true
+      if (sq.side === 'khaki' && !o.quiet) this.radio(sq.name, o.type === 'fallback' ? 'Back at the trucks.' : o.type === 'recon' ? 'In position. Watching.' : 'In position.')
+    }
+    if (sq.side === 'khaki') {
+      const pinned = alive.filter(m => m.supp > STATS.pinnedAt && !m.armored).length
+      if (pinned >= Math.ceil(alive.length / 2) && o.type !== 'fallback' && this.say(sq, 'pinned', "We're pinned down!", 25)) { const c = centroid(alive); this.callout(c.x, c.y, 'PINNED', '#e27a3b') }
+    }
+    if (sq.ai === 'patrol') {
+      const wps: Pt[] = this.ms.patrol ?? []
+      if (!sq.engaged && wps.length) {
+        if (alive.some(m => m.target || this.t - m.lastShotAt < 2)) { sq.engaged = true; const c = centroid(alive); this.issue(sq, 'defend', c.x, c.y, true) }
+        else if (sq.arrived) { sq.wp = (sq.wp + 1) % wps.length; const w = wps[sq.wp]; this.issue(sq, 'move', w.x, w.y, true) }
+      }
+      return
+    }
+    // Attack: units with nothing in sight find a firing spot on enemies near the objective.
+    if (o.type === 'attack' && this.t - sq.lastReeval > 2.5 && !(sq.leader && !sq.leader.alive)) {
+      sq.lastReeval = this.t
+      const known = this.knownEnemies(sq.side).filter(e => Math.hypot(e.x - o.x, e.y - o.y) < 280)
+      if (known.length) {
+        const taken = alive.filter(m => m.spot).map(m => m.spot!)
+        for (const m of alive) {
+          if (m.path || m.target || this.t - m.lastTargetAt < 3) continue
+          let e: SeenRecord | null = null, bd = 1e9
+          for (const k of known) { const d = Math.hypot(k.x - m.x, k.y - m.y) + this.targetScore(m, k.e, 0); if (d < bd) { bd = d; e = k } }
+          if (!e) continue
+          const [minD, maxD] = m.weapon === 'flame' ? [25, 65] : m.weapon === 'bazooka' ? (e.e.armored ? [110, 190] : [120, 200]) : m.armored ? [80, 170] : [45, 110]
+          const p = this.firePosition(m, e, minD, maxD, taken)
+          if (p) { this.setPath(m, p, o.stance); taken.push(p) }
+        }
+      } else if (arrived && sq.side === 'olive') this.issue(sq, 'defend', o.x, o.y, true)
+    }
+  }
+  private firePosition(m: Unit, e: Pt, minD: number, maxD: number, taken: Pt[]) {
+    let best: Pt | null = null, bs = 1e9; const Wd = this.world
+    for (let a = 0; a < 16; a++) for (const rr of [minD, (minD + maxD) / 2, maxD]) {
+      const ang = (a / 16) * Math.PI * 2, x = e.x + Math.cos(ang) * rr, y = e.y + Math.sin(ang) * rr
+      if (x < 12 || y < 12 || x > this.W - 12 || y > this.H - 12) continue
+      if (Wd.blocked[Wd.cellOf(x, y)] || Wd.pointBlocked(x, y)) continue
+      const p = { x, y }; if (!this.world.los(p, e)) continue
+      let sc = Math.hypot(x - m.x, y - m.y) - (Wd.hasCover(p) ? 30 : 0) - (Wd.inScrub(p) ? 12 : 0)
+      if (taken.some(t => Math.hypot(t.x - x, t.y - y) < 16)) sc += 60
+      if (sc < bs) { bs = sc; best = p }
+    }
+    return best
+  }
+
+  // ---------------- objectives ----------------
+  private captureTick(dt: number) {
+    const C = STATS.capture
+    for (const pt of this.points) {
+      let k = 0, o = 0
+      for (const s of this.units) { if (!s.alive) continue; if ((s.x - pt.x) ** 2 + (s.y - pt.y) ** 2 < pt.r * pt.r) { if (s.side === 'khaki') k++; else o++ } }
+      pt.k = k; pt.o = o
+      const before = pt.owner
+      const rate = C.ratePerMan * (pt.base ? C.baseMult : 1)
+      if (k && !o) pt.prog = Math.min(100, pt.prog + dt * Math.min(k, C.maxMen) * rate)
+      else if (o && !k) pt.prog = Math.max(-100, pt.prog - dt * Math.min(o, C.maxMen) * rate)
+      if (pt.prog >= 100) pt.owner = 'khaki'
+      else if (pt.prog <= -100) pt.owner = 'olive'
+      else if ((pt.owner === 'khaki' && pt.prog < 0) || (pt.owner === 'olive' && pt.prog > 0)) pt.owner = 'neutral'
+      if (before === pt.owner) continue
+      if (pt.owner === 'khaki') {
+        if (this.units.every(u => !u.alive || u.side !== 'khaki' || u.armored || Math.hypot(u.x - pt.x, u.y - pt.y) >= pt.r)) this.stats.tankCap = true
+        if (!pt.base) { this.addCp(STATS.commandPoints.perCapture); this.callout(pt.x, pt.y + 18, `+${STATS.commandPoints.perCapture} CP`, '#e6d39e') }
+        this.radio('HQ', `${pt.name} is ours.`); this.callout(pt.x, pt.y, 'CAPTURED', '#e6d39e')
+      } else if (pt.owner === 'olive') this.radio('HQ', pt.base ? 'Olive has overrun the trucks!' : `Olive has retaken the ${pt.name}.`)
+      else if (before === 'khaki') this.radio('HQ', pt.base ? 'Olive is at the trucks! Get back there!' : `We're losing the ${pt.name}!`)
+      this.ms.onCapture?.(pt, before)
+    }
+  }
+
+  // ---------------- respawns ----------------
+  private respawnTick() {
+    for (const sq of this.squads) {
+      if (sq.side !== 'khaki' || sq.role !== 'rifle') continue
+      const L = sq.leader!; let changed = false
+      for (const m of sq.members) {
+        if (m.alive || m.respawnAt == null || this.t < m.respawnAt) continue
+        let pos: Pt, cpName = ''
+        if (m === L) { const cp = this.nearestCp(sq.order); cpName = cp.name; pos = this.world.openPoint(cp.x + this.R(-20, 20), cp.y + this.R(-15, 15)) }
+        else { if (!L.alive) continue; pos = this.world.openPoint(L.x + this.R(-14, 14), L.y + this.R(-14, 14)) }
+        Object.assign(m, { x: pos.x, y: pos.y, hp: m.maxHp, alive: true, supp: 0, path: null, target: null, respawnAt: null, lastShotAt: -99, lastFired: -99, attacker: null, holding: false })
+        this.stats.respawns++; changed = true
+        this.callout(m.x, m.y, m === L ? 'SERGEANT BACK' : 'REINFORCED', '#e6d39e')
+        if (m === L) this.radio(sq.name, cpName === 'trucks' ? 'Sergeant is back at the trucks.' : `Sergeant is back, at the ${cpName}.`)
+      }
+      if (changed) { sq.dead = false; const o = sq.order; if (!o.initial) this.issue(sq, o.type, o.x, o.y, true) }
+    }
+  }
+
+  // ---------------- powers in flight ----------------
+  private planesTick(dt: number) {
+    for (const pl of this.planes) {
+      pl.y -= 520 * dt
+      for (const b of pl.bombs) if (!b.dropped && pl.y <= b.y + 30) {
+        b.dropped = true
+        if (pl.kind === 'napalm') this.shells.push({ x: pl.x + this.R(-10, 10), y: b.y, land: this.t + 0.35, napalm: true, bomb: true })
+        else if (pl.kind === 'para') {
+          const c = pl.target!, pts: Pt[] = []
+          for (let i = 0; i < 5; i++) pts.push(this.world.openPoint(c.x + Math.cos(i * 1.26) * (i ? 26 : 0), c.y + Math.sin(i * 1.26) * (i ? 22 : 0)))
+          this.paraFall.push({ pts, t0: this.t, land: this.t + 2.8 })
+        } else { const P = STATS.powers.air; this.shells.push({ x: pl.x + this.R(-14, 14), y: b.y, land: this.t + 0.35, r: P.radius, dmg: P.damage, bomb: true, run: pl.run }) }
+      }
+    }
+    this.planes = this.planes.filter(pl => pl.y > -160)
+  }
+  private shellsTick() {
+    for (const sh of this.shells) if (!sh.whistled && !sh.bomb && this.t >= sh.land - 1.1) { sh.whistled = true; this.emit({ e: 'sfx', kind: 'whistle', x: sh.x, y: sh.y }) }
+    for (const sh of this.shells) if (!sh.done && this.t >= sh.land) {
+      sh.done = true
+      if (sh.napalm) this.napalmLand(sh.x, sh.y)
+      else this.explode(sh.x, sh.y, sh.r ?? STATS.explosion.radius, sh.dmg ?? STATS.explosion.damage, sh.run ?? null, 0.5, sh.run ? 'khaki' : 'olive')
+    }
+    this.shells = this.shells.filter(s => !s.done)
+  }
+  private napalmLand(x: number, y: number) {
+    const P = STATS.powers.napalm
+    this.fires.push({ x, y, r: P.radius, until: this.t + P.burn, seed: this.rand() * 10, acc: 0 })
+    this.emit({ e: 'explosion', x, y, r: 40, small: true })
+    for (const u of this.units) if (u.alive && Math.hypot(u.x - x, u.y - y) < 110) u.squad.compromisedUntil = this.t + 6
+    this.emit({ e: 'sfx', kind: 'whoosh', x, y })
+  }
+  private powersTick(_dt: number) {
+    this.uavs = this.uavs.filter(u => this.t < u.until)
+    this.smokes = this.smokes.filter(m => this.t < m.until)
+    const P = STATS.powers.napalm
+    this.burning = true
+    for (const f of this.fires) {
+      f.acc += _dt
+      if (f.acc < 0.25) continue
+      f.acc -= 0.25
+      for (const u of this.units) { if (!u.alive) continue; const d = Math.hypot(u.x - f.x, u.y - f.y); if (d < f.r) { this.damage(u, P.damage * (u.armored ? 0.5 : 1), 'burn', null); u.supp = Math.min(1, u.supp + 0.3) } }
+    }
+    this.burning = false
+    for (const f of this.fires) if (this.t >= f.until) this.emit({ e: 'decal', k: 'scorch', x: f.x, y: f.y, r: f.r * 1.3 })
+    this.fires = this.fires.filter(f => this.t < f.until)
+    for (const c of this.crates) if (!c.done && this.t >= c.land) { c.done = true; this.supplyLand(c) }
+    this.crates = this.crates.filter(c => !c.done)
+    for (const g of this.paraFall) if (!g.done && this.t >= g.land) { g.done = true; this.paraLand(g) }
+    this.paraFall = this.paraFall.filter(g => !g.done)
+  }
+  private supplyLand(c: Crate) {
+    const P = STATS.powers.supply
+    this.emit({ e: 'decal', k: 'crate', x: c.x, y: c.y })
+    let healed = 0
+    for (const u of this.units) if (u.alive && u.side === 'khaki' && Math.hypot(u.x - c.x, u.y - c.y) < P.radius) { u.hp = u.maxHp; u.supp = 0; healed++ }
+    for (const sq of this.squads) {
+      if (sq.side !== 'khaki' || !sq.leader || !sq.leader.alive || Math.hypot(sq.leader.x - c.x, sq.leader.y - c.y) > P.radius + 10) continue
+      for (const m of sq.members) if (!m.alive && m.respawnAt != null) m.respawnAt = Math.min(m.respawnAt, this.t)
+    }
+    for (const s of Object.values(this.specials)) s.readyAt = Math.max(this.t, s.readyAt - P.specialCooldownCut)
+    this.callout(c.x, c.y, 'SPECIALS SOONER', '#e6d39e')
+    this.radio('HQ', healed ? 'Supplies down. Patch up and reload.' : 'Supplies down. Nobody was there to grab them.')
+  }
+  private paraLand(g: ParaDrop) {
+    const men = STATS.powers.para.men as UnitKind[]
+    let sq = this.squads.find(q => q.side === 'khaki' && q.role === 'para')
+    if (!sq || sq.dead) {
+      sq = this.makeSquad('khaki', 'para', 'Para', 'P', g.pts, men, { home: this.mission.anchors.rally })
+      this.renumber()
+    } else {
+      sq.members = sq.members.filter(m => m.alive)
+      g.pts.forEach((p, i) => sq!.members.push(this.makeUnit('khaki', men[i], p.x, p.y, sq!)))
+      sq.dead = false
+    }
+    const c = centroid(g.pts); this.issue(sq, 'defend', c.x, c.y, true)
+    this.radio('Para', 'On the ground! Holding here.'); this.callout(c.x, c.y, 'PARAS LANDED', '#e6d39e')
+  }
+
+  // ---------------- olive transports ----------------
+  sendTransport(x: number, men: UnitKind[], name: string, delay = 0) {
+    this.transports.push({ id: this.nextId++, x, y: -60 - delay * 50, ty: 50 + this.R(-8, 8), state: 'in', wait: 0, men, name, hp: 160, dead: false })
+  }
+  /** Where olive waves aim: the points khaki holds, else the khaki trucks. */
+  waveTarget(): Pt {
+    const held = this.points.filter(p => p.owner === 'khaki' && !p.base)
+    if (held.length) { const p = this.pick(held); return { x: p.x, y: p.y } }
+    const base = this.points.find(p => p.base)
+    if (base) return { x: base.x, y: base.y }
+    return this.mission.anchors.rally
+  }
+  private transportsTick(dt: number) {
+    for (const tr of this.transports) {
+      if (tr.dead) continue
+      if (tr.state === 'in') { tr.y += 70 * dt; if (tr.y >= tr.ty) { tr.y = tr.ty; tr.state = 'drop'; tr.wait = 1.2 } }
+      else if (tr.state === 'drop') {
+        tr.wait -= dt
+        if (tr.wait <= 0) {
+          const sp = tr.men.map((_, i) => this.world.openPoint(tr.x - 32 + i * 16, tr.y + 34 + (i % 2) * 10))
+          const sq = this.makeSquad('olive', 'olive', tr.name, 'X', sp, tr.men, { ai: 'assault' })
+          ;(this.ms.waveSquads ??= []).push(sq)
+          const tp = this.waveTarget(); this.issue(sq, 'attack', tp.x, tp.y, true)
+          tr.state = 'out'
+        }
+      } else tr.y -= 80 * dt
+    }
+    this.transports = this.transports.filter(t => !t.dead && t.y > -140)
+  }
+
+  // ---------------- physics ----------------
+  private physics() {
+    const al = this.units.filter(s => s.alive)
+    for (let i = 0; i < al.length; i++) for (let j = i + 1; j < al.length; j++) {
+      const a = al[i], b = al[j], dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy
+      const md = (a.armored ? 16 : 5) + (b.armored ? 16 : 5)
+      if (d2 < md * md && d2 > 0.0001) {
+        const d = Math.sqrt(d2), push = ((md - d) / 2) * 0.5, ux = dx / d, uy = dy / d
+        const fa = a.armored && !b.armored ? 0.2 : b.armored && !a.armored ? 1.8 : 1, fb = 2 - fa
+        a.x -= ux * push * fa; a.y -= uy * push * fa; b.x += ux * push * fb; b.y += uy * push * fb
+      }
+    }
+    for (const s of al) this.world.pushOut(s, s.armored ? 12 : 5)
+  }
+}
+
+export function centroid(list: Pt[]) {
+  let x = 0, y = 0
+  for (const m of list) { x += m.x; y += m.y }
+  return { x: x / Math.max(1, list.length), y: y / Math.max(1, list.length) }
+}
+function assign(members: Unit[], spots: Pt[]) {
+  const pairs: [number, Unit, number][] = [], res = new Map<Unit, Pt>(), used = new Set<number>()
+  members.forEach(m => spots.forEach((p, j) => pairs.push([Math.hypot(m.x - p.x, m.y - p.y), m, j])))
+  pairs.sort((a, b) => a[0] - b[0] || a[1].id - b[1].id || a[2] - b[2])
+  for (const [, m, j] of pairs) { if (res.has(m) || used.has(j)) continue; res.set(m, spots[j]); used.add(j) }
+  return res
+}

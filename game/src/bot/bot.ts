@@ -1,0 +1,93 @@
+// Scripted players for headless test games. They play roughly like a person
+// would: take the Mast, then the Well, then hold both and answer what olive sends.
+import type { PowerId, SpecialId } from '../data/stats'
+import { centroid, Sim } from '../sim/sim'
+import type { Squad } from '../sim/types'
+import type { MissionDef } from '../missions/types'
+
+export type BotStyle = 'commander' | 'grunts'
+
+export interface GameResult { seed: number; style: BotStyle; result: 'win' | 'lose' | 'timeout'; time: number; riflesLost: number; specialsLost: number; specialsCalled: number; oliveLost: number; wave: number }
+
+export function runBotGame(mission: MissionDef, seed: number, style: BotStyle, maxTime = 30 * 60): GameResult {
+  const powers: PowerId[] = style === 'grunts' ? [] : mission.standardPowers
+  const sim = new Sim(mission, { seed, powers, events: false })
+  const bot = new Bot(sim, style)
+  while (!sim.over && sim.t < maxTime) {
+    sim.tick()
+    if (Math.floor(sim.t * 2) !== Math.floor((sim.t - 1 / 60) * 2)) bot.think()
+  }
+  return {
+    seed, style, result: sim.over ? sim.over.result : 'timeout', time: sim.t,
+    riflesLost: sim.stats.riflesLost, specialsLost: sim.stats.specialsLost, specialsCalled: sim.stats.specialsCalled, oliveLost: sim.stats.oLost, wave: sim.ms.wave ?? 0,
+  }
+}
+
+export class Bot {
+  private lastOrder = new Map<Squad, string>()
+  constructor(private sim: Sim, private style: BotStyle) {}
+
+  private order(sq: Squad, type: 'attack' | 'defend' | 'move', x: number, y: number) {
+    const key = `${type}:${Math.round(x / 40)}:${Math.round(y / 40)}`
+    if (this.lastOrder.get(sq) === key && !(sq.arrived && type === 'attack')) return
+    if (this.lastOrder.get(sq) === key && sq.arrived) return
+    this.lastOrder.set(sq, key)
+    this.sim.issue(sq, type, x, y, true)
+  }
+
+  think() {
+    const s = this.sim, mast = s.point('mast'), well = s.point('well'), base = s.points.find(p => p.base)!
+    const squads = s.khakiSquads().filter(q => s.aliveOf(q).length)
+    const rifles = squads.filter(q => q.role === 'rifle' || q.role === 'para'), specials = squads.filter(q => q.role === 'special')
+    const known = s.knownEnemies('khaki')
+    const threatAt = (p: { x: number; y: number }, r = 260) => known.filter(e => Math.hypot(e.x - p.x, e.y - p.y) < r).length
+    const baseThreat = threatAt(base, 300)
+
+    // Where should everyone be?
+    let goal = mast.owner !== 'khaki' ? mast : well.owner !== 'khaki' ? well : null
+    if (baseThreat >= 3) goal = base
+    const heldAny = mast.owner === 'khaki' || well.owner === 'khaki'
+    if (goal) {
+      const all = [...rifles, ...specials]
+      all.forEach((q, i) => {
+        // with nothing held, waves come for the trucks: keep one rifle squad home
+        if (!heldAny && goal !== base && i === 1 && (s.ms.wave ?? 0) >= 1 && q.role === 'rifle') this.order(q, 'defend', base.x, base.y - 40)
+        else this.order(q, 'attack', goal!.x, goal!.y)
+      })
+    } else {
+      // hold: split the squads between the two points, by threat
+      const tm = threatAt(mast), tw = threatAt(well)
+      rifles.forEach((q, i) => { const p = i % 2 === 0 ? mast : well; this.order(q, 'defend', p.x, p.y) })
+      specials.forEach(q => { const p = tm > tw ? mast : well; const enemy = known.some(e => Math.hypot(e.x - p.x, e.y - p.y) < 200); this.order(q, enemy ? 'attack' : 'defend', p.x, p.y) })
+    }
+    if (this.style === 'grunts') return
+
+    // Answer what olive brings: the triangle.
+    const near = goal ?? (threatAt(mast) > threatAt(well) ? mast : well)
+    const tanks = known.filter(e => e.e.armored).length
+    const mgs = known.filter(e => e.e.kind === 'mg').length
+    const baz = known.filter(e => e.e.kind === 'bazooka').length
+    const have = (id: SpecialId) => specials.filter(q => q.special === id).length
+    const call = (id: SpecialId) => { if (s.specialReady(id)) s.callSpecial(id, near) }
+    if (tanks > have('bazooka')) call('bazooka')
+    if (baz > 0 && !have('mg')) call('mg')
+    if (mgs > 0 && !have('tank')) call('tank')
+    if (s.t > 60 && !specials.length && known.length > 5) call('mg')
+    // stuck on a point for a long time: burn it out
+    if (goal && !goal.base && goal.k > 0 && goal.o > 2 && s.t > 120) call('flame')
+
+    // Powers on clusters well away from our own men.
+    const ours = s.units.filter(u => u.alive && u.side === 'khaki')
+    for (const p of s.powers) {
+      if (!s.powerReady(p)) continue
+      if (p === 'uav') { if (s.t > 30) s.callPower(p, near); continue }
+      let best: { x: number; y: number } | null = null, bn = 3
+      for (const e of known) {
+        const n = known.filter(o => Math.hypot(o.x - e.x, o.y - e.y) < 70).length
+        const safe = ours.every(u => Math.hypot(u.x - e.x, u.y - e.y) > 110)
+        if (n > bn && safe) { bn = n; best = e }
+      }
+      if (best) { s.callPower(p, centroid([best])); break }
+    }
+  }
+}

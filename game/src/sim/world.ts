@@ -1,0 +1,278 @@
+// The static battlefield: obstacles, the pathfinding grid, line of sight and cover.
+// Built once per mission from mission data. Nothing in here changes during play
+// except through `rebuildRegion` (cheap partial grid updates for future missions).
+import { clamp, mulberry32, segPointDist, segRect, type Pt } from './geom'
+import type { ObstacleSpec } from '../missions/types'
+
+export type ObstacleKind = 'rock' | 'bld' | 'bags' | 'scrub' | 'post'
+export interface Obstacle {
+  k: ObstacleKind
+  post?: string        // for k === 'post': which landmark (mast, well)
+  c: boolean           // circle (x, y, r) or rectangle (x, y, w, h)
+  x: number; y: number; r: number; w: number; h: number
+  block: boolean       // blocks movement
+  los: boolean         // can block line of sight
+  cover: 'hard' | 'soft' | null
+  poly?: [number, number][]           // rock outline (visual)
+  blobs?: [number, number, number][]  // scrub bushes (visual)
+}
+
+export const CELL = 15
+type StanceCost = 'aggressive' | 'cautious' | 'stealthy' | 'fallback'
+
+export class World {
+  readonly W: number; readonly H: number; readonly GW: number; readonly GH: number; readonly N: number
+  readonly ob: Obstacle[] = []
+  losOb: Obstacle[] = []; coverOb: Obstacle[] = []; blockOb: Obstacle[] = []; scrubOb: Obstacle[] = []
+  blocked: Uint8Array; scrubG: Uint8Array; coverG: Uint8Array; danger: Float32Array
+  // pathfinding scratch
+  private hIdx: Int32Array; private hF: Float32Array; private hN = 0
+  private gS: Float32Array; private came: Int32Array; private seen: Int32Array; private done: Int32Array; private gen = 0
+
+  constructor(w: number, h: number, specs: ObstacleSpec[], seed: number) {
+    this.W = w; this.H = h; this.GW = Math.ceil(w / CELL); this.GH = Math.ceil(h / CELL); this.N = this.GW * this.GH
+    const N = this.N
+    this.blocked = new Uint8Array(N); this.scrubG = new Uint8Array(N); this.coverG = new Uint8Array(N); this.danger = new Float32Array(N)
+    this.hIdx = new Int32Array(N * 8); this.hF = new Float32Array(N * 8)
+    this.gS = new Float32Array(N); this.came = new Int32Array(N); this.seen = new Int32Array(N); this.done = new Int32Array(N)
+    const rng = mulberry32(seed)
+    for (const s of specs) this.ob.push(makeObstacle(s, rng))
+    this.index()
+    this.rebuildRegion(0, 0, w, h)
+  }
+
+  private index() {
+    this.losOb = this.ob.filter(o => o.los); this.coverOb = this.ob.filter(o => o.cover)
+    this.blockOb = this.ob.filter(o => o.block); this.scrubOb = this.ob.filter(o => o.k === 'scrub')
+  }
+
+  /** Recompute grid cells inside a rectangle (e.g. after a bridge is blown). */
+  rebuildRegion(x0: number, y0: number, x1: number, y1: number) {
+    const { GW, GH, W, H } = this
+    const gx0 = clamp(Math.floor(x0 / CELL) - 2, 0, GW - 1), gx1 = clamp(Math.ceil(x1 / CELL) + 2, 0, GW - 1)
+    const gy0 = clamp(Math.floor(y0 / CELL) - 2, 0, GH - 1), gy1 = clamp(Math.ceil(y1 / CELL) + 2, 0, GH - 1)
+    for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++) {
+      const i = gy * GW + gx, p = { x: gx * CELL + CELL / 2, y: gy * CELL + CELL / 2 }
+      let b = p.x > W - 4 || p.y > H - 4 ? 1 : 0, sc = 0, cv = 0
+      for (const o of this.ob) {
+        const d = edgeDist(p, o)
+        if (o.block && d < 7) b = 1
+        if (o.k === 'scrub' && d < -2) sc = 1
+        if (o.cover === 'hard' && d < 20) cv = 1
+      }
+      this.blocked[i] = b; this.scrubG[i] = sc; this.coverG[i] = cv
+    }
+  }
+
+  cellOf(x: number, y: number) { return clamp(Math.floor(y / CELL), 0, this.GH - 1) * this.GW + clamp(Math.floor(x / CELL), 0, this.GW - 1) }
+  ccx(i: number) { return (i % this.GW) * CELL + CELL / 2 }
+  ccy(i: number) { return Math.floor(i / this.GW) * CELL + CELL / 2 }
+  inScrub(p: Pt) { return this.scrubG[this.cellOf(p.x, p.y)] === 1 }
+  hasCover(p: Pt) { return this.coverG[this.cellOf(p.x, p.y)] === 1 }
+
+  nearestOpen(i: number) {
+    if (!this.blocked[i]) return i
+    const { GW, GH } = this, x0 = i % GW, y0 = (i / GW) | 0
+    for (let r = 1; r < 14; r++) {
+      let best = -1, bd = 1e9
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue
+        const x = x0 + dx, y = y0 + dy
+        if (x < 0 || y < 0 || x >= GW || y >= GH) continue
+        const j = y * GW + x
+        if (!this.blocked[j]) { const d = dx * dx + dy * dy; if (d < bd) { bd = d; best = j } }
+      }
+      if (best >= 0) return best
+    }
+    return i
+  }
+  pointBlocked(x: number, y: number) { const p = { x, y }; for (const o of this.blockOb) if (edgeDist(p, o) < 6) return true; return false }
+  openPoint(x: number, y: number): Pt {
+    x = clamp(x, 10, this.W - 10); y = clamp(y, 10, this.H - 10)
+    const i = this.cellOf(x, y)
+    if (!this.blocked[i] && !this.pointBlocked(x, y)) return { x, y }
+    const j = this.nearestOpen(i); return { x: this.ccx(j), y: this.ccy(j) }
+  }
+
+  /** Line of sight. Rocks are low (a man hugging one sees over it); buildings always block. */
+  los(a: Pt, b: Pt) {
+    for (const o of this.losOb) {
+      if (o.k === 'bld') { if (segHits(a, b, o, -3)) return false; continue }
+      if (!segHits(a, b, o, -2)) continue
+      if (edgeDist(a, o) < 14 || edgeDist(b, o) < 14) continue
+      return false
+    }
+    return true
+  }
+  /** Hit chance multiplier from cover between shooter s and target t. */
+  coverMult(s: Pt, t: Pt, hard: number, soft: number) {
+    let m = 1
+    for (const o of this.coverOb) {
+      if (o.k === 'scrub') { if (edgeDist(t, o) < 0) m = Math.min(m, soft); continue }
+      if (edgeDist(t, o) < 18 && edgeDist(s, o) > 18 && segHits(s, t, o, 3)) m = Math.min(m, hard)
+    }
+    return m
+  }
+
+  // ---------------- Pathfinding ----------------
+  cellCost(i: number, st: StanceCost) {
+    if (st === 'fallback') return 1
+    let c = 1; const sc = this.scrubG[i], cv = this.coverG[i]
+    if (st === 'stealthy') { c = sc ? 0.5 : 1.3; if (cv) c *= 0.85 }
+    else if (st === 'cautious') { if (cv) c *= 0.8; else if (sc) c *= 0.9 }
+    else if (sc) c *= 1.1
+    return c + this.danger[i]
+  }
+  /** Danger map: cautious and stealthy units route around enemies they know about. */
+  buildDanger(known: Pt[], st: StanceCost) {
+    this.danger.fill(0)
+    if (st === 'aggressive' || st === 'fallback') return
+    const { GW, GH } = this, w = st === 'stealthy' ? 3 : 1.4, r = 210, rc = Math.ceil(r / CELL)
+    for (const e of known) {
+      const ex = Math.floor(e.x / CELL), ey = Math.floor(e.y / CELL)
+      for (let y = Math.max(0, ey - rc); y <= Math.min(GH - 1, ey + rc); y++) for (let x = Math.max(0, ex - rc); x <= Math.min(GW - 1, ex + rc); x++) {
+        const d = Math.hypot(x * CELL + CELL / 2 - e.x, y * CELL + CELL / 2 - e.y)
+        if (d < r) this.danger[y * GW + x] += w * (1 - d / r)
+      }
+    }
+  }
+  private hPush(i: number, f: number) {
+    const { hIdx, hF } = this; let k = this.hN++
+    while (k > 0) { const p = (k - 1) >> 1; if (hF[p] <= f) break; hIdx[k] = hIdx[p]; hF[k] = hF[p]; k = p }
+    hIdx[k] = i; hF[k] = f
+  }
+  private hPop() {
+    const { hIdx, hF } = this; const top = hIdx[0]; this.hN--
+    if (this.hN === 0) return top
+    const li = hIdx[this.hN], lf = hF[this.hN]; let k = 0
+    for (;;) { let c = 2 * k + 1; if (c >= this.hN) break; if (c + 1 < this.hN && hF[c + 1] < hF[c]) c++; if (hF[c] >= lf) break; hIdx[k] = hIdx[c]; hF[k] = hF[c]; k = c }
+    hIdx[k] = li; hF[k] = lf; return top
+  }
+  findPath(sx: number, sy: number, tx: number, ty: number, st: StanceCost): Pt[] {
+    const { GW, GH, blocked, gS, came, seen, done } = this
+    const gen = ++this.gen; this.hN = 0
+    const end = this.openPoint(tx, ty)
+    const s = this.nearestOpen(this.cellOf(sx, sy)), g = this.nearestOpen(this.cellOf(end.x, end.y))
+    if (s === g) return [end]
+    const gx = g % GW, gy = (g / GW) | 0
+    const hh = (i: number) => { const dx = Math.abs((i % GW) - gx), dy = Math.abs(((i / GW) | 0) - gy); return (Math.max(dx, dy) + 0.4142 * Math.min(dx, dy)) * 0.42 }
+    seen[s] = gen; gS[s] = 0; came[s] = -1; this.hPush(s, hh(s))
+    let found = false, iter = 0
+    while (this.hN > 0) {
+      const cur = this.hPop()
+      if (done[cur] === gen) continue
+      done[cur] = gen
+      if (cur === g) { found = true; break }
+      if (++iter > 9000) break
+      const x = cur % GW, y = (cur / GW) | 0
+      for (const [dx, dy, m] of DIRS) {
+        const nx = x + dx, ny = y + dy
+        if (nx < 0 || ny < 0 || nx >= GW || ny >= GH) continue
+        const ni = ny * GW + nx
+        if (blocked[ni] || done[ni] === gen) continue
+        if (dx && dy && (blocked[y * GW + nx] || blocked[ny * GW + x])) continue
+        const ng = gS[cur] + m * this.cellCost(ni, st)
+        if (seen[ni] !== gen || ng < gS[ni]) { seen[ni] = gen; gS[ni] = ng; came[ni] = cur; this.hPush(ni, ng + hh(ni)) }
+      }
+    }
+    if (!found) return [end]
+    const cells: number[] = []
+    for (let c = g; c !== -1; c = came[c]) cells.push(c)
+    cells.reverse()
+    const pts = this.smooth(cells, st)
+    pts[pts.length - 1] = end
+    return pts
+  }
+  private lineOK(a: number, b: number, lim: number, st: StanceCost) {
+    const ax = this.ccx(a), ay = this.ccy(a), bx = this.ccx(b), by = this.ccy(b), d = Math.hypot(bx - ax, by - ay), n = Math.ceil(d / 5)
+    for (let k = 1; k < n; k++) {
+      const t = k / n, c = this.cellOf(ax + (bx - ax) * t, ay + (by - ay) * t)
+      if (this.blocked[c]) return false
+      if (this.cellCost(c, st) > lim + 0.001) return false
+    }
+    return true
+  }
+  private smooth(cells: number[], st: StanceCost): Pt[] {
+    const out: Pt[] = []; let i = 0
+    while (i < cells.length - 1) {
+      let lim = this.cellCost(cells[i], st), best = i + 1
+      for (let j = i + 1; j < cells.length && j < i + 40; j++) {
+        lim = Math.max(lim, this.cellCost(cells[j], st))
+        if (j === i + 1 || this.lineOK(cells[i], cells[j], lim, st)) best = j; else break
+      }
+      out.push({ x: this.ccx(cells[best]), y: this.ccy(cells[best]) }); i = best
+    }
+    if (!out.length) out.push({ x: this.ccx(cells[0]), y: this.ccy(cells[0]) })
+    return out
+  }
+
+  /** Candidate spots behind cover facing direction th (unit vector), near (x, y). */
+  coverSpots(x: number, y: number, radius: number, th: Pt, preferScrub: boolean) {
+    const c: { x: number; y: number; q: number }[] = []
+    for (const o of this.ob) {
+      if (o.k === 'scrub') {
+        if (preferScrub && Math.hypot(o.x - x, o.y - y) < radius + o.r) for (let k = 0; k < 3; k++) { const a = k * 2.1; c.push({ x: o.x + Math.cos(a) * o.r * 0.45, y: o.y + Math.sin(a) * o.r * 0.45, q: 2 }) }
+        continue
+      }
+      if (o.cover !== 'hard') continue
+      const ox = o.c ? o.x : o.x + o.w / 2, oy = o.c ? o.y : o.y + o.h / 2
+      if (Math.hypot(ox - x, oy - y) > radius + 40) continue
+      const size = o.c ? o.r : (Math.abs(th.x) * o.w) / 2 + (Math.abs(th.y) * o.h) / 2
+      const bx = ox - th.x * (size + 9), by = oy - th.y * (size + 9), px = -th.y, py = th.x
+      const span = o.c ? o.r * 0.7 : (Math.abs(px) * o.w) / 2 + (Math.abs(py) * o.h) / 2
+      const k = Math.max(1, Math.min(4, Math.round((span * 2) / 18)))
+      for (let i = 0; i < k; i++) { const off = k === 1 ? 0 : (-span + 2 * span * (i / (k - 1))) * 0.8; c.push({ x: bx + px * off, y: by + py * off, q: 1 }) }
+    }
+    return c.filter(p => p.x > 10 && p.y > 10 && p.x < this.W - 10 && p.y < this.H - 10 && !this.pointBlocked(p.x, p.y) && Math.hypot(p.x - x, p.y - y) < radius + 35)
+  }
+
+  /** Keep a point out of obstacles (used by the soft physics step). */
+  pushOut(s: Pt, rad: number) {
+    for (const o of this.blockOb) {
+      if (o.c) {
+        const dx = s.x - o.x, dy = s.y - o.y, d = Math.hypot(dx, dy), m = o.r + rad
+        if (d < m && d > 0.01) { s.x = o.x + (dx / d) * m; s.y = o.y + (dy / d) * m }
+      } else {
+        const nx = clamp(s.x, o.x, o.x + o.w), ny = clamp(s.y, o.y, o.y + o.h), dx = s.x - nx, dy = s.y - ny, d = Math.hypot(dx, dy)
+        if (d < rad) {
+          if (d > 0.01) { s.x = nx + (dx / d) * rad; s.y = ny + (dy / d) * rad }
+          else {
+            const l = s.x - o.x, r = o.x + o.w - s.x, t = s.y - o.y, b = o.y + o.h - s.y, m = Math.min(l, r, t, b)
+            if (m === l) s.x = o.x - rad; else if (m === r) s.x = o.x + o.w + rad; else if (m === t) s.y = o.y - rad; else s.y = o.y + o.h + rad
+          }
+        }
+      }
+    }
+    s.x = clamp(s.x, 6, this.W - 6); s.y = clamp(s.y, 6, this.H - 6)
+  }
+}
+
+const DIRS: [number, number, number][] = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.4142], [1, -1, 1.4142], [-1, 1, 1.4142], [-1, -1, 1.4142]]
+
+export function edgeDist(p: Pt, o: Obstacle) {
+  if (o.c) return Math.hypot(p.x - o.x, p.y - o.y) - o.r
+  const dx = Math.max(o.x - p.x, 0, p.x - o.x - o.w), dy = Math.max(o.y - p.y, 0, p.y - o.y - o.h)
+  return Math.hypot(dx, dy)
+}
+export function segHits(a: Pt, b: Pt, o: Obstacle, pad: number) {
+  return o.c ? segPointDist(a.x, a.y, b.x, b.y, o.x, o.y) < o.r + pad : segRect(a.x, a.y, b.x, b.y, o.x - pad, o.y - pad, o.x + o.w + pad, o.y + o.h + pad)
+}
+
+function makeObstacle(s: ObstacleSpec, rng: () => number): Obstacle {
+  const base = { x: s.x, y: s.y, r: 0, w: 0, h: 0 }
+  switch (s.k) {
+    case 'rock': {
+      const n = 7 + Math.floor(rng() * 4), poly: [number, number][] = []
+      for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + rng() * 0.3, rr = s.r * (0.85 + rng() * 0.25); poly.push([Math.cos(a) * rr, Math.sin(a) * rr]) }
+      return { ...base, k: 'rock', c: true, r: s.r, block: true, los: true, cover: 'hard', poly }
+    }
+    case 'bld': return { ...base, k: 'bld', c: false, w: s.w, h: s.h, block: true, los: true, cover: 'hard' }
+    case 'bags': return { ...base, k: 'bags', c: false, w: s.w, h: s.h, block: true, los: false, cover: 'hard' }
+    case 'scrub': {
+      const blobs: [number, number, number][] = [], n = 5 + Math.floor(s.r / 4)
+      for (let i = 0; i < n; i++) { const a = rng() * Math.PI * 2, d = Math.sqrt(rng()) * s.r * 0.72; blobs.push([Math.cos(a) * d, Math.sin(a) * d, 3 + rng() * s.r * 0.3]) }
+      return { ...base, k: 'scrub', c: true, r: s.r, block: false, los: false, cover: 'soft', blobs }
+    }
+    case 'post': return { ...base, k: 'post', post: s.post, c: true, r: s.r, block: true, los: false, cover: 'hard' }
+  }
+}

@@ -4,6 +4,8 @@ A casual real-time strategy game about toy army men, played in the browser. Comm
 
 **Play:** https://mattkuhn123.github.io/khaki-and-olive/
 
+**Rebuild preview:** https://mattkuhn123.github.io/khaki-and-olive/play/ (Operation Sandbox with the new unit triangle, once merged)
+
 ## How to play
 
 - Tap a squad card (or "All") to select squads.
@@ -15,3 +17,19 @@ A casual real-time strategy game about toy army men, played in the browser. Comm
 This is the first playable prototype: a single self-contained `index.html` with canvas graphics, Web Audio sound effects and an original soundtrack composed in BeepBox.
 
 Music playback uses the [BeepBox](https://github.com/johnnesky/beepbox) synth by John Nesky, included under the MIT license (notice kept in `index.html`).
+
+## The rebuild (`game/`)
+
+The rebuild is a TypeScript project in `game/`. Its build writes one self-contained page to `play/index.html`, so the prototype at the site root stays untouched.
+
+- **Balance numbers:** every damage, health, speed, cooldown and cost lives in [`game/src/data/stats.ts`](game/src/data/stats.ts).
+- **Rulebook:** [`game/RULEBOOK.md`](game/RULEBOOK.md) lists how the game works, one tested rule per line. Regenerate with `npm run rulebook`.
+- **Balance report:** [`game/balance-report.md`](game/balance-report.md) comes from bots playing whole missions and unit duels. Regenerate with `npm run balance`.
+
+```sh
+cd game
+npm install
+npm run dev        # play locally
+npm test           # rules tests
+npm run build      # writes ../play/index.html
+```

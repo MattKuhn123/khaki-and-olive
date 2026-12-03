@@ -1,0 +1,265 @@
+// How Khaki & Olive works, one rule per test. Every number comes from src/data/stats.ts.
+// Run `npm run rulebook` to turn these into RULEBOOK.md.
+import { describe, expect, it } from 'vitest'
+import { STATS } from '../src/data/stats'
+import { sandbox } from '../src/missions/sandbox'
+import { runBotGame } from '../src/bot/bot'
+import { duelStats } from '../src/bot/duel'
+import { reportData } from '../src/sim/report'
+import { Sim } from '../src/sim/sim'
+import { arena, place, run } from './helpers'
+
+describe('Riflemen: cheap, endless grunts', () => {
+  it(`a fallen rifleman pops back up next to his sergeant after ${STATS.riflemen.respawnMan} seconds`, () => {
+    const sim = arena({ rifles: true })
+    const alpha = sim.squads[0], man = alpha.members[3]
+    sim.kill(man, 'melt')
+    run(sim, STATS.riflemen.respawnMan - 0.5)
+    expect(man.alive).toBe(false)
+    run(sim, 1)
+    expect(man.alive).toBe(true)
+    expect(Math.hypot(man.x - alpha.leader!.x, man.y - alpha.leader!.y)).toBeLessThan(40)
+  })
+  it('riflemen never run out: a squad killed over and over keeps coming back', () => {
+    const sim = arena({ rifles: true })
+    const alpha = sim.squads[0]
+    for (let round = 0; round < 5; round++) {
+      for (const m of alpha.members) sim.kill(m, 'melt')
+      run(sim, STATS.riflemen.respawnSergeant + STATS.riflemen.respawnMan + 1)
+      expect(sim.aliveOf(alpha).length).toBe(STATS.riflemen.squadSize)
+    }
+  })
+  it('a dead sergeant comes back at a command post, and his men then rejoin him', () => {
+    const sim = arena({ rifles: true })
+    const alpha = sim.squads[0]
+    for (const m of alpha.members) sim.kill(m, 'melt')
+    run(sim, STATS.riflemen.respawnSergeant + 0.1)
+    const cp = sim.commandPosts()[0]
+    expect(alpha.leader!.alive).toBe(true)
+    expect(Math.hypot(alpha.leader!.x - cp.x, alpha.leader!.y - cp.y)).toBeLessThan(40)
+  })
+  it('losing riflemen does not count against Thrift', () => {
+    const sim = arena({ rifles: true })
+    for (const m of sim.squads[0].members) sim.kill(m, 'melt')
+    expect(sim.stats.riflesLost).toBe(STATS.riflemen.squadSize)
+    expect(sim.stats.specialsLost).toBe(0)
+  })
+  it('riflemen lob grenades at a tank that gets close: grunts can kill armor, slowly', () => {
+    const sim = arena()
+    const tank = place(sim, 'olive', ['tank'], 450, 300).members[0]
+    place(sim, 'khaki', ['rifle', 'rifle', 'rifle', 'rifle'], 410, 300 + STATS.grenade.range - 15)
+    run(sim, 20)
+    expect(tank.hp).toBeLessThan(tank.maxHp - STATS.grenade.damage)
+  })
+})
+
+describe('Special units: called in from a command post', () => {
+  it('each special comes from a small pool; once it is empty, no more can be called', () => {
+    const sim = arena()
+    const pool = STATS.specials.mg.pool
+    for (let i = 0; i < pool; i++) { sim.specials.mg.readyAt = 0; expect(sim.callSpecial('mg')).not.toBeNull() }
+    sim.specials.mg.readyAt = 0
+    expect(sim.callSpecial('mg')).toBeNull()
+  })
+  it('after a call, that special is on cooldown', () => {
+    const sim = arena()
+    expect(sim.callSpecial('bazooka')).not.toBeNull()
+    expect(sim.specialReady('bazooka')).toBe(false)
+    run(sim, STATS.specials.bazooka.cooldown + 0.1)
+    expect(sim.specialReady('bazooka')).toBe(true)
+  })
+  it('specials arrive at the command post nearest where you need them', () => {
+    const sim = arena({ points: [{ id: 'hill', name: 'Hill', x: 450, y: 100, r: 60, owner: 'khaki' }, { id: 'base', name: 'Trucks', x: 450, y: 550, r: 60, owner: 'khaki', base: true }] })
+    const sq = sim.callSpecial('mg', { x: 450, y: 150 })!
+    expect(sq.members[0].y).toBeLessThan(200)
+  })
+  it('specials never respawn, and every one lost counts against Thrift', () => {
+    const sim = arena()
+    sim.specials.tank.readyAt = 0
+    const sq = sim.callSpecial('tank')!
+    const tank = sq.members[0]
+    sim.kill(tank, 'burst')
+    run(sim, 60)
+    expect(tank.alive).toBe(false)
+    expect(sim.stats.specialsLost).toBe(1)
+  })
+  it(`the tank is the first special that isn't ready at the start: it arrives after ${STATS.specials.tank.firstReady} s`, () => {
+    const sim = arena()
+    expect(sim.specialReady('tank')).toBe(STATS.specials.tank.firstReady === 0)
+    run(sim, STATS.specials.tank.firstReady + 0.1)
+    expect(sim.specialReady('tank')).toBe(true)
+  })
+})
+
+describe('The triangle: machine gunners beat bazookas, bazookas beat tanks, tanks beat machine gunners', () => {
+  const SEEDS = 15
+  it('an MG team beats a bazooka team most of the time, but not always', () => {
+    const r = duelStats(['mg', 'mg'], ['bazooka', 'bazooka'], SEEDS)
+    expect(r.win).toBeGreaterThanOrEqual(0.6)
+  })
+  it('a bazooka team beats a tank most of the time, but not always', () => {
+    const r = duelStats(['bazooka', 'bazooka'], ['tank'], SEEDS)
+    expect(r.win).toBeGreaterThanOrEqual(0.6)
+    expect(r.lose).toBeGreaterThan(0)
+  })
+  it('a tank beats an MG team most of the time', () => {
+    const r = duelStats(['tank'], ['mg', 'mg'], SEEDS)
+    expect(r.win).toBeGreaterThanOrEqual(0.6)
+  })
+})
+
+describe('Weapons', () => {
+  it(`bullets barely scratch a tank: rifles do ${STATS.weapons.rifle.vsArmor * 100}% damage to armor`, () => {
+    const sim = arena()
+    const tank = place(sim, 'olive', ['tank'], 450, 200).members[0]
+    const man = place(sim, 'khaki', ['rifle'], 450, 350).members[0]
+    ;(sim as any).shoot(man, tank)
+    expect(tank.maxHp - tank.hp).toBeLessThanOrEqual(STATS.weapons.rifle.damage * 1.2 * STATS.weapons.rifle.vsArmor + 0.01)
+  })
+  it('a bazooka rocket is a real projectile that takes time to fly', () => {
+    const sim = arena()
+    const tank = place(sim, 'olive', ['tank'], 450, 150).members[0]
+    const baz = place(sim, 'khaki', ['bazooka'], 450, 350).members[0]
+    ;(sim as any).shoot(baz, tank)
+    expect(sim.rockets.length).toBe(1)
+    expect(tank.hp).toBe(tank.maxHp)
+  })
+  it(`a rocket aimed at a man mostly overshoots him: accuracy against men is x${STATS.weapons.bazooka.vsSoftAccuracy}`, () => {
+    const sim = arena()
+    const man = place(sim, 'olive', ['rifle'], 450, 150).members[0]
+    const baz = place(sim, 'khaki', ['bazooka'], 450, 350).members[0]
+    let direct = 0
+    for (let i = 0; i < 200; i++) { (sim as any).shoot(baz, man); direct += sim.rockets.pop()!.direct ? 1 : 0 }
+    expect(direct / 200).toBeLessThan(0.35)
+  })
+  it('the flamethrower ignores cover and only burns what is in front of it', () => {
+    const sim = arena({ obstacles: [{ k: 'bags', x: 420, y: 260, w: 60, h: 10 }] })
+    const behind = place(sim, 'olive', ['rifle'], 450, 245).members[0]
+    const side = place(sim, 'olive', ['rifle'], 380, 320).members[0]
+    const flamer = place(sim, 'khaki', ['flame'], 450, 320).members[0]
+    for (let i = 0; i < 4; i++) (sim as any).shoot(flamer, behind)
+    expect(behind.hp).toBeLessThan(behind.maxHp)
+    expect(side.hp).toBe(side.maxHp)
+  })
+  it(`hard cover between shooter and target cuts the hit chance to ${STATS.coverHard * 100}%`, () => {
+    const sim = arena({ obstacles: [{ k: 'bags', x: 420, y: 260, w: 60, h: 10 }] })
+    const t = place(sim, 'olive', ['rifle'], 450, 250).members[0]
+    const s = place(sim, 'khaki', ['rifle'], 450, 400).members[0]
+    const open = place(sim, 'olive', ['rifle'], 600, 250).members[0]
+    const s2 = place(sim, 'khaki', ['rifle'], 600, 400).members[0]
+    const a = (sim as any).hitChance(s, t, 150), b = (sim as any).hitChance(s2, open, 150)
+    expect(a / b).toBeCloseTo(STATS.coverHard, 5)
+  })
+})
+
+describe('Stray bullets', () => {
+  it('a missed shot keeps flying and can hit the next soldier in its path, friend or foe', () => {
+    const sim = arena()
+    const shooter = place(sim, 'khaki', ['rifle'], 450, 450).members[0]
+    const target = place(sim, 'olive', ['rifle'], 450, 300).members[0]
+    const behind = place(sim, 'olive', ['rifle'], 450, 250).members[0]
+    let hits = 0
+    for (let i = 0; i < 100; i++) if (sim.strayRound(shooter, target, 450, 290)?.u === behind) hits++
+    expect(hits).toBeGreaterThan(20)
+  })
+  it('a wall stops a stray round', () => {
+    const sim = arena({ obstacles: [{ k: 'bld', x: 400, y: 260, w: 100, h: 20 }] })
+    const shooter = place(sim, 'khaki', ['rifle'], 450, 450).members[0]
+    const target = place(sim, 'olive', ['rifle'], 450, 300).members[0]
+    place(sim, 'olive', ['rifle'], 450, 230)
+    for (let i = 0; i < 50; i++) expect(sim.strayRound(shooter, target, 450, 290)).toBeNull()
+  })
+  it('soldiers off to the side of the bullet line are safe', () => {
+    const sim = arena()
+    const shooter = place(sim, 'khaki', ['rifle'], 450, 450).members[0]
+    const target = place(sim, 'olive', ['rifle'], 450, 300).members[0]
+    place(sim, 'olive', ['rifle'], 450 + STATS.stray.width + 10, 250)
+    for (let i = 0; i < 50; i++) expect(sim.strayRound(shooter, target, 450, 290)).toBeNull()
+  })
+})
+
+describe('Objectives', () => {
+  const pt = { id: 'hill', name: 'Hill', x: 450, y: 300, r: 70, owner: 'olive' as const }
+  it(`three men standing in an empty circle take it in about ${Math.round(200 / (3 * STATS.capture.ratePerMan))} s`, () => {
+    const sim = arena({ points: [pt] })
+    place(sim, 'khaki', ['rifle', 'rifle', 'rifle'], 430, 300)
+    run(sim, 200 / (3 * STATS.capture.ratePerMan) + 1)
+    expect(sim.point('hill').owner).toBe('khaki')
+  })
+  it('no capture while any enemy is inside the circle', () => {
+    const sim = arena({ points: [pt] })
+    place(sim, 'khaki', ['rifle', 'rifle', 'rifle'], 430, 300)
+    const o = place(sim, 'olive', ['rifle'], 480, 330); o.members[0].hp = 1e9
+    run(sim, 5)
+    expect(sim.point('hill').prog).toBe(-100)
+  })
+  it(`taking a point earns ${STATS.commandPoints.perCapture} command points`, () => {
+    const sim = arena({ points: [pt] })
+    const before = sim.cp
+    place(sim, 'khaki', ['rifle', 'rifle', 'rifle'], 430, 300)
+    run(sim, 200 / (3 * STATS.capture.ratePerMan) + 1)
+    expect(sim.cp - before).toBeGreaterThanOrEqual(STATS.commandPoints.perCapture)
+  })
+  it('Operation Sandbox is lost if olive overruns the khaki trucks', () => {
+    const sim = new Sim(sandbox, { seed: 1, events: false })
+    sim.point('rally').prog = -100; sim.point('rally').owner = 'olive'
+    sim.tick()
+    expect(sim.over?.result).toBe('lose')
+  })
+})
+
+describe('Support powers', () => {
+  it(`artillery costs ${STATS.powers.arty.cost} command points and lands after a short warning`, () => {
+    const sim = arena(); sim.cp = 10
+    expect(sim.callPower('arty', { x: 450, y: 200 })).toBe(true)
+    expect(sim.cp).toBe(10 - STATS.powers.arty.cost)
+    expect(sim.shells.length).toBe(STATS.powers.arty.shells)
+  })
+  it('you cannot call a command-point power you cannot afford', () => {
+    const sim = arena(); sim.cp = 0
+    expect(sim.callPower('air', { x: 450, y: 200 })).toBe(false)
+  })
+  it('explosions hurt everyone, your own men too', () => {
+    const sim = arena()
+    const mine = place(sim, 'khaki', ['rifle'], 450, 300).members[0]
+    sim.explode(450, 305, 44, 130, { k: 'arty', kills: 0, left: 1 }, 0.5, 'khaki')
+    expect(mine.alive).toBe(false)
+    expect(sim.stats.ff).toBe(1)
+  })
+  it(`a supply drop gets every special ready ${STATS.powers.supply.specialCooldownCut} s sooner`, () => {
+    const sim = arena()
+    sim.callSpecial('mg'); const before = sim.specials.mg.readyAt
+    sim.powerReadyAt.supply = 0
+    sim.callPower('supply', { x: 450, y: 300 }); run(sim, 3)
+    expect(sim.specials.mg.readyAt).toBeCloseTo(before - STATS.powers.supply.specialCooldownCut, 5)
+  })
+})
+
+describe('Report card', () => {
+  it('Thrift counts only special units lost', () => {
+    const sim = arena({ rifles: true })
+    for (const m of sim.squads[0].members) sim.kill(m, 'melt')
+    sim.end('win')
+    expect(reportData(sim).medals.find(m => m.id === 'thrift')!.rank).toBe(3)
+    const sim2 = arena()
+    for (let i = 0; i < 6; i++) { sim2.specials.mg.readyAt = 0; sim2.specials.mg.left = 9; const q = sim2.callSpecial('mg')!; for (const m of q.members) sim2.kill(m, 'melt') }
+    sim2.end('win')
+    expect(reportData(sim2).medals.find(m => m.id === 'thrift')!.rank).toBe(0)
+  })
+})
+
+describe('Whole games', () => {
+  it('the same seed plays out exactly the same way', () => {
+    const a = runBotGame(sandbox, 42, 'commander', 240), b = runBotGame(sandbox, 42, 'commander', 240)
+    expect(a).toEqual(b)
+  })
+  it('a bot that plays the triangle can win Operation Sandbox', () => {
+    expect(runBotGame(sandbox, 1000, 'commander').result).toBe('win')
+  })
+  it('grunt spam is allowed: a riflemen-only bot can win, but it is slower and bloodier', () => {
+    const g = runBotGame(sandbox, 1000, 'grunts'), c = runBotGame(sandbox, 1000, 'commander')
+    expect(g.result).toBe('win')
+    expect(g.time).toBeGreaterThan(c.time)
+    expect(g.riflesLost).toBeGreaterThan(c.riflesLost)
+  })
+})

@@ -1,0 +1,104 @@
+import type { OrderType, PowerId, SpecialId, UnitKind, WeaponId } from '../data/stats'
+import type { Pt } from './geom'
+
+export type Side = 'khaki' | 'olive'
+export type Stance = 'aggressive' | 'cautious' | 'stealthy'
+export type DeathKind = 'melt' | 'burst' | 'burn'
+
+export interface Order { type: OrderType; x: number; y: number; stance: Stance; at: number; quiet: boolean; initial?: boolean }
+
+export interface Unit {
+  id: number
+  side: Side
+  kind: UnitKind
+  weapon: WeaponId
+  armored: boolean
+  x: number; y: number; face: number
+  hp: number; maxHp: number; alive: boolean
+  cool: number; burstLeft: number; grenadeCool: number
+  path: Pt[] | null; pi: number; spot: Pt | null
+  supp: number
+  target: Unit | null; nextScan: number
+  lastFired: number; lastShotAt: number; lastTargetAt: number
+  moving: boolean; holding: boolean; flaming: number
+  squad: Squad
+  attacker: Unit | null
+  isLeader: boolean
+  respawnAt: number | null
+}
+
+export type SquadRole = 'rifle' | 'special' | 'para' | 'olive'
+export type OliveAI = 'garrison' | 'patrol' | 'assault' | null
+
+export interface Squad {
+  id: number
+  side: Side
+  role: SquadRole
+  special?: SpecialId
+  name: string
+  key: string
+  num: number
+  members: Unit[]
+  leader: Unit | null
+  order: Order
+  arrived: boolean
+  ai: OliveAI
+  home: Pt
+  lastMsg: Record<string, number>
+  dead: boolean
+  lastReeval: number
+  compromisedUntil: number
+  noRespawn: boolean
+  wp: number
+  engaged: boolean
+  calledAt: number
+}
+
+export interface ControlPoint {
+  id: string; name: string; x: number; y: number; r: number
+  base: boolean           // khaki's own base: lose it and you lose
+  owner: Side | 'neutral'; prog: number; k: number; o: number
+}
+
+export interface Rocket { x: number; y: number; sx: number; sy: number; tx: number; ty: number; t0: number; land: number; side: Side; targetId: number; direct: boolean; owner: number }
+export interface Shell { x: number; y: number; land: number; r?: number; dmg?: number; bomb?: boolean; napalm?: boolean; run?: BlastRun; whistled?: boolean; done?: boolean }
+export interface BlastRun { k: 'arty' | 'air' | 'tank' | 'rocket' | 'grenade' | 'mortar'; kills: number; left: number }
+export interface Plane { kind: 'air' | 'napalm' | 'para'; x: number; y: number; bombs: { y: number; dropped: boolean }[]; target?: Pt; run?: BlastRun }
+export interface Fire { x: number; y: number; r: number; until: number; seed: number; acc: number }
+export interface Smoke { x: number; y: number; R: number; t0: number; until: number; seed: number }
+export interface Uav { x: number; y: number; r: number; t0: number; until: number }
+export interface Crate { x: number; y: number; t0: number; land: number; done?: boolean }
+export interface ParaDrop { pts: Pt[]; t0: number; land: number; done?: boolean }
+export interface Transport { id: number; x: number; y: number; ty: number; state: 'in' | 'drop' | 'out'; wait: number; men: UnitKind[]; name: string; hp: number; dead: boolean }
+
+export interface SeenRecord { x: number; y: number; t: number; e: Unit }
+
+export interface GameStats {
+  kLost: number; riflesLost: number; specialsLost: number; oLost: number
+  specialsCalled: number; respawns: number
+  multi: number; multiBonus: number; bestBlast: number
+  trucks: number; tanksKilled: number; bazookaTankKills: number
+  ff: number; sgtLost: number; airBest: number; artyBest: number; tankCap: boolean
+  oliveTanksSeen: number
+}
+
+export type SimEvent =
+  | { e: 'shot'; x1: number; y1: number; x2: number; y2: number; side: Side; weapon: WeaponId; hit: boolean; heavy?: boolean }
+  | { e: 'spark'; x: number; y: number }
+  | { e: 'rocket'; x: number; y: number }
+  | { e: 'flame'; x: number; y: number; a: number; side: Side }
+  | { e: 'explosion'; x: number; y: number; r: number; small?: boolean }
+  | { e: 'death'; x: number; y: number; face: number; side: Side; kind: UnitKind; how: DeathKind; bx: number; by: number }
+  | { e: 'hurt'; x: number; y: number; side: Side }
+  | { e: 'radio'; from: string; text: string; cmd?: boolean }
+  | { e: 'callout'; x: number; y: number; text: string; col: string }
+  | { e: 'sfx'; kind: 'whistle' | 'plane' | 'drone' | 'pop' | 'whoosh' | 'sizzle' | 'engine' | 'grenade'; x?: number; y?: number }
+  | { e: 'banner'; t: string; p: string }
+  | { e: 'ping'; x: number; y: number }
+  | { e: 'decal'; k: 'crate' | 'wreck' | 'scorch'; x: number; y: number; r?: number; face?: number; side?: Side }
+  | { e: 'orderFlash'; x: number; y: number }
+  | { e: 'respawn'; squad: string }
+  | { e: 'end'; result: 'win' | 'lose' }
+
+export type PowerState = Record<PowerId, number>
+export interface SpecialState { left: number; readyAt: number; called: number }
