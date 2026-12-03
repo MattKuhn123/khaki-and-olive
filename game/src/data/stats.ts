@@ -12,13 +12,14 @@
 export const STATS = {
   // ---------------- Soldiers and vehicles ----------------
   // armor: "soft" men take full damage; "armor" (tanks) multiplies incoming
-  // damage by the weapon's vsArmor number.
+  // damage by the weapon's vsArmor number. profile: how easy to hit (machine
+  // gunners lie prone, so they are smaller targets).
   units: {
-    rifle:   { name: 'Rifleman',     hp: 100, speed: 26, sight: 200, weapon: 'rifle',   armor: 'soft',  size: 5 },
-    mg:      { name: 'Machine gunner', hp: 110, speed: 22, sight: 220, weapon: 'mg',    armor: 'soft',  size: 5 },
-    bazooka: { name: 'Bazooka',      hp: 100, speed: 25, sight: 210, weapon: 'bazooka', armor: 'soft',  size: 5 },
-    flame:   { name: 'Flamethrower', hp: 130, speed: 27, sight: 180, weapon: 'flame',   armor: 'soft',  size: 5 },
-    tank:    { name: 'Tank',         hp: 520, speed: 30, sight: 230, weapon: 'cannon',  armor: 'armor', size: 16 },
+    rifle:   { name: 'Rifleman',     hp: 100, speed: 26, sight: 200, weapon: 'rifle',   armor: 'soft',  size: 5, profile: 1 },
+    mg:      { name: 'Machine gunner', hp: 110, speed: 22, sight: 220, weapon: 'mg',    armor: 'soft',  size: 5, profile: 0.6 },
+    bazooka: { name: 'Bazooka',      hp: 100, speed: 25, sight: 210, weapon: 'bazooka', armor: 'soft',  size: 5, profile: 1 },
+    flame:   { name: 'Flamethrower', hp: 130, speed: 27, sight: 180, weapon: 'flame',   armor: 'soft',  size: 5, profile: 1.1 },
+    tank:    { name: 'Tank',         hp: 520, speed: 30, sight: 230, weapon: 'cannon',  armor: 'armor', size: 16, profile: 1 },
   },
 
   // ---------------- Weapons ----------------
@@ -29,13 +30,15 @@ export const STATS = {
   // vsArmor: damage multiplier against tanks. vsSoftAccuracy: accuracy
   // multiplier against men (the bazooka's rocket overshoots small targets).
   // splash / splashDamage: blast radius and damage at the centre.
+  // falloff: how much accuracy drops at max range (0.6 = 60% worse).
+  // setup: the gunner stops to fire, even on Attack (heavy weapons).
   weapons: {
-    rifle:   { range: 210, cooldown: 1.9, accuracy: 0.50, damage: 38, suppress: 0.18, burst: 1, burstGap: 0,    vsArmor: 0.04, vsSoftAccuracy: 1,    splash: 0,  splashDamage: 0 },
-    mg:      { range: 250, cooldown: 2.4, accuracy: 0.30, damage: 30, suppress: 0.34, burst: 6, burstGap: 0.08, vsArmor: 0.05, vsSoftAccuracy: 1,    splash: 0,  splashDamage: 0 },
-    bazooka: { range: 245, cooldown: 4.2, accuracy: 0.80, damage: 175, suppress: 0.5, burst: 1, burstGap: 0,    vsArmor: 1.0,  vsSoftAccuracy: 0.3, splash: 22, splashDamage: 55 },
-    cannon:  { range: 245, cooldown: 3.0, accuracy: 0.60, damage: 40, suppress: 0.5,  burst: 1, burstGap: 0,    vsArmor: 0.45, vsSoftAccuracy: 1,    splash: 32, splashDamage: 85 },
+    rifle:   { range: 210, cooldown: 1.9, accuracy: 0.50, damage: 38, suppress: 0.18, burst: 1, burstGap: 0,    vsArmor: 0.04, vsSoftAccuracy: 1,    splash: 0,  splashDamage: 0, falloff: 0.6, setup: false },
+    mg:      { range: 250, cooldown: 2.4, accuracy: 0.30, damage: 30, suppress: 0.34, burst: 6, burstGap: 0.08, vsArmor: 0.5, vsSoftAccuracy: 1,    splash: 0,  splashDamage: 0, falloff: 0.5, setup: true },
+    bazooka: { range: 245, cooldown: 3.8, accuracy: 0.85, damage: 190, suppress: 0.5, burst: 1, burstGap: 0,    vsArmor: 1.0,  vsSoftAccuracy: 0.3, splash: 22, splashDamage: 55, falloff: 0.25, setup: true },
+    cannon:  { range: 245, cooldown: 3.0, accuracy: 0.55, damage: 40, suppress: 0.5,  burst: 1, burstGap: 0,    vsArmor: 0.45, vsSoftAccuracy: 1,    splash: 28, splashDamage: 50, falloff: 0.4, setup: false },
     // The flamethrower sprays a cone every `cooldown` seconds. It ignores cover.
-    flame:   { range: 90,  cooldown: 0.25, accuracy: 1, damage: 11, suppress: 0.35, burst: 1, burstGap: 0,    vsArmor: 0.3,  vsSoftAccuracy: 1,    splash: 0,  splashDamage: 0 },
+    flame:   { range: 90,  cooldown: 0.25, accuracy: 1, damage: 11, suppress: 0.35, burst: 1, burstGap: 0,    vsArmor: 0.3,  vsSoftAccuracy: 1,    splash: 0,  splashDamage: 0, falloff: 0, setup: false },
   },
   flameCone: 0.42,           // half-angle of the flame cone, in radians
   rocketSpeed: 230,          // bazooka rocket flight speed
@@ -104,7 +107,7 @@ export const STATS = {
   quartermaster: { budget: 7, maxPowers: 4 },
 
   // ---------------- Objectives ----------------
-  capture: { ratePerMan: 3.5, maxMen: 3 },  // progress points per second (100 to capture)
+  capture: { ratePerMan: 3.5, maxMen: 3, baseMult: 0.5 },  // progress points per second (100 to capture); the khaki trucks fall at half speed
   explosion: { radius: 44, damage: 130 },   // olive mortar shells
 }
 

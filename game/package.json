@@ -8,7 +8,8 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "balance": "tsx src/bot/balance.ts"
+    "balance": "tsx src/bot/balance.ts",
+    "rulebook": "node scripts/rulebook.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",

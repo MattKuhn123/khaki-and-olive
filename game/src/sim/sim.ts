@@ -15,7 +15,7 @@ export const DT = 1 / 60
 const ORDER_STANCE: Record<OrderType, Stance> = { move: 'cautious', attack: 'aggressive', defend: 'cautious', recon: 'stealthy', fallback: 'aggressive' }
 const SPECIAL_KEY: Record<SpecialId, string> = { mg: 'G', bazooka: 'Z', tank: 'T', flame: 'F' }
 
-export interface SimOptions { seed?: number; powers?: PowerId[]; events?: boolean }
+export interface SimOptions { seed?: number; powers?: PowerId[]; events?: boolean; noRifles?: boolean }
 
 export class Sim {
   readonly mission: MissionDef
@@ -72,7 +72,7 @@ export class Sim {
     this.points = mission.points.map(p => ({ ...p, base: !!p.base, prog: p.owner === 'khaki' ? 100 : -100, k: 0, o: 0 }))
     // Khaki rifle squads: cheap, endless grunts.
     const names = ['Alpha', 'Bravo', 'Charlie', 'Delta']
-    for (let i = 0; i < STATS.riflemen.squads; i++) {
+    for (let i = 0; i < (opts.noRifles ? 0 : STATS.riflemen.squads); i++) {
       const home = mission.anchors[`rifles${i + 1}`] ?? mission.anchors.rally
       const n = STATS.riflemen.squadSize, spots: Pt[] = []
       for (let j = 0; j < n; j++) spots.push(this.world.openPoint(home.x - 30 + (j % 4) * 20, home.y - 10 + Math.floor(j / 4) * 20))
@@ -381,6 +381,7 @@ export class Sim {
     let halt = false
     if (s.path && o.type !== 'fallback') {
       if (fire && o.stance === 'cautious') halt = true
+      if (fire && W.setup) halt = true
       if (fire && comp && o.type === 'recon') halt = true
       if (s.supp > STATS.pinnedAt && o.stance !== 'aggressive' && !s.armored) halt = true
     }
@@ -419,12 +420,13 @@ export class Sim {
 
   private hitChance(s: Unit, t: Unit, d: number, coverOK = true) {
     const W = STATS.weapons[s.weapon]
-    let p = W.accuracy * (1 - 0.6 * Math.pow(d / W.range, 1.2))
+    let p = W.accuracy * (1 - W.falloff * Math.pow(d / W.range, 1.2))
     if (!t.armored) p *= W.vsSoftAccuracy
     if (s.moving) p *= STATS.movingShooter
     p *= 1 - STATS.suppressedAccuracy * s.supp
     if (coverOK) p *= this.world.coverMult(s, t, STATS.coverHard, STATS.coverScrub)
     if (t.moving) p *= STATS.movingTarget
+    p *= STATS.units[t.kind].profile
     if (s.squad.leader && !s.squad.leader.alive) p *= STATS.leaderlessAccuracy
     return p
   }
@@ -522,6 +524,8 @@ export class Sim {
   }
   private rocketsTick() {
     for (const r of this.rockets) {
+      // a rocket on target follows it (it was aimed with a lead); a miss flies straight on
+      if (r.direct) { const tg = this.units.find(u => u.id === r.targetId); if (tg && tg.alive) { r.tx = tg.x; r.ty = tg.y } }
       const f = clamp((this.t - r.t0) / (r.land - r.t0), 0, 1)
       r.x = r.sx + (r.tx - r.sx) * f; r.y = r.sy + (r.ty - r.sy) * f
       if (f < 1) continue
@@ -672,8 +676,9 @@ export class Sim {
       for (const s of this.units) { if (!s.alive) continue; if ((s.x - pt.x) ** 2 + (s.y - pt.y) ** 2 < pt.r * pt.r) { if (s.side === 'khaki') k++; else o++ } }
       pt.k = k; pt.o = o
       const before = pt.owner
-      if (k && !o) pt.prog = Math.min(100, pt.prog + dt * Math.min(k, C.maxMen) * C.ratePerMan)
-      else if (o && !k) pt.prog = Math.max(-100, pt.prog - dt * Math.min(o, C.maxMen) * C.ratePerMan)
+      const rate = C.ratePerMan * (pt.base ? C.baseMult : 1)
+      if (k && !o) pt.prog = Math.min(100, pt.prog + dt * Math.min(k, C.maxMen) * rate)
+      else if (o && !k) pt.prog = Math.max(-100, pt.prog - dt * Math.min(o, C.maxMen) * rate)
       if (pt.prog >= 100) pt.owner = 'khaki'
       else if (pt.prog <= -100) pt.owner = 'olive'
       else if ((pt.owner === 'khaki' && pt.prog < 0) || (pt.owner === 'olive' && pt.prog > 0)) pt.owner = 'neutral'
