@@ -153,7 +153,7 @@ describe('Weapons', () => {
 })
 
 describe('Stray bullets', () => {
-  it('a missed shot keeps flying and can hit the next soldier in its path, friend or foe', () => {
+  it('a missed shot keeps flying and can hit the next enemy in its path', () => {
     const sim = arena()
     const shooter = place(sim, 'khaki', ['rifle'], 450, 450).members[0]
     const target = place(sim, 'olive', ['rifle'], 450, 300).members[0]
@@ -161,6 +161,26 @@ describe('Stray bullets', () => {
     let hits = 0
     for (let i = 0; i < 100; i++) if (sim.strayRound(shooter, target, 450, 290)?.u === behind) hits++
     expect(hits).toBeGreaterThan(20)
+  })
+  it('friendly fire is off: a stray bullet passes harmlessly through your own men', () => {
+    expect(STATS.friendlyFire).toBe(false)
+    const sim = arena()
+    const shooter = place(sim, 'khaki', ['rifle'], 450, 450).members[0]
+    const target = place(sim, 'olive', ['rifle'], 450, 200).members[0]
+    place(sim, 'khaki', ['rifle'], 450, 300)
+    for (let i = 0; i < 50; i++) expect(sim.strayRound(shooter, target, 450, 190)?.u.side).not.toBe('khaki')
+  })
+  it('turning friendly fire on in the stats file lets strays hit your own men again', () => {
+    STATS.friendlyFire = true
+    try {
+      const sim = arena()
+      const shooter = place(sim, 'khaki', ['rifle'], 450, 450).members[0]
+      const target = place(sim, 'olive', ['rifle'], 450, 200).members[0]
+      const mine = place(sim, 'khaki', ['rifle'], 450, 300).members[0]
+      let hits = 0
+      for (let i = 0; i < 100; i++) if (sim.strayRound(shooter, target, 450, 190)?.u === mine) hits++
+      expect(hits).toBeGreaterThan(20)
+    } finally { STATS.friendlyFire = false }
   })
   it('a wall stops a stray round', () => {
     const sim = arena({ obstacles: [{ k: 'bld', x: 400, y: 260, w: 100, h: 20 }] })
@@ -219,12 +239,24 @@ describe('Support powers', () => {
     const sim = arena(); sim.cp = 0
     expect(sim.callPower('air', { x: 450, y: 200 })).toBe(false)
   })
-  it('explosions hurt everyone, your own men too', () => {
+  it('your own shells and rockets only hurt the enemy', () => {
     const sim = arena()
     const mine = place(sim, 'khaki', ['rifle'], 450, 300).members[0]
+    const theirs = place(sim, 'olive', ['rifle'], 455, 305).members[0]
     sim.explode(450, 305, 44, 130, { k: 'arty', kills: 0, left: 1 }, 0.5, 'khaki')
-    expect(mine.alive).toBe(false)
-    expect(sim.stats.ff).toBe(1)
+    expect(mine.alive).toBe(true)
+    expect(theirs.alive).toBe(false)
+    expect(sim.stats.ff).toBe(0)
+  })
+  it('with friendly fire turned on, explosions hurt your own men too', () => {
+    STATS.friendlyFire = true
+    try {
+      const sim = arena()
+      const mine = place(sim, 'khaki', ['rifle'], 450, 300).members[0]
+      sim.explode(450, 305, 44, 130, { k: 'arty', kills: 0, left: 1 }, 0.5, 'khaki')
+      expect(mine.alive).toBe(false)
+      expect(sim.stats.ff).toBe(1)
+    } finally { STATS.friendlyFire = false }
   })
   it(`a supply drop gets every special ready ${STATS.powers.supply.specialCooldownCut} s sooner`, () => {
     const sim = arena()

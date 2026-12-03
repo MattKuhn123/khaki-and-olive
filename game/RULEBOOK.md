@@ -36,7 +36,9 @@ Regenerate with `npm run rulebook`.
 
 ## Stray bullets
 
-- ✓ A missed shot keeps flying and can hit the next soldier in its path, friend or foe
+- ✓ A missed shot keeps flying and can hit the next enemy in its path
+- ✓ Friendly fire is off: a stray bullet passes harmlessly through your own men
+- ✓ Turning friendly fire on in the stats file lets strays hit your own men again
 - ✓ A wall stops a stray round
 - ✓ Soldiers off to the side of the bullet line are safe
 
@@ -51,7 +53,8 @@ Regenerate with `npm run rulebook`.
 
 - ✓ Artillery costs 3 command points and lands after a short warning
 - ✓ You cannot call a command-point power you cannot afford
-- ✓ Explosions hurt everyone, your own men too
+- ✓ Your own shells and rockets only hurt the enemy
+- ✓ With friendly fire turned on, explosions hurt your own men too
 - ✓ A supply drop gets every special ready 15 s sooner
 
 ## Report card
