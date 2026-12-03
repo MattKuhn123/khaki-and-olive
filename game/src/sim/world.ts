@@ -136,6 +136,17 @@ export class World {
       }
     }
   }
+  /** Flanking: make every cell an enemy can see costly, so the path sneaks round behind cover. */
+  addSightDanger(known: Pt[], w: number, r = 260) {
+    const { GW, GH } = this, rc = Math.ceil(r / CELL)
+    for (const e of known) {
+      const ex = Math.floor(e.x / CELL), ey = Math.floor(e.y / CELL)
+      for (let y = Math.max(0, ey - rc); y <= Math.min(GH - 1, ey + rc); y++) for (let x = Math.max(0, ex - rc); x <= Math.min(GW - 1, ex + rc); x++) {
+        const p = { x: x * CELL + CELL / 2, y: y * CELL + CELL / 2 }, d = Math.hypot(p.x - e.x, p.y - e.y)
+        if (d < r && this.los(e, p)) this.danger[y * GW + x] += w * (1 - d / r)
+      }
+    }
+  }
   private hPush(i: number, f: number) {
     const { hIdx, hF } = this; let k = this.hN++
     while (k > 0) { const p = (k - 1) >> 1; if (hF[p] <= f) break; hIdx[k] = hIdx[p]; hF[k] = hF[p]; k = p }

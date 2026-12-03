@@ -5,7 +5,7 @@ export type Side = 'khaki' | 'olive'
 export type Stance = 'aggressive' | 'cautious' | 'stealthy'
 export type DeathKind = 'melt' | 'burst' | 'burn'
 
-export interface Order { type: OrderType; x: number; y: number; stance: Stance; at: number; quiet: boolean; initial?: boolean }
+export interface Order { type: OrderType; x: number; y: number; stance: Stance; at: number; quiet: boolean; initial?: boolean; target?: Unit | null }
 
 export interface Unit {
   id: number

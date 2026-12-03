@@ -228,6 +228,88 @@ describe('Objectives', () => {
   })
 })
 
+describe('Orders: what you get depends on where you press', () => {
+  it('Take on an enemy objective: the men rush in and spread out inside the circle', () => {
+    const sim = arena({ points: [{ id: 'hill', name: 'Hill', x: 450, y: 200, r: 70, owner: 'olive' }] })
+    const sq = place(sim, 'khaki', ['rifle', 'rifle', 'rifle', 'rifle'], 400, 520)
+    sim.issue(sq, 'take', 450, 200)
+    run(sim, 40)
+    for (const m of sq.members) expect(Math.hypot(m.x - 450, m.y - 200)).toBeLessThan(70)
+    expect(sim.point('hill').owner).toBe('khaki')
+  })
+  it('Attack on an enemy soldier: the whole squad shoots that one first', () => {
+    const sim = arena()
+    const sq = place(sim, 'khaki', ['rifle', 'rifle', 'rifle'], 420, 450)
+    const a = place(sim, 'olive', ['rifle'], 380, 310).members[0], b = place(sim, 'olive', ['rifle'], 470, 300).members[0]
+    a.hp = b.hp = 1e9
+    run(sim, 0.5)
+    sim.issue(sq, 'attack', b.x, b.y, false, b)
+    run(sim, 1)
+    for (const m of sq.members) expect(m.target).toBe(b)
+  })
+  it(`Suppress: the squad stays put and pins its target (x${STATS.orders.suppress.suppression} suppression, even near misses count)`, () => {
+    const sim = arena()
+    const sq = place(sim, 'khaki', ['rifle', 'rifle', 'rifle', 'rifle'], 420, 450)
+    const t = place(sim, 'olive', ['rifle'], 450, 300).members[0]; t.hp = 1e9
+    run(sim, 0.5)
+    const before = sq.members.map(m => [m.x, m.y])
+    sim.issue(sq, 'suppress', t.x, t.y, false, t)
+    let pinned = 0
+    for (let i = 0; i < 8; i++) { run(sim, 0.5); if (t.supp > STATS.pinnedAt) pinned++ }
+    expect(pinned).toBeGreaterThan(3)
+    sq.members.forEach((m, i) => expect(Math.hypot(m.x - before[i][0], m.y - before[i][1])).toBeLessThan(3))
+  })
+  it('Suppress pins harder than a plain Attack', () => {
+    let sup = 0, att = 0
+    for (const [type, seed] of [['suppress', 1], ['attack', 1], ['suppress', 2], ['attack', 2]] as const) {
+      const sim = arena({ seed })
+      const sq = place(sim, 'khaki', ['rifle', 'rifle', 'rifle'], 420, 450)
+      const t = place(sim, 'olive', ['rifle'], 450, 300).members[0]; t.hp = 1e9
+      run(sim, 0.5); sim.issue(sq, type, t.x, t.y, true, t)
+      let total = 0; for (let i = 0; i < 12; i++) { run(sim, 0.5); total += t.supp }
+      if (type === 'suppress') sup += total; else att += total
+    }
+    expect(sup).toBeGreaterThan(att * 1.3)
+  })
+  it('Flank: the squad circles round to a spot where the target has no cover', () => {
+    // an olive gunner dug in behind a wall facing south, khaki coming from the south
+    const sim = arena({ obstacles: [{ k: 'bags', x: 420, y: 255, w: 60, h: 10 }] })
+    const sq = place(sim, 'khaki', ['rifle', 'rifle', 'rifle'], 430, 480)
+    const t = place(sim, 'olive', ['rifle'], 450, 245).members[0]; t.hp = 1e9
+    run(sim, 0.5)
+    sim.issue(sq, 'flank', t.x, t.y, false, t)
+    const spot = { x: sq.order.x, y: sq.order.y }
+    expect(sim.world.coverMult(spot, t, STATS.coverHard, STATS.coverScrub)).toBe(1)
+    const a1 = Math.atan2(480 - t.y, 450 - t.x), a2 = Math.atan2(spot.y - t.y, spot.x - t.x)
+    expect(Math.abs(Math.atan2(Math.sin(a2 - a1), Math.cos(a2 - a1)))).toBeGreaterThan(0.8)
+  })
+  it('Escort: the squad follows a friendly tank and stays close to it', () => {
+    const sim = arena()
+    const sq = place(sim, 'khaki', ['rifle', 'rifle', 'rifle'], 300, 500)
+    const tank = place(sim, 'khaki', ['tank'], 350, 500).members[0]
+    sim.issue(sq, 'escort', tank.x, tank.y, false, tank)
+    sim.issue(tank.squad, 'move', 650, 200, true)
+    run(sim, 25)
+    const c = { x: sq.members.reduce((a, m) => a + m.x, 0) / 3, y: sq.members.reduce((a, m) => a + m.y, 0) / 3 }
+    expect(Math.hypot(c.x - tank.x, c.y - tank.y)).toBeLessThan(90)
+  })
+  it('when the target of an order dies, the squad digs in where it is', () => {
+    const sim = arena()
+    const sq = place(sim, 'khaki', ['rifle', 'rifle'], 420, 450)
+    const t = place(sim, 'olive', ['rifle'], 450, 300).members[0]
+    run(sim, 0.5); sim.issue(sq, 'suppress', t.x, t.y, true, t)
+    sim.damage(t, 1e9, 'melt', null)
+    run(sim, 1)
+    expect(sq.order.type).toBe('defend')
+  })
+  it('Fall back sends the squad running home to the trucks', () => {
+    const sim = arena()
+    const sq = place(sim, 'khaki', ['rifle', 'rifle'], 450, 200)
+    sim.issue(sq, 'fallback', 0, 0)
+    expect(sq.order.x).toBeCloseTo(sq.home.x, -1); expect(sq.order.y).toBeCloseTo(sq.home.y, -1)
+  })
+})
+
 describe('Support powers', () => {
   it(`artillery costs ${STATS.powers.arty.cost} command points and lands after a short warning`, () => {
     const sim = arena(); sim.cp = 10
