@@ -6,14 +6,23 @@ import { centroid, type Sim } from '../sim/sim'
 import { clamp } from '../sim/geom'
 import type { Side, SimEvent, Squad, Unit } from '../sim/types'
 import { paintTerrain, rr } from './terrain'
+import * as F from './figures'
+import type { Pal, Grime, ChunkShape, FigKind } from './figures'
 
 export const PAL = { khaki: '#cdb47b', khakiDeep: '#8a7444', khakiLight: '#e6d39e', olive: '#6f7f3d', oliveDeep: '#434f26', oliveLight: '#93a35a' }
 const R = (a: number, b: number) => a + Math.random() * (b - a)
+const angDiff = (a: number, b: number) => { let d = (b - a) % 6.2832; if (d > Math.PI) d -= 6.2832; if (d < -Math.PI) d += 6.2832; return d }
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 type Part = { k: string; x: number; y: number; vx?: number; vy?: number; life: number; max: number; r?: number; rot?: number; vr?: number; col?: string; sz?: number; delay?: number; gray?: number; a?: number }
-type Decal = { k: string; x: number; y: number; t0?: number; col?: string; deep?: string; n?: number[]; face?: number; r?: number; rot?: number; sz?: number; scale?: number; side?: Side }
+type Decal = { pal?: Pal; bit?: Bit; k: string; x: number; y: number; t0?: number; col?: string; deep?: string; n?: number[]; face?: number; r?: number; rot?: number; sz?: number; scale?: number; side?: Side }
 type Flyer = { x: number; y: number; z: number; vx: number; vy: number; vz: number; rot: number; vr: number; col: string; deep: string; light: string; done?: boolean; bounced?: boolean; n: number[] }
+// per-figure look and animation state, purely visual
+type Vis = { P: Pal; grime: Grime; ph: number; hopA: number; kick: number; aim: number; setup: number; hull: number; turret: number; tread: number; lx: number; ly: number; fired: number; moving: boolean }
+// a fallen figure: tips over (or flies), then melts into a puddle
+type Corpse = { x: number; y: number; kind: string; side: Side; P: Pal; t: number; land: number; dir: number; sign: number; maimed: boolean; burn: boolean; n: number[]; fling: { z: number; vx: number; vy: number; vz: number; rot: number; spin: number } | null; done?: boolean }
+// a flying piece of plastic: an arm, a leg, a head, a gun or a helmet
+type Bit = { shape: ChunkShape | 'helmet'; kind: string; P: Pal; x: number; y: number; z: number; vx: number; vy: number; vz: number; rot: number; spin: number; b: number; done?: boolean }
 
 export interface SelState { squads: Squad[]; all: boolean }
 
@@ -25,6 +34,8 @@ export class Renderer {
   mess: HTMLCanvasElement; mctx: CanvasRenderingContext2D; MS = 1.5
   fog: HTMLCanvasElement; fctx: CanvasRenderingContext2D
   parts: Part[] = []; decals: Decal[] = []; flyers: Flyer[] = []
+  vis = new Map<Unit, Vis>(); corpses: Corpse[] = []; bits: Bit[] = []
+  figMode = true; FS = 1; TS = 1
   tracers: { x1: number; y1: number; x2: number; y2: number; life: number; side: Side; heavy?: boolean; mg?: boolean }[] = []
   callouts: { x: number; y: number; text: string; col: string; t0: number }[] = []
   pings: { x: number; y: number; t0: number }[] = []
@@ -45,6 +56,7 @@ export class Renderer {
     this.mess.width = sim.W * this.MS; this.mess.height = sim.H * this.MS; this.mctx.setTransform(this.MS, 0, 0, this.MS, 0, 0)
     this.fog.width = sim.W / 2; this.fog.height = sim.H / 2
     this.parts = []; this.decals = []; this.flyers = []; this.tracers = []; this.callouts = []; this.pings = []
+    this.vis = new Map(); this.corpses = []; this.bits = []
     if (!keepView) this.view.init = false
     this.resize()
   }
@@ -83,8 +95,9 @@ export class Renderer {
     const t = this.sim!.t
     switch (ev.e) {
       case 'shot': {
-        this.tracers.push({ x1: ev.x1, y1: ev.y1, x2: ev.x2, y2: ev.y2, life: ev.heavy ? 0.12 : ev.weapon === 'mg' ? 0.12 : 0.09, side: ev.side, heavy: ev.heavy, mg: ev.weapon === 'mg' })
-        this.parts.push({ k: 'flash', x: ev.x1, y: ev.y1, life: 0.06, max: 0.06 })
+        const z1 = !this.figMode ? 0 : ev.heavy ? 11 * this.TS : ev.weapon === 'mg' ? 5 * this.FS : 12 * this.FS, z2 = this.figMode && ev.hit ? 10 * this.FS : 0
+        this.tracers.push({ x1: ev.x1, y1: ev.y1 - z1, x2: ev.x2, y2: ev.y2 - z2, life: ev.heavy ? 0.12 : ev.weapon === 'mg' ? 0.12 : 0.09, side: ev.side, heavy: ev.heavy, mg: ev.weapon === 'mg' })
+        this.parts.push({ k: 'flash', x: ev.x1, y: ev.y1 - z1, life: 0.06, max: 0.06 })
         if (!ev.hit) this.parts.push({ k: 'dust', x: ev.x2, y: ev.y2, life: 0.5, max: 0.5, r: 2 })
         play(ev.heavy ? 'cannon' : ev.weapon === 'mg' ? 'mg' : 'rifle', ev.x1, ev.y1)
         break
@@ -112,18 +125,30 @@ export class Renderer {
     }
   }
   private death(ev: Extract<SimEvent, { e: 'death' }>, t: number, play: (k: string, x?: number, y?: number) => void) {
-    const khaki = ev.side === 'khaki', col = khaki ? PAL.khaki : PAL.olive, deep = khaki ? PAL.khakiDeep : PAL.oliveDeep
     if (ev.kind === 'tank') return
-    const n: number[] = []; for (let i = 0; i < 9; i++) n.push(0.72 + Math.random() * 0.5)
+    let best: Unit | null = null, bd = 1e9
+    for (const u of this.sim!.units) if (u.side === ev.side && u.kind === ev.kind) { const d = Math.hypot(u.x - ev.x, u.y - ev.y); if (d < bd) { bd = d; best = u } }
+    const P = (best && this.vis.get(best)?.P) || F.variedPal(ev.side)
+    const n: number[] = []; for (let i = 0; i < 9; i++) n.push(R(0.75, 1.2))
+    let dir = Math.atan2(ev.y - ev.by, ev.x - ev.bx); if (!isFinite(dir) || (ev.x === ev.bx && ev.y === ev.by)) dir = ev.face + Math.PI
+    dir += R(-0.4, 0.4)
+    const c: Corpse = { x: ev.x, y: ev.y, kind: ev.kind, side: ev.side, P, t: 0, land: 0, dir, sign: Math.cos(dir) >= 0 ? 1 : -1, maimed: false, burn: ev.how === 'burn', n, fling: null }
     if (ev.how === 'burst') {
-      let dx = ev.x - ev.bx, dy = ev.y - ev.by; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl
-      const v = R(110, 220)
-      this.flyers.push({ x: ev.x, y: ev.y, z: 2, vx: dx * v + R(-30, 30), vy: dy * v + R(-30, 30), vz: R(170, 280), rot: ev.face, vr: R(-16, 16), col, deep, light: khaki ? PAL.khakiLight : PAL.oliveLight, n })
+      c.maimed = true
+      const v = R(50, 110); c.fling = { z: 2, vx: Math.cos(dir) * v, vy: Math.sin(dir) * v * 0.8, vz: R(150, 230), rot: 0, spin: R(-9, 9) }
+      this.bit(c, 'head', 1.2); this.bit(c, 'arm', 1); this.bit(c, 'arm', 1); this.bit(c, 'gun', 0.9); if (Math.random() < 0.6) this.bit(c, 'leg', 0.8)
+      for (let i = 0; i < 5; i++) this.parts.push({ k: 'chip', x: ev.x, y: ev.y - 8, vx: R(-70, 70), vy: R(-70, 40), rot: R(0, 6), vr: R(-14, 14), life: 0.6, max: 0.6, col: P.col, sz: R(1.4, 2.4) })
     } else {
-      this.decals.push({ k: 'melt', x: ev.x, y: ev.y, t0: t, col, deep, n, face: ev.face })
-      for (let i = 0; i < 5; i++) this.parts.push({ k: 'smoke', x: ev.x + R(-3, 3), y: ev.y + R(-3, 3), vx: R(-4, 4), vy: R(-14, -6), life: R(1.2, 2.2), max: 2.2, r: R(2, 4), delay: i * 0.25, gray: ev.how === 'burn' ? 50 : 90 + Math.random() * 40 })
+      if (ev.how !== 'burn' && Math.random() < 0.35) this.bit(c, 'helmet', 0.8)
+      if (ev.how !== 'burn' && Math.random() < 0.3) this.bit(c, 'arm', 0.6)
+      for (let i = 0; i < 5; i++) this.parts.push({ k: 'smoke', x: ev.x + R(-3, 3), y: ev.y - 6 + R(-3, 3), vx: R(-4, 4), vy: R(-14, -6), life: R(1.2, 2.2), max: 2.2, r: R(2, 4), delay: 0.8 + i * 0.25, gray: ev.how === 'burn' ? 50 : 90 + Math.random() * 40 })
       play('sizzle', ev.x, ev.y)
     }
+    this.corpses.push(c); if (this.corpses.length > 60) this.corpses.shift()
+  }
+  private bit(c: Corpse, shape: ChunkShape | 'helmet', f: number) {
+    const a = c.dir + R(-1.1, 1.1), sp = R(40, 90) * f
+    this.bits.push({ shape, kind: c.kind, P: c.P, x: c.x, y: c.y, z: shape === 'head' || shape === 'helmet' ? 20 : shape === 'leg' ? 6 : 15, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.8, vz: R(90, 160) * f, rot: R(0, 6.28), spin: R(-16, 16), b: 0 })
   }
   explodeFx(x: number, y: number, r: number, small?: boolean) {
     this.parts.push({ k: 'boom', x, y, life: 0.35, max: 0.35, r: r * 1.05 })
@@ -148,65 +173,129 @@ export class Renderer {
     for (const t of this.tracers) t.life -= dt
     this.tracers = this.tracers.filter(t => t.life > 0)
     this.shake *= 0.86; this.flash *= 0.82
-    for (const f of this.flyers) {
-      f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; f.vz -= 560 * dt; f.rot += f.vr * dt
-      f.x = clamp(f.x, 4, W - 4); f.y = clamp(f.y, 4, H - 4)
-      if (f.z <= 0) {
-        if (!f.bounced && f.vz < -120) { f.z = 0; f.vz = -f.vz * 0.3; f.vx *= 0.45; f.vy *= 0.45; f.vr *= 0.5; f.bounced = true; this.parts.push({ k: 'dust', x: f.x, y: f.y, life: 0.5, max: 0.5, r: 3 }) }
-        else {
-          f.done = true
-          if (Math.random() < 0.5) { this.decals.push({ k: 'melt', x: f.x, y: f.y, t0: this.sim!.t, col: f.col, deep: f.deep, n: f.n, face: f.rot }) }
-          else { this.decals.push({ k: 'base', x: f.x, y: f.y, deep: f.deep, rot: Math.random() * 6 }); for (let i = 0; i < 11; i++) { const a = Math.random() * Math.PI * 2, v = R(50, 150); this.parts.push({ k: 'shard', x: f.x, y: f.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, rot: R(0, 6), vr: R(-14, 14), life: R(0.4, 0.8), max: 0.8, col: Math.random() < 0.3 ? f.deep : f.col, sz: R(1.6, 3.2) }) } }
-        }
+    const sim = this.sim!
+    for (const u of sim.units) {
+      let v = this.vis.get(u)
+      if (!v) { v = { P: F.variedPal(u.side), grime: F.makeGrime(), ph: Math.random() * 3, hopA: 0, kick: 0, aim: 0, setup: 0, hull: u.face, turret: u.face, tread: 0, lx: u.x, ly: u.y, fired: u.lastFired, moving: false }; this.vis.set(u, v) }
+      if (!u.alive) { v.lx = u.x; v.ly = u.y; v.aim = 0; v.setup = 0; v.hull = u.face; v.turret = u.face; continue }
+      const d = Math.hypot(u.x - v.lx, u.y - v.ly); v.lx = u.x; v.ly = u.y
+      const moving = dt > 0 && d / dt > 3; v.moving = moving
+      if (u.lastFired !== v.fired) { v.fired = u.lastFired; v.kick = 1 }
+      v.kick = Math.max(0, v.kick - dt * (u.armored ? 4 : 7))
+      const busy = !!(u.target && u.target.alive) || sim.t - u.lastFired < 2
+      if (moving) { v.hopA = Math.min(1, v.hopA + dt * 6); v.ph += dt * 10.5 } else v.hopA = Math.max(0, v.hopA - dt * 6)
+      v.aim = clamp(v.aim + (u.kind === 'rifle' && !moving && busy ? dt / 0.2 : -dt / 0.25), 0, 1)
+      v.setup = clamp(v.setup + (u.kind === 'mg' && !moving && busy ? dt / 0.5 : -dt / 0.4), 0, 1)
+      if (u.armored) {
+        const dh = angDiff(v.hull, u.face); v.hull += clamp(dh, -2 * dt, 2 * dt)
+        const aim = u.target && u.target.alive ? Math.atan2(u.target.y - u.y, u.target.x - u.x) : v.hull
+        v.turret += clamp(angDiff(v.turret, aim), -2.6 * dt, 2.6 * dt)
+        if (moving) v.tread += (d / dt) * dt * 1.2
       }
     }
-    this.flyers = this.flyers.filter(f => !f.done)
+    for (const c of this.corpses) {
+      c.t += dt
+      if (c.fling) {
+        const f = c.fling; f.vz -= 420 * dt; c.x = clamp(c.x + f.vx * dt, 4, W - 4); c.y = clamp(c.y + f.vy * dt, 4, H - 4); f.z += f.vz * dt; f.rot += f.spin * dt
+        if (f.z <= 0) { c.fling = null; c.land = c.t; this.parts.push({ k: 'dust', x: c.x, y: c.y, life: 0.5, max: 0.5, r: 3 }) }
+        continue
+      }
+      const melt = this.meltOf(c)
+      if (melt >= 1) { c.done = true; const off = 7 * this.FS; this.decals.push({ k: 'puddle', x: c.x + Math.cos(c.dir) * off, y: c.y + Math.sin(c.dir) * off * 0.5, r: 8.5 * this.FS, pal: c.P, n: c.n } as Decal) }
+    }
+    this.corpses = this.corpses.filter(c => !c.done)
+    for (const b of this.bits) {
+      b.vz -= 420 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.rot += b.spin * dt
+      if (b.z <= 0) {
+        b.z = 0
+        if (b.b++ < 1 && b.vz < -60) { b.vz *= -0.35; b.vx *= 0.5; b.vy *= 0.5; b.spin *= 0.4; continue }
+        b.done = true; this.decals.push({ k: 'bit', x: b.x, y: b.y, rot: b.rot, bit: b, scale: this.FS } as Decal)
+      }
+    }
+    this.bits = this.bits.filter(b => !b.done)
   }
+  private meltOf(c: Corpse) { const start = c.land + (c.burn ? 0.2 : 0.95), dur = c.burn ? 1.1 : 1.7; return clamp((c.t - start) / dur, 0, 1) }
 
   // ---------------- drawing ----------------
   private us() { return clamp(0.55 / this.view.sc, 1, 1.7) }
-  private drawUnit(s: Unit, ghost = false) {
-    const ctx = this.ctx, k = s.side === 'khaki'
-    const col = k ? PAL.khaki : PAL.olive, deep = k ? PAL.khakiDeep : PAL.oliveDeep, light = k ? PAL.khakiLight : PAL.oliveLight
-    if (s.armored) return this.drawTank(s)
-    const us = this.us()
-    ctx.save(); ctx.translate(s.x, s.y); ctx.scale(us, us)
-    if (ghost || (k && s.squad.order.type === 'recon')) ctx.globalAlpha = 0.62
-    const ink = k ? '#2a2210' : '#1c2210'
-    ctx.fillStyle = 'rgba(40,30,12,.32)'; ctx.beginPath(); ctx.ellipse(3.2, 4.2, 6.6, 4.6, 0.6, 0, 7); ctx.fill()
-    ctx.fillStyle = deep; ctx.beginPath(); ctx.arc(0, 0, 6.6, 0, 7); ctx.fill(); ctx.strokeStyle = ink; ctx.lineWidth = 1.3; ctx.stroke()
-    ctx.rotate(s.face); ctx.lineCap = 'round'
-    if (s.kind === 'mg') {
-      // prone gunner: body stretched out behind, a thick gun on a bipod in front
-      ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(-3, 0, 6.5, 3.6, 0, 0, 7); ctx.fill(); ctx.strokeStyle = ink; ctx.lineWidth = 0.9; ctx.stroke()
-      ctx.strokeStyle = ink; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(1, 0); ctx.lineTo(14, 0); ctx.stroke()
-      ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(11, 0); ctx.lineTo(13, -3.5); ctx.moveTo(11, 0); ctx.lineTo(13, 3.5); ctx.stroke()
-      ctx.fillStyle = light; ctx.beginPath(); ctx.arc(2, 0, 3, 0, 7); ctx.fill(); ctx.strokeStyle = deep; ctx.lineWidth = 1; ctx.stroke()
-    } else {
-      if (s.kind === 'bazooka') { ctx.fillStyle = ink; rr(ctx, -6, 1.6, 19, 3.6, 1.6); ctx.fill(); ctx.fillStyle = '#5c5a48'; ctx.fillRect(10, 1.4, 3.5, 4) }
-      else if (s.kind === 'flame') { ctx.fillStyle = '#5c5a48'; ctx.beginPath(); ctx.arc(-5.5, -2, 2.4, 0, 7); ctx.arc(-5.5, 2, 2.4, 0, 7); ctx.fill(); ctx.strokeStyle = ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(1, 2.3); ctx.lineTo(10, 2.3); ctx.stroke(); if (this.sim!.t - s.flaming < 0.3) { ctx.fillStyle = 'rgba(255,170,60,.9)'; ctx.beginPath(); ctx.arc(11, 2.3, 2, 0, 7); ctx.fill() } }
-      else { ctx.strokeStyle = ink; ctx.lineWidth = 1.9; ctx.beginPath(); ctx.moveTo(1, 2.3); ctx.lineTo(10.5, 2.3); ctx.stroke() }
-      ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(0, 0, 3.8, 5.6, 0, 0, 7); ctx.fill(); ctx.strokeStyle = ink; ctx.lineWidth = 0.9; ctx.stroke()
-      ctx.fillStyle = light; ctx.beginPath(); ctx.arc(0.6, 0, 3.2, 0, 7); ctx.fill(); ctx.strokeStyle = deep; ctx.lineWidth = 1; ctx.stroke()
-      ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.beginPath(); ctx.arc(-0.3, -1.2, 1.1, 0, 7); ctx.fill()
-    }
-    ctx.restore()
-    if (s.supp > 0.6) { ctx.strokeStyle = 'rgba(226,122,59,.8)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(s.x, s.y, 9 * us, -2.4, -0.7); ctx.stroke() }
-    if (s.hp < s.maxHp * 0.6) { ctx.fillStyle = 'rgba(70,40,20,.55)'; ctx.beginPath(); ctx.arc(s.x - 1.5, s.y + 2, 1.6, 0, 7); ctx.fill() }
+  // Figure scale grows a little when zoomed out; below a size on screen we switch to map icons.
+  private scales() {
+    const sc = this.view.sc
+    this.FS = clamp(0.7 / sc, 1.15, 2); this.TS = clamp(0.6 / sc, 1, 1.6)
+    this.figMode = 21 * this.FS * sc >= 13
   }
-  private drawTank(s: Unit) {
-    const ctx = this.ctx, k = s.side === 'khaki', col = k ? PAL.khaki : PAL.olive, deep = k ? PAL.khakiDeep : PAL.oliveDeep, light = k ? PAL.khakiLight : PAL.oliveLight
-    const us = clamp(0.55 / this.view.sc, 1, 1.5)
-    ctx.save(); ctx.translate(s.x, s.y); ctx.scale(us, us); ctx.rotate(s.face)
-    ctx.fillStyle = 'rgba(60,44,18,.3)'; ctx.fillRect(-14, -10, 32, 24)
-    ctx.fillStyle = deep; rr(ctx, -17, -13, 33, 7, 2); ctx.fill(); rr(ctx, -17, 6, 33, 7, 2); ctx.fill()
-    ctx.strokeStyle = 'rgba(40,30,10,.35)'; ctx.lineWidth = 1; for (let x = -15; x < 16; x += 4) { ctx.beginPath(); ctx.moveTo(x, -13); ctx.lineTo(x, -6); ctx.moveTo(x, 6); ctx.lineTo(x, 13); ctx.stroke() }
-    ctx.fillStyle = col; rr(ctx, -15, -8, 29, 16, 3); ctx.fill()
-    ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(-13, -7, 25, 3)
-    ctx.strokeStyle = deep; ctx.lineWidth = 3.2; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(2, 0); ctx.lineTo(20, 0); ctx.stroke()
-    ctx.fillStyle = light; ctx.beginPath(); ctx.arc(0, 0, 6.5, 0, 7); ctx.fill(); ctx.strokeStyle = deep; ctx.lineWidth = 1; ctx.stroke()
+  private drawShadow(s: Unit) {
+    if (s.armored) return
+    const ctx = this.ctx, v = this.vis.get(s), hop = v ? Math.abs(Math.sin(v.ph)) * 1.7 * v.hopA : 0, sh = Math.max(0.35, 1 - hop / 40), k = this.FS
+    const prone = v && s.kind === 'mg' && v.setup > 0.5
+    ctx.fillStyle = 'rgba(70,48,18,.3)'; ctx.beginPath(); ctx.ellipse(s.x + 2.5 * k, s.y + 0.8 * k, (prone ? 12 : 8.5) * sh * k, 3.2 * sh * k, 0, 0, 7); ctx.fill()
+  }
+  private drawUnit(s: Unit, ghost = false) {
+    if (s.armored) return this.drawTank(s, ghost)
+    const ctx = this.ctx, v = this.vis.get(s); if (!v) return
+    const k = this.FS, P = v.P
+    ctx.save(); ctx.translate(s.x, s.y)
+    if (ghost || (s.side === 'khaki' && s.squad.order.type === 'recon')) ctx.globalAlpha = 0.62
+    ctx.scale(k, k)
+    F.setCtx(ctx)
+    F.arrowUp(s.face, P, 6.5, 12)
+    const hop = Math.abs(Math.sin(v.ph)) * 1.7 * v.hopA, wob = Math.sin(v.ph) * 0.045 * v.hopA
+    const c = Math.cos(s.face), sn = Math.sin(s.face), kb = s.kind === 'bazooka' ? 4 : 1.4
+    ctx.translate(-c * v.kick * kb, -sn * v.kick * kb * 0.5 - hop); ctx.rotate(wob)
+    const vw = F.viewFor(s.face), prone = s.kind === 'mg' && v.setup > 0.5
+    const fk: FigKind = s.kind === 'rifle' && v.aim > 0.5 ? 'rifleAim' : (s.kind as FigKind)
+    ctx.scale(0.9 * (vw.flip ? -1 : 1), 1.1)
+    if (s.kind === 'bazooka' && v.kick > 0 && vw.view === 'side') ctx.rotate(-v.kick * 0.18)
+    F.figure(fk, vw.view, prone, P, false, this.sim!.t - s.flaming < 0.3, v.grime)
     ctx.restore()
-    if (s.hp < s.maxHp) { const w = 28 * us, f = Math.max(0, s.hp / s.maxHp); ctx.fillStyle = 'rgba(20,22,16,.7)'; ctx.fillRect(s.x - w / 2, s.y - 20 * us, w, 3.5 * us); ctx.fillStyle = f > 0.4 ? (k ? '#cdb47b' : '#93a35a') : '#e27a3b'; ctx.fillRect(s.x - w / 2, s.y - 20 * us, w * f, 3.5 * us) }
+    if (s.supp > 0.6) { ctx.strokeStyle = 'rgba(226,122,59,.8)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(s.x, s.y - 12 * k, 10 * k, -2.4, -0.7); ctx.stroke() }
+  }
+  private drawTank(s: Unit, ghost = false) {
+    const ctx = this.ctx, v = this.vis.get(s); if (!v) return
+    const k = this.TS, kd = s.side === 'khaki'
+    ctx.save(); ctx.translate(s.x - Math.cos(v.turret) * v.kick * 1.6 * k, s.y - Math.sin(v.turret) * v.kick * 0.8 * k); ctx.scale(k, k)
+    if (ghost) ctx.globalAlpha = 0.62
+    F.setCtx(ctx); F.tankArrow(v.hull, v.P); F.drawTank(v.hull, v.turret, v.P, v.tread, v.kick)
+    ctx.restore()
+    if (s.hp < s.maxHp) { const w = 28 * k, f = Math.max(0, s.hp / s.maxHp), y = s.y - 26 * k; ctx.fillStyle = 'rgba(20,22,16,.7)'; ctx.fillRect(s.x - w / 2, y, w, 3.5 * k); ctx.fillStyle = f > 0.4 ? (kd ? '#cdb47b' : '#93a35a') : '#e27a3b'; ctx.fillRect(s.x - w / 2, y, w * f, 3.5 * k) }
+  }
+  private drawGlyph(s: Unit) {
+    const ctx = this.ctx, v = this.vis.get(s); if (!v) return
+    const sc = this.view.sc
+    ctx.save(); ctx.translate(s.x, s.y); F.setCtx(ctx)
+    if (s.side === 'khaki' && s.squad.order.type === 'recon') ctx.globalAlpha = 0.62
+    F.glyph(s.kind, s.armored ? v.hull : s.face, v.turret, v.P, s.side, 6 / sc, 1 / sc)
+    ctx.restore()
+  }
+  private drawCorpse(c: Corpse) {
+    const ctx = this.ctx, k = this.FS
+    F.setCtx(ctx); ctx.save()
+    const fk = c.kind as FigKind
+    if (!this.figMode) {
+      if (c.fling || c.t - c.land > 2.5) { ctx.restore(); return }
+      const r = 6 / this.view.sc * 0.6; ctx.strokeStyle = c.P.ink; ctx.globalAlpha = 0.55; ctx.lineWidth = 1.6 / this.view.sc; ctx.beginPath(); ctx.moveTo(c.x - r, c.y - r); ctx.lineTo(c.x + r, c.y + r); ctx.moveTo(c.x + r, c.y - r); ctx.lineTo(c.x - r, c.y + r); ctx.stroke(); ctx.restore(); return
+    }
+    if (c.fling) {
+      const f = c.fling
+      ctx.fillStyle = 'rgba(70,48,18,.22)'; ctx.beginPath(); ctx.ellipse(c.x, c.y, 6 * k, 2.4 * k, 0, 0, 7); ctx.fill()
+      ctx.translate(c.x, c.y - f.z); ctx.scale(k * c.sign, k); ctx.translate(0, -10); ctx.rotate(f.rot * c.sign); ctx.translate(0, 10)
+      F.figure(fk, 'side', false, c.P, true); ctx.restore(); return
+    }
+    const p = clamp((c.t - c.land) / 0.55, 0, 1)
+    const th = p < 0.65 ? 1.5 * (p / 0.65) ** 2 : 1.5 - 0.2 * Math.sin(((p - 0.65) / 0.35) * Math.PI)
+    const m = this.meltOf(c), off = 7 * k
+    if (m > 0) F.drawPuddle(c.x + Math.cos(c.dir) * off, c.y + Math.sin(c.dir) * off * 0.5, 8.5 * k * (0.25 + 0.75 * m), c.P, c.n, 1)
+    ctx.translate(c.x, c.y); ctx.globalAlpha = 1 - m * 0.5
+    ctx.scale(1 + m * 0.35, 1 - m * 0.88); ctx.rotate(th * c.sign); ctx.scale(k * c.sign, k)
+    F.figure(fk, 'side', false, c.P, c.maimed)
+    ctx.restore()
+  }
+  private drawBit(b: Bit) {
+    const ctx = this.ctx, k = this.FS; F.setCtx(ctx)
+    ctx.fillStyle = 'rgba(70,48,18,.25)'; ctx.beginPath(); ctx.ellipse(b.x, b.y + 0.5, 3.5 * k, 1.3 * k, 0, 0, 7); ctx.fill()
+    ctx.save(); ctx.translate(b.x, b.y - b.z); ctx.rotate(b.rot); ctx.scale(k, k)
+    if (b.shape === 'helmet') F.drawHelmet(b.P); else F.drawChunkShape(b.shape, b.kind, b.P)
+    ctx.restore()
   }
   private blob(x: number, y: number, r: number, n: number[]) {
     const ctx = this.ctx; ctx.beginPath(); const L = n.length
@@ -217,7 +306,10 @@ export class Renderer {
     const ctx = this.ctx
     if (d.k === 'crate') { ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot!); ctx.fillStyle = 'rgba(40,30,10,.3)'; ctx.fillRect(-6, -4, 14, 12); ctx.fillStyle = '#8a6a3a'; ctx.fillRect(-7, -6, 14, 12); ctx.strokeStyle = '#5a4322'; ctx.lineWidth = 1; ctx.strokeRect(-7, -6, 14, 12); ctx.beginPath(); ctx.moveTo(-7, -6); ctx.lineTo(7, 6); ctx.moveTo(7, -6); ctx.lineTo(-7, 6); ctx.stroke(); ctx.restore(); return }
     if (d.k === 'crater') { ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot!); ctx.fillStyle = 'rgba(70,52,30,.35)'; ctx.beginPath(); ctx.ellipse(0, 0, d.r! * 1.15, d.r!, 0, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(220,200,160,.35)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(-1, -1, d.r! * 1.15, d.r!, 0, 3.6, 6.0); ctx.stroke(); ctx.restore(); return }
-    if (d.k === 'wreck') { ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.face! + 0.2); ctx.fillStyle = '#2b241b'; rr(ctx, -17, -13, 33, 7, 2); ctx.fill(); rr(ctx, -17, 6, 33, 7, 2); ctx.fill(); ctx.fillStyle = d.side === 'olive' ? '#3c4224' : '#4a3c2a'; rr(ctx, -15, -8, 29, 16, 3); ctx.fill(); ctx.fillStyle = '#5c4b34'; ctx.beginPath(); ctx.arc(-1, 1, 6.5, 0, 7); ctx.fill(); ctx.strokeStyle = '#2b241b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(1, 1); ctx.lineTo(14, 8); ctx.stroke(); ctx.restore(); return }
+    if (d.k === 'puddle') { F.setCtx(ctx); F.drawPuddle(d.x, d.y, d.r!, d.pal!, d.n!, 0.95); return }
+    if (d.k === 'bit') { const b = d.bit!, k = d.scale || 1; F.setCtx(ctx); ctx.save(); ctx.translate(d.x, d.y); ctx.scale(1, 0.75); ctx.rotate(Math.cos(d.rot!) > 0 ? 0.15 : -0.15); ctx.scale(k, k); if (b.shape === 'helmet') F.drawHelmet(b.P); else F.drawChunkShape(b.shape, b.kind, b.P); ctx.restore(); return }
+    if (d.k === 'wreck') { F.setCtx(ctx); ctx.save(); ctx.translate(d.x, d.y); ctx.scale(1.15, 1.15); F.drawTank(d.face!, d.face! + 0.5, F.CHAR, 0, 0, 0.3); ctx.restore(); return }
+    if (d.k === 'wreckFlat') { ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.face! + 0.2); ctx.fillStyle = '#2b241b'; rr(ctx, -17, -13, 33, 7, 2); ctx.fill(); rr(ctx, -17, 6, 33, 7, 2); ctx.fill(); ctx.fillStyle = d.side === 'olive' ? '#3c4224' : '#4a3c2a'; rr(ctx, -15, -8, 29, 16, 3); ctx.fill(); ctx.fillStyle = '#5c4b34'; ctx.beginPath(); ctx.arc(-1, 1, 6.5, 0, 7); ctx.fill(); ctx.strokeStyle = '#2b241b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(1, 1); ctx.lineTo(14, 8); ctx.stroke(); ctx.restore(); return }
     if (d.k === 'scorch') { const g = ctx.createRadialGradient(d.x, d.y, 0, d.x, d.y, d.r!); g.addColorStop(0, 'rgba(50,36,22,.55)'); g.addColorStop(0.6, 'rgba(70,52,30,.25)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(d.x, d.y, d.r!, 0, 7); ctx.fill() }
     else if (d.k === 'melt') {
       const p = Math.min(1, (this.sim!.t - d.t0!) / 2.2), r = (4 + 7 * p) * (d.scale || 1)
@@ -235,6 +327,7 @@ export class Renderer {
     let ctx = this.ctx
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#141510'; ctx.fillRect(0, 0, this.view.cw, this.view.ch)
     if (!sim || !this.terrain) return
+    this.scales()
     const W = sim.W, H = sim.H
     const sx = this.shake > 0.3 ? R(-this.shake, this.shake) : 0, sy = this.shake > 0.3 ? R(-this.shake, this.shake) : 0
     ctx.setTransform(sc * dpr, 0, 0, sc * dpr, (ox + sx * sc) * dpr, (oy + sy * sc) * dpr)
@@ -262,22 +355,40 @@ export class Renderer {
     ctx.strokeStyle = 'rgba(159,183,201,.7)'; ctx.lineWidth = 1.2 / Math.min(1, sc); ctx.setLineDash([2 / sc, 4 / sc])
     for (const s of sim.units) if (s.alive && s.holding && s.target?.alive) { ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.target.x, s.target.y); ctx.stroke() }
     ctx.setLineDash([])
-    for (const s of sim.units) { if (!s.alive) continue; if (s.side === 'olive' && !showAll && !sim.visK.has(s)) continue; this.drawUnit(s) }
-    // sergeant marker
-    const us = this.us()
-    for (const sq of sim.squads) { const L = sq.leader; if (!L || !L.alive) continue; const d = 3.2 * us, y = L.y - 9 * us; ctx.fillStyle = '#f4e8c4'; ctx.strokeStyle = '#3a3324'; ctx.lineWidth = us; ctx.beginPath(); ctx.moveTo(L.x, y - d); ctx.lineTo(L.x + d, y); ctx.lineTo(L.x, y + d); ctx.lineTo(L.x - d, y); ctx.closePath(); ctx.fill(); ctx.stroke() }
+    const shown = sim.units.filter(s => s.alive && (s.side === 'khaki' || showAll || sim.visK.has(s)))
+    const fk = this.FS, fig = this.figMode
+    // selection rings sit on the ground under the selected figures
+    ctx.strokeStyle = 'rgba(244,232,196,.9)'; ctx.lineWidth = 1.4 * (fig ? fk * 0.8 : 1 / sc)
+    for (const q of sel.squads) for (const m of q.members) if (m.alive) {
+      ctx.beginPath()
+      if (!fig) ctx.arc(m.x, m.y, 10 / sc, 0, 7)
+      else if (m.armored) ctx.ellipse(m.x, m.y, 24 * this.TS, 13 * this.TS, 0, 0, 7)
+      else ctx.ellipse(m.x, m.y, 11 * fk, 5 * fk, 0, 0, 7)
+      ctx.stroke()
+    }
+    if (fig) {
+      for (const s of shown) this.drawShadow(s)
+      const list: { y: number; f: () => void }[] = []
+      for (const s of shown) list.push({ y: s.y, f: () => this.drawUnit(s) })
+      for (const c of this.corpses) list.push({ y: c.y - 0.5, f: () => this.drawCorpse(c) })
+      list.sort((a, b) => a.y - b.y); for (const it of list) it.f()
+      for (const b of this.bits) this.drawBit(b)
+    } else {
+      for (const c of this.corpses) this.drawCorpse(c)
+      for (const s of shown) this.drawGlyph(s)
+    }
+    // sergeant marker: a small diamond above the sergeant's head
+    for (const sq of sim.squads) { const L = sq.leader; if (!L || !L.alive || (L.side === 'olive' && !showAll && !sim.visK.has(L))) continue; const d = fig ? 3 * fk : 3.2 / sc, y = L.y - (fig ? 28 * fk : 12 / sc); ctx.fillStyle = '#f4e8c4'; ctx.strokeStyle = '#3a3324'; ctx.lineWidth = fig ? fk * 0.8 : 1 / sc; ctx.beginPath(); ctx.moveTo(L.x, y - d); ctx.lineTo(L.x + d, y); ctx.lineTo(L.x, y + d); ctx.lineTo(L.x - d, y); ctx.closePath(); ctx.fill(); ctx.stroke() }
     for (const pg of this.pings) { const f = (sim.t - pg.t0) / 1.2; if (f > 1) continue; ctx.strokeStyle = `rgba(226,122,59,${1 - f})`; ctx.lineWidth = 2 / sc; ctx.beginPath(); ctx.arc(pg.x, pg.y, (8 + f * 22) / Math.min(1, sc * 1.6), 0, 7); ctx.stroke() }
     this.pings = this.pings.filter(pg => sim.t - pg.t0 < 1.2)
-    ctx.strokeStyle = 'rgba(244,232,196,.9)'; ctx.lineWidth = 1.2 * us
-    for (const q of sel.squads) for (const m of q.members) if (m.alive) { ctx.beginPath(); ctx.arc(m.x, m.y, (m.armored ? 20 : 9.5) * us, 0, 7); ctx.stroke() }
     // olive troop trucks
     for (const tr of sim.transports) { ctx.save(); ctx.translate(tr.x, tr.y); ctx.fillStyle = 'rgba(40,30,10,.3)'; ctx.fillRect(-11, -24, 26, 52); ctx.fillStyle = PAL.oliveDeep; ctx.fillRect(-13, -28, 26, 50); ctx.fillStyle = PAL.olive; ctx.fillRect(-11, -26, 22, 30); ctx.fillStyle = PAL.oliveLight; ctx.fillRect(-10, 8, 20, 12); ctx.fillStyle = '#2b2f22'; ctx.fillRect(-8, 12, 16, 4); ctx.restore() }
     ctx.drawImage(this.scrubLayer!, 0, 0, W, H)
     // rockets: a dart with a smoky trail
     for (const r of sim.rockets) {
       const a = Math.atan2(r.ty - r.sy, r.tx - r.sx)
-      if (Math.random() < 0.8) this.parts.push({ k: 'smoke', x: r.x - Math.cos(a) * 6, y: r.y - Math.sin(a) * 6, vx: R(-6, 6), vy: R(-6, 6), life: R(0.5, 0.9), max: 0.9, r: R(1.5, 3), delay: 0, gray: 200 })
-      ctx.save(); ctx.translate(r.x, r.y); ctx.rotate(a); ctx.fillStyle = '#4a4a3c'; rr(ctx, -6, -1.6, 10, 3.2, 1.5); ctx.fill(); ctx.fillStyle = 'rgba(255,200,90,.95)'; ctx.beginPath(); ctx.arc(-7, 0, 2, 0, 7); ctx.fill(); ctx.restore()
+      if (Math.random() < 0.8) this.parts.push({ k: 'smoke', x: r.x - Math.cos(a) * 6, y: r.y - Math.sin(a) * 6 - (this.figMode ? 15 * this.FS : 0), vx: R(-6, 6), vy: R(-6, 6), life: R(0.5, 0.9), max: 0.9, r: R(1.5, 3), delay: 0, gray: 200 })
+      ctx.save(); ctx.translate(r.x, r.y - (this.figMode ? 15 * this.FS : 0)); ctx.rotate(a); ctx.fillStyle = '#4a4a3c'; rr(ctx, -6, -1.6, 10, 3.2, 1.5); ctx.fill(); ctx.fillStyle = 'rgba(255,200,90,.95)'; ctx.beginPath(); ctx.arc(-7, 0, 2, 0, 7); ctx.fill(); ctx.restore()
     }
     for (const pl of sim.planes) for (const sh of [true, false]) {
       ctx.save(); ctx.translate(pl.x + (sh ? 34 : 0), pl.y + (sh ? 46 : 0)); const k = 1.6
@@ -317,16 +428,6 @@ export class Renderer {
       for (const u of sim.uavs) { const g = f.createRadialGradient(u.x, u.y, u.r * 0.7, u.x, u.y, u.r); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); f.fillStyle = g; f.beginPath(); f.arc(u.x, u.y, u.r, 0, 7); f.fill() }
       for (const s of sim.units) { if (!s.alive || s.side !== 'khaki') continue; const r = sim.sightOf(s), g = f.createRadialGradient(s.x, s.y, r * 0.6, s.x, s.y, r); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); f.fillStyle = g; f.beginPath(); f.arc(s.x, s.y, r, 0, 7); f.fill() }
       ctx.drawImage(this.fog, 0, 0, W, H)
-    }
-    for (const f of this.flyers) {
-      const k = 1 + f.z / 220
-      ctx.fillStyle = `rgba(60,44,18,${0.3 / k})`; ctx.beginPath(); ctx.ellipse(f.x, f.y, 6 / k + 2, 5 / k + 1.5, 0, 0, 7); ctx.fill()
-      ctx.save(); ctx.translate(f.x, f.y - f.z * 0.55); ctx.scale(k, k); ctx.rotate(f.rot)
-      ctx.fillStyle = f.deep; ctx.beginPath(); ctx.arc(0, 0, 6.2, 0, 7); ctx.fill()
-      ctx.strokeStyle = f.deep; ctx.lineWidth = 1.7; ctx.beginPath(); ctx.moveTo(1, 2); ctx.lineTo(10, 2); ctx.stroke()
-      ctx.fillStyle = f.col; ctx.beginPath(); ctx.ellipse(0, 0, 3.6, 5.3, 0, 0, 7); ctx.fill()
-      ctx.fillStyle = f.light; ctx.beginPath(); ctx.arc(0.8, 0, 3.1, 0, 7); ctx.fill()
-      ctx.restore()
     }
     for (const u of sim.uavs) {
       const left = u.until - sim.t; ctx.strokeStyle = `rgba(159,183,201,${left < 3 ? 0.25 + 0.25 * Math.sin(sim.t * 12) : 0.45})`; ctx.lineWidth = 1.5 / Math.min(1, sc); ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.arc(u.x, u.y, u.r, 0, 7); ctx.stroke(); ctx.setLineDash([])
@@ -400,7 +501,7 @@ export class Renderer {
     for (const sq of sim.squads) {
       if (sq.side !== 'khaki') continue; const al = sq.members.filter(m => m.alive); if (!al.length) continue
       const s = selSet.has(sq), c = centroid(al); let top = al[0]; for (const m of al) if (m.y < top.y) top = m
-      const p = this.w2s(c.x, top.y); let y = p.y - (top.armored ? 30 : 22)
+      const p = this.w2s(c.x, top.y); let y = p.y - (!this.figMode ? 16 : (top.armored ? 22 * this.TS : 31 * this.FS) * v.sc + 8)
       const [status, scol] = this.squadStatus(sq), st = sq.order.initial ? 'READY' : ORDER_NOUN[sq.order.type].toUpperCase()
       const seen = al.some(m => sim.visO.has(m))
       ctx.font = `600 ${fs}px "Barlow Condensed", Arial Narrow, sans-serif`
@@ -419,7 +520,7 @@ export class Renderer {
       const ex = x + w - 11
       if (seen) { ctx.strokeStyle = '#e27a3b'; ctx.fillStyle = '#e27a3b'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.ellipse(ex, y, 6, 3.6, 0, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(ex, y, 1.8, 0, 7); ctx.fill() }
       else { ctx.strokeStyle = '#7f7a66'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(ex - 6, y - 1); ctx.quadraticCurveTo(ex, y + 4, ex + 6, y - 1); ctx.stroke() }
-      ctx.strokeStyle = 'rgba(24,26,19,.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(p.x, y + h / 2); ctx.lineTo(p.x, p.y - 8); ctx.stroke()
+      ctx.strokeStyle = 'rgba(24,26,19,.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(p.x, y + h / 2); ctx.lineTo(p.x, p.y - (this.figMode ? (top.armored ? 18 * this.TS : 27 * this.FS) * v.sc : 8)); ctx.stroke()
       this.tagRects.push({ sq, x, y: y - h / 2, w, h })
     }
     ctx.font = `700 ${fs}px "Barlow Condensed", Arial Narrow, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'

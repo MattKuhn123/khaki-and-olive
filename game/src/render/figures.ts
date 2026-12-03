@@ -1,0 +1,322 @@
+// The toy soldiers themselves: upright molded-plastic figures on a top-down table,
+// ported from the art mock-up. Pure drawing, no game rules. Every function draws into
+// the context set with setCtx(), in local coordinates where the figure's feet sit at
+// (0, 0), up is -y, and side views face +x.
+
+const TAU = Math.PI * 2
+let ctx: CanvasRenderingContext2D
+export function setCtx(c: CanvasRenderingContext2D) { ctx = c }
+
+export interface Pal { col: string; deep: string; light: string; ink: string; tread: string }
+export const BASE_PAL: Record<'khaki' | 'olive', Pal> = {
+  khaki: { col: '#bfab7f', deep: '#86744f', light: '#d2c29b', ink: '#3b3120', tread: '#665639' },
+  olive: { col: '#6b7249', deep: '#454b2e', light: '#878d65', ink: '#252a17', tread: '#373c24' },
+}
+export const CHAR: Pal = { col: '#4a3c2a', deep: '#2b241b', light: '#5c4b34', ink: '#16120c', tread: '#221c15' }
+
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
+const rnd = (a: number, b: number) => a + Math.random() * (b - a)
+function shade(hex: string, f: number, dirt: number) {
+  const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255
+  r *= f; g *= f; b *= f
+  r += (122 - r) * dirt; g += (100 - g) * dirt; b += (68 - b) * dirt
+  return '#' + [r, g, b].map(v => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('')
+}
+// Each figure gets its own slightly different shade and a bit of dirt, like a bag of worn toys.
+export function variedPal(side: 'khaki' | 'olive'): Pal {
+  const B = BASE_PAL[side], f = 0.92 + Math.random() * 0.14, d = Math.random() * 0.18
+  return { col: shade(B.col, f, d), deep: shade(B.deep, f, d), light: shade(B.light, f, d), ink: B.ink, tread: shade(B.tread, f, d) }
+}
+export type Grime = { x: number; y: number; r: number; light: boolean }[]
+export const makeGrime = (): Grime => Array.from({ length: 9 }, () => ({ x: rnd(-1.4, 1.4), y: rnd(-15.2, -11), r: rnd(0.35, 0.9), light: Math.random() < 0.45 }))
+let GRIME: Grime | null = null
+
+// ---------- primitives ----------
+export function limb(x1: number, y1: number, x2: number, y2: number, w: number, c: string, ink: string) {
+  ctx.lineCap = 'round'
+  ctx.strokeStyle = ink; ctx.lineWidth = w + 0.75; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke()
+  ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke()
+}
+function gun(x1: number, y1: number, x2: number, y2: number, w: number, ink: string) { ctx.lineCap = 'round'; ctx.strokeStyle = ink; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke() }
+export function ball(x: number, y: number, r: number, c: string, ink?: string | null, lw = 0.8) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); if (ink) { ctx.strokeStyle = ink; ctx.lineWidth = lw; ctx.stroke() } }
+export function ell(x: number, y: number, rx: number, ry: number, c: string, ink?: string | null, lw = 0.8, rot = 0) { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot, 0, TAU); ctx.fill(); if (ink) { ctx.strokeStyle = ink; ctx.lineWidth = lw; ctx.stroke() } }
+function rr(x: number, y: number, w: number, h: number, r: number) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath() }
+export function blob(x: number, y: number, r: number, n: number[]) {
+  ctx.beginPath(); const L = n.length
+  for (let i = 0; i <= L; i++) { const a0 = (i / L) * TAU, r0 = r * n[i % L], a1 = ((i + 0.5) / L) * TAU, r1 = (r * (n[i % L] + n[(i + 1) % L])) / 2; const px = x + Math.cos(a0) * r0, py = y + Math.sin(a0) * r0; if (!i) ctx.moveTo(px, py); else ctx.quadraticCurveTo(px, py, x + Math.cos(a1) * r1, y + Math.sin(a1) * r1) }
+  ctx.closePath()
+}
+
+// upright plastic base: a short disc
+function baseDisc(cx: number, rx: number, ry: number, P: Pal) {
+  ctx.fillStyle = P.deep; ctx.beginPath(); ctx.ellipse(cx, 0, rx, ry, 0, 0, Math.PI); ctx.lineTo(cx - rx, -1.6); ctx.lineTo(cx + rx, -1.6); ctx.closePath(); ctx.fill()
+  ctx.strokeStyle = P.ink; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(cx, 0, rx, ry, 0, 0, Math.PI); ctx.moveTo(cx - rx, 0); ctx.lineTo(cx - rx, -1.6); ctx.moveTo(cx + rx, 0); ctx.lineTo(cx + rx, -1.6); ctx.stroke()
+  ell(cx, -1.6, rx, ry, P.col, P.ink, 0.6)
+  ctx.fillStyle = 'rgba(120,96,62,.38)'; ctx.beginPath(); ctx.ellipse(cx + rx * 0.15, -1.3, rx * 0.8, ry * 0.7, 0, 0, TAU); ctx.fill()
+  ctx.fillStyle = 'rgba(70,55,35,.25)'; ctx.beginPath(); ctx.ellipse(cx, 0.2, rx, ry * 0.5, 0, 0, Math.PI); ctx.fill()
+  ctx.strokeStyle = 'rgba(255,250,235,.1)'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.ellipse(cx, -1.6, rx * 0.75, ry * 0.6, 0, Math.PI * 1.05, Math.PI * 1.55); ctx.stroke()
+}
+function small(x: number, y: number, f: () => void) { ctx.save(); ctx.translate(x, y + 0.9); ctx.scale(0.8, 0.8); ctx.translate(-x, -y); f(); ctx.restore() }
+export function headSide(x: number, y: number, P: Pal) {
+  small(x, y, () => {
+    ball(x, y, 2.3, P.col, P.ink, 0.7)
+    ctx.fillStyle = P.col; ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7
+    ctx.beginPath(); ctx.ellipse(x - 0.2, y - 0.5, 3.6, 3.1, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke()
+    limb(x - 4.1, y - 0.4, x + 3.9, y - 0.6, 0.9, P.col, P.ink)
+    ctx.strokeStyle = 'rgba(255,250,235,.13)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(x - 0.2, y - 0.6, 2.4, 2, 0, Math.PI * 1.15, Math.PI * 1.5); ctx.stroke()
+  })
+}
+function headFront(x: number, y: number, P: Pal) {
+  small(x, y, () => {
+    ball(x, y, 2.5, P.light, P.ink, 0.7)
+    ctx.fillStyle = P.ink; ctx.beginPath(); ctx.arc(x - 0.95, y + 0.3, 0.42, 0, TAU); ctx.arc(x + 0.95, y + 0.3, 0.42, 0, TAU); ctx.fill()
+    ctx.fillStyle = P.col; ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7
+    ctx.beginPath(); ctx.ellipse(x, y - 0.7, 3.9, 2.9, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke()
+    limb(x - 4.3, y - 0.6, x + 4.3, y - 0.6, 0.9, P.col, P.ink)
+    ctx.strokeStyle = 'rgba(255,250,235,.13)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(x, y - 0.8, 2.6, 2, 0, Math.PI * 1.15, Math.PI * 1.5); ctx.stroke()
+  })
+}
+function headBack(x: number, y: number, P: Pal) {
+  small(x, y, () => {
+    limb(x, y + 1.5, x, y + 2.6, 2, P.deep, P.ink)
+    ell(x, y - 0.3, 3.9, 3.3, P.col, P.ink, 0.7)
+    limb(x - 4.1, y + 1.2, x + 4.1, y + 1.2, 0.9, P.col, P.ink)
+    ctx.strokeStyle = 'rgba(255,250,235,.13)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(x, y - 0.5, 2.6, 2.2, 0, Math.PI * 1.15, Math.PI * 1.5); ctx.stroke()
+  })
+}
+const BRASS = '#b89a4a', STEEL = '#8c8a7c'
+// rifle: long and slim in the figure's darker plastic with a fat stock
+export function rifle(x1: number, y1: number, x2: number, y2: number, P: Pal) { const dx = x2 - x1, dy = y2 - y1; limb(x1, y1, x2, y2, 1.4, P.deep, P.ink); limb(x1, y1, x1 + dx * 0.22, y1 + dy * 0.22, 2.4, P.deep, P.ink) }
+function bedroll(x: number, y: number, w: number, P: Pal) { limb(x - w / 2, y, x + w / 2, y, 2.4, P.col, P.ink); ctx.strokeStyle = P.ink; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(x - w / 4, y - 1.2); ctx.lineTo(x - w / 4, y + 1.2); ctx.moveTo(x + w / 4, y - 1.2); ctx.lineTo(x + w / 4, y + 1.2); ctx.stroke() }
+function belt(pts: number[][]) { for (const [x, y] of pts) { ctx.fillStyle = '#5a4512'; ctx.fillRect(x - 0.9, y - 0.5, 1.8, 1.2); ctx.fillStyle = BRASS; ctx.fillRect(x - 0.6, y - 0.4, 1.2, 0.9) } }
+// heavy machine gun, side-on: boxy receiver, fat cooling jacket with holes, belt hanging down
+export function mgSide(x0: number, y0: number, x1: number, y1: number, P: Pal) {
+  const ink = P.ink, dx = x1 - x0, dy = y1 - y0
+  gun(x0, y0, x0 + dx * 0.3, y0 + dy * 0.3, 4.6, ink)
+  gun(x0 + dx * 0.3, y0 + dy * 0.3, x0 + dx * 0.85, y0 + dy * 0.85, 3.6, ink)
+  for (let i = 0; i < 4; i++) { const t = 0.38 + i * 0.13; ball(x0 + dx * t, y0 + dy * t, 0.55, P.light) }
+  gun(x0 + dx * 0.85, y0 + dy * 0.85, x1, y1, 1.6, ink)
+  ctx.fillStyle = ink; ctx.fillRect(x1 - 0.8, y1 - 1.6, 1.6, 3.2)
+  belt([[x0 + 1, y0 + 2.4], [x0 - 0.2, y0 + 3.8], [x0 - 1.6, y0 + 5], [x0 - 3, y0 + 5.8]])
+}
+// flamethrower kit: two fuel tanks on the back, a wand with a pilot nozzle
+function tanksSide(x: number, y: number, P: Pal) { ctx.fillStyle = STEEL; rr(x - 2.6, y - 6.2, 3.4, 7, 1.6); ctx.fill(); ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.stroke(); ctx.fillStyle = 'rgba(255,250,235,.18)'; ctx.fillRect(x - 2, y - 5.4, 0.8, 5.4) }
+function tanksBack(x: number, y: number, P: Pal) { for (const o of [-1.9, 1.9]) { ctx.fillStyle = STEEL; rr(x + o - 1.7, y - 7, 3.4, 7.6, 1.6); ctx.fill(); ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.stroke() } ctx.fillStyle = 'rgba(255,250,235,.18)'; ctx.fillRect(x - 3, y - 6.2, 0.7, 5.6) }
+function wand(x1: number, y1: number, x2: number, y2: number, P: Pal, lit: boolean) {
+  gun(x1, y1, x2, y2, 1.5, P.ink); ball(x1 + (x2 - x1) * 0.3, y1 + (y2 - y1) * 0.3, 0.9, P.deep, P.ink, 0.5)
+  ball(x2, y2, 0.9, P.ink); if (lit) ball(x2 + 0.6, y2, 1.2, 'rgba(255,170,60,.95)')
+}
+function dirtLegs(pts: number[][]) { ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(112,86,52,.42)'; ctx.lineWidth = 3; for (const [a, b, c, d] of pts) { ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke() } }
+function grime(dx: number) {
+  if (!GRIME) return
+  for (const g of GRIME) { ctx.fillStyle = g.light ? 'rgba(235,225,200,.22)' : 'rgba(80,62,36,.38)'; ctx.beginPath(); ctx.ellipse(g.x * dx, g.y, g.r, g.r * 0.7, 0.6, 0, TAU); ctx.fill() }
+  ctx.fillStyle = 'rgba(95,74,45,.22)'; ctx.beginPath(); ctx.ellipse(0, -11.4, 2.6 * dx, 1.2, 0, 0, TAU); ctx.fill()
+}
+function shine(x1: number, y1: number, x2: number, y2: number) { ctx.strokeStyle = 'rgba(255,250,235,.1)'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke() }
+
+export type FigKind = 'rifle' | 'rifleAim' | 'mg' | 'bazooka' | 'flame'
+export type View = 'side' | 'front' | 'back'
+
+// The whole figure. kind picks the sculpt, view the side we see, prone lays the gunner down,
+// stump draws a broken neck after the head flew off, lit shows the flamer's pilot light.
+export function figure(kind: FigKind, view: View, prone: boolean, P: Pal, stump = false, lit = false, grimeList: Grime | null = null) {
+  GRIME = grimeList
+  const { col, deep, ink } = P
+  if (prone) {
+    if (view === 'side') {
+      baseDisc(-3, 12, 3.2, P); ctx.translate(0, -1.6)
+      limb(-14, -1.4, -8, -2.4, 2.8, deep, ink)
+      limb(-8, -2.6, 1, -3.4, 5, col, ink); shine(-7, -4.4, 0, -5)
+      headSide(3.4, -6, P)
+      mgSide(0.2, -2.4, 15.5, -2.6, P); gun(11.5, -2.6, 10.4, 0, 1, ink); gun(11.5, -2.6, 12.8, 0, 1, ink)
+      limb(1.4, -4.2, 5.6, -3.3, 2, col, ink)
+    } else if (view === 'front') {
+      baseDisc(0, 7.5, 3.3, P); ctx.translate(0, -1.6)
+      limb(0, -4, 0, -10.5, 5, deep, ink)
+      headFront(0, -5.6, P)
+      gun(0, -3.6, 0, -0.6, 2.8, ink); ctx.strokeStyle = ink; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(0, -2.4); ctx.lineTo(-4, 0.4); ctx.moveTo(0, -2.4); ctx.lineTo(4, 0.4); ctx.stroke()
+      ball(0, -0.6, 1.2, '#111', null)
+    } else {
+      baseDisc(0, 7.5, 3.3, P); ctx.translate(0, -1.6)
+      gun(0, -11, 0, -17.5, 2.4, ink); ctx.strokeStyle = ink; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(-3, -13); ctx.moveTo(0, -15); ctx.lineTo(3, -13); ctx.stroke()
+      limb(0, -4, 0, -9.5, 5.2, col, ink)
+      headBack(0, -10.4, P)
+      limb(-1.8, -0.6, -2, -4, 2.4, deep, ink); limb(1.8, -0.6, 2, -4, 2.4, deep, ink)
+    }
+    GRIME = null; return
+  }
+  baseDisc(0, 7, 3, P); ctx.translate(0, -1.6)
+  if (kind === 'rifleAim') {
+    // deep crouch: back knee on the ground, sitting low on the heel, rifle low across the chest
+    if (view === 'side') {
+      limb(-1, -4.6, -2.6, -0.9, 3, deep, ink); limb(-2.6, -0.9, -7.8, -0.7, 2.6, deep, ink)
+      limb(0, -4.6, 5.2, -6, 3, col, ink); limb(5.2, -6, 5.4, 0, 3, col, ink)
+      dirtLegs([[-7.8, -0.7, -4.5, -0.8], [5.4, 0, 5.3, -2.4], [-2.6, -0.9, -2.4, -0.9]])
+      limb(0, -4.6, 3.2, -10, 5.4, col, ink); shine(-1, -5.2, 1.6, -9.4); ctx.save(); ctx.translate(1.8, 4.2); grime(0.9); ctx.restore()
+      limb(1.8, -10, 2.4, -8.6, 2.1, col, ink)
+      rifle(-0.5, -9.6, 15.1, -10.2, P)
+      limb(3.2, -9.8, 8, -9.6, 2.1, col, ink)
+      headSide(4.6, -12.4, P)
+    } else {
+      const front = view === 'front'
+      limb(-2, -4, -3.4, 0, 3, front ? deep : col, ink); limb(2, -4.2, 3.6, -3, 3, front ? col : deep, ink); limb(3.6, -3, 3.4, 0, 3, front ? col : deep, ink)
+      dirtLegs([[-3.4, 0, -3, -2.4], [3.4, 0, 3.4, -2.2]])
+      if (!front) rifle(1.2, -9.2, 1.9, -19.2, P)
+      limb(0, -4.4, 0, -9.4, 6.4, col, ink); ctx.save(); ctx.translate(0, 3.6); grime(1.4); ctx.restore()
+      if (front) {
+        headFront(1.3, -12, P)
+        limb(-2.8, -8.8, 0.4, -8.4, 2.1, col, ink); limb(2.8, -9.2, 1.4, -8.6, 2.1, col, ink)
+        ball(1, -8.6, 1.7, P.deep, ink, 0.7); ball(1, -8.6, 0.8, '#111')
+      } else {
+        ctx.fillStyle = deep; rr(-2.8, -9.8, 5.6, 5, 1); ctx.fill(); ctx.strokeStyle = ink; ctx.lineWidth = 0.7; ctx.stroke()
+        limb(2.6, -9.2, 1.6, -10.9, 2.1, col, ink)
+        headBack(0.3, -11.8, P)
+      }
+    }
+    GRIME = null; return
+  }
+  if (view === 'side') {
+    const kneel = kind === 'bazooka'
+    if (kneel) { limb(-1, -8, -5.5, -3, 3, deep, ink); limb(-5.5, -3, -7.5, 0, 2.6, deep, ink); limb(0, -8, 4.5, -7, 3, col, ink); limb(4.5, -7, 4.5, 0, 3, col, ink); dirtLegs([[-7.5, 0, -6.6, -2], [4.5, 0, 4.5, -2.6], [-5.5, -3, -5.5, -3]]) }
+    else { limb(-0.5, -10, -4.5, 0, 3, deep, ink); limb(0.5, -10, 4, 0, 3, col, ink); dirtLegs([[-4.5, 0, -3.7, -2.8], [4, 0, 3.4, -2.8]]) }
+    const hy = kneel ? -8 : -10, top = kneel ? -14.5 : -16.5
+    if (kind === 'mg') { ctx.fillStyle = deep; ctx.fillRect(-5.6, hy - 5, 3.6, 5); ctx.strokeStyle = ink; ctx.lineWidth = 0.7; ctx.strokeRect(-5.6, hy - 5, 3.6, 5) }
+    if (kind === 'flame') tanksSide(-3, hy - 0.5, P)
+    limb(0, hy, 1, top, 5.4, col, ink); shine(-1.4, hy - 0.5, -0.6, top + 1); ctx.save(); ctx.translate(0.5, hy + 10 - (kneel ? 2 : 0)); grime(0.9); ctx.restore()
+    if (stump) { ctx.fillStyle = deep; ctx.strokeStyle = ink; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(-2, top + 1); ctx.lineTo(-1, top - 1.2); ctx.lineTo(0.2, top + 0.4); ctx.lineTo(1.4, top - 1.4); ctx.lineTo(3.6, top + 0.8); ctx.closePath(); ctx.fill(); ctx.stroke(); GRIME = null; return }
+    if (kind === 'rifle') { ball(-2.7, -16.2, 1.8, col, ink, 0.7); headSide(1.6, -19.2, P); rifle(-0.8, -16.4, 12.3, -11.7, P); limb(0.6, -15.8, 0.2, -15, 2.1, col, ink); limb(1, -15.2, 5.6, -13.9, 2.1, col, ink) }
+    if (kind === 'mg') { headSide(1.6, -19.2, P); mgSide(-2.5, -12, 14, -13, P); gun(10, -12.8, 8.5, -8.6, 1, ink); gun(10, -12.8, 11.8, -8.6, 1, ink); limb(1.2, -15.6, -1.5, -12.2, 2.3, col, ink); limb(1.6, -15.4, 6, -12.6, 2.3, col, ink) }
+    if (kind === 'bazooka') { headSide(1.2, -17.4, P); limb(-8.5, -15.6, 9.5, -16.4, 3.8, deep, ink); ball(9.5, -16.4, 1.1, '#111'); limb(1.4, -13, 4.5, -15, 2.1, col, ink) }
+    if (kind === 'flame') { headSide(1.6, -19.2, P); ctx.strokeStyle = ink; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(-3.4, -9.6); ctx.quadraticCurveTo(-1, -6, 2, -10.4); ctx.stroke(); wand(1, -11, 12, -10, P, lit); limb(0.8, -15.4, 2, -11.2, 2.2, col, ink); limb(1.4, -15.2, 6.4, -10.6, 2.2, col, ink) }
+  } else if (view === 'front') {
+    limb(-1.2, -10, -3, 0, 3, deep, ink); limb(1.2, -10, 3, 0, 3, col, ink); dirtLegs([[-3, 0, -2.6, -3], [3, 0, 2.6, -3]])
+    if (kind === 'flame') { ctx.fillStyle = STEEL; ctx.fillRect(-4.6, -16, 1.6, 5); ctx.fillRect(3, -16, 1.6, 5) }
+    limb(0, -10.5, 0, -16.5, 6.2, col, ink); shine(-2.2, -11, -2.2, -15.6); grime(1.4)
+    if (kind === 'rifle') { headFront(0, -19.3, P); rifle(4.2, -16.2, -8.0, -10.9, P); limb(2.8, -16, 3.4, -15.2, 2.1, col, ink); limb(-2.8, -16, -3.4, -13.4, 2.1, col, ink) }
+    if (kind === 'mg') {
+      headFront(0, -19.3, P); limb(-3, -16, -1.8, -11.8, 2.3, col, ink); limb(3, -16, 1.8, -11.8, 2.3, col, ink)
+      ball(0, -11.2, 3.6, ink); for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; ball(Math.cos(a) * 2.5, -11.2 + Math.sin(a) * 2.5, 0.5, P.light) } ball(0, -11.2, 1.3, '#111')
+      belt([[-3.2, -9.4], [-4.2, -8], [-4.8, -6.4], [-5, -4.8]])
+    }
+    if (kind === 'bazooka') { headFront(-0.6, -19.3, P); limb(3.6, -17.4, 4.2, -19.5, 3.8, deep, ink); ball(3.6, -17.2, 2.8, deep, ink, 0.8); ball(3.6, -17.2, 1.5, '#111'); limb(-2.8, -16, -1.6, -13, 2.1, col, ink) }
+    if (kind === 'flame') { headFront(0, -19.3, P); limb(-2.8, -16, -0.6, -11.6, 2.2, col, ink); limb(2.8, -16, 0.8, -11, 2.2, col, ink); ball(0.2, -10.6, 1.6, P.deep, ink, 0.6); ball(0.2, -10.6, 0.8, '#111'); if (lit) ball(0.2, -10.6, 1.5, 'rgba(255,170,60,.95)') }
+  } else {
+    limb(-1.2, -10, -3, 0, 3, col, ink); limb(1.2, -10, 3, 0, 3, deep, ink); dirtLegs([[-3, 0, -2.6, -3], [3, 0, 2.6, -3]])
+    if (kind === 'rifle') rifle(4.6, -15.8, -8.0, -10.8, P)
+    if (kind === 'mg') { gun(-1.5, -12, 4.8, -24.5, 3.8, ink); for (let i = 0; i < 3; i++) ball(0.5 + i * 1.3, -16 - i * 2.5, 0.5, P.light) }
+    limb(0, -10.5, 0, -16.5, 6.2, col, ink); grime(1.4)
+    if (kind === 'flame') tanksBack(0, -10.4, P)
+    else { ctx.fillStyle = deep; rr(-2.8, -17, 5.6, 5.4, 1); ctx.fill(); ctx.strokeStyle = ink; ctx.lineWidth = 0.7; ctx.stroke(); ctx.beginPath(); ctx.moveTo(-2.8, -15.3); ctx.lineTo(2.8, -15.3); ctx.stroke() }
+    if (kind === 'mg') { ctx.fillStyle = deep; rr(-3.6, -16.4, 7.2, 6.4, 1); ctx.fill(); ctx.strokeStyle = ink; ctx.stroke(); belt([[2.8, -11], [3.6, -9.6], [4, -8]]) }
+    if (kind === 'rifle') bedroll(0, -17.3, 7.5, P)
+    headBack(0, -19.3, P)
+    if (kind === 'bazooka') { limb(3.8, -17.4, 3.4, -15.2, 3.8, deep, ink); ball(3.8, -17.6, 3.3, deep, ink, 0.8); ball(3.8, -17.6, 1.9, '#111') }
+  }
+  GRIME = null
+}
+
+// Pick which side of the figure we see from its heading; flip mirrors side views facing left.
+export function viewFor(a: number): { view: View; flip: boolean } {
+  const c = Math.cos(a), s = Math.sin(a)
+  if (Math.abs(s) > Math.abs(c) * 1.15) return { view: s > 0 ? 'front' : 'back', flip: c < -0.25 }
+  return { view: 'side', flip: c < 0 }
+}
+// small heading arrow painted on the ground at the figure's feet
+export function arrowUp(a: number, P: Pal, r0: number, r1: number) {
+  const K = 0.43, p = (ang: number, r: number) => [Math.cos(ang) * r, Math.sin(ang) * r * K]
+  const tip = p(a, r1), l = p(a + 0.62, r0), rg = p(a - 0.62, r0)
+  ctx.fillStyle = P.light; ctx.strokeStyle = P.ink; ctx.lineWidth = 0.9; ctx.lineJoin = 'round'
+  ctx.beginPath(); ctx.moveTo(tip[0], tip[1]); ctx.lineTo(l[0], l[1]); ctx.lineTo(rg[0], rg[1]); ctx.closePath(); ctx.fill(); ctx.stroke()
+}
+
+export function drawPuddle(x: number, y: number, r: number, P: Pal, n: number[], a: number) {
+  ctx.save(); ctx.globalAlpha *= a; ctx.translate(x, y); ctx.scale(1.3, 0.68)
+  ctx.fillStyle = P.deep; blob(0, 0, r, n); ctx.fill()
+  ctx.fillStyle = P.col; blob(-r * 0.08, -r * 0.1, r * 0.72, n); ctx.fill()
+  ctx.fillStyle = 'rgba(255,250,235,.1)'; ctx.beginPath(); ctx.ellipse(-r * 0.3, -r * 0.35, r * 0.28, r * 0.12, -0.3, 0, TAU); ctx.fill()
+  ctx.restore()
+}
+
+// pieces that fly off on a blast
+export type ChunkShape = 'arm' | 'leg' | 'head' | 'gun'
+export function drawChunkShape(shape: ChunkShape, kind: string, P: Pal) {
+  if (shape === 'arm') { limb(-2.8, 0, 2.8, 0, 2.2, P.col, P.ink); ball(-2.8, 0, 1.1, P.deep) }
+  else if (shape === 'leg') { limb(-3.4, 0, 3, 0, 3, P.deep, P.ink); limb(3, 0, 3.4, 1.6, 2.2, P.deep, P.ink) }
+  else if (shape === 'head') headSide(0, 0, P)
+  else if (kind === 'mg') mgSide(-6, 0, 7, 0, P)
+  else if (kind === 'bazooka') { limb(-7, 0, 7, 0, 3.6, P.deep, P.ink); ball(7, 0, 1, '#111') }
+  else if (kind === 'flame') { ctx.fillStyle = STEEL; rr(-3.4, -2, 6.8, 4, 1.8); ctx.fill(); ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.stroke() }
+  else rifle(-6.5, 0, 6.5, 0, P)
+}
+export function drawHelmet(P: Pal) { ctx.fillStyle = P.col; ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.ellipse(0, 0, 3.6, 2.8, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke() }
+
+// ---------- tanks: a 3D box hull on a top-down table ----------
+// hull and turret are angles; kick recoils the barrel; melt (0..1) sags a burning wreck.
+export function drawTank(hull: number, turret: number, P: Pal, tread: number, kick: number, melt = 0) {
+  const K = 0.5, ch = Math.cos(hull), sh = Math.sin(hull), hz = 1 - melt * 0.85
+  const pt = (fx: number, fy: number, z: number) => [fx * ch - fy * sh, (fx * sh + fy * ch) * K - z * hz]
+  ctx.fillStyle = 'rgba(70,48,18,.3)'; ctx.beginPath()
+  ;[[19, 13], [19, -13], [-18, -13], [-18, 13]].forEach(([a, b], i) => { const q = pt(a, b, 0); i ? ctx.lineTo(q[0] + 3, q[1] + 2) : ctx.moveTo(q[0] + 3, q[1] + 2) }); ctx.closePath(); ctx.fill()
+  const box = (fx0: number, fy0: number, l: number, w: number, z0: number, z1: number, cTop: string, cSide: string, treads: boolean) => {
+    const c = [[fx0 + l / 2, fy0 + w / 2], [fx0 + l / 2, fy0 - w / 2], [fx0 - l / 2, fy0 - w / 2], [fx0 - l / 2, fy0 + w / 2]]
+    for (let i = 0; i < 4; i++) {
+      const a = c[i], b = c[(i + 1) % 4]
+      let nx = (a[0] + b[0]) / 2 - fx0, ny = (a[1] + b[1]) / 2 - fy0; const nl = Math.hypot(nx, ny); nx /= nl; ny /= nl
+      const wy = nx * sh + ny * ch, wx = nx * ch - ny * sh
+      if (wy <= 0.001) continue
+      const q = [pt(a[0], a[1], z0), pt(b[0], b[1], z0), pt(b[0], b[1], z1), pt(a[0], a[1], z1)]
+      ctx.fillStyle = cSide; ctx.beginPath(); q.forEach((p, j) => (j ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath(); ctx.fill()
+      if (wx < 0) { ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.fill() }
+      ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.stroke()
+      if (treads && Math.abs(ny) > 0.5) for (let k = 0; k < 5; k++) { const fx = fx0 - l / 2 + 4 + (k * (l - 8)) / 4, q2 = pt(fx, (a[1] + b[1]) / 2, (z0 + z1) / 2); ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(q2[0], q2[1], 1.9, 1.9 * hz + 0.2, 0, 0, TAU); ctx.fill() }
+    }
+    const q = c.map(([a, b]) => pt(a, b, z1))
+    ctx.fillStyle = cTop; ctx.beginPath(); q.forEach((p, j) => (j ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath(); ctx.fill(); ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.stroke()
+    if (treads) {
+      ctx.strokeStyle = 'rgba(20,14,6,.5)'; ctx.lineWidth = 0.8
+      for (let i = 0; i < 9; i++) { const fx = -16 + (((i * 4 + tread) % 36) + 36) % 36; if (fx > 16.5) continue; const p1 = pt(fx, fy0 - w / 2, z1), p2 = pt(fx, fy0 + w / 2, z1); ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.stroke() }
+    }
+  }
+  const far = ch >= 0 ? -8.5 : 8.5, near = -far
+  box(0, far, 35, 6, 0, 6, P.tread, P.tread, true)
+  box(0, 0, 31, 12, 2, 9, P.col, P.deep, false)
+  box(0, near, 35, 6, 0, 6, P.tread, P.tread, true)
+  const t = turret, tc = pt(-2, 0, 0), zb = 9 * hz, zt = 13.5 * hz, rx = 6.8, ry = 6.8 * K
+  const bl = 20 - kick * 3, bz = 11.2 * hz
+  const b0 = [tc[0], tc[1] - bz], b1 = [tc[0] + Math.cos(t) * bl, tc[1] + Math.sin(t) * bl * K - bz]
+  const barrel = () => { limb(b0[0], b0[1], b1[0], b1[1], 3, P.deep, P.ink); ctx.fillStyle = P.ink; ctx.beginPath(); ctx.arc(b1[0], b1[1], 1.9, 0, TAU); ctx.fill() }
+  if (Math.sin(t) < 0) barrel()
+  ctx.fillStyle = P.deep; ctx.fillRect(tc[0] - rx, tc[1] - zt, rx * 2, zt - zb)
+  ctx.beginPath(); ctx.ellipse(tc[0], tc[1] - zb, rx, ry, 0, 0, Math.PI); ctx.fill()
+  ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.ellipse(tc[0], tc[1] - zb, rx, ry, 0, 0, Math.PI); ctx.moveTo(tc[0] - rx, tc[1] - zb); ctx.lineTo(tc[0] - rx, tc[1] - zt); ctx.moveTo(tc[0] + rx, tc[1] - zb); ctx.lineTo(tc[0] + rx, tc[1] - zt); ctx.stroke()
+  ell(tc[0], tc[1] - zt, rx, ry, P.light, P.ink, 0.7)
+  ell(tc[0] - Math.cos(t) * 2, tc[1] - zt - Math.sin(t) * 1, 2.4, 1.3, P.col, P.deep, 0.6)
+  ctx.strokeStyle = 'rgba(255,250,235,.12)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(tc[0], tc[1] - zt, rx * 0.7, ry * 0.6, 0, Math.PI * 1.1, Math.PI * 1.6); ctx.stroke()
+  if (Math.sin(t) >= 0) barrel()
+}
+export function tankArrow(hull: number, P: Pal) {
+  const K = 0.5, ch = Math.cos(hull), sh = Math.sin(hull), pt = (fx: number, fy: number) => [fx * ch - fy * sh, (fx * sh + fy * ch) * K]
+  const t = pt(27, 0), l = pt(20, -4.5), r = pt(20, 4.5)
+  ctx.fillStyle = P.light; ctx.strokeStyle = P.ink; ctx.lineWidth = 0.9; ctx.lineJoin = 'round'
+  ctx.beginPath(); ctx.moveTo(t[0], t[1]); ctx.lineTo(l[0], l[1]); ctx.lineTo(r[0], r[1]); ctx.closePath(); ctx.fill(); ctx.stroke()
+}
+
+// ---------- zoomed-out map icons: the shape says the role, the notch says the heading ----------
+export function glyph(kind: string, face: number, turret: number, P: Pal, side: 'khaki' | 'olive', r: number, lw: number) {
+  const fill = side === 'khaki' ? P.light : P.col
+  const R0 = kind === 'tank' ? r * 1.5 : r * 1.1, R1 = R0 + r * 0.75
+  ctx.fillStyle = P.ink; ctx.beginPath(); ctx.moveTo(Math.cos(face) * R1, Math.sin(face) * R1); ctx.lineTo(Math.cos(face + 0.5) * R0, Math.sin(face + 0.5) * R0); ctx.lineTo(Math.cos(face - 0.5) * R0, Math.sin(face - 0.5) * R0); ctx.closePath(); ctx.fill()
+  ctx.fillStyle = fill; ctx.strokeStyle = P.ink; ctx.lineWidth = lw * 1.4; ctx.beginPath()
+  if (kind === 'rifle') ctx.arc(0, 0, r * 0.85, 0, TAU)
+  else if (kind === 'mg') ctx.rect(-r * 0.85, -r * 0.85, r * 1.7, r * 1.7)
+  else if (kind === 'bazooka') { ctx.moveTo(0, -r * 1.05); ctx.lineTo(r, r * 0.8); ctx.lineTo(-r, r * 0.8); ctx.closePath() }
+  else if (kind === 'flame') { ctx.moveTo(0, -r * 1.1); ctx.lineTo(r * 1.0, 0); ctx.lineTo(0, r * 1.1); ctx.lineTo(-r * 1.0, 0); ctx.closePath() }
+  else rr(-r * 1.4, -r * 0.8, r * 2.8, r * 1.6, r * 0.5)
+  ctx.fill(); ctx.stroke()
+  ctx.fillStyle = P.ink; ctx.strokeStyle = P.ink
+  if (kind === 'rifle') { ctx.beginPath(); ctx.arc(0, 0, r * 0.25, 0, TAU); ctx.fill() }
+  else if (kind === 'mg') for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.arc(i * r * 0.45, 0, r * 0.17, 0, TAU); ctx.fill() }
+  else if (kind === 'bazooka') { ctx.lineWidth = lw * 1.2; ctx.beginPath(); ctx.arc(0, r * 0.2, r * 0.3, 0, TAU); ctx.stroke() }
+  else if (kind === 'flame') { ctx.fillStyle = '#e27a3b'; ctx.beginPath(); ctx.arc(0, 0, r * 0.32, 0, TAU); ctx.fill() }
+  else { ctx.lineWidth = lw * 1.8; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(turret) * r * 1.9, Math.sin(turret) * r * 1.9); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, r * 0.4, 0, TAU); ctx.fill() }
+}

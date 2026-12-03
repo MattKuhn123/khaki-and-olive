@@ -428,4 +428,4 @@ function frame(now: number) {
 }
 newGame(); fillBrief(); openMissions()
 requestAnimationFrame(frame)
-;(window as any).__kao = { get sim() { return sim }, startGame, MISSIONS }
+;(window as any).__kao = { get sim() { return sim }, rend, startGame, MISSIONS }
