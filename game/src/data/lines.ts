@@ -1,0 +1,39 @@
+// Radio chatter and on-map callouts that aren't tied to one mission.
+// Mission-specific lines live in the mission file.
+import type { OrderType } from './stats'
+
+export const ORDER_NOUN: Record<OrderType, string> = { move: 'Move', attack: 'Attack', defend: 'Defend', recon: 'Recon', fallback: 'Fall back' }
+export const ORDER_ACK: Record<OrderType, string> = {
+  move: 'Moving out.', attack: 'Going in.', defend: 'Digging in.', recon: 'Eyes out, going quiet.', fallback: 'Falling back to the trucks.',
+}
+export const ORDER_PHONE: Record<OrderType, string> = {
+  move: '<b>Move:</b> steady, uses cover, stops to fight.',
+  attack: '<b>Attack:</b> fast, shoots on the move, captures.',
+  defend: '<b>Defend:</b> dig in around a point and hold.',
+  recon: '<b>Recon:</b> slow, sneaky, holds fire, sees far.',
+  fallback: '<b>Fall back:</b> sprint to the trucks.',
+}
+
+export const SPECIAL_ARRIVE: Record<string, string> = {
+  mg: 'MG team up. Point us at their infantry.',
+  bazooka: 'Bazookas ready. Show us some armor.',
+  tank: 'Tank rolling. Bullets just bounce off us.',
+  flame: 'Flamer here. Where do you want it hot?',
+}
+
+export const SPECIAL_HINT: Record<string, string> = {
+  mg: '<b>MG team:</b> shreds riflemen and bazookas. Useless against tanks.',
+  bazooka: '<b>Bazookas:</b> kill tanks. Rockets overshoot men, so keep them away from MGs.',
+  tank: '<b>Tank:</b> bullets bounce off it, so it rolls over MG nests. Fears bazookas.',
+  flame: '<b>Flamer:</b> burns men out of cover up close. Short-lived, use it to break a stubborn spot.',
+}
+
+export const POWER_INFO: Record<string, { name: string; short: string; what: string; hint: string; key: string }> = {
+  uav: { name: 'UAV', short: 'UAV', key: 'u', what: 'Reveals olive in a wide circle for 15 s', hint: '<b>UAV:</b> tap the map. A drone shows every olive soldier in a wide ring for 15 seconds.' },
+  smoke: { name: 'Smoke', short: 'Smoke', key: 's', what: 'A smoke cloud that blocks sight for 22 s', hint: '<b>Smoke:</b> tap the map. A cloud there blocks sight for about 20 seconds.' },
+  supply: { name: 'Supply drop', short: 'Supply', key: 'c', what: 'Heals men nearby, instant respawns, specials ready sooner', hint: '<b>Supply drop:</b> tap where your men are. Heals them, their dead come back right away, and specials are ready 15 s sooner.' },
+  arty: { name: 'Artillery', short: 'Arty', key: 'z', what: 'Seven shells around a spot', hint: '<b>Artillery:</b> tap the map. Seven shells land around that spot. They hit everyone, your men too.' },
+  napalm: { name: 'Napalm', short: 'Napalm', key: 'n', what: 'A line of fire that melts anyone in it', hint: '<b>Napalm:</b> tap the map. A line of fire through that spot melts anyone in it, your men too.' },
+  para: { name: 'Paratroopers', short: 'Paras', key: 'p', what: 'Five men drop in where you tap', hint: '<b>Paratroopers:</b> tap the map. Five men drop there and hold it. They never respawn.' },
+  air: { name: 'Airstrike', short: 'Air', key: 'x', what: 'A line of five big bombs', hint: '<b>Airstrike:</b> tap the map. A bomber drops a line of five bombs through that spot.' },
+}
