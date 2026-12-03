@@ -483,7 +483,7 @@ export class Sim {
     if (victim !== t) {
       if (victim.armored) this.emit({ e: 'spark', x: victim.x, y: victim.y })
       victim.lastShotAt = this.t
-      if (victim.side === s.side) this.callout(victim.x, victim.y, 'FRIENDLY FIRE', '#e27a3b')
+      if (victim.side === s.side && s.side === 'khaki') this.callout(victim.x, victim.y, 'FRIENDLY FIRE', '#e27a3b')
       this.damage(victim, W.damage * (victim.armored ? W.vsArmor : 1) * this.R(0.8, 1.2), 'melt', s)
     }
     for (const u of this.units) {
