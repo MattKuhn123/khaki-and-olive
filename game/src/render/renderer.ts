@@ -226,7 +226,7 @@ export class Renderer {
   }
   private drawShadow(s: Unit) {
     if (s.armored) return
-    const ctx = this.ctx, v = this.vis.get(s), hop = v ? Math.abs(Math.sin(v.ph)) * 1.7 * v.hopA : 0, sh = Math.max(0.35, 1 - hop / 40), k = this.FS
+    const ctx = this.ctx, v = this.vis.get(s), sh = 1, k = this.FS
     const prone = v && s.kind === 'mg' && v.setup > 0.5
     ctx.fillStyle = 'rgba(70,48,18,.3)'; ctx.beginPath(); ctx.ellipse(s.x + 2.5 * k, s.y + 0.8 * k, (prone ? 12 : 8.5) * sh * k, 3.2 * sh * k, 0, 0, 7); ctx.fill()
   }
@@ -239,9 +239,8 @@ export class Renderer {
     ctx.scale(k, k)
     F.setCtx(ctx)
     F.arrowUp(s.face, P, 6.5, 12)
-    const hop = Math.abs(Math.sin(v.ph)) * 1.7 * v.hopA, wob = Math.sin(v.ph) * 0.045 * v.hopA
     const c = Math.cos(s.face), sn = Math.sin(s.face), kb = s.kind === 'bazooka' ? 4 : 1.4
-    ctx.translate(-c * v.kick * kb, -sn * v.kick * kb * 0.5 - hop); ctx.rotate(wob)
+    ctx.translate(-c * v.kick * kb, -sn * v.kick * kb * 0.5) // figures glide steadily: no hop or wobble
     const vw = F.viewFor(s.face), prone = s.kind === 'mg' && v.setup > 0.5
     const fk: FigKind = s.kind === 'rifle' && v.aim > 0.5 ? 'rifleAim' : (s.kind as FigKind)
     ctx.scale(0.9 * (vw.flip ? -1 : 1), 1.1)
