@@ -9,7 +9,14 @@
 /* eslint-disable */
 import synthSrc from './vendor/beepbox_synth.min.js?raw'
 let beepbox: any = null
-export function loadBeepbox() { if (!beepbox) beepbox = new Function(synthSrc + '\n;return beepbox;')(); return beepbox }
+// Loads the BeepBox synth as a classic inline script (no eval, so strict CSPs allow it).
+export function loadBeepbox() {
+  if (beepbox) return beepbox
+  const w = window as any
+  if (!w.beepbox) { const el = document.createElement('script'); el.textContent = synthSrc; document.head.appendChild(el) }
+  beepbox = w.beepbox || new Function(synthSrc + '\n;return beepbox;')()
+  return beepbox
+}
 export class MusicDirector {
   [k: string]: any
   constructor(ctx: AudioContext, destination?: AudioNode) {
