@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Battle Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Barlow+Condensed:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: the live fight on the left with the armies and results under it, the number sliders docked right (all stacked on phones). Same dark table look as the game and the figure lab. */
+:root{
+  --table:#1b1d16; --panel:#24271d; --panel-2:#2d3125; --line:#41463a; --text:#ebe4cf; --muted:#a29c86;
+  --khaki:#cdb47b; --olive:#93a35a; --ink:#231f12; --orange:#e27a3b;
+  --f-display:"Saira Stencil One","Arial Black",Impact,sans-serif;
+  --f-body:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--table);color:var(--text);font:500 15px/1.25 var(--f-body);overflow:hidden}
+.app{height:100%;display:grid;grid-template-columns:minmax(0,1fr) 320px;grid-template-rows:minmax(0,1fr) auto;gap:8px;padding-block:8px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+.stage{position:relative;min-height:0;border-radius:4px;overflow:hidden;background:#2a2b22}
+.stage canvas{display:block;width:100%;height:100%}
+.tag{position:absolute;left:8px;top:8px;background:rgba(27,29,22,.8);font:600 12px var(--f-body);letter-spacing:.08em;text-transform:uppercase;padding:3px 8px;border-radius:3px;pointer-events:none}
+.stagebtns{position:absolute;right:8px;top:8px;display:flex;gap:6px}
+#verdict{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:rgba(27,29,22,.88);padding:5px 12px;border-radius:3px;font-weight:600;letter-spacing:.04em;white-space:nowrap;pointer-events:none}
+#verdict:empty{display:none}
+.bench{grid-column:1;grid-row:2;display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:8px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:8px 10px;min-width:0}
+aside{grid-column:2;grid-row:1/3;min-height:0;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:12px;display:flex;flex-direction:column;gap:10px}
+h1{margin:0;font:400 20px var(--f-display);letter-spacing:.05em;color:var(--khaki)}
+h2{margin:0 0 4px;font:600 13px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+h2.k{color:var(--khaki)} h2.o{color:var(--olive)}
+.note{margin:0;color:var(--muted);font-size:14px}
+.arow{display:grid;grid-template-columns:1fr 30px 22px 30px;align-items:center;gap:4px;padding:1px 0}
+.arow b{text-align:center;font-variant-numeric:tabular-nums}
+.arow button{min-height:28px;padding:0;font-size:18px;line-height:1}
+#presets{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px}
+#presets button{min-height:30px;padding:4px 8px;font-size:13px}
+.dugrow{display:flex;align-items:center;gap:6px;margin-bottom:8px;color:var(--muted)}
+.bar{display:flex;height:26px;border-radius:3px;overflow:hidden;margin:6px 0;font-weight:700;font-size:13px}
+.bar span{display:flex;align-items:center;justify-content:center;flex-basis:0;white-space:nowrap;overflow:hidden}
+#bar-k{background:var(--khaki);color:var(--ink)} #bar-d{background:#5a5c4c} #bar-o{background:var(--olive);color:var(--ink)}
+#res-text{margin:0;color:var(--text);font-size:14px}
+details.grp{border-top:1px solid var(--line);padding-top:6px}
+details.grp summary{cursor:pointer;font-weight:700;letter-spacing:.05em;text-transform:uppercase;font-size:14px;list-style-position:inside;padding:2px 0}
+.dot{margin-left:8px;color:var(--khaki);font-size:11px;letter-spacing:.08em}
+.rows{display:flex;flex-direction:column;gap:2px;padding:4px 0 6px}
+.srow{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;padding:3px 0 3px 8px;border-left:2px solid transparent}
+.srow.changed{border-left-color:var(--khaki)}
+.srow input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--khaki)}
+.srow.check{display:flex;gap:8px}
+.sv{font-variant-numeric:tabular-nums;color:var(--khaki)}
+button{font:600 14px var(--f-body);letter-spacing:.04em;text-transform:uppercase;color:var(--text);background:var(--panel-2);border:1px solid var(--line);border-radius:4px;padding:7px 12px;cursor:pointer;min-height:34px}
+button:disabled{opacity:.6;cursor:default}
+button.primary{background:var(--khaki);color:var(--ink);border-color:var(--khaki)}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--khaki);outline-offset:2px}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+#changed{color:var(--khaki);font-size:14px}
+#copied{color:var(--muted);font-size:14px;min-height:1em}
+#copytext{width:100%;height:110px;background:var(--table);color:var(--text);border:1px solid var(--line);font:12px ui-monospace,monospace}
+@media (max-width:900px){
+  body{overflow:auto}
+  .app{height:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:auto}
+  .stage{grid-row:auto;height:auto;aspect-ratio:640/380}
+  .bench{grid-column:1;grid-row:auto;grid-template-columns:1fr 1fr}
+  .bench .res{grid-column:1/-1}
+  aside{grid-column:1;grid-row:auto;overflow:visible}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="stage">
+    <canvas id="arena" aria-label="The two armies fighting, drawn by the game's renderer"></canvas>
+    <span class="tag">Live fight</span>
+    <div class="stagebtns"><button id="speed" aria-label="Playback speed">1x</button><button id="again">New fight</button></div>
+    <div id="verdict" role="status"></div>
+  </div>
+  <div class="bench">
+    <div class="box"><h2 class="k">Khaki</h2><div id="army-khaki"></div></div>
+    <div class="box"><h2 class="o">Olive</h2><div id="army-olive"></div></div>
+    <div class="box res">
+      <h2>Quick matchups</h2>
+      <div id="presets"></div>
+      <label class="dugrow"><input type="checkbox" id="dug"> Olive dug in behind sandbags</label>
+      <button class="primary" id="run">Run 20 fights</button>
+      <div id="results" hidden>
+        <div class="bar"><span id="bar-k"></span><span id="bar-d"></span><span id="bar-o"></span></div>
+        <p id="res-text"></p>
+      </div>
+    </div>
+  </div>
+  <aside>
+    <div>
+      <h1>Battle lab</h1>
+      <p class="note">The real game rules with your numbers. Changes stay in this browser until you copy them to Claude.</p>
+    </div>
+    <div class="btns"><button class="primary" id="copy">Copy settings</button><button id="reset">Reset to game</button></div>
+    <div id="changed"></div>
+    <div id="copied" role="status"></div>
+    <textarea id="copytext" hidden aria-label="Settings to copy"></textarea>
+    <div id="sliders"></div>
+  </aside>
+</div>
+<script type="module" src="../src/battle.ts"></script>
+</body>
+</html>
