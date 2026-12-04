@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && vite build -c vite.lab.config.ts",
+    "lab": "vite lab",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "balance": "tsx src/bot/balance.ts",

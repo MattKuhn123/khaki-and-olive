@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Figure Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Barlow+Condensed:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: a workbench. Pose sheet on top, a live skirmish under it, the tuning panel docked right (under on phones). Same dark table look as the game. */
+:root{
+  --table:#1b1d16; --panel:#24271d; --panel-2:#2d3125; --line:#41463a; --text:#ebe4cf; --muted:#a29c86;
+  --khaki:#cdb47b; --khaki-deep:#8f7a48; --ink:#231f12;
+  --f-display:"Saira Stencil One","Arial Black",Impact,sans-serif;
+  --f-body:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--table);color:var(--text);font:500 15px/1.25 var(--f-body);overflow:hidden}
+.app{height:100%;display:grid;grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:minmax(0,1.5fr) minmax(0,1fr);gap:8px;padding-block:8px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+.stage{position:relative;min-height:0;border-radius:4px;overflow:hidden;background:#2a2b22}
+.stage canvas{display:block;width:100%;height:100%}
+.tag{position:absolute;left:8px;top:8px;background:rgba(27,29,22,.8);color:var(--text);font:600 12px var(--f-body);letter-spacing:.08em;text-transform:uppercase;padding:3px 8px;border-radius:3px;pointer-events:none}
+#again{position:absolute;right:8px;top:8px}
+aside{grid-column:2;grid-row:1/3;min-height:0;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:12px;display:flex;flex-direction:column;gap:12px}
+h1{margin:0;font:400 20px var(--f-display);letter-spacing:.05em;color:var(--khaki)}
+.note{margin:0;color:var(--muted);font-size:14px}
+h2{margin:0;font:600 13px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.srow{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;padding:3px 0 3px 8px;border-left:2px solid transparent}
+.srow.changed,.crow.changed{border-left-color:var(--khaki)}
+.srow input{grid-column:1/-1;width:100%;accent-color:var(--khaki)}
+.sv{font-variant-numeric:tabular-nums;color:var(--khaki)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cgroup{display:flex;flex-direction:column;gap:4px}
+.cg{font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:13px}
+.crow{display:flex;align-items:center;gap:8px;padding-left:6px;border-left:2px solid transparent}
+.crow input{width:32px;height:24px;border:1px solid var(--line);background:none;padding:0}
+button{font:600 14px var(--f-body);letter-spacing:.04em;text-transform:uppercase;color:var(--text);background:var(--panel-2);border:1px solid var(--line);border-radius:4px;padding:7px 12px;cursor:pointer;min-height:34px}
+button.primary{background:var(--khaki);color:var(--ink);border-color:var(--khaki)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--khaki);outline-offset:2px}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+#changed{color:var(--khaki);font-size:14px}
+#copied{color:var(--muted);font-size:14px;min-height:1em}
+#copytext{width:100%;height:110px;background:var(--table);color:var(--text);border:1px solid var(--line);font:12px ui-monospace,monospace}
+@media (max-width:760px){
+  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.25fr) minmax(0,.8fr) minmax(0,1fr)}
+  aside{grid-column:1;grid-row:3}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="stage"><canvas id="sheet" aria-label="Every soldier pose, facing right, left, toward you and away, khaki then olive"></canvas><span class="tag">Poses · right · left · toward · away</span></div>
+  <div class="stage"><canvas id="skirmish" aria-label="A live skirmish drawn by the game's renderer"></canvas><span class="tag">Live skirmish</span><button id="again">New fight</button></div>
+  <aside>
+    <div>
+      <h1>Figure lab</h1>
+      <p class="note">Drawn with the game's own code. Changes stay in this browser until you copy them to Claude.</p>
+    </div>
+    <div class="btns"><button class="primary" id="copy">Copy settings</button><button id="reset">Reset to game</button><button id="shuffle">New shades</button></div>
+    <div id="changed"></div>
+    <div id="copied" role="status"></div>
+    <textarea id="copytext" hidden aria-label="Settings to copy"></textarea>
+    <h2>Shape and feel</h2>
+    <div id="sliders"></div>
+    <h2>Team colors</h2>
+    <div class="cols" id="colors"></div>
+  </aside>
+</div>
+<script type="module" src="../src/lab.ts"></script>
+</body>
+</html>
