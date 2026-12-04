@@ -11,11 +11,11 @@ export interface TeamColors { col: string; deep: string; light: string; ink: str
 export type Hat = 'pot' | 'brodie' | 'boonie' | 'shako' | 'bicorne'
 export type Pack = 'none' | 'field' | 'bedroll' | 'ammo' | 'alice' | 'knapsack'
 export type Shared = 'figureSize' | 'headSize' | 'bodyWidth' | 'bodyHeight' | 'outline' | 'chamfer' | 'shine' | 'grime' | 'recoil'
-// a posed part: moved by (x, y) figure units and turned by r degrees around its pivot; arms can also be stretched
-export interface PartFix { x: number; y: number; r: number; len?: number } // len: arm length (1 = as sculpted)
+// a posed part: moved by (x, y) figure units and turned by r degrees around its pivot; arms and legs can also be stretched
+export interface PartFix { x: number; y: number; r: number; len?: number } // len: arm, leg or shin length (1 = as sculpted)
 export interface Kit {
   own: Partial<Record<Shared, number>>
-  parts: Record<string, PartFix> // posed head, arms and weapon, keyed pose.facing.part, e.g. 'fire.side.weapon' (pose walk|fire, facing side|front|back, part head|weapon|arm1|arm2); set by dragging in the unit lab's Look tab
+  parts: Record<string, PartFix> // posed head, arms and weapon, keyed pose.facing.part, e.g. 'fire.side.weapon' (pose walk|fire, facing side|front|back, part head|weapon|arm1|arm2|leg1|leg2|shin1|shin2; legN turns at the hip, shinN at the knee); set by dragging in the unit lab's Look tab
   hat: Hat // pot = WWII steel pot, brodie = flat dish helmet, boonie = Vietnam jungle hat, shako = tall Napoleonic cap, bicorne = Napoleonic two-point hat
   pack: Pack // field = small haversack, bedroll = haversack with a rolled blanket, ammo = big ammo box, alice = Vietnam frame pack, knapsack = Napoleonic square pack with blanket roll
   canteen: boolean // canteen at the hip

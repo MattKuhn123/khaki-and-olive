@@ -74,7 +74,7 @@ type Num = { t: 'num'; path: string[]; label: string; min: number; max: number; 
 type Sel = { t: 'sel'; path: string[]; label: string; opts: [string, string][] }
 type Chk = { t: 'chk'; path: string[]; label: string }
 type Own = { t: 'own'; kit: string; key: Shared; label: string; min: number; max: number; step: number }
-type Ctl = Num | Sel | Chk | Own | { t: 'h'; label: string; note?: string } | { t: 'colors' } | { t: 'btn'; label: string; run: () => void } | { t: 'posing' }
+type Ctl = Num | Sel | Chk | Own | { t: 'h'; label: string; note?: string } | { t: 'sub'; label: string } | { t: 'colors' } | { t: 'btn'; label: string; run: () => void } | { t: 'posing' }
 const num = (path: string, label: string, min: number, max: number, step: number, repaint = false): Num => ({ t: 'num', path: path.split('.'), label, min, max, step, repaint })
 const SHARED: [Shared, string, number, number, number][] = [
   ['figureSize', 'Soldier size', 0.8, 2, 0.05],
@@ -128,8 +128,11 @@ function controls(id: string, rebuild: () => void): Ctl[] {
   ]
   const k = 'kits.' + id, P = (f: string) => ['kits', id, f]
   return [
-    { t: 'h', label: 'Posing', note: 'Drag a part on the big figure: the round handle moves it, the small one turns it. Each pose and facing is posed on its own; facing left mirrors facing right.' },
+    { t: 'h', label: 'Body and pose', note: 'Drag a part on the big figure: the round handle moves it, the small one turns it. Each pose and facing is posed on its own; facing left mirrors facing right.' },
     { t: 'posing' },
+    { t: 'sub', label: 'Whole body' },
+    num(k + '.lean', 'Lean forward (degrees)', -10, 25, 1), num(k + '.stride', 'Stance width', 0.6, 1.6, 0.05),
+    ...SHARED.slice(0, 4).map(([key, label, min, max, step]): Own => ({ t: 'own', kit: id, key, label, min, max, step })),
     { t: 'h', label: 'Gear', note: id in DEFAULT.kits ? '' : 'Its own gear, separate from the other units.' },
     { t: 'sel', path: P('hat'), label: 'Headgear', opts: HATS }, { t: 'sel', path: P('pack'), label: 'On the back', opts: PACKS },
     { t: 'chk', path: P('canteen'), label: 'Canteen' }, { t: 'chk', path: P('pouches'), label: 'Belt pouches' },
@@ -139,10 +142,8 @@ function controls(id: string, rebuild: () => void): Ctl[] {
     { t: 'sel', path: P('gun'), label: 'Style', opts: GUNS[body] },
     num(k + '.gunLength', 'Length', 0.6, 1.5, 0.05), num(k + '.gunThick', 'Thickness', 0.6, 1.6, 0.05),
     ...(body === 'rifle' ? [{ t: 'chk', path: P('bayonet'), label: 'Bayonet' } as Chk] : []),
-    { t: 'h', label: 'Pose' },
-    num(k + '.lean', 'Lean forward (degrees)', -10, 25, 1), num(k + '.stride', 'Stance width', 0.6, 1.6, 0.05),
-    { t: 'h', label: 'Body', note: 'Its own sizes, or the same as the Army look.' },
-    ...SHARED.map(([key, label, min, max, step]): Own => ({ t: 'own', kit: id, key, label, min, max, step })),
+    { t: 'h', label: 'Finish', note: 'Its own, or the same as the Army look.' },
+    ...SHARED.slice(4).map(([key, label, min, max, step]): Own => ({ t: 'own', kit: id, key, label, min, max, step })),
     ...(id in DEFAULT.kits ? [] : [{ t: 'btn', label: `Wear the ${BODY_NAME[body]}'s gear again`, run: () => { delete kits[id]; rebuild() } } as Ctl]),
   ]
 }
@@ -158,15 +159,22 @@ let uid = 0
 export function buildLook(box: HTMLElement, id: string, changed: (repaint?: boolean) => void) {
   box.innerHTML = ''; poseBox = null
   const rebuild = () => { buildLook(box, id, changed); changed(true) }
+  let sec: HTMLElement = box
   for (const c of controls(id, rebuild)) {
     if (c.t === 'h') {
-      const h = document.createElement('h2'); h.textContent = c.label; box.appendChild(h)
-      if (c.note) { const p = document.createElement('p'); p.className = 'note'; p.textContent = c.note; box.appendChild(p) }
+      // each heading opens a section that folds away; which ones are open is remembered
+      const d = document.createElement('details'), sm = document.createElement('summary'), skey = 'kao-units-fold-' + c.label
+      sm.innerHTML = `<h2>${esc(c.label)}</h2>`; d.appendChild(sm); d.className = 'sec'
+      let closed = false; try { closed = localStorage.getItem(skey) === '0' } catch (_) { /* */ }
+      d.open = !closed; d.addEventListener('toggle', () => { try { localStorage.setItem(skey, d.open ? '1' : '0') } catch (_) { /* */ } })
+      box.appendChild(d); sec = d
+      if (c.note) { const p = document.createElement('p'); p.className = 'note'; p.textContent = c.note; sec.appendChild(p) }
       continue
     }
-    if (c.t === 'colors') { box.appendChild(colorBox(changed)); continue }
-    if (c.t === 'posing') { const pb = document.createElement('div'); pb.className = 'posebox'; box.appendChild(pb); poseBox = { el: pb, id, changed }; renderPoseBox(); continue }
-    if (c.t === 'btn') { const b = document.createElement('button'); b.type = 'button'; b.className = 'inline'; b.textContent = c.label; b.addEventListener('click', c.run); box.appendChild(b); continue }
+    if (c.t === 'sub') { const h = document.createElement('h3'); h.textContent = c.label; sec.appendChild(h); continue }
+    if (c.t === 'colors') { sec.appendChild(colorBox(changed)); continue }
+    if (c.t === 'posing') { const pb = document.createElement('div'); pb.className = 'posebox'; sec.appendChild(pb); poseBox = { el: pb, id, changed }; renderPoseBox(); continue }
+    if (c.t === 'btn') { const b = document.createElement('button'); b.type = 'button'; b.className = 'inline'; b.textContent = c.label; b.addEventListener('click', c.run); sec.appendChild(b); continue }
     const cid = 'lk-' + uid++
     const row = document.createElement('div')
     if (c.t === 'own') {
@@ -182,7 +190,7 @@ export function buildLook(box: HTMLElement, id: string, changed: (repaint?: bool
       row.innerHTML = `<label class="sl" for="${cid}">${esc(c.label)} <span class="who"></span></label><span class="sv"></span><input type="range" id="${cid}" min="${c.min}" max="${c.max}" step="${c.step}"><button type="button" class="toall">Back to Army look</button>`
       row.querySelector('input')!.addEventListener('input', e => { kit.own[c.key] = Number((e.target as HTMLInputElement).value); paint(); changed() })
       row.querySelector('.toall')!.addEventListener('click', () => { delete kit.own[c.key]; paint(); changed() })
-      paint(); box.appendChild(row); continue
+      paint(); sec.appendChild(row); continue
     }
     const def = getDef(c.path), cur = () => getP(LOOK as Obj, c.path)
     const mark = () => row.classList.toggle('changed', def !== undefined && cur() !== def)
@@ -203,7 +211,7 @@ export function buildLook(box: HTMLElement, id: string, changed: (repaint?: bool
       const inp = row.querySelector('input')!
       inp.addEventListener('change', () => { setP(LOOK as Obj, c.path, isNum ? (inp.checked ? 1 : 0) : inp.checked); mark(); changed() })
     }
-    mark(); box.appendChild(row)
+    mark(); sec.appendChild(row)
   }
 }
 function colorBox(changed: (repaint?: boolean) => void) {
@@ -254,7 +262,12 @@ type Handle = { key: string; m: DOMMatrix; px: number; py: number }
 let hero: { id: string; parts: Handle[] } | null = null
 let poseBox: { el: HTMLElement; id: string; changed: (repaint?: boolean) => void } | null = null
 const KNOB = 7 // figure units from a part's pivot to its turn handle
-const nameOfPart = (p: string) => p === 'head' ? 'Head' : p === 'weapon' ? 'Weapon' : posing.view === 'side' ? (p === 'arm1' ? 'Near arm' : 'Far arm') : (p === 'arm1' ? 'Left arm' : 'Right arm')
+const nameOfPart = (p: string) => {
+  if (p === 'head') return 'Head'
+  if (p === 'weapon') return 'Weapon'
+  const side = posing.view === 'side', one = p.endsWith('1'), what = p.slice(0, -1)
+  return `${side ? (one ? 'Near' : 'Far') : (one ? 'Left' : 'Right')} ${what === 'shin' ? 'shin' : what}`
+}
 const partOf = (key: string) => key.split('.')[2] as PartName
 const fixOf = (id: string, key: string): PartFix => kits[id]?.parts[key] ?? kits[bodyOf(id)]?.parts[key] ?? { x: 0, y: 0, r: 0 }
 // where a part's two handles sit, in canvas pixels
@@ -340,7 +353,7 @@ function renderPoseBox() {
     chips('Part', parts.map(p => [p, nameOfPart(p)]), posing.part, v => { posing.part = v as PartName })
     const key = `${hasFirePose(id) ? posing.pose : 'walk'}.${posing.view}.${posing.part}`
     const rows: [keyof PartFix, string, number, number, number][] = [['x', 'Move across', -12, 12, 0.1], ['y', 'Move up and down', -12, 12, 0.1], ['r', 'Turn (degrees)', -180, 180, 1]]
-    if (posing.part === 'arm1' || posing.part === 'arm2') rows.push(['len', 'Arm length', 0.3, 2.5, 0.05])
+    if (posing.part !== 'head' && posing.part !== 'weapon') rows.push(['len', 'Length', 0.3, 2.5, 0.05])
     for (const [f, label, min, max, step] of rows) {
       const row = document.createElement('div'); row.className = 'srow'; row.dataset.f = f
       const cid = 'lk-' + uid++
