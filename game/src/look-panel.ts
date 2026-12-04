@@ -2,7 +2,7 @@
 // look, and a sheet that draws a unit's figure in every pose and facing. It draws with the
 // game's own figure code (render/figures.ts) and edits the same LOOK object (data/look.ts) the
 // game reads, so what you see here is what ships.
-import { LOOK, type Hat, type IconShape, type Kit, type Pack, type PartFix, type Shared, type TeamColors, type UnitIcon } from './data/look'
+import { LOOK, type Hat, type IconMark, type IconShape, type Kit, type Pack, type PartFix, type Shared, type TeamColors, type UnitIcon } from './data/look'
 import { bodyOf, STATS, type Body } from './data/stats'
 import * as F from './render/figures'
 import type { FigKind, Grime, Pal, PartName, View } from './render/figures'
@@ -33,7 +33,13 @@ function assign(src: Obj) {
   for (const k in src?.kits ?? {}) if (!(k in DEFAULT.kits)) { kits[k] = clone(DEFAULT.kits.rifle); merge(kits[k], src.kits[k], DEFAULT.kits.rifle) }
   // map icons: replaced whole, keeping only known shapes
   for (const k in icons) delete icons[k]
-  for (const k in src?.icons ?? {}) { const v = src.icons[k]; if (SHAPES.some(([s]) => s === v?.shape)) icons[k] = { shape: v.shape, letter: String(v.letter ?? '').slice(0, 2) } }
+  for (const k in src?.icons ?? {}) {
+    const v = src.icons[k], letter = String(v?.letter ?? '').slice(0, 2)
+    if (!SHAPES.some(([s]) => s === v?.shape)) continue
+    // older saves had only a letter: a letter means the 'letter' mark, else the body's mark
+    const mark = MARKS.some(([m]) => m === v.mark) ? v.mark : letter ? 'letter' : F.bodyIcon(k).mark
+    icons[k] = { shape: v.shape, mark, letter }
+  }
 }
 export function loadLook(alive: (id: string) => boolean) {
   try { const s = localStorage.getItem(STORE); if (s) assign(JSON.parse(s)) } catch (_) { /* private mode: start from the game's look */ }
@@ -106,6 +112,8 @@ const GUNS: Record<Soldier, [string, string][]> = {
 const BODY_NAME: Record<Body, string> = { rifle: 'Rifleman', mg: 'Machine gunner', bazooka: 'Bazooka', flame: 'Flamer', tank: 'Tank' }
 const COLORS: [keyof TeamColors, string][] = [['col', 'Body'], ['deep', 'Shade'], ['light', 'Light'], ['ink', 'Outline'], ['tread', 'Treads']]
 
+const MARKS: [IconMark, string][] = [['none', 'Nothing'], ['dot', 'Dot'], ['dots', 'Three dots'], ['ring', 'Ring'], ['bar', 'Bar'], ['flame', 'Flame'], ['gun', 'Gun hub'], ['star', 'Star'],
+  ['knife', 'Knife'], ['plus', 'Plus'], ['chevron', 'Chevrons'], ['bolt', 'Lightning bolt'], ['crosshair', 'Crosshair'], ['skull', 'Skull'], ['letter', 'Letters…']]
 const SHAPES: [IconShape, string][] = [['circle', 'Circle'], ['square', 'Square'], ['triangle', 'Triangle'], ['diamond', 'Diamond'], ['pill', 'Pill (tank)'], ['hexagon', 'Hexagon'], ['star', 'Star'], ['cross', 'Cross']]
 const ICON_CTLS: Ctl[] = [{ t: 'h', label: 'Map icon', note: 'How this unit shows on the map when zoomed out.' }, { t: 'icon' }]
 function controls(id: string, rebuild: () => void): Ctl[] {
@@ -231,24 +239,28 @@ export function buildLook(box: HTMLElement, id: string, changed: (repaint?: bool
     mark(); sec.appendChild(row)
   }
 }
-// the Map icon section: shape, an optional letter, and a preview of both teams' icons
+// the Map icon section: the outer shape, the mark inside (a picture or letters), and a preview
 function iconBox(id: string, changed: (repaint?: boolean) => void) {
   const box = document.createElement('div'); box.className = 'iconbox'
-  const cur = () => F.iconOf(id), bodyShape = () => { const was = icons[id]; delete icons[id]; const s = F.iconOf(id).shape; if (was) icons[id] = was; return s }
+  const cur = () => F.iconOf(id), body = F.bodyIcon(id)
   const set = (v: Partial<UnitIcon>) => {
     const n = { ...cur(), ...v }
-    if (n.shape === bodyShape() && !n.letter) delete icons[id]; else icons[id] = n
+    if (n.mark !== 'letter') n.letter = ''
+    if (n.shape === body.shape && n.mark === body.mark) delete icons[id]; else icons[id] = n
     paint(); changed()
   }
-  const sid = 'lk-' + uid++, tid = 'lk-' + uid++
+  const sid = 'lk-' + uid++, mid = 'lk-' + uid++, tid = 'lk-' + uid++
   box.innerHTML = `<canvas class="iconprev" width="260" height="64" aria-label="This unit's map icon, khaki and olive"></canvas>
     <div class="srow sel"><label class="sl" for="${sid}">Shape</label><select id="${sid}"></select></div>
-    <div class="srow sel"><label class="sl" for="${tid}">Letter on it (optional)</label><input type="text" id="${tid}" maxlength="2" placeholder="none"></div>`
-  const sel = box.querySelector('select')!, txt = box.querySelector('input')!, cv = box.querySelector('canvas')!
-  for (const [v, l] of SHAPES) { const o = document.createElement('option'); o.value = v; o.textContent = l + (v === bodyShape() ? ' (its body\'s)' : ''); sel.appendChild(o) }
-  sel.value = cur().shape; txt.value = cur().letter
-  sel.addEventListener('change', () => set({ shape: sel.value as IconShape }))
-  txt.addEventListener('input', () => set({ letter: txt.value.trim().slice(0, 2) }))
+    <div class="srow sel"><label class="sl" for="${mid}">Inside it</label><select id="${mid}"></select></div>
+    <div class="srow sel lt"><label class="sl" for="${tid}">Letters (1 or 2)</label><input type="text" id="${tid}" maxlength="2" placeholder="e.g. RF"></div>`
+  const [ssel, msel] = box.querySelectorAll('select'), txt = box.querySelector('input')!, cv = box.querySelector('canvas')!, lrow = box.querySelector<HTMLElement>('.lt')!
+  const fill = (sel: HTMLSelectElement, list: [string, string][], mine: string) => { for (const [v, l] of list) { const o = document.createElement('option'); o.value = v; o.textContent = l + (v === mine ? ' (its body\'s)' : ''); sel.appendChild(o) } }
+  fill(ssel, SHAPES, body.shape); fill(msel, MARKS, body.mark)
+  ssel.value = cur().shape; msel.value = cur().mark; txt.value = cur().letter
+  ssel.addEventListener('change', () => set({ shape: ssel.value as IconShape }))
+  msel.addEventListener('change', () => { set({ mark: msel.value as IconMark, letter: txt.value.trim().slice(0, 2) }); if (msel.value === 'letter') txt.focus() })
+  txt.addEventListener('input', () => set({ mark: 'letter', letter: txt.value.trim().slice(0, 2) }))
   const pk = F.variedPal('khaki'), po = F.variedPal('olive')
   function paint() {
     const dpr = Math.min(2, devicePixelRatio || 1); cv.width = 260 * dpr; cv.height = 64 * dpr
@@ -256,9 +268,11 @@ function iconBox(id: string, changed: (repaint?: boolean) => void) {
     ctx.fillStyle = '#d6bf8e'; ctx.fillRect(0, 0, 260, 64)
     const faces = [Math.PI, Math.PI / 2, 0]
     faces.forEach((f, i) => {
-      for (const [P, side, x] of [[pk, 'khaki', 26 + i * 38], [po, 'olive', 158 + i * 38]] as const) { ctx.save(); ctx.translate(x, 32); F.glyph(id, f, f, P, side, 13, 1); ctx.restore() }
+      for (const [P, side, x] of [[pk, 'khaki', 26 + i * 38], [po, 'olive', 158 + i * 38]] as const) { ctx.save(); ctx.translate(x, 32); F.glyph(id, f, f, P, side, cur().shape === 'pill' ? 10 : 13, 1); ctx.restore() }
     })
-    box.querySelector('.srow')!.classList.toggle('changed', !!icons[id])
+    const [r1, r2] = box.querySelectorAll('.srow'), c = cur()
+    r1.classList.toggle('changed', c.shape !== body.shape); r2.classList.toggle('changed', c.mark !== body.mark)
+    lrow.hidden = c.mark !== 'letter'
   }
   paint()
   return box
