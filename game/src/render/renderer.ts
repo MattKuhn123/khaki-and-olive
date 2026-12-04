@@ -221,6 +221,8 @@ export class Renderer {
   private meltOf(c: Corpse) { const start = c.land + (c.burn ? 0.2 : 0.95), dur = c.burn ? 1.1 : LOOK.meltTime; return clamp((c.t - start) / dur, 0, 1) }
 
   // ---------------- drawing ----------------
+  // a soldier type's own size against the All soldiers size (the figure lab's per-type tabs)
+  private own(kind: string) { return F.lk(kind, 'figureSize') / LOOK.figureSize }
   private us() { return clamp(0.55 / this.view.sc, 1, 1.7) }
   // Figure scale grows a little when zoomed out. Below LOOK.figureZoom the map shows icons instead.
   private scales() {
@@ -230,25 +232,25 @@ export class Renderer {
   }
   private drawShadow(s: Unit) {
     if (s.armored) return
-    const ctx = this.ctx, v = this.vis.get(s), sh = 1, k = this.FS
+    const ctx = this.ctx, v = this.vis.get(s), sh = 1, k = this.FS * this.own(s.kind)
     const prone = v && s.kind === 'mg' && v.setup > 0.5
     ctx.fillStyle = 'rgba(70,48,18,.3)'; ctx.beginPath(); ctx.ellipse(s.x + 2.5 * k, s.y + 0.8 * k, (prone ? 12 : 8.5) * sh * k, 3.2 * sh * k, 0, 0, 7); ctx.fill()
   }
   private drawUnit(s: Unit, ghost = false) {
     if (s.armored) return this.drawTank(s, ghost)
     const ctx = this.ctx, v = this.vis.get(s); if (!v) return
-    const k = this.FS, P = v.P
+    const k = this.FS * this.own(s.kind), P = v.P
     ctx.save(); ctx.translate(s.x, s.y)
     if (ghost) ctx.globalAlpha = 0.62
     ctx.scale(k, k)
     F.setCtx(ctx)
     F.arrowUp(s.face, P, 6.5, 12)
-    const c = Math.cos(s.face), sn = Math.sin(s.face), kb = (s.kind === 'bazooka' ? 4 : 1.4) * LOOK.recoil
+    const c = Math.cos(s.face), sn = Math.sin(s.face), kb = (s.kind === 'bazooka' ? 4 : 1.4) * F.lk(s.kind, 'recoil')
     ctx.translate(-c * v.kick * kb, -sn * v.kick * kb * 0.5 - Math.abs(Math.sin(v.ph)) * LOOK.walkBob * v.hopA) // hop and sway are off by default (LOOK.walkBob, walkSway)
     if (LOOK.walkSway) ctx.rotate(Math.sin(v.ph) * LOOK.walkSway * v.hopA)
     const vw = F.viewFor(s.face), prone = s.kind === 'mg' && v.setup > 0.5
     const fk: FigKind = s.kind === 'rifle' && v.aim > 0.5 ? 'rifleAim' : (s.kind as FigKind)
-    ctx.scale(LOOK.bodyWidth * (vw.flip ? -1 : 1), LOOK.bodyHeight)
+    ctx.scale(F.lk(s.kind, 'bodyWidth') * (vw.flip ? -1 : 1), F.lk(s.kind, 'bodyHeight'))
     if (s.kind === 'bazooka' && v.kick > 0 && vw.view === 'side') ctx.rotate(-v.kick * 0.18)
     F.figure(fk, vw.view, prone, P, false, this.sim!.t - s.flaming < 0.3, v.grime)
     ctx.restore()
@@ -271,7 +273,7 @@ export class Renderer {
     ctx.restore()
   }
   private drawCorpse(c: Corpse) {
-    const ctx = this.ctx, k = this.FS
+    const ctx = this.ctx, k = this.FS * this.own(c.kind)
     F.setCtx(ctx); ctx.save()
     const fk = c.kind as FigKind
     if (!this.figMode) {
@@ -300,7 +302,7 @@ export class Renderer {
     const ctx = this.ctx, k = this.FS; F.setCtx(ctx)
     ctx.fillStyle = 'rgba(70,48,18,.25)'; ctx.beginPath(); ctx.ellipse(b.x, b.y + 0.5, 3.5 * k, 1.3 * k, 0, 0, 7); ctx.fill()
     ctx.save(); ctx.translate(b.x, b.y - b.z); ctx.rotate(b.rot); ctx.scale(k, k)
-    if (b.shape === 'helmet') F.drawHelmet(b.P); else F.drawChunkShape(b.shape, b.kind, b.P)
+    if (b.shape === 'helmet') F.drawHelmet(b.P, b.kind); else F.drawChunkShape(b.shape, b.kind, b.P)
     ctx.restore()
   }
   private blob(x: number, y: number, r: number, n: number[]) {
@@ -313,7 +315,7 @@ export class Renderer {
     if (d.k === 'crate') { ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot!); ctx.fillStyle = 'rgba(40,30,10,.3)'; ctx.fillRect(-6, -4, 14, 12); ctx.fillStyle = '#8a6a3a'; ctx.fillRect(-7, -6, 14, 12); ctx.strokeStyle = '#5a4322'; ctx.lineWidth = 1; ctx.strokeRect(-7, -6, 14, 12); ctx.beginPath(); ctx.moveTo(-7, -6); ctx.lineTo(7, 6); ctx.moveTo(7, -6); ctx.lineTo(-7, 6); ctx.stroke(); ctx.restore(); return }
     if (d.k === 'crater') { ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot!); ctx.fillStyle = 'rgba(70,52,30,.35)'; ctx.beginPath(); ctx.ellipse(0, 0, d.r! * 1.15, d.r!, 0, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(220,200,160,.35)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(-1, -1, d.r! * 1.15, d.r!, 0, 3.6, 6.0); ctx.stroke(); ctx.restore(); return }
     if (d.k === 'puddle') { F.setCtx(ctx); F.drawPuddle(d.x, d.y, d.r!, d.pal!, d.n!, 0.95); return }
-    if (d.k === 'bit') { const b = d.bit!, k = d.scale || 1; F.setCtx(ctx); ctx.save(); ctx.translate(d.x, d.y); ctx.scale(1, 0.75); ctx.rotate(Math.cos(d.rot!) > 0 ? 0.15 : -0.15); ctx.scale(k, k); if (b.shape === 'helmet') F.drawHelmet(b.P); else F.drawChunkShape(b.shape, b.kind, b.P); ctx.restore(); return }
+    if (d.k === 'bit') { const b = d.bit!, k = d.scale || 1; F.setCtx(ctx); ctx.save(); ctx.translate(d.x, d.y); ctx.scale(1, 0.75); ctx.rotate(Math.cos(d.rot!) > 0 ? 0.15 : -0.15); ctx.scale(k, k); if (b.shape === 'helmet') F.drawHelmet(b.P, b.kind); else F.drawChunkShape(b.shape, b.kind, b.P); ctx.restore(); return }
     if (d.k === 'wreck') { F.setCtx(ctx); ctx.save(); ctx.translate(d.x, d.y); ctx.scale(1.15, 1.15); F.drawTank(d.face!, d.face! + 0.5, F.CHAR, 0, 0, 0.3); ctx.restore(); return }
     if (d.k === 'wreckFlat') { ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.face! + 0.2); ctx.fillStyle = '#2b241b'; rr(ctx, -17, -13, 33, 7, 2); ctx.fill(); rr(ctx, -17, 6, 33, 7, 2); ctx.fill(); ctx.fillStyle = d.side === 'olive' ? '#3c4224' : '#4a3c2a'; rr(ctx, -15, -8, 29, 16, 3); ctx.fill(); ctx.fillStyle = '#5c4b34'; ctx.beginPath(); ctx.arc(-1, 1, 6.5, 0, 7); ctx.fill(); ctx.strokeStyle = '#2b241b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(1, 1); ctx.lineTo(14, 8); ctx.stroke(); ctx.restore(); return }
     if (d.k === 'scorch') { const g = ctx.createRadialGradient(d.x, d.y, 0, d.x, d.y, d.r!); g.addColorStop(0, 'rgba(50,36,22,.55)'); g.addColorStop(0.6, 'rgba(70,52,30,.25)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(d.x, d.y, d.r!, 0, 7); ctx.fill() }
