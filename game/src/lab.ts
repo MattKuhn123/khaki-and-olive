@@ -2,6 +2,7 @@
 // figure code (render/figures.ts) and the game's own renderer, and every slider edits the
 // same LOOK object (data/look.ts) the game reads, so what you see here is what ships.
 import { LOOK, type Hat, type Pack, type Shared, type TeamColors } from './data/look'
+import { guardSliders } from './lab-touch'
 import type { UnitKind } from './data/stats'
 import type { MissionDef } from './missions/types'
 import { Renderer } from './render/renderer'
@@ -349,3 +350,4 @@ function frame(now: number) {
 repaint()
 buildControls()
 requestAnimationFrame(frame)
+guardSliders()

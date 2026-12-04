@@ -2,6 +2,7 @@
 // tune every fight number in the stats file with sliders. The sliders edit the same STATS
 // object the game reads, so a fight here plays exactly as it would in the game.
 import { audioInit, sfx } from './audio/audio'
+import { guardSliders } from './lab-touch'
 import { STATS, type PowerId, type UnitKind } from './data/stats'
 import type { MissionDef } from './missions/types'
 import type { ObstacleSpec } from './missions/types'
@@ -282,3 +283,4 @@ $('reset').addEventListener('click', () => {
 buildArmies(); buildSliders(); newFight()
 ;(window as any).__lab = { get sim() { return sim }, STATS }
 requestAnimationFrame(frame)
+guardSliders()
