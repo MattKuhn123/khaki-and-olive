@@ -334,6 +334,18 @@ function gearSide(hx: number, hy: number, a: number, P: Pal, back: boolean) {
   if (back) packSide(-10, P); else strapsSide(-10, -16.5, P)
   ctx.restore()
 }
+// straps, pouches and canteen seen side-on on a leaning or lying torso from the hip (hx, hy) to
+// the shoulders (sx, sy), w wide: belts run corner to corner across it so they read clearly
+function strapsTorso(hx: number, hy: number, sx: number, sy: number, w: number, P: Pal) {
+  const { deep, light, ink } = P, L = Math.hypot(sx - hx, sy - hy), ux = (sx - hx) / L, uy = (sy - hy) / L
+  let nx = -uy, ny = ux; if (nx < 0) { nx = -nx; ny = -ny } // across the torso, toward the chest
+  const at = (t: number, o: number) => [hx + (sx - hx) * t + nx * o, hy + (sy - hy) * t + ny * o]
+  const h = w / 2 - 0.5, [a, b] = at(0.92, -h), [c, d] = at(0.12, h)
+  if (K.crossbelts) { limb(a, b, c, d, 1.1, light, ink); const [e, f] = at(0.92, h), [g, i] = at(0.12, -h); limb(e, f, g, i, 1.1, light, ink); const [m, n] = at(0.52, 0); ball(m, n, 0.7, light, ink, 0.4) }
+  if (K.bandolier) { limb(a, b, c, d, 1.4, deep, ink); for (const t of [0.3, 0.55, 0.8]) { const x = a + (c - a) * t, y = b + (d - b) * t; ball(x, y, 0.45, light) } }
+  if (K.pouches) { const [p0, p1] = at(0.1, -h - 0.3), [q0, q1] = at(0.1, h + 0.3); limb(p0, p1, q0, q1, 0.8, deep, ink); const [r0, r1] = at(0.18, h * 0.4); ctx.fillStyle = deep; ctx.strokeStyle = ink; ctx.lineWidth = 0.6; rr(r0 - 0.8, r1 - 0.9, 1.6, 1.8, 0.3); ctx.fill(); ctx.stroke() }
+  if (K.canteen) { const [c0, c1] = at(0.1, -h - 0.4); ell(c0, c1, 1.1, 1.5, deep, ink, 0.6) }
+}
 function dirtLegs(pts: number[][]) { if (legsPosed()) return; ctx.lineCap = 'butt'; ctx.strokeStyle = dirtCol('112,86,52', .42); ctx.lineWidth = 3; for (const [a, b, c, d] of pts) { ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke() } }
 function grime(dx: number) {
   if (!GRIME) return
@@ -361,7 +373,7 @@ function figureBody(kind: FigKind, view: View, prone: boolean, P: Pal, stump: bo
       leg(1, [[-8, -2.4], [-14, -1.4]], [2.8], deep, ink)
       gearSide(-8, -2.6, Math.PI / 2 - 0.09, P, true)
       limb(-8, -2.6, 1, -3.4, 5, col, ink); shine(-7, -4.4, 0, -5)
-      gearSide(-8, -2.6, Math.PI / 2 - 0.09, P, false)
+      strapsTorso(-8, -2.6, 1, -3.4, 5, P)
       part('head', 3.4, -3.7, () => headSide(3.4, -6, P))
       part('weapon', 0.2, -2.4, () => { mgSide(0.2, -2.4, 15.5, -2.6, P); gun(11.5, -2.6, 10.4, 0, 1, ink); gun(11.5, -2.6, 12.8, 0, 1, ink) })
       part('arm1', 1.4, -4.2, () => arm(1.4, -4.2, 5.6, -3.3, 2, col, ink))
@@ -392,8 +404,8 @@ function figureBody(kind: FigKind, view: View, prone: boolean, P: Pal, stump: bo
       dirtLegs([[-7.8, -0.7, -4.5, -0.8], [5.4, 0, 5.3, -2.4], [-2.6, -0.9, -2.4, -0.9]])
       gearSide(0, -4.6, 0.535, P, true)
       limb(0, -4.6, 3.2, -10, 5.4, col, ink); shine(-1, -5.2, 1.6, -9.4); ctx.save(); ctx.translate(1.8, 4.2); grime(0.9); ctx.restore()
-      gearSide(0, -4.6, 0.535, P, false)
       part('arm2', 1.8, -10, () => arm(1.8, -10, 2.4, -8.6, 2.1, col, ink))
+      strapsTorso(0, -4.6, 3.2, -10, 5.4, P) // over the far arm: the straps are on the near side
       part('weapon', -0.5, -9.6, () => rifle(-0.5, -9.6, 15.1, -10.2, P))
       part('arm1', 3.2, -9.8, () => arm(3.2, -9.8, 8, -9.6, 2.1, col, ink))
       part('head', 4.6, -10.1, () => headSide(4.6, -12.4, P))
