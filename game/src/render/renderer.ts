@@ -37,9 +37,9 @@ export class Renderer {
   parts: Part[] = []; decals: Decal[] = []; flyers: Flyer[] = []
   vis = new Map<Unit, Vis>(); corpses: Corpse[] = []; bits: Bit[] = []
   figMode = true; FS = 1; TS = 1
-  /** Labs that should always show figures (the figure lab) set this. */
+  /** Labs that should always show figures (the unit lab) set this. */
   forceFigures = false
-  hud = true // the figure lab turns off order lines, squad tags and callouts
+  hud = true // the labs turn off order lines, squad tags and callouts
   tracers: { x1: number; y1: number; x2: number; y2: number; life: number; side: Side; heavy?: boolean; mg?: boolean }[] = []
   callouts: { x: number; y: number; text: string; col: string; t0: number }[] = []
   pings: { x: number; y: number; t0: number }[] = []
@@ -222,7 +222,7 @@ export class Renderer {
   private meltOf(c: Corpse) { const start = c.land + (c.burn ? 0.2 : 0.95), dur = c.burn ? 1.1 : LOOK.meltTime; return clamp((c.t - start) / dur, 0, 1) }
 
   // ---------------- drawing ----------------
-  // a soldier type's own size against the All soldiers size (the figure lab's per-type tabs)
+  // a soldier type's own size against the All soldiers size (the unit lab Look tab)
   private own(kind: string) { return F.lk(kind, 'figureSize') / LOOK.figureSize }
   private us() { return clamp(0.55 / this.view.sc, 1, 1.7) }
   // Figure scale grows a little when zoomed out. Below LOOK.figureZoom the map shows icons instead.

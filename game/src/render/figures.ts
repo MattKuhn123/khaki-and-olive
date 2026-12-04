@@ -11,7 +11,7 @@ let ctx: CanvasRenderingContext2D
 export function setCtx(c: CanvasRenderingContext2D) { ctx = c }
 
 export interface Pal { col: string; deep: string; light: string; ink: string; tread: string }
-// team colors live in data/look.ts so the figure lab can tune them
+// team colors live in data/look.ts so the unit lab can tune them
 export const BASE_PAL: Record<'khaki' | 'olive', Pal> = { get khaki() { return LOOK.khaki }, get olive() { return LOOK.olive } } as Record<'khaki' | 'olive', Pal>
 export const CHAR: Pal = { col: '#4a3c2a', deep: '#2b241b', light: '#5c4b34', ink: '#16120c', tread: '#221c15' }
 

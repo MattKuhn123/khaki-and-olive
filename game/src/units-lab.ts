@@ -1,8 +1,10 @@
 // The unit lab: every unit in the game as a recipe of building blocks (body, weapon and how
-// it fires, numbers, traits, call-in). Make a new unit, change one, or take one out of a
-// mission's call-in, then watch it fight with the real sim and renderer. Changes stay in this
-// browser until "Copy settings" sends them to Claude.
+// it fires, numbers, traits, call-in) plus its look (gear, weapon style, pose; the old figure
+// lab, see look-panel.ts). Make a new unit, change one, or take one out of a mission's call-in,
+// then watch it fight with the real sim and renderer. Changes stay in this browser until
+// "Copy settings" sends them to Claude.
 import { guardSliders } from './lab-touch'
+import { ARMY, buildLook, countLook, drawSheet, dropKit, fitKit, loadLook, lookChanged, lookDiff, newShades, resetLook, saveLook } from './look-panel'
 import { bodyOf, STATS, type Body, type Family, type SpecialRow, type UnitRow, type Weapon } from './data/stats'
 import { MISSIONS } from './missions'
 import type { MissionDef } from './missions/types'
@@ -65,6 +67,7 @@ function reset() {
   for (const m of MISSIONS) m.specials = ROSTER0[m.id] ? [...ROSTER0[m.id]!] : undefined
 }
 load()
+loadLook(id => id in T.units)
 
 // only what differs from the game: new units, weapons and specials in full, changed fields otherwise
 function diff() {
@@ -82,36 +85,55 @@ function diff() {
   return out
 }
 const count = (d: Obj) => Object.values(d).reduce((n: number, v: any) => n + Object.keys(v).length, 0)
-function changed() {
-  const n = count(diff())
-  $('changed').textContent = n ? `${n} unit${n > 1 ? 's' : ''}, weapon${n > 1 ? 's' : ''} or lists changed from the game` : 'Same as the game'
-  save()
+// does this unit's recipe differ from the game (its row, its weapon, its place in a call-in)?
+function recipeChanged(id: string) {
+  const d = diff(), w = T.units[id]?.weapon
+  const inCall = (m: MissionDef, r: string[] | null) => (r ?? Object.keys(DEFAULT.specials)).includes(id)
+  return isNew(id) || !!d.units?.[id] || !!d.specials?.[id] || !!(w && d.weapons?.[w]) || MISSIONS.some(m => inCall(m, m.specials ?? null) !== inCall(m, ROSTER0[m.id]))
+}
+function changed(repaint = false) {
+  const a = count(diff()), b = countLook(lookDiff())
+  const parts = [a && `${a} in recipes`, b && `${b} in looks`].filter(Boolean)
+  $('changed').textContent = parts.length ? `Changed from the game: ${parts.join(', ')}` : 'Same as the game'
+  save(); saveLook()
+  if (repaint) newShades()
+  // a dot on each card and tab that holds changes
+  for (const c of $('roster').querySelectorAll<HTMLElement>('.ucard')) c.classList.toggle('dot', c.dataset.id === ARMY ? lookChanged(ARMY) : recipeChanged(c.dataset.id!) || lookChanged(c.dataset.id!))
+  if (sel !== ARMY) { $('tab-recipe').classList.toggle('dot', recipeChanged(sel)); $('tab-look').classList.toggle('dot', lookChanged(sel)) }
 }
 
 // ---------------- roster: one card per unit ----------------
-let sel = 'rifle'
+let sel = 'rifle', running = 0
 const nameOf = (id: string) => T.units[id]?.name ?? id
+function pick(id: string) {
+  // a unit's matchups belong to that unit: stop any run and clear them
+  if (id !== sel) { running++; const b = $('match') as HTMLButtonElement; b.disabled = false; b.textContent = 'Run matchups'; $('matchups').innerHTML = '' }
+  sel = id; buildRoster(); buildEditor(); newFight(); changed()
+}
 function buildRoster() {
   const box = $('roster'); box.innerHTML = ''
+  const army = document.createElement('button'); army.type = 'button'; army.className = 'ucard army'; army.dataset.id = ARMY; army.setAttribute('aria-pressed', String(sel === ARMY))
+  army.innerHTML = '<b>Army look</b><span class="ut">every soldier</span>'
+  army.addEventListener('click', () => pick(ARMY)); box.appendChild(army)
   for (const id of Object.keys(T.units)) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'ucard'; b.setAttribute('aria-pressed', String(id === sel))
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'ucard'; b.dataset.id = id; b.setAttribute('aria-pressed', String(id === sel))
     const sp = T.specials[id], inCall = MISSIONS.some(m => rosterOf(m).includes(id))
     const tag = isNew(id) ? 'new' : id === 'rifle' ? 'endless' : sp ? (inCall ? 'call-in' : 'not in call-in') : 'mission only'
     b.innerHTML = `<b></b><span class="ut ${isNew(id) ? 'new' : ''}">${tag}</span>`
     b.querySelector('b')!.textContent = nameOf(id)
-    b.addEventListener('click', () => { sel = id; buildRoster(); buildEditor(); newFight() })
+    b.addEventListener('click', () => pick(id))
     box.appendChild(b)
   }
 }
 let newN = 1
 $('add').addEventListener('click', () => {
   while (`new${newN}` in T.units) newN++
-  const id = `new${newN}`, base = T.units[sel]
+  const id = `new${newN}`, base = T.units[sel === ARMY ? 'rifle' : sel]
   T.units[id] = { ...JSON.parse(JSON.stringify(base)), name: `New unit ${newN}` }
   T.specials[id] = { label: `New unit ${newN}`, short: `New ${newN}`, beats: 'new!', men: [id, id], pool: 2, cooldown: 40, firstReady: 0 }
   // missions that list their call-ins get it added; the rest already offer every special
   for (const m of MISSIONS) if (m.specials && !m.specials.includes(id)) m.specials = [...m.specials, id]
-  sel = id; buildRoster(); buildEditor(); newFight(); changed()
+  pane = 'recipe'; pick(id)
 })
 
 // ---------------- the editor for one unit ----------------
@@ -156,8 +178,20 @@ function check(box: HTMLElement, label: string, get: () => boolean, set: (v: boo
 const weaponName = (w: string) => GAME_WEAPON[w] ?? `${nameOf(Object.keys(T.units).find(k => T.units[k].weapon === w) ?? w)}'s weapon`
 const carriers = (w: string) => Object.keys(T.units).filter(k => T.units[k].weapon === w)
 
+// the right-hand panel: the Army look, or one unit's Recipe or Look tab
+let pane: 'recipe' | 'look' = 'recipe'
+try { if (localStorage.getItem('kao-units-pane') === 'look') pane = 'look' } catch (_) { /* */ }
+for (const p of ['recipe', 'look'] as const) $('tab-' + p).addEventListener('click', () => { pane = p; try { localStorage.setItem('kao-units-pane', p) } catch (_) { /* */ } buildEditor(); changed() })
 function buildEditor() {
-  const box = $('editor'); box.innerHTML = ''
+  const box = $('editor')
+  $('tabs').hidden = sel === ARMY
+  $('edtitle').textContent = sel === ARMY ? 'Army look' : nameOf(sel)
+  for (const p of ['recipe', 'look'] as const) $('tab-' + p).setAttribute('aria-selected', String(p === pane))
+  if (sel === ARMY || pane === 'look') { buildLook(box, sel, changed); return }
+  buildRecipe(box)
+}
+function buildRecipe(box: HTMLElement) {
+  box.innerHTML = ''
   const id = sel, u = T.units[id], du = DEFAULT.units[id] as UnitRow | undefined
   // --- who
   h(box, 'Unit')
@@ -170,7 +204,7 @@ function buildEditor() {
   select(box, 'Body (sculpt, pose and map icon)', BODIES, () => u.body, v => {
     const wasTank = u.body === 'tank'; u.body = v as Body; u.armor = v === 'tank' ? 'armor' : 'soft'
     if (wasTank !== (v === 'tank')) u.size = v === 'tank' ? 16 : 5
-    buildEditor(); newFight()
+    fitKit(id); buildEditor(); newFight()
   })
   for (const [f, label, min, max, step] of UFIELDS) slider(box, label, () => u[f] as number, v => { (u as Obj)[f] = v }, min, max, step, du?.[f] as number | undefined)
   check(box, 'Throws grenades at tanks that come close', () => !!u.grenades, v => { if (v) u.grenades = true; else delete u.grenades })
@@ -218,32 +252,13 @@ function buildEditor() {
     const del = document.createElement('button'); del.type = 'button'; del.className = 'danger'; del.textContent = 'Delete this unit'
     del.addEventListener('click', () => {
       const w = u.weapon
-      delete T.units[id]; delete T.specials[id]
+      delete T.units[id]; delete T.specials[id]; dropKit(id)
       if (!(w in DEFAULT.weapons) && !carriers(w).length) delete T.weapons[w]
       for (const m of MISSIONS) if (m.specials) m.specials = m.specials.filter(k => k !== id)
-      sel = 'rifle'; buildRoster(); buildEditor(); newFight(); changed()
+      pick('rifle')
     })
     box.appendChild(del)
   } else { const p = document.createElement('p'); p.className = 'note'; p.textContent = id === 'rifle' ? '' : 'Game units can be taken out of the call-in but not deleted: missions use them for olive too.'; box.appendChild(p) }
-}
-
-// ---------------- turntable: the unit's figure, turning ----------------
-const tt = $('turn') as HTMLCanvasElement, tctx = tt.getContext('2d')!
-const ttP = F.variedPal('khaki'), ttG = F.makeGrime()
-function drawTurn(t: number) {
-  const r = tt.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1)
-  if (tt.width !== Math.round(r.width * dpr) || tt.height !== Math.round(r.height * dpr)) { tt.width = Math.round(r.width * dpr); tt.height = Math.round(r.height * dpr) }
-  tctx.setTransform(dpr, 0, 0, dpr, 0, 0); tctx.fillStyle = '#d6bf8e'; tctx.fillRect(0, 0, r.width, r.height)
-  F.setCtx(tctx)
-  const body = bodyOf(sel), face = [0, Math.PI / 2, Math.PI, -Math.PI / 2][Math.floor(t / 1.2) % 4]
-  tctx.save(); tctx.translate(r.width / 2, r.height * (body === 'tank' ? 0.66 : 0.88))
-  if (body === 'tank') { const k = r.height / 42; tctx.scale(k, k); F.drawTank(face, face, ttP, t * 20, 0) }
-  else {
-    const k = r.height / 30 * F.lk(sel, 'figureSize') / 1.15; tctx.scale(k, k)
-    const vw = F.viewFor(face); tctx.scale(F.lk(sel, 'bodyWidth') * (vw.flip ? -1 : 1), F.lk(sel, 'bodyHeight'))
-    F.figure(body as F.FigKind, vw.view, false, ttP, false, false, ttG, sel)
-  }
-  tctx.restore()
 }
 
 // ---------------- fights ----------------
@@ -289,8 +304,27 @@ function setup(mine: string[], theirs: string[], seed: number, swap: boolean, li
 const cv = $('arena') as HTMLCanvasElement
 const rend = new Renderer(cv); rend.hud = false; rend.forceFigures = true
 let sim: Sim, overAt = 0
+// the Army look's fight: every game soldier and a tank on each side
+function armyFight() {
+  const s = new Sim(arena(), { seed: (Math.random() * 1e9) | 0, events: true, noRifles: true })
+  const line = (n: number, x: number) => Array.from({ length: n }, (_, i) => ({ x, y: 190 + (i - (n - 1) / 2) * 34 }))
+  const team = ['rifle', 'rifle', 'rifle', 'mg', 'bazooka', 'flame']
+  const A = s.makeSquad('khaki', 'special', 'Lab A', 'A', line(team.length, 90), team)
+  const B = s.makeSquad('olive', 'olive', 'Lab B', 'B', line(team.length, 550), team, { ai: 'assault' })
+  const TA = s.makeSquad('khaki', 'special', 'Lab T', 'T', [{ x: 60, y: 80 }], ['tank'])
+  const TB = s.makeSquad('olive', 'olive', 'Lab U', 'U', [{ x: 580, y: 300 }], ['tank'], { ai: 'assault' })
+  s.issue(A, 'attack', 470, 190, true); s.issue(B, 'attack', 170, 190, true)
+  s.issue(TA, 'attack', 500, 300, true); s.issue(TB, 'attack', 140, 80, true)
+  return s
+}
 function newFight() {
   buildFoes()
+  const army = sel === ARMY
+  $('foe').hidden = army; $('matchbox').hidden = army
+  if (army) {
+    sim = armyFight(); rend.setSim(sim); rend.view.zoom = 1; rend.centerOn(W0 / 2, H0 / 2); overAt = 0
+    $('verdict').textContent = ''; $('stagetag').textContent = 'Every soldier, khaki vs olive'; return
+  }
   sim = setup(squadOf(sel), foes().find(([k]) => k === foe)![2], (Math.random() * 1e9) | 0, false, true)
   rend.setSim(sim); rend.view.zoom = 1; rend.centerOn(W0 / 2, H0 / 2); overAt = 0
   $('verdict').textContent = ''; $('stagetag').textContent = `${nameOf(sel)} (khaki) vs ${foes().find(([k]) => k === foe)![1]} (olive)`
@@ -299,7 +333,6 @@ $('again').addEventListener('click', newFight)
 new ResizeObserver(() => { rend.resize(); rend.view.zoom = 1; rend.centerOn(W0 / 2, H0 / 2) }).observe(cv)
 
 // matchups: 10 fights against each opponent, half of them with the ends of the map swapped
-let running = 0
 $('match').addEventListener('click', () => {
   const my = ++running, btn = $('match') as HTMLButtonElement, out = $('matchups'); btn.disabled = true; out.innerHTML = ''
   const list = foes(), N = 10, mine = squadOf(sel); let fi = 0
@@ -336,20 +369,23 @@ function frame(now: number) {
   for (const ev of sim.drainEvents()) if (ev.e !== 'radio' && ev.e !== 'banner' && ev.e !== 'end') rend.apply(ev, () => {})
   rend.step(dt); rend.render({ squads: [], all: false }, null)
   if (!overAt) { const v = verdict(sim); if (v) { overAt = now; $('verdict').textContent = v } } else if (now - overAt > 4000) newFight()
-  drawTurn(now / 1000)
+  drawSheet($('sheet') as HTMLCanvasElement, sel, now / 1000)
+  $('sheettag').textContent = sel === ARMY ? 'Poses · right · left · toward · away' : `${nameOf(sel)} · turning`
   requestAnimationFrame(frame)
 }
 
 // ---------------- copy / reset ----------------
 $('copy').addEventListener('click', async () => {
-  const text = 'Unit lab (changes from the game):\n' + JSON.stringify(diff(), null, 2)
+  const look = lookDiff(), all = { ...diff(), ...(Object.keys(look).length ? { look } : {}) }
+  const text = 'Unit lab (changes from the game):\n' + JSON.stringify(all, null, 2)
   const out = $('copied')
   try { await navigator.clipboard.writeText(text); out.textContent = 'Copied. Paste it to Claude to put it in the game.' }
   catch (_) { const ta = $('copytext') as HTMLTextAreaElement; ta.hidden = false; ta.value = text; ta.select(); out.textContent = 'Copy the text below and paste it to Claude.' }
 })
-$('reset').addEventListener('click', () => { reset(); sel = 'rifle'; foe = 'rifle'; buildRoster(); buildEditor(); newFight(); changed(); $('copied').textContent = '' })
+$('reset').addEventListener('click', () => { reset(); resetLook(); foe = 'rifle'; pick('rifle'); changed(true); $('copied').textContent = '' })
+$('shuffle').addEventListener('click', () => newShades())
 
-buildRoster(); buildEditor(); newFight(); changed()
+pick('rifle')
 requestAnimationFrame(frame)
 guardSliders()
-;(window as any).__units = { T, diff, MISSIONS }
+;(window as any).__units = { T, diff, lookDiff, MISSIONS, pick }
