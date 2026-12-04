@@ -85,6 +85,10 @@ export const STATS = {
     defensive: { leash: 160 },
   },
 
+  // Jams: a man who can't make headway (crowd, tank in the way) skips a waypoint that's within `near`
+  // after `skip` seconds, and settles where he is after `giveUp` seconds.
+  jam: { near: 30, skip: 1.2, giveUp: 4 },
+
   // ---------------- Riflemen: cheap, endless grunts ----------------
   riflemen: {
     squads: 2,               // Alpha and Bravo
