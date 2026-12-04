@@ -133,18 +133,21 @@ function hatSide(x: number, y: number, P: Pal, hat: Hat) {
 function bicorneFace(x: number, y: number, P: Pal, front: boolean) {
   const { col, deep, light, ink } = P
   ctx.fillStyle = col; ctx.strokeStyle = ink; ctx.lineWidth = 0.7; ctx.lineJoin = 'miter'
-  // a wide, low crescent: points well past the ears, crown only a little above the head
-  ctx.beginPath(); ctx.moveTo(x - 7, y + 0.2)
-  ctx.bezierCurveTo(x - 5.2, y - 2.6, x - 3, y - 5.6, x, y - 5.6)
-  ctx.bezierCurveTo(x + 3, y - 5.6, x + 5.2, y - 2.6, x + 7, y + 0.2)
-  ctx.quadraticCurveTo(x + 3.4, y - 1.7, x, y - 1.4); ctx.quadraticCurveTo(x - 3.4, y - 1.7, x - 7, y + 0.2)
+  // after Matt's reference photo: an almost straight bottom resting low on the brow, pointed tips
+  // that lift a little at the ends, sides that sweep up in a hollow curve, and a broad, flattish crown
+  ctx.beginPath(); ctx.moveTo(x - 7.6, y - 1.3)
+  ctx.quadraticCurveTo(x - 5.9, y - 2, x - 4.9, y - 3.9)
+  ctx.bezierCurveTo(x - 3.6, y - 5.6, x + 3.6, y - 5.6, x + 4.9, y - 3.9)
+  ctx.quadraticCurveTo(x + 5.9, y - 2, x + 7.6, y - 1.3)
+  ctx.quadraticCurveTo(x + 3.8, y - 0.5, x, y - 0.5); ctx.quadraticCurveTo(x - 3.8, y - 0.5, x - 7.6, y - 1.3)
   ctx.closePath(); ctx.fill(); ctx.stroke()
   // band along the bottom edge
-  ctx.strokeStyle = deep; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(x - 5.6, y - 0.7); ctx.quadraticCurveTo(x - 2.8, y - 2.3, x, y - 2.05); ctx.quadraticCurveTo(x + 2.8, y - 2.3, x + 5.6, y - 0.7); ctx.stroke()
+  ctx.strokeStyle = deep; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(x - 6.2, y - 1.45); ctx.quadraticCurveTo(x - 3.1, y - 1.05, x, y - 1.05); ctx.quadraticCurveTo(x + 3.1, y - 1.05, x + 6.2, y - 1.45); ctx.stroke()
   // trim just inside the top edge
-  ctx.strokeStyle = light; ctx.lineWidth = 0.45; ctx.beginPath(); ctx.moveTo(x - 6, y - 0.7); ctx.bezierCurveTo(x - 4.6, y - 2.8, x - 2.7, y - 4.95, x, y - 4.95); ctx.bezierCurveTo(x + 2.7, y - 4.95, x + 4.6, y - 2.8, x + 6, y - 0.7); ctx.stroke()
-  if (front) { ball(x - 3.3, y - 2.9, 0.95, light, ink, 0.45); ball(x - 3.3, y - 2.9, 0.35, deep) }
-  ctx.strokeStyle = shineCol(1); ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(x + 1.6, y - 4.6); ctx.quadraticCurveTo(x + 3.6, y - 3.8, x + 4.8, y - 1.9); ctx.stroke()
+  ctx.strokeStyle = light; ctx.lineWidth = 0.45; ctx.beginPath(); ctx.moveTo(x - 6.7, y - 1.75); ctx.quadraticCurveTo(x - 5.4, y - 2.4, x - 4.5, y - 3.8); ctx.bezierCurveTo(x - 3.3, y - 4.95, x + 3.3, y - 4.95, x + 4.5, y - 3.8); ctx.quadraticCurveTo(x + 5.4, y - 2.4, x + 6.7, y - 1.75); ctx.stroke()
+  // cockade high on one side, as in the photo
+  if (front) { ball(x + 3.5, y - 3.2, 1.05, deep, ink, 0.45); ball(x + 3.5, y - 3.2, 0.4, light) }
+  ctx.strokeStyle = shineCol(1); ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(x - 1.4, y - 4.6); ctx.quadraticCurveTo(x - 3.2, y - 4.4, x - 4.2, y - 3.4); ctx.stroke()
 }
 function headFront(x: number, y: number, P: Pal) {
   small(x, y, () => {
