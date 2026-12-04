@@ -23,7 +23,7 @@ export const LOOK = {
   walkBob: 0, // hop height while walking (Matt removed the hop: 0)
   walkSway: 0, // side-to-side rock while walking (0 = none)
   meltTime: 1.7, // seconds a fallen figure takes to melt into a puddle
-  iconSwitchPx: 13, // figures smaller than this on screen (pixels tall) turn into map icons
+  figureZoom: 3.8, // the map shows icons until you zoom in at least this far (1 = whole map, 4 = all the way in), then plastic figures
   iconSize: 6, // map icon size in pixels
 }
 export type Look = typeof LOOK
