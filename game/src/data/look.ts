@@ -67,7 +67,15 @@ export const LOOK = {
   iconSize: 6, // map icon size in pixels
   // each soldier type's gear, weapon and pose (the unit lab's Look tab for each unit; a new unit can get its own entry)
   kits: {
-    rifle: kit({ pack: 'bedroll', gun: 'rifle' }),
+    rifle: kit({
+      pack: 'bedroll', gun: 'rifle', crossbelts: true, bayonet: true, lean: -1, stride: 0.7, // Matt's pick 2026-12-04
+      parts: {
+        'walk.side.weapon': { x: 0, y: 0, r: -19 },
+        'walk.side.arm1': { x: -2.3, y: -0.2, r: -15, len: 2.3 },
+        'walk.side.head': { x: 0, y: 0, r: 9 },
+        'walk.front.weapon': { x: -8.2, y: 3.7, r: 179 },
+      },
+    }),
     mg: kit({ pack: 'ammo', gun: 'heavy' }),
     bazooka: kit({ pack: 'field', gun: 'flared', pouches: true, crossbelts: true, gunLength: 0.85, gunThick: 0.65, stride: 1.1 }), // Matt's pick 2026-12-04
     flame: kit({ pack: 'none', gun: 'twin' }),

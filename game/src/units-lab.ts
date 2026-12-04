@@ -75,7 +75,7 @@ function diff() {
   for (const t of ['units', 'weapons', 'specials'] as const) {
     const cur = T[t] as Obj, def = (DEFAULT as Obj)[t]
     for (const k in cur) {
-      if (!(k in def)) { (out[t] ??= {})[k] = { new: true, ...cur[k] }; continue }
+      if (!(k in def)) { if (t !== 'weapons' || carriers(k).length) (out[t] ??= {})[k] = { new: true, ...cur[k] }; continue }
       const d: Obj = {}
       for (const f of new Set([...Object.keys(cur[k]), ...Object.keys(def[k])])) if (JSON.stringify(cur[k][f]) !== JSON.stringify(def[k][f])) d[f] = cur[k][f] ?? null
       if (Object.keys(d).length) (out[t] ??= {})[k] = d
@@ -216,8 +216,11 @@ function buildRecipe(box: HTMLElement) {
   const opts: [string, string][] = Object.keys(T.weapons).map(w => [w, weaponName(w)])
   opts.push(['+new', '+ Its own new weapon'])
   select(box, 'Carries', opts, () => u.weapon, v => {
+    const was = u.weapon
     if (v === '+new') { let w = `${id}Gun`, i = 2; while (w in T.weapons) w = `${id}Gun${i++}`; T.weapons[w] = JSON.parse(JSON.stringify(W)); u.weapon = w }
     else u.weapon = v
+    // a new weapon that nobody carries any more goes away
+    if (!(was in DEFAULT.weapons) && !carriers(was).length) delete T.weapons[was]
     buildEditor(); newFight()
   })
   select(box, 'How it fires', FAMILIES, () => W.fires, v => {
