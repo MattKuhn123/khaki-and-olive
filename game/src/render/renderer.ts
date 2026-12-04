@@ -2,6 +2,7 @@
 // like puddles, flying plastic men, smoke and sparks, lives here and uses Math.random freely.
 import { ACT_LABEL } from '../data/lines'
 import { STATS } from '../data/stats'
+import { LOOK } from '../data/look'
 import { centroid, type Sim } from '../sim/sim'
 import { clamp } from '../sim/geom'
 import type { Side, SimEvent, Squad, Unit } from '../sim/types'
@@ -36,6 +37,7 @@ export class Renderer {
   parts: Part[] = []; decals: Decal[] = []; flyers: Flyer[] = []
   vis = new Map<Unit, Vis>(); corpses: Corpse[] = []; bits: Bit[] = []
   figMode = true; FS = 1; TS = 1
+  hud = true // the figure lab turns off order lines, squad tags and callouts
   tracers: { x1: number; y1: number; x2: number; y2: number; life: number; side: Side; heavy?: boolean; mg?: boolean }[] = []
   callouts: { x: number; y: number; text: string; col: string; t0: number }[] = []
   pings: { x: number; y: number; t0: number }[] = []
@@ -214,15 +216,15 @@ export class Renderer {
     }
     this.bits = this.bits.filter(b => !b.done)
   }
-  private meltOf(c: Corpse) { const start = c.land + (c.burn ? 0.2 : 0.95), dur = c.burn ? 1.1 : 1.7; return clamp((c.t - start) / dur, 0, 1) }
+  private meltOf(c: Corpse) { const start = c.land + (c.burn ? 0.2 : 0.95), dur = c.burn ? 1.1 : LOOK.meltTime; return clamp((c.t - start) / dur, 0, 1) }
 
   // ---------------- drawing ----------------
   private us() { return clamp(0.55 / this.view.sc, 1, 1.7) }
   // Figure scale grows a little when zoomed out; below a size on screen we switch to map icons.
   private scales() {
     const sc = this.view.sc
-    this.FS = clamp(0.7 / sc, 1.15, 2); this.TS = clamp(0.6 / sc, 1, 1.6)
-    this.figMode = 21 * this.FS * sc >= 13
+    this.FS = clamp(0.7 / sc, LOOK.figureSize, Math.max(2, LOOK.figureSize)); this.TS = clamp(0.6 / sc, LOOK.tankSize, Math.max(1.6, LOOK.tankSize))
+    this.figMode = 21 * this.FS * sc >= LOOK.iconSwitchPx
   }
   private drawShadow(s: Unit) {
     if (s.armored) return
@@ -239,11 +241,12 @@ export class Renderer {
     ctx.scale(k, k)
     F.setCtx(ctx)
     F.arrowUp(s.face, P, 6.5, 12)
-    const c = Math.cos(s.face), sn = Math.sin(s.face), kb = s.kind === 'bazooka' ? 4 : 1.4
-    ctx.translate(-c * v.kick * kb, -sn * v.kick * kb * 0.5) // figures glide steadily: no hop or wobble
+    const c = Math.cos(s.face), sn = Math.sin(s.face), kb = (s.kind === 'bazooka' ? 4 : 1.4) * LOOK.recoil
+    ctx.translate(-c * v.kick * kb, -sn * v.kick * kb * 0.5 - Math.abs(Math.sin(v.ph)) * LOOK.walkBob * v.hopA) // hop and sway are off by default (LOOK.walkBob, walkSway)
+    if (LOOK.walkSway) ctx.rotate(Math.sin(v.ph) * LOOK.walkSway * v.hopA)
     const vw = F.viewFor(s.face), prone = s.kind === 'mg' && v.setup > 0.5
     const fk: FigKind = s.kind === 'rifle' && v.aim > 0.5 ? 'rifleAim' : (s.kind as FigKind)
-    ctx.scale(0.9 * (vw.flip ? -1 : 1), 1.1)
+    ctx.scale(LOOK.bodyWidth * (vw.flip ? -1 : 1), LOOK.bodyHeight)
     if (s.kind === 'bazooka' && v.kick > 0 && vw.view === 'side') ctx.rotate(-v.kick * 0.18)
     F.figure(fk, vw.view, prone, P, false, this.sim!.t - s.flaming < 0.3, v.grime)
     ctx.restore()
@@ -263,7 +266,7 @@ export class Renderer {
     const sc = this.view.sc
     ctx.save(); ctx.translate(s.x, s.y); F.setCtx(ctx)
     if (s.side === 'khaki' && s.squad.order.type === 'recon') ctx.globalAlpha = 0.62
-    F.glyph(s.kind, s.armored ? v.hull : s.face, v.turret, v.P, s.side, 6 / sc, 1 / sc)
+    F.glyph(s.kind, s.armored ? v.hull : s.face, v.turret, v.P, s.side, LOOK.iconSize / sc, 1 / sc)
     ctx.restore()
   }
   private drawCorpse(c: Corpse) {
@@ -272,7 +275,7 @@ export class Renderer {
     const fk = c.kind as FigKind
     if (!this.figMode) {
       if (c.fling || c.t - c.land > 2.5) { ctx.restore(); return }
-      const r = 6 / this.view.sc * 0.6; ctx.strokeStyle = c.P.ink; ctx.globalAlpha = 0.55; ctx.lineWidth = 1.6 / this.view.sc; ctx.beginPath(); ctx.moveTo(c.x - r, c.y - r); ctx.lineTo(c.x + r, c.y + r); ctx.moveTo(c.x + r, c.y - r); ctx.lineTo(c.x - r, c.y + r); ctx.stroke(); ctx.restore(); return
+      const r = LOOK.iconSize / this.view.sc * 0.6; ctx.strokeStyle = c.P.ink; ctx.globalAlpha = 0.55; ctx.lineWidth = 1.6 / this.view.sc; ctx.beginPath(); ctx.moveTo(c.x - r, c.y - r); ctx.lineTo(c.x + r, c.y + r); ctx.moveTo(c.x + r, c.y - r); ctx.lineTo(c.x - r, c.y + r); ctx.stroke(); ctx.restore(); return
     }
     if (c.fling) {
       const f = c.fling
@@ -347,7 +350,7 @@ export class Renderer {
     }
     for (const sh of sim.shells) { const left = sh.land - sim.t; if (left < 1.6) { const f = 1 - left / 1.6; ctx.strokeStyle = `rgba(226,122,59,${0.3 + 0.6 * f})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sh.x, sh.y, 48 * (1 - f * 0.6), 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(sh.x, sh.y, 3, 0, 7); ctx.stroke() } }
     const selSet = new Set(sel.squads)
-    for (const sq of sim.squads) if (sq.side === 'khaki') this.drawOrder(sq, selSet.has(sq))
+    if (this.hud) for (const sq of sim.squads) if (sq.side === 'khaki') this.drawOrder(sq, selSet.has(sq))
     const showAll = !!sim.over
     ctx.font = '600 10px "IBM Plex Mono", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
     for (const v of sim.seenK.values()) { if (!v.e.alive || sim.visK.has(v.e) || showAll) continue; const age = sim.t - v.t; if (age > 20) continue; const a = 0.55 * (1 - age / 20); ctx.strokeStyle = `rgba(67,79,38,${a})`; ctx.lineWidth = 1.4; ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.arc(v.x, v.y, v.e.armored ? 14 : 6.5, 0, 7); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = `rgba(67,79,38,${a})`; ctx.fillText('?', v.x, v.y + 0.5) }
@@ -438,7 +441,7 @@ export class Renderer {
       ctx.fillStyle = '#ece4cc'; ctx.strokeStyle = '#8f8670'; ctx.beginPath(); ctx.arc(0, -12, 10, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, 3.4, 0, 7); ctx.fill(); ctx.restore() }
     for (const c of sim.crates) chute(c.x, c.y, clamp((sim.t - c.t0) / (c.land - c.t0), 0, 1), '#8a6a3a')
     for (const g of sim.paraFall) for (const p of g.pts) chute(p.x, p.y, clamp((sim.t - g.t0) / (g.land - g.t0), 0, 1), PAL.khaki)
-    this.drawOverlay(sel, armed)
+    if (this.hud) this.drawOverlay(sel, armed)
     if (this.flash > 0.02) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = `rgba(255,246,220,${this.flash})`; ctx.fillRect(0, 0, this.view.cw, this.view.ch) }
   }
   private drawPoint(pt: Sim['points'][number]) {

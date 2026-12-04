@@ -3,15 +3,15 @@
 // the context set with setCtx(), in local coordinates where the figure's feet sit at
 // (0, 0), up is -y, and side views face +x.
 
+import { LOOK } from '../data/look'
+
 const TAU = Math.PI * 2
 let ctx: CanvasRenderingContext2D
 export function setCtx(c: CanvasRenderingContext2D) { ctx = c }
 
 export interface Pal { col: string; deep: string; light: string; ink: string; tread: string }
-export const BASE_PAL: Record<'khaki' | 'olive', Pal> = {
-  khaki: { col: '#bfab7f', deep: '#86744f', light: '#d2c29b', ink: '#3b3120', tread: '#665639' },
-  olive: { col: '#6b7249', deep: '#454b2e', light: '#878d65', ink: '#252a17', tread: '#373c24' },
-}
+// team colors live in data/look.ts so the figure lab can tune them
+export const BASE_PAL: Record<'khaki' | 'olive', Pal> = { get khaki() { return LOOK.khaki }, get olive() { return LOOK.olive } } as Record<'khaki' | 'olive', Pal>
 export const CHAR: Pal = { col: '#4a3c2a', deep: '#2b241b', light: '#5c4b34', ink: '#16120c', tread: '#221c15' }
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
@@ -24,7 +24,7 @@ function shade(hex: string, f: number, dirt: number) {
 }
 // Each figure gets its own slightly different shade and a bit of dirt, like a bag of worn toys.
 export function variedPal(side: 'khaki' | 'olive'): Pal {
-  const B = BASE_PAL[side], f = 0.92 + Math.random() * 0.14, d = Math.random() * 0.18
+  const B = BASE_PAL[side], f = 1 - LOOK.colorDrift * 0.57 + Math.random() * LOOK.colorDrift, d = Math.random() * LOOK.dirtDrift
   return { col: shade(B.col, f, d), deep: shade(B.deep, f, d), light: shade(B.light, f, d), ink: B.ink, tread: shade(B.tread, f, d) }
 }
 export type Grime = { x: number; y: number; r: number; light: boolean }[]
@@ -32,12 +32,16 @@ export const makeGrime = (): Grime => Array.from({ length: 9 }, () => ({ x: rnd(
 let GRIME: Grime | null = null
 
 // ---------- primitives ----------
+// limbs are hard-edged molded slabs with chamfered corners, not rubber tubes (Matt: round ends looked elastic)
 export function limb(x1: number, y1: number, x2: number, y2: number, w: number, c: string, ink: string) {
-  ctx.lineCap = 'round'
-  ctx.strokeStyle = ink; ctx.lineWidth = w + 0.75; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke()
-  ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke()
+  let dx = x2 - x1, dy = y2 - y1; const L = Math.hypot(dx, dy) || 0.001; dx /= L; dy /= L
+  const nx = -dy, ny = dx, h = w / 2, e = h * 0.45, ch = h * LOOK.chamfer
+  const pts = [[-e, -h * 0.5], [-e + ch, -h], [L + e - ch, -h], [L + e, -h * 0.5], [L + e, h * 0.5], [L + e - ch, h], [-e + ch, h], [-e, h * 0.5]]
+  ctx.beginPath()
+  pts.forEach(([a, b], i) => { const x = x1 + dx * a + nx * b, y = y1 + dy * a + ny * b; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y) })
+  ctx.closePath(); ctx.lineJoin = 'miter'; ctx.fillStyle = c; ctx.fill(); ctx.strokeStyle = ink; ctx.lineWidth = LOOK.outline; ctx.stroke()
 }
-function gun(x1: number, y1: number, x2: number, y2: number, w: number, ink: string) { ctx.lineCap = 'round'; ctx.strokeStyle = ink; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke() }
+function gun(x1: number, y1: number, x2: number, y2: number, w: number, ink: string) { ctx.lineCap = 'butt'; ctx.strokeStyle = ink; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke() }
 export function ball(x: number, y: number, r: number, c: string, ink?: string | null, lw = 0.8) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); if (ink) { ctx.strokeStyle = ink; ctx.lineWidth = lw; ctx.stroke() } }
 export function ell(x: number, y: number, rx: number, ry: number, c: string, ink?: string | null, lw = 0.8, rot = 0) { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot, 0, TAU); ctx.fill(); if (ink) { ctx.strokeStyle = ink; ctx.lineWidth = lw; ctx.stroke() } }
 function rr(x: number, y: number, w: number, h: number, r: number) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath() }
@@ -52,18 +56,20 @@ function baseDisc(cx: number, rx: number, ry: number, P: Pal) {
   ctx.fillStyle = P.deep; ctx.beginPath(); ctx.ellipse(cx, 0, rx, ry, 0, 0, Math.PI); ctx.lineTo(cx - rx, -1.6); ctx.lineTo(cx + rx, -1.6); ctx.closePath(); ctx.fill()
   ctx.strokeStyle = P.ink; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(cx, 0, rx, ry, 0, 0, Math.PI); ctx.moveTo(cx - rx, 0); ctx.lineTo(cx - rx, -1.6); ctx.moveTo(cx + rx, 0); ctx.lineTo(cx + rx, -1.6); ctx.stroke()
   ell(cx, -1.6, rx, ry, P.col, P.ink, 0.6)
-  ctx.fillStyle = 'rgba(120,96,62,.38)'; ctx.beginPath(); ctx.ellipse(cx + rx * 0.15, -1.3, rx * 0.8, ry * 0.7, 0, 0, TAU); ctx.fill()
-  ctx.fillStyle = 'rgba(70,55,35,.25)'; ctx.beginPath(); ctx.ellipse(cx, 0.2, rx, ry * 0.5, 0, 0, Math.PI); ctx.fill()
-  ctx.strokeStyle = 'rgba(255,250,235,.1)'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.ellipse(cx, -1.6, rx * 0.75, ry * 0.6, 0, Math.PI * 1.05, Math.PI * 1.55); ctx.stroke()
+  ctx.fillStyle = dirtCol('120,96,62', .38); ctx.beginPath(); ctx.ellipse(cx + rx * 0.15, -1.3, rx * 0.8, ry * 0.7, 0, 0, TAU); ctx.fill()
+  ctx.fillStyle = dirtCol('70,55,35', .25); ctx.beginPath(); ctx.ellipse(cx, 0.2, rx, ry * 0.5, 0, 0, Math.PI); ctx.fill()
+  ctx.strokeStyle = shineCol(0.77); ctx.lineWidth = 0.7; ctx.beginPath(); ctx.ellipse(cx, -1.6, rx * 0.75, ry * 0.6, 0, Math.PI * 1.05, Math.PI * 1.55); ctx.stroke()
 }
-function small(x: number, y: number, f: () => void) { ctx.save(); ctx.translate(x, y + 0.9); ctx.scale(0.8, 0.8); ctx.translate(-x, -y); f(); ctx.restore() }
+const shineCol = (k: number) => `rgba(255,250,235,${(LOOK.shine * k).toFixed(3)})`
+const dirtCol = (rgb: string, a: number) => `rgba(${rgb},${Math.min(1, a * LOOK.grime).toFixed(3)})`
+function small(x: number, y: number, f: () => void) { ctx.save(); ctx.translate(x, y + 0.9); ctx.scale(LOOK.headSize, LOOK.headSize); ctx.translate(-x, -y); f(); ctx.restore() }
 export function headSide(x: number, y: number, P: Pal) {
   small(x, y, () => {
     ball(x, y, 2.3, P.col, P.ink, 0.7)
     ctx.fillStyle = P.col; ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7
     ctx.beginPath(); ctx.ellipse(x - 0.2, y - 0.5, 3.6, 3.1, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke()
     limb(x - 4.1, y - 0.4, x + 3.9, y - 0.6, 0.9, P.col, P.ink)
-    ctx.strokeStyle = 'rgba(255,250,235,.13)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(x - 0.2, y - 0.6, 2.4, 2, 0, Math.PI * 1.15, Math.PI * 1.5); ctx.stroke()
+    ctx.strokeStyle = shineCol(1); ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(x - 0.2, y - 0.6, 2.4, 2, 0, Math.PI * 1.15, Math.PI * 1.5); ctx.stroke()
   })
 }
 function headFront(x: number, y: number, P: Pal) {
@@ -73,7 +79,7 @@ function headFront(x: number, y: number, P: Pal) {
     ctx.fillStyle = P.col; ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7
     ctx.beginPath(); ctx.ellipse(x, y - 0.7, 3.9, 2.9, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke()
     limb(x - 4.3, y - 0.6, x + 4.3, y - 0.6, 0.9, P.col, P.ink)
-    ctx.strokeStyle = 'rgba(255,250,235,.13)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(x, y - 0.8, 2.6, 2, 0, Math.PI * 1.15, Math.PI * 1.5); ctx.stroke()
+    ctx.strokeStyle = shineCol(1); ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(x, y - 0.8, 2.6, 2, 0, Math.PI * 1.15, Math.PI * 1.5); ctx.stroke()
   })
 }
 function headBack(x: number, y: number, P: Pal) {
@@ -81,7 +87,7 @@ function headBack(x: number, y: number, P: Pal) {
     limb(x, y + 1.5, x, y + 2.6, 2, P.deep, P.ink)
     ell(x, y - 0.3, 3.9, 3.3, P.col, P.ink, 0.7)
     limb(x - 4.1, y + 1.2, x + 4.1, y + 1.2, 0.9, P.col, P.ink)
-    ctx.strokeStyle = 'rgba(255,250,235,.13)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(x, y - 0.5, 2.6, 2.2, 0, Math.PI * 1.15, Math.PI * 1.5); ctx.stroke()
+    ctx.strokeStyle = shineCol(1); ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(x, y - 0.5, 2.6, 2.2, 0, Math.PI * 1.15, Math.PI * 1.5); ctx.stroke()
   })
 }
 const BRASS = '#b89a4a', STEEL = '#8c8a7c'
@@ -100,19 +106,19 @@ export function mgSide(x0: number, y0: number, x1: number, y1: number, P: Pal) {
   belt([[x0 + 1, y0 + 2.4], [x0 - 0.2, y0 + 3.8], [x0 - 1.6, y0 + 5], [x0 - 3, y0 + 5.8]])
 }
 // flamethrower kit: two fuel tanks on the back, a wand with a pilot nozzle
-function tanksSide(x: number, y: number, P: Pal) { ctx.fillStyle = STEEL; rr(x - 2.6, y - 6.2, 3.4, 7, 1.6); ctx.fill(); ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.stroke(); ctx.fillStyle = 'rgba(255,250,235,.18)'; ctx.fillRect(x - 2, y - 5.4, 0.8, 5.4) }
-function tanksBack(x: number, y: number, P: Pal) { for (const o of [-1.9, 1.9]) { ctx.fillStyle = STEEL; rr(x + o - 1.7, y - 7, 3.4, 7.6, 1.6); ctx.fill(); ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.stroke() } ctx.fillStyle = 'rgba(255,250,235,.18)'; ctx.fillRect(x - 3, y - 6.2, 0.7, 5.6) }
+function tanksSide(x: number, y: number, P: Pal) { ctx.fillStyle = STEEL; rr(x - 2.6, y - 6.2, 3.4, 7, 1.6); ctx.fill(); ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.stroke(); ctx.fillStyle = shineCol(1.4); ctx.fillRect(x - 2, y - 5.4, 0.8, 5.4) }
+function tanksBack(x: number, y: number, P: Pal) { for (const o of [-1.9, 1.9]) { ctx.fillStyle = STEEL; rr(x + o - 1.7, y - 7, 3.4, 7.6, 1.6); ctx.fill(); ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.stroke() } ctx.fillStyle = shineCol(1.4); ctx.fillRect(x - 3, y - 6.2, 0.7, 5.6) }
 function wand(x1: number, y1: number, x2: number, y2: number, P: Pal, lit: boolean) {
   gun(x1, y1, x2, y2, 1.5, P.ink); ball(x1 + (x2 - x1) * 0.3, y1 + (y2 - y1) * 0.3, 0.9, P.deep, P.ink, 0.5)
   ball(x2, y2, 0.9, P.ink); if (lit) ball(x2 + 0.6, y2, 1.2, 'rgba(255,170,60,.95)')
 }
-function dirtLegs(pts: number[][]) { ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(112,86,52,.42)'; ctx.lineWidth = 3; for (const [a, b, c, d] of pts) { ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke() } }
+function dirtLegs(pts: number[][]) { ctx.lineCap = 'butt'; ctx.strokeStyle = dirtCol('112,86,52', .42); ctx.lineWidth = 3; for (const [a, b, c, d] of pts) { ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke() } }
 function grime(dx: number) {
   if (!GRIME) return
-  for (const g of GRIME) { ctx.fillStyle = g.light ? 'rgba(235,225,200,.22)' : 'rgba(80,62,36,.38)'; ctx.beginPath(); ctx.ellipse(g.x * dx, g.y, g.r, g.r * 0.7, 0.6, 0, TAU); ctx.fill() }
-  ctx.fillStyle = 'rgba(95,74,45,.22)'; ctx.beginPath(); ctx.ellipse(0, -11.4, 2.6 * dx, 1.2, 0, 0, TAU); ctx.fill()
+  for (const g of GRIME) { ctx.fillStyle = g.light ? dirtCol('235,225,200', .22) : dirtCol('80,62,36', .38); ctx.beginPath(); ctx.ellipse(g.x * dx, g.y, g.r, g.r * 0.7, 0.6, 0, TAU); ctx.fill() }
+  ctx.fillStyle = dirtCol('95,74,45', .22); ctx.beginPath(); ctx.ellipse(0, -11.4, 2.6 * dx, 1.2, 0, 0, TAU); ctx.fill()
 }
-function shine(x1: number, y1: number, x2: number, y2: number) { ctx.strokeStyle = 'rgba(255,250,235,.1)'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke() }
+function shine(x1: number, y1: number, x2: number, y2: number) { ctx.strokeStyle = shineCol(0.77); ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke() }
 
 export type FigKind = 'rifle' | 'rifleAim' | 'mg' | 'bazooka' | 'flame'
 export type View = 'side' | 'front' | 'back'
@@ -233,7 +239,7 @@ export function drawPuddle(x: number, y: number, r: number, P: Pal, n: number[],
   ctx.save(); ctx.globalAlpha *= a; ctx.translate(x, y); ctx.scale(1.3, 0.68)
   ctx.fillStyle = P.deep; blob(0, 0, r, n); ctx.fill()
   ctx.fillStyle = P.col; blob(-r * 0.08, -r * 0.1, r * 0.72, n); ctx.fill()
-  ctx.fillStyle = 'rgba(255,250,235,.1)'; ctx.beginPath(); ctx.ellipse(-r * 0.3, -r * 0.35, r * 0.28, r * 0.12, -0.3, 0, TAU); ctx.fill()
+  ctx.fillStyle = shineCol(0.77); ctx.beginPath(); ctx.ellipse(-r * 0.3, -r * 0.35, r * 0.28, r * 0.12, -0.3, 0, TAU); ctx.fill()
   ctx.restore()
 }
 
@@ -291,7 +297,7 @@ export function drawTank(hull: number, turret: number, P: Pal, tread: number, ki
   ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.ellipse(tc[0], tc[1] - zb, rx, ry, 0, 0, Math.PI); ctx.moveTo(tc[0] - rx, tc[1] - zb); ctx.lineTo(tc[0] - rx, tc[1] - zt); ctx.moveTo(tc[0] + rx, tc[1] - zb); ctx.lineTo(tc[0] + rx, tc[1] - zt); ctx.stroke()
   ell(tc[0], tc[1] - zt, rx, ry, P.light, P.ink, 0.7)
   ell(tc[0] - Math.cos(t) * 2, tc[1] - zt - Math.sin(t) * 1, 2.4, 1.3, P.col, P.deep, 0.6)
-  ctx.strokeStyle = 'rgba(255,250,235,.12)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(tc[0], tc[1] - zt, rx * 0.7, ry * 0.6, 0, Math.PI * 1.1, Math.PI * 1.6); ctx.stroke()
+  ctx.strokeStyle = shineCol(0.92); ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(tc[0], tc[1] - zt, rx * 0.7, ry * 0.6, 0, Math.PI * 1.1, Math.PI * 1.6); ctx.stroke()
   if (Math.sin(t) >= 0) barrel()
 }
 export function tankArrow(hull: number, P: Pal) {
