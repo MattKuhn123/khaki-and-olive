@@ -366,6 +366,24 @@ describe('Orders: one press, the squad works out the rest', () => {
   })
 })
 
+describe('Crowds', () => {
+  it(`a man who can't get to his spot (a tank parked on it) settles where he is after ${STATS.jam.skip} s instead of shoving forever`, () => {
+    const sim = arena()
+    const man = place(sim, 'khaki', ['rifle'], 340, 300).members[0]
+    place(sim, 'khaki', ['tank'], 400, 300)
+    run(sim, 0.5)
+    man.path = [{ x: 400, y: 300 }]; man.pi = 0; man.spot = { x: 400, y: 300 }
+    run(sim, STATS.jam.skip + 2)
+    expect(man.path).toBeNull()
+  })
+  it('two men standing exactly on top of each other get pushed apart', () => {
+    const sim = arena()
+    const [a, b] = place(sim, 'khaki', ['rifle', 'rifle'], 400, 300, 0).members
+    run(sim, 1)
+    expect(dist(a, b)).toBeGreaterThan(6)
+  })
+})
+
 describe('Postures: how far a squad goes after enemies on its own', () => {
   // an olive rifleman in plain view, well out of range of the khaki squad
   const setup = (posture: 'aggressive' | 'defensive' | 'hold') => {

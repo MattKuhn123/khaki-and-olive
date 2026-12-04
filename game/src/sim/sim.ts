@@ -521,11 +521,19 @@ export class Sim {
       if (s.supp > STATS.pinnedAt && o.stance !== 'aggressive' && !s.armored) halt = true
     }
     s.moving = false
+    if (!s.path || halt) s.prog = undefined // jam clock only runs while he's trying to walk
     if (chase && !s.path) { const tg = s.target!; const k = (d - W.range * 0.6) / d; this.moveToward(s, s.x + (tg.x - s.x) * k, s.y + (tg.y - s.y) * k, dt) }
     else if (s.path && !halt) {
-      const tg = s.path[s.pi], dx = tg.x - s.x, dy = tg.y - s.y, dd = Math.hypot(dx, dy)
-      if (dd < 3) { s.pi++; if (s.pi >= s.path.length) s.path = null }
-      else { const mv = Math.min(dd, this.speedOf(s) * dt); s.x += (dx / dd) * mv; s.y += (dy / dd) * mv; s.moving = true; if (!fire) this.turn(s, Math.atan2(dy, dx), dt) }
+      const tg = s.path[s.pi], dx = tg.x - s.x, dy = tg.y - s.y, dd = Math.hypot(dx, dy), last = s.pi >= s.path.length - 1
+      if (dd < (last ? 3 : 8)) { s.pi++; if (s.pi >= s.path.length) s.path = null; s.prog = { x: s.x, y: s.y, t: this.t } }
+      else {
+        const mv = Math.min(dd, this.speedOf(s) * dt); s.x += (dx / dd) * mv; s.y += (dy / dd) * mv; s.moving = true; if (!fire) this.turn(s, Math.atan2(dy, dx), dt)
+        // jammed in a crowd (or against a tank): skip a waypoint that's close, and settle where he is if it lasts
+        const pg = s.prog ?? (s.prog = { x: s.x, y: s.y, t: this.t })
+        if (Math.hypot(s.x - pg.x, s.y - pg.y) > 6) s.prog = { x: s.x, y: s.y, t: this.t }
+        else if (this.t - pg.t > STATS.jam.skip && dd < STATS.jam.near && !last) { s.pi++; s.prog = { x: s.x, y: s.y, t: this.t } }
+        else if (this.t - pg.t > (last && dd < STATS.jam.near ? STATS.jam.skip : STATS.jam.giveUp)) { s.path = null; s.spot = { x: s.x, y: s.y }; s.prog = undefined }
+      }
     }
     if (fire) {
       const t = s.target!
@@ -981,8 +989,9 @@ export class Sim {
     for (let i = 0; i < al.length; i++) for (let j = i + 1; j < al.length; j++) {
       const a = al[i], b = al[j], dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy
       const md = (a.armored ? 16 : 5) + (b.armored ? 16 : 5)
-      if (d2 < md * md && d2 > 0.0001) {
-        const d = Math.sqrt(d2), push = ((md - d) / 2) * 0.5, ux = dx / d, uy = dy / d
+      if (d2 < md * md) {
+        // exactly on top of each other: split along a fixed direction so they can't stay stacked
+        const d = Math.max(Math.sqrt(d2), 0.01), push = ((md - d) / 2) * 0.5, ux = d2 > 0.0001 ? dx / d : Math.cos(a.id), uy = d2 > 0.0001 ? dy / d : Math.sin(a.id)
         const fa = a.armored && !b.armored ? 0.2 : b.armored && !a.armored ? 1.8 : 1, fb = 2 - fa
         a.x -= ux * push * fa; a.y -= uy * push * fa; b.x += ux * push * fb; b.y += uy * push * fb
       }

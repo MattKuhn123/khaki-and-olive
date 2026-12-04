@@ -17,6 +17,7 @@ export interface Unit {
   hp: number; maxHp: number; alive: boolean
   cool: number; burstLeft: number; grenadeCool: number
   path: Pt[] | null; pi: number; spot: Pt | null
+  prog?: { x: number; y: number; t: number } // last place he made real headway (jam detection)
   post?: Pt | null   // where his squad's last order put him (a Defensive squad goes back here)
   supp: number
   target: Unit | null; nextScan: number

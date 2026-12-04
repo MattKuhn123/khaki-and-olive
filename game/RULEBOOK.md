@@ -67,6 +67,11 @@ Regenerate with `npm run rulebook`.
 - ✓ A squad whose men are mostly pinned shows as Pinned
 - ✓ Fall back (the ↩ next to the posture switch) sends the squad running home to the trucks
 
+## Crowds
+
+- ✓ A man who can't get to his spot (a tank parked on it) settles where he is after 1.2 s instead of shoving forever
+- ✓ Two men standing exactly on top of each other get pushed apart
+
 ## Postures: how far a squad goes after enemies on its own
 
 - ✓ Every khaki squad starts defensive
