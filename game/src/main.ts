@@ -204,7 +204,7 @@ function ui() {
   $('chips').innerHTML = mission.hud(sim).map(c => chip(phone ? c.short : c.text, c.own)).join('') + chip(phone ? `CP ${Math.floor(sim.cp)}` : `CP: ${Math.floor(sim.cp)}`, 'khaki') + chip(phone ? `Lost ${sim.stats.specialsLost}` : `Specials lost: ${sim.stats.specialsLost}`, sim.stats.specialsLost ? 'alert' : '')
   const t = Math.floor(sim.t); $('clock').textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
   $('pauseBtn').textContent = paused ? (phone ? 'Play' : 'Resume') : 'Pause'; $('ptag').hidden = !(paused && running && !sim.over)
-  $('speedBtn').textContent = phone ? `${speedMul}×` : `Speed ${speedMul}×`; $('soundBtn').textContent = phone ? (AUD.on ? 'Sound' : 'Muted') : AUD.on ? 'Sound on' : 'Sound off'
+  const sp = speedMul === 0.5 ? '½' : String(speedMul); $('speedBtn').textContent = phone ? `${sp}×` : `Speed ${sp}×`; $('soundBtn').textContent = phone ? (AUD.on ? 'Sound' : 'Muted') : AUD.on ? 'Sound on' : 'Sound off'
   const ml = { hi: 'loud', lo: 'quiet', off: 'off' }[MUS.level]; $('musicBtn').textContent = phone ? `♪ ${ml}` : `Music ${ml}`; ($('musicBtn') as HTMLButtonElement).disabled = !AUD.on
   $('helpBtn').textContent = phone ? '?' : 'Briefing'
   if (banner && performance.now() > banner.until) { $('banner').hidden = true; banner = null }
@@ -340,7 +340,8 @@ $('restartBtn').addEventListener('click', () => {
   if (performance.now() > restartArm) { restartArm = performance.now() + 3000; b.textContent = 'Sure?'; b.classList.add('warn'); setTimeout(() => { b.textContent = 'Restart'; b.classList.remove('warn') }, 3000); return }
   restartArm = 0; b.textContent = 'Restart'; b.classList.remove('warn'); startGame(loadout)
 })
-$('speedBtn').addEventListener('click', () => { speedMul = speedMul === 1 ? 2 : 1; ui() })
+// normal, fast, then slow for more reaction time (Matt's ask): 1x -> 2x -> half speed -> 1x
+$('speedBtn').addEventListener('click', () => { speedMul = speedMul === 1 ? 2 : speedMul === 2 ? 0.5 : 1; ui() })
 $('soundBtn').addEventListener('click', () => { toggleSound(); ui() })
 $('musicBtn').addEventListener('click', () => { cycleMusic(); ui() })
 window.addEventListener('pointerdown', () => { if (AUD.on) audioInit() }, { capture: true })
