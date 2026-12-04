@@ -2,7 +2,7 @@
 // look, and a sheet that draws a unit's figure in every pose and facing. It draws with the
 // game's own figure code (render/figures.ts) and edits the same LOOK object (data/look.ts) the
 // game reads, so what you see here is what ships.
-import { LOOK, type Hat, type Kit, type Pack, type PartFix, type Shared, type TeamColors } from './data/look'
+import { LOOK, type Hat, type IconShape, type Kit, type Pack, type PartFix, type Shared, type TeamColors, type UnitIcon } from './data/look'
 import { bodyOf, STATS, type Body } from './data/stats'
 import * as F from './render/figures'
 import type { FigKind, Grime, Pal, PartName, View } from './render/figures'
@@ -11,6 +11,7 @@ type Obj = Record<string, any>
 export const ARMY = '*army' // the roster entry for the look every soldier shares
 const DEFAULT = JSON.parse(JSON.stringify(LOOK)) as typeof LOOK
 const kits = LOOK.kits as Record<string, Kit>
+const icons = LOOK.icons as Record<string, UnitIcon>
 const clone = <T>(o: T): T => JSON.parse(JSON.stringify(o))
 
 // ---------------- saved tinkering ----------------
@@ -30,15 +31,19 @@ function assign(src: Obj) {
   // new units' own gear: start from the plain rifleman kit shape, then take the saved values
   for (const k in kits) if (!(k in DEFAULT.kits)) delete kits[k]
   for (const k in src?.kits ?? {}) if (!(k in DEFAULT.kits)) { kits[k] = clone(DEFAULT.kits.rifle); merge(kits[k], src.kits[k], DEFAULT.kits.rifle) }
+  // map icons: replaced whole, keeping only known shapes
+  for (const k in icons) delete icons[k]
+  for (const k in src?.icons ?? {}) { const v = src.icons[k]; if (SHAPES.some(([s]) => s === v?.shape)) icons[k] = { shape: v.shape, letter: String(v.letter ?? '').slice(0, 2) } }
 }
 export function loadLook(alive: (id: string) => boolean) {
   try { const s = localStorage.getItem(STORE); if (s) assign(JSON.parse(s)) } catch (_) { /* private mode: start from the game's look */ }
   for (const k in kits) if (!(k in DEFAULT.kits) && !alive(k)) delete kits[k]
+  for (const k in icons) if (!alive(k)) delete icons[k]
 }
 export function saveLook() { try { localStorage.setItem(STORE, JSON.stringify(LOOK)) } catch (_) { /* */ } }
 export function resetLook() { assign(DEFAULT) }
 export const hasOwnKit = (id: string) => id in kits
-export function dropKit(id: string) { if (!(id in DEFAULT.kits)) delete kits[id] }
+export function dropKit(id: string) { if (!(id in DEFAULT.kits)) delete kits[id]; delete icons[id] }
 // a unit's body changed: keep its gear, but give it a weapon style its new body can carry
 export function fitKit(id: string) {
   const k = kits[id], b = bodyOf(id)
@@ -58,13 +63,15 @@ function diffOf(cur: Obj, def: Obj): Obj {
 export function lookDiff(): Obj {
   const d = diffOf(LOOK as Obj, DEFAULT as Obj)
   for (const k in kits) if (!(k in DEFAULT.kits)) (d.kits ??= {})[k] = { new: true, ...clone(kits[k]) }
+  if (Object.keys(icons).length) d.icons = clone(icons)
   return d
 }
-export const countLook = (o: Obj): number => Object.entries(o).reduce((n, [k, v]) => n + (v?.new ? 1 : k === 'own' || k === 'parts' ? Object.keys(v).length : v && typeof v === 'object' ? countLook(v) : 1), 0)
+export const countLook = (o: Obj): number => Object.entries(o).reduce((n, [k, v]) => n + (v?.new ? 1 : k === 'icons' ? Object.keys(v).length : k === 'own' || k === 'parts' ? Object.keys(v).length : v && typeof v === 'object' ? countLook(v) : 1), 0)
 // does this roster entry hold look changes?
 export function lookChanged(id: string) {
   const d = lookDiff()
-  if (id === ARMY) return Object.keys(d).some(x => x !== 'kits' && x !== 'tank' && x !== 'tankSize')
+  if (id === ARMY) return Object.keys(d).some(x => x !== 'kits' && x !== 'tank' && x !== 'tankSize' && x !== 'icons')
+  if (d.icons?.[id]) return true
   if (bodyOf(id) === 'tank') return !!(d.tank || d.tankSize)
   return !!d.kits?.[id]
 }
@@ -74,7 +81,7 @@ type Num = { t: 'num'; path: string[]; label: string; min: number; max: number; 
 type Sel = { t: 'sel'; path: string[]; label: string; opts: [string, string][] }
 type Chk = { t: 'chk'; path: string[]; label: string }
 type Own = { t: 'own'; kit: string; key: Shared; label: string; min: number; max: number; step: number }
-type Ctl = Num | Sel | Chk | Own | { t: 'h'; label: string; note?: string } | { t: 'sub'; label: string } | { t: 'colors' } | { t: 'btn'; label: string; run: () => void } | { t: 'posing' }
+type Ctl = Num | Sel | Chk | Own | { t: 'h'; label: string; note?: string } | { t: 'sub'; label: string } | { t: 'icon' } | { t: 'colors' } | { t: 'btn'; label: string; run: () => void } | { t: 'posing' }
 const num = (path: string, label: string, min: number, max: number, step: number, repaint = false): Num => ({ t: 'num', path: path.split('.'), label, min, max, step, repaint })
 const SHARED: [Shared, string, number, number, number][] = [
   ['figureSize', 'Soldier size', 0.8, 2, 0.05],
@@ -99,7 +106,16 @@ const GUNS: Record<Soldier, [string, string][]> = {
 const BODY_NAME: Record<Body, string> = { rifle: 'Rifleman', mg: 'Machine gunner', bazooka: 'Bazooka', flame: 'Flamer', tank: 'Tank' }
 const COLORS: [keyof TeamColors, string][] = [['col', 'Body'], ['deep', 'Shade'], ['light', 'Light'], ['ink', 'Outline'], ['tread', 'Treads']]
 
+const SHAPES: [IconShape, string][] = [['circle', 'Circle'], ['square', 'Square'], ['triangle', 'Triangle'], ['diamond', 'Diamond'], ['pill', 'Pill (tank)'], ['hexagon', 'Hexagon'], ['star', 'Star'], ['cross', 'Cross']]
+const ICON_CTLS: Ctl[] = [{ t: 'h', label: 'Map icon', note: 'How this unit shows on the map when zoomed out.' }, { t: 'icon' }]
 function controls(id: string, rebuild: () => void): Ctl[] {
+  const c = unitControls(id, rebuild)
+  if (id === ARMY) return c
+  // the map icon goes just before Finish, or last
+  const at = c.findIndex(x => x.t === 'h' && x.label === 'Finish')
+  return at < 0 ? [...c, ...ICON_CTLS] : [...c.slice(0, at), ...ICON_CTLS, ...c.slice(at)]
+}
+function unitControls(id: string, rebuild: () => void): Ctl[] {
   if (id === ARMY) return [
     { t: 'h', label: 'Shape and finish', note: 'Every soldier, unless a unit has its own.' },
     ...SHARED.map(([k, l, a, b, st]) => num(k, l, a, b, st)),
@@ -173,6 +189,7 @@ export function buildLook(box: HTMLElement, id: string, changed: (repaint?: bool
     }
     if (c.t === 'sub') { const h = document.createElement('h3'); h.textContent = c.label; sec.appendChild(h); continue }
     if (c.t === 'colors') { sec.appendChild(colorBox(changed)); continue }
+    if (c.t === 'icon') { sec.appendChild(iconBox(id, changed)); continue }
     if (c.t === 'posing') { const pb = document.createElement('div'); pb.className = 'posebox'; sec.appendChild(pb); poseBox = { el: pb, id, changed }; renderPoseBox(); continue }
     if (c.t === 'btn') { const b = document.createElement('button'); b.type = 'button'; b.className = 'inline'; b.textContent = c.label; b.addEventListener('click', c.run); sec.appendChild(b); continue }
     const cid = 'lk-' + uid++
@@ -213,6 +230,38 @@ export function buildLook(box: HTMLElement, id: string, changed: (repaint?: bool
     }
     mark(); sec.appendChild(row)
   }
+}
+// the Map icon section: shape, an optional letter, and a preview of both teams' icons
+function iconBox(id: string, changed: (repaint?: boolean) => void) {
+  const box = document.createElement('div'); box.className = 'iconbox'
+  const cur = () => F.iconOf(id), bodyShape = () => { const was = icons[id]; delete icons[id]; const s = F.iconOf(id).shape; if (was) icons[id] = was; return s }
+  const set = (v: Partial<UnitIcon>) => {
+    const n = { ...cur(), ...v }
+    if (n.shape === bodyShape() && !n.letter) delete icons[id]; else icons[id] = n
+    paint(); changed()
+  }
+  const sid = 'lk-' + uid++, tid = 'lk-' + uid++
+  box.innerHTML = `<canvas class="iconprev" width="260" height="64" aria-label="This unit's map icon, khaki and olive"></canvas>
+    <div class="srow sel"><label class="sl" for="${sid}">Shape</label><select id="${sid}"></select></div>
+    <div class="srow sel"><label class="sl" for="${tid}">Letter on it (optional)</label><input type="text" id="${tid}" maxlength="2" placeholder="none"></div>`
+  const sel = box.querySelector('select')!, txt = box.querySelector('input')!, cv = box.querySelector('canvas')!
+  for (const [v, l] of SHAPES) { const o = document.createElement('option'); o.value = v; o.textContent = l + (v === bodyShape() ? ' (its body\'s)' : ''); sel.appendChild(o) }
+  sel.value = cur().shape; txt.value = cur().letter
+  sel.addEventListener('change', () => set({ shape: sel.value as IconShape }))
+  txt.addEventListener('input', () => set({ letter: txt.value.trim().slice(0, 2) }))
+  const pk = F.variedPal('khaki'), po = F.variedPal('olive')
+  function paint() {
+    const dpr = Math.min(2, devicePixelRatio || 1); cv.width = 260 * dpr; cv.height = 64 * dpr
+    const ctx = cv.getContext('2d')!; F.setCtx(ctx); ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    ctx.fillStyle = '#d6bf8e'; ctx.fillRect(0, 0, 260, 64)
+    const faces = [Math.PI, Math.PI / 2, 0]
+    faces.forEach((f, i) => {
+      for (const [P, side, x] of [[pk, 'khaki', 26 + i * 38], [po, 'olive', 158 + i * 38]] as const) { ctx.save(); ctx.translate(x, 32); F.glyph(id, f, f, P, side, 13, 1); ctx.restore() }
+    })
+    box.querySelector('.srow')!.classList.toggle('changed', !!icons[id])
+  }
+  paint()
+  return box
 }
 function colorBox(changed: (repaint?: boolean) => void) {
   const cbox = document.createElement('div'); cbox.className = 'cols'

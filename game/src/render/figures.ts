@@ -3,7 +3,7 @@
 // the context set with setCtx(), in local coordinates where the figure's feet sit at
 // (0, 0), up is -y, and side views face +x.
 
-import { LOOK, type Hat, type Kit, type Shared } from '../data/look'
+import { LOOK, type Hat, type IconShape, type Kit, type Shared, type UnitIcon } from '../data/look'
 import { bodyOf } from '../data/stats'
 
 const TAU = Math.PI * 2
@@ -613,21 +613,39 @@ export function tankArrow(hull: number, P: Pal) {
 }
 
 // ---------- zoomed-out map icons: the shape says the role, the notch says the heading ----------
+const BODY_ICON: Record<string, IconShape> = { rifle: 'circle', mg: 'square', bazooka: 'triangle', flame: 'diamond', tank: 'pill' }
+// a unit's map icon: its own from the unit lab, else its body's
+export function iconOf(kind: string): UnitIcon {
+  return (LOOK.icons as Record<string, UnitIcon>)[kind] ?? { shape: BODY_ICON[bodyOf(kind)] ?? 'circle', letter: '' }
+}
+// the map icon for a unit (kind = unit id): a heading notch, its shape with its inner mark, and its letter
 export function glyph(kind: string, face: number, turret: number, P: Pal, side: 'khaki' | 'olive', r: number, lw: number) {
-  const fill = side === 'khaki' ? P.light : P.col
-  const R0 = kind === 'tank' ? r * 1.5 : r * 1.1, R1 = R0 + r * 0.75
+  const { shape, letter } = iconOf(kind), fill = side === 'khaki' ? P.light : P.col
+  const R0 = shape === 'pill' ? r * 1.5 : r * 1.1, R1 = R0 + r * 0.75
   ctx.fillStyle = P.ink; ctx.beginPath(); ctx.moveTo(Math.cos(face) * R1, Math.sin(face) * R1); ctx.lineTo(Math.cos(face + 0.5) * R0, Math.sin(face + 0.5) * R0); ctx.lineTo(Math.cos(face - 0.5) * R0, Math.sin(face - 0.5) * R0); ctx.closePath(); ctx.fill()
   ctx.fillStyle = fill; ctx.strokeStyle = P.ink; ctx.lineWidth = lw * 1.4; ctx.beginPath()
-  if (kind === 'rifle') ctx.arc(0, 0, r * 0.85, 0, TAU)
-  else if (kind === 'mg') ctx.rect(-r * 0.85, -r * 0.85, r * 1.7, r * 1.7)
-  else if (kind === 'bazooka') { ctx.moveTo(0, -r * 1.05); ctx.lineTo(r, r * 0.8); ctx.lineTo(-r, r * 0.8); ctx.closePath() }
-  else if (kind === 'flame') { ctx.moveTo(0, -r * 1.1); ctx.lineTo(r * 1.0, 0); ctx.lineTo(0, r * 1.1); ctx.lineTo(-r * 1.0, 0); ctx.closePath() }
+  const poly = (n: number, rad: number, a0: number, inner = 0) => { for (let i = 0; i < n * (inner ? 2 : 1); i++) { const rr2 = inner && i % 2 ? inner : rad, a = a0 + (i * TAU) / (n * (inner ? 2 : 1)); if (i) ctx.lineTo(Math.cos(a) * rr2, Math.sin(a) * rr2); else ctx.moveTo(Math.cos(a) * rr2, Math.sin(a) * rr2) } ctx.closePath() }
+  if (shape === 'circle') ctx.arc(0, 0, r * 0.85, 0, TAU)
+  else if (shape === 'square') ctx.rect(-r * 0.85, -r * 0.85, r * 1.7, r * 1.7)
+  else if (shape === 'triangle') { ctx.moveTo(0, -r * 1.05); ctx.lineTo(r, r * 0.8); ctx.lineTo(-r, r * 0.8); ctx.closePath() }
+  else if (shape === 'diamond') { ctx.moveTo(0, -r * 1.1); ctx.lineTo(r * 1.0, 0); ctx.lineTo(0, r * 1.1); ctx.lineTo(-r * 1.0, 0); ctx.closePath() }
+  else if (shape === 'hexagon') poly(6, r * 0.98, 0)
+  else if (shape === 'star') poly(5, r * 1.2, -Math.PI / 2, r * 0.55)
+  else if (shape === 'cross') { const a = r * 0.38, b = r * 1.0; ctx.moveTo(-a, -b); ctx.lineTo(a, -b); ctx.lineTo(a, -a); ctx.lineTo(b, -a); ctx.lineTo(b, a); ctx.lineTo(a, a); ctx.lineTo(a, b); ctx.lineTo(-a, b); ctx.lineTo(-a, a); ctx.lineTo(-b, a); ctx.lineTo(-b, -a); ctx.lineTo(-a, -a); ctx.closePath() }
   else rr(-r * 1.4, -r * 0.8, r * 2.8, r * 1.6, r * 0.5)
   ctx.fill(); ctx.stroke()
   ctx.fillStyle = P.ink; ctx.strokeStyle = P.ink
-  if (kind === 'rifle') { ctx.beginPath(); ctx.arc(0, 0, r * 0.25, 0, TAU); ctx.fill() }
-  else if (kind === 'mg') for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.arc(i * r * 0.45, 0, r * 0.17, 0, TAU); ctx.fill() }
-  else if (kind === 'bazooka') { ctx.lineWidth = lw * 1.2; ctx.beginPath(); ctx.arc(0, r * 0.2, r * 0.3, 0, TAU); ctx.stroke() }
-  else if (kind === 'flame') { ctx.fillStyle = '#e27a3b'; ctx.beginPath(); ctx.arc(0, 0, r * 0.32, 0, TAU); ctx.fill() }
+  if (letter) {
+    // a letter replaces the inner mark (a tank keeps its gun line)
+    if (shape === 'pill') { ctx.lineWidth = lw * 1.8; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(turret) * r * 1.9, Math.sin(turret) * r * 1.9); ctx.stroke() }
+    ctx.font = `700 ${r * 1.25}px "Barlow Condensed", "Arial Narrow", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+    ctx.fillText(letter.slice(0, 2).toUpperCase(), 0, shape === 'triangle' ? r * 0.2 : r * 0.05); ctx.textAlign = 'start'; return
+  }
+  if (shape === 'circle') { ctx.beginPath(); ctx.arc(0, 0, r * 0.25, 0, TAU); ctx.fill() }
+  else if (shape === 'square') for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.arc(i * r * 0.45, 0, r * 0.17, 0, TAU); ctx.fill() }
+  else if (shape === 'triangle') { ctx.lineWidth = lw * 1.2; ctx.beginPath(); ctx.arc(0, r * 0.2, r * 0.3, 0, TAU); ctx.stroke() }
+  else if (shape === 'diamond') { ctx.fillStyle = '#e27a3b'; ctx.beginPath(); ctx.arc(0, 0, r * 0.32, 0, TAU); ctx.fill() }
+  else if (shape === 'hexagon') { ctx.lineWidth = lw * 1.2; ctx.beginPath(); ctx.moveTo(-r * 0.4, 0); ctx.lineTo(r * 0.4, 0); ctx.stroke() }
+  else if (shape === 'star' || shape === 'cross') { ctx.beginPath(); ctx.arc(0, 0, r * 0.2, 0, TAU); ctx.fill() }
   else { ctx.lineWidth = lw * 1.8; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(turret) * r * 1.9, Math.sin(turret) * r * 1.9); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, r * 0.4, 0, TAU); ctx.fill() }
 }

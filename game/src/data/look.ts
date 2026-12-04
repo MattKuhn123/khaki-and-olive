@@ -30,6 +30,11 @@ export interface Kit {
   lean: number // forward lean of the upper body in degrees, side view (0 = upright)
   stride: number // how far apart the feet stand (1 = normal)
 }
+// A unit's map icon: its shape (each with its own inner mark) and an optional letter on it.
+// Units not listed in LOOK.icons use their body's shape: rifle circle, mg square, bazooka
+// triangle, flame diamond, tank pill.
+export type IconShape = 'circle' | 'square' | 'triangle' | 'diamond' | 'pill' | 'hexagon' | 'star' | 'cross'
+export interface UnitIcon { shape: IconShape; letter: string }
 export interface TankLook {
   turret: 'round' | 'box' // turret shape
   turretSize: number
@@ -81,6 +86,8 @@ export const LOOK = {
     bazooka: kit({ pack: 'field', gun: 'flared', pouches: true, crossbelts: true, gunLength: 0.85, gunThick: 0.65, stride: 1.1 }), // Matt's pick 2026-12-04
     flame: kit({ pack: 'none', gun: 'twin' }),
   },
+  // each unit's own map icon, by unit id (the unit lab's Look tab, Map icon)
+  icons: {} as Record<string, UnitIcon>,
   tank: { turret: 'round', turretSize: 1, barrelLength: 1, barrelThick: 1, hullHeight: 1, wheels: 5, hatch: true, turretMg: false } as TankLook,
 }
 export type Look = typeof LOOK
