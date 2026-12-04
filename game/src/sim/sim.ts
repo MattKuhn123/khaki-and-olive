@@ -8,7 +8,7 @@ import { angleDiff, clamp, compass, dist, mulberry32, type Pt } from './geom'
 import { World } from './world'
 import type {
   BlastRun, ControlPoint, Crate, DeathKind, Fire, GameStats, Order, ParaDrop, Plane, PowerState, Rocket, SeenRecord,
-  Shell, Side, SimEvent, Smoke, SpecialState, Squad, Stance, Transport, Uav, Unit,
+  Activity, Shell, Side, SimEvent, Smoke, SpecialState, Squad, Stance, Transport, Uav, Unit,
 } from './types'
 
 export const DT = 1 / 60
@@ -132,6 +132,45 @@ export class Sim {
   addCp(n: number) { this.cp = Math.min(STATS.commandPoints.max, this.cp + n) }
 
   // ---------------- orders ----------------
+  /** The player's one press. Ground: go there (an enemy objective: storm it and capture it).
+   *  An enemy: attack it, and the squad picks how. A friendly tank: escort it. */
+  command(sq: Squad, x: number, y: number, target: Unit | null = null) {
+    if (target && target.side === sq.side) { if (target.armored && target.squad !== sq) { this.issue(sq, 'escort', x, y, false, target); return } target = null }
+    if (target) { this.issue(sq, this.attackPlan(sq, target), x, y, false, target); return }
+    const pt = this.points.find(q => !q.base && Math.hypot(q.x - x, q.y - y) < q.r && q.owner !== sq.side)
+    this.issue(sq, pt ? 'attack' : 'move', x, y)
+  }
+  /** How a squad goes after one enemy: machine gunners pin infantry down from where they are,
+   *  riflemen facing an enemy dug in behind cover sneak round its side, everyone else charges. */
+  attackPlan(sq: Squad, e: Unit): OrderType {
+    const alive = this.aliveOf(sq)
+    if (!alive.length || e.armored) return 'attack'
+    if (alive.some(m => m.weapon === 'mg')) return 'suppress'
+    if (alive.some(m => m.weapon !== 'rifle') || alive.length < 3) return 'attack'
+    return this.world.coverMult(centroid(alive), e, STATS.coverHard, STATS.coverScrub) < 1 ? 'flank' : 'attack'
+  }
+  /** What a squad is doing right now, for its map tag, its card and the radio. */
+  activity(sq: Squad): Activity {
+    const al = this.aliveOf(sq), o = sq.order
+    if (!al.length) return 'regroup'
+    if (sq.leader && !sq.leader.alive) return 'nosgt'
+    const moving = al.some(m => m.path)
+    if (o.type === 'fallback') return moving ? 'fallback' : 'cover'
+    if (al.filter(m => m.supp > STATS.pinnedAt && !m.armored).length >= Math.ceil(al.length / 2)) return 'pinned'
+    if (o.initial) return 'waiting'
+    if (o.type === 'escort') return 'escort'
+    if (o.type === 'flank') return 'flank'
+    if (o.type === 'suppress') return 'pin'
+    if (o.type === 'attack') {
+      const pt = o.target ? null : this.objectiveAt(o.x, o.y)
+      return pt && pt.owner !== sq.side && al.some(m => Math.hypot(m.x - pt.x, m.y - pt.y) < pt.r) ? 'capture' : 'attack'
+    }
+    if (moving) return 'moving'
+    return al.some(m => this.t - m.lastFired < 1.2) ? 'fighting' : 'cover'
+  }
+  private objectiveAt(x: number, y: number) { return this.points.find(q => !q.base && Math.hypot(q.x - x, q.y - y) < q.r) ?? null }
+  /** Squads settled quietly in cover lie low on their own: they are harder to spot (like Recon). */
+  watching(sq: Squad) { return sq.order.type === 'recon' || (sq.side === 'khaki' && sq.arrived && !sq.order.initial && (sq.order.type === 'move' || sq.order.type === 'defend') && this.t >= sq.compromisedUntil) }
   /** Give a squad an order. target is the enemy for attack/suppress/flank, or the friend for escort. */
   issue(sq: Squad, type: OrderType, x: number, y: number, quiet = false, target: Unit | null = null) {
     const alive = this.aliveOf(sq); if (!alive.length) return
@@ -158,6 +197,7 @@ export class Sim {
       spots = this.pickSpots(cands, x, y, alive.length, dir)
     } else if (type === 'defend') { const th = this.threatDir(sq.side, x, y, dir); spots = this.pickSpots(W.coverSpots(x, y, 105, th, false), x, y, alive.length, th) }
     else if (type === 'recon') spots = this.pickSpots(W.coverSpots(x, y, 110, dir, true), x, y, alive.length, dir)
+    else if (type === 'move' && sq.side === 'khaki') { const th = this.threatDir(sq.side, x, y, dir); spots = this.pickSpots(W.coverSpots(x, y, 105, th, false), x, y, alive.length, th) }
     else spots = this.formation(x, y, alive.length, dir.x, dir.y, 20)
     W.buildDanger(this.knownEnemies(sq.side), type === 'fallback' ? 'fallback' : stance)
     const a = assign(alive, spots)
@@ -333,7 +373,7 @@ export class Sim {
     if (e.armored) return 1.15
     if (this.world.inScrub(e)) c *= 0.55
     if (this.smokes.length && this.inSmoke(e)) c *= 0.35
-    if (o.type === 'recon') c *= STATS.orders.recon.conceal
+    if (this.watching(e.squad)) c *= STATS.orders.recon.conceal
     if (!e.moving) c *= 0.9
     return c
   }
@@ -440,7 +480,7 @@ export class Sim {
     if (fire && o.type === 'flank' && s.path && !comp && d > 60) { fire = false; s.holding = true }
     let halt = false
     if (s.path && o.type !== 'fallback') {
-      if (fire && o.stance === 'cautious') halt = true
+      if (fire && o.stance === 'cautious' && o.type !== 'flank') halt = true // flankers shoot on the move
       if (fire && W.setup) halt = true
       if (fire && comp && o.type === 'recon') halt = true
       if (s.supp > STATS.pinnedAt && o.stance !== 'aggressive' && !s.armored) halt = true
@@ -687,10 +727,12 @@ export class Sim {
     const o = sq.order, arrived = alive.every(m => !m.path)
     if (arrived && !sq.arrived) {
       sq.arrived = true
-      if (sq.side === 'khaki' && !o.quiet) this.radio(sq.name, o.type === 'fallback' ? 'Back at the trucks.' : o.type === 'recon' ? 'In position. Watching.' : 'In position.')
+      if (sq.side === 'khaki' && !o.quiet) this.radio(sq.name, o.type === 'fallback' ? 'Back at the trucks.' : o.type === 'recon' || o.type === 'move' || o.type === 'defend' ? 'In cover, eyes open.' : 'In position.')
     }
     if (sq.side === 'khaki') {
       const pinned = alive.filter(m => m.supp > STATS.pinnedAt && !m.armored).length
+      const act = this.activity(sq)
+      if (act !== sq.act) { sq.act = act; if (act === 'capture') { const pt = this.objectiveAt(o.x, o.y); if (pt) this.say(sq, 'capture', `In the ${pt.name}. Taking it!`, 20) } }
       if (pinned >= Math.ceil(alive.length / 2) && o.type !== 'fallback' && this.say(sq, 'pinned', "We're pinned down!", 25)) { const c = centroid(alive); this.callout(c.x, c.y, 'PINNED', '#e27a3b') }
     }
     if (sq.ai === 'patrol') {

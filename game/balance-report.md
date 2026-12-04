@@ -1,11 +1,11 @@
 # Balance report: Operation Sandbox
 
-12 bot games per play style. Numbers come from `src/data/stats.ts`.
+3 bot games per play style. Numbers come from `src/data/stats.ts`.
 
 | Play style | Win rate | Avg length | Riflemen lost | Specials lost | Specials called | Olive melted | Losses reached wave |
 |---|---|---|---|---|---|---|---|
-| commander | 100% | 9:07 (wins 9:07) | 52 | 11.1 | 7.7 | 85 | none |
-| grunts | 25% | 12:49 (wins 18:20) | 206 | 0.0 | 0.0 | 65 | 8, 8, 8, 8, 8, 8, 8, 7, 8 |
+| commander | 100% | 8:45 (wins 8:45) | 48 | 11.0 | 8.0 | 85 | none |
+| grunts | 33% | 15:25 (wins 29:01) | 255 | 0.0 | 0.0 | 65 | 8, 8 |
 
 `commander` plays the triangle and the standard powers. `grunts` only ever uses riflemen, no specials and no powers: it should be able to win, but slower and bloodier.
 

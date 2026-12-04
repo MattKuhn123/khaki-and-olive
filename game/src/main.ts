@@ -1,7 +1,7 @@
 // The browser game: wires the simulation to the screen, the controls and the sound.
 import { AUD, audioInit, cycleMusic, MUS, musicSting, musicStop, musicTheme, musicTick, radioKey, radioVoice, sfx, toggleSound } from './audio/audio'
-import { ORDER_NOUN, ORDER_PHONE, POWER_INFO, SPECIAL_HINT } from './data/lines'
-import { STATS, type OrderType, type PowerId, type SpecialId } from './data/stats'
+import { ACT_LABEL, POWER_INFO, SPECIAL_HINT } from './data/lines'
+import { STATS, type PowerId, type SpecialId } from './data/stats'
 import { MISSIONS } from './missions'
 import type { MissionDef } from './missions/types'
 import { Renderer } from './render/renderer'
@@ -60,7 +60,7 @@ function uiRadio() { $('radio').innerHTML = radioLog.map((m, i) => `<div class="
 // ---------------- tips (each shows once ever) ----------------
 const TIPS: Record<string, () => [string, string]> = {
   select: () => ['Pick a squad', touchUI ? 'Tap a squad card, or "All" for everyone.' : 'Click a squad card, or "All" for everyone.'],
-  order: () => ['Give an order', touchUI ? 'Hold the map where they go, or hold an enemy to go after it.' : 'Right-click where they go, or right-click an enemy to go after it.'],
+  order: () => ['Give an order', touchUI ? 'Hold the map where they go, or hold an enemy to attack it. They work out how.' : 'Right-click where they go, or right-click an enemy to attack it. They work out how.'],
   callin: () => ['Call in specials', 'MGs beat bazookas, bazookas beat tanks, tanks beat MGs.'],
   respawn: () => ['Riflemen are endless', 'Fallen men pop back up by their sergeant.'],
 }
@@ -115,11 +115,11 @@ function updateCards() {
     if (!al.length) { const s = L ? Math.max(0, Math.ceil((L.respawnAt ?? 0) - sim.t)) : 0; oe.textContent = `Regroup · ${s}s`; oe.classList.add('pin'); b.classList.add('dead'); continue }
     b.classList.remove('dead')
     if (L && !L.alive) { oe.textContent = `No sgt · ${Math.max(0, Math.ceil((L.respawnAt ?? 0) - sim.t))}s`; oe.classList.add('pin'); continue }
-    const pinned = al.filter(m => m.supp > STATS.pinnedAt && !m.armored).length >= Math.ceil(al.length / 2)
+    const act = sim.activity(sq), pinned = act === 'pinned'
     const pend = sq.members.filter(m => !m.alive && m.respawnAt != null)
     let reinf = ''
     if (pend.length) { const nx = Math.max(0, Math.ceil(Math.min(...pend.map(m => m.respawnAt!)) - sim.t)); reinf = ` · +${pend.length} ${nx}s` }
-    oe.textContent = (pinned ? 'Pinned!' : sq.order.initial ? 'Waiting' : ORDER_NOUN[sq.order.type]) + reinf
+    oe.textContent = ACT_LABEL[act] + reinf
     oe.classList.toggle('pin', pinned)
   }
   $('sq-all').classList.toggle('sel', allSel)
@@ -180,7 +180,7 @@ function ui() {
   hint.classList.toggle('teach', !armedPower && wheelUses < 3 && !sim.over && has)
   hint.innerHTML = armedPower ? POWER_INFO[armedPower].hint
     : !has ? (touchUI ? 'Tap a squad card, or a squad on the map, to pick it.' : 'Click a squad card or a squad on the map (or press 1 to 9) to pick it.')
-    : wheelHint || (touchUI ? `<b>Hold your finger</b> on the ground, an enemy or a friend to give ${allSel ? 'everyone' : sq!.name} an order. ↩ on a card falls back.` : `<b>Right-click</b> the ground, an enemy or a friend to give ${allSel ? 'everyone' : sq!.name} an order. ↩ on a card (or H) falls back.`)
+    : wheelHint || (touchUI ? `<b>Hold your finger</b> on the map to send ${allSel ? 'everyone' : sq!.name} there, or on an enemy to attack it. ↩ on a card falls back.` : `<b>Right-click</b> the map to send ${allSel ? 'everyone' : sq!.name} there, or an enemy to attack it. ↩ on a card (or H) falls back.`)
   const chip = (txt: string, own: string) => `<span class="chip" data-own="${own}">${txt}</span>`
   $('chips').innerHTML = mission.hud(sim).map(c => chip(phone ? c.short : c.text, c.own)).join('') + chip(phone ? `CP ${Math.floor(sim.cp)}` : `CP: ${Math.floor(sim.cp)}`, 'khaki') + chip(phone ? `Lost ${sim.stats.specialsLost}` : `Specials lost: ${sim.stats.specialsLost}`, sim.stats.specialsLost ? 'alert' : '')
   const t = Math.floor(sim.t); $('clock').textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
@@ -220,7 +220,7 @@ let drag: any = null
 cv.addEventListener('contextmenu', e => e.preventDefault())
 cv.addEventListener('pointerdown', e => {
   if (!sim) return
-  if (e.pointerType === 'mouse' && e.button === 2) { lpCancel(); if (running && !sim.over) openWheel(e.clientX, e.clientY); return }
+  if (e.pointerType === 'mouse' && e.button === 2) { lpCancel(); if (running && !sim.over) pressOrder(e.clientX, e.clientY); return }
   if (e.button > 0) return
   try { cv.setPointerCapture(e.pointerId) } catch (_) { /* */ }
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY })
@@ -274,79 +274,43 @@ function lpStart(cx: number, cy: number) {
   const step = (now: number) => {
     if (!lp) return; const el = now - t0
     if (el > LP_SHOW) { lpRing.hidden = false; lpRing.style.left = w.x + 'px'; lpRing.style.top = w.y + 'px'; lpRing.style.setProperty('--p', Math.min(1, (el - LP_SHOW) / (LP_MS - LP_SHOW)).toFixed(3)) }
-    if (el >= LP_MS) { const { cx: x, cy: y } = lp; lpCancel(); if (drag) drag.lpFired = true; try { navigator.vibrate?.(12) } catch (_) { /* */ } openWheel(x, y); return }
+    if (el >= LP_MS) { const { cx: x, cy: y } = lp; lpCancel(); if (drag) drag.lpFired = true; try { navigator.vibrate?.(12) } catch (_) { /* */ } pressOrder(x, y); return }
     lp.raf = requestAnimationFrame(step)
   }
   lp.raf = requestAnimationFrame(step)
 }
 function lpCancel() { if (lp) cancelAnimationFrame(lp.raf); lp = null; lpRing.hidden = true }
 // What did you press on? An enemy, a friend, or open ground (maybe an enemy objective).
-type WheelCtx = { kind: 'enemy'; u: Unit } | { kind: 'friend'; u: Unit } | { kind: 'ground'; enemyObj: boolean }
-function wheelContext(p: { x: number; y: number }, mine: Set<Squad>): WheelCtx {
+type PressCtx = { kind: 'enemy' | 'friend'; u: Unit } | { kind: 'ground' }
+/** What's under a long-press: a seen enemy, one of your tanks, or just ground. */
+function pressContext(p: { x: number; y: number }, mine: Set<Squad>): PressCtx {
   const r = Math.max(14, 22 / rend.view.sc)
   let best: Unit | null = null, bd = r
   for (const u of sim!.units) if (u.alive && u.side === 'olive' && sim!.visK.has(u)) { const d = dist(u, p) - (u.armored ? 14 : 0); if (d < bd) { bd = d; best = u } }
   if (best) return { kind: 'enemy', u: best }
-  bd = r
-  for (const u of sim!.units) if (u.alive && u.side === 'khaki' && !mine.has(u.squad)) { const d = dist(u, p) - (u.armored ? 14 : 0); if (d < bd) { bd = d; best = u } }
+  bd = r + 14
+  for (const u of sim!.units) if (u.alive && u.side === 'khaki' && u.armored && !mine.has(u.squad)) { const d = dist(u, p); if (d < bd) { bd = d; best = u } }
   if (best) return { kind: 'friend', u: best }
-  return { kind: 'ground', enemyObj: sim!.points.some(pt => !pt.base && Math.hypot(pt.x - p.x, pt.y - p.y) < pt.r && pt.owner !== 'khaki') }
+  return { kind: 'ground' }
 }
-const TARGET_POWERS: PowerId[] = ['arty', 'air', 'napalm', 'uav', 'smoke']
-type WheelItem = { order?: OrderType; power?: PowerId }
 function closeWheel() { wheelEl.hidden = true; wheelEl.innerHTML = ''; if (sim) ui() }
-function openWheel(cx: number, cy: number) {
+/** One press, one order: go there, attack that, or escort that tank. The squad works out the rest. */
+function pressOrder(cx: number, cy: number) {
   if (!sim || !running || sim.over) return
-  let p = toWorld(cx, cy); const w = wrapXY(cx, cy)
+  const p = toWorld(cx, cy), w = wrapXY(cx, cy)
   armedPower = null
   const sq = selected && selected.members.some(m => m.alive) ? selected : null
-  wheelEl.hidden = false
   if (!sq) {
+    wheelEl.hidden = false
     wheelEl.innerHTML = `<div class="wbg"></div><div class="wdot" style="left:${w.x}px;top:${w.y}px"></div><div class="wmsg" style="left:${clamp(w.x, 80, mapwrap.clientWidth - 80)}px;top:${w.y}px">Tap a squad first</div>`
     wheelEl.querySelector('.wbg')!.addEventListener('pointerdown', ev => { ev.preventDefault(); closeWheel() })
     setTimeout(() => { if (wheelEl.querySelector('.wmsg')) closeWheel() }, 1300); return
   }
   const squads = allSel ? liveSquads() : [sq]
-  const ctx = wheelContext(p, new Set(squads))
+  const ctx = pressContext(p, new Set(squads))
   const target = ctx.kind === 'ground' ? null : ctx.u
-  if (target) p = { x: target.x, y: target.y }
-  let items: WheelItem[], best: OrderType, label: string
-  if (ctx.kind === 'enemy') {
-    items = [{ order: 'attack' }, { order: 'suppress' }, { order: 'flank' }]
-    for (const k of TARGET_POWERS) if (sim.powers.includes(k) && sim.powerReady(k)) items.push({ power: k })
-    best = 'attack'; label = target!.armored ? 'Olive tank' : `Olive ${target!.kind === 'rifle' ? 'rifleman' : STATS.specials[target!.kind as SpecialId]?.label ?? target!.kind}`
-  } else if (ctx.kind === 'friend') {
-    items = [{ order: 'escort' }, { order: 'move' }, { order: 'defend' }]
-    best = 'escort'; label = target!.squad.name
-  } else {
-    items = ctx.enemyObj ? [{ order: 'attack' }, { order: 'move' }, { order: 'defend' }, { order: 'recon' }] : [{ order: 'move' }, { order: 'defend' }, { order: 'recon' }]
-    best = ctx.enemyObj ? 'attack' : 'move'; label = ctx.enemyObj ? 'Enemy objective' : ''
-  }
-  const n = items.length, R0 = n > 5 ? 80 : 64, m = R0 + 34, W0 = mapwrap.clientWidth, H0 = mapwrap.clientHeight
-  const ox = W0 < 2 * m ? W0 / 2 : clamp(w.x, m, W0 - m), oy = H0 < 2 * m ? H0 / 2 : clamp(w.y, m, H0 - m)
-  let h = `<div class="wbg"></div><div class="wdot" style="left:${w.x}px;top:${w.y}px"></div><div class="wc" style="left:${ox}px;top:${oy}px">${allSel ? '★' : sq.key}</div>`
-  if (label) h += `<div class="wctx" style="left:${ox}px;top:${oy + 19}px">${label}</div>`
-  items.forEach((it, i) => {
-    const a = ((-90 + (360 / n) * i) * Math.PI) / 180, x = (ox + Math.cos(a) * R0).toFixed(1), y = (oy + Math.sin(a) * R0).toFixed(1)
-    if (it.order) h += `<button type="button" class="wo${it.order === best ? ' best' : ''}" data-w="${it.order}" style="left:${x}px;top:${y}px;animation-delay:${i * 18}ms">${ORDER_NOUN[it.order].replace(' ', '<br>')}</button>`
-    else { const P = STATS.powers[it.power!] as any; h += `<button type="button" class="wo pw" data-p="${it.power}" style="left:${x}px;top:${y}px;animation-delay:${i * 18}ms">${POWER_INFO[it.power!].short}${P.kind === 'cp' ? `<small>${P.cost}CP</small>` : ''}</button>` }
-  })
-  wheelEl.innerHTML = h
-  const who = allSel ? 'Everyone' : sq.name
-  wheelHint = `${who}: ${ORDER_PHONE[best]}`
-  wheelEl.querySelector('.wbg')!.addEventListener('pointerdown', ev => { ev.preventDefault(); wheelHint = ''; closeWheel() })
-  const done = () => { drainEvents(); doneTip('order'); queueTip('callin'); wheelUses++; try { localStorage.setItem('kao-wheel', String(wheelUses)) } catch (_) { /* */ } ui() }
-  wheelEl.querySelectorAll<HTMLButtonElement>('.wo').forEach(b => {
-    b.addEventListener('pointerenter', () => { wheelHint = b.dataset.p ? POWER_INFO[b.dataset.p].hint : `${who}: ${ORDER_PHONE[b.dataset.w as OrderType]}`; ui() })
-    b.addEventListener('click', () => {
-      wheelHint = ''; closeWheel()
-      if (!sim || sim.over) return
-      if (b.dataset.p) { const pk = b.dataset.p as PowerId; if (sim.powerReady(pk)) sim.callPower(pk, target ? { x: target.x, y: target.y } : p); done(); return }
-      const k = b.dataset.w as OrderType
-      for (const q of squads) { if (target && q === target.squad) continue; sim.issue(q, k, p.x, p.y, false, target && k !== 'move' && k !== 'defend' ? target : null) }
-      done()
-    })
-  })
+  for (const q of squads) { if (target && q === target.squad) continue; sim.command(q, target ? target.x : p.x, target ? target.y : p.y, target) }
+  wheelHint = ''; drainEvents(); doneTip('order'); queueTip('callin'); wheelUses++; try { localStorage.setItem('kao-wheel', String(wheelUses)) } catch (_) { /* */ }
   ui()
 }
 

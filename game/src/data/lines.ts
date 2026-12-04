@@ -5,7 +5,12 @@ import type { OrderType } from './stats'
 export const ORDER_NOUN: Record<OrderType, string> = { move: 'Move', attack: 'Attack', defend: 'Defend', recon: 'Recon', fallback: 'Fall back', suppress: 'Suppress', flank: 'Flank', escort: 'Escort' }
 export const ORDER_ACK: Record<OrderType, string> = {
   move: 'Moving out.', attack: 'Going in.', defend: 'Digging in.', recon: 'Eyes out, going quiet.', fallback: 'Falling back to the trucks.',
-  suppress: 'Keeping their heads down.', flank: 'Going around.', escort: 'Sticking close.',
+  suppress: 'Pinning them down.', flank: "They're dug in. Going around.", escort: 'Sticking close.',
+}
+/** Map tag and squad card text for what a squad is doing. */
+export const ACT_LABEL: Record<import('../sim/types').Activity, string> = {
+  regroup: 'Regrouping', nosgt: 'No sergeant', pinned: 'Pinned!', fallback: 'Falling back', escort: 'Escorting', flank: 'Flanking', pin: 'Pinning',
+  attack: 'Attacking', capture: 'Capturing', moving: 'Moving', fighting: 'Fighting', cover: 'In cover', waiting: 'Waiting',
 }
 export const ORDER_PHONE: Record<OrderType, string> = {
   move: '<b>Move:</b> steady, uses cover, stops to fight.',
