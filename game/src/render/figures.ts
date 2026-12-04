@@ -3,7 +3,7 @@
 // the context set with setCtx(), in local coordinates where the figure's feet sit at
 // (0, 0), up is -y, and side views face +x.
 
-import { LOOK, type Hat, type IconShape, type Kit, type Shared, type UnitIcon } from '../data/look'
+import { LOOK, type Hat, type IconMark, type IconShape, type Kit, type Shared, type UnitIcon } from '../data/look'
 import { bodyOf } from '../data/stats'
 
 const TAU = Math.PI * 2
@@ -613,14 +613,55 @@ export function tankArrow(hull: number, P: Pal) {
 }
 
 // ---------- zoomed-out map icons: the shape says the role, the notch says the heading ----------
-const BODY_ICON: Record<string, IconShape> = { rifle: 'circle', mg: 'square', bazooka: 'triangle', flame: 'diamond', tank: 'pill' }
+const BODY_ICON: Record<string, [IconShape, IconMark]> = { rifle: ['circle', 'dot'], mg: ['square', 'dots'], bazooka: ['triangle', 'ring'], flame: ['diamond', 'flame'], tank: ['pill', 'gun'] }
+// the icon a unit gets from its body alone
+export function bodyIcon(kind: string): UnitIcon {
+  const [shape, mark] = BODY_ICON[bodyOf(kind)] ?? ['circle', 'dot']
+  return { shape, mark, letter: '' }
+}
 // a unit's map icon: its own from the unit lab, else its body's
 export function iconOf(kind: string): UnitIcon {
-  return (LOOK.icons as Record<string, UnitIcon>)[kind] ?? { shape: BODY_ICON[bodyOf(kind)] ?? 'circle', letter: '' }
+  return (LOOK.icons as Record<string, UnitIcon>)[kind] ?? bodyIcon(kind)
+}
+// the mark inside an icon, drawn around (0, y0) in ink; r is the icon's size
+function iconMark(m: IconMark, letter: string, r: number, lw: number, y0: number, fill: string) {
+  const c = ctx, s = r * 0.5
+  c.save(); c.translate(0, y0); c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath()
+  if (m === 'dot') { c.arc(0, 0, r * 0.25, 0, TAU); c.fill() }
+  else if (m === 'dots') for (let i = -1; i <= 1; i++) { c.beginPath(); c.arc(i * r * 0.42, 0, r * 0.16, 0, TAU); c.fill() }
+  else if (m === 'ring') { c.lineWidth = lw * 1.2; c.arc(0, 0, r * 0.3, 0, TAU); c.stroke() }
+  else if (m === 'bar') { c.lineWidth = lw * 1.4; c.moveTo(-r * 0.42, 0); c.lineTo(r * 0.42, 0); c.stroke() }
+  else if (m === 'flame') {
+    c.fillStyle = '#e27a3b'; c.moveTo(0, -s * 1.15); c.bezierCurveTo(s * 0.5, -s * 0.5, s * 0.85, 0, s * 0.6, s * 0.5)
+    c.quadraticCurveTo(0, s * 1.05, -s * 0.6, s * 0.5); c.bezierCurveTo(-s * 0.85, 0, -s * 0.2, -s * 0.3, 0, -s * 1.15); c.fill()
+  }
+  else if (m === 'gun') { c.arc(0, 0, r * 0.4, 0, TAU); c.fill() }
+  else if (m === 'star') { for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * TAU) / 10, q = i % 2 ? s * 0.45 : s * 1.05; c.lineTo(Math.cos(a) * q, Math.sin(a) * q) } c.closePath(); c.fill() }
+  else if (m === 'knife') {
+    // a dagger, point up and to the right: blade, guard, grip
+    c.rotate(Math.PI / 4)
+    c.moveTo(0, -s * 1.25); c.lineTo(s * 0.26, -s * 0.85); c.lineTo(s * 0.2, s * 0.2); c.lineTo(-s * 0.2, s * 0.2); c.lineTo(-s * 0.26, -s * 0.85); c.closePath(); c.fill()
+    c.fillRect(-s * 0.55, s * 0.2, s * 1.1, s * 0.22); c.fillRect(-s * 0.14, s * 0.42, s * 0.28, s * 0.6)
+  }
+  else if (m === 'plus') { c.lineWidth = lw * 1.5; c.moveTo(-s * 0.8, 0); c.lineTo(s * 0.8, 0); c.moveTo(0, -s * 0.8); c.lineTo(0, s * 0.8); c.stroke() }
+  else if (m === 'chevron') { c.lineWidth = lw * 1.5; c.moveTo(-s * 0.8, -s * 0.15); c.lineTo(0, s * 0.55); c.lineTo(s * 0.8, -s * 0.15); c.moveTo(-s * 0.8, -s * 0.75); c.lineTo(0, -s * 0.05); c.lineTo(s * 0.8, -s * 0.75); c.stroke() }
+  else if (m === 'bolt') { c.moveTo(s * 0.3, -s * 1.1); c.lineTo(-s * 0.55, s * 0.12); c.lineTo(-s * 0.02, s * 0.12); c.lineTo(-s * 0.3, s * 1.1); c.lineTo(s * 0.55, -s * 0.15); c.lineTo(s * 0.02, -s * 0.15); c.closePath(); c.fill() }
+  else if (m === 'crosshair') { c.lineWidth = lw; c.arc(0, 0, s * 0.62, 0, TAU); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { c.moveTo(dx * s * 0.3, dy * s * 0.3); c.lineTo(dx * s, dy * s) } c.stroke() }
+  else if (m === 'skull') {
+    c.arc(0, -s * 0.2, s * 0.85, 0, TAU); c.fill(); c.fillRect(-s * 0.5, s * 0.25, s * 1.0, s * 0.62)
+    c.fillStyle = fill
+    for (const x of [-1, 1]) { c.beginPath(); c.arc(x * s * 0.36, -s * 0.15, s * 0.26, 0, TAU); c.fill() }
+    c.fillRect(-s * 0.07, s * 0.5, s * 0.14, s * 0.37)
+  }
+  else if (m === 'letter' && letter) {
+    c.font = `700 ${r * 1.25}px "Barlow Condensed", "Arial Narrow", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'
+    c.fillText(letter.slice(0, 2).toUpperCase(), 0, r * 0.05)
+  }
+  c.restore()
 }
 // the map icon for a unit (kind = unit id): a heading notch, its shape with its inner mark, and its letter
 export function glyph(kind: string, face: number, turret: number, P: Pal, side: 'khaki' | 'olive', r: number, lw: number) {
-  const { shape, letter } = iconOf(kind), fill = side === 'khaki' ? P.light : P.col
+  const { shape, mark, letter } = iconOf(kind), fill = side === 'khaki' ? P.light : P.col
   const R0 = shape === 'pill' ? r * 1.5 : r * 1.1, R1 = R0 + r * 0.75
   ctx.fillStyle = P.ink; ctx.beginPath(); ctx.moveTo(Math.cos(face) * R1, Math.sin(face) * R1); ctx.lineTo(Math.cos(face + 0.5) * R0, Math.sin(face + 0.5) * R0); ctx.lineTo(Math.cos(face - 0.5) * R0, Math.sin(face - 0.5) * R0); ctx.closePath(); ctx.fill()
   ctx.fillStyle = fill; ctx.strokeStyle = P.ink; ctx.lineWidth = lw * 1.4; ctx.beginPath()
@@ -635,17 +676,7 @@ export function glyph(kind: string, face: number, turret: number, P: Pal, side: 
   else rr(-r * 1.4, -r * 0.8, r * 2.8, r * 1.6, r * 0.5)
   ctx.fill(); ctx.stroke()
   ctx.fillStyle = P.ink; ctx.strokeStyle = P.ink
-  if (letter) {
-    // a letter replaces the inner mark (a tank keeps its gun line)
-    if (shape === 'pill') { ctx.lineWidth = lw * 1.8; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(turret) * r * 1.9, Math.sin(turret) * r * 1.9); ctx.stroke() }
-    ctx.font = `700 ${r * 1.25}px "Barlow Condensed", "Arial Narrow", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
-    ctx.fillText(letter.slice(0, 2).toUpperCase(), 0, shape === 'triangle' ? r * 0.2 : r * 0.05); ctx.textAlign = 'start'; return
-  }
-  if (shape === 'circle') { ctx.beginPath(); ctx.arc(0, 0, r * 0.25, 0, TAU); ctx.fill() }
-  else if (shape === 'square') for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.arc(i * r * 0.45, 0, r * 0.17, 0, TAU); ctx.fill() }
-  else if (shape === 'triangle') { ctx.lineWidth = lw * 1.2; ctx.beginPath(); ctx.arc(0, r * 0.2, r * 0.3, 0, TAU); ctx.stroke() }
-  else if (shape === 'diamond') { ctx.fillStyle = '#e27a3b'; ctx.beginPath(); ctx.arc(0, 0, r * 0.32, 0, TAU); ctx.fill() }
-  else if (shape === 'hexagon') { ctx.lineWidth = lw * 1.2; ctx.beginPath(); ctx.moveTo(-r * 0.4, 0); ctx.lineTo(r * 0.4, 0); ctx.stroke() }
-  else if (shape === 'star' || shape === 'cross') { ctx.beginPath(); ctx.arc(0, 0, r * 0.2, 0, TAU); ctx.fill() }
-  else { ctx.lineWidth = lw * 1.8; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(turret) * r * 1.9, Math.sin(turret) * r * 1.9); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, r * 0.4, 0, TAU); ctx.fill() }
+  // a tank's icon always shows where its gun points
+  if (shape === 'pill' || mark === 'gun') { ctx.lineWidth = lw * 1.8; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(turret) * r * 1.9, Math.sin(turret) * r * 1.9); ctx.stroke() }
+  iconMark(mark, letter, r, lw, shape === 'triangle' ? r * 0.2 : 0, fill)
 }
