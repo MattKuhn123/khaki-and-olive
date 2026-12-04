@@ -417,7 +417,7 @@ describe('Postures: how far a squad goes after enemies on its own', () => {
     run(sim, 10)
     expect(dist(m, post)).toBeLessThan(25)
   })
-  it('Hold ground: told to attack an enemy out of reach, the men stay where they are', () => {
+  it('Hold: told to attack an enemy out of reach, the men stay where they are', () => {
     const { sim, sq, e } = setup('hold')
     const before = sq.members.map(m => ({ x: m.x, y: m.y }))
     sim.command(sq, e.x, e.y, e)

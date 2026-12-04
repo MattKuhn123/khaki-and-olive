@@ -159,7 +159,7 @@ Regenerate with `npm run rulebook`.
 - ✓ Aggressive: goes after any enemy it knows of within 380
 - ✓ Defensive: ignores enemies more than 160 from where it was sent
 - ✓ Defensive: once the fight is over, the men go back to their spots
-- ✓ Hold ground: told to attack an enemy out of reach, the men stay where they are
+- ✓ Hold: told to attack an enemy out of reach, the men stay where they are
 - ✓ An order on open ground is an attack move: Aggressive squads charge there, the others go steady and stop to fight
 
 ## Report card
