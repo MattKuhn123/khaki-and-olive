@@ -92,7 +92,7 @@ export const sandbox: MissionDef = {
     tip: 'MGs beat bazookas, bazookas beat tanks, tanks beat MGs.',
     intro: '<h2>Operation Sandbox</h2><p>Olive holds a dry wadi crossing. Take the <b>Radio Mast</b> on the western ridge and the <b>Well</b> in the village, then hold both through eight olive waves. If olive takes your trucks, you lose.</p>',
     rules: [
-      'Your riflemen never run out: fallen men pop back up by their sergeant. Losing them costs nothing.',
+      'Your riflemen never run out: call a fresh squad whenever one is wiped out. Losing them costs nothing.',
       'Specials come from a small pool and never come back. Losing them is what costs you medals.',
       'Machine gunners shred bazookas. Bazookas kill tanks. Tanks roll over machine guns. Riflemen can swarm a tank with grenades, slowly and bloodily.',
       'The flamethrower burns men out of cover up close. Use it when a spot will not crack.',

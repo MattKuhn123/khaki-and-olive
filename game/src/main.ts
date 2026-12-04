@@ -62,7 +62,7 @@ const TIPS: Record<string, () => [string, string]> = {
   select: () => ['Give an order', touchUI ? 'Hold the map to send everyone, or tap a card for one squad.' : 'Right-click the map to send everyone, or click a card for one squad.'],
   order: () => ['Give an order', touchUI ? 'Hold the map where they go, or hold an enemy to attack it. They work out how.' : 'Right-click where they go, or right-click an enemy to attack it. They work out how.'],
   callin: () => ['Call in specials', 'MGs beat bazookas, bazookas beat tanks, tanks beat MGs.'],
-  respawn: () => ['Riflemen are endless', 'Fallen men pop back up by their sergeant.'],
+  respawn: () => ['Riflemen never run out', 'The dead stay dead. Call a fresh squad from Call in.'],
 }
 let tipsSeen: Record<string, number> = {}; try { tipsSeen = JSON.parse(localStorage.getItem('kao2-tips') || '{}') || {} } catch (_) { /* */ }
 let tipQ: string[] = []
@@ -87,7 +87,7 @@ function buildCards() {
   const all = document.createElement('button'); all.type = 'button'; all.className = 'squad allcard'; all.id = 'sq-all'
   all.innerHTML = '<span class="sq-name">All</span><span class="sq-order">every squad</span>'; all.addEventListener('click', selectAll); box.appendChild(all)
   if (!sim) return
-  for (const sq of sim.squads.filter(s => s.side === 'khaki' && (s.role === 'rifle' || s.members.some(m => m.alive)))) {
+  for (const sq of sim.squads.filter(s => s.side === 'khaki' && s.members.some(m => m.alive))) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'squad' + (sq.role !== 'rifle' ? ' special' : '')
     const role = sq.role === 'rifle' ? 'Riflemen' : sq.role === 'para' ? 'Paratroopers' : STATS.specials[sq.special!].label
     b.innerHTML = `<span class="sq-key">${sq.num}</span><span class="sq-name">${sq.name}</span><span class="sq-role">${role}</span><span class="pips"></span><span class="sq-order"></span>`
@@ -109,22 +109,17 @@ function fallBack(sq: Squad) {
 function updateCards() {
   if (!sim) return
   // specials come and go: rebuild when the set of living squads changes
-  const want = sim.squads.filter(s => s.side === 'khaki' && (s.role === 'rifle' || s.members.some(m => m.alive)))
+  const want = sim.squads.filter(s => s.side === 'khaki' && s.members.some(m => m.alive))
   if (want.length !== cardEls.size || want.some(s => !cardEls.has(s))) buildCards()
   for (const [sq, b] of cardEls) {
-    const al = sq.members.filter(m => m.alive), L = sq.leader
+    const al = sq.members.filter(m => m.alive)
     b.classList.toggle('sel', allSel ? al.length > 0 : sq === selected)
     b.querySelector('.pips')!.innerHTML = sq.members.map(m => `<span class="pip ${m.isLeader ? 'lead' : ''} ${!m.alive ? 'gone' : m.hp < m.maxHp * 0.6 ? 'hurt' : ''}"></span>`).join('')
     const oe = b.querySelector('.sq-order')!
-    if (!al.length) { const s = L ? Math.max(0, Math.ceil((L.respawnAt ?? 0) - sim.t)) : 0; oe.textContent = `Regroup · ${s}s`; oe.classList.add('pin'); b.classList.add('dead'); continue }
-    b.classList.remove('dead')
-    if (L && !L.alive) { oe.textContent = `No sgt · ${Math.max(0, Math.ceil((L.respawnAt ?? 0) - sim.t))}s`; oe.classList.add('pin'); continue }
-    const act = sim.activity(sq), pinned = act === 'pinned'
-    const pend = sq.members.filter(m => !m.alive && m.respawnAt != null)
-    let reinf = ''
-    if (pend.length) { const nx = Math.max(0, Math.ceil(Math.min(...pend.map(m => m.respawnAt!)) - sim.t)); reinf = ` · +${pend.length} ${nx}s` }
-    oe.textContent = ACT_LABEL[act] + reinf
-    oe.classList.toggle('pin', pinned)
+    b.classList.toggle('dead', !al.length)
+    const act = sim.activity(sq)
+    oe.textContent = ACT_LABEL[act]
+    oe.classList.toggle('pin', act === 'pinned' || act === 'nosgt')
   }
   $('sq-all').classList.toggle('sel', allSel)
 }
@@ -133,11 +128,21 @@ function updateCards() {
 const BEATS: Record<SpecialId, string> = { mg: 'beats bazookas', bazooka: 'beats tanks', tank: 'beats MGs', flame: 'burns cover' }
 function buildCallIn() {
   const box = $('callin'); box.innerHTML = ''
+  const r = document.createElement('button'); r.type = 'button'; r.className = 'cmd call rifles'; r.id = 'call-rifles'
+  r.innerHTML = `<span class="top"><span>Rifles</span><span class="left">∞</span></span><span class="beats">endless grunts</span><span class="cd"></span>`
+  r.addEventListener('click', callRifles); box.appendChild(r)
   for (const id of Object.keys(STATS.specials) as SpecialId[]) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'cmd call'; b.id = 'call-' + id
     b.innerHTML = `<span class="top"><span>${STATS.specials[id].short}</span><span class="left"></span></span><span class="beats">${BEATS[id]}</span><span class="cd"></span>`
     b.addEventListener('click', () => callIn(id)); box.appendChild(b)
   }
+}
+function callRifles() {
+  if (!sim || !running || sim.over) return
+  const near = selected && selected.members.some(m => m.alive) ? centroid(selected.members.filter(m => m.alive)) : rend.mouse ?? undefined
+  const sq = sim.callRifles(near ?? undefined)
+  if (sq) { drainEvents(); buildCards(); select(sq) }
+  ui()
 }
 function callIn(id: SpecialId) {
   if (!sim || !running || sim.over) return
@@ -166,6 +171,11 @@ function ui() {
   const phone = phoneQ()
   updateCards()
   pumpTips()
+  {
+    const b = $('call-rifles') as HTMLButtonElement, full = sim.riflesOnField() >= STATS.riflemen.cap, wait = Math.ceil(sim.rifles.readyAt - sim.t)
+    b.disabled = !(sim.riflesReady() && running)
+    b.querySelector('.cd')!.textContent = full ? (phone ? 'full' : `${STATS.riflemen.cap} out`) : wait > 0 ? `${wait}s` : phone ? '' : 'ready'
+  }
   for (const id of Object.keys(STATS.specials) as SpecialId[]) {
     const b = $('call-' + id) as HTMLButtonElement, st = sim.specials[id], ready = sim.specialReady(id) && running
     b.disabled = !ready; b.classList.toggle('out', st.left <= 0)
@@ -340,6 +350,7 @@ window.addEventListener('keydown', e => {
   if (k >= '1' && k <= '9') return select(sim.squads.find(s => s.side === 'khaki' && s.num === +k && s.members.some(m => m.alive)) ?? null)
   const ck: Record<string, SpecialId> = { g: 'mg', b: 'bazooka', t: 'tank', f: 'flame' }
   if (ck[k]) return callIn(ck[k])
+  if (k === 'r') return callRifles()
   for (const pk of sim.powers) if (POWER_INFO[pk].key === k && sim.powerReady(pk)) { armedPower = armedPower === pk ? null : pk; ui(); return }
   if (k === 'h') { for (const q of selSquads()) fallBack(q); return }
   if (k === 'escape') { armedPower = null; ui() }

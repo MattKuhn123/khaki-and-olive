@@ -470,7 +470,6 @@ export class Renderer {
   private squadStatus(sq: Squad): [string, string] {
     const sim = this.sim!, a = sim.activity(sq)
     let t = ACT_LABEL[a].toUpperCase()
-    if (a === 'nosgt') t += ` · ${Math.max(0, Math.ceil((sq.leader!.respawnAt ?? 0) - sim.t))}s`
     const col = a === 'pinned' || a === 'nosgt' || a === 'attack' || a === 'flank' || a === 'pin' || a === 'capture' ? '#e27a3b'
       : a === 'fighting' ? '#f3e3a6' : a === 'cover' ? '#9fb7c9' : a === 'waiting' ? '#a29c86' : '#ebe4cf'
     return [t, col]
