@@ -53,13 +53,16 @@ let POSE = 'walk.side'
 let partLog: { key: string; m: DOMMatrix; px: number; py: number }[] | null = null
 export function logParts() { partLog = [] }
 export function takeParts() { const l = partLog ?? []; partLog = null; return l }
+let REACH = 1 // the posed arm's length (1 = as sculpted)
 function part(name: PartName, px: number, py: number, f: () => void) {
   const key = `${POSE}.${name}`, fx = K.parts[key]
   if (partLog && !partLog.some(p => p.key === key)) partLog.push({ key, m: ctx.getTransform(), px, py })
   if (!fx) { f(); return }
-  ctx.save(); ctx.translate(px + fx.x, py + fx.y); ctx.rotate((fx.r * Math.PI) / 180); ctx.translate(-px, -py)
-  try { f() } finally { ctx.restore() }
+  ctx.save(); ctx.translate(px + fx.x, py + fx.y); ctx.rotate((fx.r * Math.PI) / 180); ctx.translate(-px, -py); REACH = fx.len ?? 1
+  try { f() } finally { ctx.restore(); REACH = 1 }
 }
+// an arm: a limb from the shoulder end (x1, y1), stretched by the posed arm length
+const arm = (x1: number, y1: number, x2: number, y2: number, w: number, c: string, ink: string) => limb(x1, y1, x1 + (x2 - x1) * REACH, y1 + (y2 - y1) * REACH, w, c, ink)
 
 // ---------- primitives ----------
 // limbs are hard-edged molded slabs with chamfered corners, not rubber tubes (Matt: round ends looked elastic)
@@ -316,7 +319,7 @@ function figureBody(kind: FigKind, view: View, prone: boolean, P: Pal, stump: bo
       limb(-8, -2.6, 1, -3.4, 5, col, ink); shine(-7, -4.4, 0, -5)
       part('head', 3.4, -3.7, () => headSide(3.4, -6, P))
       part('weapon', 0.2, -2.4, () => { mgSide(0.2, -2.4, 15.5, -2.6, P); gun(11.5, -2.6, 10.4, 0, 1, ink); gun(11.5, -2.6, 12.8, 0, 1, ink) })
-      part('arm1', 1.4, -4.2, () => limb(1.4, -4.2, 5.6, -3.3, 2, col, ink))
+      part('arm1', 1.4, -4.2, () => arm(1.4, -4.2, 5.6, -3.3, 2, col, ink))
     } else if (view === 'front') {
       baseDisc(0, 7.5, 3.3, P); ctx.translate(0, -1.6)
       limb(0, -4, 0, -10.5, 5, deep, ink)
@@ -342,9 +345,9 @@ function figureBody(kind: FigKind, view: View, prone: boolean, P: Pal, stump: bo
       limb(0, -4.6, 5.2, -6, 3, col, ink); limb(5.2, -6, 5.4, 0, 3, col, ink)
       dirtLegs([[-7.8, -0.7, -4.5, -0.8], [5.4, 0, 5.3, -2.4], [-2.6, -0.9, -2.4, -0.9]])
       limb(0, -4.6, 3.2, -10, 5.4, col, ink); shine(-1, -5.2, 1.6, -9.4); ctx.save(); ctx.translate(1.8, 4.2); grime(0.9); ctx.restore()
-      part('arm2', 1.8, -10, () => limb(1.8, -10, 2.4, -8.6, 2.1, col, ink))
+      part('arm2', 1.8, -10, () => arm(1.8, -10, 2.4, -8.6, 2.1, col, ink))
       part('weapon', -0.5, -9.6, () => rifle(-0.5, -9.6, 15.1, -10.2, P))
-      part('arm1', 3.2, -9.8, () => limb(3.2, -9.8, 8, -9.6, 2.1, col, ink))
+      part('arm1', 3.2, -9.8, () => arm(3.2, -9.8, 8, -9.6, 2.1, col, ink))
       part('head', 4.6, -10.1, () => headSide(4.6, -12.4, P))
     } else {
       const front = view === 'front'
@@ -355,11 +358,11 @@ function figureBody(kind: FigKind, view: View, prone: boolean, P: Pal, stump: bo
       strapsFront(6.6, P, !front)
       if (front) {
         part('head', 1.3, -9.5, () => headFront(1.3, -12, P))
-        part('arm1', -2.8, -8.8, () => limb(-2.8, -8.8, 0.4, -8.4, 2.1, col, ink)); part('arm2', 2.8, -9.2, () => limb(2.8, -9.2, 1.4, -8.6, 2.1, col, ink))
+        part('arm1', -2.8, -8.8, () => arm(-2.8, -8.8, 0.4, -8.4, 2.1, col, ink)); part('arm2', 2.8, -9.2, () => arm(2.8, -9.2, 1.4, -8.6, 2.1, col, ink))
         part('weapon', 1, -8.6, () => { ball(1, -8.6, 1.7 * T, P.deep, ink, 0.7); ball(1, -8.6, 0.8 * T, '#111') })
       } else {
         packBack(7.2, P)
-        part('arm1', 2.6, -9.2, () => limb(2.6, -9.2, 1.6, -10.9, 2.1, col, ink))
+        part('arm1', 2.6, -9.2, () => arm(2.6, -9.2, 1.6, -10.9, 2.1, col, ink))
         part('head', 0.3, -9.4, () => headBack(0.3, -11.8, P))
       }
     }
@@ -381,18 +384,18 @@ function figureBody(kind: FigKind, view: View, prone: boolean, P: Pal, stump: bo
     if (kind === 'rifle') {
       part('arm2', -2.7, -16.2, () => ball(-2.7, -16.2, 1.8, col, ink, 0.7)); hd(1.6, -19.2)
       part('weapon', -0.8, -16.4, () => rifle(-0.8, -16.4, 12.3, -11.7, P))
-      part('arm2', -2.7, -16.2, () => limb(0.6, -15.8, 0.2, -15, 2.1, col, ink)); part('arm1', 1, -15.2, () => limb(1, -15.2, 5.6, -13.9, 2.1, col, ink))
+      part('arm2', -2.7, -16.2, () => arm(0.6, -15.8, 0.2, -15, 2.1, col, ink)); part('arm1', 1, -15.2, () => arm(1, -15.2, 5.6, -13.9, 2.1, col, ink))
     }
     if (kind === 'mg') {
       hd(1.6, -19.2)
       part('weapon', -2.5, -12, () => { mgSide(-2.5, -12, 14, -13, P); const bx = -2.5 + 12.5 * GL; gun(bx, -12.8, bx - 1.5, -8.6, 1, ink); gun(bx, -12.8, bx + 1.8, -8.6, 1, ink) })
-      part('arm2', 1.2, -15.6, () => limb(1.2, -15.6, -1.5, -12.2, 2.3, col, ink)); part('arm1', 1.6, -15.4, () => limb(1.6, -15.4, 6, -12.6, 2.3, col, ink))
+      part('arm2', 1.2, -15.6, () => arm(1.2, -15.6, -1.5, -12.2, 2.3, col, ink)); part('arm1', 1.6, -15.4, () => arm(1.6, -15.4, 6, -12.6, 2.3, col, ink))
     }
-    if (kind === 'bazooka') { hd(1.2, -17.4); part('weapon', 0.5, -16, () => tube(-8.5, -15.6, 9.5, -16.4, P)); part('arm1', 1.4, -13, () => limb(1.4, -13, 4.5, -15, 2.1, col, ink)) }
+    if (kind === 'bazooka') { hd(1.2, -17.4); part('weapon', 0.5, -16, () => tube(-8.5, -15.6, 9.5, -16.4, P)); part('arm1', 1.4, -13, () => arm(1.4, -13, 4.5, -15, 2.1, col, ink)) }
     if (kind === 'flame') {
       hd(1.6, -19.2)
       part('weapon', 1, -11, () => { ctx.strokeStyle = ink; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(-3.4, -9.6); ctx.quadraticCurveTo(-1, -6, 2, -10.4); ctx.stroke(); wand(1, -11, 12, -10, P, lit) })
-      part('arm2', 0.8, -15.4, () => limb(0.8, -15.4, 2, -11.2, 2.2, col, ink)); part('arm1', 1.4, -15.2, () => limb(1.4, -15.2, 6.4, -10.6, 2.2, col, ink))
+      part('arm2', 0.8, -15.4, () => arm(0.8, -15.4, 2, -11.2, 2.2, col, ink)); part('arm1', 1.4, -15.2, () => arm(1.4, -15.2, 6.4, -10.6, 2.2, col, ink))
     }
   } else if (view === 'front') {
     limb(-1.2, -10, -3 * sd, 0, 3, deep, ink); limb(1.2, -10, 3 * sd, 0, 3, col, ink); dirtLegs([[-3 * sd, 0, -2.6 * sd, -3], [3 * sd, 0, 2.6 * sd, -3]])
@@ -402,10 +405,10 @@ function figureBody(kind: FigKind, view: View, prone: boolean, P: Pal, stump: bo
     const hf = (x: number) => part('head', x, -16.8, () => headFront(x, -19.3, P))
     if (kind === 'rifle') {
       hf(0); part('weapon', 4.2, -16.2, () => rifle(4.2, -16.2, -8.0, -10.9, P))
-      part('arm2', 2.8, -16, () => limb(2.8, -16, 3.4, -15.2, 2.1, col, ink)); part('arm1', -2.8, -16, () => limb(-2.8, -16, -3.4, -13.4, 2.1, col, ink))
+      part('arm2', 2.8, -16, () => arm(2.8, -16, 3.4, -15.2, 2.1, col, ink)); part('arm1', -2.8, -16, () => arm(-2.8, -16, -3.4, -13.4, 2.1, col, ink))
     }
     if (kind === 'mg') {
-      hf(0); part('arm1', -3, -16, () => limb(-3, -16, -1.8, -11.8, 2.3, col, ink)); part('arm2', 3, -16, () => limb(3, -16, 1.8, -11.8, 2.3, col, ink))
+      hf(0); part('arm1', -3, -16, () => arm(-3, -16, -1.8, -11.8, 2.3, col, ink)); part('arm2', 3, -16, () => arm(3, -16, 1.8, -11.8, 2.3, col, ink))
       part('weapon', 0, -11.2, () => {
         if (K.gun === 'light') { ball(0, -11.2, 1.7 * T, ink); ball(0, -11.2, 0.8 * T, '#111') }
         else { ball(0, -11.2, 3.6 * T, ink); for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; ball(Math.cos(a) * 2.5 * T, -11.2 + Math.sin(a) * 2.5 * T, 0.5, P.light) } ball(0, -11.2, 1.3 * T, '#111') }
@@ -419,10 +422,10 @@ function figureBody(kind: FigKind, view: View, prone: boolean, P: Pal, stump: bo
         if (K.gun === 'rocket') { ball(3.6, -17.2, 3.2 * T, deep, ink, 0.8); ball(3.6, -17.2, 1 * T, ink) }
         else { ball(3.6, -17.2, 2.8 * T, deep, ink, 0.8); ball(3.6, -17.2, 1.5 * T, '#111') }
       })
-      part('arm1', -2.8, -16, () => limb(-2.8, -16, -1.6, -13, 2.1, col, ink))
+      part('arm1', -2.8, -16, () => arm(-2.8, -16, -1.6, -13, 2.1, col, ink))
     }
     if (kind === 'flame') {
-      hf(0); part('arm1', -2.8, -16, () => limb(-2.8, -16, -0.6, -11.6, 2.2, col, ink)); part('arm2', 2.8, -16, () => limb(2.8, -16, 0.8, -11, 2.2, col, ink))
+      hf(0); part('arm1', -2.8, -16, () => arm(-2.8, -16, -0.6, -11.6, 2.2, col, ink)); part('arm2', 2.8, -16, () => arm(2.8, -16, 0.8, -11, 2.2, col, ink))
       part('weapon', 0.2, -10.6, () => { ball(0.2, -10.6, 1.6, P.deep, ink, 0.6); ball(0.2, -10.6, 0.8, '#111'); if (lit) ball(0.2, -10.6, 1.5, 'rgba(255,170,60,.95)') })
     }
   } else {

@@ -20,7 +20,7 @@ function merge(dst: Obj, src: Obj, def: Obj) {
   for (const k in def) {
     const v = src?.[k]; if (v == null) continue
     if (k === 'own') { dst.own = {}; for (const o in v) if (typeof (LOOK as Obj)[o] === 'number') dst.own[o] = Number(v[o]) }
-    else if (k === 'parts') { dst.parts = {}; for (const o in v) dst.parts[o] = { x: Number(v[o].x) || 0, y: Number(v[o].y) || 0, r: Number(v[o].r) || 0 } }
+    else if (k === 'parts') { dst.parts = {}; for (const o in v) { dst.parts[o] = { x: Number(v[o].x) || 0, y: Number(v[o].y) || 0, r: Number(v[o].r) || 0 }; if (Number(v[o].len) > 0) dst.parts[o].len = Number(v[o].len) } }
     else if (typeof def[k] === 'object') merge(dst[k], v, def[k])
     else dst[k] = typeof def[k] === 'number' ? Number(v) : typeof def[k] === 'boolean' ? !!v : String(v)
   }
@@ -282,8 +282,9 @@ function drawHandles(ctx: CanvasRenderingContext2D, dpr: number) {
 // set a part's fix; posing a new unit that wears its body's gear gives it its own kit first
 function setFix(id: string, key: string, f: PartFix) {
   if (!(id in kits)) kits[id] = clone(kits[bodyOf(id)])
-  const v = { x: Math.round(f.x * 10) / 10, y: Math.round(f.y * 10) / 10, r: Math.round(f.r) }
-  if (!v.x && !v.y && !v.r) delete kits[id].parts[key]; else kits[id].parts[key] = v
+  const v: PartFix = { x: Math.round(f.x * 10) / 10, y: Math.round(f.y * 10) / 10, r: Math.round(f.r) }
+  if (f.len != null && Math.abs(f.len - 1) > 0.001) v.len = Math.round(f.len * 100) / 100
+  if (!v.x && !v.y && !v.r && v.len == null) delete kits[id].parts[key]; else kits[id].parts[key] = v
 }
 // pointer drags on the sheet canvas; changed() runs after each move
 export function attachPosing(canvas: HTMLCanvasElement, changed: () => void) {
@@ -338,7 +339,9 @@ function renderPoseBox() {
     chips('Facing', [['side', 'Right'], ['front', 'Toward'], ['back', 'Away']], posing.view, v => { posing.view = v as View })
     chips('Part', parts.map(p => [p, nameOfPart(p)]), posing.part, v => { posing.part = v as PartName })
     const key = `${hasFirePose(id) ? posing.pose : 'walk'}.${posing.view}.${posing.part}`
-    for (const [f, label, min, max, step] of [['x', 'Move across', -12, 12, 0.1], ['y', 'Move up and down', -12, 12, 0.1], ['r', 'Turn (degrees)', -180, 180, 1]] as const) {
+    const rows: [keyof PartFix, string, number, number, number][] = [['x', 'Move across', -12, 12, 0.1], ['y', 'Move up and down', -12, 12, 0.1], ['r', 'Turn (degrees)', -180, 180, 1]]
+    if (posing.part === 'arm1' || posing.part === 'arm2') rows.push(['len', 'Arm length', 0.3, 2.5, 0.05])
+    for (const [f, label, min, max, step] of rows) {
       const row = document.createElement('div'); row.className = 'srow'; row.dataset.f = f
       const cid = 'lk-' + uid++
       row.innerHTML = `<label class="sl" for="${cid}">${label}</label><span class="sv"></span><input type="range" id="${cid}" min="${min}" max="${max}" step="${step}">`
@@ -359,10 +362,10 @@ function paintPoseBox() {
   const { el, id } = poseBox, key = el.dataset.key; if (!key) return
   const f = fixOf(id, key)
   for (const row of el.querySelectorAll<HTMLElement>('.srow')) {
-    const k = row.dataset.f as 'x' | 'y' | 'r', inp = row.querySelector('input')!
-    if (document.activeElement !== inp) inp.value = String(f[k])
-    row.querySelector('.sv')!.textContent = k === 'r' ? String(f[k]) : f[k].toFixed(1)
-    row.classList.toggle('changed', f[k] !== 0)
+    const k = row.dataset.f as keyof PartFix, inp = row.querySelector('input')!, base = k === 'len' ? 1 : 0, v = f[k] ?? base
+    if (document.activeElement !== inp) inp.value = String(v)
+    row.querySelector('.sv')!.textContent = k === 'r' ? String(v) : v.toFixed(k === 'len' ? 2 : 1)
+    row.classList.toggle('changed', v !== base)
   }
 }
 // for checks: the chosen part's move and turn handles, in page pixels
