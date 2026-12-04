@@ -49,16 +49,21 @@ Regenerate with `npm run rulebook`.
 - ✓ Taking a point earns 2 command points
 - ✓ Operation Sandbox is lost if olive overruns the khaki trucks
 
-## Orders: what you get depends on where you press
+## Orders: one press, the squad works out the rest
 
-- ✓ Attack on an enemy objective: the men fight their way in and spread out inside the circle to capture it
-- ✓ Attack on an enemy soldier: the whole squad shoots that one first
-- ✓ Suppress: the squad stays put and pins its target (x2.5 suppression, even near misses count)
-- ✓ Suppress pins harder than a plain Attack
-- ✓ Flank: the squad circles round to a spot where the target has no cover
-- ✓ Escort: the squad follows a friendly tank and stays close to it
-- ✓ When the target of an order dies, the squad digs in where it is
-- ✓ Fall back sends the squad running home to the trucks
+- ✓ Hold on the ground: the squad goes there and takes cover when it stops
+- ✓ A squad sitting quietly in cover lies low on its own: olive spots it x0.6 as easily
+- ✓ Hold on an enemy objective: the men fight their way in and spread out inside the circle to capture it
+- ✓ Hold on an enemy in the open: riflemen charge it, and the whole squad shoots that one first
+- ✓ Hold on an enemy dug in behind cover: riflemen sneak round to a side where it has none
+- ✓ Flankers that reach the side switch to attacking the target
+- ✓ Hold on an enemy with machine gunners: they stay put and pin it (x2.5 suppression, even near misses count)
+- ✓ Pinning fire pins harder than a plain attack
+- ✓ Tanks, bazookas and flamers always charge
+- ✓ Hold on one of your tanks: the squad escorts it, following and staying close
+- ✓ When the enemy it was after dies, the squad digs in where it is
+- ✓ A squad whose men are mostly pinned shows as Pinned
+- ✓ Fall back (the ↩ on the squad card) sends the squad running home to the trucks
 
 ## Support powers
 

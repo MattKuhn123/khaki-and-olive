@@ -27,6 +27,8 @@ export interface Unit {
   respawnAt: number | null
 }
 
+/** What a squad is doing right now, shown on its map tag and card. */
+export type Activity = 'regroup' | 'nosgt' | 'pinned' | 'fallback' | 'escort' | 'flank' | 'pin' | 'attack' | 'capture' | 'moving' | 'fighting' | 'cover' | 'waiting'
 export type SquadRole = 'rifle' | 'special' | 'para' | 'olive'
 export type OliveAI = 'garrison' | 'patrol' | 'assault' | null
 
@@ -52,6 +54,7 @@ export interface Squad {
   wp: number
   engaged: boolean
   calledAt: number
+  act?: Activity
 }
 
 export interface ControlPoint {

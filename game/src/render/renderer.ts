@@ -1,6 +1,6 @@
 // Draws the battle. The sim says what happened (events); everything purely visual,
 // like puddles, flying plastic men, smoke and sparks, lives here and uses Math.random freely.
-import { ORDER_NOUN } from '../data/lines'
+import { ACT_LABEL } from '../data/lines'
 import { STATS } from '../data/stats'
 import { centroid, type Sim } from '../sim/sim'
 import { clamp } from '../sim/geom'
@@ -463,14 +463,14 @@ export class Renderer {
       ctx.strokeStyle = 'rgba(244,232,196,.35)'; ctx.beginPath(); ctx.arc(c.x, c.y, range, 0, 7); ctx.stroke()
     }
   }
+  /** The squad's map tag: what it is doing right now, coloured by how hot it is. */
   private squadStatus(sq: Squad): [string, string] {
-    const sim = this.sim!, al = sq.members.filter(m => m.alive)
-    if (al.filter(m => m.supp > STATS.pinnedAt && !m.armored).length >= Math.ceil(al.length / 2) && sq.order.type !== 'fallback') return ['PINNED', '#e27a3b']
-    if (sq.leader && !sq.leader.alive) return [`NO SERGEANT · ${Math.max(0, Math.ceil((sq.leader.respawnAt ?? 0) - sim.t))}s`, '#e27a3b']
-    if (al.some(m => sim.t - m.lastFired < 1.2)) return ['FIRING', '#f3e3a6']
-    if (al.some(m => m.holding)) return ['HOLDING FIRE', '#9fb7c9']
-    if (al.some(m => m.path)) return [sq.order.type === 'fallback' ? 'FALLING BACK' : 'MOVING', '#ebe4cf']
-    return [sq.order.initial ? 'WAITING' : 'IN POSITION', '#a29c86']
+    const sim = this.sim!, a = sim.activity(sq)
+    let t = ACT_LABEL[a].toUpperCase()
+    if (a === 'nosgt') t += ` · ${Math.max(0, Math.ceil((sq.leader!.respawnAt ?? 0) - sim.t))}s`
+    const col = a === 'pinned' || a === 'nosgt' || a === 'attack' || a === 'flank' || a === 'pin' || a === 'capture' ? '#e27a3b'
+      : a === 'fighting' ? '#f3e3a6' : a === 'cover' ? '#9fb7c9' : a === 'waiting' ? '#a29c86' : '#ebe4cf'
+    return [t, col]
   }
   private drawOverlay(sel: SelState, armed: string | null) {
     const sim = this.sim!, ctx = this.ctx, v = this.view, narrow = v.cw < 600, fs = narrow ? 11 : 12
@@ -481,7 +481,7 @@ export class Renderer {
       const s = selSet.has(sq), p = this.w2s(o.x, o.y), col = s ? 'rgba(244,232,196,.95)' : 'rgba(244,232,196,.5)'
       ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2; ICON[o.type](ctx, p.x, p.y)
       ctx.font = `600 ${fs}px "Barlow Condensed", Arial Narrow, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'
-      const label = `${sq.key} · ${ORDER_NOUN[o.type].toUpperCase()}`
+      const label = sq.key
       ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(20,22,16,.7)'; ctx.strokeText(label, p.x, p.y + 12); ctx.fillText(label, p.x, p.y + 12)
     }
     if (this.orderFlash && sim.t - this.orderFlash.t0 < 0.6) { const f = (sim.t - this.orderFlash.t0) / 0.6, p = this.w2s(this.orderFlash.x, this.orderFlash.y); ctx.strokeStyle = `rgba(244,232,196,${1 - f})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 8 + f * 26, 0, 7); ctx.stroke() }
@@ -501,10 +501,10 @@ export class Renderer {
       if (sq.side !== 'khaki') continue; const al = sq.members.filter(m => m.alive); if (!al.length) continue
       const s = selSet.has(sq), c = centroid(al); let top = al[0]; for (const m of al) if (m.y < top.y) top = m
       const p = this.w2s(c.x, top.y); let y = p.y - (!this.figMode ? 16 : (top.armored ? 22 * this.TS : 31 * this.FS) * v.sc + 8)
-      const [status, scol] = this.squadStatus(sq), st = sq.order.initial ? 'READY' : ORDER_NOUN[sq.order.type].toUpperCase()
+      const [st, scol] = this.squadStatus(sq)
       const seen = al.some(m => sim.visO.has(m))
       ctx.font = `600 ${fs}px "Barlow Condensed", Arial Narrow, sans-serif`
-      const w1 = ctx.measureText(st).width, w2 = ctx.measureText(status).width, w = 18 + 6 + w1 + 8 + w2 + 22
+      const w1 = ctx.measureText(st).width, w = 18 + 6 + w1 + 22
       const x = clamp(p.x - w / 2, 4, v.cw - w - 4), h = 18
       let y0 = y; for (let k = 0; k < 6; k++) { const hit = this.tagRects.find(t => x < t.x + t.w + 3 && x + w > t.x - 3 && y0 - h / 2 < t.y + t.h + 2 && y0 + h / 2 > t.y - 2); if (!hit) break; y0 = hit.y - h / 2 - 3 }
       y = y0
@@ -514,8 +514,7 @@ export class Renderer {
       ctx.textBaseline = 'middle'; ctx.textAlign = 'center'
       ctx.font = `400 ${fs}px "Saira Stencil One", Impact, sans-serif`; ctx.fillStyle = s ? '#231f12' : PAL.khaki; ctx.fillText(sq.key, x + 10, y + 1)
       ctx.font = `600 ${fs}px "Barlow Condensed", Arial Narrow, sans-serif`; ctx.textAlign = 'left'
-      ctx.fillStyle = sq.order.type === 'attack' || sq.order.type === 'flank' || sq.order.type === 'suppress' ? '#e27a3b' : sq.order.type === 'recon' ? '#9fb7c9' : '#e6d39e'; ctx.fillText(st, x + 24, y + 1)
-      ctx.fillStyle = scol; ctx.fillText(status, x + 24 + w1 + 8, y + 1)
+      ctx.fillStyle = scol; ctx.fillText(st, x + 24, y + 1)
       const ex = x + w - 11
       if (seen) { ctx.strokeStyle = '#e27a3b'; ctx.fillStyle = '#e27a3b'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.ellipse(ex, y, 6, 3.6, 0, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(ex, y, 1.8, 0, 7); ctx.fill() }
       else { ctx.strokeStyle = '#7f7a66'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(ex - 6, y - 1); ctx.quadraticCurveTo(ex, y + 4, ex + 6, y - 1); ctx.stroke() }
