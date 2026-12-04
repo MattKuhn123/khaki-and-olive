@@ -155,7 +155,7 @@ export class Sim {
     if (p === 'hold') for (const m of this.aliveOf(sq)) if (m.path && sq.arrived) { m.path = null; m.spot = { x: m.x, y: m.y } }
     if (sq.side === 'khaki') this.emit({ e: 'radio', from: sq.name, text: p === 'aggressive' ? 'Going hunting.' : p === 'defensive' ? 'Holding this patch.' : 'Not budging.', cmd: true })
   }
-  /** How a squad goes after one enemy. Hold ground: shoot from where they stand. Defensive: fire from cover
+  /** How a squad goes after one enemy. Hold: shoot from where they stand. Defensive: fire from cover
    *  in range. Aggressive: machine gunners pin it, riflemen sneak round an enemy dug in behind cover, the rest charge. */
   attackPlan(sq: Squad, e: Unit): OrderType {
     const alive = this.aliveOf(sq)

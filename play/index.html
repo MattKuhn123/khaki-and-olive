@@ -82,7 +82,7 @@ var beepbox=function(t){"use strict";
     <div class="box box-squads"><h3>Squads</h3><div class="squads" id="squads"></div></div>
     <div class="box box-callin"><h3>Call in</h3><div class="btnrow" id="callin"></div></div>
     <div class="box box-support"><h3>Support</h3><div class="btnrow" id="support"></div></div>
-    <div class="box box-orders"><h3 id="selTitle">Orders</h3><div class="posture" id="posture" hidden><span class="pname" id="pname"></span><button type="button" data-p="aggressive" title="Chase anything they spot, charge or flank">Aggressive</button><button type="button" data-p="defensive" title="Fight near where you sent them, then go back">Defensive</button><button type="button" data-p="hold" title="Never move on their own, shoot from where they stand">Hold<span class="pl"> ground</span></button><button type="button" class="pfb" id="fallBtn" title="Fall back: sprint to the trucks (H)">↩<span class="pl"> Fall back</span></button></div><p class="hint" id="orderHint"></p></div>
+    <div class="box box-orders"><h3 id="selTitle">Orders</h3><div class="posture" id="posture" hidden><span class="pname" id="pname"></span><button type="button" data-p="aggressive" title="Chase anything they spot, charge or flank">Aggressive</button><button type="button" data-p="defensive" title="Fight near where you sent them, then go back">Defensive</button><button type="button" data-p="hold" title="Never move on their own, shoot from where they stand">Hold</button><button type="button" class="pfb" id="fallBtn" title="Fall back: sprint to the trucks (H)">↩<span class="pl"> Fall back</span></button></div><p class="hint" id="orderHint"></p></div>
   </aside>
 </div>
 
@@ -112,7 +112,7 @@ var beepbox=function(t){"use strict";
       <tr><th>Posture</th><th>Set it under the squads. It holds for every order.</th></tr>
       <tr><td>Aggressive</td><td>Goes after any enemy it spots. Charges in, sneaks round enemies dug in behind cover, machine gunners pin.</td></tr>
       <tr><td>Defensive</td><td>Fights anything near where you sent it, from cover, then goes back to its spot. Every squad starts here.</td></tr>
-      <tr><td>Hold ground</td><td>Never moves on its own. Only shoots what it can reach from where it stands.</td></tr>
+      <tr><td>Hold</td><td>Never moves on its own. Only shoots what it can reach from where it stands.</td></tr>
     </table></div><p class="sub"><b>Fall back</b> is the ↩ button next to the posture switch (or H): the squad sprints back to the trucks. Each squad's tag and card say what it is doing (moving, flanking, pinning, in cover). A squad sitting quietly in cover lies low and is harder to spot. Support powers go wherever you tap after picking one. A missed bullet keeps flying and can hit the next olive behind the target.</p></section>
     <section class="bpage manual" data-p="3" hidden><h3>Support powers</h3><p class="sub">Tap a power, then tap the map. Timer powers recharge. Big booms cost command points (CP), earned by killing, capturing and surviving waves. They only hurt olive.</p><div class="tablewrap"><table id="bPowers"></table></div></section>
     </div>
