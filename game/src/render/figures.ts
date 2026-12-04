@@ -114,7 +114,7 @@ function hatSide(x: number, y: number, P: Pal, hat: Hat) {
   } else if (hat === 'boonie') {
     rr(x - 2.4, y - 4, 4.7, 3.4, 1.3); ctx.fill(); ctx.stroke()
     ctx.fillStyle = deep; ctx.fillRect(x - 2.35, y - 1.6, 4.6, 0.8)
-    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x - 4.7, y + 0.5); ctx.quadraticCurveTo(x, y - 1.6, x + 4.7, y + 0.5); ctx.lineTo(x + 4.4, y + 1.2); ctx.quadraticCurveTo(x, y - 0.7, x - 4.4, y + 1.2); ctx.closePath(); ctx.fill(); ctx.stroke()
+    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x - 3.7, y - 0.1); ctx.quadraticCurveTo(x, y - 1.7, x + 3.7, y - 0.1); ctx.lineTo(x + 3.5, y + 0.5); ctx.quadraticCurveTo(x, y - 1, x - 3.5, y + 0.5); ctx.closePath(); ctx.fill(); ctx.stroke()
   } else if (hat === 'shako') {
     ctx.beginPath(); ctx.moveTo(x - 2.2, y - 0.6); ctx.lineTo(x + 2.2, y - 0.6); ctx.lineTo(x + 2.7, y - 7.2); ctx.lineTo(x - 2.7, y - 7.2); ctx.closePath(); ctx.fill(); ctx.stroke()
     ctx.beginPath(); ctx.moveTo(x - 2.6, y - 6.2); ctx.lineTo(x + 2.6, y - 6.2); ctx.stroke()
@@ -126,6 +126,25 @@ function hatSide(x: number, y: number, P: Pal, hat: Hat) {
     ctx.beginPath(); ctx.ellipse(x - 0.1, y - 0.5, 2.5, 5.6, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke()
     ball(x + 1, y - 3.4, 0.75, light, ink, 0.4)
   }
+}
+// the bicorne seen from the front or back: worn side to side, a tall fan whose points reach past the
+// ears and droop a little, sitting low on the head (not perched above it), with a dark band along
+// the bottom, a light trim along the top edge and, in front, a round cockade on one side
+function bicorneFace(x: number, y: number, P: Pal, front: boolean) {
+  const { col, deep, light, ink } = P
+  ctx.fillStyle = col; ctx.strokeStyle = ink; ctx.lineWidth = 0.7; ctx.lineJoin = 'miter'
+  // a wide, low crescent: points well past the ears, crown only a little above the head
+  ctx.beginPath(); ctx.moveTo(x - 7, y + 0.2)
+  ctx.bezierCurveTo(x - 5.2, y - 2.6, x - 3, y - 5.6, x, y - 5.6)
+  ctx.bezierCurveTo(x + 3, y - 5.6, x + 5.2, y - 2.6, x + 7, y + 0.2)
+  ctx.quadraticCurveTo(x + 3.4, y - 1.7, x, y - 1.4); ctx.quadraticCurveTo(x - 3.4, y - 1.7, x - 7, y + 0.2)
+  ctx.closePath(); ctx.fill(); ctx.stroke()
+  // band along the bottom edge
+  ctx.strokeStyle = deep; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(x - 5.6, y - 0.7); ctx.quadraticCurveTo(x - 2.8, y - 2.3, x, y - 2.05); ctx.quadraticCurveTo(x + 2.8, y - 2.3, x + 5.6, y - 0.7); ctx.stroke()
+  // trim just inside the top edge
+  ctx.strokeStyle = light; ctx.lineWidth = 0.45; ctx.beginPath(); ctx.moveTo(x - 6, y - 0.7); ctx.bezierCurveTo(x - 4.6, y - 2.8, x - 2.7, y - 4.95, x, y - 4.95); ctx.bezierCurveTo(x + 2.7, y - 4.95, x + 4.6, y - 2.8, x + 6, y - 0.7); ctx.stroke()
+  if (front) { ball(x - 3.3, y - 2.9, 0.95, light, ink, 0.45); ball(x - 3.3, y - 2.9, 0.35, deep) }
+  ctx.strokeStyle = shineCol(1); ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(x + 1.6, y - 4.6); ctx.quadraticCurveTo(x + 3.6, y - 3.8, x + 4.8, y - 1.9); ctx.stroke()
 }
 function headFront(x: number, y: number, P: Pal) {
   small(x, y, () => {
@@ -141,7 +160,7 @@ function headFront(x: number, y: number, P: Pal) {
       ctx.beginPath(); ctx.ellipse(x, y - 1.2, 2.8, 2.3, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke()
       limb(x - 5.6, y - 1.1, x + 5.6, y - 1.1, 0.9, col, ink)
     } else if (hat === 'boonie') {
-      ell(x, y - 0.9, 5.2, 1.2, col, ink, 0.7)
+      ell(x, y - 0.9, 4, 0.95, col, ink, 0.7)
       rr(x - 2.6, y - 4.4, 5.2, 3.4, 1.3); ctx.fillStyle = col; ctx.fill(); ctx.stroke()
       ctx.fillStyle = deep; ctx.fillRect(x - 2.55, y - 2, 5.1, 0.8)
     } else if (hat === 'shako') {
@@ -151,8 +170,7 @@ function headFront(x: number, y: number, P: Pal) {
       ctx.fillStyle = deep; ctx.beginPath(); ctx.ellipse(x, y - 0.9, 2.9, 0.9, 0, 0, Math.PI); ctx.fill(); ctx.stroke()
       ell(x, y - 8.9, 1.1, 1.5, light, ink, 0.5)
     } else {
-      ctx.beginPath(); ctx.moveTo(x - 6.2, y - 1); ctx.bezierCurveTo(x - 3.5, y - 7.8, x + 3.5, y - 7.8, x + 6.2, y - 1); ctx.quadraticCurveTo(x, y - 3.2, x - 6.2, y - 1); ctx.closePath(); ctx.fill(); ctx.stroke()
-      ball(x, y - 4.2, 0.9, light, ink, 0.4)
+      bicorneFace(x, y, P, true)
     }
   })
 }
@@ -172,7 +190,7 @@ function headBack(x: number, y: number, P: Pal) {
       ctx.beginPath(); ctx.ellipse(x, y - 1, 2.8, 2.3, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke()
       limb(x - 5.6, y - 0.8, x + 5.6, y - 0.8, 0.9, col, ink)
     } else if (hat === 'boonie') {
-      ell(x, y - 0.7, 5.2, 1.3, col, ink, 0.7)
+      ell(x, y - 0.7, 4, 1, col, ink, 0.7)
       rr(x - 2.6, y - 4.2, 5.2, 3.4, 1.3); ctx.fillStyle = col; ctx.fill(); ctx.stroke()
       ctx.fillStyle = deep; ctx.fillRect(x - 2.55, y - 1.8, 5.1, 0.8)
     } else if (hat === 'shako') {
@@ -180,7 +198,7 @@ function headBack(x: number, y: number, P: Pal) {
       ctx.beginPath(); ctx.moveTo(x - 3, y - 6.4); ctx.lineTo(x + 3, y - 6.4); ctx.stroke()
       ell(x, y - 8.7, 1.1, 1.5, light, ink, 0.5)
     } else {
-      ctx.beginPath(); ctx.moveTo(x - 6.2, y - 0.8); ctx.bezierCurveTo(x - 3.5, y - 7.6, x + 3.5, y - 7.6, x + 6.2, y - 0.8); ctx.quadraticCurveTo(x, y - 3, x - 6.2, y - 0.8); ctx.closePath(); ctx.fill(); ctx.stroke()
+      bicorneFace(x, y, P, false)
     }
   })
 }
