@@ -331,7 +331,7 @@ export class Renderer {
     else if (d.k === 'shard') { ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot!); ctx.fillStyle = d.col!; ctx.beginPath(); ctx.moveTo(-d.sz!, -d.sz! * 0.5); ctx.lineTo(d.sz!, 0); ctx.lineTo(-d.sz! * 0.4, d.sz! * 0.7); ctx.closePath(); ctx.fill(); ctx.restore() }
   }
 
-  render(sel: SelState, armed: string | null) {
+  render(sel: SelState, armed: string | null, calling = false) {
     const { sc, ox, oy, dpr } = this.view, sim = this.sim
     let ctx = this.ctx
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#141510'; ctx.fillRect(0, 0, this.view.cw, this.view.ch)
@@ -447,7 +447,7 @@ export class Renderer {
       ctx.fillStyle = '#ece4cc'; ctx.strokeStyle = '#8f8670'; ctx.beginPath(); ctx.arc(0, -12, 10, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, 3.4, 0, 7); ctx.fill(); ctx.restore() }
     for (const c of sim.crates) chute(c.x, c.y, clamp((sim.t - c.t0) / (c.land - c.t0), 0, 1), '#8a6a3a')
     for (const g of sim.paraFall) for (const p of g.pts) chute(p.x, p.y, clamp((sim.t - g.t0) / (g.land - g.t0), 0, 1), PAL.khaki)
-    if (this.hud) this.drawOverlay(sel, armed)
+    if (this.hud) this.drawOverlay(sel, armed, calling)
     if (this.flash > 0.02) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = `rgba(255,246,220,${this.flash})`; ctx.fillRect(0, 0, this.view.cw, this.view.ch) }
   }
   private drawPoint(pt: Sim['points'][number]) {
@@ -480,7 +480,7 @@ export class Renderer {
       : a === 'fighting' ? '#f3e3a6' : a === 'cover' ? '#9fb7c9' : a === 'waiting' ? '#a29c86' : '#ebe4cf'
     return [t, col]
   }
-  private drawOverlay(sel: SelState, armed: string | null) {
+  private drawOverlay(sel: SelState, armed: string | null, calling = false) {
     const sim = this.sim!, ctx = this.ctx, v = this.view, narrow = v.cw < 600, fs = narrow ? 11 : 12
     const selSet = new Set(sel.squads)
     ctx.setTransform(v.dpr, 0, 0, v.dpr, 0, 0); ctx.lineCap = 'round'
@@ -536,6 +536,16 @@ export class Renderer {
       ctx.globalAlpha = a; ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(20,22,16,.85)'; ctx.strokeText(co.text, p.x, yy); ctx.fillStyle = co.col; ctx.fillText(co.text, p.x, yy); ctx.globalAlpha = 1
     }
     this.callouts = this.callouts.filter(c => sim.t - c.t0 < 2.4)
+    // a call-in is waiting: light every command post, brightest the one a tap here would pick
+    if (calling) {
+      const cps = sim.commandPosts(), pick = this.mouse ? sim.nearestCp(this.mouse) : null, pulse = 0.5 + 0.5 * Math.sin(performance.now() / 180)
+      for (const c of cps) {
+        const p = this.w2s(c.x, c.y), on = !!pick && pick.id === c.id, rad = 22 + pulse * 5
+        ctx.setLineDash(on ? [] : [6, 5]); ctx.lineWidth = on ? 3 : 2; ctx.strokeStyle = on ? '#f4e8c4' : 'rgba(230,211,158,.85)'
+        ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, 7); ctx.stroke(); ctx.setLineDash([])
+        ctx.fillStyle = on ? '#f4e8c4' : 'rgba(230,211,158,.85)'; ctx.beginPath(); ctx.moveTo(p.x, p.y - rad + 2); ctx.lineTo(p.x - 7, p.y - rad - 10); ctx.lineTo(p.x + 7, p.y - rad - 10); ctx.closePath(); ctx.fill()
+      }
+    }
     if (armed && this.mouse) { const p = this.w2s(this.mouse.x, this.mouse.y); ctx.strokeStyle = '#e27a3b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 14, 0, 7); ctx.moveTo(p.x - 20, p.y); ctx.lineTo(p.x + 20, p.y); ctx.moveTo(p.x, p.y - 20); ctx.lineTo(p.x, p.y + 20); ctx.stroke() }
   }
 }
