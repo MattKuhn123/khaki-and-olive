@@ -114,12 +114,12 @@ function updateCards() {
   for (const [sq, b] of cardEls) {
     const al = sq.members.filter(m => m.alive)
     b.classList.toggle('sel', allSel ? al.length > 0 : sq === selected)
-    b.querySelector('.pips')!.innerHTML = sq.members.map(m => `<span class="pip ${m.isLeader ? 'lead' : ''} ${!m.alive ? 'gone' : m.hp < m.maxHp * 0.6 ? 'hurt' : ''}"></span>`).join('')
+    b.querySelector('.pips')!.innerHTML = sq.members.map(m => `<span class="pip ${!m.alive ? 'gone' : m.hp < m.maxHp * 0.6 ? 'hurt' : ''}"></span>`).join('')
     const oe = b.querySelector('.sq-order')!
     b.classList.toggle('dead', !al.length)
     const act = sim.activity(sq)
     oe.textContent = ACT_LABEL[act]
-    oe.classList.toggle('pin', act === 'pinned' || act === 'nosgt')
+    oe.classList.toggle('pin', act === 'pinned')
   }
   $('sq-all').classList.toggle('sel', allSel)
 }

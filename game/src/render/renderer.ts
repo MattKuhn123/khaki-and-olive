@@ -379,8 +379,6 @@ export class Renderer {
       for (const c of this.corpses) this.drawCorpse(c)
       for (const s of shown) this.drawGlyph(s)
     }
-    // sergeant marker: a small diamond above the sergeant's head
-    for (const sq of sim.squads) { const L = sq.leader; if (!L || !L.alive || (L.side === 'olive' && !showAll && !sim.visK.has(L))) continue; const d = fig ? 3 * fk : 3.2 / sc, y = L.y - (fig ? 28 * fk : 12 / sc); ctx.fillStyle = '#f4e8c4'; ctx.strokeStyle = '#3a3324'; ctx.lineWidth = fig ? fk * 0.8 : 1 / sc; ctx.beginPath(); ctx.moveTo(L.x, y - d); ctx.lineTo(L.x + d, y); ctx.lineTo(L.x, y + d); ctx.lineTo(L.x - d, y); ctx.closePath(); ctx.fill(); ctx.stroke() }
     for (const pg of this.pings) { const f = (sim.t - pg.t0) / 1.2; if (f > 1) continue; ctx.strokeStyle = `rgba(226,122,59,${1 - f})`; ctx.lineWidth = 2 / sc; ctx.beginPath(); ctx.arc(pg.x, pg.y, (8 + f * 22) / Math.min(1, sc * 1.6), 0, 7); ctx.stroke() }
     this.pings = this.pings.filter(pg => sim.t - pg.t0 < 1.2)
     // olive troop trucks
@@ -470,7 +468,7 @@ export class Renderer {
   private squadStatus(sq: Squad): [string, string] {
     const sim = this.sim!, a = sim.activity(sq)
     let t = ACT_LABEL[a].toUpperCase()
-    const col = a === 'pinned' || a === 'nosgt' || a === 'attack' || a === 'flank' || a === 'pin' || a === 'capture' ? '#e27a3b'
+    const col = a === 'pinned' || a === 'attack' || a === 'flank' || a === 'pin' || a === 'capture' ? '#e27a3b'
       : a === 'fighting' ? '#f3e3a6' : a === 'cover' ? '#9fb7c9' : a === 'waiting' ? '#a29c86' : '#ebe4cf'
     return [t, col]
   }
