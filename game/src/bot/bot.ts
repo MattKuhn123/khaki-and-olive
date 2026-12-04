@@ -1,6 +1,6 @@
 // Scripted players for headless test games. They play roughly like a person
 // would: take the Mast, then the Well, then hold both and answer what olive sends.
-import type { PowerId, SpecialId } from '../data/stats'
+import { familyOf, type PowerId, type SpecialId } from '../data/stats'
 import { centroid, Sim } from '../sim/sim'
 import type { Squad } from '../sim/types'
 import type { MissionDef } from '../missions/types'
@@ -69,8 +69,8 @@ export class Bot {
     // Answer what olive brings: the triangle.
     const near = goal ?? (threatAt(mast) > threatAt(well) ? mast : well)
     const tanks = known.filter(e => e.e.armored).length
-    const mgs = known.filter(e => e.e.kind === 'mg').length
-    const baz = known.filter(e => e.e.kind === 'bazooka').length
+    const mgs = known.filter(e => familyOf(e.e.kind) === 'burst').length
+    const baz = known.filter(e => familyOf(e.e.kind) === 'rocket').length
     const have = (id: SpecialId) => specials.filter(q => q.special === id).length
     const call = (id: SpecialId) => { if (s.specialReady(id)) s.callSpecial(id, near) }
     if (tanks > have('bazooka')) call('bazooka')

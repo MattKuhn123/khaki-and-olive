@@ -1,7 +1,7 @@
 // Draws the battle. The sim says what happened (events); everything purely visual,
 // like puddles, flying plastic men, smoke and sparks, lives here and uses Math.random freely.
 import { ACT_LABEL } from '../data/lines'
-import { STATS } from '../data/stats'
+import { bodyOf, STATS } from '../data/stats'
 import { LOOK } from '../data/look'
 import { centroid, type Sim } from '../sim/sim'
 import { clamp } from '../sim/geom'
@@ -99,11 +99,12 @@ export class Renderer {
     const t = this.sim!.t
     switch (ev.e) {
       case 'shot': {
-        const z1 = !this.figMode ? 0 : ev.heavy ? 11 * this.TS : ev.weapon === 'mg' ? 5 * this.FS : 12 * this.FS, z2 = this.figMode && ev.hit ? 10 * this.FS : 0
-        this.tracers.push({ x1: ev.x1, y1: ev.y1 - z1, x2: ev.x2, y2: ev.y2 - z2, life: ev.heavy ? 0.12 : ev.weapon === 'mg' ? 0.12 : 0.09, side: ev.side, heavy: ev.heavy, mg: ev.weapon === 'mg' })
+        const burst = STATS.weapons[ev.weapon]?.fires === 'burst' // machine-gun bursts fire low (the gunner lies prone) and sound heavier
+        const z1 = !this.figMode ? 0 : ev.heavy ? 11 * this.TS : burst ? 5 * this.FS : 12 * this.FS, z2 = this.figMode && ev.hit ? 10 * this.FS : 0
+        this.tracers.push({ x1: ev.x1, y1: ev.y1 - z1, x2: ev.x2, y2: ev.y2 - z2, life: ev.heavy ? 0.12 : burst ? 0.12 : 0.09, side: ev.side, heavy: ev.heavy, mg: burst })
         this.parts.push({ k: 'flash', x: ev.x1, y: ev.y1 - z1, life: 0.06, max: 0.06 })
         if (!ev.hit) this.parts.push({ k: 'dust', x: ev.x2, y: ev.y2, life: 0.5, max: 0.5, r: 2 })
-        play(ev.heavy ? 'cannon' : ev.weapon === 'mg' ? 'mg' : 'rifle', ev.x1, ev.y1)
+        play(ev.heavy ? 'cannon' : burst ? 'mg' : 'rifle', ev.x1, ev.y1)
         break
       }
       case 'spark':
@@ -129,7 +130,7 @@ export class Renderer {
     }
   }
   private death(ev: Extract<SimEvent, { e: 'death' }>, t: number, play: (k: string, x?: number, y?: number) => void) {
-    if (ev.kind === 'tank') return
+    if (bodyOf(ev.kind) === 'tank') return
     let best: Unit | null = null, bd = 1e9
     for (const u of this.sim!.units) if (u.side === ev.side && u.kind === ev.kind) { const d = Math.hypot(u.x - ev.x, u.y - ev.y); if (d < bd) { bd = d; best = u } }
     const P = (best && this.vis.get(best)?.P) || F.variedPal(ev.side)
@@ -188,8 +189,8 @@ export class Renderer {
       v.kick = Math.max(0, v.kick - dt * (u.armored ? 4 : 7))
       const busy = !!(u.target && u.target.alive) || sim.t - u.lastFired < 2
       if (moving) { v.hopA = Math.min(1, v.hopA + dt * 6); v.ph += dt * 10.5 } else v.hopA = Math.max(0, v.hopA - dt * 6)
-      v.aim = clamp(v.aim + (u.kind === 'rifle' && !moving && busy ? dt / 0.2 : -dt / 0.25), 0, 1)
-      v.setup = clamp(v.setup + (u.kind === 'mg' && !moving && busy ? dt / 0.5 : -dt / 0.4), 0, 1)
+      v.aim = clamp(v.aim + (bodyOf(u.kind) === 'rifle' && !moving && busy ? dt / 0.2 : -dt / 0.25), 0, 1)
+      v.setup = clamp(v.setup + (bodyOf(u.kind) === 'mg' && !moving && busy ? dt / 0.5 : -dt / 0.4), 0, 1)
       if (u.armored) {
         const dh = angDiff(v.hull, u.face); v.hull += clamp(dh, -2 * dt, 2 * dt)
         const aim = u.target && u.target.alive ? Math.atan2(u.target.y - u.y, u.target.x - u.x) : v.hull
@@ -233,7 +234,7 @@ export class Renderer {
   private drawShadow(s: Unit) {
     if (s.armored) return
     const ctx = this.ctx, v = this.vis.get(s), sh = 1, k = this.FS * this.own(s.kind)
-    const prone = v && s.kind === 'mg' && v.setup > 0.5
+    const prone = v && bodyOf(s.kind) === 'mg' && v.setup > 0.5
     ctx.fillStyle = 'rgba(70,48,18,.3)'; ctx.beginPath(); ctx.ellipse(s.x + 2.5 * k, s.y + 0.8 * k, (prone ? 12 : 8.5) * sh * k, 3.2 * sh * k, 0, 0, 7); ctx.fill()
   }
   private drawUnit(s: Unit, ghost = false) {
@@ -245,14 +246,14 @@ export class Renderer {
     ctx.scale(k, k)
     F.setCtx(ctx)
     F.arrowUp(s.face, P, 6.5, 12)
-    const c = Math.cos(s.face), sn = Math.sin(s.face), kb = (s.kind === 'bazooka' ? 4 : 1.4) * F.lk(s.kind, 'recoil')
+    const c = Math.cos(s.face), sn = Math.sin(s.face), kb = (bodyOf(s.kind) === 'bazooka' ? 4 : 1.4) * F.lk(s.kind, 'recoil')
     ctx.translate(-c * v.kick * kb, -sn * v.kick * kb * 0.5 - Math.abs(Math.sin(v.ph)) * LOOK.walkBob * v.hopA) // hop and sway are off by default (LOOK.walkBob, walkSway)
     if (LOOK.walkSway) ctx.rotate(Math.sin(v.ph) * LOOK.walkSway * v.hopA)
-    const vw = F.viewFor(s.face), prone = s.kind === 'mg' && v.setup > 0.5
-    const fk: FigKind = s.kind === 'rifle' && v.aim > 0.5 ? 'rifleAim' : (s.kind as FigKind)
+    const body = bodyOf(s.kind), vw = F.viewFor(s.face), prone = body === 'mg' && v.setup > 0.5
+    const fk: FigKind = body === 'rifle' && v.aim > 0.5 ? 'rifleAim' : (body as FigKind)
     ctx.scale(F.lk(s.kind, 'bodyWidth') * (vw.flip ? -1 : 1), F.lk(s.kind, 'bodyHeight'))
-    if (s.kind === 'bazooka' && v.kick > 0 && vw.view === 'side') ctx.rotate(-v.kick * 0.18)
-    F.figure(fk, vw.view, prone, P, false, this.sim!.t - s.flaming < 0.3, v.grime)
+    if (body === 'bazooka' && v.kick > 0 && vw.view === 'side') ctx.rotate(-v.kick * 0.18)
+    F.figure(fk, vw.view, prone, P, false, this.sim!.t - s.flaming < 0.3, v.grime, s.kind)
     ctx.restore()
     if (s.supp > 0.6) { ctx.strokeStyle = 'rgba(226,122,59,.8)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(s.x, s.y - 12 * k, 10 * k, -2.4, -0.7); ctx.stroke() }
   }
@@ -269,13 +270,13 @@ export class Renderer {
     const ctx = this.ctx, v = this.vis.get(s); if (!v) return
     const sc = this.view.sc
     ctx.save(); ctx.translate(s.x, s.y); F.setCtx(ctx)
-    F.glyph(s.kind, s.armored ? v.hull : s.face, v.turret, v.P, s.side, LOOK.iconSize / sc, 1 / sc)
+    F.glyph(bodyOf(s.kind), s.armored ? v.hull : s.face, v.turret, v.P, s.side, LOOK.iconSize / sc, 1 / sc)
     ctx.restore()
   }
   private drawCorpse(c: Corpse) {
     const ctx = this.ctx, k = this.FS * this.own(c.kind)
     F.setCtx(ctx); ctx.save()
-    const fk = c.kind as FigKind
+    const fk = bodyOf(c.kind) as FigKind
     if (!this.figMode) {
       // icon view: a cross marks a fresh death for a moment (puddles only if LOOK.iconPuddles)
       const m = this.meltOf(c)
@@ -287,7 +288,7 @@ export class Renderer {
       const f = c.fling
       ctx.fillStyle = 'rgba(70,48,18,.22)'; ctx.beginPath(); ctx.ellipse(c.x, c.y, 6 * k, 2.4 * k, 0, 0, 7); ctx.fill()
       ctx.translate(c.x, c.y - f.z); ctx.scale(k * c.sign, k); ctx.translate(0, -10); ctx.rotate(f.rot * c.sign); ctx.translate(0, 10)
-      F.figure(fk, 'side', false, c.P, true); ctx.restore(); return
+      F.figure(fk, 'side', false, c.P, true, false, null, c.kind); ctx.restore(); return
     }
     const p = clamp((c.t - c.land) / 0.55, 0, 1)
     const th = p < 0.65 ? 1.5 * (p / 0.65) ** 2 : 1.5 - 0.2 * Math.sin(((p - 0.65) / 0.35) * Math.PI)
@@ -295,7 +296,7 @@ export class Renderer {
     if (m > 0) F.drawPuddle(c.x + Math.cos(c.dir) * off, c.y + Math.sin(c.dir) * off * 0.5, 8.5 * k * (0.25 + 0.75 * m), c.P, c.n, 1)
     ctx.translate(c.x, c.y); ctx.globalAlpha = 1 - m * 0.5
     ctx.scale(1 + m * 0.35, 1 - m * 0.88); ctx.rotate(th * c.sign); ctx.scale(k * c.sign, k)
-    F.figure(fk, 'side', false, c.P, c.maimed)
+    F.figure(fk, 'side', false, c.P, c.maimed, false, null, c.kind)
     ctx.restore()
   }
   private drawBit(b: Bit) {

@@ -125,15 +125,14 @@ function updateCards() {
 }
 
 // ---------------- call-in and support buttons ----------------
-const BEATS: Record<SpecialId, string> = { mg: 'beats bazookas', bazooka: 'beats tanks', tank: 'beats MGs', flame: 'burns cover' }
 function buildCallIn() {
   const box = $('callin'); box.innerHTML = ''
   const r = document.createElement('button'); r.type = 'button'; r.className = 'cmd call rifles'; r.id = 'call-rifles'
   r.innerHTML = `<span class="top"><span>Rifles</span><span class="left">∞</span></span><span class="beats">endless grunts</span><span class="cd"></span>`
   r.addEventListener('click', callRifles); box.appendChild(r)
-  for (const id of Object.keys(STATS.specials) as SpecialId[]) {
+  for (const id of sim!.roster) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'cmd call'; b.id = 'call-' + id
-    b.innerHTML = `<span class="top"><span>${STATS.specials[id].short}</span><span class="left"></span></span><span class="beats">${BEATS[id]}</span><span class="cd"></span>`
+    b.innerHTML = `<span class="top"><span>${STATS.specials[id].short}</span><span class="left"></span></span><span class="beats">${STATS.specials[id].beats}</span><span class="cd"></span>`
     b.addEventListener('click', () => callIn(id)); box.appendChild(b)
   }
 }
@@ -176,7 +175,7 @@ function ui() {
     b.disabled = !(sim.riflesReady() && running)
     b.querySelector('.cd')!.textContent = full ? (phone ? 'full' : `${STATS.riflemen.cap} out`) : wait > 0 ? `${wait}s` : phone ? '' : 'ready'
   }
-  for (const id of Object.keys(STATS.specials) as SpecialId[]) {
+  for (const id of sim.roster) {
     const b = $('call-' + id) as HTMLButtonElement, st = sim.specials[id], ready = sim.specialReady(id) && running
     b.disabled = !ready; b.classList.toggle('out', st.left <= 0)
     b.querySelector('.left')!.textContent = `×${st.left}`

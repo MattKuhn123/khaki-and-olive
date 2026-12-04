@@ -11,8 +11,23 @@
 // fails if you add one without a rule.
 // =====================================================================
 
+// Building blocks. A unit is a recipe: a body (which plastic sculpt and map icon it uses,
+// and how it poses), a weapon, and a few traits. A weapon belongs to a family that says
+// how it fires. New units and weapons can mix these freely (the unit lab at /units/).
+/** bullet: aimed single shots. burst: machine-gun bursts that pin. rocket: a flying rocket that blasts.
+ *  flame: a short cone that never misses. shell: a tank shell that blasts where it lands. */
+export type Family = 'bullet' | 'burst' | 'rocket' | 'flame' | 'shell'
+/** rifle: kneels to fire. mg: lies prone to fire. bazooka: kneels with a tube. flame: tanks on the back. tank: a tank. */
+export type Body = 'rifle' | 'mg' | 'bazooka' | 'flame' | 'tank'
+export interface UnitRow {
+  name: string; hp: number; speed: number; sight: number; weapon: string; armor: 'soft' | 'armor'; size: number; profile: number
+  body: Body
+  grenades?: boolean // lobs grenades at tanks that come close (STATS.grenade)
+}
+export interface SpecialRow { label: string; short: string; beats: string; men: string[]; pool: number; cooldown: number; firstReady: number }
 /** A weapon row. Only the fields that apply to a weapon appear on it. */
 export interface Weapon {
+  fires: Family
   range: number; cooldown: number; damage: number; vsArmor: number
   accuracy?: number; falloff?: number; vsSoftAccuracy?: number; suppress?: number
   burst?: number; burstGap?: number; splash?: number; splashDamage?: number; setup?: boolean
@@ -25,12 +40,12 @@ export const STATS = {
   // gunners lie prone, so they are smaller targets). size: body radius; units
   // can't stand closer together than their two sizes added up.
   units: {
-    rifle:   { name: 'Rifleman',     hp: 100, speed: 26, sight: 200, weapon: 'rifle',   armor: 'soft',  size: 5, profile: 1 },
-    mg:      { name: 'Machine gunner', hp: 110, speed: 22, sight: 220, weapon: 'mg',    armor: 'soft',  size: 5, profile: 0.6 },
-    bazooka: { name: 'Bazooka',      hp: 100, speed: 25, sight: 210, weapon: 'bazooka', armor: 'soft',  size: 5, profile: 1 },
-    flame:   { name: 'Flamethrower', hp: 130, speed: 27, sight: 180, weapon: 'flame',   armor: 'soft',  size: 5, profile: 1.1 },
-    tank:    { name: 'Tank',         hp: 520, speed: 30, sight: 230, weapon: 'cannon',  armor: 'armor', size: 16, profile: 1 },
-  },
+    rifle:   { name: 'Rifleman',     hp: 100, speed: 26, sight: 200, weapon: 'rifle',   armor: 'soft',  size: 5, profile: 1, body: 'rifle', grenades: true },
+    mg:      { name: 'Machine gunner', hp: 110, speed: 22, sight: 220, weapon: 'mg',    armor: 'soft',  size: 5, profile: 0.6, body: 'mg' },
+    bazooka: { name: 'Bazooka',      hp: 100, speed: 25, sight: 210, weapon: 'bazooka', armor: 'soft',  size: 5, profile: 1, body: 'bazooka' },
+    flame:   { name: 'Flamethrower', hp: 130, speed: 27, sight: 180, weapon: 'flame',   armor: 'soft',  size: 5, profile: 1.1, body: 'flame' },
+    tank:    { name: 'Tank',         hp: 520, speed: 30, sight: 230, weapon: 'cannon',  armor: 'armor', size: 16, profile: 1, body: 'tank' },
+  } as Record<string, UnitRow>,
 
   // ---------------- Weapons ----------------
   // Every weapon has: range (how far it shoots), cooldown (seconds between
@@ -42,16 +57,17 @@ export const STATS = {
   // them. vsSoftAccuracy: accuracy multiplier against men (the bazooka's rocket
   // overshoots small targets). splash / splashDamage: blast radius and damage
   // at the centre. setup: the gunner stops to fire, even on Attack.
+  // fires: the weapon's family (see Family above).
   weapons: {
-    rifle:   { range: 210, cooldown: 1.9, damage: 38, vsArmor: 0.04, accuracy: 0.50, falloff: 0.6, suppress: 0.18 } as Weapon,
-    mg:      { range: 250, cooldown: 2.4, damage: 30, vsArmor: 0.5, accuracy: 0.30, falloff: 0.5, suppress: 0.34, burst: 6, burstGap: 0.08, setup: true } as Weapon,
+    rifle:   { fires: 'bullet', range: 210, cooldown: 1.9, damage: 38, vsArmor: 0.04, accuracy: 0.50, falloff: 0.6, suppress: 0.18 } as Weapon,
+    mg:      { fires: 'burst', range: 250, cooldown: 2.4, damage: 30, vsArmor: 0.5, accuracy: 0.30, falloff: 0.5, suppress: 0.34, burst: 6, burstGap: 0.08, setup: true } as Weapon,
     // A rocket that hits does `damage` to its target, then blasts everything around it.
-    bazooka: { range: 245, cooldown: 3.8, damage: 190, vsArmor: 1.0, accuracy: 0.85, falloff: 0.25, vsSoftAccuracy: 0.3, splash: 22, splashDamage: 55, setup: true } as Weapon,
+    bazooka: { fires: 'rocket', range: 245, cooldown: 3.8, damage: 190, vsArmor: 1.0, accuracy: 0.85, falloff: 0.25, vsSoftAccuracy: 0.3, splash: 22, splashDamage: 55, setup: true } as Weapon,
     // A tank shell blasts whatever it lands on; `damage` is the extra a direct hit does to another tank.
-    cannon:  { range: 245, cooldown: 3.0, damage: 40, vsArmor: 0.45, accuracy: 0.55, falloff: 0.4, splash: 28, splashDamage: 50 } as Weapon,
+    cannon:  { fires: 'shell', range: 245, cooldown: 3.0, damage: 40, vsArmor: 0.45, accuracy: 0.55, falloff: 0.4, splash: 28, splashDamage: 50 } as Weapon,
     // The flamethrower sprays a cone every `cooldown` seconds. It never misses and ignores cover.
-    flame:   { range: 90, cooldown: 0.25, damage: 11, vsArmor: 0.3, suppress: 0.35 } as Weapon,
-  },
+    flame:   { fires: 'flame', range: 90, cooldown: 0.25, damage: 11, vsArmor: 0.3, suppress: 0.35 } as Weapon,
+  } as Record<string, Weapon>,
   flameCone: 0.42,           // half-angle of the flame cone, in radians
   rocketSpeed: 230,          // bazooka rocket flight speed
   // Riflemen who get close to a tank lob a grenade: how grunts can (slowly, bloodily) kill armor.
@@ -123,13 +139,14 @@ export const STATS = {
   // Called from a command post mid-battle. `pool`: how many you can call per
   // mission. `cooldown`: wait after a call. `firstReady`: when the first one is
   // available. Losing specials is what costs you; riflemen never run out.
+  // beats: the hint on the call-in button.
   specials: {
-    mg:      { label: 'MG team',  short: 'MG',      men: ['mg', 'mg'],           pool: 3, cooldown: 25, firstReady: 0 },
-    bazooka: { label: 'Bazookas', short: 'Bazooka', men: ['bazooka', 'bazooka'], pool: 3, cooldown: 25, firstReady: 0 },
-    tank:    { label: 'Tank',     short: 'Tank',    men: ['tank'],               pool: 2, cooldown: 60, firstReady: 20 },
+    mg:      { label: 'MG team',  short: 'MG',      beats: 'beats bazookas', men: ['mg', 'mg'],           pool: 3, cooldown: 25, firstReady: 0 },
+    bazooka: { label: 'Bazookas', short: 'Bazooka', beats: 'beats tanks',    men: ['bazooka', 'bazooka'], pool: 3, cooldown: 25, firstReady: 0 },
+    tank:    { label: 'Tank',     short: 'Tank',    beats: 'beats MGs',      men: ['tank'],               pool: 2, cooldown: 60, firstReady: 20 },
     // The flamethrower: a panic button that burns out dug-in defenders.
-    flame:   { label: 'Flamer',   short: 'Flame',   men: ['flame'],              pool: 2, cooldown: 70, firstReady: 40 },
-  },
+    flame:   { label: 'Flamer',   short: 'Flame',   beats: 'burns cover',    men: ['flame'],              pool: 2, cooldown: 70, firstReady: 40 },
+  } as Record<string, SpecialRow>,
 
   // ---------------- Support powers ----------------
   // timer powers recharge on `cooldown`; cp powers cost command points.
@@ -152,8 +169,11 @@ export const STATS = {
 }
 
 export type Stats = typeof STATS
-export type UnitKind = keyof typeof STATS.units
-export type WeaponId = keyof typeof STATS.weapons
-export type SpecialId = keyof typeof STATS.specials
+export type UnitKind = string // a key of STATS.units
+export type WeaponId = string // a key of STATS.weapons
+export type SpecialId = string // a key of STATS.specials
+/** how a unit's weapon fires */
+export const familyOf = (kind: UnitKind): Family => STATS.weapons[STATS.units[kind].weapon].fires
+export const bodyOf = (kind: string): Body => (STATS.units[kind]?.body ?? kind) as Body
 export type PowerId = keyof typeof STATS.powers
 export type OrderType = keyof typeof STATS.orders

@@ -4,6 +4,7 @@
 // (0, 0), up is -y, and side views face +x.
 
 import { LOOK, type Hat, type Kit, type Shared } from '../data/look'
+import { bodyOf } from '../data/stats'
 
 const TAU = Math.PI * 2
 let ctx: CanvasRenderingContext2D
@@ -35,7 +36,8 @@ let GRIME: Grime | null = null
 // it is a blank kit, so tanks and shared shapes follow the All soldiers settings.
 const BLANK: Kit = { own: {}, hat: 'pot', pack: 'none', canteen: false, pouches: false, bandolier: false, crossbelts: false, radio: false, gun: '', gunLength: 1, gunThick: 1, bayonet: false, lean: 0, stride: 1 }
 let K: Kit = BLANK
-export function kitOf(kind: string): Kit | undefined { return (LOOK.kits as Record<string, Kit>)[kind === 'rifleAim' ? 'rifle' : kind] }
+// a unit's own kit, or (for a unit with none yet) the kit of the body it uses
+export function kitOf(kind: string): Kit | undefined { const k = kind === 'rifleAim' ? 'rifle' : kind, kits = LOOK.kits as Record<string, Kit>; return kits[k] ?? kits[bodyOf(k)] }
 // a look number for one soldier type: its own value if it has one, else the All soldiers value
 export function lk(kind: string, key: Shared): number { return kitOf(kind)?.own[key] ?? LOOK[key] }
 const lv = (key: Shared) => K.own[key] ?? LOOK[key]
@@ -281,8 +283,9 @@ export type View = 'side' | 'front' | 'back'
 
 // The whole figure. kind picks the sculpt, view the side we see, prone lays the gunner down,
 // stump draws a broken neck after the head flew off, lit shows the flamer's pilot light.
-export function figure(kind: FigKind, view: View, prone: boolean, P: Pal, stump = false, lit = false, grimeList: Grime | null = null) {
-  withKit(kind, () => { ctx.save(); try { figureBody(kind, view, prone, P, stump, lit, grimeList) } finally { ctx.restore(); GRIME = null } })
+// kitKind: the unit whose gear to wear, when it isn't the sculpt's own (a new unit built on this body)
+export function figure(kind: FigKind, view: View, prone: boolean, P: Pal, stump = false, lit = false, grimeList: Grime | null = null, kitKind?: string) {
+  withKit(kitKind ?? kind, () => { ctx.save(); try { figureBody(kind, view, prone, P, stump, lit, grimeList) } finally { ctx.restore(); GRIME = null } })
 }
 function figureBody(kind: FigKind, view: View, prone: boolean, P: Pal, stump: boolean, lit: boolean, grimeList: Grime | null) {
   GRIME = grimeList
@@ -426,7 +429,7 @@ export function drawPuddle(x: number, y: number, r: number, P: Pal, n: number[],
 
 // pieces that fly off on a blast
 export type ChunkShape = 'arm' | 'leg' | 'head' | 'gun'
-export function drawChunkShape(shape: ChunkShape, kind: string, P: Pal) { withKit(kind, () => chunk(shape, kind, P)) }
+export function drawChunkShape(shape: ChunkShape, kind: string, P: Pal) { withKit(kind, () => chunk(shape, bodyOf(kind), P)) }
 function chunk(shape: ChunkShape, kind: string, P: Pal) {
   if (shape === 'arm') { limb(-2.8, 0, 2.8, 0, 2.2, P.col, P.ink); ball(-2.8, 0, 1.1, P.deep) }
   else if (shape === 'leg') { limb(-3.4, 0, 3, 0, 3, P.deep, P.ink); limb(3, 0, 3.4, 1.6, 2.2, P.deep, P.ink) }

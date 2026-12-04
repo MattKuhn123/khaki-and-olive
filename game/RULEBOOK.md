@@ -27,6 +27,7 @@ Regenerate with `npm run rulebook`.
 - ✓ Setup: mg and bazooka stop to fire, even on Attack; the others shoot on the move
 - ✓ The flame cone is 0.42 radians either side of where the flamer aims
 - ✓ Riflemen near a tank lob a grenade every 7 s or so; 55.00000000000001% land on it
+- ✓ Only units with grenades throw them: rifle yes, mg no, bazooka no, flame no, tank no
 - ✓ Bullets barely scratch a tank: rifles do 4% damage to armor
 - ✓ A bazooka rocket is a real projectile that takes time to fly
 - ✓ A rocket aimed at a man mostly overshoots him: accuracy against men is x0.3
