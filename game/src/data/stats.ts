@@ -53,7 +53,6 @@ export const STATS = {
   suppressedAccuracy: 0.55,  // at full suppression, hit chance drops by this share
   pinnedAt: 0.75,            // suppression level that pins a soldier in place
   suppressionRecovery: 0.3,  // suppression lost per second
-  leaderlessAccuracy: 0.8,   // a rifle squad without its sergeant shoots this well
   blastPush: 14,             // how far a blast shoves survivors
   // A bullet that misses keeps flying. It can hit the first other soldier
   // (friend or foe) within `width` px of its line, out to range x `reach`,

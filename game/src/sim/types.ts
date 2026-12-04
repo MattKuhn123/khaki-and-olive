@@ -25,12 +25,11 @@ export interface Unit {
   moving: boolean; holding: boolean; flaming: number
   squad: Squad
   attacker: Unit | null
-  isLeader: boolean
   respawnAt: number | null
 }
 
 /** What a squad is doing right now, shown on its map tag and card. */
-export type Activity = 'regroup' | 'nosgt' | 'pinned' | 'fallback' | 'escort' | 'flank' | 'pin' | 'attack' | 'capture' | 'moving' | 'fighting' | 'cover' | 'waiting'
+export type Activity = 'regroup' | 'pinned' | 'fallback' | 'escort' | 'flank' | 'pin' | 'attack' | 'capture' | 'moving' | 'fighting' | 'cover' | 'waiting'
 /** How far a squad will go after enemies on its own. Set on the squad, it holds for every order. */
 export type Posture = 'aggressive' | 'defensive' | 'hold'
 export type SquadRole = 'rifle' | 'special' | 'para' | 'olive'
@@ -45,7 +44,6 @@ export interface Squad {
   key: string
   num: number
   members: Unit[]
-  leader: Unit | null
   order: Order
   arrived: boolean
   ai: OliveAI
@@ -86,7 +84,7 @@ export interface GameStats {
   specialsCalled: number; respawns: number
   multi: number; multiBonus: number; bestBlast: number
   trucks: number; tanksKilled: number; bazookaTankKills: number
-  ff: number; sgtLost: number; airBest: number; artyBest: number; tankCap: boolean
+  ff: number; squadsWiped: number; airBest: number; artyBest: number; tankCap: boolean
   oliveTanksSeen: number
 }
 

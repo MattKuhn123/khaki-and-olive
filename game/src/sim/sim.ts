@@ -54,7 +54,7 @@ export class Sim {
   rifles: RifleState = { readyAt: STATS.riflemen.firstReady, called: 0 }
   stats: GameStats = {
     kLost: 0, riflesLost: 0, specialsLost: 0, oLost: 0, specialsCalled: 0, respawns: 0, multi: 0, multiBonus: 0, bestBlast: 0,
-    trucks: 0, tanksKilled: 0, bazookaTankKills: 0, ff: 0, sgtLost: 0, airBest: 0, artyBest: 0, tankCap: false, oliveTanksSeen: 0,
+    trucks: 0, tanksKilled: 0, bazookaTankKills: 0, ff: 0, squadsWiped: 0, airBest: 0, artyBest: 0, tankCap: false, oliveTanksSeen: 0,
   }
   over: { result: 'win' | 'lose'; t: number } | null = null
   /** Free-form state for the mission script. */
@@ -105,13 +105,13 @@ export class Sim {
       id: this.nextId++, side, kind, weapon: U.weapon as any, armored: U.armor === 'armor', x, y, face: side === 'khaki' ? -Math.PI / 2 : Math.PI / 2,
       hp: U.hp, maxHp: U.hp, alive: true, cool: this.rand(), burstLeft: 0, grenadeCool: this.rand() * 3,
       path: null, pi: 0, spot: null, supp: 0, target: null, nextScan: 0, lastFired: -99, lastShotAt: -99, lastTargetAt: -99,
-      moving: false, holding: false, flaming: -99, squad: sq, attacker: null, isLeader: false, respawnAt: null,
+      moving: false, holding: false, flaming: -99, squad: sq, attacker: null, respawnAt: null,
     }
     this.units.push(u); return u
   }
   makeSquad(side: Side, role: Squad['role'], name: string, key: string, spots: Pt[], kinds: UnitKind[], opts: { ai?: Squad['ai']; home?: Pt; special?: SpecialId } = {}): Squad {
     const sq: Squad = {
-      id: this.nextId++, side, role, special: opts.special, name, key, num: 0, members: [], leader: null,
+      id: this.nextId++, side, role, special: opts.special, name, key, num: 0, members: [],
       order: { type: 'defend', x: 0, y: 0, stance: 'cautious', at: 0, quiet: true, initial: true }, arrived: true, ai: opts.ai ?? null,
       home: opts.home ?? spots[0], lastMsg: {}, dead: false, lastReeval: 0, compromisedUntil: 0, noRespawn: true, wp: 0, engaged: false, calledAt: this.t,
       posture: side === 'khaki' ? STATS.postures.default : undefined,
@@ -165,7 +165,6 @@ export class Sim {
   activity(sq: Squad): Activity {
     const al = this.aliveOf(sq), o = sq.order
     if (!al.length) return 'regroup'
-    if (sq.leader && !sq.leader.alive) return 'nosgt'
     const moving = al.some(m => m.path)
     if (o.type === 'fallback') return moving ? 'fallback' : 'cover'
     if (al.filter(m => m.supp > STATS.pinnedAt && !m.armored).length >= Math.ceil(al.length / 2)) return 'pinned'
@@ -299,7 +298,6 @@ export class Sim {
     const spots: Pt[] = []
     for (let j = 0; j < STATS.riflemen.squadSize; j++) spots.push(this.world.openPoint(at.x - 30 + (j % 4) * 20, at.y - 10 + Math.floor(j / 4) * 20))
     const sq = this.makeSquad('khaki', 'rifle', nm, nm[0], spots, spots.map(() => 'rifle'), { home })
-    sq.leader = sq.members[0]; sq.leader.isLeader = true
     return sq
   }
   riflesOnField() { return this.squads.filter(q => q.side === 'khaki' && q.role === 'rifle' && q.members.some(m => m.alive)).length }
@@ -570,7 +568,6 @@ export class Sim {
     if (coverOK) p *= this.world.coverMult(s, t, STATS.coverHard, STATS.coverScrub)
     if (t.moving) p *= STATS.movingTarget
     p *= STATS.units[t.kind].profile
-    if (s.squad.leader && !s.squad.leader.alive) p *= STATS.leaderlessAccuracy
     return p
   }
   private shoot(s: Unit, t: Unit) {
@@ -706,7 +703,6 @@ export class Sim {
     else { this.stats.oLost++; this.addCp(STATS.commandPoints.perKill); if (t.armored) { this.stats.tanksKilled++; this.addCp(1) } }
     if (khaki && (this.burning || (src && src.side === 'khaki'))) this.stats.ff++
     if (this.blast && how === 'burst') { if (!khaki) this.blast.kills++; else if (this.blast.side === 'khaki') this.stats.ff++ }
-    if (khaki && t.isLeader) this.stats.sgtLost++
     const b = this.blast ?? { x: t.x + this.R(-1, 1), y: t.y + this.R(-1, 1) }
     this.emit({ e: 'death', x: t.x, y: t.y, face: t.face, side: t.side, kind: t.kind, how: t.armored ? 'melt' : how, bx: b.x, by: b.y })
     if (t.armored) {
@@ -716,13 +712,12 @@ export class Sim {
       else this.radio('HQ', src?.weapon === 'bazooka' ? 'Olive tank brewed up. Nice shooting, bazookas!' : 'Olive tank destroyed!')
       return
     }
-    if (khaki && t.isLeader) { this.callout(t.x, t.y, 'SERGEANT DOWN', '#e27a3b'); this.radio(sq.name, "Sergeant's down!") }
-    else if (khaki) this.callout(t.x, t.y, sq.role === 'special' ? `${STATS.units[t.kind].name.toUpperCase()} LOST` : 'MAN DOWN', '#e27a3b')
+    if (khaki) this.callout(t.x, t.y, sq.role === 'special' ? `${STATS.units[t.kind].name.toUpperCase()} LOST` : 'MAN DOWN', '#e27a3b')
     else if (this.visK.has(t)) this.callout(t.x, t.y, 'OLIVE DOWN', '#e6d39e')
     if (khaki) {
       const left = this.aliveOf(sq).length
       if (sq.role === 'special') { if (left === 0) this.radio('HQ', `We've lost ${sq.name}.`); else this.say(sq, 'down', `Lost one! ${left} left.`, 3) }
-      else if (left === 0) this.radio('HQ', `${sq.name} is wiped out. Call up a fresh squad.`)
+      else if (left === 0) { this.stats.squadsWiped++; this.radio('HQ', `${sq.name} is wiped out. Call up a fresh squad.`) }
       else this.say(sq, 'down', how === 'burst' ? `Shell hit! ${left} left.` : how === 'burn' ? 'They\'re burning us!' : `Man down. ${left} left.`, 3)
     }
   }
@@ -805,7 +800,7 @@ export class Sim {
     }
     // Khaki squads go after enemies on their own as far as their posture allows.
     if (sq.side === 'khaki' && sq.posture && o.type !== 'fallback' && o.type !== 'escort') {
-      if (this.t - sq.lastReeval < 2.5 || (sq.leader && !sq.leader.alive)) return
+      if (this.t - sq.lastReeval < 2.5) return
       sq.lastReeval = this.t
       if (sq.posture === 'aggressive') { const c = centroid(alive); this.chase(sq, alive, c.x, c.y, STATS.postures.aggressive.chase, false) }
       else if (sq.posture === 'defensive') {
@@ -816,7 +811,7 @@ export class Sim {
       return
     }
     // Attack: units with nothing in sight find a firing spot on enemies near the objective.
-    if (o.type === 'attack' && this.t - sq.lastReeval > 2.5 && !(sq.leader && !sq.leader.alive)) {
+    if (o.type === 'attack' && this.t - sq.lastReeval > 2.5) {
       sq.lastReeval = this.t
       if (!this.chase(sq, alive, o.x, o.y, 280, false) && arrived && sq.side === 'olive') this.issue(sq, 'defend', o.x, o.y, true)
     }

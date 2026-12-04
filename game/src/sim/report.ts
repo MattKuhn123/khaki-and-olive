@@ -34,7 +34,7 @@ export function reportData(sim: Sim) {
     { id: 'rain', name: 'Steel rain', on: st.artyBest >= 5, how: 'Artillery melted 5+' },
     { id: 'biggun', name: 'Big gun', on: st.tankCap, how: 'Tank took a point alone' },
     { id: 'road', name: 'Road closed', on: st.trucks >= 3, how: 'Wrecked 3+ trucks' },
-    { id: 'iron', name: 'Iron sergeants', on: win && st.sgtLost === 0, how: 'Win, no sergeant fell' },
+    { id: 'iron', name: 'Band of brothers', on: win && st.squadsWiped === 0, how: 'Win, no rifle squad wiped out' },
   ]
   const ribbons = sim.mission.ribbons.map(id => all.find(r => r.id === id)!).filter(Boolean)
   return { medals, ribbons, score: sc }

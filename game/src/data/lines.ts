@@ -9,7 +9,7 @@ export const ORDER_ACK: Record<OrderType, string> = {
 }
 /** Map tag and squad card text for what a squad is doing. */
 export const ACT_LABEL: Record<import('../sim/types').Activity, string> = {
-  regroup: 'Regrouping', nosgt: 'No sergeant', pinned: 'Pinned!', fallback: 'Falling back', escort: 'Escorting', flank: 'Flanking', pin: 'Pinning',
+  regroup: 'Regrouping', pinned: 'Pinned!', fallback: 'Falling back', escort: 'Escorting', flank: 'Flanking', pin: 'Pinning',
   attack: 'Attacking', capture: 'Capturing', moving: 'Moving', fighting: 'Fighting', cover: 'In cover', waiting: 'Waiting',
 }
 export const ORDER_PHONE: Record<OrderType, string> = {
