@@ -48,19 +48,34 @@ function withKit<T>(kind: string, f: () => T): T { const was = K; K = kitOf(kind
 // (walk = standing or walking, fire = firing) and facing (side, front, back). A kit stores them
 // under keys like 'fire.side.weapon'; (px, py) is the pivot the part turns around (neck,
 // shoulder, grip). The lab asks for the pivots of the parts it just drew to place its handles.
-export type PartName = 'head' | 'weapon' | 'arm1' | 'arm2'
+export type PartName = 'head' | 'weapon' | 'arm1' | 'arm2' | 'leg1' | 'leg2' | 'shin1' | 'shin2'
 let POSE = 'walk.side'
 let partLog: { key: string; m: DOMMatrix; px: number; py: number }[] | null = null
 export function logParts() { partLog = [] }
 export function takeParts() { const l = partLog ?? []; partLog = null; return l }
-let REACH = 1 // the posed arm's length (1 = as sculpted)
+let REACH = 1 // the posed limb's length (1 = as sculpted)
 function part(name: PartName, px: number, py: number, f: () => void) {
-  const key = `${POSE}.${name}`, fx = K.parts[key]
+  const key = `${POSE}.${name}`, fx = K.parts[key], was = REACH
   if (partLog && !partLog.some(p => p.key === key)) partLog.push({ key, m: ctx.getTransform(), px, py })
-  if (!fx) { f(); return }
-  ctx.save(); ctx.translate(px + fx.x, py + fx.y); ctx.rotate((fx.r * Math.PI) / 180); ctx.translate(-px, -py); REACH = fx.len ?? 1
-  try { f() } finally { ctx.restore(); REACH = 1 }
+  REACH = fx?.len ?? 1
+  if (!fx) { try { f() } finally { REACH = was } return }
+  ctx.save(); ctx.translate(px + fx.x, py + fx.y); ctx.rotate((fx.r * Math.PI) / 180); ctx.translate(-px, -py)
+  try { f() } finally { ctx.restore(); REACH = was }
 }
+// a leg from the hip: [hip, foot] or [hip, knee, foot] with widths [thigh, shin]. It turns at the
+// hip (legN); a bent leg's shin also turns at the knee (shinN) and follows the thigh.
+function leg(n: 1 | 2, p: number[][], w: number[], c: string, ink: string) {
+  part(`leg${n}`, p[0][0], p[0][1], () => {
+    const [h, k] = p, kx = h[0] + (k[0] - h[0]) * REACH, ky = h[1] + (k[1] - h[1]) * REACH
+    limb(h[0], h[1], kx, ky, w[0], c, ink)
+    if (p.length < 3) return
+    const f = p[2]; ctx.save(); ctx.translate(kx - k[0], ky - k[1])
+    part(`shin${n}`, k[0], k[1], () => limb(k[0], k[1], k[0] + (f[0] - k[0]) * REACH, k[1] + (f[1] - k[1]) * REACH, w[1] ?? w[0], c, ink))
+    ctx.restore()
+  })
+}
+// boot dirt is painted where the sculpted feet are, so it is left off once the legs are posed
+const legsPosed = () => Object.keys(K.parts).some(k => k.startsWith(POSE + '.leg') || k.startsWith(POSE + '.shin'))
 // an arm: a limb from the shoulder end (x1, y1), stretched by the posed arm length
 const arm = (x1: number, y1: number, x2: number, y2: number, w: number, c: string, ink: string) => limb(x1, y1, x1 + (x2 - x1) * REACH, y1 + (y2 - y1) * REACH, w, c, ink)
 
@@ -312,7 +327,14 @@ function strapsSide(hy: number, top: number, P: Pal) {
   if (K.pouches) { limb(-2.6, hy - 0.8, 2.8, hy - 1.1, 0.8, deep, ink); ctx.fillStyle = deep; ctx.strokeStyle = ink; ctx.lineWidth = 0.6; rr(0.9, hy - 2.4, 1.6, 1.8, 0.3); ctx.fill(); ctx.stroke() }
   if (K.canteen) ell(-2.4, hy - 0.4, 1.1, 1.5, deep, ink, 0.6)
 }
-function dirtLegs(pts: number[][]) { ctx.lineCap = 'butt'; ctx.strokeStyle = dirtCol('112,86,52', .42); ctx.lineWidth = 3; for (const [a, b, c, d] of pts) { ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke() } }
+// side-view gear (pack, radio, straps, pouches, canteen) on a torso that isn't upright: the
+// standing torso (hip at (0, -10)) is turned by a around the hip and moved to (hx, hy)
+function gearSide(hx: number, hy: number, a: number, P: Pal, back: boolean) {
+  ctx.save(); ctx.translate(hx, hy); ctx.rotate(a); ctx.translate(0, 10)
+  if (back) packSide(-10, P); else strapsSide(-10, -16.5, P)
+  ctx.restore()
+}
+function dirtLegs(pts: number[][]) { if (legsPosed()) return; ctx.lineCap = 'butt'; ctx.strokeStyle = dirtCol('112,86,52', .42); ctx.lineWidth = 3; for (const [a, b, c, d] of pts) { ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke() } }
 function grime(dx: number) {
   if (!GRIME) return
   for (const g of GRIME) { ctx.fillStyle = g.light ? dirtCol('235,225,200', .22) : dirtCol('80,62,36', .38); ctx.beginPath(); ctx.ellipse(g.x * dx, g.y, g.r, g.r * 0.7, 0.6, 0, TAU); ctx.fill() }
@@ -336,8 +358,10 @@ function figureBody(kind: FigKind, view: View, prone: boolean, P: Pal, stump: bo
   if (prone) {
     if (view === 'side') {
       baseDisc(-3, 12, 3.2, P); ctx.translate(0, -1.6)
-      limb(-14, -1.4, -8, -2.4, 2.8, deep, ink)
+      leg(1, [[-8, -2.4], [-14, -1.4]], [2.8], deep, ink)
+      gearSide(-8, -2.6, Math.PI / 2 - 0.09, P, true)
       limb(-8, -2.6, 1, -3.4, 5, col, ink); shine(-7, -4.4, 0, -5)
+      gearSide(-8, -2.6, Math.PI / 2 - 0.09, P, false)
       part('head', 3.4, -3.7, () => headSide(3.4, -6, P))
       part('weapon', 0.2, -2.4, () => { mgSide(0.2, -2.4, 15.5, -2.6, P); gun(11.5, -2.6, 10.4, 0, 1, ink); gun(11.5, -2.6, 12.8, 0, 1, ink) })
       part('arm1', 1.4, -4.2, () => arm(1.4, -4.2, 5.6, -3.3, 2, col, ink))
@@ -353,8 +377,9 @@ function figureBody(kind: FigKind, view: View, prone: boolean, P: Pal, stump: bo
       baseDisc(0, 7.5, 3.3, P); ctx.translate(0, -1.6)
       part('weapon', 0, -11, () => { gun(0, -11, 0, -11 - 6.5 * GL, 2.4 * T, ink); ctx.strokeStyle = ink; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(-3, -13); ctx.moveTo(0, -15); ctx.lineTo(3, -13); ctx.stroke() })
       limb(0, -4, 0, -9.5, 5.2, col, ink)
+      strapsFront(6.6, P, true); packBack(7.2, P)
       part('head', 0, -8, () => headBack(0, -10.4, P))
-      limb(-1.8, -0.6, -2, -4, 2.4, deep, ink); limb(1.8, -0.6, 2, -4, 2.4, deep, ink)
+      leg(1, [[-2, -4], [-1.8, -0.6]], [2.4], deep, ink); leg(2, [[2, -4], [1.8, -0.6]], [2.4], deep, ink)
     }
     return
   }
@@ -362,17 +387,19 @@ function figureBody(kind: FigKind, view: View, prone: boolean, P: Pal, stump: bo
   if (kind === 'rifleAim') {
     // deep crouch: back knee on the ground, sitting low on the heel, rifle low across the chest
     if (view === 'side') {
-      limb(-1, -4.6, -2.6, -0.9, 3, deep, ink); limb(-2.6, -0.9, -7.8, -0.7, 2.6, deep, ink)
-      limb(0, -4.6, 5.2, -6, 3, col, ink); limb(5.2, -6, 5.4, 0, 3, col, ink)
+      leg(2, [[-1, -4.6], [-2.6, -0.9], [-7.8, -0.7]], [3, 2.6], deep, ink)
+      leg(1, [[0, -4.6], [5.2, -6], [5.4, 0]], [3, 3], col, ink)
       dirtLegs([[-7.8, -0.7, -4.5, -0.8], [5.4, 0, 5.3, -2.4], [-2.6, -0.9, -2.4, -0.9]])
+      gearSide(0, -4.6, 0.535, P, true)
       limb(0, -4.6, 3.2, -10, 5.4, col, ink); shine(-1, -5.2, 1.6, -9.4); ctx.save(); ctx.translate(1.8, 4.2); grime(0.9); ctx.restore()
+      gearSide(0, -4.6, 0.535, P, false)
       part('arm2', 1.8, -10, () => arm(1.8, -10, 2.4, -8.6, 2.1, col, ink))
       part('weapon', -0.5, -9.6, () => rifle(-0.5, -9.6, 15.1, -10.2, P))
       part('arm1', 3.2, -9.8, () => arm(3.2, -9.8, 8, -9.6, 2.1, col, ink))
       part('head', 4.6, -10.1, () => headSide(4.6, -12.4, P))
     } else {
       const front = view === 'front'
-      limb(-2, -4, -3.4, 0, 3, front ? deep : col, ink); limb(2, -4.2, 3.6, -3, 3, front ? col : deep, ink); limb(3.6, -3, 3.4, 0, 3, front ? col : deep, ink)
+      leg(1, [[-2, -4], [-3.4, 0]], [3], front ? deep : col, ink); leg(2, [[2, -4.2], [3.6, -3], [3.4, 0]], [3, 3], front ? col : deep, ink)
       dirtLegs([[-3.4, 0, -3, -2.4], [3.4, 0, 3.4, -2.2]])
       if (!front) part('weapon', 1.2, -9.2, () => rifle(1.2, -9.2, 1.9, -19.2, P))
       limb(0, -4.4, 0, -9.4, 6.4, col, ink); ctx.save(); ctx.translate(0, 3.6); grime(1.4); ctx.restore()
@@ -391,8 +418,8 @@ function figureBody(kind: FigKind, view: View, prone: boolean, P: Pal, stump: bo
   }
   if (view === 'side') {
     const kneel = kind === 'bazooka'
-    if (kneel) { limb(-1, -8, -5.5, -3, 3, deep, ink); limb(-5.5, -3, -7.5, 0, 2.6, deep, ink); limb(0, -8, 4.5, -7, 3, col, ink); limb(4.5, -7, 4.5, 0, 3, col, ink); dirtLegs([[-7.5, 0, -6.6, -2], [4.5, 0, 4.5, -2.6], [-5.5, -3, -5.5, -3]]) }
-    else { limb(-0.5, -10, -4.5 * sd, 0, 3, deep, ink); limb(0.5, -10, 4 * sd, 0, 3, col, ink); dirtLegs([[-4.5 * sd, 0, -3.7 * sd, -2.8], [4 * sd, 0, 3.4 * sd, -2.8]]) }
+    if (kneel) { leg(2, [[-1, -8], [-5.5, -3], [-7.5, 0]], [3, 2.6], deep, ink); leg(1, [[0, -8], [4.5, -7], [4.5, 0]], [3, 3], col, ink); dirtLegs([[-7.5, 0, -6.6, -2], [4.5, 0, 4.5, -2.6], [-5.5, -3, -5.5, -3]]) }
+    else { leg(2, [[-0.5, -10], [-4.5 * sd, 0]], [3], deep, ink); leg(1, [[0.5, -10], [4 * sd, 0]], [3], col, ink); dirtLegs([[-4.5 * sd, 0, -3.7 * sd, -2.8], [4 * sd, 0, 3.4 * sd, -2.8]]) }
     const hy = kneel ? -8 : -10, top = kneel ? -14.5 : -16.5
     // the upper body leans forward from the hip
     if (K.lean) { ctx.translate(0, hy); ctx.rotate(K.lean * Math.PI / 180); ctx.translate(0, -hy) }
@@ -419,7 +446,7 @@ function figureBody(kind: FigKind, view: View, prone: boolean, P: Pal, stump: bo
       part('arm2', 0.8, -15.4, () => arm(0.8, -15.4, 2, -11.2, 2.2, col, ink)); part('arm1', 1.4, -15.2, () => arm(1.4, -15.2, 6.4, -10.6, 2.2, col, ink))
     }
   } else if (view === 'front') {
-    limb(-1.2, -10, -3 * sd, 0, 3, deep, ink); limb(1.2, -10, 3 * sd, 0, 3, col, ink); dirtLegs([[-3 * sd, 0, -2.6 * sd, -3], [3 * sd, 0, 2.6 * sd, -3]])
+    leg(1, [[-1.2, -10], [-3 * sd, 0]], [3], deep, ink); leg(2, [[1.2, -10], [3 * sd, 0]], [3], col, ink); dirtLegs([[-3 * sd, 0, -2.6 * sd, -3], [3 * sd, 0, 2.6 * sd, -3]])
     if (kind === 'flame' && K.gun !== 'single') { ctx.fillStyle = STEEL; ctx.fillRect(-4.6, -16, 1.6, 5); ctx.fillRect(3, -16, 1.6, 5) }
     limb(0, -10.5, 0, -16.5, 6.2, col, ink); shine(-2.2, -11, -2.2, -15.6); grime(1.4)
     strapsFront(0, P, false)
@@ -450,7 +477,7 @@ function figureBody(kind: FigKind, view: View, prone: boolean, P: Pal, stump: bo
       part('weapon', 0.2, -10.6, () => { ball(0.2, -10.6, 1.6, P.deep, ink, 0.6); ball(0.2, -10.6, 0.8, '#111'); if (lit) ball(0.2, -10.6, 1.5, 'rgba(255,170,60,.95)') })
     }
   } else {
-    limb(-1.2, -10, -3 * sd, 0, 3, col, ink); limb(1.2, -10, 3 * sd, 0, 3, deep, ink); dirtLegs([[-3 * sd, 0, -2.6 * sd, -3], [3 * sd, 0, 2.6 * sd, -3]])
+    leg(1, [[-1.2, -10], [-3 * sd, 0]], [3], col, ink); leg(2, [[1.2, -10], [3 * sd, 0]], [3], deep, ink); dirtLegs([[-3 * sd, 0, -2.6 * sd, -3], [3 * sd, 0, 2.6 * sd, -3]])
     if (kind === 'rifle') part('weapon', 4.6, -15.8, () => rifle(4.6, -15.8, -8.0, -10.8, P))
     if (kind === 'mg') part('weapon', -1.5, -12, () => { const w = K.gun === 'light' ? 2.2 : 3.8; gun(-1.5, -12, -1.5 + 6.3 * GL, -12 - 12.5 * GL, w * T, ink); if (K.gun !== 'light') for (let i = 0; i < 3; i++) ball(0.5 + i * 1.3, -16 - i * 2.5, 0.5, P.light) })
     limb(0, -10.5, 0, -16.5, 6.2, col, ink); grime(1.4)

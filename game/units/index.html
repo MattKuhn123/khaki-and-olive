@@ -76,6 +76,15 @@ button.inline{align-self:flex-start;margin:4px 0 0 8px}
 .chips{display:flex;flex-wrap:wrap;gap:4px;padding-left:8px;margin:2px 0}
 .chips button{min-height:30px;padding:4px 10px;font-size:13px}
 .chips button[aria-pressed=true]{background:var(--khaki);color:var(--ink);border-color:var(--khaki)}
+.sec{border-top:1px solid var(--line);padding-top:4px}
+.sec>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px;padding:4px 0}
+.sec>summary::-webkit-details-marker{display:none}
+.sec>summary::before{content:"▸";color:var(--muted);font-size:12px;transition:transform .15s}
+.sec[open]>summary::before{transform:rotate(90deg)}
+.sec>summary h2{margin:0}
+.sec{display:flex;flex-direction:column;gap:2px}
+.sec>.note{margin:0 0 4px}
+h3{margin:8px 0 0 8px;font:600 12px var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .posebox{display:flex;flex-direction:column;gap:2px}
 .posebox .btns{padding-left:8px;margin-top:4px}
 #sheet{touch-action:none}
