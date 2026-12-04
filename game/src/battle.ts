@@ -32,7 +32,7 @@ type Group = { title: string; rows: Row[] }
 function groups(): Group[] {
   const g: Group[] = []
   for (const k of KINDS) g.push({ title: `Soldier: ${STATS.units[k].name.toLowerCase()}`.replace('Soldier: tank', 'Vehicle: tank'), rows: ['hp', 'speed', 'sight', 'profile', 'size'].map(f => ({ path: ['units', k, f], label: FIELD[f] })) })
-  for (const w of Object.keys(STATS.weapons)) g.push({ title: WEAPON_NAME[w] ?? w, rows: Object.keys((STATS.weapons as any)[w]).map(f => ({ path: ['weapons', w, f], label: FIELD[f] ?? f })) })
+  for (const w of Object.keys(STATS.weapons)) g.push({ title: WEAPON_NAME[w] ?? w, rows: Object.keys((STATS.weapons as any)[w]).filter(f => typeof (STATS.weapons as any)[w][f] !== 'string').map(f => ({ path: ['weapons', w, f], label: FIELD[f] ?? f })) })
   g.push({ title: 'Grenades (riflemen vs tanks)', rows: (['range', 'cooldown', 'damage', 'chance'] as const).map(f => ({ path: ['grenade', f], label: f === 'chance' ? 'Chance it lands on the tank' : FIELD[f] })) })
   g.push({ title: 'Combat rules', rows: ['coverHard', 'coverScrub', 'movingShooter', 'movingTarget', 'suppressedAccuracy', 'pinnedAt', 'suppressionRecovery', 'blastPush', 'flameCone', 'rocketSpeed', 'friendlyFire'].map(f => ({ path: [f], label: FIELD[f] })) })
   g.push({ title: 'Stray bullets', rows: ['width', 'reach', 'chance'].map(f => ({ path: ['stray', f], label: FIELD[f] })) })
