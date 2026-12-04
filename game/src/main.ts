@@ -22,6 +22,8 @@ let mission: MissionDef = MISSIONS[0]
 let sim: Sim | null = null
 let running = false, paused = false, speedMul = 1
 let selected: Squad | null = null, allSel = false, armedPower: PowerId | null = null
+// a call-in waiting for the player to tap the command post it should arrive at
+let armedCall: SpecialId | 'rifles' | null = null
 const radioLog: { from: string; text: string }[] = []
 let banner: { until: number; tip?: string } | null = null
 
@@ -35,7 +37,7 @@ let loadout: PowerId[] = loadPowers(mission)
 function newGame(powers = loadout) {
   sim = new Sim(mission, { seed: (Math.random() * 1e9) | 0, powers })
   rend.setSim(sim, true)
-  selected = null; allSel = false; armedPower = null; radioLog.length = 0
+  selected = null; allSel = false; armedPower = null; armedCall = null; radioLog.length = 0
   buildCards(); buildCallIn(); buildSupport(); drainEvents(); ui()
 }
 function startGame(powers: PowerId[]) {
@@ -136,27 +138,36 @@ function buildCallIn() {
     b.addEventListener('click', () => callIn(id)); box.appendChild(b)
   }
 }
-function callRifles() {
+// Pressing a call-in button arms it and lights up your command posts; tapping the map then
+// brings the unit in at the post nearest the tap. With only one post it comes in right away.
+function armCall(what: SpecialId | 'rifles') {
   if (!sim || !running || sim.over) return
-  const near = selected && selected.members.some(m => m.alive) ? centroid(selected.members.filter(m => m.alive)) : rend.mouse ?? undefined
-  const sq = sim.callRifles(near ?? undefined)
-  if (sq) { drainEvents(); buildCards(); select(sq) }
+  if (armedCall === what) { armedCall = null; ui(); return }
+  if (!(what === 'rifles' ? sim.riflesReady() : sim.specialReady(what))) return
+  armedPower = null
+  const cps = sim.commandPosts()
+  if (cps.length === 1) { armedCall = what; landCall(cps[0]); return }
+  armedCall = what; ui()
+}
+function landCall(at: { x: number; y: number }) {
+  const what = armedCall; armedCall = null
+  if (!sim || !what) return ui()
+  const sq = what === 'rifles' ? sim.callRifles(at) : sim.callSpecial(what, at)
+  if (sq) {
+    drainEvents(); buildCards(); select(sq)
+    if (what !== 'rifles') { wheelHint = SPECIAL_HINT[what]; setTimeout(() => { if (wheelHint === SPECIAL_HINT[what]) wheelHint = '' }, 6000) }
+  }
   ui()
 }
-function callIn(id: SpecialId) {
-  if (!sim || !running || sim.over) return
-  const near = selected && selected.members.some(m => m.alive) ? centroid(selected.members.filter(m => m.alive)) : rend.mouse ?? undefined
-  const sq = sim.callSpecial(id, near ?? undefined)
-  if (sq) { drainEvents(); buildCards(); select(sq); wheelHint = SPECIAL_HINT[id]; setTimeout(() => { if (wheelHint === SPECIAL_HINT[id]) wheelHint = '' }, 6000) }
-  ui()
-}
+function callRifles() { armCall('rifles') }
+function callIn(id: SpecialId) { armCall(id) }
 function buildSupport() {
   const box = $('support'); box.innerHTML = ''; if (!sim) return
   box.style.setProperty('--nsup', String(Math.max(1, sim.powers.length)))
   for (const k of sim.powers) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'cmd sup'; b.id = 'sup-' + k
     b.innerHTML = `<span class="nm">${POWER_INFO[k].short}</span><span class="cd" id="cd-${k}"></span>`
-    b.addEventListener('click', () => { if (!sim || !running || sim.over || !sim.powerReady(k)) return; armedPower = armedPower === k ? null : k; ui() })
+    b.addEventListener('click', () => { if (!sim || !running || sim.over || !sim.powerReady(k)) return; armedPower = armedPower === k ? null : k; armedCall = null; ui() })
     box.appendChild(b)
   }
   ;($('support').closest('.box') as HTMLElement).hidden = !sim.powers.length
@@ -172,12 +183,14 @@ function ui() {
   pumpTips()
   {
     const b = $('call-rifles') as HTMLButtonElement, full = sim.riflesOnField() >= STATS.riflemen.cap, wait = Math.ceil(sim.rifles.readyAt - sim.t)
-    b.disabled = !(sim.riflesReady() && running)
+    if (armedCall === 'rifles' && !sim.riflesReady()) armedCall = null
+    b.disabled = !(sim.riflesReady() && running); b.classList.toggle('on', armedCall === 'rifles')
     b.querySelector('.cd')!.textContent = full ? (phone ? 'full' : `${STATS.riflemen.cap} out`) : wait > 0 ? `${wait}s` : phone ? '' : 'ready'
   }
   for (const id of sim.roster) {
     const b = $('call-' + id) as HTMLButtonElement, st = sim.specials[id], ready = sim.specialReady(id) && running
-    b.disabled = !ready; b.classList.toggle('out', st.left <= 0)
+    if (armedCall === id && !sim.specialReady(id)) armedCall = null
+    b.disabled = !ready; b.classList.toggle('out', st.left <= 0); b.classList.toggle('on', armedCall === id)
     b.querySelector('.left')!.textContent = `×${st.left}`
     const wait = Math.ceil(st.readyAt - sim.t)
     b.querySelector('.cd')!.textContent = st.left <= 0 ? 'none left' : wait > 0 ? `${wait}s` : phone ? '' : 'ready'
@@ -196,8 +209,9 @@ function ui() {
   $('pname').textContent = allSel ? 'All' : sq ? sq.name : ''
   document.querySelectorAll<HTMLButtonElement>('#posture button[data-p]').forEach(b => b.classList.toggle('on', pq.length > 0 && pq.every(q => q.posture === b.dataset.p)))
   const hint = $('orderHint')
-  hint.classList.toggle('teach', !armedPower && wheelUses < 3 && !sim.over && has)
-  hint.innerHTML = armedPower ? POWER_INFO[armedPower].hint
+  hint.classList.toggle('teach', !armedPower && !armedCall && wheelUses < 3 && !sim.over && has)
+  hint.innerHTML = armedCall ? `<b>${touchUI ? 'Tap' : 'Click'} a lit command post</b> to bring ${armedCall === 'rifles' ? 'the riflemen' : 'the ' + STATS.specials[armedCall].label} in there. Press the button again to cancel.`
+    : armedPower ? POWER_INFO[armedPower].hint
     : !has ? (touchUI ? '<b>Hold your finger</b> on the map to send everyone, or tap a squad card to pick one squad.' : '<b>Right-click</b> the map to send everyone, or click a squad card (or press 1 to 9) to pick one squad.')
     : wheelHint || (touchUI ? `<b>Hold your finger</b> on the map to send ${allSel ? 'everyone' : sq!.name} there, or on an enemy to attack it. ↩ falls back.` : `<b>Right-click</b> the map to send ${allSel ? 'everyone' : sq!.name} there, or an enemy to attack it. ↩ (or H) falls back.`)
   const chip = (txt: string, own: string) => `<span class="chip" data-own="${own}">${txt}</span>`
@@ -213,7 +227,7 @@ function ui() {
 // ---------------- end of mission ----------------
 function endGame(result: 'win' | 'lose') {
   if (!sim) return
-  selected = null; allSel = false; armedPower = null; musicSting(result === 'win')
+  selected = null; allSel = false; armedPower = null; armedCall = null; musicSting(result === 'win')
   $('stTime').textContent = fmtT(sim.t); $('stK').textContent = String(sim.stats.specialsLost); $('stO').textContent = String(sim.stats.oLost)
   $('endEyebrow').textContent = `${mission.name} · ${result === 'win' ? 'complete' : 'failed'}`
   const et = mission.endText(sim, result); $('endTitle').textContent = et.title; $('endText').textContent = et.text
@@ -270,6 +284,7 @@ cv.addEventListener('wheel', e => { e.preventDefault(); const m = localXY(e.clie
 function tapAt(e: PointerEvent) {
   if (!sim || !running || sim.over) return
   const p = toWorld(e.clientX, e.clientY), l = localXY(e.clientX, e.clientY)
+  if (armedCall) { landCall(sim.nearestCp(p)); return }
   if (armedPower) { sim.callPower(armedPower, p); armedPower = null; drainEvents(); ui(); return }
   const tag = rend.tagRects.find(t => l.x >= t.x - 4 && l.x <= t.x + t.w + 4 && l.y >= t.y - 6 && l.y <= t.y + t.h + 6)
   if (tag) { select(tag.sq); return }
@@ -290,7 +305,7 @@ let lp: { cx: number; cy: number; raf: number } | null = null
 const lpRing = document.createElement('div'); lpRing.className = 'lpring'; lpRing.hidden = true; mapwrap.appendChild(lpRing)
 const wrapXY = (cx: number, cy: number) => { const r = mapwrap.getBoundingClientRect(); return { x: cx - r.left, y: cy - r.top } }
 function lpStart(cx: number, cy: number) {
-  lpCancel(); if (!sim || !running || sim.over || armedPower) return
+  lpCancel(); if (!sim || !running || sim.over || armedPower || armedCall) return
   const t0 = performance.now(), w = wrapXY(cx, cy)
   lp = { cx, cy, raf: 0 }
   const step = (now: number) => {
@@ -319,7 +334,7 @@ function pressContext(p: { x: number; y: number }, mine: Set<Squad>): PressCtx {
 function pressOrder(cx: number, cy: number) {
   if (!sim || !running || sim.over) return
   const p = toWorld(cx, cy)
-  armedPower = null
+  armedPower = null; armedCall = null
   // nobody picked yet: the order goes to everyone
   if (!(selected && selected.members.some(m => m.alive))) { selectAll(); if (!selected) return }
   const sq = selected!
@@ -355,9 +370,9 @@ window.addEventListener('keydown', e => {
   const ck: Record<string, SpecialId> = { g: 'mg', b: 'bazooka', t: 'tank', f: 'flame' }
   if (ck[k]) return callIn(ck[k])
   if (k === 'r') return callRifles()
-  for (const pk of sim.powers) if (POWER_INFO[pk].key === k && sim.powerReady(pk)) { armedPower = armedPower === pk ? null : pk; ui(); return }
+  for (const pk of sim.powers) if (POWER_INFO[pk].key === k && sim.powerReady(pk)) { armedPower = armedPower === pk ? null : pk; armedCall = null; ui(); return }
   if (k === 'h') { for (const q of selSquads()) fallBack(q); return }
-  if (k === 'escape') { armedPower = null; ui() }
+  if (k === 'escape') { armedPower = null; armedCall = null; ui() }
 })
 
 // ---------------- briefing ----------------
@@ -440,7 +455,7 @@ function frame(now: number) {
     drainEvents()
     rend.step(dt * speedMul)
   } else if (sim?.over) { drainEvents(); rend.step(dt) }
-  rend.render({ squads: selSquads(), all: allSel }, armedPower)
+  rend.render({ squads: selSquads(), all: allSel }, armedPower, !!armedCall)
   if (sim) { let hot = false; for (const s of sim.units) if (s.alive && ((s.side === 'olive' && sim.visK.has(s)) || sim.t - s.lastFired < 3)) { hot = true; break } musicTick(hot, sim.t, running && !paused && !sim.over) }
   uiT -= dt; if (uiT <= 0) { uiT = 0.25; ui() }
   requestAnimationFrame(frame)
