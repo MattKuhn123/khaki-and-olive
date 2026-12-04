@@ -43,7 +43,7 @@ const SLIDERS: [Key, string, number, number, number][] = [
   ['walkBob', 'Walk hop', 0, 4, 0.1],
   ['walkSway', 'Walk sway', 0, 0.2, 0.005],
   ['meltTime', 'Melt time (s)', 0.3, 5, 0.1],
-  ['iconSwitchPx', 'Icons below (px tall)', 0, 40, 1],
+  ['figureZoom', 'Figures from zoom (game)', 1, 4, 0.1],
   ['iconSize', 'Icon size', 3, 12, 0.5],
 ]
 const COLORS: [keyof TeamColors, string][] = [['col', 'Body'], ['deep', 'Shade'], ['light', 'Light'], ['ink', 'Outline'], ['tread', 'Treads']]
@@ -191,7 +191,7 @@ const arena: MissionDef = {
   hud: () => [], endText: () => ({ title: '', text: '' }),
 }
 const skCv = $('skirmish') as HTMLCanvasElement
-const rend = new Renderer(skCv); rend.hud = false
+const rend = new Renderer(skCv); rend.hud = false; rend.forceFigures = true
 let sim: Sim, overAt = 0
 function newFight() {
   sim = new Sim(arena, { seed: (Math.random() * 1e9) | 0, noRifles: true })

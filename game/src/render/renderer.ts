@@ -37,6 +37,8 @@ export class Renderer {
   parts: Part[] = []; decals: Decal[] = []; flyers: Flyer[] = []
   vis = new Map<Unit, Vis>(); corpses: Corpse[] = []; bits: Bit[] = []
   figMode = true; FS = 1; TS = 1
+  /** Labs that should always show figures (the figure lab) set this. */
+  forceFigures = false
   hud = true // the figure lab turns off order lines, squad tags and callouts
   tracers: { x1: number; y1: number; x2: number; y2: number; life: number; side: Side; heavy?: boolean; mg?: boolean }[] = []
   callouts: { x: number; y: number; text: string; col: string; t0: number }[] = []
@@ -220,11 +222,11 @@ export class Renderer {
 
   // ---------------- drawing ----------------
   private us() { return clamp(0.55 / this.view.sc, 1, 1.7) }
-  // Figure scale grows a little when zoomed out; below a size on screen we switch to map icons.
+  // Figure scale grows a little when zoomed out. Below LOOK.figureZoom the map shows icons instead.
   private scales() {
     const sc = this.view.sc
     this.FS = clamp(0.7 / sc, LOOK.figureSize, Math.max(2, LOOK.figureSize)); this.TS = clamp(0.6 / sc, LOOK.tankSize, Math.max(1.6, LOOK.tankSize))
-    this.figMode = 21 * this.FS * sc >= LOOK.iconSwitchPx
+    this.figMode = this.forceFigures || this.view.zoom >= LOOK.figureZoom - 1e-6
   }
   private drawShadow(s: Unit) {
     if (s.armored) return
@@ -273,7 +275,10 @@ export class Renderer {
     F.setCtx(ctx); ctx.save()
     const fk = c.kind as FigKind
     if (!this.figMode) {
-      if (c.fling || c.t - c.land > 2.5) { ctx.restore(); return }
+      // icon view: the melted puddle stays on the ground; a cross marks a fresh death for a moment
+      const m = this.meltOf(c)
+      if (!c.fling && m > 0) F.drawPuddle(c.x, c.y, 8.5 * k * (0.25 + 0.75 * m), c.P, c.n, 1)
+      if (c.t - c.land > 2.5) { ctx.restore(); return }
       const r = LOOK.iconSize / this.view.sc * 0.6; ctx.strokeStyle = c.P.ink; ctx.globalAlpha = 0.55; ctx.lineWidth = 1.6 / this.view.sc; ctx.beginPath(); ctx.moveTo(c.x - r, c.y - r); ctx.lineTo(c.x + r, c.y + r); ctx.moveTo(c.x + r, c.y - r); ctx.lineTo(c.x - r, c.y + r); ctx.stroke(); ctx.restore(); return
     }
     if (c.fling) {
@@ -376,6 +381,7 @@ export class Renderer {
       for (const b of this.bits) this.drawBit(b)
     } else {
       for (const c of this.corpses) this.drawCorpse(c)
+      for (const b of this.bits) this.drawBit(b) // helmets and bits stay on the ground in icon view too
       for (const s of shown) this.drawGlyph(s)
     }
     for (const pg of this.pings) { const f = (sim.t - pg.t0) / 1.2; if (f > 1) continue; ctx.strokeStyle = `rgba(226,122,59,${1 - f})`; ctx.lineWidth = 2 / sc; ctx.beginPath(); ctx.arc(pg.x, pg.y, (8 + f * 22) / Math.min(1, sc * 1.6), 0, 7); ctx.stroke() }

@@ -278,7 +278,11 @@ function tapAt(e: PointerEvent) {
   for (const u of sim.units) if (u.alive && u.side === 'khaki') { const d = dist(u, p) - (u.armored ? 12 : 0); if (d < bd) { bd = d; best = u.squad } }
   if (best) select(best)
 }
-$('zin').addEventListener('click', () => rend.zoomAt(rend.view.zoom * 1.4, rend.view.cw / 2, rend.view.ch / 2))
+// + goes straight to full zoom (plastic figures), on the selected squad if there is one
+$('zin').addEventListener('click', () => {
+  const al = selected && !allSel ? selected.members.filter(m => m.alive) : []
+  rend.view.zoom = 4; if (al.length) { const c = centroid(al); rend.centerOn(c.x, c.y) } else rend.updateView()
+})
 $('zout').addEventListener('click', () => rend.zoomAt(rend.view.zoom / 1.4, rend.view.cw / 2, rend.view.ch / 2))
 $('zfit').addEventListener('click', () => { rend.view.zoom = 1; rend.updateView() })
 
