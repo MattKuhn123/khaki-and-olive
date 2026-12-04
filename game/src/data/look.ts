@@ -66,7 +66,7 @@ export const LOOK = {
   kits: {
     rifle: kit({ pack: 'bedroll', gun: 'rifle' }),
     mg: kit({ pack: 'ammo', gun: 'heavy' }),
-    bazooka: kit({ pack: 'field', gun: 'tube' }),
+    bazooka: kit({ pack: 'field', gun: 'flared', pouches: true, crossbelts: true, gunLength: 0.85, gunThick: 0.65, stride: 1.1 }), // Matt's pick 2026-12-04
     flame: kit({ pack: 'none', gun: 'twin' }),
   },
   tank: { turret: 'round', turretSize: 1, barrelLength: 1, barrelThick: 1, hullHeight: 1, wheels: 5, hatch: true, turretMg: false } as TankLook,
