@@ -17,6 +17,7 @@ export interface Unit {
   hp: number; maxHp: number; alive: boolean
   cool: number; burstLeft: number; grenadeCool: number
   path: Pt[] | null; pi: number; spot: Pt | null
+  post?: Pt | null   // where his squad's last order put him (a Defensive squad goes back here)
   supp: number
   target: Unit | null; nextScan: number
   lastFired: number; lastShotAt: number; lastTargetAt: number
@@ -29,6 +30,8 @@ export interface Unit {
 
 /** What a squad is doing right now, shown on its map tag and card. */
 export type Activity = 'regroup' | 'nosgt' | 'pinned' | 'fallback' | 'escort' | 'flank' | 'pin' | 'attack' | 'capture' | 'moving' | 'fighting' | 'cover' | 'waiting'
+/** How far a squad will go after enemies on its own. Set on the squad, it holds for every order. */
+export type Posture = 'aggressive' | 'defensive' | 'hold'
 export type SquadRole = 'rifle' | 'special' | 'para' | 'olive'
 export type OliveAI = 'garrison' | 'patrol' | 'assault' | null
 
@@ -55,6 +58,7 @@ export interface Squad {
   engaged: boolean
   calledAt: number
   act?: Activity
+  posture?: Posture  // khaki only; olive is scripted
 }
 
 export interface ControlPoint {

@@ -8,7 +8,7 @@ import { Renderer } from './render/renderer'
 import { clamp, dist } from './sim/geom'
 import { fmtT, RANKS, reportData } from './sim/report'
 import { centroid, DT, Sim } from './sim/sim'
-import type { Squad, Unit } from './sim/types'
+import type { Posture, Squad, Unit } from './sim/types'
 
 const $ = (id: string) => document.getElementById(id)!
 const touchUI = window.matchMedia?.('(pointer: coarse)').matches
@@ -98,6 +98,12 @@ function buildCards() {
     box.appendChild(b); cardEls.set(sq, b)
   }
 }
+function setPosture(p: Posture) {
+  if (!sim || sim.over || !selected) return
+  for (const q of allSel ? liveSquads() : [selected]) sim.setPosture(q, p)
+  drainEvents(); ui()
+}
+document.querySelectorAll<HTMLButtonElement>('#posture button').forEach(b => b.addEventListener('click', () => setPosture(b.dataset.p as Posture)))
 function fallBack(sq: Squad) {
   if (!sim || !running || sim.over || !sq.members.some(m => m.alive)) return
   sim.issue(sq, 'fallback', 0, 0); drainEvents(); ui()
@@ -176,6 +182,12 @@ function ui() {
     $('cd-' + k).textContent = left > 0 ? `${left}s` : P.kind === 'cp' ? `${P.cost}CP` : ''
   }
   const sq = selected, has = !!(sq && sq.members.some(m => m.alive) && !sim.over)
+  // the selected squad's details: name, what it's doing, posture
+  const pq = has ? (allSel ? liveSquads() : [sq!]) : []
+  $('posture').hidden = !pq.length
+  $('selTitle').textContent = !pq.length ? 'Orders' : allSel ? 'All squads' : `${sq!.name} · ${ACT_LABEL[sim.activity(sq!)]}`
+  $('pname').textContent = allSel ? 'All' : sq ? sq.name : ''
+  document.querySelectorAll<HTMLButtonElement>('#posture button').forEach(b => b.classList.toggle('on', pq.length > 0 && pq.every(q => q.posture === b.dataset.p)))
   const hint = $('orderHint')
   hint.classList.toggle('teach', !armedPower && wheelUses < 3 && !sim.over && has)
   hint.innerHTML = armedPower ? POWER_INFO[armedPower].hint
