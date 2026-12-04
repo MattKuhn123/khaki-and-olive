@@ -4,6 +4,41 @@
 
 export interface TeamColors { col: string; deep: string; light: string; ink: string; tread: string }
 
+// What each soldier type wears and carries. Pieces are mixed from WWII, Vietnam and Napoleonic
+// kit, picked for looks, not history. 'own' holds this type's own value for any "All soldiers"
+// number (figureSize, headSize, bodyWidth, bodyHeight, outline, chamfer, shine, grime, recoil);
+// anything not in 'own' follows the All soldiers setting.
+export type Hat = 'pot' | 'brodie' | 'boonie' | 'shako' | 'bicorne'
+export type Pack = 'none' | 'field' | 'bedroll' | 'ammo' | 'alice' | 'knapsack'
+export type Shared = 'figureSize' | 'headSize' | 'bodyWidth' | 'bodyHeight' | 'outline' | 'chamfer' | 'shine' | 'grime' | 'recoil'
+export interface Kit {
+  own: Partial<Record<Shared, number>>
+  hat: Hat // pot = WWII steel pot, brodie = flat dish helmet, boonie = Vietnam jungle hat, shako = tall Napoleonic cap, bicorne = Napoleonic two-point hat
+  pack: Pack // field = small haversack, bedroll = haversack with a rolled blanket, ammo = big ammo box, alice = Vietnam frame pack, knapsack = Napoleonic square pack with blanket roll
+  canteen: boolean // canteen at the hip
+  pouches: boolean // ammo pouches on the belt
+  bandolier: boolean // cloth ammo bandolier across the chest
+  crossbelts: boolean // Napoleonic X straps over the chest
+  radio: boolean // field radio with an aerial on the back
+  gun: string // weapon style: rifle (rifle | musket | assault), mg (heavy | light), bazooka (tube | flared | rocket), flame (twin | single | triple)
+  gunLength: number // weapon length (1 = normal)
+  gunThick: number // weapon thickness (1 = normal)
+  bayonet: boolean // blade on the muzzle (rifles only)
+  lean: number // forward lean of the upper body in degrees, side view (0 = upright)
+  stride: number // how far apart the feet stand (1 = normal)
+}
+export interface TankLook {
+  turret: 'round' | 'box' // turret shape
+  turretSize: number
+  barrelLength: number
+  barrelThick: number
+  hullHeight: number
+  wheels: number // road wheels along each track
+  hatch: boolean // commander's hatch on the turret
+  turretMg: boolean // machine gun on the turret roof
+}
+const kit = (k: Partial<Kit>): Kit => ({ own: {}, hat: 'pot', pack: 'field', canteen: false, pouches: false, bandolier: false, crossbelts: false, radio: false, gun: '', gunLength: 1, gunThick: 1, bayonet: false, lean: 0, stride: 1, ...k })
+
 export const LOOK = {
   // plastic colors: body, darker shade (back limbs, guns), lighter shade (faces, icons), outline, tank treads
   khaki: { col: '#bfab7f', deep: '#86744f', light: '#d2c29b', ink: '#3b3120', tread: '#665639' } as TeamColors,
@@ -27,5 +62,13 @@ export const LOOK = {
   iconHelmets: 0, // 1 = dropped helmets and bits show in icon view (0 = only at full zoom)
   figureZoom: 3.8, // the map shows icons until you zoom in at least this far (1 = whole map, 4 = all the way in), then plastic figures
   iconSize: 6, // map icon size in pixels
+  // each soldier type's gear, weapon and pose (the figure lab's per-type tabs)
+  kits: {
+    rifle: kit({ pack: 'bedroll', gun: 'rifle' }),
+    mg: kit({ pack: 'ammo', gun: 'heavy' }),
+    bazooka: kit({ pack: 'field', gun: 'tube' }),
+    flame: kit({ pack: 'none', gun: 'twin' }),
+  },
+  tank: { turret: 'round', turretSize: 1, barrelLength: 1, barrelThick: 1, hullHeight: 1, wheels: 5, hatch: true, turretMg: false } as TankLook,
 }
 export type Look = typeof LOOK
