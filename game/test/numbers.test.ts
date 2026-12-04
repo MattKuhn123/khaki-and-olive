@@ -2,7 +2,7 @@
 // (STATS.units[k].hp and the like) check every row of the table at once.
 import { describe, expect, it } from 'vitest'
 import { STATS, type OrderType, type PowerId, type SpecialId, type UnitKind, type WeaponId } from '../src/data/stats'
-import { sandbox } from '../src/missions/sandbox'
+import { sandbox, WAVE_START } from '../src/missions/sandbox'
 import { loadoutOk, reqOf } from '../src/sim/loadout'
 import { Sim } from '../src/sim/sim'
 import { dist } from '../src/sim/geom'
@@ -478,9 +478,10 @@ describe('Command points', () => {
     expect(sim.cp - c0).toBeCloseTo(STATS.commandPoints.perKill * 2 + 1, 6)
   })
   it(`each olive wave that comes in earns ${STATS.commandPoints.perWave}`, () => {
-    const sim = new Sim(sandbox, { seed: 3, events: false })
-    sim.ms.next = 0; const c0 = sim.cp
-    sim.tick()
+    const sim = new Sim(sandbox, { seed: 3, events: false, noRifles: true })
+    while (sim.t < WAVE_START - 0.05) sim.tick()
+    const c0 = sim.cp
+    while (!sim.ms.wave) sim.tick()
     expect(sim.ms.wave).toBe(1); expect(sim.cp - c0).toBeCloseTo(STATS.commandPoints.perWave, 6)
   })
 })

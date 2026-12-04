@@ -43,7 +43,6 @@ function waveSize(w: WaveSpec) { return w.rifles + (w.mg ?? 0) + (w.bazooka ?? 0
 
 function launchWave(sim: Sim) {
   const ms = sim.ms, n = ++ms.wave, w = WAVES[n - 1]
-  ms.next = sim.t + waveGap(n)
   const men: UnitKind[] = [...Array(w.mg ?? 0).fill('mg'), ...Array(w.bazooka ?? 0).fill('bazooka'), ...Array(w.rifles).fill('rifle')]
   let i = 0
   while (men.length) { const load = men.splice(0, 5); sim.sendTransport(LANES[(n + i) % 3] + sim.R(-30, 30), load, `Olive wave ${n}`, i); i++ }
@@ -102,26 +101,25 @@ export const sandbox: MissionDef = {
   },
   setup(sim) {
     const ms = sim.ms
-    ms.wave = 0; ms.next = WAVE_START; ms.waveSquads = []; ms.patrol = PATROL; ms.mortarStage = 0
+    ms.wave = 0; ms.waveSquads = []; ms.patrol = PATROL
     const W = sim.world, P = (x: number, y: number) => W.openPoint(x, y)
     sim.makeSquad('olive', 'olive', 'Mast garrison', 'M', [P(322, 289), P(345, 289), P(392, 289), P(415, 289), P(316, 268), P(366, 262)], ['rifle', 'rifle', 'mg', 'rifle', 'rifle', 'mg'], { ai: 'garrison' })
     sim.makeSquad('olive', 'olive', 'Well garrison', 'W', [P(1092, 447), P(1158, 440), P(1075, 515), P(1172, 512), P(1105, 557), P(1135, 557), P(1150, 490)], ['rifle', 'rifle', 'rifle', 'rifle', 'mg', 'rifle', 'bazooka'], { ai: 'garrison' })
     const patrol = sim.makeSquad('olive', 'olive', 'Patrol', 'P', [P(640, 470), P(625, 480), P(655, 482)], ['rifle', 'rifle', 'rifle'], { ai: 'patrol' })
     patrol.wp = 1; sim.issue(patrol, 'move', PATROL[1].x, PATROL[1].y, true)
-    ms.onCapture = (pt: { id: string; owner: string }) => {
-      if (pt.id === 'mast' && pt.owner === 'khaki' && !ms.mastBonus) { ms.mastBonus = true; sim.revealUntil = sim.t + 12; sim.radio('HQ', 'Reading their radio net. Olive positions marked for 12 seconds.') }
-      if (pt.id === 'well' && pt.owner === 'khaki' && !ms.wellMortars) { ms.wellMortars = sim.t; sim.banner('Mortars on the Well', 'Olive artillery is zeroing in. Spread out.'); sim.radio('HQ', 'Olive mortars ranging on the Well. Spread out.') }
-    }
+    const S = sim.script
+    // eight waves, closer together as they go
+    S.every(waveGap, launchWave, { from: WAVE_START, until: () => ms.wave >= WAVES.length, name: 'wave' })
+    // taking the Mast reads the olive radio net for 12 seconds
+    S.onCapture('mast', 'khaki', () => { sim.revealUntil = sim.t + 12; sim.radio('HQ', 'Reading their radio net. Olive positions marked for 12 seconds.') }, 'mast bonus')
+    // taking the Well brings olive mortars down on it four seconds later
+    S.onCapture('well', 'khaki', () => {
+      sim.banner('Mortars on the Well', 'Olive artillery is zeroing in. Spread out.'); sim.radio('HQ', 'Olive mortars ranging on the Well. Spread out.')
+      S.after(sim.t + 4, () => { const w = sim.point('well'); for (let i = 0; i < 5; i++) sim.shells.push({ x: w.x + sim.R(-90, 90), y: w.y + sim.R(-80, 80), land: sim.t + 1.6 + i * 1.8 }) }, 'well mortars')
+    }, 'well captured')
     sim.radio('HQ', 'Mission start. Olive holds the Mast and the Well. Take both.')
   },
-  tick(sim) {
-    const ms = sim.ms
-    if (ms.wellMortars && ms.mortarStage === 0 && sim.t - ms.wellMortars > 4) {
-      ms.mortarStage = 1; const w = sim.point('well')
-      for (let i = 0; i < 5; i++) sim.shells.push({ x: w.x + sim.R(-90, 90), y: w.y + sim.R(-80, 80), land: sim.t + 1.6 + i * 1.8 })
-    }
-    if (ms.wave < WAVES.length && sim.t >= ms.next) launchWave(sim)
-  },
+  tick() {},
   checkEnd(sim) {
     if (sim.point('rally').owner === 'olive') return 'lose'
     const both = sim.point('mast').owner === 'khaki' && sim.point('well').owner === 'khaki'
@@ -144,7 +142,7 @@ export const sandbox: MissionDef = {
       const left = (ms.waveSquads as any[]).reduce((n, q) => n + sim.aliveOf(q).length, 0) + sim.transports.reduce((n, t) => n + t.men.length, 0)
       chips.push(left ? { text: `Final wave: ${left} left`, short: `Last: ${left}`, own: 'alert' } : { text: 'Waves beaten', short: 'Waves done', own: 'khaki' })
     } else {
-      const nx = Math.max(0, Math.ceil(ms.next - sim.t))
+      const nx = Math.max(0, Math.ceil(sim.script.nextAt('wave') - sim.t))
       chips.push({ text: `Wave ${ms.wave}/${WAVES.length} · next in ${nx}s`, short: `W${ms.wave}/${WAVES.length} · ${nx}s`, own: nx <= 10 ? 'alert' : '' })
     }
     return chips

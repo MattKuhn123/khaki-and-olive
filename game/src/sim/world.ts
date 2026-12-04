@@ -4,7 +4,7 @@
 import { clamp, mulberry32, segPointDist, segRect, type Pt } from './geom'
 import type { ObstacleSpec } from '../missions/types'
 
-export type ObstacleKind = 'rock' | 'bld' | 'bags' | 'scrub' | 'post'
+export type ObstacleKind = 'rock' | 'bld' | 'bags' | 'scrub' | 'post' | 'gorge'
 export interface Obstacle {
   k: ObstacleKind
   post?: string        // for k === 'post': which landmark (mast, well)
@@ -25,6 +25,10 @@ export class World {
   readonly ob: Obstacle[] = []
   losOb: Obstacle[] = []; coverOb: Obstacle[] = []; blockOb: Obstacle[] = []; scrubOb: Obstacle[] = []
   blocked: Uint8Array; scrubG: Uint8Array; coverG: Uint8Array; danger: Float32Array
+  /** Cells on a road (only maps with roads fill it; snow slows men off them). */
+  roadG: Uint8Array
+  /** Path cost multiplier off the roads (deep snow); 1 on maps without roads. */
+  offRoadCost = 1
   // pathfinding scratch
   private hIdx: Int32Array; private hF: Float32Array; private hN = 0
   private gS: Float32Array; private came: Int32Array; private seen: Int32Array; private done: Int32Array; private gen = 0
@@ -32,6 +36,7 @@ export class World {
   constructor(w: number, h: number, specs: ObstacleSpec[], seed: number) {
     this.W = w; this.H = h; this.GW = Math.ceil(w / CELL); this.GH = Math.ceil(h / CELL); this.N = this.GW * this.GH
     const N = this.N
+    this.roadG = new Uint8Array(N)
     this.blocked = new Uint8Array(N); this.scrubG = new Uint8Array(N); this.coverG = new Uint8Array(N); this.danger = new Float32Array(N)
     this.hIdx = new Int32Array(N * 8); this.hF = new Float32Array(N * 8)
     this.gS = new Float32Array(N); this.came = new Int32Array(N); this.seen = new Int32Array(N); this.done = new Int32Array(N)
@@ -61,6 +66,24 @@ export class World {
         if (o.cover === 'hard' && d < 20) cv = 1
       }
       this.blocked[i] = b; this.scrubG[i] = sc; this.coverG[i] = cv
+    }
+  }
+
+  /** Mark the cells within `width` of these polylines as road. */
+  paveRoads(lines: Pt[][], width: number) {
+    for (let i = 0; i < this.N; i++) {
+      const x = this.ccx(i), y = this.ccy(i)
+      for (const L of lines) for (let k = 1; k < L.length; k++) if (segPointDist(L[k - 1].x, L[k - 1].y, L[k].x, L[k].y, x, y) < width) { this.roadG[i] = 1; break }
+    }
+  }
+  onRoad(p: Pt) { return this.roadG[this.cellOf(p.x, p.y)] === 1 }
+  /** Add obstacles during play (a blown bridge) and update only the grid around them. */
+  addObstacles(specs: ObstacleSpec[]) {
+    const rng = mulberry32(this.ob.length * 31 + 7)
+    for (const s of specs) {
+      const o = makeObstacle(s, rng); this.ob.push(o); this.index()
+      const r = o.c ? o.r : Math.max(o.w, o.h)
+      this.rebuildRegion(o.x - r, o.y - r, o.x + r + (o.c ? 0 : o.w), o.y + r + (o.c ? 0 : o.h))
     }
   }
 
@@ -116,8 +139,8 @@ export class World {
 
   // ---------------- Pathfinding ----------------
   cellCost(i: number, st: StanceCost) {
-    if (st === 'fallback') return 1
-    let c = 1; const sc = this.scrubG[i], cv = this.coverG[i]
+    if (st === 'fallback') return this.roadG[i] ? 1 : this.offRoadCost
+    let c = this.roadG[i] ? 1 : this.offRoadCost; const sc = this.scrubG[i], cv = this.coverG[i]
     if (st === 'cautious') { if (cv) c *= 0.8; else if (sc) c *= 0.9 }
     else if (sc) c *= 1.1
     return c + this.danger[i]
@@ -283,6 +306,8 @@ function makeObstacle(s: ObstacleSpec, rng: () => number): Obstacle {
       for (let i = 0; i < n; i++) { const a = rng() * Math.PI * 2, d = Math.sqrt(rng()) * s.r * 0.72; blobs.push([Math.cos(a) * d, Math.sin(a) * d, 3 + rng() * s.r * 0.3]) }
       return { ...base, k: 'scrub', c: true, r: s.r, block: false, los: false, cover: 'soft', blobs }
     }
+    // a ravine: nobody crosses it, but you can see and shoot across
+    case 'gorge': return { ...base, k: 'gorge', c: true, r: s.r, block: true, los: false, cover: null }
     case 'post': return { ...base, k: 'post', post: s.post, c: true, r: s.r, block: true, los: false, cover: 'hard' }
   }
 }

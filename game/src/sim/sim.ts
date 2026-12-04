@@ -1,11 +1,12 @@
 // The deterministic simulation. No DOM, no audio, no Math.random: give it a
 // mission and a seed and it plays out the same way every time. The game, the
 // tests and the balance bots all drive this same class.
-import { familyOf, STATS, type Family, type OrderType, type PowerId, type SpecialId, type UnitKind } from '../data/stats'
+import { familyOf, rowOf, STATS, type Family, type OrderType, type PowerId, type SpecialId, type UnitKind } from '../data/stats'
 import { ORDER_ACK, SPECIAL_ARRIVE } from '../data/lines'
 import type { MissionDef } from '../missions/types'
 import { angleDiff, clamp, compass, dist, mulberry32, type Pt } from './geom'
 import { World } from './world'
+import { Script } from '../missions/triggers'
 import type {
   BlastRun, ControlPoint, Crate, DeathKind, Fire, GameStats, Order, ParaDrop, Plane, PowerState, Rocket, SeenRecord,
   Activity, Posture, RifleState, Shell, Side, SimEvent, Smoke, SpecialState, Squad, Stance, Transport, Uav, Unit,
@@ -15,7 +16,9 @@ export const DT = 1 / 60
 const ORDER_STANCE: Record<OrderType, Stance> = { move: 'cautious', attack: 'aggressive', defend: 'cautious', fallback: 'aggressive', suppress: 'cautious', flank: 'cautious', escort: 'cautious' }
 const SPECIAL_KEY: Record<SpecialId, string> = { mg: 'G', bazooka: 'Z', tank: 'T', flame: 'F' }
 // how each unit's weapon fires (a unit's behavior follows its weapon family, not its name)
-const fam = (u: Unit): Family => familyOf(u.kind)
+const fam = (u: Unit): Family | 'none' => familyOf(u.kind)
+/** Convoy trucks: driven by the mission script, unarmed, never selected. */
+export const isCargo = (u: Unit) => u.squad.role === 'convoy'
 // rifle squad names skip the letters the specials use on the map
 const RIFLE_NAMES = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Hotel', 'India', 'Juliet', 'Kilo', 'Lima', 'Mike', 'November', 'Oscar', 'Papa', 'Quebec', 'Romeo', 'Sierra', 'Uniform', 'Victor', 'Whiskey', 'X-ray', 'Yankee']
 
@@ -63,6 +66,8 @@ export class Sim {
   over: { result: 'win' | 'lose'; t: number } | null = null
   /** Free-form state for the mission script. */
   ms: Record<string, any> = {}
+  /** The mission's triggers: after N seconds, on capture, when something becomes true. */
+  script = new Script()
   private blast: { x: number; y: number; run: BlastRun | null; kills: number; side?: Side } | null = null
   private burning = false
 
@@ -105,7 +110,7 @@ export class Sim {
 
   // ---------------- units and squads ----------------
   makeUnit(side: Side, kind: UnitKind, x: number, y: number, sq: Squad): Unit {
-    const U = STATS.units[kind]
+    const U = rowOf(kind)
     const u: Unit = {
       id: this.nextId++, side, kind, weapon: U.weapon as any, armored: U.armor === 'armor', x, y, face: side === 'khaki' ? -Math.PI / 2 : Math.PI / 2,
       hp: U.hp, maxHp: U.hp, alive: true, cool: this.rand(), burstLeft: 0, grenadeCool: this.rand() * 3,
@@ -126,7 +131,7 @@ export class Sim {
     this.squads.push(sq); return sq
   }
   renumber() { this.khakiSquads().forEach((q, i) => (q.num = i + 1)) }
-  khakiSquads() { return this.squads.filter(q => q.side === 'khaki' && !(q.role !== 'rifle' && q.dead)) }
+  khakiSquads() { return this.squads.filter(q => q.side === 'khaki' && q.role !== 'convoy' && !(q.role !== 'rifle' && q.dead)) }
   aliveOf(sq: Squad) { return sq.members.filter(m => m.alive) }
   point(id: string) { return this.points.find(p => p.id === id)! }
   knownEnemies(side: Side) {
@@ -140,7 +145,7 @@ export class Sim {
   /** The player's one press. Ground: an attack move there (an enemy objective: storm it and capture it).
    *  An enemy: attack it, the way the squad's posture says. A friendly tank: escort it. */
   command(sq: Squad, x: number, y: number, target: Unit | null = null) {
-    if (target && target.side === sq.side) { if (target.armored && target.squad !== sq) { this.issue(sq, 'escort', x, y, false, target); return } target = null }
+    if (target && target.side === sq.side) { if ((target.armored || isCargo(target)) && target.squad !== sq) { this.issue(sq, 'escort', x, y, false, target); return } target = null }
     if (target) {
       this.issue(sq, this.attackPlan(sq, target), x, y, false, target)
       if (sq.posture === 'hold') for (const m of this.aliveOf(sq)) { m.path = null; m.spot = { x: m.x, y: m.y } }
@@ -292,6 +297,7 @@ export class Sim {
   commandPosts() {
     const cps: { name: string; x: number; y: number; id: string }[] = []
     for (const pt of this.points) if (pt.owner === 'khaki') cps.push({ id: pt.id, name: pt.base ? 'trucks' : pt.name, x: pt.x, y: pt.y + 20 })
+    if (this.mission.extraPosts) cps.push(...this.mission.extraPosts(this))
     if (!cps.length) { const r = this.mission.anchors.rally; cps.push({ id: 'rally', name: 'trucks', x: r.x, y: r.y }) }
     return cps
   }
@@ -382,9 +388,10 @@ export class Sim {
     this.t += dt
     this.visTimer -= dt; if (this.visTimer <= 0) { this.visTimer = 0.2; this.computeVis() }
     this.sqTimer -= dt; if (this.sqTimer <= 0) { this.sqTimer = 0.5; for (const sq of this.squads) this.squadThink(sq) }
-    for (const u of this.units) if (u.alive) this.unitTick(u, dt)
+    for (const u of this.units) if (u.alive && !isCargo(u)) this.unitTick(u, dt)
     this.rocketsTick()
     this.physics(); this.captureTick(dt)
+    this.script.tick(this)
     this.mission.tick(this, dt)
     this.planesTick(dt); this.shellsTick(); this.powersTick(dt); this.transportsTick(dt)
     // forget dead special squads' units to keep loops short
@@ -402,7 +409,7 @@ export class Sim {
   }
 
   // ---------------- sight ----------------
-  sightOf(u: Unit): number { return STATS.units[u.kind].sight }
+  sightOf(u: Unit): number { return rowOf(u.kind).sight }
   private concealOf(e: Unit) {
     const S = STATS.spotting
     if (this.t - e.lastFired < 1.5) return 1
@@ -459,11 +466,12 @@ export class Sim {
   /** Lower is better. Each weapon prefers the targets it is built to kill. */
   private targetScore(s: Unit, e: Unit, d: number) {
     let sc = d
+    if (s.side === 'olive' && isCargo(e) && fam(s) === 'rocket') sc -= STATS.convoy.bazookaPull // olive bazookas hunt the trucks
     switch (fam(s)) {
       case 'rocket': sc += e.armored ? -180 : 60; break
       case 'burst': sc += e.armored ? 400 : fam(e) === 'rocket' ? -40 : 0; break
       case 'shell': sc += fam(e) === 'burst' ? -70 : e.armored ? -20 : 0; break
-      case 'bullet': sc += e.armored ? (STATS.units[s.kind].grenades && d < STATS.grenade.range + 10 ? -50 : 150) : 0; break
+      case 'bullet': sc += e.armored ? (rowOf(s.kind).grenades && d < STATS.grenade.range + 10 ? -50 : 150) : 0; break
       case 'flame': sc += e.armored ? 80 : 0; break
     }
     return sc
@@ -487,7 +495,8 @@ export class Sim {
   }
   private speedOf(u: Unit) {
     const o = u.squad.order
-    let v: number = STATS.units[u.kind].speed
+    let v: number = rowOf(u.kind).speed
+    if (this.mission.snow && !this.world.onRoad(u)) v *= u.armored ? STATS.snow.offRoadTank : STATS.snow.offRoad
     if (u.armored) return v * (this.world.inScrub(u) ? 0.8 : 1) * (o.type === 'fallback' ? 1.15 : 1)
     v *= STATS.orders[o.type].speed
     if (u.squad.ai === 'patrol' && o.type === 'move') v *= 0.75
@@ -543,7 +552,7 @@ export class Sim {
       if (s.cool <= 0 && aligned) this.shoot(s, t)
     }
     // riflemen (and any unit with grenades) lob them at armor that gets close
-    if (STATS.units[s.kind].grenades && s.grenadeCool <= 0) {
+    if (rowOf(s.kind).grenades && s.grenadeCool <= 0) {
       const G = STATS.grenade, vis = s.side === 'khaki' ? this.visK : this.visO
       for (const e of vis) if (e.alive && e.armored && dist(s, e) < G.range) {
         s.grenadeCool = G.cooldown * this.R(0.8, 1.2)
@@ -569,7 +578,7 @@ export class Sim {
     p *= 1 - STATS.suppressedAccuracy * s.supp
     if (coverOK) p *= this.world.coverMult(s, t, STATS.coverHard, STATS.coverScrub)
     if (t.moving) p *= STATS.movingTarget
-    p *= STATS.units[t.kind].profile
+    p *= rowOf(t.kind).profile
     return p
   }
   private shoot(s: Unit, t: Unit) {
@@ -692,6 +701,7 @@ export class Sim {
 
   damage(t: Unit, amt: number, how: DeathKind, src: Unit | null) {
     if (!t.alive) return
+    if (how === 'melt' && isCargo(t)) amt *= STATS.convoy.bulletDamage // truck bodies soak up bullets
     t.hp -= amt
     this.emit({ e: 'hurt', x: t.x, y: t.y, side: t.side })
     if (t.hp <= 0) this.kill(t, how, src)
@@ -700,6 +710,13 @@ export class Sim {
     if (!t.alive) return
     const khaki = t.side === 'khaki', sq = t.squad
     t.alive = false; t.path = null
+    if (isCargo(t)) {
+      this.emit({ e: 'death', x: t.x, y: t.y, face: t.face, side: t.side, kind: t.kind, how: 'burst', bx: t.x, by: t.y })
+      this.emit({ e: 'decal', k: 'truckwreck', x: t.x, y: t.y, face: t.face, side: t.side }); this.emit({ e: 'explosion', x: t.x, y: t.y, r: 46 })
+      this.callout(t.x, t.y, 'TRUCK LOST', '#e27a3b')
+      this.mission.onCargoLost?.(this, t)
+      return
+    }
     if (khaki) { this.stats.kLost++; if (sq.role === 'special') this.stats.specialsLost++; else this.stats.riflesLost++ }
     else { this.stats.oLost++; this.addCp(STATS.commandPoints.perKill); if (t.armored) { this.stats.tanksKilled++; this.addCp(1) } }
     if (khaki && (this.burning || (src && src.side === 'khaki'))) this.stats.ff++
@@ -713,7 +730,7 @@ export class Sim {
       else this.radio('HQ', src && fam(src) === 'rocket' ? 'Olive tank brewed up. Nice shooting, bazookas!' : 'Olive tank destroyed!')
       return
     }
-    if (khaki) this.callout(t.x, t.y, sq.role === 'special' ? `${STATS.units[t.kind].name.toUpperCase()} LOST` : 'MAN DOWN', '#e27a3b')
+    if (khaki) this.callout(t.x, t.y, sq.role === 'special' ? `${rowOf(t.kind).name.toUpperCase()} LOST` : 'MAN DOWN', '#e27a3b')
     else if (this.visK.has(t)) this.callout(t.x, t.y, 'OLIVE DOWN', '#e6d39e')
     if (khaki) {
       const left = this.aliveOf(sq).length
@@ -735,10 +752,11 @@ export class Sim {
       if (!STATS.friendlyFire && side && u.side === side) continue
       const d = Math.hypot(u.x - x, u.y - y)
       if (d < r) this.damage(u, (dmg * (1 - d / r) + 20) * (u.armored ? armorMult : 1), 'burst', null)
-      if (u.alive && !u.armored && d < r * 1.7 && d > 0.1) { const push = STATS.blastPush * (1 - d / (r * 1.7)); u.x += ((u.x - x) / d) * push; u.y += ((u.y - y) / d) * push }
+      if (u.alive && !u.armored && !isCargo(u) && d < r * 1.7 && d > 0.1) { const push = STATS.blastPush * (1 - d / (r * 1.7)); u.x += ((u.x - x) / d) * push; u.y += ((u.y - y) / d) * push }
       if (u.alive && d < 110 && !u.armored) { u.supp = Math.min(1, u.supp + 0.6 * (1 - d / 110)); u.squad.compromisedUntil = this.t + 6 }
     }
     const bk = this.blast.kills; this.blast = prevBlast
+    this.mission.onBlast?.(this, x, y, r, dmg, side)
     if (run) {
       run.kills += bk; run.left--
       if (run.left <= 0) { if (run.k === 'air') this.stats.airBest = Math.max(this.stats.airBest, run.kills); if (run.k === 'arty') this.stats.artyBest = Math.max(this.stats.artyBest, run.kills) }
@@ -762,6 +780,7 @@ export class Sim {
     const alive = this.aliveOf(sq)
     if (!alive.length) { sq.dead = true; return }
     sq.dead = false
+    if (sq.role === 'convoy') return // the mission drives the trucks
     const o = sq.order, arrived = alive.every(m => !m.path)
     if (arrived && !sq.arrived) {
       sq.arrived = true
@@ -853,7 +872,7 @@ export class Sim {
     const C = STATS.capture
     for (const pt of this.points) {
       let k = 0, o = 0
-      for (const s of this.units) { if (!s.alive) continue; if ((s.x - pt.x) ** 2 + (s.y - pt.y) ** 2 < pt.r * pt.r) { if (s.side === 'khaki') k++; else o++ } }
+      for (const s of this.units) { if (!s.alive || isCargo(s)) continue; if ((s.x - pt.x) ** 2 + (s.y - pt.y) ** 2 < pt.r * pt.r) { if (s.side === 'khaki') k++; else o++ } }
       pt.k = k; pt.o = o
       const before = pt.owner
       const rate = C.ratePerMan * (pt.base ? C.baseMult : 1)
@@ -870,6 +889,7 @@ export class Sim {
       } else if (pt.owner === 'olive') this.radio('HQ', pt.base ? 'Olive has overrun the trucks!' : `Olive has retaken the ${pt.name}.`)
       else if (before === 'khaki') this.radio('HQ', pt.base ? 'Olive is at the trucks! Get back there!' : `We're losing the ${pt.name}!`)
       this.ms.onCapture?.(pt, before)
+      this.script.captured(this, pt)
     }
   }
 
@@ -984,15 +1004,17 @@ export class Sim {
     const al = this.units.filter(s => s.alive)
     for (let i = 0; i < al.length; i++) for (let j = i + 1; j < al.length; j++) {
       const a = al[i], b = al[j], dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy
-      const md = STATS.units[a.kind].size + STATS.units[b.kind].size
+      const md = rowOf(a.kind).size + rowOf(b.kind).size
       if (d2 < md * md) {
+        // trucks on the road don't get shoved: men step round them, like round a tank
+        const ha = a.armored || isCargo(a), hb = b.armored || isCargo(b)
         // exactly on top of each other: split along a fixed direction so they can't stay stacked
         const d = Math.max(Math.sqrt(d2), 0.01), push = ((md - d) / 2) * 0.5, ux = d2 > 0.0001 ? dx / d : Math.cos(a.id), uy = d2 > 0.0001 ? dy / d : Math.sin(a.id)
-        const fa = a.armored && !b.armored ? 0.2 : b.armored && !a.armored ? 1.8 : 1, fb = 2 - fa
+        const fa = ha && !hb ? 0.2 : hb && !ha ? 1.8 : 1, fb = 2 - fa
         a.x -= ux * push * fa; a.y -= uy * push * fa; b.x += ux * push * fb; b.y += uy * push * fb
       }
     }
-    for (const s of al) this.world.pushOut(s, s.armored ? 12 : 5)
+    for (const s of al) if (!isCargo(s)) this.world.pushOut(s, s.armored ? 12 : 5)
   }
 }
 

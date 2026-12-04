@@ -4,6 +4,48 @@ How the game works under the hood. Each line is an automated test that checks th
 
 Regenerate with `npm run rulebook`.
 
+## Mission triggers: the building blocks every mission script is made of
+
+- ✓ After: fires once, that many seconds into the mission
+- ✓ Every: repeats on its gap, can speed up as it goes, and stops when told
+- ✓ OnCapture: fires the first time a side takes a point, and only then
+- ✓ When: fires once, the first moment its condition is true (e.g. "the convoy reached the bridge")
+
+## Operation Frostbite: the convoy
+
+- ✓ Four trucks, 46 px apart, and at least 2 must reach the outpost
+- ✓ Each truck has 260 hit points and sees 150 px; it is a big target (x1.4 to hit, 14 px wide)
+- ✓ Trucks soak up bullets: they take 50% of bullet damage, but blasts and flames in full
+- ✓ The trucks wait until a khaki squad is within 190 px of the lead truck
+- ✓ With an escort they drive themselves along the road at 4 px a second
+- ✓ They halt while any olive soldier is seen within 165 px of a truck
+- ✓ At the end of the road they stop 330 px short while the outpost is olive, and roll in once it is khaki
+- ✓ Press a truck and the squad escorts it
+- ✓ The lead truck is a command post: fresh squads can join the convoy on the road
+- ✓ Trucks are not soldiers: they never count toward taking a point
+- ✓ Olive bazookas go for the trucks: they pick a truck over a man up to 120 px closer
+- ✓ Win: enough trucks are in, the outpost is khaki, and no olive is left near it
+- ✓ The report card gives Full convoy for all four trucks in, and Bridge holds for a win with the bridge up
+
+## Operation Frostbite: the bridge
+
+- ✓ Explosions near the bridge chip at its 900 hit points until it goes
+- ✓ An olive soldier within 50 px of the bridge, with no khaki within 110 px, blows it after 12 s
+- ✓ One khaki man guarding the bridge stops the sappers
+- ✓ Once it is blown nobody can cross there, and trucks still west of it take the slow track by the frozen ford
+
+## Snow
+
+- ✓ Deep snow off the road slows men to x0.7 and tanks to x0.75
+- ✓ So men keep to the roads: a step off the road counts x1.3 when they pick a route
+
+## Whole games
+
+- ✓ A bot that escorts the trucks and plays the triangle can win Operation Frostbite
+- ✓ The same seed plays out exactly the same way
+- ✓ A bot that plays the triangle can win Operation Sandbox
+- ✓ Grunt spam is allowed: a riflemen-only bot can win, but it is slower and bloodier
+
 ## Soldiers and vehicles
 
 - ✓ Health: rifle 100, mg 110, bazooka 100, flame 130, tank 520
@@ -165,12 +207,6 @@ Regenerate with `npm run rulebook`.
 ## Report card
 
 - ✓ Thrift counts only special units lost
-
-## Whole games
-
-- ✓ The same seed plays out exactly the same way
-- ✓ A bot that plays the triangle can win Operation Sandbox
-- ✓ Grunt spam is allowed: a riflemen-only bot can win, but it is slower and bloodier
 
 ## The stats file
 

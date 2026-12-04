@@ -163,6 +163,27 @@ export const STATS = {
   commandPoints: { start: 3, perKill: 0.25, perCapture: 2, perWave: 1, max: 15, lockout: 8 },
   quartermaster: { budget: 7, maxPowers: 4 },
 
+  // ---------------- Convoy trucks (Operation Frostbite) ----------------
+  // Supply trucks drive themselves along the road, unarmed. They are not soldiers you can
+  // call in or select: you escort one by pressing it. They roll only while a khaki squad is
+  // within `escortRange` of the lead truck and no olive soldier is seen within `contactRange`
+  // of any truck. They stop `outpostStop` short of the road's end until the outpost is khaki.
+  convoy: {
+    hp: 260, sight: 150, size: 14, profile: 1.4,
+    speed: 4,                // px per second on the road
+    trackSpeed: 0.7,         // speed multiplier on the snowy detour track by the ford
+    gap: 46,                 // spacing between trucks
+    escortRange: 190, contactRange: 165, outpostStop: 330,
+    bulletDamage: 0.5,       // trucks take this share of bullet damage (blasts and flames hurt in full)
+    bazookaPull: 120,        // olive bazookas prefer a truck over a man this much closer (px)
+  },
+  // The bridge on the pass. Blasts nearby chip at it. An olive soldier standing on it with no
+  // khaki within `guard` plants a charge that blows after `charge` seconds.
+  bridge: { hp: 900, reach: 50, guard: 110, charge: 12 },
+  // Deep snow off the roads slows men down (tanks too, a little less).
+  // pathCost: how much more a step off the road counts when men pick a route, so they keep to it.
+  snow: { offRoad: 0.7, offRoadTank: 0.75, pathCost: 1.3 },
+
   // ---------------- Objectives ----------------
   capture: { ratePerMan: 3.5, maxMen: 3, baseMult: 0.5 },  // progress points per second (100 to capture); the khaki trucks fall at half speed
   explosion: { radius: 44, damage: 130 },   // olive mortar shells
@@ -173,7 +194,14 @@ export type UnitKind = string // a key of STATS.units
 export type WeaponId = string // a key of STATS.weapons
 export type SpecialId = string // a key of STATS.specials
 /** how a unit's weapon fires */
-export const familyOf = (kind: UnitKind): Family => STATS.weapons[STATS.units[kind].weapon].fires
+export const familyOf = (kind: UnitKind): Family | 'none' => STATS.weapons[rowOf(kind).weapon]?.fires ?? 'none'
+/** Scripted vehicles that are not in the unit roster (the labs never show them). */
+export const CARGO = ['truck']
+/** A unit's row. Convoy trucks are built from STATS.convoy; everything else is in STATS.units. */
+export function rowOf(kind: UnitKind): UnitRow {
+  if (kind === 'truck') { const C = STATS.convoy; return { name: 'Supply truck', hp: C.hp, speed: C.speed, sight: C.sight, weapon: 'none', armor: 'soft', size: C.size, profile: C.profile, body: 'truck' as Body } }
+  return STATS.units[kind]
+}
 export const bodyOf = (kind: string): Body => (STATS.units[kind]?.body ?? kind) as Body
 export type PowerId = keyof typeof STATS.powers
 export type OrderType = keyof typeof STATS.orders

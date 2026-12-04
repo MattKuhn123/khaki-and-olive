@@ -123,14 +123,14 @@ export class Renderer {
       case 'decal':
         if (ev.k === 'scorch') this.decals.push({ k: 'scorch', x: ev.x, y: ev.y, r: ev.r })
         else if (ev.k === 'crate') this.decals.push({ k: 'crate', x: ev.x, y: ev.y, rot: R(-0.4, 0.4) })
-        else this.decals.push({ k: 'wreck', x: ev.x, y: ev.y, face: ev.face, side: ev.side })
+        else this.decals.push({ k: ev.k, x: ev.x, y: ev.y, face: ev.face, side: ev.side })
         break
       case 'orderFlash': this.orderFlash = { x: ev.x, y: ev.y, t0: t }; break
       case 'sfx': play(ev.kind, ev.x, ev.y); break
     }
   }
   private death(ev: Extract<SimEvent, { e: 'death' }>, t: number, play: (k: string, x?: number, y?: number) => void) {
-    if (bodyOf(ev.kind) === 'tank') return
+    if (bodyOf(ev.kind) === 'tank' || ev.kind === 'truck') return
     let best: Unit | null = null, bd = 1e9
     for (const u of this.sim!.units) if (u.side === ev.side && u.kind === ev.kind) { const d = Math.hypot(u.x - ev.x, u.y - ev.y); if (d < bd) { bd = d; best = u } }
     const P = (best && this.vis.get(best)?.P) || F.variedPal(ev.side)
@@ -232,13 +232,14 @@ export class Renderer {
     this.figMode = this.forceFigures || this.view.zoom >= LOOK.figureZoom - 1e-6
   }
   private drawShadow(s: Unit) {
-    if (s.armored) return
+    if (s.armored || s.kind === 'truck') return
     const ctx = this.ctx, v = this.vis.get(s), sh = 1, k = this.FS * this.own(s.kind)
     const prone = v && bodyOf(s.kind) === 'mg' && v.setup > 0.5
     ctx.fillStyle = 'rgba(70,48,18,.3)'; ctx.beginPath(); ctx.ellipse(s.x + 2.5 * k, s.y + 0.8 * k, (prone ? 12 : 8.5) * sh * k, 3.2 * sh * k, 0, 0, 7); ctx.fill()
   }
   private drawUnit(s: Unit, ghost = false) {
     if (s.armored) return this.drawTank(s, ghost)
+    if (s.kind === 'truck') return this.drawTruck(s, this.TS * 0.8)
     const ctx = this.ctx, v = this.vis.get(s); if (!v) return
     const k = this.FS * this.own(s.kind), P = v.P
     ctx.save(); ctx.translate(s.x, s.y)
@@ -266,8 +267,22 @@ export class Renderer {
     ctx.restore()
     if (s.hp < s.maxHp) { const w = 28 * k, f = Math.max(0, s.hp / s.maxHp), y = s.y - 26 * k; ctx.fillStyle = 'rgba(20,22,16,.7)'; ctx.fillRect(s.x - w / 2, y, w, 3.5 * k); ctx.fillStyle = f > 0.4 ? (kd ? '#cdb47b' : '#93a35a') : '#e27a3b'; ctx.fillRect(s.x - w / 2, y, w * f, 3.5 * k) }
   }
+  /** A convoy truck: a khaki cargo truck seen from above, cab first. k: scale. */
+  private drawTruck(s: Unit, k: number) {
+    const ctx = this.ctx
+    ctx.save(); ctx.translate(s.x, s.y); ctx.scale(k, k); ctx.rotate(s.face - Math.PI / 2)
+    ctx.fillStyle = 'rgba(40,40,50,.25)'; ctx.fillRect(-9, -20, 25, 46)
+    ctx.fillStyle = '#2b2a24'; for (const [x, y] of [[-13, -18], [9, -18], [-13, -6], [9, -6], [-13, 10], [9, 10]]) ctx.fillRect(x, y, 4, 8)
+    ctx.fillStyle = PAL.khakiDeep; ctx.fillRect(-11, -24, 22, 46); ctx.fillStyle = PAL.khaki; ctx.fillRect(-9, -22, 18, 26)
+    ctx.strokeStyle = 'rgba(90,70,40,.5)'; ctx.lineWidth = 1; for (let y = -18; y < 3; y += 6) { ctx.beginPath(); ctx.moveTo(-8, y); ctx.lineTo(8, y); ctx.stroke() }
+    ctx.fillStyle = PAL.khakiLight; ctx.fillRect(-8, 7, 16, 11); ctx.fillStyle = '#3d4450'; ctx.fillRect(-6, 10, 12, 4)
+    ctx.fillStyle = 'rgba(250,252,255,.75)'; ctx.fillRect(-8, -21, 9, 3)
+    ctx.restore()
+    if (s.hp < s.maxHp) { const w = 28 * k, f = Math.max(0, s.hp / s.maxHp), y = s.y + 22 * k; ctx.fillStyle = 'rgba(20,22,16,.7)'; ctx.fillRect(s.x - w / 2, y, w, 3.5 * k); ctx.fillStyle = f > 0.4 ? '#cdb47b' : '#e27a3b'; ctx.fillRect(s.x - w / 2, y, w * f, 3.5 * k) }
+  }
   private drawGlyph(s: Unit) {
     const ctx = this.ctx, v = this.vis.get(s); if (!v) return
+    if (s.kind === 'truck') return this.drawTruck(s, Math.max(0.6, LOOK.iconSize / this.view.sc / 9))
     const sc = this.view.sc
     ctx.save(); ctx.translate(s.x, s.y); F.setCtx(ctx)
     F.glyph(s.kind, s.armored ? v.hull : s.face, v.turret, v.P, s.side, LOOK.iconSize / sc, 1 / sc)
@@ -318,6 +333,7 @@ export class Renderer {
     if (d.k === 'puddle') { F.setCtx(ctx); F.drawPuddle(d.x, d.y, d.r!, d.pal!, d.n!, 0.95); return }
     if (d.k === 'bit') { const b = d.bit!, k = d.scale || 1; F.setCtx(ctx); ctx.save(); ctx.translate(d.x, d.y); ctx.scale(1, 0.75); ctx.rotate(Math.cos(d.rot!) > 0 ? 0.15 : -0.15); ctx.scale(k, k); if (b.shape === 'helmet') F.drawHelmet(b.P, b.kind); else F.drawChunkShape(b.shape, b.kind, b.P); ctx.restore(); return }
     if (d.k === 'wreck') { F.setCtx(ctx); ctx.save(); ctx.translate(d.x, d.y); ctx.scale(1.15, 1.15); F.drawTank(d.face!, d.face! + 0.5, F.CHAR, 0, 0, 0.3); ctx.restore(); return }
+    if (d.k === 'truckwreck') { ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.face! - Math.PI / 2 + 0.25); ctx.fillStyle = '#2b241b'; ctx.fillRect(-11, -24, 22, 46); ctx.fillStyle = '#4a3c2a'; ctx.fillRect(-8, -20, 16, 22); ctx.fillStyle = '#3a3a36'; ctx.fillRect(-7, 8, 14, 10); ctx.strokeStyle = 'rgba(20,16,10,.6)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-8, -16); ctx.lineTo(8, -4); ctx.moveTo(6, -20); ctx.lineTo(-6, 0); ctx.stroke(); ctx.restore(); return }
     if (d.k === 'wreckFlat') { ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.face! + 0.2); ctx.fillStyle = '#2b241b'; rr(ctx, -17, -13, 33, 7, 2); ctx.fill(); rr(ctx, -17, 6, 33, 7, 2); ctx.fill(); ctx.fillStyle = d.side === 'olive' ? '#3c4224' : '#4a3c2a'; rr(ctx, -15, -8, 29, 16, 3); ctx.fill(); ctx.fillStyle = '#5c4b34'; ctx.beginPath(); ctx.arc(-1, 1, 6.5, 0, 7); ctx.fill(); ctx.strokeStyle = '#2b241b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(1, 1); ctx.lineTo(14, 8); ctx.stroke(); ctx.restore(); return }
     if (d.k === 'scorch') { const g = ctx.createRadialGradient(d.x, d.y, 0, d.x, d.y, d.r!); g.addColorStop(0, 'rgba(50,36,22,.55)'); g.addColorStop(0.6, 'rgba(70,52,30,.25)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(d.x, d.y, d.r!, 0, 7); ctx.fill() }
     else if (d.k === 'melt') {
@@ -349,6 +365,7 @@ export class Renderer {
     ctx.drawImage(this.mess, 0, 0, W, H)
     for (const d of this.decals) this.drawDecal(d)
     for (const pt of sim.points) this.drawPoint(pt)
+    const br = sim.mission.bridge?.(sim); if (br) this.drawBridge(br)
     // napalm fires
     for (const f of sim.fires) {
       const life = clamp((f.until - sim.t) / 2, 0, 1)
@@ -448,7 +465,31 @@ export class Renderer {
     for (const c of sim.crates) chute(c.x, c.y, clamp((sim.t - c.t0) / (c.land - c.t0), 0, 1), '#8a6a3a')
     for (const g of sim.paraFall) for (const p of g.pts) chute(p.x, p.y, clamp((sim.t - g.t0) / (g.land - g.t0), 0, 1), PAL.khaki)
     if (this.hud) this.drawOverlay(sel, armed, calling)
+    if (sim.mission.snow && !reducedMotion) { // falling snow, in screen space
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = 'rgba(255,255,255,.75)'; const T = performance.now() / 1000, cw = this.view.cw, ch = this.view.ch
+      for (let i = 0; i < 70; i++) { const sp = 18 + (i % 5) * 7, x = ((i * 137.5 + T * (6 + (i % 4) * 3) + Math.sin(T + i) * 8) % cw + cw) % cw, y = (i * 91.7 + T * sp) % ch; ctx.beginPath(); ctx.arc(x, y, 0.8 + (i % 3) * 0.5, 0, 7); ctx.fill() }
+    }
     if (this.flash > 0.02) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = `rgba(255,246,220,${this.flash})`; ctx.fillRect(0, 0, this.view.cw, this.view.ch) }
+  }
+  /** The bridge on the pass: planks while it stands (with a damage bar and a sapper's fuse), stumps once it's blown. */
+  private drawBridge(B: NonNullable<ReturnType<NonNullable<Sim['mission']['bridge']>>>) {
+    const ctx = this.ctx, a = Math.atan2(B.y2 - B.y1, B.x2 - B.x1), L = Math.hypot(B.x2 - B.x1, B.y2 - B.y1) + 16, cx = (B.x1 + B.x2) / 2, cy = (B.y1 + B.y2) / 2
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(a)
+    if (!B.blown) {
+      ctx.fillStyle = 'rgba(30,34,40,.35)'; ctx.fillRect(-L / 2 + 4, -15, L, 34)
+      ctx.fillStyle = '#7a5e3e'; ctx.fillRect(-L / 2, -17, L, 34)
+      ctx.strokeStyle = 'rgba(60,44,28,.7)'; ctx.lineWidth = 1; for (let x = -L / 2 + 5; x < L / 2; x += 7) { ctx.beginPath(); ctx.moveTo(x, -17); ctx.lineTo(x, 17); ctx.stroke() }
+      ctx.fillStyle = '#5a4430'; ctx.fillRect(-L / 2, -19, L, 3); ctx.fillRect(-L / 2, 16, L, 3)
+      ctx.fillStyle = 'rgba(250,252,255,.7)'; ctx.fillRect(-L / 2 + 6, -12, L * 0.3, 3)
+    } else {
+      ctx.fillStyle = '#5a4430'; ctx.fillRect(-L / 2, -17, 14, 34); ctx.fillRect(L / 2 - 14, -17, 14, 34)
+      ctx.fillStyle = '#3a2a1c'; for (let i = 0; i < 6; i++) ctx.fillRect(-L / 2 + 12 + i * 3, -14 + i * 5, 6, 3)
+    }
+    ctx.restore()
+    if (!B.blown && (B.hp < B.maxHp || B.charge > 0)) {
+      const f = Math.max(0, B.hp / B.maxHp); ctx.fillStyle = 'rgba(20,20,20,.6)'; ctx.fillRect(cx - 22, cy - 30, 44, 5); ctx.fillStyle = f > 0.5 ? '#cdb47b' : '#e27a3b'; ctx.fillRect(cx - 22, cy - 30, 44 * f, 5)
+      if (B.charge > 0) { ctx.strokeStyle = '#e27a3b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, 26, -Math.PI / 2, -Math.PI / 2 + B.charge * Math.PI * 2); ctx.stroke() }
+    }
   }
   private drawPoint(pt: Sim['points'][number]) {
     const ctx = this.ctx, own = pt.owner, col = own === 'khaki' ? PAL.khaki : own === 'olive' ? PAL.olive : '#bdb39a'
@@ -474,6 +515,7 @@ export class Renderer {
   }
   /** The squad's map tag: what it is doing right now, coloured by how hot it is. */
   private squadStatus(sq: Squad): [string, string] {
+    if (sq.status) return [sq.status, /HALTED/.test(sq.status) ? '#e27a3b' : /WAITING/.test(sq.status) ? '#f3e3a6' : '#ebe4cf']
     const sim = this.sim!, a = sim.activity(sq)
     let t = ACT_LABEL[a].toUpperCase()
     const col = a === 'pinned' || a === 'attack' || a === 'flank' || a === 'pin' || a === 'capture' ? '#e27a3b'
