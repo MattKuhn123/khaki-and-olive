@@ -1,0 +1,147 @@
+// The sound lab: hear every sound effect and the radio voice, and tune their recipes with
+// sliders. It plays through the game's own audio code (audio/audio.ts) and edits the same
+// SOUNDS / RADIO / MASTER objects (data/sounds.ts) the game reads, so what you hear ships.
+import { applyRadio, audioInit, AUD, radioKey, radioVoice, sfx } from './audio/audio'
+import { MASTER, RADIO, SOUNDS, type Layer } from './data/sounds'
+
+const $ = (id: string) => document.getElementById(id)!
+const LIVE = { sounds: SOUNDS, radio: RADIO, master: MASTER }
+const DEFAULT = JSON.parse(JSON.stringify(LIVE))
+const get = (o: any, p: string[]) => p.reduce((a, k) => a?.[k], o)
+const set = (p: string[], v: unknown) => { const o = get(LIVE, p.slice(0, -1)); o[p[p.length - 1]] = v }
+
+// ---------------- saved tinkering ----------------
+const STORE = 'kao-sound-lab'
+function leaves(o: any, pre: string[] = []): string[][] {
+  if (o === null || typeof o !== 'object') return [pre]
+  return Object.entries(o).flatMap(([k, v]) => leaves(v, [...pre, k]))
+}
+function diff() {
+  const out: Record<string, unknown> = {}
+  for (const p of leaves(DEFAULT)) { const a = get(LIVE, p), b = get(DEFAULT, p); if (a !== b) out[p.join('.')] = a }
+  return out
+}
+try {
+  const s = JSON.parse(localStorage.getItem(STORE) || 'null')
+  if (s) for (const [p, v] of Object.entries(s)) if (get(DEFAULT, p.split('.')) !== undefined) set(p.split('.'), v)
+} catch (_) { /* start from the game */ }
+function changedAny() {
+  const n = Object.keys(diff()).length
+  $('changed').textContent = n ? `${n} setting${n > 1 ? 's' : ''} changed from the game` : 'Same sounds as the game'
+  try { localStorage.setItem(STORE, JSON.stringify(diff())) } catch (_) { /* private mode */ }
+}
+
+// ---------------- sliders ----------------
+const PITCH = new Set(['freq', 'f0', 'f1', 'sweep', 'lowpass', 'low', 'high'])
+const LABEL: Record<string, string> = {
+  dur: 'Length (s)', at: 'Starts after (s)', freq: 'Pitch', jitter: 'Random extra pitch', q: 'Narrowness', vol: 'Loudness', sweep: 'Slides to pitch',
+  f0: 'Start pitch', f1: 'End pitch', slide: 'Slide time (s)', attack: 'Swell time (s)', lowpass: 'Muffle above', volume: 'Volume',
+  gap: 'Shortest gap between two (s)', repeat: 'Times played', every: 'Time between (s)',
+  low: 'Cut below', high: 'Cut above', ring: 'Ring', crunch: 'Crunch', syllable: 'Syllable length (s)', urgent: 'Urgent syllable length (s)',
+  urgentPitch: 'Urgent pitch x', otherVoice: 'Anyone else', wave: 'Wave shape', filter: 'Filter', glide: 'Slide shape',
+}
+const CHOICES: Record<string, string[]> = { wave: ['sine', 'triangle', 'square', 'sawtooth'], filter: ['lowpass', 'bandpass', 'highpass'], glide: ['linear', 'exp'] }
+// pitch sliders are logarithmic: 20 Hz to 12 kHz
+const toHz = (x: number) => Math.round(20 * Math.pow(600, x / 1000)), fromHz = (hz: number) => Math.round((1000 * Math.log(Math.max(20, hz) / 20)) / Math.log(600))
+function spec(key: string, v: number) {
+  if (key === 'jitter') return { min: 0, max: Math.max(2000, v * 3), step: 10 }
+  if (key === 'q' || key === 'ring' || key === 'crunch') return { min: 0.1, max: 10, step: 0.1 }
+  if (key === 'repeat') return { min: 1, max: 10, step: 1 }
+  if (key === 'urgentPitch') return { min: 0.5, max: 2, step: 0.01 }
+  if (key === 'vol' || key === 'volume') return { min: 0, max: Math.max(1, +(v * 3).toFixed(2)), step: 0.01 }
+  return { min: 0, max: Math.max(0.5, +(v * 3).toFixed(2)), step: 0.005 }
+}
+const show = (v: number, step: number, hz: boolean) => (hz ? `${v} Hz` : step >= 1 ? String(v) : step >= 0.1 ? v.toFixed(1) : step >= 0.01 ? v.toFixed(2) : v.toFixed(3))
+
+function row(path: string[], label: string, onChange?: () => void) {
+  const key = path[path.length - 1], v = get(LIVE, path), def = get(DEFAULT, path), id = 'x-' + path.join('-')
+  const el = document.createElement('label'); el.htmlFor = id; el.className = 'srow' + (v !== def ? ' changed' : '')
+  const mark = (now: unknown) => { el.classList.toggle('changed', now !== def); onChange?.(); changedAny() }
+  if (typeof def === 'string') {
+    el.classList.add('pick')
+    el.innerHTML = `<span class="sl">${label}</span><select id="${id}">${(CHOICES[key] ?? [def]).map(c => `<option${c === v ? ' selected' : ''}>${c}</option>`).join('')}</select>`
+    const s = el.querySelector('select')!; s.addEventListener('change', () => { set(path, s.value); mark(s.value) })
+    return el
+  }
+  const hz = PITCH.has(key) || path[1] === 'voices' || key === 'otherVoice', R = hz ? { min: 0, max: 1000, step: 1 } : spec(key, def)
+  el.innerHTML = `<span class="sl">${label}</span><span class="sv">${show(v, R.step, hz)}</span><input type="range" id="${id}" min="${R.min}" max="${R.max}" step="${R.step}" value="${hz ? fromHz(v) : v}">`
+  const inp = el.querySelector('input')!, out = el.querySelector('.sv')!
+  inp.addEventListener('input', () => { const n = hz ? toHz(Number(inp.value)) : Number(inp.value); set(path, n); out.textContent = show(n, R.step, hz); mark(n) })
+  return el
+}
+const LAYER_NAME: Record<Layer['k'], string> = { noise: 'Hiss', tone: 'Tone', hum: 'Motor hum' }
+const ORDER = ['wave', 'filter', 'glide', 'at', 'dur', 'freq', 'jitter', 'sweep', 'f0', 'f1', 'slide', 'attack', 'q', 'lowpass', 'vol']
+
+// ---------------- sound cards ----------------
+function unlock() { audioInit(); applyRadio(); AUD.last = {} }
+function play(kind: string, r = 44) { unlock(); setTimeout(() => sfx(kind, 1, r), 30) }
+const EXTRA: Record<string, [string, () => void][]> = {
+  rifle: [['Volley', () => { unlock(); for (let i = 0; i < 5; i++) setTimeout(() => sfx('rifle'), 30 + i * 140 + Math.random() * 80) }]],
+  mg: [['Burst', () => { unlock(); for (let i = 0; i < 6; i++) setTimeout(() => sfx('mg'), 30 + i * 80) }]],
+  boom: [['Small', () => play('boom', 16)], ['Big', () => play('boom', 70)]],
+}
+function buildCards() {
+  const box = $('cards'); box.innerHTML = ''
+  for (const [kind, S] of Object.entries(SOUNDS)) {
+    const card = document.createElement('section'); card.className = 'card'
+    card.innerHTML = `<div class="head"><div><h3>${S.name}</h3><p>${S.when}</p></div><div class="plays"></div></div>`
+    const plays = card.querySelector('.plays')!
+    const b = document.createElement('button'); b.className = 'primary'; b.textContent = '▶ Play'; b.setAttribute('aria-label', `Play ${S.name}`); b.addEventListener('click', () => play(kind)); plays.appendChild(b)
+    for (const [l, f] of EXTRA[kind] ?? []) { const e = document.createElement('button'); e.textContent = l; e.addEventListener('click', f); plays.appendChild(e) }
+    const d = document.createElement('details'); d.innerHTML = `<summary>Tune<span class="dot" hidden>changed</span></summary>`
+    const body = document.createElement('div'); body.className = 'rows'; d.appendChild(body)
+    const mark = () => { (d.querySelector('.dot') as HTMLElement).hidden = !Object.keys(diff()).some(k => k.startsWith(`sounds.${kind}.`)) }
+    for (const k of ['volume', 'gap', 'repeat', 'every'] as const) if ((S as any)[k] !== undefined) body.appendChild(row(['sounds', kind, k], LABEL[k], mark))
+    S.layers.forEach((L, i) => {
+      const h = document.createElement('div'); h.className = 'lh'; h.textContent = `Layer ${i + 1}: ${LAYER_NAME[L.k]}`; body.appendChild(h)
+      for (const k of ORDER) if ((L as any)[k] !== undefined) body.appendChild(row(['sounds', kind, 'layers', String(i), k], LABEL[k] ?? k, mark))
+    })
+    mark(); card.appendChild(d); box.appendChild(card)
+  }
+  // the walkie-talkie
+  const card = document.createElement('section'); card.className = 'card radio'
+  card.innerHTML = `<div class="head"><div><h3>Radio voice</h3><p>Every radio line: garbled chatter through an old field set</p></div><div class="plays"></div></div>`
+  const plays = card.querySelector('.plays')!
+  const who = document.createElement('select'); who.setAttribute('aria-label', 'Who is talking')
+  who.innerHTML = Object.keys(RADIO.voices).map(k => `<option>${k}</option>`).join('')
+  const lines: [string, string][] = [['▶ Line', 'Moving out, holding the ridge.'], ['Urgent', "We're pinned down!"]]
+  plays.appendChild(who)
+  for (const [l, t] of lines) { const b = document.createElement('button'); if (l.startsWith('▶')) b.className = 'primary'; b.textContent = l; b.addEventListener('click', () => { unlock(); radioKey(); setTimeout(() => radioVoice(who.value, t), 60) }); plays.appendChild(b) }
+  const d = document.createElement('details'); d.innerHTML = '<summary>Tune<span class="dot" hidden>changed</span></summary>'
+  const body = document.createElement('div'); body.className = 'rows'; d.appendChild(body)
+  const mark = () => { applyRadio(); (d.querySelector('.dot') as HTMLElement).hidden = !Object.keys(diff()).some(k => k.startsWith('radio.')) }
+  for (const k of ['volume', 'low', 'high', 'ring', 'crunch', 'syllable', 'urgent', 'urgentPitch'] as const) body.appendChild(row(['radio', k], LABEL[k] ?? k, mark))
+  const h = document.createElement('div'); h.className = 'lh'; h.textContent = 'Voice pitch'; body.appendChild(h)
+  for (const k of Object.keys(RADIO.voices)) body.appendChild(row(['radio', 'voices', k], k, mark))
+  body.appendChild(row(['radio', 'otherVoice'], LABEL.otherVoice, mark))
+  mark(); card.appendChild(d); box.appendChild(card)
+  // master volume
+  const mbox = $('master'); mbox.innerHTML = ''; mbox.appendChild(row(['master', 'volume'], 'All sound effects', applyRadio))
+  changedAny()
+}
+
+// ---------------- a few seconds of battle ----------------
+$('mix').addEventListener('click', () => {
+  unlock()
+  const at = (t: number, f: () => void) => setTimeout(f, t * 1000)
+  at(0, () => sfx('engine')); at(0.3, () => sfx('plane'))
+  for (let i = 0; i < 26; i++) at(0.2 + Math.random() * 5.5, () => sfx('rifle', 0.4 + Math.random() * 0.6))
+  for (const s of [0.8, 2.6, 4.4]) for (let i = 0; i < 6; i++) at(s + i * 0.08, () => sfx('mg', 0.7))
+  at(1.2, () => sfx('cannon')); at(1.6, () => sfx('boom', 1, 30)); at(2.1, () => sfx('spark'))
+  at(2.4, () => sfx('rocket')); at(3.2, () => sfx('boom', 1, 22)); at(3.4, () => sfx('sizzle', 0.8))
+  at(3.0, () => sfx('whistle')); at(4.05, () => sfx('boom', 1, 44)); at(4.6, () => sfx('flame')); at(4.85, () => sfx('flame'))
+  at(1.5, () => { radioKey(); radioVoice('Alpha', 'Contact north! Taking fire!') })
+  at(4.0, () => radioVoice('HQ', 'Artillery on the way. Heads down.'))
+})
+
+// ---------------- copy / reset ----------------
+$('copy').addEventListener('click', async () => {
+  const text = 'Sound lab settings (changes from the game):\n' + JSON.stringify(diff(), null, 2)
+  const out = $('copied')
+  try { await navigator.clipboard.writeText(text); out.textContent = 'Copied. Paste it to Claude to put it in the game.' }
+  catch (_) { const ta = $('copytext') as HTMLTextAreaElement; ta.hidden = false; ta.value = text; ta.select(); out.textContent = 'Copy the text below and paste it to Claude.' }
+})
+$('reset').addEventListener('click', () => { for (const p of leaves(DEFAULT)) set(p, get(DEFAULT, p)); applyRadio(); buildCards(); $('copied').textContent = '' })
+
+if (!AUD.on) AUD.on = true // the lab always plays, whatever the game's sound switch says
+buildCards()
