@@ -2,6 +2,7 @@
 // sliders. It plays through the game's own audio code (audio/audio.ts) and edits the same
 // SOUNDS / RADIO / MASTER objects (data/sounds.ts) the game reads, so what you hear ships.
 import { applyRadio, audioInit, AUD, radioKey, radioVoice, sfx } from './audio/audio'
+import { guardSliders } from './lab-touch'
 import { MASTER, RADIO, SOUNDS, type Layer } from './data/sounds'
 
 const $ = (id: string) => document.getElementById(id)!
@@ -145,3 +146,4 @@ $('reset').addEventListener('click', () => { for (const p of leaves(DEFAULT)) se
 
 if (!AUD.on) AUD.on = true // the lab always plays, whatever the game's sound switch says
 buildCards()
+guardSliders()
