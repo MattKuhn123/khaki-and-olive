@@ -237,7 +237,7 @@ export class Renderer {
     const ctx = this.ctx, v = this.vis.get(s); if (!v) return
     const k = this.FS, P = v.P
     ctx.save(); ctx.translate(s.x, s.y)
-    if (ghost || (s.side === 'khaki' && s.squad.order.type === 'recon')) ctx.globalAlpha = 0.62
+    if (ghost) ctx.globalAlpha = 0.62
     ctx.scale(k, k)
     F.setCtx(ctx)
     F.arrowUp(s.face, P, 6.5, 12)
@@ -265,7 +265,6 @@ export class Renderer {
     const ctx = this.ctx, v = this.vis.get(s); if (!v) return
     const sc = this.view.sc
     ctx.save(); ctx.translate(s.x, s.y); F.setCtx(ctx)
-    if (s.side === 'khaki' && s.squad.order.type === 'recon') ctx.globalAlpha = 0.62
     F.glyph(s.kind, s.armored ? v.hull : s.face, v.turret, v.P, s.side, LOOK.iconSize / sc, 1 / sc)
     ctx.restore()
   }
@@ -536,7 +535,6 @@ const ICON: Record<string, (c: CanvasRenderingContext2D, x: number, y: number) =
   move: (c, x, y) => { c.beginPath(); c.moveTo(x - 6, y - 4); c.lineTo(x, y + 3); c.lineTo(x + 6, y - 4); c.stroke() },
   attack: (c, x, y) => { c.beginPath(); c.arc(x, y, 7, 0, 7); c.moveTo(x - 11, y); c.lineTo(x - 3, y); c.moveTo(x + 3, y); c.lineTo(x + 11, y); c.moveTo(x, y - 11); c.lineTo(x, y - 3); c.moveTo(x, y + 3); c.lineTo(x, y + 11); c.stroke() },
   defend: (c, x, y) => { c.beginPath(); c.moveTo(x - 7, y - 7); c.lineTo(x + 7, y - 7); c.lineTo(x + 7, y + 1); c.lineTo(x, y + 8); c.lineTo(x - 7, y + 1); c.closePath(); c.stroke() },
-  recon: (c, x, y) => { c.beginPath(); c.ellipse(x, y, 9, 5, 0, 0, 7); c.stroke(); c.beginPath(); c.arc(x, y, 2.2, 0, 7); c.fill() },
   suppress: (c, x, y) => { c.beginPath(); for (const o of [-5, 0, 5]) { c.moveTo(x - 9, y + o); c.lineTo(x - 4, y + o - 2); c.lineTo(x + 1, y + o + 2); c.lineTo(x + 6, y + o - 2) } c.stroke(); c.beginPath(); c.arc(x + 9, y, 2.2, 0, 7); c.fill() },
   flank: (c, x, y) => { c.beginPath(); c.arc(x, y + 2, 8, Math.PI * 0.95, Math.PI * 1.9); c.stroke(); c.beginPath(); c.moveTo(x + 9, y - 6); c.lineTo(x + 7, y + 1); c.lineTo(x + 2, y - 3); c.stroke() },
   escort: (c, x, y) => { c.beginPath(); c.arc(x, y, 9, 0, 7); c.stroke(); c.beginPath(); c.arc(x, y, 2.6, 0, 7); c.fill() },

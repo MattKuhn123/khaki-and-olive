@@ -7,13 +7,23 @@
 // balance bots all pick up the new values.
 //
 // After a change, run `npm run balance` to see how the bots fare.
+// Every number here must be named by a rule in test/ (RULEBOOK.md); `npm test`
+// fails if you add one without a rule.
 // =====================================================================
+
+/** A weapon row. Only the fields that apply to a weapon appear on it. */
+export interface Weapon {
+  range: number; cooldown: number; damage: number; vsArmor: number
+  accuracy?: number; falloff?: number; vsSoftAccuracy?: number; suppress?: number
+  burst?: number; burstGap?: number; splash?: number; splashDamage?: number; setup?: boolean
+}
 
 export const STATS = {
   // ---------------- Soldiers and vehicles ----------------
   // armor: "soft" men take full damage; "armor" (tanks) multiplies incoming
   // damage by the weapon's vsArmor number. profile: how easy to hit (machine
-  // gunners lie prone, so they are smaller targets).
+  // gunners lie prone, so they are smaller targets). size: body radius; units
+  // can't stand closer together than their two sizes added up.
   units: {
     rifle:   { name: 'Rifleman',     hp: 100, speed: 26, sight: 200, weapon: 'rifle',   armor: 'soft',  size: 5, profile: 1 },
     mg:      { name: 'Machine gunner', hp: 110, speed: 22, sight: 220, weapon: 'mg',    armor: 'soft',  size: 5, profile: 0.6 },
@@ -23,22 +33,24 @@ export const STATS = {
   },
 
   // ---------------- Weapons ----------------
-  // range: how far it shoots. cooldown: seconds between shots (or bursts).
-  // accuracy: hit chance at point blank, falling off with range.
-  // damage: per hit. suppress: how much a near miss pins the target (0..1).
-  // burst / burstGap: rounds per burst and the gap between them.
-  // vsArmor: damage multiplier against tanks. vsSoftAccuracy: accuracy
-  // multiplier against men (the bazooka's rocket overshoots small targets).
-  // splash / splashDamage: blast radius and damage at the centre.
-  // falloff: how much accuracy drops at max range (0.6 = 60% worse).
-  // setup: the gunner stops to fire, even on Attack (heavy weapons).
+  // Every weapon has: range (how far it shoots), cooldown (seconds between
+  // shots or bursts), damage (per hit) and vsArmor (damage multiplier against
+  // tanks). The rest only appear on the weapons they apply to:
+  // accuracy: hit chance at point blank. falloff: how much of it is lost at
+  // max range (0.6 = 60% worse). suppress: how much a hit or near miss pins
+  // the target (0..1). burst / burstGap: rounds per burst and the gap between
+  // them. vsSoftAccuracy: accuracy multiplier against men (the bazooka's rocket
+  // overshoots small targets). splash / splashDamage: blast radius and damage
+  // at the centre. setup: the gunner stops to fire, even on Attack.
   weapons: {
-    rifle:   { range: 210, cooldown: 1.9, accuracy: 0.50, damage: 38, suppress: 0.18, burst: 1, burstGap: 0,    vsArmor: 0.04, vsSoftAccuracy: 1,    splash: 0,  splashDamage: 0, falloff: 0.6, setup: false },
-    mg:      { range: 250, cooldown: 2.4, accuracy: 0.30, damage: 30, suppress: 0.34, burst: 6, burstGap: 0.08, vsArmor: 0.5, vsSoftAccuracy: 1,    splash: 0,  splashDamage: 0, falloff: 0.5, setup: true },
-    bazooka: { range: 245, cooldown: 3.8, accuracy: 0.85, damage: 190, suppress: 0.5, burst: 1, burstGap: 0,    vsArmor: 1.0,  vsSoftAccuracy: 0.3, splash: 22, splashDamage: 55, falloff: 0.25, setup: true },
-    cannon:  { range: 245, cooldown: 3.0, accuracy: 0.55, damage: 40, suppress: 0.5,  burst: 1, burstGap: 0,    vsArmor: 0.45, vsSoftAccuracy: 1,    splash: 28, splashDamage: 50, falloff: 0.4, setup: false },
-    // The flamethrower sprays a cone every `cooldown` seconds. It ignores cover.
-    flame:   { range: 90,  cooldown: 0.25, accuracy: 1, damage: 11, suppress: 0.35, burst: 1, burstGap: 0,    vsArmor: 0.3,  vsSoftAccuracy: 1,    splash: 0,  splashDamage: 0, falloff: 0, setup: false },
+    rifle:   { range: 210, cooldown: 1.9, damage: 38, vsArmor: 0.04, accuracy: 0.50, falloff: 0.6, suppress: 0.18 } as Weapon,
+    mg:      { range: 250, cooldown: 2.4, damage: 30, vsArmor: 0.5, accuracy: 0.30, falloff: 0.5, suppress: 0.34, burst: 6, burstGap: 0.08, setup: true } as Weapon,
+    // A rocket that hits does `damage` to its target, then blasts everything around it.
+    bazooka: { range: 245, cooldown: 3.8, damage: 190, vsArmor: 1.0, accuracy: 0.85, falloff: 0.25, vsSoftAccuracy: 0.3, splash: 22, splashDamage: 55, setup: true } as Weapon,
+    // A tank shell blasts whatever it lands on; `damage` is the extra a direct hit does to another tank.
+    cannon:  { range: 245, cooldown: 3.0, damage: 40, vsArmor: 0.45, accuracy: 0.55, falloff: 0.4, splash: 28, splashDamage: 50 } as Weapon,
+    // The flamethrower sprays a cone every `cooldown` seconds. It never misses and ignores cover.
+    flame:   { range: 90, cooldown: 0.25, damage: 11, vsArmor: 0.3, suppress: 0.35 } as Weapon,
   },
   flameCone: 0.42,           // half-angle of the flame cone, in radians
   rocketSpeed: 230,          // bazooka rocket flight speed
@@ -54,6 +66,15 @@ export const STATS = {
   pinnedAt: 0.75,            // suppression level that pins a soldier in place
   suppressionRecovery: 0.3,  // suppression lost per second
   blastPush: 14,             // how far a blast shoves survivors
+  // Spotting: an enemy is seen when he is within the viewer's sight x these multipliers.
+  // A soldier who just fired is always seen at full sight.
+  spotting: {
+    still: 0.9,              // standing still
+    scrub: 0.55,             // in scrub
+    smoke: 0.35,             // in smoke
+    lyingLow: 0.6,           // his squad has settled quietly in cover (a Move or a dig-in that's done, and nobody has shot at them lately)
+    tank: 1.15,              // tanks are big and loud: seen from further, and nothing hides them
+  },
   // A bullet that misses keeps flying. It can hit the first other soldier
   // (friend or foe) within `width` px of its line, out to range x `reach`,
   // with this `chance` per soldier it passes (cover still helps).
@@ -67,11 +88,10 @@ export const STATS = {
     move:     { speed: 0.9 },
     attack:   { speed: 1.2 },
     defend:   { speed: 0.9 },
-    recon:    { speed: 0.6, sight: 1.25, conceal: 0.6 },
     fallback: { speed: 1.3 },
     suppress: { speed: 0.9, suppression: 2.5, rate: 1.3 }, // pin one enemy: x2.5 suppression, fire 1.3x as often, stay put
     flank:    { speed: 1.1, sightWeight: 4, distance: 0.65 }, // circle round to a spot ~90 deg off, avoiding enemy sight lines
-    escort:   { speed: 1.0, ring: 38, guard: 170 }, // follow a friendly unit, spread round it, fight threats near it
+    escort:   { speed: 1.0, ring: 38 }, // follow a friendly unit, spread round it at `ring`
   },
 
   // ---------------- Postures (khaki squads) ----------------

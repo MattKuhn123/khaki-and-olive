@@ -2,9 +2,8 @@
 // Mission-specific lines live in the mission file.
 import type { OrderType } from './stats'
 
-export const ORDER_NOUN: Record<OrderType, string> = { move: 'Move', attack: 'Attack', defend: 'Defend', recon: 'Recon', fallback: 'Fall back', suppress: 'Suppress', flank: 'Flank', escort: 'Escort' }
 export const ORDER_ACK: Record<OrderType, string> = {
-  move: 'Moving out.', attack: 'Going in.', defend: 'Digging in.', recon: 'Eyes out, going quiet.', fallback: 'Falling back to the trucks.',
+  move: 'Moving out.', attack: 'Going in.', defend: 'Digging in.', fallback: 'Falling back to the trucks.',
   suppress: 'Pinning them down.', flank: "They're dug in. Going around.", escort: 'Sticking close.',
 }
 /** Map tag and squad card text for what a squad is doing. */
@@ -12,17 +11,6 @@ export const ACT_LABEL: Record<import('../sim/types').Activity, string> = {
   regroup: 'Regrouping', pinned: 'Pinned!', fallback: 'Falling back', escort: 'Escorting', flank: 'Flanking', pin: 'Pinning',
   attack: 'Attacking', capture: 'Capturing', moving: 'Moving', fighting: 'Fighting', cover: 'In cover', waiting: 'Waiting',
 }
-export const ORDER_PHONE: Record<OrderType, string> = {
-  move: '<b>Move:</b> steady, uses cover, stops to fight.',
-  attack: '<b>Attack:</b> go after it. On a target, shoot it first. On an enemy objective, fight in and spread out to capture it.',
-  defend: '<b>Defend:</b> dig in around a point and hold.',
-  recon: '<b>Recon:</b> slow, sneaky, holds fire, sees far.',
-  fallback: '<b>Fall back:</b> sprint to the trucks.',
-  suppress: '<b>Suppress:</b> stay put and pour fire on it so it can barely shoot back.',
-  flank: '<b>Flank:</b> sneak round to its open side, out of its sight, then hit it.',
-  escort: '<b>Escort:</b> stick close to it and shoot anything that comes near.',
-}
-
 export const SPECIAL_ARRIVE: Record<string, string> = {
   mg: 'MG team up. Point us at their infantry.',
   bazooka: 'Bazookas ready. Show us some armor.',

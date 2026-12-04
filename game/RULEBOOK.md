@@ -4,55 +4,61 @@ How the game works under the hood. Each line is an automated test that checks th
 
 Regenerate with `npm run rulebook`.
 
-## Riflemen: cheap, endless grunts
+## Soldiers and vehicles
 
-- ✓ Nobody respawns: a fallen rifleman stays down
-- ✓ Riflemen never run out: a fresh squad of 6 can be called every 10 s, as often as you like
-- ✓ Fresh rifle squads arrive at the command post nearest where you want them
-- ✓ At most 4 rifle squads can be on the field at once
-- ✓ A wiped-out rifle squad is gone for good: its card disappears
-- ✓ Losing riflemen does not count against Thrift
-- ✓ Riflemen lob grenades at a tank that gets close: grunts can kill armor, slowly
-
-## Special units: called in from a command post
-
-- ✓ Each special comes from a small pool; once it is empty, no more can be called
-- ✓ After a call, that special is on cooldown
-- ✓ Specials arrive at the command post nearest where you need them
-- ✓ Every special lost counts against Thrift
-- ✓ The tank is the first special that isn't ready at the start: it arrives after 20 s
-
-## The triangle: machine gunners beat bazookas, bazookas beat tanks, tanks beat machine gunners
-
-- ✓ An MG team beats a bazooka team most of the time, but not always
-- ✓ A bazooka team beats a tank most of the time, but not always
-- ✓ A tank beats an MG team most of the time
+- ✓ Health: rifle 100, mg 110, bazooka 100, flame 130, tank 520
+- ✓ Speed in px per second (men walk x0.9 of it on a Move): rifle 26, mg 22, bazooka 25, flame 27, tank 30
+- ✓ Sight: an enemy standing still is spotted at x0.9 of it: rifle 200, mg 220, bazooka 210, flame 180, tank 230
+- ✓ Profile: how easy each one is to hit (machine gunners lie prone): rifle 1, mg 0.6, bazooka 1, flame 1.1, tank 1
+- ✓ Size: nobody stands closer than their two sizes added up (rifle 5, mg 5, bazooka 5, flame 5, tank 16)
 
 ## Weapons
 
+- ✓ Range: each weapon fires at an enemy just inside it, not just outside (rifle 210, mg 250, bazooka 245, cannon 245, flame 90)
+- ✓ Cooldown: seconds between shots, give or take a little (rifle 1.9, mg 2.4, bazooka 3.8, cannon 3, flame 0.25)
+- ✓ A machine gun fires bursts of 6 rounds, 0.08 s apart
+- ✓ Accuracy and falloff: the hit chance is accuracy up close and drops by falloff at max range (rifle 0.5 / 0.6, mg 0.3 / 0.5, bazooka 0.85 / 0.25, cannon 0.55 / 0.4)
+- ✓ The flamethrower never misses: everything in its cone burns
+- ✓ A bullet or flame hit does its damage to a man, and x vsArmor to a tank (rifle 38 / x0.04, mg 30 / x0.5, flame 11 / x0.3)
+- ✓ A bazooka rocket that hits does 190 damage (x1 to a tank), and its blast hurts everyone within 22 px (up to 55 more)
+- ✓ A bazooka rocket flies at 230 px per second
+- ✓ A tank shell bursts where it lands: up to 50 damage within 28 px. A direct hit on another tank adds 40 x0.45
+- ✓ Suppress: how much one hit pins the target (rifle 0.18, mg 0.34, flame 0.35)
+- ✓ Setup: mg and bazooka stop to fire, even on Attack; the others shoot on the move
+- ✓ The flame cone is 0.42 radians either side of where the flamer aims
+- ✓ Riflemen near a tank lob a grenade every 7 s or so; 55.00000000000001% land on it
 - ✓ Bullets barely scratch a tank: rifles do 4% damage to armor
 - ✓ A bazooka rocket is a real projectile that takes time to fly
 - ✓ A rocket aimed at a man mostly overshoots him: accuracy against men is x0.3
 - ✓ The flamethrower ignores cover and only burns what is in front of it
 - ✓ Hard cover between shooter and target cuts the hit chance to 35%
 
-## Stray bullets
+## Combat rules
 
-- ✓ A missed shot keeps flying and can hit the next enemy in its path
-- ✓ Friendly fire is off: a stray bullet passes harmlessly through your own men
-- ✓ Turning friendly fire on in the stats file lets strays hit your own men again
-- ✓ A wall stops a stray round
-- ✓ Soldiers off to the side of the bullet line are safe
+- ✓ Shooting while walking: hit chance x0.5
+- ✓ Shooting at someone walking: hit chance x0.85
+- ✓ A fully suppressed shooter's hit chance drops by 55.00000000000001%
+- ✓ Suppression wears off at 0.3 per second
+- ✓ A blast shoves men near it up to 14 px away
+- ✓ A missed round flies on up to x1.3 the weapon's range, hitting a man it passes 40% of the time
 
-## Objectives
+## Spotting: who sees whom
 
-- ✓ Three men standing in an empty circle take it in about 19 s
-- ✓ No capture while any enemy is inside the circle
-- ✓ Taking a point earns 2 command points
-- ✓ Operation Sandbox is lost if olive overruns the khaki trucks
+- ✓ Standing still makes a man harder to see: x0.9
+- ✓ A man in scrub is seen x0.55 as far
+- ✓ A man in smoke is seen x0.35 as far
+- ✓ A khaki squad lying low in cover is seen x0.6 as far
+- ✓ Tanks are seen from x1.15 as far, wherever they are
+- ✓ Anyone who just fired is seen at full sight
 
 ## Orders: one press, the squad works out the rest
 
+- ✓ Walking pace by order, x the man's own speed: move x0.9, attack x1.2, defend x0.9, fallback x1.3, suppress x0.9, flank x1.1, escort x1
+- ✓ Tanks drive at their own speed whatever the order
+- ✓ Pinning fire comes 1.3x as often
+- ✓ Flankers pick a spot about x0.65 their range from the target (kept between 90 and 170 px)
+- ✓ Flankers' routes count every spot the target can see as up to 4 extra steps, so they sneak round behind cover
+- ✓ Escorts spread out in a ring 38 px round the tank
 - ✓ Hold on the ground: the squad goes there and takes cover when it stops
 - ✓ A squad sitting quietly in cover lies low on its own: olive spots it x0.6 as easily
 - ✓ Hold on an enemy objective: the men fight their way in and spread out inside the circle to capture it
@@ -69,8 +75,82 @@ Regenerate with `npm run rulebook`.
 
 ## Crowds
 
+- ✓ A man held up within 30 px of a waypoint skips on to the next one
+- ✓ A man who makes no headway towards a far spot (a wall in the way) settles where he is after 4 s
 - ✓ A man who can't get to his spot (a tank parked on it) settles where he is after 1.2 s instead of shoving forever
 - ✓ Two men standing exactly on top of each other get pushed apart
+
+## Riflemen: cheap, endless grunts
+
+- ✓ You start with 2 rifle squads
+- ✓ Nobody respawns: a fallen rifleman stays down
+- ✓ Riflemen never run out: a fresh squad of 6 can be called every 10 s, as often as you like
+- ✓ Fresh rifle squads arrive at the command post nearest where you want them
+- ✓ At most 4 rifle squads can be on the field at once
+- ✓ A wiped-out rifle squad is gone for good: its card disappears
+- ✓ Losing riflemen does not count against Thrift
+- ✓ Riflemen lob grenades at a tank that gets close: grunts can kill armor, slowly
+
+## Special units: called in from a command post
+
+- ✓ Pool, cooldown and first call: mg 3 / 25 s / 0 s, bazooka 3 / 25 s / 0 s, tank 2 / 60 s / 20 s, flame 2 / 70 s / 40 s
+- ✓ Each special comes from a small pool; once it is empty, no more can be called
+- ✓ After a call, that special is on cooldown
+- ✓ Specials arrive at the command post nearest where you need them
+- ✓ Every special lost counts against Thrift
+- ✓ The tank is the first special that isn't ready at the start: it arrives after 20 s
+
+## Support powers
+
+- ✓ Timer powers recharge on their own (first ready / cooldown): uav 0 s / 50 s, smoke 0 s / 35 s, supply 20 s / 60 s
+- ✓ Command-point powers cost: arty 3 CP, napalm 4 CP, para 4 CP, air 5 CP; after a call, that power can't be called again for 8 s
+- ✓ UAV: everything within 240 px is marked for 15 s
+- ✓ Smoke: a 78 px cloud that blocks sight for about 22 s
+- ✓ Supply drop: patches up every khaki soldier within 100 px of the crate
+- ✓ Artillery: 7 shells scattered up to 70 px around the mark, each 130 damage across 44 px
+- ✓ Napalm: a line of fires 36 px across that burn for 9 s, 9 damage four times a second
+- ✓ Paratroopers (4 CP): five men drop where you mark
+- ✓ Airstrike: 5 bombs in a line, each 150 damage across 54 px
+- ✓ Olive mortar shells: 130 damage across 44 px
+- ✓ Artillery costs 3 command points and lands after a short warning
+- ✓ You cannot call a command-point power you cannot afford
+- ✓ Your own shells and rockets only hurt the enemy
+- ✓ With friendly fire turned on, explosions hurt your own men too
+- ✓ A supply drop gets every special ready 15 s sooner
+
+## Command points
+
+- ✓ You start with 3 and can bank at most 15
+- ✓ Each olive soldier killed earns 0.25; a tank earns 1 more
+- ✓ Each olive wave that comes in earns 1
+
+## Quartermaster: picking powers before a mission
+
+- ✓ Each power costs requisition: uav 1, smoke 1, supply 2, arty 2, napalm 2, para 3, air 3
+- ✓ You have 7 requisition and 4 power slots
+
+## Objectives
+
+- ✓ More than 3 men in the circle don't capture any faster
+- ✓ The khaki trucks fall at x0.5 the normal speed
+- ✓ Three men standing in an empty circle take it in about 19 s
+- ✓ No capture while any enemy is inside the circle
+- ✓ Taking a point earns 2 command points
+- ✓ Operation Sandbox is lost if olive overruns the khaki trucks
+
+## The triangle: machine gunners beat bazookas, bazookas beat tanks, tanks beat machine gunners
+
+- ✓ An MG team beats a bazooka team most of the time, but not always
+- ✓ A bazooka team beats a tank most of the time, but not always
+- ✓ A tank beats an MG team most of the time
+
+## Stray bullets
+
+- ✓ A missed shot keeps flying and can hit the next enemy in its path
+- ✓ Friendly fire is off: a stray bullet passes harmlessly through your own men
+- ✓ Turning friendly fire on in the stats file lets strays hit your own men again
+- ✓ A wall stops a stray round
+- ✓ Soldiers off to the side of the bullet line are safe
 
 ## Postures: how far a squad goes after enemies on its own
 
@@ -81,14 +161,6 @@ Regenerate with `npm run rulebook`.
 - ✓ Hold ground: told to attack an enemy out of reach, the men stay where they are
 - ✓ An order on open ground is an attack move: Aggressive squads charge there, the others go steady and stop to fight
 
-## Support powers
-
-- ✓ Artillery costs 3 command points and lands after a short warning
-- ✓ You cannot call a command-point power you cannot afford
-- ✓ Your own shells and rockets only hurt the enemy
-- ✓ With friendly fire turned on, explosions hurt your own men too
-- ✓ A supply drop gets every special ready 15 s sooner
-
 ## Report card
 
 - ✓ Thrift counts only special units lost
@@ -98,3 +170,7 @@ Regenerate with `npm run rulebook`.
 - ✓ The same seed plays out exactly the same way
 - ✓ A bot that plays the triangle can win Operation Sandbox
 - ✓ Grunt spam is allowed: a riflemen-only bot can win, but it is slower and bloodier
+
+## The stats file
+
+- ✓ Every number in src/data/stats.ts is checked by at least one rule

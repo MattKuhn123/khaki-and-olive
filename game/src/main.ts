@@ -7,6 +7,7 @@ import type { MissionDef } from './missions/types'
 import { Renderer } from './render/renderer'
 import { clamp, dist } from './sim/geom'
 import { fmtT, RANKS, reportData } from './sim/report'
+import { loadoutOk, reqOf } from './sim/loadout'
 import { centroid, DT, Sim } from './sim/sim'
 import type { Posture, Squad, Unit } from './sim/types'
 
@@ -25,10 +26,9 @@ const radioLog: { from: string; text: string }[] = []
 let banner: { until: number; tip?: string } | null = null
 
 function loadPowers(M: MissionDef): PowerId[] {
-  try { const l = JSON.parse(localStorage.getItem(`kao2-loadout-${M.id}`) || 'null'); if (Array.isArray(l)) { const p = l.filter((k: PowerId) => M.powers.includes(k)).slice(0, STATS.quartermaster.maxPowers); if (reqOf(p) <= STATS.quartermaster.budget) return p } } catch (_) { /* */ }
+  try { const l = JSON.parse(localStorage.getItem(`kao2-loadout-${M.id}`) || 'null'); if (Array.isArray(l)) { const p = l.filter((k: PowerId) => M.powers.includes(k)); if (loadoutOk(p)) return p } } catch (_) { /* */ }
   return M.standardPowers.slice()
 }
-const reqOf = (p: PowerId[]) => p.reduce((n, k) => n + STATS.powers[k].req, 0)
 let loadout: PowerId[] = loadPowers(mission)
 
 // ---------------- game lifecycle ----------------
@@ -392,13 +392,13 @@ function renderQM() {
   $('qmBudget').textContent = `Requisition: ${left} of ${Q.budget} left`
   $('qmPowersH').textContent = `up to ${Q.maxPowers}`; $('qmTitle').textContent = `Quartermaster · ${mission.name.replace('Operation ', '')}`
   $('qmPowers').innerHTML = mission.powers.map(k => {
-    const on = qmSel.includes(k), P = STATS.powers[k] as any, dis = !on && (P.req > left || qmSel.length >= Q.maxPowers)
+    const on = qmSel.includes(k), P = STATS.powers[k] as any, dis = !on && !loadoutOk([...qmSel, k])
     return `<button type="button" class="qt" data-k="${k}" aria-pressed="${on}" ${dis ? 'disabled' : ''}><b>${POWER_INFO[k].name}</b><span>${POWER_INFO[k].what}</span><span class="kind">${P.kind === 'timer' ? `timer · ${P.cooldown}s` : `${P.cost} CP each`}</span><em>${P.req}</em></button>`
   }).join('')
   $('qmPowers').querySelectorAll<HTMLElement>('.qt').forEach(b => b.addEventListener('click', () => { const k = b.dataset.k as PowerId, i = qmSel.indexOf(k); if (i >= 0) qmSel.splice(i, 1); else qmSel.push(k); qmSel.sort((a, c) => mission.powers.indexOf(a) - mission.powers.indexOf(c)); renderQM() }))
 }
 function deploy(p: PowerId[]) {
-  if (reqOf(p) > STATS.quartermaster.budget) return
+  if (!loadoutOk(p)) return
   loadout = p.slice(); try { localStorage.setItem(`kao2-loadout-${mission.id}`, JSON.stringify(loadout)) } catch (_) { /* */ }
   startGame(loadout)
 }
