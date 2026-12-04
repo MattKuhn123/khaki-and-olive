@@ -270,7 +270,7 @@ export class Renderer {
     const ctx = this.ctx, v = this.vis.get(s); if (!v) return
     const sc = this.view.sc
     ctx.save(); ctx.translate(s.x, s.y); F.setCtx(ctx)
-    F.glyph(bodyOf(s.kind), s.armored ? v.hull : s.face, v.turret, v.P, s.side, LOOK.iconSize / sc, 1 / sc)
+    F.glyph(s.kind, s.armored ? v.hull : s.face, v.turret, v.P, s.side, LOOK.iconSize / sc, 1 / sc)
     ctx.restore()
   }
   private drawCorpse(c: Corpse) {
