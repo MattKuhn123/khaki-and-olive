@@ -32,12 +32,16 @@ export const makeGrime = (): Grime => Array.from({ length: 9 }, () => ({ x: rnd(
 let GRIME: Grime | null = null
 
 // ---------- primitives ----------
+// limbs are hard-edged molded slabs with chamfered corners, not rubber tubes (Matt: round ends looked elastic)
 export function limb(x1: number, y1: number, x2: number, y2: number, w: number, c: string, ink: string) {
-  ctx.lineCap = 'round'
-  ctx.strokeStyle = ink; ctx.lineWidth = w + 0.75; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke()
-  ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke()
+  let dx = x2 - x1, dy = y2 - y1; const L = Math.hypot(dx, dy) || 0.001; dx /= L; dy /= L
+  const nx = -dy, ny = dx, h = w / 2, e = h * 0.45, ch = h * 0.55
+  const pts = [[-e, -h * 0.5], [-e + ch, -h], [L + e - ch, -h], [L + e, -h * 0.5], [L + e, h * 0.5], [L + e - ch, h], [-e + ch, h], [-e, h * 0.5]]
+  ctx.beginPath()
+  pts.forEach(([a, b], i) => { const x = x1 + dx * a + nx * b, y = y1 + dy * a + ny * b; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y) })
+  ctx.closePath(); ctx.lineJoin = 'miter'; ctx.fillStyle = c; ctx.fill(); ctx.strokeStyle = ink; ctx.lineWidth = 0.7; ctx.stroke()
 }
-function gun(x1: number, y1: number, x2: number, y2: number, w: number, ink: string) { ctx.lineCap = 'round'; ctx.strokeStyle = ink; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke() }
+function gun(x1: number, y1: number, x2: number, y2: number, w: number, ink: string) { ctx.lineCap = 'butt'; ctx.strokeStyle = ink; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke() }
 export function ball(x: number, y: number, r: number, c: string, ink?: string | null, lw = 0.8) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); if (ink) { ctx.strokeStyle = ink; ctx.lineWidth = lw; ctx.stroke() } }
 export function ell(x: number, y: number, rx: number, ry: number, c: string, ink?: string | null, lw = 0.8, rot = 0) { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot, 0, TAU); ctx.fill(); if (ink) { ctx.strokeStyle = ink; ctx.lineWidth = lw; ctx.stroke() } }
 function rr(x: number, y: number, w: number, h: number, r: number) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath() }
@@ -106,7 +110,7 @@ function wand(x1: number, y1: number, x2: number, y2: number, P: Pal, lit: boole
   gun(x1, y1, x2, y2, 1.5, P.ink); ball(x1 + (x2 - x1) * 0.3, y1 + (y2 - y1) * 0.3, 0.9, P.deep, P.ink, 0.5)
   ball(x2, y2, 0.9, P.ink); if (lit) ball(x2 + 0.6, y2, 1.2, 'rgba(255,170,60,.95)')
 }
-function dirtLegs(pts: number[][]) { ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(112,86,52,.42)'; ctx.lineWidth = 3; for (const [a, b, c, d] of pts) { ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke() } }
+function dirtLegs(pts: number[][]) { ctx.lineCap = 'butt'; ctx.strokeStyle = 'rgba(112,86,52,.42)'; ctx.lineWidth = 3; for (const [a, b, c, d] of pts) { ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke() } }
 function grime(dx: number) {
   if (!GRIME) return
   for (const g of GRIME) { ctx.fillStyle = g.light ? 'rgba(235,225,200,.22)' : 'rgba(80,62,36,.38)'; ctx.beginPath(); ctx.ellipse(g.x * dx, g.y, g.r, g.r * 0.7, 0.6, 0, TAU); ctx.fill() }
