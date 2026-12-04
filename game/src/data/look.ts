@@ -74,6 +74,7 @@ export const LOOK = {
         'walk.side.arm1': { x: -2.3, y: -0.2, r: -15, len: 2.3 },
         'walk.side.head': { x: 0, y: 0, r: 9 },
         'walk.front.weapon': { x: -8.2, y: 3.7, r: 179 },
+        'fire.side.head': { x: -1.6, y: -0.7, r: 15 },
       },
     }),
     mg: kit({ pack: 'ammo', gun: 'heavy' }),
