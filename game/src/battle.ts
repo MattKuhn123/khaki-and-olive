@@ -1,7 +1,8 @@
 // The battle lab: pick two armies, watch them fight with the real sim and renderer, and
 // tune every fight number in the stats file with sliders. The sliders edit the same STATS
 // object the game reads, so a fight here plays exactly as it would in the game.
-import { STATS, type UnitKind } from './data/stats'
+import { audioInit, sfx } from './audio/audio'
+import { STATS, type PowerId, type UnitKind } from './data/stats'
 import type { MissionDef } from './missions/types'
 import type { ObstacleSpec } from './missions/types'
 import { Renderer } from './render/renderer'
@@ -34,6 +35,14 @@ function groups(): Group[] {
   g.push({ title: 'Grenades (riflemen vs tanks)', rows: (['range', 'cooldown', 'damage', 'chance'] as const).map(f => ({ path: ['grenade', f], label: f === 'chance' ? 'Chance it lands on the tank' : FIELD[f] })) })
   g.push({ title: 'Combat rules', rows: ['coverHard', 'coverScrub', 'movingShooter', 'movingTarget', 'suppressedAccuracy', 'pinnedAt', 'suppressionRecovery', 'blastPush', 'flameCone', 'rocketSpeed', 'friendlyFire'].map(f => ({ path: [f], label: FIELD[f] })) })
   g.push({ title: 'Stray bullets', rows: ['width', 'reach', 'chance'].map(f => ({ path: ['stray', f], label: FIELD[f] })) })
+  const pw = (k: string, fields: [string, string][]) => fields.map(([f, label]) => ({ path: ['powers', k, f], label }))
+  g.push({ title: 'Power: artillery', rows: pw('arty', [['shells', 'Shells'], ['spread', 'Scatter (px)'], ['radius', 'Blast radius'], ['damage', 'Damage']]) })
+  g.push({ title: 'Power: airstrike', rows: pw('air', [['bombs', 'Bombs'], ['radius', 'Blast radius'], ['damage', 'Damage']]) })
+  g.push({ title: 'Power: napalm', rows: pw('napalm', [['burn', 'Burns for (s)'], ['radius', 'Fire radius'], ['damage', 'Damage 4x a second']]) })
+  g.push({ title: 'Power: smoke', rows: pw('smoke', [['radius', 'Cloud radius'], ['duration', 'Lasts (s)']]) })
+  g.push({ title: 'Power: UAV', rows: pw('uav', [['radius', 'Reveals within'], ['duration', 'Lasts (s)']]) })
+  g.push({ title: 'Power: supply drop', rows: pw('supply', [['radius', 'Patches up within']]) })
+  g.push({ title: 'Olive mortars', rows: [{ path: ['explosion', 'radius'], label: 'Blast radius' }, { path: ['explosion', 'damage'], label: 'Damage' }] })
   g.push({ title: 'Spotting: seen from x sight', rows: Object.keys(STATS.spotting).map(f => ({ path: ['spotting', f], label: FIELD[f] ?? f })) })
   return g
 }
@@ -127,15 +136,18 @@ for (const p of PRESETS) {
 
 // ---------------- the fight ----------------
 const W = 640, H = 380
-function mission(): MissionDef {
+const POWERS = Object.keys(STATS.powers) as PowerId[]
+/** live: the fight on screen never ends on its own, so you can keep dropping powers. */
+function mission(live = false): MissionDef {
   const obstacles: ObstacleSpec[] = dug ? [{ k: 'bags', x: 470, y: 90, w: 10, h: 200 }] : []
   return {
     id: 'battle-lab', number: 0, name: 'Battle lab', sub: '', biome: 'Desert', pitch: '', size: { w: W, h: H }, mapSeed: 3, obstacles, points: [],
     anchors: { rally: { x: 320, y: 360 } }, terrain: { biome: 'desert', seed: 3, wadis: [], tracks: [], tape: { x: 0, y: 0, w: 0, h: 0, label: '' } },
-    music: 'theme1', phoneCamera: { x: 320, y: 190 }, powers: [], standardPowers: [], medals: { speed: [0, 0], carnage: [0, 0, 0], thrift: [0, 0, 0] }, ribbons: [],
+    music: 'theme1', phoneCamera: { x: 320, y: 190 }, powers: POWERS, standardPowers: POWERS, medals: { speed: [0, 0], carnage: [0, 0, 0], thrift: [0, 0, 0] }, ribbons: [],
     briefing: { short: '', tip: '', intro: '', rules: [] },
     setup() {}, tick() {},
     checkEnd(sim) {
+      if (live) return null
       const k = sim.units.some(u => u.alive && u.side === 'khaki'), o = sim.units.some(u => u.alive && u.side === 'olive')
       return !o ? 'win' : !k ? 'lose' : null
     },
@@ -144,8 +156,8 @@ function mission(): MissionDef {
 }
 const kinds = (a: Partial<Record<UnitKind, number>>) => KINDS.flatMap(k => Array(a[k] ?? 0).fill(k) as UnitKind[])
 /** Set up a fight. `left` stands on the left in khaki; swap puts the olive army on the left. */
-function setup(seed: number, swap = false) {
-  const sim = new Sim(mission(), { seed, events: !swap, noRifles: true })
+function setup(seed: number, swap = false, live = false) {
+  const sim = new Sim(mission(live), { seed, events: live, noRifles: true })
   const left = kinds(armies[swap ? 'olive' : 'khaki']), right = kinds(armies[swap ? 'khaki' : 'olive'])
   const col = (list: UnitKind[], x: number, dir: number) => list.map((_, i) => {
     const per = 8, c = Math.floor(i / per), r = i % per, n = Math.min(per, list.length - c * per)
@@ -159,9 +171,10 @@ function setup(seed: number, swap = false) {
 
 const cv = $('arena') as HTMLCanvasElement
 const rend = new Renderer(cv); rend.hud = false
-let sim: Sim, overAt = 0, speed = 1, paused = false
+let sim: Sim, overAt = 0, speed = 1, paused = false, startK = false, startO = false
 function newFight() {
-  sim = setup((Math.random() * 1e9) | 0)
+  sim = setup((Math.random() * 1e9) | 0, false, true); sim.cp = 1e9
+  startK = sim.units.some(u => u.side === 'khaki'); startO = sim.units.some(u => u.side === 'olive')
   rend.setSim(sim); rend.view.zoom = 1; rend.centerOn(W / 2, H / 2); overAt = 0 // the whole field, on any screen
   $('verdict').textContent = ''
 }
@@ -170,24 +183,52 @@ $('speed').addEventListener('click', () => { speed = speed === 1 ? 2 : speed ===
 $('dug').addEventListener('change', e => { dug = (e.target as HTMLInputElement).checked; newFight(); clearResults() })
 new ResizeObserver(() => { rend.resize(); rend.view.zoom = 1; rend.centerOn(W / 2, H / 2) }).observe(cv)
 
-function verdictText(s: Sim) {
+/** The live fight's result once one side (that had anyone) is wiped out. */
+function verdict(s: Sim) {
   const k = s.units.filter(u => u.alive && u.side === 'khaki').length, o = s.units.filter(u => u.alive && u.side === 'olive').length
-  if (!s.over) return `Time's up at ${Math.round(s.t)} s: a draw`
-  return `${s.over.result === 'win' ? 'Khaki' : 'Olive'} wins in ${Math.round(s.t)} s, ${s.over.result === 'win' ? k : o} left standing`
+  if (startK && startO && (!k || !o)) return `${o ? 'Olive' : 'Khaki'} wins in ${Math.round(s.t)} s, ${o || k} left standing`
+  if ((startK && !k) || (startO && !o)) return `Everyone's down after ${Math.round(s.t)} s`
+  return ''
 }
 let last = performance.now(), acc = 0
 function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now
   if (!paused && !document.hidden) {
     acc += dt * speed; let n = 0
-    while (acc >= DT && n < 40) { if (!sim.over && sim.t < LIMIT) sim.tick(DT); acc -= DT; n++ }
+    while (acc >= DT && n < 40) { sim.tick(DT); acc -= DT; n++ }
     if (n >= 40) acc = 0
   }
-  for (const ev of sim.drainEvents()) if (ev.e !== 'radio' && ev.e !== 'banner' && ev.e !== 'end') rend.apply(ev, () => {})
+  for (const ev of sim.drainEvents()) if (ev.e !== 'radio' && ev.e !== 'banner' && ev.e !== 'end') rend.apply(ev, sound)
   rend.step(dt); rend.render({ squads: [], all: false }, null)
-  if (sim.over || sim.t >= LIMIT) { if (!overAt) { overAt = now; $('verdict').textContent = verdictText(sim) } }
+  if (!overAt) { const v = verdict(sim); if (v) { overAt = now; $('verdict').textContent = v } }
   requestAnimationFrame(frame)
 }
+
+// ---------------- powers: tap one, then tap the field ----------------
+const POWER_NAME: [PowerId | 'mortar', string][] = [['arty', 'Artillery'], ['air', 'Airstrike'], ['napalm', 'Napalm'], ['smoke', 'Smoke'], ['uav', 'UAV'], ['para', 'Paras'], ['supply', 'Supply drop'], ['mortar', 'Olive mortars']]
+let armed: PowerId | 'mortar' | null = null
+let soundOn = true
+function sound(kind: string, x?: number, y?: number, r?: number) { if (soundOn) sfx(kind, x == null ? 1 : 0.8, r) }
+document.addEventListener('pointerdown', () => audioInit(), { once: true })
+function arm(p: PowerId | 'mortar' | null) {
+  armed = armed === p ? null : p
+  document.querySelectorAll<HTMLElement>('#powers button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.p === armed)))
+  $('ptip').textContent = armed ? `Tap the field to drop ${POWER_NAME.find(([k]) => k === armed)![1].toLowerCase()}` : 'Pick a power, then tap the field'
+  cv.style.cursor = armed ? 'crosshair' : ''
+}
+for (const [k, label] of POWER_NAME) {
+  const b = document.createElement('button'); b.type = 'button'; b.dataset.p = k; b.textContent = label; b.setAttribute('aria-pressed', 'false')
+  b.addEventListener('click', () => arm(k)); $('powers').appendChild(b)
+}
+$('sound').addEventListener('click', () => { soundOn = !soundOn; $('sound').textContent = soundOn ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', String(soundOn)) })
+cv.addEventListener('click', e => {
+  if (!armed) return
+  audioInit()
+  const r = cv.getBoundingClientRect(), v = rend.view, x = (e.clientX - r.left - v.ox) / v.sc, y = (e.clientY - r.top - v.oy) / v.sc
+  if (armed === 'mortar') { for (let j = 0; j < 5; j++) sim.shells.push({ x: x + sim.R(-80, 80), y: y + sim.R(-70, 70), land: sim.t + 1.5 + j * 1.6 }) }
+  else { sim.powerReadyAt[armed] = 0; sim.cp = 1e9; sim.callPower(armed, { x, y }) } // no cooldowns or costs in the lab
+  arm(null)
+})
 
 // ---------------- many fights at once ----------------
 const LIMIT = 150
