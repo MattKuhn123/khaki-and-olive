@@ -11,7 +11,8 @@ import { arena, place, run } from './helpers'
 
 const KINDS = Object.keys(STATS.units) as UnitKind[]
 const WEAPONS = Object.keys(STATS.weapons) as WeaponId[]
-const CARRIER: Record<WeaponId, UnitKind> = { rifle: 'rifle', mg: 'mg', bazooka: 'bazooka', cannon: 'tank', flame: 'flame' }
+// the first unit that carries each weapon
+const CARRIER: Record<WeaponId, UnitKind> = Object.fromEntries(WEAPONS.map(w => [w, KINDS.find(k => STATS.units[k].weapon === w)!]))
 const S = (sim: Sim) => sim as any
 /** Make the dice roll `first` values in order, then `rest` forever. */
 function dice(sim: Sim, first: number[], rest = 0.5) { const q = [...first]; S(sim).rng = () => (q.length ? q.shift()! : rest) }
@@ -187,6 +188,16 @@ describe('Weapons', () => {
     }
     expect(n).toBeGreaterThan((300 / STATS.grenade.cooldown) * 0.75); expect(n).toBeLessThan((300 / STATS.grenade.cooldown) * 1.25)
     expect(Math.abs(hits / n - STATS.grenade.chance)).toBeLessThan(0.2)
+  })
+  it(`only units with grenades throw them: ${table(KINDS, k => STATS.units[k as UnitKind].grenades ? 'yes' : 'no')}`, () => {
+    for (const k of KINDS.filter(k => STATS.units[k].armor === 'soft')) {
+      const sim = arena()
+      const tank = big(place(sim, 'olive', ['tank'], 450, 300).members[0])
+      const man = big(place(sim, 'khaki', [k], 450, 340).members[0])
+      let n = 0
+      for (let i = 0; i < 60; i++) { run(sim, 1); tank.cool = man.cool = 1e9; for (const e of sim.drainEvents()) if (e.e === 'sfx' && e.kind === 'grenade') n++ }
+      expect(n > 0, k).toBe(!!STATS.units[k].grenades)
+    }
   })
 })
 

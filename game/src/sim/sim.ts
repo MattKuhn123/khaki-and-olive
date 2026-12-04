@@ -1,7 +1,7 @@
 // The deterministic simulation. No DOM, no audio, no Math.random: give it a
 // mission and a seed and it plays out the same way every time. The game, the
 // tests and the balance bots all drive this same class.
-import { STATS, type OrderType, type PowerId, type SpecialId, type UnitKind } from '../data/stats'
+import { familyOf, STATS, type Family, type OrderType, type PowerId, type SpecialId, type UnitKind } from '../data/stats'
 import { ORDER_ACK, SPECIAL_ARRIVE } from '../data/lines'
 import type { MissionDef } from '../missions/types'
 import { angleDiff, clamp, compass, dist, mulberry32, type Pt } from './geom'
@@ -14,6 +14,8 @@ import type {
 export const DT = 1 / 60
 const ORDER_STANCE: Record<OrderType, Stance> = { move: 'cautious', attack: 'aggressive', defend: 'cautious', fallback: 'aggressive', suppress: 'cautious', flank: 'cautious', escort: 'cautious' }
 const SPECIAL_KEY: Record<SpecialId, string> = { mg: 'G', bazooka: 'Z', tank: 'T', flame: 'F' }
+// how each unit's weapon fires (a unit's behavior follows its weapon family, not its name)
+const fam = (u: Unit): Family => familyOf(u.kind)
 // rifle squad names skip the letters the specials use on the map
 const RIFLE_NAMES = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Hotel', 'India', 'Juliet', 'Kilo', 'Lima', 'Mike', 'November', 'Oscar', 'Papa', 'Quebec', 'Romeo', 'Sierra', 'Uniform', 'Victor', 'Whiskey', 'X-ray', 'Yankee']
 
@@ -51,6 +53,8 @@ export class Sim {
   powerReadyAt: PowerState
   cp: number
   specials: Record<SpecialId, SpecialState>
+  /** the specials this mission lets you call in (all of them unless the mission lists its own) */
+  roster: SpecialId[]
   rifles: RifleState = { readyAt: STATS.riflemen.firstReady, called: 0 }
   stats: GameStats = {
     kLost: 0, riflesLost: 0, specialsLost: 0, oLost: 0, specialsCalled: 0, respawns: 0, multi: 0, multiBonus: 0, bestBlast: 0,
@@ -71,7 +75,8 @@ export class Sim {
     this.powers = (opts.powers ?? mission.standardPowers).filter(p => mission.powers.includes(p))
     this.powerReadyAt = Object.fromEntries(Object.keys(STATS.powers).map(k => [k, (STATS.powers as any)[k].firstReady ?? 0])) as PowerState
     this.cp = STATS.commandPoints.start
-    this.specials = Object.fromEntries(Object.entries(STATS.specials).map(([k, s]) => [k, { left: s.pool, readyAt: s.firstReady, called: 0 }])) as Record<SpecialId, SpecialState>
+    this.roster = (mission.specials ?? Object.keys(STATS.specials)).filter(k => STATS.specials[k])
+    this.specials = Object.fromEntries(this.roster.map(k => { const s = STATS.specials[k]; return [k, { left: s.pool, readyAt: s.firstReady, called: 0 }] })) as Record<SpecialId, SpecialState>
     this.points = mission.points.map(p => ({ ...p, base: !!p.base, prog: p.owner === 'khaki' ? 100 : -100, k: 0, o: 0 }))
     // Khaki rifle squads: cheap, endless grunts.
     for (let i = 0; i < (opts.noRifles ? 0 : STATS.riflemen.squads); i++) {
@@ -156,9 +161,9 @@ export class Sim {
     const alive = this.aliveOf(sq)
     if (sq.posture === 'hold') return 'suppress'
     if (!alive.length || e.armored) return 'attack'
-    if (sq.posture === 'defensive') return alive.some(m => m.weapon === 'mg') ? 'suppress' : 'attack'
-    if (alive.some(m => m.weapon === 'mg')) return 'suppress'
-    if (alive.some(m => m.weapon !== 'rifle') || alive.length < 3) return 'attack'
+    if (sq.posture === 'defensive') return alive.some(m => fam(m) === 'burst') ? 'suppress' : 'attack'
+    if (alive.some(m => fam(m) === 'burst')) return 'suppress'
+    if (alive.some(m => fam(m) !== 'bullet') || alive.length < 3) return 'attack'
     return this.world.coverMult(centroid(alive), e, STATS.coverHard, STATS.coverScrub) < 1 ? 'flank' : 'attack'
   }
   /** What a squad is doing right now, for its map tag, its card and the radio. */
@@ -219,8 +224,8 @@ export class Sim {
   /** Firing distance band for a unit against a target. */
   private band(m: Unit, e: Unit): [number, number] {
     const R = STATS.weapons[m.weapon].range
-    if (m.weapon === 'flame') return [25, 65]
-    if (m.weapon === 'bazooka') return e.armored ? [110, 190] : [120, 200]
+    if (fam(m) === 'flame') return [25, 65]
+    if (fam(m) === 'rocket') return e.armored ? [110, 190] : [120, 200]
     if (m.armored) return [80, 170]
     return [Math.min(45, R * 0.3), Math.min(R * 0.85, 150)]
   }
@@ -313,7 +318,7 @@ export class Sim {
     this.callout(cp.x, cp.y, 'RIFLEMEN ARRIVED', '#e6d39e')
     return sq
   }
-  specialReady(id: SpecialId) { const s = this.specials[id]; return !this.over && s.left > 0 && this.t >= s.readyAt }
+  specialReady(id: SpecialId) { const s = this.specials[id]; return !!s && !this.over && s.left > 0 && this.t >= s.readyAt }
   /** Call a special unit to the command post nearest `near`. Returns the new squad. */
   callSpecial(id: SpecialId, near?: Pt): Squad | null {
     if (!this.specialReady(id)) return null
@@ -322,12 +327,12 @@ export class Sim {
     const cp = this.nearestCp(near ?? this.mission.anchors.rally)
     const men = S.men as UnitKind[]
     const spots = men.map((_, i) => this.world.openPoint(cp.x - 10 + i * 20 + this.R(-4, 4), cp.y + this.R(-6, 6)))
-    const sq = this.makeSquad('khaki', 'special', `${S.short} ${st.called}`, SPECIAL_KEY[id], spots, men, { special: id, home: this.mission.anchors.rally })
+    const sq = this.makeSquad('khaki', 'special', `${S.short} ${st.called}`, SPECIAL_KEY[id] ?? S.short[0].toUpperCase(), spots, men, { special: id, home: this.mission.anchors.rally })
     sq.calledAt = this.t
     this.renumber()
-    this.radio(sq.name, SPECIAL_ARRIVE[id])
+    this.radio(sq.name, SPECIAL_ARRIVE[id] ?? `${S.label} on station.`)
     this.callout(cp.x, cp.y, `${S.label.toUpperCase()} ARRIVED`, '#e6d39e')
-    if (id === 'tank') this.emit({ e: 'sfx', kind: 'engine', x: cp.x, y: cp.y })
+    if (men.some(k => STATS.units[k].armor === 'armor')) this.emit({ e: 'sfx', kind: 'engine', x: cp.x, y: cp.y })
     return sq
   }
 
@@ -454,11 +459,11 @@ export class Sim {
   /** Lower is better. Each weapon prefers the targets it is built to kill. */
   private targetScore(s: Unit, e: Unit, d: number) {
     let sc = d
-    switch (s.weapon) {
-      case 'bazooka': sc += e.armored ? -180 : 60; break
-      case 'mg': sc += e.armored ? 400 : e.kind === 'bazooka' ? -40 : 0; break
-      case 'cannon': sc += e.kind === 'mg' ? -70 : e.armored ? -20 : 0; break
-      case 'rifle': sc += e.armored ? (d < STATS.grenade.range + 10 ? -50 : 150) : 0; break
+    switch (fam(s)) {
+      case 'rocket': sc += e.armored ? -180 : 60; break
+      case 'burst': sc += e.armored ? 400 : fam(e) === 'rocket' ? -40 : 0; break
+      case 'shell': sc += fam(e) === 'burst' ? -70 : e.armored ? -20 : 0; break
+      case 'bullet': sc += e.armored ? (STATS.units[s.kind].grenades && d < STATS.grenade.range + 10 ? -50 : 150) : 0; break
       case 'flame': sc += e.armored ? 80 : 0; break
     }
     return sc
@@ -466,7 +471,7 @@ export class Sim {
   private pickTarget(s: Unit) {
     const vis = s.side === 'khaki' ? this.visK : this.visO
     let best: Unit | null = null, bs = 1e9
-    const r = STATS.weapons[s.weapon].range * (s.weapon === 'flame' ? 1.9 : 1) // flamers chase what they see
+    const r = STATS.weapons[s.weapon].range * (fam(s) === 'flame' ? 1.9 : 1) // flamers chase what they see
     for (const e of vis) {
       if (!e.alive) continue
       const d = dist(s, e); if (d > r) continue
@@ -505,7 +510,7 @@ export class Sim {
     const W = STATS.weapons[s.weapon]
     let fire = !!s.target && d <= W.range
     // a flamer with a target out of reach walks at it
-    const chase = !!s.target && s.weapon === 'flame' && d > W.range * 0.85 && o.type !== 'fallback'
+    const chase = !!s.target && fam(s) === 'flame' && d > W.range * 0.85 && o.type !== 'fallback'
     s.holding = false
     // flankers keep quiet and keep moving until they reach their spot
     if (fire && o.type === 'flank' && s.path && !comp && d > 60) { fire = false; s.holding = true }
@@ -537,8 +542,8 @@ export class Sim {
       const aligned = !s.armored || Math.abs(angleDiff(Math.atan2(t.y - s.y, t.x - s.x), s.face)) < 0.35
       if (s.cool <= 0 && aligned) this.shoot(s, t)
     }
-    // riflemen lob grenades at armor that gets close
-    if (s.weapon === 'rifle' && s.grenadeCool <= 0) {
+    // riflemen (and any unit with grenades) lob them at armor that gets close
+    if (STATS.units[s.kind].grenades && s.grenadeCool <= 0) {
       const G = STATS.grenade, vis = s.side === 'khaki' ? this.visK : this.visO
       for (const e of vis) if (e.alive && e.armored && dist(s, e) < G.range) {
         s.grenadeCool = G.cooldown * this.R(0.8, 1.2)
@@ -573,7 +578,7 @@ export class Sim {
     const tq = t.squad
     t.lastShotAt = this.t; t.attacker = s; tq.compromisedUntil = this.t + 8
 
-    if (s.weapon === 'flame') {
+    if (fam(s) === 'flame') {
       s.flaming = this.t; s.cool = W.cooldown
       this.emit({ e: 'flame', x: s.x, y: s.y, a: ang, side: s.side })
       for (const u of this.units) {
@@ -586,7 +591,7 @@ export class Sim {
       }
       return
     }
-    if (s.weapon === 'bazooka') {
+    if (fam(s) === 'rocket') {
       const hit = this.rand() < this.hitChance(s, t, d)
       // a miss against a man sails past him: rockets overshoot small targets
       let tx = t.x, ty = t.y
@@ -600,8 +605,8 @@ export class Sim {
     const hit = this.rand() < this.hitChance(s, t, d)
     let ex = t.x, ey = t.y
     if (!hit) { const off = this.R(7, 22) * (this.rand() < 0.5 ? -1 : 1), lng = this.R(-8, 26); ex += -Math.sin(ang) * off + Math.cos(ang) * lng; ey += Math.cos(ang) * off + Math.sin(ang) * lng }
-    if (s.weapon === 'cannon') {
-      this.emit({ e: 'shot', x1: s.x + Math.cos(ang) * 18, y1: s.y + Math.sin(ang) * 18, x2: ex, y2: ey, side: s.side, weapon: 'cannon', hit, heavy: true })
+    if (fam(s) === 'shell') {
+      this.emit({ e: 'shot', x1: s.x + Math.cos(ang) * 18, y1: s.y + Math.sin(ang) * 18, x2: ex, y2: ey, side: s.side, weapon: s.weapon, hit, heavy: true })
       if (hit && t.armored) this.damage(t, W.damage * W.vsArmor, 'burst', s)
       this.explode(ex, ey, W.splash ?? 0, W.splashDamage ?? 0, { k: 'tank', kills: 0, left: 1 }, 0.35, s.side)
       s.cool = W.cooldown * this.R(0.85, 1.15)
@@ -705,7 +710,7 @@ export class Sim {
       this.emit({ e: 'decal', k: 'wreck', x: t.x, y: t.y, face: t.face, side: t.side }); this.emit({ e: 'explosion', x: t.x, y: t.y, r: 50 })
       this.callout(t.x, t.y, khaki ? 'TANK DESTROYED' : 'OLIVE TANK DESTROYED', khaki ? '#e27a3b' : '#e6d39e')
       if (khaki) this.radio('HQ', 'We lost a tank!')
-      else this.radio('HQ', src?.weapon === 'bazooka' ? 'Olive tank brewed up. Nice shooting, bazookas!' : 'Olive tank destroyed!')
+      else this.radio('HQ', src && fam(src) === 'rocket' ? 'Olive tank brewed up. Nice shooting, bazookas!' : 'Olive tank destroyed!')
       return
     }
     if (khaki) this.callout(t.x, t.y, sq.role === 'special' ? `${STATS.units[t.kind].name.toUpperCase()} LOST` : 'MAN DOWN', '#e27a3b')
@@ -823,7 +828,7 @@ export class Sim {
       let e: SeenRecord | null = null, bd = 1e9
       for (const k of known) { const d = Math.hypot(k.x - m.x, k.y - m.y) + this.targetScore(m, k.e, 0); if (d < bd) { bd = d; e = k } }
       if (!e) continue
-      const [minD, maxD] = m.weapon === 'flame' ? [25, 65] : m.weapon === 'bazooka' ? (e.e.armored ? [110, 190] : [120, 200]) : m.armored ? [80, 170] : [45, 110]
+      const [minD, maxD] = fam(m) === 'flame' ? [25, 65] : fam(m) === 'rocket' ? (e.e.armored ? [110, 190] : [120, 200]) : m.armored ? [80, 170] : [45, 110]
       const p = this.firePosition(m, e, minD, maxD, taken)
       if (p && (!leash || Math.hypot(p.x - cx, p.y - cy) <= r)) { this.setPath(m, p, sq.order.stance); taken.push(p) }
     }

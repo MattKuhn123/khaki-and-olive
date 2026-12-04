@@ -38,6 +38,8 @@ export interface MissionDef {
   mapSeed: number
   obstacles: ObstacleSpec[]
   points: PointSpec[]
+  /** which specials can be called in; leave out for all of them */
+  specials?: string[]
   /** Named spawn anchors, so nothing hard-codes coordinates. */
   anchors: Record<string, Pt>
   terrain: TerrainSpec
