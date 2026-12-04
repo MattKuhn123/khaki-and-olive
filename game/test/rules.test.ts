@@ -6,7 +6,8 @@ import { sandbox } from '../src/missions/sandbox'
 import { runBotGame } from '../src/bot/bot'
 import { duelStats } from '../src/bot/duel'
 import { reportData } from '../src/sim/report'
-import { Sim } from '../src/sim/sim'
+import { centroid, Sim } from '../src/sim/sim'
+import { dist } from '../src/sim/geom'
 import { arena, place, run } from './helpers'
 
 describe('Riflemen: cheap, endless grunts', () => {
@@ -267,10 +268,10 @@ describe('Orders: one press, the squad works out the rest', () => {
     run(sim, 1)
     for (const m of sq.members) expect(m.target).toBe(b)
   })
-  it('hold on an enemy dug in behind cover: riflemen sneak round to a side where it has none', () => {
+  it('Aggressive riflemen facing an enemy dug in behind cover sneak round to a side where it has none', () => {
     // an olive rifleman behind sandbags facing south, khaki coming from the south
     const sim = arena({ obstacles: [{ k: 'bags', x: 420, y: 255, w: 60, h: 10 }] })
-    const sq = place(sim, 'khaki', ['rifle', 'rifle', 'rifle'], 430, 480)
+    const sq = place(sim, 'khaki', ['rifle', 'rifle', 'rifle'], 430, 480); sq.posture = 'aggressive'
     const t = place(sim, 'olive', ['rifle'], 450, 245).members[0]; t.hp = 1e9
     run(sim, 0.5)
     sim.command(sq, t.x, t.y, t)
@@ -282,7 +283,7 @@ describe('Orders: one press, the squad works out the rest', () => {
   })
   it('flankers that reach the side switch to attacking the target', () => {
     const sim = arena({ obstacles: [{ k: 'bags', x: 420, y: 255, w: 60, h: 10 }] })
-    const sq = place(sim, 'khaki', ['rifle', 'rifle', 'rifle'], 430, 480)
+    const sq = place(sim, 'khaki', ['rifle', 'rifle', 'rifle'], 430, 480); sq.posture = 'aggressive'
     const t = place(sim, 'olive', ['rifle'], 450, 245).members[0]; t.hp = 1e9
     for (const m of sq.members) m.hp = 1e9 // this test is about the route, not the fight
     run(sim, 0.5); sim.command(sq, t.x, t.y, t)
@@ -353,6 +354,56 @@ describe('Orders: one press, the squad works out the rest', () => {
     sim.issue(sq, 'fallback', 0, 0)
     expect(sq.order.x).toBeCloseTo(sq.home.x, -1); expect(sq.order.y).toBeCloseTo(sq.home.y, -1)
     expect(sim.activity(sq)).toBe('fallback')
+  })
+})
+
+describe('Postures: how far a squad goes after enemies on its own', () => {
+  // an olive rifleman in plain view, well out of range of the khaki squad
+  const setup = (posture: 'aggressive' | 'defensive' | 'hold') => {
+    const sim = arena(); sim.revealUntil = 1e9
+    const sq = place(sim, 'khaki', ['rifle', 'rifle', 'rifle'], 430, 520); sq.posture = posture
+    for (const m of sq.members) m.hp = 1e9
+    const e = place(sim, 'olive', ['rifle'], 450, 190).members[0]; e.hp = 1e9
+    const c0 = centroid(sq.members)
+    return { sim, sq, e, c0 }
+  }
+  it(`every khaki squad starts ${STATS.postures.default}`, () => {
+    const sim = arena()
+    expect(place(sim, 'khaki', ['rifle'], 430, 520).posture).toBe(STATS.postures.default)
+  })
+  it(`Aggressive: goes after any enemy it knows of within ${STATS.postures.aggressive.chase}`, () => {
+    const { sim, sq, e, c0 } = setup('aggressive')
+    run(sim, 12)
+    expect(dist(centroid(sq.members), e)).toBeLessThan(dist(c0, e) - 60)
+  })
+  it(`Defensive: ignores enemies more than ${STATS.postures.defensive.leash} from where it was sent`, () => {
+    const { sim, sq, c0 } = setup('defensive')
+    run(sim, 12)
+    expect(dist(centroid(sq.members), c0)).toBeLessThan(30)
+  })
+  it('Defensive: once the fight is over, the men go back to their spots', () => {
+    const sim = arena()
+    const sq = place(sim, 'khaki', ['rifle', 'rifle'], 430, 520); sq.posture = 'defensive'
+    sim.command(sq, 440, 500); run(sim, 8)
+    const m = sq.members[0], post = { ...m.post! }
+    m.x += 70; m.path = null
+    run(sim, 10)
+    expect(dist(m, post)).toBeLessThan(25)
+  })
+  it('Hold ground: told to attack an enemy out of reach, the men stay where they are', () => {
+    const { sim, sq, e } = setup('hold')
+    const before = sq.members.map(m => ({ x: m.x, y: m.y }))
+    sim.command(sq, e.x, e.y, e)
+    expect(sim.activity(sq)).toBe('pin')
+    run(sim, 10)
+    sq.members.forEach((m, i) => expect(dist(m, before[i])).toBeLessThan(3))
+  })
+  it('an order on open ground is an attack move: Aggressive squads charge there, the others go steady and stop to fight', () => {
+    const sim = arena()
+    const a = place(sim, 'khaki', ['rifle'], 300, 520); a.posture = 'aggressive'
+    const d = place(sim, 'khaki', ['rifle'], 600, 520)
+    sim.command(a, 300, 300); sim.command(d, 600, 300)
+    expect(a.order.type).toBe('attack'); expect(d.order.type).toBe('move')
   })
 })
 

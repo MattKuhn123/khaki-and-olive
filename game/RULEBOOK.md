@@ -55,7 +55,7 @@ Regenerate with `npm run rulebook`.
 - ✓ A squad sitting quietly in cover lies low on its own: olive spots it x0.6 as easily
 - ✓ Hold on an enemy objective: the men fight their way in and spread out inside the circle to capture it
 - ✓ Hold on an enemy in the open: riflemen charge it, and the whole squad shoots that one first
-- ✓ Hold on an enemy dug in behind cover: riflemen sneak round to a side where it has none
+- ✓ Aggressive riflemen facing an enemy dug in behind cover sneak round to a side where it has none
 - ✓ Flankers that reach the side switch to attacking the target
 - ✓ Hold on an enemy with machine gunners: they stay put and pin it (x2.5 suppression, even near misses count)
 - ✓ Pinning fire pins harder than a plain attack
@@ -64,6 +64,15 @@ Regenerate with `npm run rulebook`.
 - ✓ When the enemy it was after dies, the squad digs in where it is
 - ✓ A squad whose men are mostly pinned shows as Pinned
 - ✓ Fall back (the ↩ on the squad card) sends the squad running home to the trucks
+
+## Postures: how far a squad goes after enemies on its own
+
+- ✓ Every khaki squad starts defensive
+- ✓ Aggressive: goes after any enemy it knows of within 380
+- ✓ Defensive: ignores enemies more than 160 from where it was sent
+- ✓ Defensive: once the fight is over, the men go back to their spots
+- ✓ Hold ground: told to attack an enemy out of reach, the men stay where they are
+- ✓ An order on open ground is an attack move: Aggressive squads charge there, the others go steady and stop to fight
 
 ## Support powers
 

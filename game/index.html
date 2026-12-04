@@ -80,6 +80,13 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
 .cmd.sup .cd{font:500 11px var(--f-mono);color:var(--alert)}
 .cmd.sup.on{background:var(--alert);border-color:var(--alert);color:var(--ink)}
 .hint{margin:8px 0 0;font-size:14px;color:var(--muted);line-height:1.35;min-height:2.7em}
+/* Selected squad: its posture, one tap to change. */
+.posture{display:flex;gap:4px;align-items:center}
+.posture[hidden]{display:none}
+.posture .pname{display:none;font:400 14px var(--f-display);color:var(--khaki);margin-right:4px;white-space:nowrap}
+.posture button{flex:1;min-width:0;padding:6px 4px;background:var(--panel-2);border:1px solid var(--line);color:var(--muted);border-radius:3px;font:600 13px var(--f-body);cursor:pointer;white-space:nowrap}
+.posture button.on{background:var(--khaki);border-color:var(--khaki);color:var(--ink)}
+.posture button:hover{border-color:var(--khaki)}
 .hint b{color:var(--text);font-weight:600}
 :focus-visible{outline:2px solid var(--khaki);outline-offset:2px}
 .modal{position:fixed;top:0;left:0;right:0;height:100%;height:var(--vvh,100dvh);display:flex;align-items:center;justify-content:center;background:rgba(14,15,11,.8);padding:max(10px,env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) max(10px,env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px));z-index:20;overflow:hidden}
@@ -256,6 +263,7 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
   .cmd kbd{display:none}
   .cmd{justify-content:center;padding:9px 2px;font-size:13px;letter-spacing:.02em}
   .hint{font-size:12.5px;min-height:0;margin:4px 0 0;line-height:1.3;height:2.6em;overflow:hidden}
+  .posture .pname{display:block}.posture button{padding:5px 2px;font-size:12px}.posture .pl{display:none}
   .mapctl{right:6px;top:6px;bottom:auto}
   .mapctl button{min-width:34px;height:34px}
 }
@@ -312,7 +320,7 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
     <div class="box box-squads"><h3>Squads</h3><div class="squads" id="squads"></div></div>
     <div class="box box-callin"><h3>Call in</h3><div class="btnrow" id="callin"></div></div>
     <div class="box box-support"><h3>Support</h3><div class="btnrow" id="support"></div></div>
-    <div class="box box-orders"><h3>Orders</h3><p class="hint" id="orderHint"></p></div>
+    <div class="box box-orders"><h3 id="selTitle">Orders</h3><div class="posture" id="posture" hidden><span class="pname" id="pname"></span><button type="button" data-p="aggressive" title="Chase anything they spot, charge or flank">Aggressive</button><button type="button" data-p="defensive" title="Fight near where you sent them, then go back">Defensive</button><button type="button" data-p="hold" title="Never move on their own, shoot from where they stand">Hold<span class="pl"> ground</span></button></div><p class="hint" id="orderHint"></p></div>
   </aside>
 </div>
 
@@ -335,9 +343,14 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
     </table></div><p class="sub">Specials come from the Call in buttons. Each has a small pool and a wait between calls. They arrive at the command post nearest your selected squad, and they never come back once lost.</p></section>
     <section class="bpage manual" data-p="2" hidden><h3>Orders</h3><div class="tablewrap"><table>
       <tr><th>Hold on</th><th>What the squad does</th></tr>
-      <tr><td>Ground</td><td>Goes there, fights whatever it meets, and takes cover when it stops. On an enemy objective it fights its way in and spreads out to capture it.</td></tr>
-      <tr><td>An enemy</td><td>Attacks it, and works out how: charges in, sneaks round the side if the enemy is dug in behind cover, or (machine gunners) pins it down from where they are.</td></tr>
+      <tr><td>Ground</td><td>Goes there and fights whatever it spots on the way, then takes cover. On an enemy objective it fights its way in and spreads out to capture it.</td></tr>
+      <tr><td>An enemy</td><td>Attacks it, the way its posture says.</td></tr>
       <tr><td>Your tank</td><td>Escorts it: sticks close and shoots anything that comes near.</td></tr>
+    </table></div><div class="tablewrap"><table>
+      <tr><th>Posture</th><th>Set it under the squads. It holds for every order.</th></tr>
+      <tr><td>Aggressive</td><td>Goes after any enemy it spots. Charges in, sneaks round enemies dug in behind cover, machine gunners pin.</td></tr>
+      <tr><td>Defensive</td><td>Fights anything near where you sent it, from cover, then goes back to its spot. Every squad starts here.</td></tr>
+      <tr><td>Hold ground</td><td>Never moves on its own. Only shoots what it can reach from where it stands.</td></tr>
     </table></div><p class="sub"><b>Fall back</b> is the ↩ button on each squad card: the squad sprints back to the trucks. Each squad's tag and card say what it is doing (moving, flanking, pinning, in cover). A squad sitting quietly in cover lies low and is harder to spot. Support powers go wherever you tap after picking one. A missed bullet keeps flying and can hit the next olive behind the target.</p></section>
     <section class="bpage manual" data-p="3" hidden><h3>Support powers</h3><p class="sub">Tap a power, then tap the map. Timer powers recharge. Big booms cost command points (CP), earned by killing, capturing and surviving waves. They only hurt olive.</p><div class="tablewrap"><table id="bPowers"></table></div></section>
     </div>

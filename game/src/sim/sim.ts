@@ -8,7 +8,7 @@ import { angleDiff, clamp, compass, dist, mulberry32, type Pt } from './geom'
 import { World } from './world'
 import type {
   BlastRun, ControlPoint, Crate, DeathKind, Fire, GameStats, Order, ParaDrop, Plane, PowerState, Rocket, SeenRecord,
-  Activity, Shell, Side, SimEvent, Smoke, SpecialState, Squad, Stance, Transport, Uav, Unit,
+  Activity, Posture, Shell, Side, SimEvent, Smoke, SpecialState, Squad, Stance, Transport, Uav, Unit,
 } from './types'
 
 export const DT = 1 / 60
@@ -115,6 +115,7 @@ export class Sim {
       id: this.nextId++, side, role, special: opts.special, name, key, num: 0, members: [], leader: null,
       order: { type: 'defend', x: 0, y: 0, stance: 'cautious', at: 0, quiet: true, initial: true }, arrived: true, ai: opts.ai ?? null,
       home: opts.home ?? spots[0], lastMsg: {}, dead: false, lastReeval: 0, compromisedUntil: 0, noRespawn: role !== 'rifle', wp: 0, engaged: false, calledAt: this.t,
+      posture: side === 'khaki' ? STATS.postures.default : undefined,
     }
     spots.forEach((p, i) => sq.members.push(this.makeUnit(side, kinds[i] ?? 'rifle', p.x, p.y, sq)))
     const c = centroid(sq.members); sq.order.x = c.x; sq.order.y = c.y
@@ -132,19 +133,31 @@ export class Sim {
   addCp(n: number) { this.cp = Math.min(STATS.commandPoints.max, this.cp + n) }
 
   // ---------------- orders ----------------
-  /** The player's one press. Ground: go there (an enemy objective: storm it and capture it).
-   *  An enemy: attack it, and the squad picks how. A friendly tank: escort it. */
+  /** The player's one press. Ground: an attack move there (an enemy objective: storm it and capture it).
+   *  An enemy: attack it, the way the squad's posture says. A friendly tank: escort it. */
   command(sq: Squad, x: number, y: number, target: Unit | null = null) {
     if (target && target.side === sq.side) { if (target.armored && target.squad !== sq) { this.issue(sq, 'escort', x, y, false, target); return } target = null }
-    if (target) { this.issue(sq, this.attackPlan(sq, target), x, y, false, target); return }
+    if (target) {
+      this.issue(sq, this.attackPlan(sq, target), x, y, false, target)
+      if (sq.posture === 'hold') for (const m of this.aliveOf(sq)) { m.path = null; m.spot = { x: m.x, y: m.y } }
+      return
+    }
     const pt = this.points.find(q => !q.base && Math.hypot(q.x - x, q.y - y) < q.r && q.owner !== sq.side)
-    this.issue(sq, pt ? 'attack' : 'move', x, y)
+    this.issue(sq, pt || sq.posture === 'aggressive' ? 'attack' : 'move', x, y)
   }
-  /** How a squad goes after one enemy: machine gunners pin infantry down from where they are,
-   *  riflemen facing an enemy dug in behind cover sneak round its side, everyone else charges. */
+  /** Set how far a squad goes after enemies on its own. */
+  setPosture(sq: Squad, p: Posture) {
+    sq.posture = p; sq.lastReeval = -99
+    if (p === 'hold') for (const m of this.aliveOf(sq)) if (m.path && sq.arrived) { m.path = null; m.spot = { x: m.x, y: m.y } }
+    if (sq.side === 'khaki') this.emit({ e: 'radio', from: sq.name, text: p === 'aggressive' ? 'Going hunting.' : p === 'defensive' ? 'Holding this patch.' : 'Not budging.', cmd: true })
+  }
+  /** How a squad goes after one enemy. Hold ground: shoot from where they stand. Defensive: fire from cover
+   *  in range. Aggressive: machine gunners pin it, riflemen sneak round an enemy dug in behind cover, the rest charge. */
   attackPlan(sq: Squad, e: Unit): OrderType {
     const alive = this.aliveOf(sq)
+    if (sq.posture === 'hold') return 'suppress'
     if (!alive.length || e.armored) return 'attack'
+    if (sq.posture === 'defensive') return alive.some(m => m.weapon === 'mg') ? 'suppress' : 'attack'
     if (alive.some(m => m.weapon === 'mg')) return 'suppress'
     if (alive.some(m => m.weapon !== 'rifle') || alive.length < 3) return 'attack'
     return this.world.coverMult(centroid(alive), e, STATS.coverHard, STATS.coverScrub) < 1 ? 'flank' : 'attack'
@@ -201,7 +214,7 @@ export class Sim {
     else spots = this.formation(x, y, alive.length, dir.x, dir.y, 20)
     W.buildDanger(this.knownEnemies(sq.side), type === 'fallback' ? 'fallback' : stance)
     const a = assign(alive, spots)
-    for (const m of alive) { const sp = a.get(m)!; m.path = W.findPath(m.x, m.y, sp.x, sp.y, type === 'fallback' ? 'fallback' : stance); m.pi = 0; m.spot = sp }
+    for (const m of alive) { const sp = a.get(m)!; m.path = W.findPath(m.x, m.y, sp.x, sp.y, type === 'fallback' ? 'fallback' : stance); m.pi = 0; m.spot = sp; m.post = sp }
     if (sq.side === 'khaki' && !quiet) { this.emit({ e: 'radio', from: sq.name, text: ORDER_ACK[type], cmd: true }); this.emit({ e: 'orderFlash', x, y }) }
   }
   private visible(side: Side, u: Unit) { return (side === 'khaki' ? this.visK : this.visO).has(u) }
@@ -756,28 +769,45 @@ export class Sim {
       if (this.t - sq.lastReeval > (o.type === 'escort' ? 1.2 : 2.5) && o.type !== 'flank') {
         sq.lastReeval = this.t
         const moved = Math.hypot(tg.x - o.x, tg.y - o.y)
-        if (moved > (o.type === 'escort' ? 30 : 60)) { this.issue(sq, o.type, tg.x, tg.y, true, tg); return }
+        if (moved > (o.type === 'escort' ? 30 : 60) && !(sq.posture === 'hold' && o.type !== 'escort')) { this.issue(sq, o.type, tg.x, tg.y, true, tg); return }
         if (o.type !== 'escort') for (const m of alive) if (this.visible(sq.side, tg) && dist(m, tg) <= STATS.weapons[m.weapon].range && this.los(m, tg)) m.target = tg
+      }
+      return
+    }
+    // Khaki squads go after enemies on their own as far as their posture allows.
+    if (sq.side === 'khaki' && sq.posture && o.type !== 'fallback' && o.type !== 'escort') {
+      if (this.t - sq.lastReeval < 2.5 || (sq.leader && !sq.leader.alive)) return
+      sq.lastReeval = this.t
+      if (sq.posture === 'aggressive') { const c = centroid(alive); this.chase(sq, alive, c.x, c.y, STATS.postures.aggressive.chase, false) }
+      else if (sq.posture === 'defensive') {
+        const L = STATS.postures.defensive.leash
+        if (!this.chase(sq, alive, o.x, o.y, L, true))
+          for (const m of alive) if (!m.path && !m.target && m.post && dist(m, m.post) > 24 && this.t - m.lastFired > 3) this.setPath(m, m.post, o.stance)
       }
       return
     }
     // Attack: units with nothing in sight find a firing spot on enemies near the objective.
     if (o.type === 'attack' && this.t - sq.lastReeval > 2.5 && !(sq.leader && !sq.leader.alive)) {
       sq.lastReeval = this.t
-      const known = this.knownEnemies(sq.side).filter(e => Math.hypot(e.x - o.x, e.y - o.y) < 280)
-      if (known.length) {
-        const taken = alive.filter(m => m.spot).map(m => m.spot!)
-        for (const m of alive) {
-          if (m.path || m.target || this.t - m.lastTargetAt < 3) continue
-          let e: SeenRecord | null = null, bd = 1e9
-          for (const k of known) { const d = Math.hypot(k.x - m.x, k.y - m.y) + this.targetScore(m, k.e, 0); if (d < bd) { bd = d; e = k } }
-          if (!e) continue
-          const [minD, maxD] = m.weapon === 'flame' ? [25, 65] : m.weapon === 'bazooka' ? (e.e.armored ? [110, 190] : [120, 200]) : m.armored ? [80, 170] : [45, 110]
-          const p = this.firePosition(m, e, minD, maxD, taken)
-          if (p) { this.setPath(m, p, o.stance); taken.push(p) }
-        }
-      } else if (arrived && sq.side === 'olive') this.issue(sq, 'defend', o.x, o.y, true)
+      if (!this.chase(sq, alive, o.x, o.y, 280, false) && arrived && sq.side === 'olive') this.issue(sq, 'defend', o.x, o.y, true)
     }
+  }
+  /** Idle men with nothing to shoot find a firing spot on known enemies within r of (cx, cy).
+   *  leash: the firing spot must also be within r. Returns whether there was anyone to go after. */
+  private chase(sq: Squad, alive: Unit[], cx: number, cy: number, r: number, leash: boolean) {
+    const known = this.knownEnemies(sq.side).filter(e => Math.hypot(e.x - cx, e.y - cy) < r)
+    if (!known.length) return false
+    const taken = alive.filter(m => m.spot).map(m => m.spot!)
+    for (const m of alive) {
+      if (m.path || m.target || this.t - m.lastTargetAt < 3) continue
+      let e: SeenRecord | null = null, bd = 1e9
+      for (const k of known) { const d = Math.hypot(k.x - m.x, k.y - m.y) + this.targetScore(m, k.e, 0); if (d < bd) { bd = d; e = k } }
+      if (!e) continue
+      const [minD, maxD] = m.weapon === 'flame' ? [25, 65] : m.weapon === 'bazooka' ? (e.e.armored ? [110, 190] : [120, 200]) : m.armored ? [80, 170] : [45, 110]
+      const p = this.firePosition(m, e, minD, maxD, taken)
+      if (p && (!leash || Math.hypot(p.x - cx, p.y - cy) <= r)) { this.setPath(m, p, sq.order.stance); taken.push(p) }
+    }
+    return true
   }
   private firePosition(m: Unit, e: Pt, minD: number, maxD: number, taken: Pt[]) {
     let best: Pt | null = null, bs = 1e9; const Wd = this.world

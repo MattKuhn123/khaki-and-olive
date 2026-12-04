@@ -75,6 +75,16 @@ export const STATS = {
     escort:   { speed: 1.0, ring: 38, guard: 170 }, // follow a friendly unit, spread round it, fight threats near it
   },
 
+  // ---------------- Postures (khaki squads) ----------------
+  // Aggressive: chase anything spotted within `chase` of the squad, charge or flank on attack.
+  // Defensive: fight anything within `leash` of where you sent them, then go back. Fire from cover on attack.
+  // Hold ground: never move on their own; on attack, shoot only from where they stand.
+  postures: {
+    default: 'defensive' as 'aggressive' | 'defensive' | 'hold',
+    aggressive: { chase: 380 },
+    defensive: { leash: 160 },
+  },
+
   // ---------------- Riflemen: cheap, endless grunts ----------------
   riflemen: {
     squads: 2,               // Alpha and Bravo
