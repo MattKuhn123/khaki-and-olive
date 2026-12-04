@@ -44,6 +44,8 @@ const SLIDERS: [Key, string, number, number, number][] = [
   ['walkSway', 'Walk sway', 0, 0.2, 0.005],
   ['meltTime', 'Melt time (s)', 0.3, 5, 0.1],
   ['figureZoom', 'Figures from zoom (game)', 1, 4, 0.1],
+  ['iconPuddles', 'Puddles in icon view (0 off, 1 on)', 0, 1, 1],
+  ['iconHelmets', 'Helmets in icon view (0 off, 1 on)', 0, 1, 1],
   ['iconSize', 'Icon size', 3, 12, 0.5],
 ]
 const COLORS: [keyof TeamColors, string][] = [['col', 'Body'], ['deep', 'Shade'], ['light', 'Light'], ['ink', 'Outline'], ['tread', 'Treads']]

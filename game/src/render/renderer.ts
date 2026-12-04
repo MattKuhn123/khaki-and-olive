@@ -275,9 +275,9 @@ export class Renderer {
     F.setCtx(ctx); ctx.save()
     const fk = c.kind as FigKind
     if (!this.figMode) {
-      // icon view: the melted puddle stays on the ground; a cross marks a fresh death for a moment
+      // icon view: a cross marks a fresh death for a moment (puddles only if LOOK.iconPuddles)
       const m = this.meltOf(c)
-      if (!c.fling && m > 0) F.drawPuddle(c.x, c.y, 8.5 * k * (0.25 + 0.75 * m), c.P, c.n, 1)
+      if (LOOK.iconPuddles && !c.fling && m > 0) F.drawPuddle(c.x, c.y, 8.5 * k * (0.25 + 0.75 * m), c.P, c.n, 1)
       if (c.t - c.land > 2.5) { ctx.restore(); return }
       const r = LOOK.iconSize / this.view.sc * 0.6; ctx.strokeStyle = c.P.ink; ctx.globalAlpha = 0.55; ctx.lineWidth = 1.6 / this.view.sc; ctx.beginPath(); ctx.moveTo(c.x - r, c.y - r); ctx.lineTo(c.x + r, c.y + r); ctx.moveTo(c.x + r, c.y - r); ctx.lineTo(c.x - r, c.y + r); ctx.stroke(); ctx.restore(); return
     }
@@ -381,7 +381,7 @@ export class Renderer {
       for (const b of this.bits) this.drawBit(b)
     } else {
       for (const c of this.corpses) this.drawCorpse(c)
-      for (const b of this.bits) this.drawBit(b) // helmets and bits stay on the ground in icon view too
+      if (LOOK.iconHelmets) for (const b of this.bits) this.drawBit(b)
       for (const s of shown) this.drawGlyph(s)
     }
     for (const pg of this.pings) { const f = (sim.t - pg.t0) / 1.2; if (f > 1) continue; ctx.strokeStyle = `rgba(226,122,59,${1 - f})`; ctx.lineWidth = 2 / sc; ctx.beginPath(); ctx.arc(pg.x, pg.y, (8 + f * 22) / Math.min(1, sc * 1.6), 0, 7); ctx.stroke() }
