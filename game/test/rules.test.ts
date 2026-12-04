@@ -348,7 +348,7 @@ describe('Orders: one press, the squad works out the rest', () => {
     for (const m of sq.members) m.supp = 1
     expect(sim.activity(sq)).toBe('pinned')
   })
-  it('Fall back (the ↩ on the squad card) sends the squad running home to the trucks', () => {
+  it('Fall back (the ↩ next to the posture switch) sends the squad running home to the trucks', () => {
     const sim = arena()
     const sq = place(sim, 'khaki', ['rifle', 'rifle'], 450, 200)
     sim.issue(sq, 'fallback', 0, 0)
