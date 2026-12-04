@@ -2,10 +2,10 @@
 // look, and a sheet that draws a unit's figure in every pose and facing. It draws with the
 // game's own figure code (render/figures.ts) and edits the same LOOK object (data/look.ts) the
 // game reads, so what you see here is what ships.
-import { LOOK, type Hat, type Kit, type Pack, type Shared, type TeamColors } from './data/look'
+import { LOOK, type Hat, type Kit, type Pack, type PartFix, type Shared, type TeamColors } from './data/look'
 import { bodyOf, STATS, type Body } from './data/stats'
 import * as F from './render/figures'
-import type { FigKind, Grime, Pal } from './render/figures'
+import type { FigKind, Grime, Pal, PartName, View } from './render/figures'
 
 type Obj = Record<string, any>
 export const ARMY = '*army' // the roster entry for the look every soldier shares
@@ -20,6 +20,7 @@ function merge(dst: Obj, src: Obj, def: Obj) {
   for (const k in def) {
     const v = src?.[k]; if (v == null) continue
     if (k === 'own') { dst.own = {}; for (const o in v) if (typeof (LOOK as Obj)[o] === 'number') dst.own[o] = Number(v[o]) }
+    else if (k === 'parts') { dst.parts = {}; for (const o in v) dst.parts[o] = { x: Number(v[o].x) || 0, y: Number(v[o].y) || 0, r: Number(v[o].r) || 0 } }
     else if (typeof def[k] === 'object') merge(dst[k], v, def[k])
     else dst[k] = typeof def[k] === 'number' ? Number(v) : typeof def[k] === 'boolean' ? !!v : String(v)
   }
@@ -48,7 +49,7 @@ export function fitKit(id: string) {
 function diffOf(cur: Obj, def: Obj): Obj {
   const out: Obj = {}
   for (const k in def) {
-    if (k === 'own') { if (JSON.stringify(cur.own) !== JSON.stringify(def.own)) out.own = { ...cur.own } }
+    if (k === 'own' || k === 'parts') { if (JSON.stringify(cur[k]) !== JSON.stringify(def[k])) out[k] = clone(cur[k]) }
     else if (typeof def[k] === 'object') { const d = diffOf(cur[k], def[k]); if (Object.keys(d).length) out[k] = d }
     else if (cur[k] !== def[k]) out[k] = cur[k]
   }
@@ -59,7 +60,7 @@ export function lookDiff(): Obj {
   for (const k in kits) if (!(k in DEFAULT.kits)) (d.kits ??= {})[k] = { new: true, ...clone(kits[k]) }
   return d
 }
-export const countLook = (o: Obj): number => Object.entries(o).reduce((n, [k, v]) => n + (v?.new ? 1 : k !== 'own' && v && typeof v === 'object' ? countLook(v) : k === 'own' ? Object.keys(v).length : 1), 0)
+export const countLook = (o: Obj): number => Object.entries(o).reduce((n, [k, v]) => n + (v?.new ? 1 : k === 'own' || k === 'parts' ? Object.keys(v).length : v && typeof v === 'object' ? countLook(v) : 1), 0)
 // does this roster entry hold look changes?
 export function lookChanged(id: string) {
   const d = lookDiff()
@@ -73,7 +74,7 @@ type Num = { t: 'num'; path: string[]; label: string; min: number; max: number; 
 type Sel = { t: 'sel'; path: string[]; label: string; opts: [string, string][] }
 type Chk = { t: 'chk'; path: string[]; label: string }
 type Own = { t: 'own'; kit: string; key: Shared; label: string; min: number; max: number; step: number }
-type Ctl = Num | Sel | Chk | Own | { t: 'h'; label: string; note?: string } | { t: 'colors' } | { t: 'btn'; label: string; run: () => void }
+type Ctl = Num | Sel | Chk | Own | { t: 'h'; label: string; note?: string } | { t: 'colors' } | { t: 'btn'; label: string; run: () => void } | { t: 'posing' }
 const num = (path: string, label: string, min: number, max: number, step: number, repaint = false): Num => ({ t: 'num', path: path.split('.'), label, min, max, step, repaint })
 const SHARED: [Shared, string, number, number, number][] = [
   ['figureSize', 'Soldier size', 0.8, 2, 0.05],
@@ -122,11 +123,13 @@ function controls(id: string, rebuild: () => void): Ctl[] {
   ]
   // a new unit wears its body's gear until it gets its own
   if (!(id in kits)) return [
-    { t: 'h', label: 'Gear', note: `Wears the ${BODY_NAME[body]}'s gear, so changing that changes this one too.` },
+    { t: 'h', label: 'Gear', note: `Wears the ${BODY_NAME[body]}'s gear and poses, so changing that changes this one too. Dragging a part on the big figure gives it its own.` },
     { t: 'btn', label: 'Give it its own gear', run: () => { kits[id] = clone(kits[body]); rebuild() } },
   ]
   const k = 'kits.' + id, P = (f: string) => ['kits', id, f]
   return [
+    { t: 'h', label: 'Posing', note: 'Drag a part on the big figure: the round handle moves it, the small one turns it. Each pose and facing is posed on its own; facing left mirrors facing right.' },
+    { t: 'posing' },
     { t: 'h', label: 'Gear', note: id in DEFAULT.kits ? '' : 'Its own gear, separate from the other units.' },
     { t: 'sel', path: P('hat'), label: 'Headgear', opts: HATS }, { t: 'sel', path: P('pack'), label: 'On the back', opts: PACKS },
     { t: 'chk', path: P('canteen'), label: 'Canteen' }, { t: 'chk', path: P('pouches'), label: 'Belt pouches' },
@@ -153,7 +156,7 @@ let uid = 0
 
 // fill a panel with the look controls for one roster entry; changed() runs after every edit
 export function buildLook(box: HTMLElement, id: string, changed: (repaint?: boolean) => void) {
-  box.innerHTML = ''
+  box.innerHTML = ''; poseBox = null
   const rebuild = () => { buildLook(box, id, changed); changed(true) }
   for (const c of controls(id, rebuild)) {
     if (c.t === 'h') {
@@ -162,6 +165,7 @@ export function buildLook(box: HTMLElement, id: string, changed: (repaint?: bool
       continue
     }
     if (c.t === 'colors') { box.appendChild(colorBox(changed)); continue }
+    if (c.t === 'posing') { const pb = document.createElement('div'); pb.className = 'posebox'; box.appendChild(pb); poseBox = { el: pb, id, changed }; renderPoseBox(); continue }
     if (c.t === 'btn') { const b = document.createElement('button'); b.type = 'button'; b.className = 'inline'; b.textContent = c.label; b.addEventListener('click', c.run); box.appendChild(b); continue }
     const cid = 'lk-' + uid++
     const row = document.createElement('div')
@@ -236,6 +240,139 @@ const BODY_ROWS: Record<Body, { kind: RowKind; label: string }[]> = {
   bazooka: [{ kind: 'bazooka', label: 'Walking' }], flame: [{ kind: 'flame', label: 'Walking' }], tank: [{ kind: 'tank', label: 'Driving' }],
 }
 const FACES = [0, Math.PI, Math.PI / 2, -Math.PI / 2] // right, left, toward you, away
+
+// ---------------- posing: drag a part's handles on the big figure ----------------
+type Pose = 'walk' | 'fire'
+export const posing = { on: false, pose: 'walk' as Pose, view: 'side' as View, part: 'weapon' as PartName }
+// the bodies with a separate firing pose (the others fire as they stand)
+export const hasFirePose = (id: string) => ['rifle', 'mg'].includes(bodyOf(id))
+function poseKind(id: string): { kind: FigKind; prone: boolean } {
+  const b = bodyOf(id) as Soldier, fire = posing.pose === 'fire' && hasFirePose(id)
+  return { kind: fire && b === 'rifle' ? 'rifleAim' : b, prone: fire && b === 'mg' }
+}
+type Handle = { key: string; m: DOMMatrix; px: number; py: number }
+let hero: { id: string; parts: Handle[] } | null = null
+let poseBox: { el: HTMLElement; id: string; changed: (repaint?: boolean) => void } | null = null
+const KNOB = 7 // figure units from a part's pivot to its turn handle
+const nameOfPart = (p: string) => p === 'head' ? 'Head' : p === 'weapon' ? 'Weapon' : posing.view === 'side' ? (p === 'arm1' ? 'Near arm' : 'Far arm') : (p === 'arm1' ? 'Left arm' : 'Right arm')
+const partOf = (key: string) => key.split('.')[2] as PartName
+const fixOf = (id: string, key: string): PartFix => kits[id]?.parts[key] ?? kits[bodyOf(id)]?.parts[key] ?? { x: 0, y: 0, r: 0 }
+// where a part's two handles sit, in canvas pixels
+function handlePts(id: string, h: Handle) {
+  const f = fixOf(id, h.key), cx = h.px + f.x, cy = h.py + f.y, a = (f.r * Math.PI) / 180
+  const c = h.m.transformPoint(new DOMPoint(cx, cy)), k = h.m.transformPoint(new DOMPoint(cx + Math.cos(a) * KNOB, cy + Math.sin(a) * KNOB))
+  return { c, k }
+}
+function drawHandles(ctx: CanvasRenderingContext2D, dpr: number) {
+  if (!hero) return
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0)
+  // the chosen part gets full handles; the others a small dot to click
+  for (const h of [...hero.parts].sort((a, b) => Number(partOf(a.key) === posing.part) - Number(partOf(b.key) === posing.part))) {
+    const { c, k } = handlePts(hero.id, h), on = partOf(h.key) === posing.part
+    if (!on) { ctx.fillStyle = 'rgba(255,248,230,.85)'; ctx.strokeStyle = '#4a3c28'; ctx.lineWidth = 1.2 * dpr; ctx.beginPath(); ctx.arc(c.x, c.y, 4 * dpr, 0, 7); ctx.fill(); ctx.stroke(); continue }
+    ctx.globalAlpha = 1
+    ctx.strokeStyle = on ? '#e27a3b' : '#4a3c28'; ctx.lineWidth = 1.5 * dpr
+    ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(k.x, k.y); ctx.stroke()
+    ctx.fillStyle = on ? '#e27a3b' : '#fff8e6'; ctx.beginPath(); ctx.arc(c.x, c.y, (on ? 7 : 5.5) * dpr, 0, 7); ctx.fill(); ctx.stroke()
+    ctx.fillStyle = on ? '#fff8e6' : '#e27a3b'; ctx.beginPath(); ctx.arc(k.x, k.y, 4 * dpr, 0, 7); ctx.fill(); ctx.stroke()
+    if (on) { ctx.font = `600 ${12 * dpr}px "Barlow Condensed", sans-serif`; ctx.fillStyle = '#231f12'; ctx.textBaseline = 'bottom'; ctx.fillText(nameOfPart(partOf(h.key)), c.x + 9 * dpr, c.y - 6 * dpr) }
+  }
+  ctx.restore()
+}
+// set a part's fix; posing a new unit that wears its body's gear gives it its own kit first
+function setFix(id: string, key: string, f: PartFix) {
+  if (!(id in kits)) kits[id] = clone(kits[bodyOf(id)])
+  const v = { x: Math.round(f.x * 10) / 10, y: Math.round(f.y * 10) / 10, r: Math.round(f.r) }
+  if (!v.x && !v.y && !v.r) delete kits[id].parts[key]; else kits[id].parts[key] = v
+}
+// pointer drags on the sheet canvas; changed() runs after each move
+export function attachPosing(canvas: HTMLCanvasElement, changed: () => void) {
+  let drag: { h: Handle; mode: 'move' | 'turn'; dx: number; dy: number; da: number } | null = null
+  const at = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(), d = canvas.width / r.width; return { x: (e.clientX - r.left) * d, y: (e.clientY - r.top) * d, d } }
+  canvas.addEventListener('pointerdown', e => {
+    if (!posing.on || !hero) return
+    const p = at(e); let best: { h: Handle; mode: 'move' | 'turn'; dist: number } | null = null
+    // the chosen part's handles win; otherwise the nearest other part's dot picks it and moves it
+    const mine = hero.parts.filter(h => partOf(h.key) === posing.part)
+    for (const h of mine) {
+      const { c, k } = handlePts(hero.id, h)
+      for (const [pt, mode] of [[k, 'turn'], [c, 'move']] as const) { const dist = Math.hypot(pt.x - p.x, pt.y - p.y); if (dist < 14 * p.d && (!best || dist < best.dist)) best = { h, mode, dist } }
+    }
+    if (!best) for (const h of hero.parts) {
+      const { c } = handlePts(hero.id, h), dist = Math.hypot(c.x - p.x, c.y - p.y)
+      if (dist < 12 * p.d && (!best || dist < best.dist)) best = { h, mode: 'move', dist }
+    }
+    if (!best) return
+    e.preventDefault(); canvas.setPointerCapture(e.pointerId)
+    const f = fixOf(hero.id, best.h.key), local = best.h.m.inverse().transformPoint(new DOMPoint(p.x, p.y))
+    const cx = best.h.px + f.x, cy = best.h.py + f.y
+    drag = { h: best.h, mode: best.mode, dx: local.x - cx, dy: local.y - cy, da: (Math.atan2(local.y - cy, local.x - cx) * 180) / Math.PI - f.r }
+    posing.part = partOf(best.h.key); renderPoseBox()
+  })
+  canvas.addEventListener('pointermove', e => {
+    if (!drag || !hero) return
+    const p = at(e), local = drag.h.m.inverse().transformPoint(new DOMPoint(p.x, p.y)), f = { ...fixOf(hero.id, drag.h.key) }
+    if (drag.mode === 'move') { f.x = local.x - drag.dx - drag.h.px; f.y = local.y - drag.dy - drag.h.py }
+    else { let a = (Math.atan2(local.y - drag.h.py - f.y, local.x - drag.h.px - f.x) * 180) / Math.PI - drag.da; a = ((a + 540) % 360) - 180; f.r = a }
+    setFix(hero.id, drag.h.key, f); renderPoseBox(); changed()
+  })
+  const end = () => { drag = null }
+  canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end)
+}
+// the Posing section of the Look tab: pose and facing, the part, and its numbers
+function renderPoseBox() {
+  if (!poseBox) return
+  const { el, id, changed } = poseBox
+  // keep focus on a slider being dragged: only rebuild when the shape changes
+  const parts = (hero?.id === id ? hero.parts.map(h => partOf(h.key)) : []).filter((p, i, a) => a.indexOf(p) === i)
+  if (!parts.includes(posing.part) && parts.length) posing.part = parts.includes('weapon') ? 'weapon' : parts[0]
+  const sig = [id, posing.pose, posing.view, posing.part, parts.join()].join('|')
+  if (el.dataset.sig !== sig) {
+    el.dataset.sig = sig; el.innerHTML = ''
+    const chips = (label: string, opts: [string, string][], cur: string, set: (v: string) => void) => {
+      const row = document.createElement('div'); row.className = 'chips'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', label)
+      for (const [v, l] of opts) { const b = document.createElement('button'); b.type = 'button'; b.textContent = l; b.setAttribute('aria-pressed', String(v === cur)); b.addEventListener('click', () => { set(v); renderPoseBox() }); row.appendChild(b) }
+      el.appendChild(row)
+    }
+    if (hasFirePose(id)) chips('Pose', [['walk', 'Standing'], ['fire', 'Firing']], posing.pose, v => { posing.pose = v as Pose })
+    chips('Facing', [['side', 'Right'], ['front', 'Toward'], ['back', 'Away']], posing.view, v => { posing.view = v as View })
+    chips('Part', parts.map(p => [p, nameOfPart(p)]), posing.part, v => { posing.part = v as PartName })
+    const key = `${hasFirePose(id) ? posing.pose : 'walk'}.${posing.view}.${posing.part}`
+    for (const [f, label, min, max, step] of [['x', 'Move across', -12, 12, 0.1], ['y', 'Move up and down', -12, 12, 0.1], ['r', 'Turn (degrees)', -180, 180, 1]] as const) {
+      const row = document.createElement('div'); row.className = 'srow'; row.dataset.f = f
+      const cid = 'lk-' + uid++
+      row.innerHTML = `<label class="sl" for="${cid}">${label}</label><span class="sv"></span><input type="range" id="${cid}" min="${min}" max="${max}" step="${step}">`
+      row.querySelector('input')!.addEventListener('input', e => { const v = { ...fixOf(id, key) }; v[f] = Number((e.target as HTMLInputElement).value); setFix(id, key, v); paintPoseBox(); changed() })
+      el.appendChild(row)
+    }
+    const btns = document.createElement('div'); btns.className = 'btns'
+    const b1 = document.createElement('button'); b1.type = 'button'; b1.textContent = 'Reset part'; b1.addEventListener('click', () => { setFix(id, key, { x: 0, y: 0, r: 0 }); paintPoseBox(); changed() })
+    const b2 = document.createElement('button'); b2.type = 'button'; b2.textContent = 'Reset this pose'
+    b2.addEventListener('click', () => { const pre = key.split('.').slice(0, 2).join('.') + '.'; if (id in kits) for (const k in kits[id].parts) if (k.startsWith(pre)) delete kits[id].parts[k]; paintPoseBox(); changed() })
+    btns.append(b1, b2); el.appendChild(btns)
+    el.dataset.key = key
+  }
+  paintPoseBox()
+}
+function paintPoseBox() {
+  if (!poseBox) return
+  const { el, id } = poseBox, key = el.dataset.key; if (!key) return
+  const f = fixOf(id, key)
+  for (const row of el.querySelectorAll<HTMLElement>('.srow')) {
+    const k = row.dataset.f as 'x' | 'y' | 'r', inp = row.querySelector('input')!
+    if (document.activeElement !== inp) inp.value = String(f[k])
+    row.querySelector('.sv')!.textContent = k === 'r' ? String(f[k]) : f[k].toFixed(1)
+    row.classList.toggle('changed', f[k] !== 0)
+  }
+}
+// for checks: the chosen part's move and turn handles, in page pixels
+export function handlesOf(canvas: HTMLCanvasElement) {
+  const h = hero?.parts.find(p => partOf(p.key) === posing.part); if (!h || !hero) return null
+  const r = canvas.getBoundingClientRect(), d = canvas.width / r.width, { c, k } = handlePts(hero.id, h)
+  return { move: [r.left + c.x / d, r.top + c.y / d], turn: [r.left + k.x / d, r.top + k.y / d] }
+}
+// the frame loop calls this so the part list follows the figure just drawn
+export function refreshPosing() { if (poseBox && !poseBox.el.isConnected) poseBox = null; if (poseBox && hero?.id === poseBox.id) renderPoseBox() }
 const COLS = 8
 let pals: { P: Pal; g: Grime }[][] = []
 export function newShades() { pals = ARMY_ROWS.map(() => Array.from({ length: COLS + 1 }, (_, c) => ({ P: F.variedPal(c < 4 || c === COLS ? 'khaki' : 'olive'), g: F.makeGrime() }))) }
@@ -289,15 +426,26 @@ export function drawSheet(sheet: HTMLCanvasElement, id: string, t: number) {
   const one = id !== ARMY, kit = one ? id : undefined
   const rows = one ? BODY_ROWS[bodyOf(id)] : ARMY_ROWS
   const palRow = (i: number) => (one ? Math.max(0, ARMY_ROWS.findIndex(a => a.kind === rows[i].kind)) : i)
-  // turntable: the unit's own figure, big, turning a quarter every 1.4 s; it swaps to its firing pose every other turn
+  // the big figure: a tank turns a quarter every 1.4 s; a soldier stands still in the chosen pose and facing, ready to pose
   let x0 = 0
+  hero = null
   if (one) {
-    const heroW = Math.min(r.width * 0.36, r.height * 0.95); x0 = heroW
+    const heroW = Math.min(r.width * 0.4, r.height * 1.05); x0 = heroW
     ctx.fillStyle = 'rgba(90,70,40,.1)'; ctx.fillRect(0, 0, heroW, r.height)
-    const turn = Math.floor(t / 1.4), face = [0, Math.PI / 2, Math.PI, -Math.PI / 2][turn % 4]
-    const kind = rows[Math.floor(turn / 4) % rows.length].kind, { P, g } = pals[palRow(0)][COLS]
-    const z = kind === 'tank' ? Math.min(heroW / 72, r.height / 40) / 0.75 : Math.min(heroW / 40, r.height / 33)
-    ctx.save(); ctx.translate(heroW / 2, r.height * (kind === 'tank' ? 0.7 : 0.86)); drawPose(ctx, kind, kit, face, 'khaki', P, g, z, t, 0, r.height); ctx.restore()
+    const { P, g } = pals[palRow(0)][COLS]
+    if (bodyOf(id) === 'tank') {
+      const face = [0, Math.PI / 2, Math.PI, -Math.PI / 2][Math.floor(t / 1.4) % 4], z = Math.min(heroW / 72, r.height / 40) / 0.75
+      ctx.save(); ctx.translate(heroW / 2, r.height * 0.7); drawPose(ctx, 'tank', kit, face, 'khaki', P, g, z, t, 0, r.height); ctx.restore()
+    } else {
+      const { kind, prone } = poseKind(id), face = posing.view === 'side' ? 0 : posing.view === 'front' ? Math.PI / 2 : -Math.PI / 2
+      const z = (prone ? Math.min(heroW / 34, r.height / 24) : Math.min(heroW / 28, r.height / 33)) * Math.min(1.3, F.lk(id, 'figureSize')) / 1.15
+      ctx.save(); ctx.translate(heroW / 2 + (prone && posing.view === 'side' ? 0 : -z), r.height * 0.9); ctx.scale(z, z)
+      ctx.fillStyle = 'rgba(70,48,18,.3)'; ctx.beginPath(); ctx.ellipse(2.5, 0.8, prone ? 12 : 8.5, 3.2, 0, 0, 7); ctx.fill()
+      ctx.scale(F.lk(id, 'bodyWidth'), F.lk(id, 'bodyHeight'))
+      F.logParts(); F.figure(kind, posing.view, prone, P, false, kind === 'flame', g, id); hero = { id, parts: F.takeParts() }
+      ctx.restore()
+      if (posing.on) drawHandles(ctx, dpr)
+    }
   }
   const cols = one ? 4 : COLS
   const lines = one ? rows.flatMap((row, i) => [{ ...row, i, olive: false }, { ...row, i, olive: true }]) : rows.map((row, i) => ({ ...row, i, olive: false }))

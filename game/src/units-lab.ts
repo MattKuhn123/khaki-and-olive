@@ -4,7 +4,7 @@
 // then watch it fight with the real sim and renderer. Changes stay in this browser until
 // "Copy settings" sends them to Claude.
 import { guardSliders } from './lab-touch'
-import { ARMY, buildLook, countLook, drawSheet, dropKit, fitKit, loadLook, lookChanged, lookDiff, newShades, resetLook, saveLook } from './look-panel'
+import { ARMY, attachPosing, handlesOf, buildLook, countLook, drawSheet, dropKit, fitKit, loadLook, lookChanged, lookDiff, newShades, posing, refreshPosing, resetLook, saveLook } from './look-panel'
 import { bodyOf, STATS, type Body, type Family, type SpecialRow, type UnitRow, type Weapon } from './data/stats'
 import { MISSIONS } from './missions'
 import type { MissionDef } from './missions/types'
@@ -187,6 +187,7 @@ function buildEditor() {
   $('tabs').hidden = sel === ARMY
   $('edtitle').textContent = sel === ARMY ? 'Army look' : nameOf(sel)
   for (const p of ['recipe', 'look'] as const) $('tab-' + p).setAttribute('aria-selected', String(p === pane))
+  posing.on = sel !== ARMY && pane === 'look' && bodyOf(sel) !== 'tank'
   if (sel === ARMY || pane === 'look') { buildLook(box, sel, changed); return }
   buildRecipe(box)
 }
@@ -370,7 +371,8 @@ function frame(now: number) {
   rend.step(dt); rend.render({ squads: [], all: false }, null)
   if (!overAt) { const v = verdict(sim); if (v) { overAt = now; $('verdict').textContent = v } } else if (now - overAt > 4000) newFight()
   drawSheet($('sheet') as HTMLCanvasElement, sel, now / 1000)
-  $('sheettag').textContent = sel === ARMY ? 'Poses · right · left · toward · away' : `${nameOf(sel)} · turning`
+  $('sheettag').textContent = sel === ARMY ? 'Poses · right · left · toward · away' : bodyOf(sel) === 'tank' ? `${nameOf(sel)} · turning` : posing.on ? `${nameOf(sel)} · drag to pose` : nameOf(sel)
+  refreshPosing()
   requestAnimationFrame(frame)
 }
 
@@ -388,4 +390,5 @@ $('shuffle').addEventListener('click', () => newShades())
 pick('rifle')
 requestAnimationFrame(frame)
 guardSliders()
-;(window as any).__units = { T, diff, lookDiff, MISSIONS, pick }
+attachPosing($('sheet') as HTMLCanvasElement, () => changed())
+;(window as any).__units = { T, diff, lookDiff, MISSIONS, pick, handles: () => handlesOf($('sheet') as HTMLCanvasElement) }

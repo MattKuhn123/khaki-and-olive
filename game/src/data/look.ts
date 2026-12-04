@@ -11,8 +11,11 @@ export interface TeamColors { col: string; deep: string; light: string; ink: str
 export type Hat = 'pot' | 'brodie' | 'boonie' | 'shako' | 'bicorne'
 export type Pack = 'none' | 'field' | 'bedroll' | 'ammo' | 'alice' | 'knapsack'
 export type Shared = 'figureSize' | 'headSize' | 'bodyWidth' | 'bodyHeight' | 'outline' | 'chamfer' | 'shine' | 'grime' | 'recoil'
+// a posed part: moved by (x, y) figure units and turned by r degrees around its pivot
+export interface PartFix { x: number; y: number; r: number }
 export interface Kit {
   own: Partial<Record<Shared, number>>
+  parts: Record<string, PartFix> // posed head, arms and weapon, keyed pose.facing.part, e.g. 'fire.side.weapon' (pose walk|fire, facing side|front|back, part head|weapon|arm1|arm2); set by dragging in the unit lab's Look tab
   hat: Hat // pot = WWII steel pot, brodie = flat dish helmet, boonie = Vietnam jungle hat, shako = tall Napoleonic cap, bicorne = Napoleonic two-point hat
   pack: Pack // field = small haversack, bedroll = haversack with a rolled blanket, ammo = big ammo box, alice = Vietnam frame pack, knapsack = Napoleonic square pack with blanket roll
   canteen: boolean // canteen at the hip
@@ -37,7 +40,7 @@ export interface TankLook {
   hatch: boolean // commander's hatch on the turret
   turretMg: boolean // machine gun on the turret roof
 }
-const kit = (k: Partial<Kit>): Kit => ({ own: {}, hat: 'pot', pack: 'field', canteen: false, pouches: false, bandolier: false, crossbelts: false, radio: false, gun: '', gunLength: 1, gunThick: 1, bayonet: false, lean: 0, stride: 1, ...k })
+const kit = (k: Partial<Kit>): Kit => ({ own: {}, parts: {}, hat: 'pot', pack: 'field', canteen: false, pouches: false, bandolier: false, crossbelts: false, radio: false, gun: '', gunLength: 1, gunThick: 1, bayonet: false, lean: 0, stride: 1, ...k })
 
 export const LOOK = {
   // plastic colors: body, darker shade (back limbs, guns), lighter shade (faces, icons), outline, tank treads
