@@ -2,13 +2,14 @@
 // Ported from the prototype: retro sfx, a garbled walkie-talkie voice, and Matt's BeepBox music.
 import { MusicDirector } from './music-director'
 import songs from './songs.json'
+import { MASTER, RADIO, SOUNDS, type HumLayer } from '../data/sounds'
 
 type Song = { hash: string; layers?: Record<string, number[]> }
 const SONGS = songs as Record<string, Song>
 
 export const AUD = {
   ctx: null as AudioContext | null, on: true, noise: null as AudioBuffer | null, master: null as GainNode | null, rbus: null as AudioNode | null,
-  lastShot: 0, lastBoom: 0, lastSpark: 0, lastFlame: 0, radioBusy: 0,
+  last: {} as Record<string, number>, radioBusy: 0, radioNodes: null as null | { hp: BiquadFilterNode; lp: BiquadFilterNode; sh: WaveShaperNode; rg: GainNode },
 }
 try { AUD.on = localStorage.getItem('kao-sound') !== 'off' } catch (_) { /* private mode */ }
 
@@ -18,14 +19,21 @@ export function audioInit() {
     const AC = window.AudioContext || (window as any).webkitAudioContext; if (!AC) return
     const c = (AUD.ctx = new AC()), len = c.sampleRate, b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0)
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1
-    AUD.noise = b; AUD.master = c.createGain(); AUD.master.gain.value = 0.55
+    AUD.noise = b; AUD.master = c.createGain(); AUD.master.gain.value = MASTER.volume
     const comp = c.createDynamicsCompressor(); AUD.master.connect(comp); comp.connect(c.destination)
     // Radio bus: narrow walkie-talkie band plus a little crunch, so chatter sounds like an old field set.
     const hp = c.createBiquadFilter(), lp = c.createBiquadFilter(), sh = c.createWaveShaper(), rg = c.createGain()
-    hp.type = 'highpass'; hp.frequency.value = 420; lp.type = 'lowpass'; lp.frequency.value = 2600; lp.Q.value = 2.5
-    const curve = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const xx = i / 511.5 - 1; curve[i] = Math.tanh(xx * 3.2) }
-    sh.curve = curve; rg.gain.value = 0.6; hp.connect(lp); lp.connect(sh); sh.connect(rg); rg.connect(AUD.master); AUD.rbus = hp
+    hp.type = 'highpass'; lp.type = 'lowpass'; AUD.radioNodes = { hp, lp, sh, rg }; applyRadio()
+    hp.connect(lp); lp.connect(sh); sh.connect(rg); rg.connect(AUD.master); AUD.rbus = hp
   } catch (_) { AUD.ctx = null }
+}
+/** Push RADIO and MASTER settings into the live audio graph (the sound lab calls this as sliders move). */
+export function applyRadio() {
+  const n = AUD.radioNodes; if (!n) return
+  n.hp.frequency.value = RADIO.low; n.lp.frequency.value = RADIO.high; n.lp.Q.value = RADIO.ring; n.rg.gain.value = RADIO.volume
+  const curve = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const xx = i / 511.5 - 1; curve[i] = Math.tanh(xx * Math.max(0.1, RADIO.crunch)) }
+  n.sh.curve = curve
+  if (AUD.master) AUD.master.gain.value = MASTER.volume
 }
 const ok = () => AUD.on && AUD.ctx && AUD.ctx.state === 'running'
 
@@ -42,40 +50,32 @@ function tn(t0: number, dur: number, f0: number, f1: number, vol: number, type?:
   o.connect(g); g.connect(dest || AUD.master!); o.start(t0); o.stop(t0 + dur + 0.05)
 }
 
-/** v: volume multiplier (quieter when off screen). */
+/** Play a sound from SOUNDS (data/sounds.ts). v: volume multiplier (quieter when off screen); r: blast radius for explosions. */
 export function sfx(kind: string, v = 1, r = 44) {
-  if (!ok()) return
+  const S = SOUNDS[kind]
+  if (!ok() || !S) return
   try {
-    const now = AUD.ctx!.currentTime
-    if (kind === 'rifle' || kind === 'mg') { if (now - AUD.lastShot < 0.045) return; AUD.lastShot = now }
-    if (kind === 'boom') { if (now - AUD.lastBoom < 0.04) return; AUD.lastBoom = now }
-    if (kind === 'spark') { if (now - AUD.lastSpark < 0.06) return; AUD.lastSpark = now }
-    if (kind === 'flame') { if (now - AUD.lastFlame < 0.2) return; AUD.lastFlame = now }
-    if (kind === 'rifle') { nz(now, 0.09, 1700 + Math.random() * 700, 0.9, 0.32 * v); tn(now, 0.05, 700, 200, 0.05 * v, 'square') }
-    else if (kind === 'mg') nz(now, 0.06, 1100 + Math.random() * 300, 1, 0.28 * v)
-    else if (kind === 'cannon') { nz(now, 0.4, 700, 0.7, 0.6 * v, 'lowpass', 80); tn(now, 0.32, 120, 40, 0.5 * v) }
-    else if (kind === 'boom') { const big = Math.min(1.4, Math.max(0.7, r / 44)); nz(now, 1.1 * big, 1500, 0.5, 0.9 * v, 'lowpass', 55); tn(now, 0.6 * big, 95, 28, 0.75 * v) }
-    else if (kind === 'spark') { tn(now, 0.08, 3200 + Math.random() * 800, 2400, 0.06 * v, 'triangle'); tn(now + 0.01, 0.12, 5200, 4300, 0.03 * v, 'sine') }
-    else if (kind === 'rocket') { nz(now, 0.7, 900, 0.6, 0.35 * v, 'bandpass', 2600); tn(now, 0.08, 220, 90, 0.2 * v) }
-    else if (kind === 'flame') { nz(now, 0.35, 500, 0.5, 0.25 * v, 'lowpass', 1400); nz(now, 0.3, 2400, 0.8, 0.05 * v, 'bandpass', 1200) }
-    else if (kind === 'grenade') { tn(now, 0.05, 900, 600, 0.05 * v, 'square') }
-    else if (kind === 'engine') { const c = AUD.ctx!, o = c.createOscillator(), fl = c.createBiquadFilter(), g = c.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(55, now); o.frequency.linearRampToValueAtTime(75, now + 1.2); fl.type = 'lowpass'; fl.frequency.value = 300; g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(0.18, now + 0.3); g.gain.exponentialRampToValueAtTime(0.0001, now + 1.6); o.connect(fl); fl.connect(g); g.connect(AUD.master!); o.start(now); o.stop(now + 1.7) }
-    else if (kind === 'whoosh') { nz(now, 1.0, 400, 0.6, 0.5 * v, 'lowpass', 1600); nz(now + 0.05, 1.4, 2500, 0.8, 0.12 * v, 'bandpass', 900) }
-    else if (kind === 'pop') { for (let i = 0; i < 4; i++) { tn(now + i * 0.18, 0.06, 300, 120, 0.2 * v); nz(now + i * 0.18 + 0.02, 0.8, 1800, 0.5, 0.06 * v, 'bandpass', 600) } }
-    else if (kind === 'drone') { const c = AUD.ctx!, o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(220, now); o.frequency.linearRampToValueAtTime(240, now + 2.5); g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(0.05, now + 0.4); g.gain.exponentialRampToValueAtTime(0.0001, now + 2.6); o.connect(g); g.connect(AUD.master!); o.start(now); o.stop(now + 2.7) }
-    else if (kind === 'sizzle') nz(now, 0.7, 5200, 1.5, 0.05 * v, 'bandpass', 2400)
-    else if (kind === 'whistle') tn(now, 1.05, 1800, 450, 0.04 * v)
-    else if (kind === 'plane') {
-      const c = AUD.ctx!, o = c.createOscillator(), fl = c.createBiquadFilter(), g = c.createGain()
-      o.type = 'sawtooth'; o.frequency.setValueAtTime(170, now); o.frequency.exponentialRampToValueAtTime(80, now + 1.7)
-      fl.type = 'lowpass'; fl.frequency.value = 650; g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(0.22, now + 0.5); g.gain.exponentialRampToValueAtTime(0.0001, now + 1.9)
-      o.connect(fl); fl.connect(g); g.connect(AUD.master!); o.start(now); o.stop(now + 2)
+    const now = AUD.ctx!.currentTime, key = kind === 'mg' ? 'rifle' : kind // rifles and MGs share one limiter
+    if (S.gap) { if (now - (AUD.last[key] ?? -1) < S.gap) return; AUD.last[key] = now }
+    const big = Math.min(1.4, Math.max(0.7, r / 44)), vol = v * S.volume
+    for (let i = 0; i < (S.repeat ?? 1); i++) for (const L of S.layers) {
+      const t0 = now + i * (S.every ?? 0) + (L.at ?? 0)
+      if (L.k === 'noise') nz(t0, L.dur * (L.blast ? big : 1), L.freq + Math.random() * (L.jitter ?? 0), L.q, L.vol * vol, L.filter, L.sweep ?? null)
+      else if (L.k === 'tone') tn(t0, L.dur * (L.blast ? big : 1), L.f0 + Math.random() * (L.jitter ?? 0), L.f1, L.vol * vol, L.wave)
+      else hum(t0, L, S.volume) // motors play at full volume wherever they are, as before
     }
   } catch (_) { /* audio is best effort */ }
 }
+function hum(t0: number, L: HumLayer, v: number) {
+  const c = AUD.ctx!, o = c.createOscillator(), g = c.createGain()
+  o.type = L.wave; o.frequency.setValueAtTime(L.f0, t0)
+  if (L.glide === 'exp') o.frequency.exponentialRampToValueAtTime(Math.max(20, L.f1), t0 + L.slide); else o.frequency.linearRampToValueAtTime(L.f1, t0 + L.slide)
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, L.vol * v), t0 + L.attack); g.gain.exponentialRampToValueAtTime(0.0001, t0 + L.dur)
+  if (L.lowpass) { const fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = L.lowpass; o.connect(fl); fl.connect(g) } else o.connect(g)
+  g.connect(AUD.master!); o.start(t0); o.stop(t0 + L.dur + 0.1)
+}
 
 // Garbled radio voice: a buzzy "throat" through a jumping vowel filter, one blob per syllable. No real words.
-const VOICE: Record<string, number> = { HQ: 92, Alpha: 128, Bravo: 112, Para: 138, MG: 104, Bazooka: 118, Tank: 84, Flame: 96 }
 export function radioVoice(from: string, text: string, cmd = false) {
   if (!ok() || !AUD.rbus) return
   try {
@@ -83,8 +83,8 @@ export function radioVoice(from: string, text: string, cmd = false) {
     const t0 = Math.max(now, AUD.radioBusy)
     if (t0 - now > 1.2) { tn(now, 0.04, 1400, 1400, 0.04, 'square', bus); return }
     const urgent = /!/.test(text), words = text.split(/\s+/).length
-    const base = (VOICE[from.split(' ')[0]] || 120) * (urgent ? 1.18 : 1) * (0.96 + Math.random() * 0.08)
-    const syl = Math.min(16, Math.max(4, Math.round(words * 1.6))), rate = urgent ? 0.085 : 0.105
+    const base = (RADIO.voices[from.split(' ')[0]] || RADIO.otherVoice) * (urgent ? RADIO.urgentPitch : 1) * (0.96 + Math.random() * 0.08)
+    const syl = Math.min(16, Math.max(4, Math.round(words * 1.6))), rate = urgent ? RADIO.urgent : RADIO.syllable
     tn(t0, 0.012, 2400, 2400, 0.12, 'square', bus); nz(t0 + 0.01, 0.09, 2200, 0.8, 0.16, 'bandpass', 1200, bus)
     const start = t0 + 0.09, end = start + syl * rate + 0.05
     nz(start, end - start + 0.08, 1700, 0.6, 0.035, 'bandpass', 1500, bus)

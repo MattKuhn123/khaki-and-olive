@@ -1,0 +1,101 @@
+// =====================================================================
+// KHAKI & OLIVE: every sound effect recipe. Nothing is a recording: each
+// sound is built from a few layers of synthesized noise and tones.
+//
+// Tune these in the sound lab (/sfx/): press Copy settings and paste the
+// result to Claude. Times are in seconds, pitches in Hz.
+//
+// Layer kinds:
+//   noise: a hiss through a filter. freq: filter pitch (+ up to `jitter` at
+//          random). q: how narrow. sweep: filter slides to this pitch.
+//   tone:  a pitch that slides from f0 (+ up to `jitter`) to f1, then fades.
+//   hum:   a held motor note that swells in over `attack`, slides from f0 to
+//          f1 over `slide` s, and fades out by `dur`. lowpass: muffles it.
+// at: delay before the layer starts. vol: loudness. blast: the layer
+// stretches with the size of the explosion.
+// Per sound: volume scales every layer, gap is the shortest time between
+// two of them (stops a hundred rifles from deafening you), repeat/every
+// plays the whole sound several times.
+// =====================================================================
+
+export type Filter = 'bandpass' | 'lowpass' | 'highpass'
+export type Wave = 'sine' | 'square' | 'sawtooth' | 'triangle'
+export interface NoiseLayer { k: 'noise'; at?: number; dur: number; freq: number; jitter?: number; q: number; vol: number; filter: Filter; sweep?: number; blast?: boolean }
+export interface ToneLayer { k: 'tone'; at?: number; dur: number; f0: number; jitter?: number; f1: number; vol: number; wave: Wave; blast?: boolean }
+export interface HumLayer { k: 'hum'; at?: number; dur: number; f0: number; f1: number; slide: number; glide: 'linear' | 'exp'; wave: Wave; attack: number; vol: number; lowpass?: number }
+export type Layer = NoiseLayer | ToneLayer | HumLayer
+export interface Sound { name: string; when: string; volume: number; gap?: number; repeat?: number; every?: number; layers: Layer[] }
+
+export const SOUNDS: Record<string, Sound> = {
+  rifle: { name: 'Rifle shot', when: 'Every rifle round', volume: 1, gap: 0.045, layers: [
+    { k: 'noise', dur: 0.09, freq: 1700, jitter: 700, q: 0.9, vol: 0.32, filter: 'bandpass' },
+    { k: 'tone', dur: 0.05, f0: 700, f1: 200, vol: 0.05, wave: 'square' },
+  ] },
+  mg: { name: 'Machine gun round', when: 'Each round of a burst', volume: 1, gap: 0.045, layers: [
+    { k: 'noise', dur: 0.06, freq: 1100, jitter: 300, q: 1, vol: 0.28, filter: 'bandpass' },
+  ] },
+  cannon: { name: 'Tank cannon', when: 'A tank fires', volume: 1, layers: [
+    { k: 'noise', dur: 0.4, freq: 700, q: 0.7, vol: 0.6, filter: 'lowpass', sweep: 80 },
+    { k: 'tone', dur: 0.32, f0: 120, f1: 40, vol: 0.5, wave: 'sine' },
+  ] },
+  rocket: { name: 'Bazooka launch', when: 'A bazooka fires', volume: 1, layers: [
+    { k: 'noise', dur: 0.7, freq: 900, q: 0.6, vol: 0.35, filter: 'bandpass', sweep: 2600 },
+    { k: 'tone', dur: 0.08, f0: 220, f1: 90, vol: 0.2, wave: 'sine' },
+  ] },
+  boom: { name: 'Explosion', when: 'Rockets, shells, bombs, grenades; bigger blasts last longer', volume: 1, gap: 0.04, layers: [
+    { k: 'noise', dur: 1.1, freq: 1500, q: 0.5, vol: 0.9, filter: 'lowpass', sweep: 55, blast: true },
+    { k: 'tone', dur: 0.6, f0: 95, f1: 28, vol: 0.75, wave: 'sine', blast: true },
+  ] },
+  spark: { name: 'Ricochet', when: 'A bullet bounces off a tank', volume: 1, gap: 0.06, layers: [
+    { k: 'tone', dur: 0.08, f0: 3200, jitter: 800, f1: 2400, vol: 0.06, wave: 'triangle' },
+    { k: 'tone', at: 0.01, dur: 0.12, f0: 5200, f1: 4300, vol: 0.03, wave: 'sine' },
+  ] },
+  flame: { name: 'Flamethrower', when: 'A flamer sprays', volume: 1, gap: 0.2, layers: [
+    { k: 'noise', dur: 0.35, freq: 500, q: 0.5, vol: 0.25, filter: 'lowpass', sweep: 1400 },
+    { k: 'noise', dur: 0.3, freq: 2400, q: 0.8, vol: 0.05, filter: 'bandpass', sweep: 1200 },
+  ] },
+  grenade: { name: 'Grenade pin', when: 'A rifleman lobs a grenade at a tank', volume: 1, layers: [
+    { k: 'tone', dur: 0.05, f0: 900, f1: 600, vol: 0.05, wave: 'square' },
+  ] },
+  whistle: { name: 'Shell whistle', when: 'A shell is about to land', volume: 1, layers: [
+    { k: 'tone', dur: 1.05, f0: 1800, f1: 450, vol: 0.04, wave: 'sine' },
+  ] },
+  engine: { name: 'Tank engine', when: 'A tank rolls in', volume: 1, layers: [
+    { k: 'hum', dur: 1.6, f0: 55, f1: 75, slide: 1.2, glide: 'linear', wave: 'sawtooth', attack: 0.3, vol: 0.18, lowpass: 300 },
+  ] },
+  plane: { name: 'Plane flyover', when: 'Airstrike, napalm, paratroopers, supply drop', volume: 1, layers: [
+    { k: 'hum', dur: 1.9, f0: 170, f1: 80, slide: 1.7, glide: 'exp', wave: 'sawtooth', attack: 0.5, vol: 0.22, lowpass: 650 },
+  ] },
+  whoosh: { name: 'Napalm whoosh', when: 'Napalm catches', volume: 1, layers: [
+    { k: 'noise', dur: 1.0, freq: 400, q: 0.6, vol: 0.5, filter: 'lowpass', sweep: 1600 },
+    { k: 'noise', at: 0.05, dur: 1.4, freq: 2500, q: 0.8, vol: 0.12, filter: 'bandpass', sweep: 900 },
+  ] },
+  pop: { name: 'Smoke canisters', when: 'Smoke is called', volume: 1, repeat: 4, every: 0.18, layers: [
+    { k: 'tone', dur: 0.06, f0: 300, f1: 120, vol: 0.2, wave: 'sine' },
+    { k: 'noise', at: 0.02, dur: 0.8, freq: 1800, q: 0.5, vol: 0.06, filter: 'bandpass', sweep: 600 },
+  ] },
+  drone: { name: 'UAV drone', when: 'A UAV comes on station', volume: 1, layers: [
+    { k: 'hum', dur: 2.6, f0: 220, f1: 240, slide: 2.5, glide: 'linear', wave: 'triangle', attack: 0.4, vol: 0.05 },
+  ] },
+  sizzle: { name: 'Melting', when: 'A plastic soldier melts', volume: 1, layers: [
+    { k: 'noise', dur: 0.7, freq: 5200, q: 1.5, vol: 0.05, filter: 'bandpass', sweep: 2400 },
+  ] },
+}
+
+/** The walkie-talkie: every radio line goes through this band and crunch. */
+export const RADIO = {
+  volume: 0.6,          // radio chatter loudness
+  low: 420,             // cuts everything below this pitch
+  high: 2600,           // and above this one: the narrow, tinny band of an old field set
+  ring: 2.5,            // how much the top of the band rings
+  crunch: 3.2,          // distortion
+  syllable: 0.105,      // seconds per garbled syllable
+  urgent: 0.085,        // ...when the line ends in "!"
+  urgentPitch: 1.18,    // urgent voices go up
+  // voice pitch for each speaker, in Hz
+  voices: { HQ: 92, Alpha: 128, Bravo: 112, Para: 138, MG: 104, Bazooka: 118, Tank: 84, Flame: 96 } as Record<string, number>,
+  otherVoice: 120,      // anyone not listed
+}
+
+/** Loudness of all sound effects together. */
+export const MASTER = { volume: 0.55 }
