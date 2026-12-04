@@ -1,6 +1,6 @@
 // How the toy soldiers look. Every number here is safe to tune by hand, or live in the
-// figure lab (/lab/), which draws with the same code as the game. The lab's "Copy settings"
-// button produces a replacement for the LOOK object below.
+// unit lab (/units/, its Look tab), which draws with the same code as the game. Its "Copy settings"
+// button gives the changes to make to the LOOK object below.
 
 export interface TeamColors { col: string; deep: string; light: string; ink: string; tread: string }
 
@@ -62,7 +62,7 @@ export const LOOK = {
   iconHelmets: 0, // 1 = dropped helmets and bits show in icon view (0 = only at full zoom)
   figureZoom: 3.8, // the map shows icons until you zoom in at least this far (1 = whole map, 4 = all the way in), then plastic figures
   iconSize: 6, // map icon size in pixels
-  // each soldier type's gear, weapon and pose (the figure lab's per-type tabs)
+  // each soldier type's gear, weapon and pose (the unit lab's Look tab for each unit; a new unit can get its own entry)
   kits: {
     rifle: kit({ pack: 'bedroll', gun: 'rifle' }),
     mg: kit({ pack: 'ammo', gun: 'heavy' }),

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Barlow+Condensed:wght@400;500;600;700&display=swap">
 <style>
-/* Layout: the live fight on the left with the unit's figure and its matchups under it; the roster and the unit's recipe docked right (all stacked on phones). Same dark table look as the other labs. */
+/* Layout, made for a PC: the roster on the left; the unit's figure in every pose and its live fight in the middle, with its matchups under them; the unit's Recipe and Look on the right. Narrow screens stack it all and scroll. Same dark table look as the game. */
 :root{
   --table:#1b1d16; --panel:#24271d; --panel-2:#2d3125; --line:#41463a; --text:#ebe4cf; --muted:#a29c86;
   --khaki:#cdb47b; --olive:#93a35a; --ink:#231f12; --orange:#e27a3b;
@@ -21,44 +21,63 @@ input[type=range]{touch-action:pan-y}
 [hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;background:var(--table);color:var(--text);font:500 15px/1.25 var(--f-body);overflow:hidden}
-.app{height:100%;display:grid;grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:minmax(0,1fr) auto;gap:8px;padding-block:8px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+.app{height:100%;display:grid;grid-template-columns:210px minmax(0,1fr) 340px;grid-template-rows:minmax(0,1.1fr) minmax(0,1fr) auto;gap:8px;padding-block:8px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+.side{grid-column:1;grid-row:1/4;min-height:0;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:12px;display:flex;flex-direction:column;gap:8px}
+#sheetstage{grid-column:2;grid-row:1}
+#arenastage{grid-column:2;grid-row:2}
+#matchbox{grid-column:2;grid-row:3}
+.edit{grid-column:3;grid-row:1/4;min-height:0;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:12px;display:flex;flex-direction:column;gap:8px}
 .stage{position:relative;min-height:0;border-radius:4px;overflow:hidden;background:#2a2b22}
 .stage canvas{display:block;width:100%;height:100%}
-.tag{position:absolute;left:8px;top:8px;background:rgba(27,29,22,.8);font:600 12px var(--f-body);letter-spacing:.08em;text-transform:uppercase;padding:3px 8px;border-radius:3px;pointer-events:none;max-width:calc(100% - 16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag{position:absolute;left:8px;top:8px;background:rgba(27,29,22,.8);font:600 12px var(--f-body);letter-spacing:.08em;text-transform:uppercase;padding:3px 8px;border-radius:3px;pointer-events:none;max-width:calc(100% - 130px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stagebtns{position:absolute;right:8px;bottom:8px;display:flex;gap:6px}
+.topbtns{position:absolute;right:8px;top:6px;display:flex;gap:6px}
 #verdict{position:absolute;left:8px;bottom:12px;background:rgba(27,29,22,.88);padding:5px 12px;border-radius:3px;font-weight:600;letter-spacing:.04em;pointer-events:none}
 #verdict:empty{display:none}
-.bench{grid-column:1;grid-row:2;display:grid;grid-template-columns:200px 1fr;gap:8px}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:8px 10px;min-width:0}
-#turn{display:block;width:100%;height:150px;border-radius:3px}
 .mhead{display:flex;align-items:center;gap:10px;margin-bottom:6px}
-.mhead h2{margin:0;flex:1}
+.mhead h2{margin:0}
+.mhead .note{flex:1}
 #matchups{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 14px}
 .mrow{display:grid;grid-template-columns:minmax(0,1fr) 70px 36px;gap:8px;align-items:center;font-size:14px}
 .mrow span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mrow .bar{height:10px;background:#5a5c4c;border-radius:2px;overflow:hidden}
 .mrow .bar i{display:block;height:100%;background:var(--khaki)}
 .mrow b{text-align:right;font-variant-numeric:tabular-nums}
-aside{grid-column:2;grid-row:1/3;min-height:0;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:12px;display:flex;flex-direction:column;gap:10px}
 h1{margin:0;font:400 20px var(--f-display);letter-spacing:.05em;color:var(--khaki)}
+#edtitle{font-size:18px;color:var(--text)}
 h2{margin:6px 0 0;font:600 13px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .note{margin:0;color:var(--muted);font-size:14px}
-#roster{display:flex;flex-wrap:wrap;gap:5px}
-.ucard{display:flex;flex-direction:column;align-items:flex-start;gap:0;min-height:40px;padding:4px 9px;text-transform:none;letter-spacing:0}
+#roster{display:flex;flex-direction:column;gap:4px}
+.ucard{display:flex;flex-direction:column;align-items:flex-start;gap:0;min-height:40px;padding:4px 9px;text-transform:none;letter-spacing:0;position:relative;text-align:left}
 .ucard b{font-size:15px}
 .ucard .ut{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
 .ucard .ut.new{color:var(--orange)}
+.ucard.army{margin-bottom:6px}
 .ucard[aria-pressed=true]{background:var(--khaki);color:var(--ink);border-color:var(--khaki)}
 .ucard[aria-pressed=true] .ut{color:var(--ink)}
+.dot::after{content:"";position:absolute;right:5px;top:5px;width:7px;height:7px;border-radius:50%;background:var(--khaki)}
+[aria-pressed=true].dot::after,[aria-selected=true].dot::after{background:var(--ink)}
+#tabs{display:flex;gap:4px}
+#tabs button{flex:1;position:relative}
+#tabs button[aria-selected=true]{background:var(--khaki);color:var(--ink);border-color:var(--khaki)}
 #editor{display:flex;flex-direction:column;gap:2px}
 .srow{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;padding:3px 0 3px 8px;border-left:2px solid transparent}
-.srow.changed{border-left-color:var(--khaki)}
+.srow.changed,.crow.changed{border-left-color:var(--khaki)}
 .srow input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--khaki)}
 .srow.sel{grid-template-columns:1fr}
 .srow select,.srow input[type=text],#foe{width:100%;font:500 15px var(--f-body);color:var(--text);background:var(--panel-2);border:1px solid var(--line);border-radius:4px;padding:5px 6px;min-height:32px}
 .srow.check{display:flex;align-items:center;gap:8px;min-height:30px}
 .srow.check input{width:18px;height:18px;accent-color:var(--khaki);margin:0;flex:none}
 .sv{font-variant-numeric:tabular-nums;color:var(--khaki)}
+.who{color:var(--muted);font-size:12px;margin-left:4px}
+.toall{grid-column:1/-1;justify-self:start;min-height:26px;padding:2px 8px;font-size:12px}
+button.inline{align-self:flex-start;margin:4px 0 0 8px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cgroup{display:flex;flex-direction:column;gap:4px}
+.cg{font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:13px}
+.crow{display:flex;align-items:center;gap:8px;padding-left:6px;border-left:2px solid transparent}
+.crow input{width:32px;height:24px;border:1px solid var(--line);background:none;padding:0}
 button{font:600 14px var(--f-body);letter-spacing:.04em;text-transform:uppercase;color:var(--text);background:var(--panel-2);border:1px solid var(--line);border-radius:4px;padding:7px 12px;cursor:pointer;min-height:34px}
 button:disabled{opacity:.6;cursor:default}
 button.primary{background:var(--khaki);color:var(--ink);border-color:var(--khaki)}
@@ -66,39 +85,27 @@ button.danger{margin-top:10px;align-self:flex-start;border-color:var(--orange);c
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--khaki);outline-offset:2px}
 .btns{display:flex;flex-wrap:wrap;gap:6px}
 #changed{color:var(--khaki);font-size:14px}
-#copied{color:var(--muted);font-size:14px;min-height:1em}
+#copied{color:var(--muted);font-size:14px}
+#copied:empty{display:none}
 #copytext{width:100%;height:110px;background:var(--table);color:var(--text);border:1px solid var(--line);font:12px ui-monospace,monospace}
 #foe{width:auto;max-width:60vw;background:rgba(27,29,22,.9)}
-@media (max-width:900px){
+@media (max-width:1100px){
   body{overflow:auto}
   .app{height:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:auto}
-  .stage{aspect-ratio:640/380}
-  .bench{grid-column:1;grid-row:auto;grid-template-columns:120px minmax(0,1fr)}
-  #turn{height:130px}
-  aside{grid-column:1;grid-row:auto;overflow:visible}
+  .side,#sheetstage,#arenastage,#matchbox,.edit{grid-column:1;grid-row:auto;overflow:visible}
+  #sheetstage{height:min(62vw,420px)}
+  #arenastage{aspect-ratio:640/380}
+  #roster{flex-direction:row;flex-wrap:wrap}
+  .ucard.army{margin-bottom:0}
 }
 </style>
 </head>
 <body>
 <div class="app">
-  <div class="stage">
-    <canvas id="arena" aria-label="The selected unit fighting an opponent, drawn by the game's renderer"></canvas>
-    <span class="tag" id="stagetag">Live fight</span>
-    <div id="verdict" role="status"></div>
-    <div class="stagebtns"><select id="foe" aria-label="Opponent"></select><button id="again">New fight</button></div>
-  </div>
-  <div class="bench">
-    <div class="box"><canvas id="turn" aria-label="The selected unit's figure, turning"></canvas></div>
-    <div class="box">
-      <div class="mhead"><h2>Matchups</h2><button class="primary" id="match">Run matchups</button></div>
-      <p class="note" id="mnote">10 fights against each call-in squad and a rifle squad, as the squad it's called in as. Win rate for your unit.</p>
-      <div id="matchups"></div>
-    </div>
-  </div>
-  <aside>
+  <div class="side">
     <div>
       <h1>Unit lab</h1>
-      <p class="note">Every unit is a recipe: a body, a weapon and how it fires, its numbers and its call-in. Changes stay in this browser until you copy them to Claude.</p>
+      <p class="note">Every unit: what it does and how it looks. Changes stay in this browser until you copy them to Claude.</p>
     </div>
     <div class="btns"><button class="primary" id="copy">Copy settings</button><button id="reset">Reset to game</button></div>
     <div id="changed"></div>
@@ -106,9 +113,29 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
     <textarea id="copytext" hidden aria-label="Settings to copy"></textarea>
     <h2>Units</h2>
     <div id="roster"></div>
-    <button id="add">+ New unit (copies the selected one)</button>
+    <button id="add">+ New unit</button>
+    <p class="note">A new unit starts as a copy of the selected one.</p>
+  </div>
+  <div class="stage" id="sheetstage">
+    <canvas id="sheet" aria-label="The selected unit's figure in every pose and facing, khaki and olive"></canvas>
+    <span class="tag" id="sheettag">Poses</span>
+    <div class="topbtns"><button id="shuffle">New shades</button></div>
+  </div>
+  <div class="stage" id="arenastage">
+    <canvas id="arena" aria-label="The selected unit fighting an opponent, drawn by the game's renderer"></canvas>
+    <span class="tag" id="stagetag">Live fight</span>
+    <div id="verdict" role="status"></div>
+    <div class="stagebtns"><select id="foe" aria-label="Opponent"></select><button id="again">New fight</button></div>
+  </div>
+  <div class="box" id="matchbox">
+    <div class="mhead"><h2>Matchups</h2><p class="note">10 fights against each call-in squad and a rifle squad. Win rate for your unit.</p><button class="primary" id="match">Run matchups</button></div>
+    <div id="matchups"></div>
+  </div>
+  <div class="edit">
+    <h1 id="edtitle"></h1>
+    <div id="tabs" role="tablist" aria-label="What to change"><button type="button" role="tab" id="tab-recipe">Recipe</button><button type="button" role="tab" id="tab-look">Look</button></div>
     <div id="editor"></div>
-  </aside>
+  </div>
 </div>
 <script type="module" src="../src/units-lab.ts"></script>
 </body>
