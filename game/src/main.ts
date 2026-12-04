@@ -281,7 +281,7 @@ function lpStart(cx: number, cy: number) {
 }
 function lpCancel() { if (lp) cancelAnimationFrame(lp.raf); lp = null; lpRing.hidden = true }
 // What did you press on? An enemy, a friend, or open ground (maybe an enemy objective).
-type WheelCtx = { kind: 'enemy'; u: Unit } | { kind: 'friend'; u: Unit } | { kind: 'ground'; take: boolean }
+type WheelCtx = { kind: 'enemy'; u: Unit } | { kind: 'friend'; u: Unit } | { kind: 'ground'; enemyObj: boolean }
 function wheelContext(p: { x: number; y: number }, mine: Set<Squad>): WheelCtx {
   const r = Math.max(14, 22 / rend.view.sc)
   let best: Unit | null = null, bd = r
@@ -290,7 +290,7 @@ function wheelContext(p: { x: number; y: number }, mine: Set<Squad>): WheelCtx {
   bd = r
   for (const u of sim!.units) if (u.alive && u.side === 'khaki' && !mine.has(u.squad)) { const d = dist(u, p) - (u.armored ? 14 : 0); if (d < bd) { bd = d; best = u } }
   if (best) return { kind: 'friend', u: best }
-  return { kind: 'ground', take: sim!.points.some(pt => !pt.base && Math.hypot(pt.x - p.x, pt.y - p.y) < pt.r && pt.owner !== 'khaki') }
+  return { kind: 'ground', enemyObj: sim!.points.some(pt => !pt.base && Math.hypot(pt.x - p.x, pt.y - p.y) < pt.r && pt.owner !== 'khaki') }
 }
 const TARGET_POWERS: PowerId[] = ['arty', 'air', 'napalm', 'uav', 'smoke']
 type WheelItem = { order?: OrderType; power?: PowerId }
@@ -319,8 +319,8 @@ function openWheel(cx: number, cy: number) {
     items = [{ order: 'escort' }, { order: 'move' }, { order: 'defend' }]
     best = 'escort'; label = target!.squad.name
   } else {
-    items = [{ order: ctx.take ? 'take' : 'move' }, { order: 'defend' }, { order: 'recon' }]
-    best = ctx.take ? 'take' : 'move'; label = ctx.take ? 'Enemy objective' : ''
+    items = ctx.enemyObj ? [{ order: 'attack' }, { order: 'move' }, { order: 'defend' }, { order: 'recon' }] : [{ order: 'move' }, { order: 'defend' }, { order: 'recon' }]
+    best = ctx.enemyObj ? 'attack' : 'move'; label = ctx.enemyObj ? 'Enemy objective' : ''
   }
   const n = items.length, R0 = n > 5 ? 80 : 64, m = R0 + 34, W0 = mapwrap.clientWidth, H0 = mapwrap.clientHeight
   const ox = W0 < 2 * m ? W0 / 2 : clamp(w.x, m, W0 - m), oy = H0 < 2 * m ? H0 / 2 : clamp(w.y, m, H0 - m)

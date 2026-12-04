@@ -12,7 +12,7 @@ import type {
 } from './types'
 
 export const DT = 1 / 60
-const ORDER_STANCE: Record<OrderType, Stance> = { move: 'cautious', attack: 'aggressive', defend: 'cautious', recon: 'stealthy', fallback: 'aggressive', take: 'aggressive', suppress: 'cautious', flank: 'cautious', escort: 'cautious' }
+const ORDER_STANCE: Record<OrderType, Stance> = { move: 'cautious', attack: 'aggressive', defend: 'cautious', recon: 'stealthy', fallback: 'aggressive', suppress: 'cautious', flank: 'cautious', escort: 'cautious' }
 const SPECIAL_KEY: Record<SpecialId, string> = { mg: 'G', bazooka: 'Z', tank: 'T', flame: 'F' }
 
 export interface SimOptions { seed?: number; powers?: PowerId[]; events?: boolean; noRifles?: boolean }
@@ -151,7 +151,7 @@ export class Sim {
     dir = dl > 1 ? { x: dir.x / dl, y: dir.y / dl } : sq.side === 'khaki' ? { x: 0, y: -1 } : { x: 0, y: 1 }
     let spots: Pt[]
     if (type === 'escort') spots = this.ring(x, y, alive.length, STATS.orders.escort.ring)
-    else if (type === 'attack' || type === 'take') {
+    else if (type === 'attack') {
       const pt = this.points.find(q => Math.hypot(q.x - x, q.y - y) < q.r)
       let cands = W.coverSpots(x, y, 85, dir, false)
       if (pt) cands = cands.filter(c2 => Math.hypot(c2.x - pt.x, c2.y - pt.y) < pt.r - 12)

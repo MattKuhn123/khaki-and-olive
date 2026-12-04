@@ -70,7 +70,6 @@ export const STATS = {
     defend:   { speed: 0.9 },
     recon:    { speed: 0.6, sight: 1.25, conceal: 0.6 },
     fallback: { speed: 1.3 },
-    take:     { speed: 1.0 },                      // Move on an enemy objective: fan out inside the circle to capture it
     suppress: { speed: 0.9, suppression: 2.5, rate: 1.3 }, // pin one enemy: x2.5 suppression, fire 1.3x as often, stay put
     flank:    { speed: 1.1, sightWeight: 4, distance: 0.65 }, // circle round to a spot ~90 deg off, avoiding enemy sight lines
     escort:   { speed: 1.0, ring: 38, guard: 170 }, // follow a friendly unit, spread round it, fight threats near it

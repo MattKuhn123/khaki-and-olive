@@ -514,7 +514,7 @@ export class Renderer {
       ctx.textBaseline = 'middle'; ctx.textAlign = 'center'
       ctx.font = `400 ${fs}px "Saira Stencil One", Impact, sans-serif`; ctx.fillStyle = s ? '#231f12' : PAL.khaki; ctx.fillText(sq.key, x + 10, y + 1)
       ctx.font = `600 ${fs}px "Barlow Condensed", Arial Narrow, sans-serif`; ctx.textAlign = 'left'
-      ctx.fillStyle = sq.order.type === 'attack' || sq.order.type === 'flank' || sq.order.type === 'suppress' || sq.order.type === 'take' ? '#e27a3b' : sq.order.type === 'recon' ? '#9fb7c9' : '#e6d39e'; ctx.fillText(st, x + 24, y + 1)
+      ctx.fillStyle = sq.order.type === 'attack' || sq.order.type === 'flank' || sq.order.type === 'suppress' ? '#e27a3b' : sq.order.type === 'recon' ? '#9fb7c9' : '#e6d39e'; ctx.fillText(st, x + 24, y + 1)
       ctx.fillStyle = scol; ctx.fillText(status, x + 24 + w1 + 8, y + 1)
       const ex = x + w - 11
       if (seen) { ctx.strokeStyle = '#e27a3b'; ctx.fillStyle = '#e27a3b'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.ellipse(ex, y, 6, 3.6, 0, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(ex, y, 1.8, 0, 7); ctx.fill() }
@@ -538,7 +538,6 @@ const ICON: Record<string, (c: CanvasRenderingContext2D, x: number, y: number) =
   attack: (c, x, y) => { c.beginPath(); c.arc(x, y, 7, 0, 7); c.moveTo(x - 11, y); c.lineTo(x - 3, y); c.moveTo(x + 3, y); c.lineTo(x + 11, y); c.moveTo(x, y - 11); c.lineTo(x, y - 3); c.moveTo(x, y + 3); c.lineTo(x, y + 11); c.stroke() },
   defend: (c, x, y) => { c.beginPath(); c.moveTo(x - 7, y - 7); c.lineTo(x + 7, y - 7); c.lineTo(x + 7, y + 1); c.lineTo(x, y + 8); c.lineTo(x - 7, y + 1); c.closePath(); c.stroke() },
   recon: (c, x, y) => { c.beginPath(); c.ellipse(x, y, 9, 5, 0, 0, 7); c.stroke(); c.beginPath(); c.arc(x, y, 2.2, 0, 7); c.fill() },
-  take: (c, x, y) => { c.beginPath(); c.moveTo(x - 4, y + 8); c.lineTo(x - 4, y - 8); c.lineTo(x + 7, y - 4.5); c.lineTo(x - 4, y - 1); c.stroke() },
   suppress: (c, x, y) => { c.beginPath(); for (const o of [-5, 0, 5]) { c.moveTo(x - 9, y + o); c.lineTo(x - 4, y + o - 2); c.lineTo(x + 1, y + o + 2); c.lineTo(x + 6, y + o - 2) } c.stroke(); c.beginPath(); c.arc(x + 9, y, 2.2, 0, 7); c.fill() },
   flank: (c, x, y) => { c.beginPath(); c.arc(x, y + 2, 8, Math.PI * 0.95, Math.PI * 1.9); c.stroke(); c.beginPath(); c.moveTo(x + 9, y - 6); c.lineTo(x + 7, y + 1); c.lineTo(x + 2, y - 3); c.stroke() },
   escort: (c, x, y) => { c.beginPath(); c.arc(x, y, 9, 0, 7); c.stroke(); c.beginPath(); c.arc(x, y, 2.6, 0, 7); c.fill() },
