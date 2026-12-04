@@ -18,7 +18,7 @@ export interface Obstacle {
 }
 
 export const CELL = 15
-type StanceCost = 'aggressive' | 'cautious' | 'stealthy' | 'fallback'
+type StanceCost = 'aggressive' | 'cautious' | 'fallback'
 
 export class World {
   readonly W: number; readonly H: number; readonly GW: number; readonly GH: number; readonly N: number
@@ -118,16 +118,15 @@ export class World {
   cellCost(i: number, st: StanceCost) {
     if (st === 'fallback') return 1
     let c = 1; const sc = this.scrubG[i], cv = this.coverG[i]
-    if (st === 'stealthy') { c = sc ? 0.5 : 1.3; if (cv) c *= 0.85 }
-    else if (st === 'cautious') { if (cv) c *= 0.8; else if (sc) c *= 0.9 }
+    if (st === 'cautious') { if (cv) c *= 0.8; else if (sc) c *= 0.9 }
     else if (sc) c *= 1.1
     return c + this.danger[i]
   }
-  /** Danger map: cautious and stealthy units route around enemies they know about. */
+  /** Danger map: cautious units route around enemies they know about. */
   buildDanger(known: Pt[], st: StanceCost) {
     this.danger.fill(0)
     if (st === 'aggressive' || st === 'fallback') return
-    const { GW, GH } = this, w = st === 'stealthy' ? 3 : 1.4, r = 210, rc = Math.ceil(r / CELL)
+    const { GW, GH } = this, w = 1.4, r = 210, rc = Math.ceil(r / CELL)
     for (const e of known) {
       const ex = Math.floor(e.x / CELL), ey = Math.floor(e.y / CELL)
       for (let y = Math.max(0, ey - rc); y <= Math.min(GH - 1, ey + rc); y++) for (let x = Math.max(0, ex - rc); x <= Math.min(GW - 1, ex + rc); x++) {

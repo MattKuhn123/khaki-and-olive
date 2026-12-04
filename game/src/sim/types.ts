@@ -2,7 +2,7 @@ import type { OrderType, PowerId, SpecialId, UnitKind, WeaponId } from '../data/
 import type { Pt } from './geom'
 
 export type Side = 'khaki' | 'olive'
-export type Stance = 'aggressive' | 'cautious' | 'stealthy'
+export type Stance = 'aggressive' | 'cautious'
 export type DeathKind = 'melt' | 'burst' | 'burn'
 
 export interface Order { type: OrderType; x: number; y: number; stance: Stance; at: number; quiet: boolean; initial?: boolean; target?: Unit | null }

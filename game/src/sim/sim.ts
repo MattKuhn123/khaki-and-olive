@@ -12,7 +12,7 @@ import type {
 } from './types'
 
 export const DT = 1 / 60
-const ORDER_STANCE: Record<OrderType, Stance> = { move: 'cautious', attack: 'aggressive', defend: 'cautious', recon: 'stealthy', fallback: 'aggressive', suppress: 'cautious', flank: 'cautious', escort: 'cautious' }
+const ORDER_STANCE: Record<OrderType, Stance> = { move: 'cautious', attack: 'aggressive', defend: 'cautious', fallback: 'aggressive', suppress: 'cautious', flank: 'cautious', escort: 'cautious' }
 const SPECIAL_KEY: Record<SpecialId, string> = { mg: 'G', bazooka: 'Z', tank: 'T', flame: 'F' }
 // rifle squad names skip the letters the specials use on the map
 const RIFLE_NAMES = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Hotel', 'India', 'Juliet', 'Kilo', 'Lima', 'Mike', 'November', 'Oscar', 'Papa', 'Quebec', 'Romeo', 'Sierra', 'Uniform', 'Victor', 'Whiskey', 'X-ray', 'Yankee']
@@ -180,8 +180,8 @@ export class Sim {
     return al.some(m => this.t - m.lastFired < 1.2) ? 'fighting' : 'cover'
   }
   private objectiveAt(x: number, y: number) { return this.points.find(q => !q.base && Math.hypot(q.x - x, q.y - y) < q.r) ?? null }
-  /** Squads settled quietly in cover lie low on their own: they are harder to spot (like Recon). */
-  watching(sq: Squad) { return sq.order.type === 'recon' || (sq.side === 'khaki' && sq.arrived && !sq.order.initial && (sq.order.type === 'move' || sq.order.type === 'defend') && this.t >= sq.compromisedUntil) }
+  /** Squads settled quietly in cover lie low on their own: they are harder to spot. */
+  watching(sq: Squad) { return sq.side === 'khaki' && sq.arrived && !sq.order.initial && (sq.order.type === 'move' || sq.order.type === 'defend') && this.t >= sq.compromisedUntil }
   /** Give a squad an order. target is the enemy for attack/suppress/flank, or the friend for escort. */
   issue(sq: Squad, type: OrderType, x: number, y: number, quiet = false, target: Unit | null = null) {
     const alive = this.aliveOf(sq); if (!alive.length) return
@@ -207,7 +207,6 @@ export class Sim {
       if (pt) cands = cands.filter(c2 => Math.hypot(c2.x - pt.x, c2.y - pt.y) < pt.r - 12)
       spots = this.pickSpots(cands, x, y, alive.length, dir)
     } else if (type === 'defend') { const th = this.threatDir(sq.side, x, y, dir); spots = this.pickSpots(W.coverSpots(x, y, 105, th, false), x, y, alive.length, th) }
-    else if (type === 'recon') spots = this.pickSpots(W.coverSpots(x, y, 110, dir, true), x, y, alive.length, dir)
     else if (type === 'move' && sq.side === 'khaki') { const th = this.threatDir(sq.side, x, y, dir); spots = this.pickSpots(W.coverSpots(x, y, 105, th, false), x, y, alive.length, th) }
     else spots = this.formation(x, y, alive.length, dir.x, dir.y, 20)
     W.buildDanger(this.knownEnemies(sq.side), type === 'fallback' ? 'fallback' : stance)
@@ -398,16 +397,16 @@ export class Sim {
   }
 
   // ---------------- sight ----------------
-  sightOf(u: Unit) { let r: number = STATS.units[u.kind].sight; if (u.squad.order.type === 'recon') r *= STATS.orders.recon.sight; return r }
+  sightOf(u: Unit): number { return STATS.units[u.kind].sight }
   private concealOf(e: Unit) {
-    const fired = this.t - e.lastFired < 1.5, o = e.squad.order
-    if (fired) return 1
+    const S = STATS.spotting
+    if (this.t - e.lastFired < 1.5) return 1
+    if (e.armored) return S.tank
     let c = 1
-    if (e.armored) return 1.15
-    if (this.world.inScrub(e)) c *= 0.55
-    if (this.smokes.length && this.inSmoke(e)) c *= 0.35
-    if (this.watching(e.squad)) c *= STATS.orders.recon.conceal
-    if (!e.moving) c *= 0.9
+    if (this.world.inScrub(e)) c *= S.scrub
+    if (this.smokes.length && this.inSmoke(e)) c *= S.smoke
+    if (this.watching(e.squad)) c *= S.lyingLow
+    if (!e.moving) c *= S.still
     return c
   }
   private computeVis() {
@@ -506,16 +505,14 @@ export class Sim {
     const W = STATS.weapons[s.weapon]
     let fire = !!s.target && d <= W.range
     // a flamer with a target out of reach walks at it
-    const chase = !!s.target && s.weapon === 'flame' && d > W.range * 0.85 && o.type !== 'fallback' && o.type !== 'recon'
+    const chase = !!s.target && s.weapon === 'flame' && d > W.range * 0.85 && o.type !== 'fallback'
     s.holding = false
-    if (fire && s.side === 'khaki' && o.type === 'recon' && !comp && d > 60) { fire = false; s.holding = true }
     // flankers keep quiet and keep moving until they reach their spot
     if (fire && o.type === 'flank' && s.path && !comp && d > 60) { fire = false; s.holding = true }
     let halt = false
     if (s.path && o.type !== 'fallback') {
       if (fire && o.stance === 'cautious' && o.type !== 'flank') halt = true // flankers shoot on the move
       if (fire && W.setup) halt = true
-      if (fire && comp && o.type === 'recon') halt = true
       if (s.supp > STATS.pinnedAt && o.stance !== 'aggressive' && !s.armored) halt = true
     }
     s.moving = false
@@ -561,8 +558,8 @@ export class Sim {
 
   private hitChance(s: Unit, t: Unit, d: number, coverOK = true) {
     const W = STATS.weapons[s.weapon]
-    let p = W.accuracy * (1 - W.falloff * Math.pow(d / W.range, 1.2))
-    if (!t.armored) p *= W.vsSoftAccuracy
+    let p = (W.accuracy ?? 1) * (1 - (W.falloff ?? 0) * Math.pow(d / W.range, 1.2))
+    if (!t.armored) p *= W.vsSoftAccuracy ?? 1
     if (s.moving) p *= STATS.movingShooter
     p *= 1 - STATS.suppressedAccuracy * s.supp
     if (coverOK) p *= this.world.coverMult(s, t, STATS.coverHard, STATS.coverScrub)
@@ -574,7 +571,6 @@ export class Sim {
     const W = STATS.weapons[s.weapon], d = dist(s, t), ang = Math.atan2(t.y - s.y, t.x - s.x)
     s.lastFired = this.t
     const tq = t.squad
-    if (tq.side === 'khaki' && this.t >= tq.compromisedUntil && tq.order.type === 'recon') this.callout(t.x, t.y, 'SPOTTED · RETURNING FIRE', '#e27a3b')
     t.lastShotAt = this.t; t.attacker = s; tq.compromisedUntil = this.t + 8
 
     if (s.weapon === 'flame') {
@@ -585,7 +581,7 @@ export class Sim {
         const dd = dist(s, u); if (dd > W.range || dd < 1) continue
         if (Math.abs(angleDiff(Math.atan2(u.y - s.y, u.x - s.x), ang)) > STATS.flameCone) continue
         if (!this.world.los(s, u)) continue
-        u.supp = Math.min(1, u.supp + W.suppress); u.squad.compromisedUntil = this.t + 6
+        u.supp = Math.min(1, u.supp + (W.suppress ?? 0)); u.squad.compromisedUntil = this.t + 6
         this.damage(u, W.damage * (u.armored ? W.vsArmor : 1) * this.R(0.8, 1.2), 'burn', s)
       }
       return
@@ -607,7 +603,7 @@ export class Sim {
     if (s.weapon === 'cannon') {
       this.emit({ e: 'shot', x1: s.x + Math.cos(ang) * 18, y1: s.y + Math.sin(ang) * 18, x2: ex, y2: ey, side: s.side, weapon: 'cannon', hit, heavy: true })
       if (hit && t.armored) this.damage(t, W.damage * W.vsArmor, 'burst', s)
-      this.explode(ex, ey, W.splash, W.splashDamage, { k: 'tank', kills: 0, left: 1 }, 0.35, s.side)
+      this.explode(ex, ey, W.splash ?? 0, W.splashDamage ?? 0, { k: 'tank', kills: 0, left: 1 }, 0.35, s.side)
       s.cool = W.cooldown * this.R(0.85, 1.15)
       return
     }
@@ -631,13 +627,13 @@ export class Sim {
       const dd = Math.hypot(u.x - ex, u.y - ey)
       const sup = s.squad.order.type === 'suppress'
       // suppressing fire is aimed to keep heads down, so even misses pin the target
-      if (dd < 26 || (sup && u === t)) u.supp = Math.min(1, u.supp + W.suppress * (u === t ? 1 : 0.5) * (sup ? STATS.orders.suppress.suppression : 1))
+      if (dd < 26 || (sup && u === t)) u.supp = Math.min(1, u.supp + (W.suppress ?? 0) * (u === t ? 1 : 0.5) * (sup ? STATS.orders.suppress.suppression : 1))
     }
     if (hit) {
       if (t.armored) this.emit({ e: 'spark', x: t.x + this.R(-6, 6), y: t.y + this.R(-6, 6) })
       this.damage(t, W.damage * (t.armored ? W.vsArmor : 1) * this.R(0.8, 1.2), 'melt', s)
     }
-    if (W.burst > 1) { if (s.burstLeft <= 0) s.burstLeft = W.burst; s.burstLeft--; s.cool = s.burstLeft > 0 ? W.burstGap : W.cooldown * this.R(0.85, 1.2) }
+    if ((W.burst ?? 1) > 1) { if (s.burstLeft <= 0) s.burstLeft = W.burst!; s.burstLeft--; s.cool = s.burstLeft > 0 ? W.burstGap ?? 0 : W.cooldown * this.R(0.85, 1.2) }
     else s.cool = W.cooldown * this.R(0.8, 1.25)
     if (s.squad.order.type === 'suppress') s.cool /= STATS.orders.suppress.rate
   }
@@ -684,7 +680,7 @@ export class Sim {
         this.blast = null
         if (before && !tgt.alive && tgt.armored) this.stats.bazookaTankKills++
       }
-      this.explode(cx, cy, W.splash, W.splashDamage, { k: 'rocket', kills: 0, left: 1 }, 0.5, r.side, true)
+      this.explode(cx, cy, W.splash ?? 0, W.splashDamage ?? 0, { k: 'rocket', kills: 0, left: 1 }, 0.5, r.side, true)
     }
     this.rockets = this.rockets.filter(r => this.t < r.land)
   }
@@ -764,7 +760,7 @@ export class Sim {
     const o = sq.order, arrived = alive.every(m => !m.path)
     if (arrived && !sq.arrived) {
       sq.arrived = true
-      if (sq.side === 'khaki' && !o.quiet) this.radio(sq.name, o.type === 'fallback' ? 'Back at the trucks.' : o.type === 'recon' || o.type === 'move' || o.type === 'defend' ? 'In cover, eyes open.' : 'In position.')
+      if (sq.side === 'khaki' && !o.quiet) this.radio(sq.name, o.type === 'fallback' ? 'Back at the trucks.' : o.type === 'move' || o.type === 'defend' ? 'In cover, eyes open.' : 'In position.')
     }
     if (sq.side === 'khaki') {
       const pinned = alive.filter(m => m.supp > STATS.pinnedAt && !m.armored).length
@@ -983,7 +979,7 @@ export class Sim {
     const al = this.units.filter(s => s.alive)
     for (let i = 0; i < al.length; i++) for (let j = i + 1; j < al.length; j++) {
       const a = al[i], b = al[j], dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy
-      const md = (a.armored ? 16 : 5) + (b.armored ? 16 : 5)
+      const md = STATS.units[a.kind].size + STATS.units[b.kind].size
       if (d2 < md * md) {
         // exactly on top of each other: split along a fixed direction so they can't stay stacked
         const d = Math.max(Math.sqrt(d2), 0.01), push = ((md - d) / 2) * 0.5, ux = d2 > 0.0001 ? dx / d : Math.cos(a.id), uy = d2 > 0.0001 ? dy / d : Math.sin(a.id)

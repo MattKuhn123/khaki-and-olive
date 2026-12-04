@@ -249,7 +249,7 @@ describe('Orders: one press, the squad works out the rest', () => {
     for (const m of sq.members) expect(Math.hypot(m.x - 450, m.y - 270)).toBeLessThan(110)
     expect(sim.activity(sq)).toBe('cover')
   })
-  it(`a squad sitting quietly in cover lies low on its own: olive spots it x${STATS.orders.recon.conceal} as easily`, () => {
+  it(`a squad sitting quietly in cover lies low on its own: olive spots it x${STATS.spotting.lyingLow} as easily`, () => {
     const sim = arena()
     const sq = place(sim, 'khaki', ['rifle', 'rifle'], 420, 450)
     sim.command(sq, 470, 440)
