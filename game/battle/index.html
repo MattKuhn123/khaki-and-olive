@@ -28,6 +28,14 @@ body{margin:0;background:var(--table);color:var(--text);font:500 15px/1.25 var(-
 #verdict{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:rgba(27,29,22,.88);padding:5px 12px;border-radius:3px;font-weight:600;letter-spacing:.04em;white-space:nowrap;pointer-events:none}
 #verdict:empty{display:none}
 .bench{grid-column:1;grid-row:2;display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:8px}
+.bench .pw{grid-column:1/-1}
+.pwh{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.pwh h2{margin:0}
+.pwh .note{flex:1;min-width:0}
+#sound{min-height:28px;padding:3px 10px;font-size:13px}
+#powers{display:flex;flex-wrap:wrap;gap:5px}
+#powers button{min-height:30px;padding:4px 10px;font-size:13px}
+#powers button[aria-pressed=true]{background:var(--orange);border-color:var(--orange);color:var(--ink)}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:8px 10px;min-width:0}
 aside{grid-column:2;grid-row:1/3;min-height:0;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:12px;display:flex;flex-direction:column;gap:10px}
 h1{margin:0;font:400 20px var(--f-display);letter-spacing:.05em;color:var(--khaki)}
@@ -80,6 +88,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
     <div id="verdict" role="status"></div>
   </div>
   <div class="bench">
+    <div class="box pw"><div class="pwh"><h2>Powers</h2><span id="ptip" class="note">Pick a power, then tap the field</span><button id="sound" aria-pressed="true">Sound on</button></div><div id="powers"></div></div>
     <div class="box"><h2 class="k">Khaki</h2><div id="army-khaki"></div></div>
     <div class="box"><h2 class="o">Olive</h2><div id="army-olive"></div></div>
     <div class="box res">
