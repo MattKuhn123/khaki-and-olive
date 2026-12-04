@@ -59,7 +59,7 @@ function uiRadio() { $('radio').innerHTML = radioLog.map((m, i) => `<div class="
 
 // ---------------- tips (each shows once ever) ----------------
 const TIPS: Record<string, () => [string, string]> = {
-  select: () => ['Pick a squad', touchUI ? 'Tap a squad card, or "All" for everyone.' : 'Click a squad card, or "All" for everyone.'],
+  select: () => ['Give an order', touchUI ? 'Hold the map to send everyone, or tap a card for one squad.' : 'Right-click the map to send everyone, or click a card for one squad.'],
   order: () => ['Give an order', touchUI ? 'Hold the map where they go, or hold an enemy to attack it. They work out how.' : 'Right-click where they go, or right-click an enemy to attack it. They work out how.'],
   callin: () => ['Call in specials', 'MGs beat bazookas, bazookas beat tanks, tanks beat MGs.'],
   respawn: () => ['Riflemen are endless', 'Fallen men pop back up by their sergeant.'],
@@ -179,7 +179,7 @@ function ui() {
   const hint = $('orderHint')
   hint.classList.toggle('teach', !armedPower && wheelUses < 3 && !sim.over && has)
   hint.innerHTML = armedPower ? POWER_INFO[armedPower].hint
-    : !has ? (touchUI ? 'Tap a squad card, or a squad on the map, to pick it.' : 'Click a squad card or a squad on the map (or press 1 to 9) to pick it.')
+    : !has ? (touchUI ? '<b>Hold your finger</b> on the map to send everyone, or tap a squad card to pick one squad.' : '<b>Right-click</b> the map to send everyone, or click a squad card (or press 1 to 9) to pick one squad.')
     : wheelHint || (touchUI ? `<b>Hold your finger</b> on the map to send ${allSel ? 'everyone' : sq!.name} there, or on an enemy to attack it. ↩ on a card falls back.` : `<b>Right-click</b> the map to send ${allSel ? 'everyone' : sq!.name} there, or an enemy to attack it. ↩ on a card (or H) falls back.`)
   const chip = (txt: string, own: string) => `<span class="chip" data-own="${own}">${txt}</span>`
   $('chips').innerHTML = mission.hud(sim).map(c => chip(phone ? c.short : c.text, c.own)).join('') + chip(phone ? `CP ${Math.floor(sim.cp)}` : `CP: ${Math.floor(sim.cp)}`, 'khaki') + chip(phone ? `Lost ${sim.stats.specialsLost}` : `Specials lost: ${sim.stats.specialsLost}`, sim.stats.specialsLost ? 'alert' : '')
@@ -265,7 +265,6 @@ $('zfit').addEventListener('click', () => { rend.view.zoom = 1; rend.updateView(
 const LP_MS = 420, LP_SHOW = 110
 let lp: { cx: number; cy: number; raf: number } | null = null
 const lpRing = document.createElement('div'); lpRing.className = 'lpring'; lpRing.hidden = true; mapwrap.appendChild(lpRing)
-const wheelEl = document.createElement('div'); wheelEl.className = 'wheel'; wheelEl.hidden = true; mapwrap.appendChild(wheelEl)
 const wrapXY = (cx: number, cy: number) => { const r = mapwrap.getBoundingClientRect(); return { x: cx - r.left, y: cy - r.top } }
 function lpStart(cx: number, cy: number) {
   lpCancel(); if (!sim || !running || sim.over || armedPower) return
@@ -293,19 +292,14 @@ function pressContext(p: { x: number; y: number }, mine: Set<Squad>): PressCtx {
   if (best) return { kind: 'friend', u: best }
   return { kind: 'ground' }
 }
-function closeWheel() { wheelEl.hidden = true; wheelEl.innerHTML = ''; if (sim) ui() }
 /** One press, one order: go there, attack that, or escort that tank. The squad works out the rest. */
 function pressOrder(cx: number, cy: number) {
   if (!sim || !running || sim.over) return
-  const p = toWorld(cx, cy), w = wrapXY(cx, cy)
+  const p = toWorld(cx, cy)
   armedPower = null
-  const sq = selected && selected.members.some(m => m.alive) ? selected : null
-  if (!sq) {
-    wheelEl.hidden = false
-    wheelEl.innerHTML = `<div class="wbg"></div><div class="wdot" style="left:${w.x}px;top:${w.y}px"></div><div class="wmsg" style="left:${clamp(w.x, 80, mapwrap.clientWidth - 80)}px;top:${w.y}px">Tap a squad first</div>`
-    wheelEl.querySelector('.wbg')!.addEventListener('pointerdown', ev => { ev.preventDefault(); closeWheel() })
-    setTimeout(() => { if (wheelEl.querySelector('.wmsg')) closeWheel() }, 1300); return
-  }
+  // nobody picked yet: the order goes to everyone
+  if (!(selected && selected.members.some(m => m.alive))) { selectAll(); if (!selected) return }
+  const sq = selected!
   const squads = allSel ? liveSquads() : [sq]
   const ctx = pressContext(p, new Set(squads))
   const target = ctx.kind === 'ground' ? null : ctx.u
@@ -321,14 +315,13 @@ let restartArm = 0
 $('restartBtn').addEventListener('click', () => {
   const b = $('restartBtn')
   if (performance.now() > restartArm) { restartArm = performance.now() + 3000; b.textContent = 'Sure?'; b.classList.add('warn'); setTimeout(() => { b.textContent = 'Restart'; b.classList.remove('warn') }, 3000); return }
-  restartArm = 0; b.textContent = 'Restart'; b.classList.remove('warn'); closeWheel(); startGame(loadout)
+  restartArm = 0; b.textContent = 'Restart'; b.classList.remove('warn'); startGame(loadout)
 })
 $('speedBtn').addEventListener('click', () => { speedMul = speedMul === 1 ? 2 : 1; ui() })
 $('soundBtn').addEventListener('click', () => { toggleSound(); ui() })
 $('musicBtn').addEventListener('click', () => { cycleMusic(); ui() })
 window.addEventListener('pointerdown', () => { if (AUD.on) audioInit() }, { capture: true })
 window.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && !wheelEl.hidden) { closeWheel(); return }
   if (!sim || !running || !$('brief').hidden || !$('qm').hidden || !$('ms').hidden) return
   const k = e.key.toLowerCase()
   if (k === ' ') { e.preventDefault(); paused = !paused; ui(); return }
