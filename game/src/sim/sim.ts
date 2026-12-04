@@ -8,12 +8,14 @@ import { angleDiff, clamp, compass, dist, mulberry32, type Pt } from './geom'
 import { World } from './world'
 import type {
   BlastRun, ControlPoint, Crate, DeathKind, Fire, GameStats, Order, ParaDrop, Plane, PowerState, Rocket, SeenRecord,
-  Activity, Posture, Shell, Side, SimEvent, Smoke, SpecialState, Squad, Stance, Transport, Uav, Unit,
+  Activity, Posture, RifleState, Shell, Side, SimEvent, Smoke, SpecialState, Squad, Stance, Transport, Uav, Unit,
 } from './types'
 
 export const DT = 1 / 60
 const ORDER_STANCE: Record<OrderType, Stance> = { move: 'cautious', attack: 'aggressive', defend: 'cautious', recon: 'stealthy', fallback: 'aggressive', suppress: 'cautious', flank: 'cautious', escort: 'cautious' }
 const SPECIAL_KEY: Record<SpecialId, string> = { mg: 'G', bazooka: 'Z', tank: 'T', flame: 'F' }
+// rifle squad names skip the letters the specials use on the map
+const RIFLE_NAMES = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Hotel', 'India', 'Juliet', 'Kilo', 'Lima', 'Mike', 'November', 'Oscar', 'Papa', 'Quebec', 'Romeo', 'Sierra', 'Uniform', 'Victor', 'Whiskey', 'X-ray', 'Yankee']
 
 export interface SimOptions { seed?: number; powers?: PowerId[]; events?: boolean; noRifles?: boolean }
 
@@ -49,6 +51,7 @@ export class Sim {
   powerReadyAt: PowerState
   cp: number
   specials: Record<SpecialId, SpecialState>
+  rifles: RifleState = { readyAt: STATS.riflemen.firstReady, called: 0 }
   stats: GameStats = {
     kLost: 0, riflesLost: 0, specialsLost: 0, oLost: 0, specialsCalled: 0, respawns: 0, multi: 0, multiBonus: 0, bestBlast: 0,
     trucks: 0, tanksKilled: 0, bazookaTankKills: 0, ff: 0, sgtLost: 0, airBest: 0, artyBest: 0, tankCap: false, oliveTanksSeen: 0,
@@ -71,13 +74,9 @@ export class Sim {
     this.specials = Object.fromEntries(Object.entries(STATS.specials).map(([k, s]) => [k, { left: s.pool, readyAt: s.firstReady, called: 0 }])) as Record<SpecialId, SpecialState>
     this.points = mission.points.map(p => ({ ...p, base: !!p.base, prog: p.owner === 'khaki' ? 100 : -100, k: 0, o: 0 }))
     // Khaki rifle squads: cheap, endless grunts.
-    const names = ['Alpha', 'Bravo', 'Charlie', 'Delta']
     for (let i = 0; i < (opts.noRifles ? 0 : STATS.riflemen.squads); i++) {
       const home = mission.anchors[`rifles${i + 1}`] ?? mission.anchors.rally
-      const n = STATS.riflemen.squadSize, spots: Pt[] = []
-      for (let j = 0; j < n; j++) spots.push(this.world.openPoint(home.x - 30 + (j % 4) * 20, home.y - 10 + Math.floor(j / 4) * 20))
-      const sq = this.makeSquad('khaki', 'rifle', names[i], names[i][0], spots, spots.map(() => 'rifle'), { home })
-      sq.leader = sq.members[0]; sq.leader.isLeader = true
+      this.makeRifleSquad(home, home)
     }
     this.renumber()
     mission.setup(this)
@@ -114,7 +113,7 @@ export class Sim {
     const sq: Squad = {
       id: this.nextId++, side, role, special: opts.special, name, key, num: 0, members: [], leader: null,
       order: { type: 'defend', x: 0, y: 0, stance: 'cautious', at: 0, quiet: true, initial: true }, arrived: true, ai: opts.ai ?? null,
-      home: opts.home ?? spots[0], lastMsg: {}, dead: false, lastReeval: 0, compromisedUntil: 0, noRespawn: role !== 'rifle', wp: 0, engaged: false, calledAt: this.t,
+      home: opts.home ?? spots[0], lastMsg: {}, dead: false, lastReeval: 0, compromisedUntil: 0, noRespawn: true, wp: 0, engaged: false, calledAt: this.t,
       posture: side === 'khaki' ? STATS.postures.default : undefined,
     }
     spots.forEach((p, i) => sq.members.push(this.makeUnit(side, kinds[i] ?? 'rifle', p.x, p.y, sq)))
@@ -294,6 +293,29 @@ export class Sim {
     return cps
   }
   nearestCp(p: Pt) { let best = this.commandPosts()[0], bd = 1e9; for (const c of this.commandPosts()) { const d = Math.hypot(c.x - p.x, c.y - p.y); if (d < bd) { bd = d; best = c } } return best }
+  /** A fresh rifle squad of STATS.riflemen.squadSize, formed up at `at`. Names run Alpha, Bravo, Charlie... */
+  private makeRifleSquad(at: Pt, home: Pt) {
+    const i = this.rifles.called++, nm = RIFLE_NAMES[i % RIFLE_NAMES.length] + (i >= RIFLE_NAMES.length ? ` ${Math.floor(i / RIFLE_NAMES.length) + 1}` : '')
+    const spots: Pt[] = []
+    for (let j = 0; j < STATS.riflemen.squadSize; j++) spots.push(this.world.openPoint(at.x - 30 + (j % 4) * 20, at.y - 10 + Math.floor(j / 4) * 20))
+    const sq = this.makeSquad('khaki', 'rifle', nm, nm[0], spots, spots.map(() => 'rifle'), { home })
+    sq.leader = sq.members[0]; sq.leader.isLeader = true
+    return sq
+  }
+  riflesOnField() { return this.squads.filter(q => q.side === 'khaki' && q.role === 'rifle' && q.members.some(m => m.alive)).length }
+  riflesReady() { return !this.over && this.t >= this.rifles.readyAt && this.riflesOnField() < STATS.riflemen.cap }
+  /** Call a fresh rifle squad to the command post nearest `near`. Never runs out; capped on the field. */
+  callRifles(near?: Pt): Squad | null {
+    if (!this.riflesReady()) return null
+    this.rifles.readyAt = this.t + STATS.riflemen.cooldown
+    const cp = this.nearestCp(near ?? this.mission.anchors.rally)
+    const sq = this.makeRifleSquad({ x: cp.x, y: cp.y + 10 }, this.mission.anchors.rally)
+    sq.calledAt = this.t
+    this.renumber()
+    this.radio(sq.name, 'Fresh squad, reporting in.')
+    this.callout(cp.x, cp.y, 'RIFLEMEN ARRIVED', '#e6d39e')
+    return sq
+  }
   specialReady(id: SpecialId) { const s = this.specials[id]; return !this.over && s.left > 0 && this.t >= s.readyAt }
   /** Call a special unit to the command post nearest `near`. Returns the new squad. */
   callSpecial(id: SpecialId, near?: Pt): Squad | null {
@@ -360,7 +382,7 @@ export class Sim {
     this.sqTimer -= dt; if (this.sqTimer <= 0) { this.sqTimer = 0.5; for (const sq of this.squads) this.squadThink(sq) }
     for (const u of this.units) if (u.alive) this.unitTick(u, dt)
     this.rocketsTick()
-    this.respawnTick(); this.physics(); this.captureTick(dt)
+    this.physics(); this.captureTick(dt)
     this.mission.tick(this, dt)
     this.planesTick(dt); this.shellsTick(); this.powersTick(dt); this.transportsTick(dt)
     // forget dead special squads' units to keep loops short
@@ -672,7 +694,6 @@ export class Sim {
     if (!t.alive) return
     const khaki = t.side === 'khaki', sq = t.squad
     t.alive = false; t.path = null
-    if (khaki && sq.role === 'rifle') t.respawnAt = this.t + (t.isLeader ? STATS.riflemen.respawnSergeant : STATS.riflemen.respawnMan)
     if (khaki) { this.stats.kLost++; if (sq.role === 'special') this.stats.specialsLost++; else this.stats.riflesLost++ }
     else { this.stats.oLost++; this.addCp(STATS.commandPoints.perKill); if (t.armored) { this.stats.tanksKilled++; this.addCp(1) } }
     if (khaki && (this.burning || (src && src.side === 'khaki'))) this.stats.ff++
@@ -687,13 +708,13 @@ export class Sim {
       else this.radio('HQ', src?.weapon === 'bazooka' ? 'Olive tank brewed up. Nice shooting, bazookas!' : 'Olive tank destroyed!')
       return
     }
-    if (khaki && t.isLeader) { this.callout(t.x, t.y, 'SERGEANT DOWN', '#e27a3b'); this.radio(sq.name, "Sergeant's down! Holding until he's back.") }
+    if (khaki && t.isLeader) { this.callout(t.x, t.y, 'SERGEANT DOWN', '#e27a3b'); this.radio(sq.name, "Sergeant's down!") }
     else if (khaki) this.callout(t.x, t.y, sq.role === 'special' ? `${STATS.units[t.kind].name.toUpperCase()} LOST` : 'MAN DOWN', '#e27a3b')
     else if (this.visK.has(t)) this.callout(t.x, t.y, 'OLIVE DOWN', '#e6d39e')
     if (khaki) {
       const left = this.aliveOf(sq).length
       if (sq.role === 'special') { if (left === 0) this.radio('HQ', `We've lost ${sq.name}.`); else this.say(sq, 'down', `Lost one! ${left} left.`, 3) }
-      else if (left === 0) this.radio('HQ', `${sq.name} is down. They'll regroup at a command post.`)
+      else if (left === 0) this.radio('HQ', `${sq.name} is wiped out. Call up a fresh squad.`)
       else this.say(sq, 'down', how === 'burst' ? `Shell hit! ${left} left.` : how === 'burn' ? 'They\'re burning us!' : `Man down. ${left} left.`, 3)
     }
   }
@@ -848,25 +869,6 @@ export class Sim {
     }
   }
 
-  // ---------------- respawns ----------------
-  private respawnTick() {
-    for (const sq of this.squads) {
-      if (sq.side !== 'khaki' || sq.role !== 'rifle') continue
-      const L = sq.leader!; let changed = false
-      for (const m of sq.members) {
-        if (m.alive || m.respawnAt == null || this.t < m.respawnAt) continue
-        let pos: Pt, cpName = ''
-        if (m === L) { const cp = this.nearestCp(sq.order); cpName = cp.name; pos = this.world.openPoint(cp.x + this.R(-20, 20), cp.y + this.R(-15, 15)) }
-        else { if (!L.alive) continue; pos = this.world.openPoint(L.x + this.R(-14, 14), L.y + this.R(-14, 14)) }
-        Object.assign(m, { x: pos.x, y: pos.y, hp: m.maxHp, alive: true, supp: 0, path: null, target: null, respawnAt: null, lastShotAt: -99, lastFired: -99, attacker: null, holding: false })
-        this.stats.respawns++; changed = true
-        this.callout(m.x, m.y, m === L ? 'SERGEANT BACK' : 'REINFORCED', '#e6d39e')
-        if (m === L) this.radio(sq.name, cpName === 'trucks' ? 'Sergeant is back at the trucks.' : `Sergeant is back, at the ${cpName}.`)
-      }
-      if (changed) { sq.dead = false; const o = sq.order; if (!o.initial) this.issue(sq, o.type, o.x, o.y, true, o.target ?? null) }
-    }
-  }
-
   // ---------------- powers in flight ----------------
   private planesTick(dt: number) {
     for (const pl of this.planes) {
@@ -923,10 +925,7 @@ export class Sim {
     this.emit({ e: 'decal', k: 'crate', x: c.x, y: c.y })
     let healed = 0
     for (const u of this.units) if (u.alive && u.side === 'khaki' && Math.hypot(u.x - c.x, u.y - c.y) < P.radius) { u.hp = u.maxHp; u.supp = 0; healed++ }
-    for (const sq of this.squads) {
-      if (sq.side !== 'khaki' || !sq.leader || !sq.leader.alive || Math.hypot(sq.leader.x - c.x, sq.leader.y - c.y) > P.radius + 10) continue
-      for (const m of sq.members) if (!m.alive && m.respawnAt != null) m.respawnAt = Math.min(m.respawnAt, this.t)
-    }
+    this.rifles.readyAt = Math.max(this.t, this.rifles.readyAt - P.specialCooldownCut)
     for (const s of Object.values(this.specials)) s.readyAt = Math.max(this.t, s.readyAt - P.specialCooldownCut)
     this.callout(c.x, c.y, 'SPECIALS SOONER', '#e6d39e')
     this.radio('HQ', healed ? 'Supplies down. Patch up and reload.' : 'Supplies down. Nobody was there to grab them.')

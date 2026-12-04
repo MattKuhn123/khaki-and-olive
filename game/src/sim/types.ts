@@ -109,3 +109,4 @@ export type SimEvent =
 
 export type PowerState = Record<PowerId, number>
 export interface SpecialState { left: number; readyAt: number; called: number }
+export interface RifleState { readyAt: number; called: number }

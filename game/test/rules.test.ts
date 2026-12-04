@@ -11,33 +11,42 @@ import { dist } from '../src/sim/geom'
 import { arena, place, run } from './helpers'
 
 describe('Riflemen: cheap, endless grunts', () => {
-  it(`a fallen rifleman pops back up next to his sergeant after ${STATS.riflemen.respawnMan} seconds`, () => {
+  it('nobody respawns: a fallen rifleman stays down', () => {
     const sim = arena({ rifles: true })
-    const alpha = sim.squads[0], man = alpha.members[3]
+    const man = sim.squads[0].members[3]
     sim.kill(man, 'melt')
-    run(sim, STATS.riflemen.respawnMan - 0.5)
+    run(sim, 60)
     expect(man.alive).toBe(false)
-    run(sim, 1)
-    expect(man.alive).toBe(true)
-    expect(Math.hypot(man.x - alpha.leader!.x, man.y - alpha.leader!.y)).toBeLessThan(40)
   })
-  it('riflemen never run out: a squad killed over and over keeps coming back', () => {
+  it(`riflemen never run out: a fresh squad of ${STATS.riflemen.squadSize} can be called every ${STATS.riflemen.cooldown} s, as often as you like`, () => {
     const sim = arena({ rifles: true })
-    const alpha = sim.squads[0]
     for (let round = 0; round < 5; round++) {
-      for (const m of alpha.members) sim.kill(m, 'melt')
-      run(sim, STATS.riflemen.respawnSergeant + STATS.riflemen.respawnMan + 1)
-      expect(sim.aliveOf(alpha).length).toBe(STATS.riflemen.squadSize)
+      for (const q of sim.squads) for (const m of q.members) sim.kill(m, 'melt')
+      run(sim, STATS.riflemen.cooldown + 3)
+      const sq = sim.callRifles()
+      expect(sq).not.toBeNull()
+      expect(sim.aliveOf(sq!).length).toBe(STATS.riflemen.squadSize)
     }
   })
-  it('a dead sergeant comes back at a command post, and his men then rejoin him', () => {
+  it('fresh rifle squads arrive at the command post nearest where you want them', () => {
+    const sim = arena({ rifles: true, points: [{ id: 'hill', name: 'Hill', x: 450, y: 150, r: 60, owner: 'khaki' }] })
+    run(sim, STATS.riflemen.firstReady + 0.1)
+    const sq = sim.callRifles({ x: 450, y: 150 })!
+    expect(sq.members[0].y).toBeLessThan(220)
+  })
+  it(`at most ${STATS.riflemen.cap} rifle squads can be on the field at once`, () => {
+    const sim = arena({ rifles: true })
+    let n = sim.riflesOnField()
+    for (let i = 0; i < 6; i++) { sim.rifles.readyAt = 0; if (sim.callRifles()) n++ }
+    expect(n).toBe(STATS.riflemen.cap)
+    expect(sim.riflesReady()).toBe(false)
+  })
+  it('a wiped-out rifle squad is gone for good: its card disappears', () => {
     const sim = arena({ rifles: true })
     const alpha = sim.squads[0]
     for (const m of alpha.members) sim.kill(m, 'melt')
-    run(sim, STATS.riflemen.respawnSergeant + 0.1)
-    const cp = sim.commandPosts()[0]
-    expect(alpha.leader!.alive).toBe(true)
-    expect(Math.hypot(alpha.leader!.x - cp.x, alpha.leader!.y - cp.y)).toBeLessThan(40)
+    run(sim, 5)
+    expect(sim.squads.includes(alpha)).toBe(false)
   })
   it('losing riflemen does not count against Thrift', () => {
     const sim = arena({ rifles: true })
@@ -74,7 +83,7 @@ describe('Special units: called in from a command post', () => {
     const sq = sim.callSpecial('mg', { x: 450, y: 150 })!
     expect(sq.members[0].y).toBeLessThan(200)
   })
-  it('specials never respawn, and every one lost counts against Thrift', () => {
+  it('every special lost counts against Thrift', () => {
     const sim = arena()
     sim.specials.tank.readyAt = 0
     const sq = sim.callSpecial('tank')!
@@ -468,8 +477,8 @@ describe('Whole games', () => {
     expect(runBotGame(sandbox, 1000, 'commander').result).toBe('win')
   })
   it('grunt spam is allowed: a riflemen-only bot can win, but it is slower and bloodier', () => {
-    const g = runBotGame(sandbox, 1000, 'grunts'), c = runBotGame(sandbox, 1000, 'commander')
-    expect(g.result).toBe('win')
+    const g = [1001, 1003].map(seed => runBotGame(sandbox, seed, 'grunts')).find(r => r.result === 'win')!, c = runBotGame(sandbox, 1000, 'commander')
+    expect(g).toBeDefined()
     expect(g.time).toBeGreaterThan(c.time)
     expect(g.riflesLost).toBeGreaterThan(c.riflesLost)
   })

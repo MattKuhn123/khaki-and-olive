@@ -37,6 +37,8 @@ export class Bot {
 
   think() {
     const s = this.sim, mast = s.point('mast'), well = s.point('well'), base = s.points.find(p => p.base)!
+    // riflemen never run out: keep the field topped up with fresh squads
+    if (s.riflesReady()) s.callRifles(mast.owner === 'khaki' ? mast : base)
     const squads = s.khakiSquads().filter(q => s.aliveOf(q).length)
     const rifles = squads.filter(q => q.role === 'rifle' || q.role === 'para'), specials = squads.filter(q => q.role === 'special')
     const known = s.knownEnemies('khaki')
@@ -49,9 +51,11 @@ export class Bot {
     const heldAny = mast.owner === 'khaki' || well.owner === 'khaki'
     if (goal) {
       const all = [...rifles, ...specials]
-      all.forEach((q, i) => {
-        // with nothing held, waves come for the trucks: keep one rifle squad home
-        if (!heldAny && goal !== base && i === 1 && (s.ms.wave ?? 0) >= 1 && q.role === 'rifle') this.order(q, 'defend', base.x, base.y - 40)
+      // waves come for the trucks: with three rifle squads up, the newest guards home;
+      // with nothing held and waves started, the second one does
+      const guard = rifles.length >= 3 ? rifles[rifles.length - 1] : !heldAny && (s.ms.wave ?? 0) >= 1 ? rifles[1] : null
+      all.forEach(q => {
+        if (goal !== base && q === guard) this.order(q, 'defend', base.x, base.y - 40)
         else this.order(q, 'attack', goal!.x, goal!.y)
       })
     } else {

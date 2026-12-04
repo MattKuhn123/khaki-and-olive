@@ -6,9 +6,11 @@ Regenerate with `npm run rulebook`.
 
 ## Riflemen: cheap, endless grunts
 
-- ✓ A fallen rifleman pops back up next to his sergeant after 10 seconds
-- ✓ Riflemen never run out: a squad killed over and over keeps coming back
-- ✓ A dead sergeant comes back at a command post, and his men then rejoin him
+- ✓ Nobody respawns: a fallen rifleman stays down
+- ✓ Riflemen never run out: a fresh squad of 6 can be called every 10 s, as often as you like
+- ✓ Fresh rifle squads arrive at the command post nearest where you want them
+- ✓ At most 4 rifle squads can be on the field at once
+- ✓ A wiped-out rifle squad is gone for good: its card disappears
 - ✓ Losing riflemen does not count against Thrift
 - ✓ Riflemen lob grenades at a tank that gets close: grunts can kill armor, slowly
 
@@ -17,7 +19,7 @@ Regenerate with `npm run rulebook`.
 - ✓ Each special comes from a small pool; once it is empty, no more can be called
 - ✓ After a call, that special is on cooldown
 - ✓ Specials arrive at the command post nearest where you need them
-- ✓ Specials never respawn, and every one lost counts against Thrift
+- ✓ Every special lost counts against Thrift
 - ✓ The tank is the first special that isn't ready at the start: it arrives after 20 s
 
 ## The triangle: machine gunners beat bazookas, bazookas beat tanks, tanks beat machine gunners

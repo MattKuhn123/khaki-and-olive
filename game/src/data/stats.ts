@@ -89,15 +89,17 @@ export const STATS = {
   riflemen: {
     squads: 2,               // Alpha and Bravo
     squadSize: 6,
-    respawnMan: 10,          // a fallen rifleman pops back up on his sergeant after this long
-    respawnSergeant: 12,     // a fallen sergeant comes back at a command post after this long
+    // Nobody respawns. Instead you call fresh rifle squads from a command post, as many as you like:
+    cooldown: 10,            // wait between calls
+    firstReady: 10,          // first call available this far in
+    cap: 4,                  // most rifle squads on the field at once (Alpha and Bravo count)
   },
 
   // ---------------- Special units: the triangle ----------------
   // Machine gunners beat bazookas, bazookas beat tanks, tanks beat machine gunners.
   // Called from a command post mid-battle. `pool`: how many you can call per
   // mission. `cooldown`: wait after a call. `firstReady`: when the first one is
-  // available. Specials never respawn: losing them is what costs you.
+  // available. Losing specials is what costs you; riflemen never run out.
   specials: {
     mg:      { label: 'MG team',  short: 'MG',      men: ['mg', 'mg'],           pool: 3, cooldown: 25, firstReady: 0 },
     bazooka: { label: 'Bazookas', short: 'Bazooka', men: ['bazooka', 'bazooka'], pool: 3, cooldown: 25, firstReady: 0 },
