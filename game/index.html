@@ -87,6 +87,8 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
 .posture button{flex:1;min-width:0;padding:6px 4px;background:var(--panel-2);border:1px solid var(--line);color:var(--muted);border-radius:3px;font:600 13px var(--f-body);cursor:pointer;white-space:nowrap}
 .posture button.on{background:var(--khaki);border-color:var(--khaki);color:var(--ink)}
 .posture button:hover{border-color:var(--khaki)}
+.posture .pfb{flex:0 0 auto;margin-left:8px;padding:6px 10px;border-color:var(--alert);color:#f3c9a6}
+.posture .pfb:hover{border-color:#f3c9a6}
 .hint b{color:var(--text);font-weight:600}
 :focus-visible{outline:2px solid var(--khaki);outline-offset:2px}
 .modal{position:fixed;top:0;left:0;right:0;height:100%;height:var(--vvh,100dvh);display:flex;align-items:center;justify-content:center;background:rgba(14,15,11,.8);padding:max(10px,env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) max(10px,env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px));z-index:20;overflow:hidden}
@@ -282,9 +284,6 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
 .squad.special .sq-name{color:#e6d39e}
 /* Fall back: a one-tap button tucked in the corner of each squad card */
 .squad{position:relative}
-.sq-fb{position:absolute;top:3px;right:3px;width:24px;height:22px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:3px;background:rgba(20,22,16,.6);color:var(--khaki);font:600 14px var(--f-body);cursor:pointer;line-height:1}
-.sq-fb:hover,.sq-fb:focus-visible{border-color:var(--khaki);outline:none}
-.squad.dead .sq-fb,.squad.allcard .sq-fb{display:none}
 @media (max-width:820px){
   .box-callin{order:2}
   #callin{gap:4px;grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -320,7 +319,7 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
     <div class="box box-squads"><h3>Squads</h3><div class="squads" id="squads"></div></div>
     <div class="box box-callin"><h3>Call in</h3><div class="btnrow" id="callin"></div></div>
     <div class="box box-support"><h3>Support</h3><div class="btnrow" id="support"></div></div>
-    <div class="box box-orders"><h3 id="selTitle">Orders</h3><div class="posture" id="posture" hidden><span class="pname" id="pname"></span><button type="button" data-p="aggressive" title="Chase anything they spot, charge or flank">Aggressive</button><button type="button" data-p="defensive" title="Fight near where you sent them, then go back">Defensive</button><button type="button" data-p="hold" title="Never move on their own, shoot from where they stand">Hold<span class="pl"> ground</span></button></div><p class="hint" id="orderHint"></p></div>
+    <div class="box box-orders"><h3 id="selTitle">Orders</h3><div class="posture" id="posture" hidden><span class="pname" id="pname"></span><button type="button" data-p="aggressive" title="Chase anything they spot, charge or flank">Aggressive</button><button type="button" data-p="defensive" title="Fight near where you sent them, then go back">Defensive</button><button type="button" data-p="hold" title="Never move on their own, shoot from where they stand">Hold<span class="pl"> ground</span></button><button type="button" class="pfb" id="fallBtn" title="Fall back: sprint to the trucks (H)">↩<span class="pl"> Fall back</span></button></div><p class="hint" id="orderHint"></p></div>
   </aside>
 </div>
 
@@ -351,7 +350,7 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
       <tr><td>Aggressive</td><td>Goes after any enemy it spots. Charges in, sneaks round enemies dug in behind cover, machine gunners pin.</td></tr>
       <tr><td>Defensive</td><td>Fights anything near where you sent it, from cover, then goes back to its spot. Every squad starts here.</td></tr>
       <tr><td>Hold ground</td><td>Never moves on its own. Only shoots what it can reach from where it stands.</td></tr>
-    </table></div><p class="sub"><b>Fall back</b> is the ↩ button on each squad card: the squad sprints back to the trucks. Each squad's tag and card say what it is doing (moving, flanking, pinning, in cover). A squad sitting quietly in cover lies low and is harder to spot. Support powers go wherever you tap after picking one. A missed bullet keeps flying and can hit the next olive behind the target.</p></section>
+    </table></div><p class="sub"><b>Fall back</b> is the ↩ button next to the posture switch (or H): the squad sprints back to the trucks. Each squad's tag and card say what it is doing (moving, flanking, pinning, in cover). A squad sitting quietly in cover lies low and is harder to spot. Support powers go wherever you tap after picking one. A missed bullet keeps flying and can hit the next olive behind the target.</p></section>
     <section class="bpage manual" data-p="3" hidden><h3>Support powers</h3><p class="sub">Tap a power, then tap the map. Timer powers recharge. Big booms cost command points (CP), earned by killing, capturing and surviving waves. They only hurt olive.</p><div class="tablewrap"><table id="bPowers"></table></div></section>
     </div>
     <div class="bnav"><button class="go ghost" id="bPrev" type="button">‹ Back</button><button class="go ghost" id="bManual" type="button">Field manual</button><button class="go" id="beginBtn" type="button">Next ›</button></div>

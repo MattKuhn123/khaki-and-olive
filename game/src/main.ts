@@ -90,10 +90,7 @@ function buildCards() {
   for (const sq of sim.squads.filter(s => s.side === 'khaki' && (s.role === 'rifle' || s.members.some(m => m.alive)))) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'squad' + (sq.role !== 'rifle' ? ' special' : '')
     const role = sq.role === 'rifle' ? 'Riflemen' : sq.role === 'para' ? 'Paratroopers' : STATS.specials[sq.special!].label
-    b.innerHTML = `<span class="sq-key">${sq.num}</span><span class="sq-name">${sq.name}</span><span class="sq-role">${role}</span><span class="pips"></span><span class="sq-order"></span><span class="sq-fb" role="button" tabindex="0" title="Fall back to the trucks" aria-label="${sq.name}: fall back to the trucks">↩</span>`
-    const fb = b.querySelector<HTMLElement>('.sq-fb')!
-    const fall = (ev: Event) => { ev.stopPropagation(); ev.preventDefault(); fallBack(sq) }
-    fb.addEventListener('click', fall); fb.addEventListener('keydown', ev => { if ((ev as KeyboardEvent).key === 'Enter' || (ev as KeyboardEvent).key === ' ') fall(ev) })
+    b.innerHTML = `<span class="sq-key">${sq.num}</span><span class="sq-name">${sq.name}</span><span class="sq-role">${role}</span><span class="pips"></span><span class="sq-order"></span>`
     b.addEventListener('click', () => { select(sq); const al = sq.members.filter(m => m.alive); if (al.length && rend.view.zoom > 1.05) { const c = centroid(al); rend.centerOn(c.x, c.y - 60) } })
     box.appendChild(b); cardEls.set(sq, b)
   }
@@ -103,7 +100,8 @@ function setPosture(p: Posture) {
   for (const q of allSel ? liveSquads() : [selected]) sim.setPosture(q, p)
   drainEvents(); ui()
 }
-document.querySelectorAll<HTMLButtonElement>('#posture button').forEach(b => b.addEventListener('click', () => setPosture(b.dataset.p as Posture)))
+document.querySelectorAll<HTMLButtonElement>('#posture button[data-p]').forEach(b => b.addEventListener('click', () => setPosture(b.dataset.p as Posture)))
+$('fallBtn').addEventListener('click', () => { if (selected) for (const q of allSel ? liveSquads() : [selected]) fallBack(q) })
 function fallBack(sq: Squad) {
   if (!sim || !running || sim.over || !sq.members.some(m => m.alive)) return
   sim.issue(sq, 'fallback', 0, 0); drainEvents(); ui()
@@ -187,12 +185,12 @@ function ui() {
   $('posture').hidden = !pq.length
   $('selTitle').textContent = !pq.length ? 'Orders' : allSel ? 'All squads' : `${sq!.name} · ${ACT_LABEL[sim.activity(sq!)]}`
   $('pname').textContent = allSel ? 'All' : sq ? sq.name : ''
-  document.querySelectorAll<HTMLButtonElement>('#posture button').forEach(b => b.classList.toggle('on', pq.length > 0 && pq.every(q => q.posture === b.dataset.p)))
+  document.querySelectorAll<HTMLButtonElement>('#posture button[data-p]').forEach(b => b.classList.toggle('on', pq.length > 0 && pq.every(q => q.posture === b.dataset.p)))
   const hint = $('orderHint')
   hint.classList.toggle('teach', !armedPower && wheelUses < 3 && !sim.over && has)
   hint.innerHTML = armedPower ? POWER_INFO[armedPower].hint
     : !has ? (touchUI ? '<b>Hold your finger</b> on the map to send everyone, or tap a squad card to pick one squad.' : '<b>Right-click</b> the map to send everyone, or click a squad card (or press 1 to 9) to pick one squad.')
-    : wheelHint || (touchUI ? `<b>Hold your finger</b> on the map to send ${allSel ? 'everyone' : sq!.name} there, or on an enemy to attack it. ↩ on a card falls back.` : `<b>Right-click</b> the map to send ${allSel ? 'everyone' : sq!.name} there, or an enemy to attack it. ↩ on a card (or H) falls back.`)
+    : wheelHint || (touchUI ? `<b>Hold your finger</b> on the map to send ${allSel ? 'everyone' : sq!.name} there, or on an enemy to attack it. ↩ falls back.` : `<b>Right-click</b> the map to send ${allSel ? 'everyone' : sq!.name} there, or an enemy to attack it. ↩ (or H) falls back.`)
   const chip = (txt: string, own: string) => `<span class="chip" data-own="${own}">${txt}</span>`
   $('chips').innerHTML = mission.hud(sim).map(c => chip(phone ? c.short : c.text, c.own)).join('') + chip(phone ? `CP ${Math.floor(sim.cp)}` : `CP: ${Math.floor(sim.cp)}`, 'khaki') + chip(phone ? `Lost ${sim.stats.specialsLost}` : `Specials lost: ${sim.stats.specialsLost}`, sim.stats.specialsLost ? 'alert' : '')
   const t = Math.floor(sim.t); $('clock').textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`

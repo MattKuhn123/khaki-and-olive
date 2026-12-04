@@ -63,7 +63,7 @@ Regenerate with `npm run rulebook`.
 - ✓ Hold on one of your tanks: the squad escorts it, following and staying close
 - ✓ When the enemy it was after dies, the squad digs in where it is
 - ✓ A squad whose men are mostly pinned shows as Pinned
-- ✓ Fall back (the ↩ on the squad card) sends the squad running home to the trucks
+- ✓ Fall back (the ↩ next to the posture switch) sends the squad running home to the trucks
 
 ## Postures: how far a squad goes after enemies on its own
 
