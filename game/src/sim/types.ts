@@ -32,7 +32,7 @@ export interface Unit {
 export type Activity = 'regroup' | 'pinned' | 'fallback' | 'escort' | 'flank' | 'pin' | 'attack' | 'capture' | 'moving' | 'fighting' | 'cover' | 'waiting'
 /** How far a squad will go after enemies on its own. Set on the squad, it holds for every order. */
 export type Posture = 'aggressive' | 'defensive' | 'hold'
-export type SquadRole = 'rifle' | 'special' | 'para' | 'olive'
+export type SquadRole = 'rifle' | 'special' | 'para' | 'olive' | 'convoy'
 export type OliveAI = 'garrison' | 'patrol' | 'assault' | null
 
 export interface Squad {
@@ -58,6 +58,7 @@ export interface Squad {
   calledAt: number
   act?: Activity
   posture?: Posture  // khaki only; olive is scripted
+  status?: string    // a scripted squad's own map tag (the convoy says why it's halted)
 }
 
 export interface ControlPoint {
@@ -101,7 +102,7 @@ export type SimEvent =
   | { e: 'sfx'; kind: 'whistle' | 'plane' | 'drone' | 'pop' | 'whoosh' | 'sizzle' | 'engine' | 'grenade'; x?: number; y?: number }
   | { e: 'banner'; t: string; p: string }
   | { e: 'ping'; x: number; y: number }
-  | { e: 'decal'; k: 'crate' | 'wreck' | 'scorch'; x: number; y: number; r?: number; face?: number; side?: Side }
+  | { e: 'decal'; k: 'crate' | 'wreck' | 'truckwreck' | 'scorch'; x: number; y: number; r?: number; face?: number; side?: Side }
   | { e: 'orderFlash'; x: number; y: number }
   | { e: 'respawn'; squad: string }
   | { e: 'end'; result: 'win' | 'lose' }

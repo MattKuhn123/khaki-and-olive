@@ -77,7 +77,7 @@ function pumpTips() {
 function doneTip(id: string) { if (banner?.tip === id) banner.until = 0 }
 
 // ---------------- selection ----------------
-const liveSquads = () => sim ? sim.squads.filter(q => q.side === 'khaki' && q.members.some(m => m.alive)) : []
+const liveSquads = () => sim ? sim.squads.filter(q => q.side === 'khaki' && q.role !== 'convoy' && q.members.some(m => m.alive)) : []
 const selSquads = () => !selected ? [] : allSel ? liveSquads() : [selected]
 function select(sq: Squad | null) { if (!sq || !sq.members.some(m => m.alive)) return; const first = !selected; selected = sq; allSel = false; armedPower = null; doneTip('select'); if (first) queueTip('order'); ui() }
 function selectAll() { if (!sim || sim.over) return; const l = liveSquads(); if (!l.length) return; const first = !selected; selected = l[0]; allSel = true; armedPower = null; doneTip('select'); if (first) queueTip('order'); ui() }
@@ -89,7 +89,7 @@ function buildCards() {
   const all = document.createElement('button'); all.type = 'button'; all.className = 'squad allcard'; all.id = 'sq-all'
   all.innerHTML = '<span class="sq-name">All</span><span class="sq-order">every squad</span>'; all.addEventListener('click', selectAll); box.appendChild(all)
   if (!sim) return
-  for (const sq of sim.squads.filter(s => s.side === 'khaki' && s.members.some(m => m.alive))) {
+  for (const sq of sim.squads.filter(s => s.side === 'khaki' && s.role !== 'convoy' && s.members.some(m => m.alive))) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'squad' + (sq.role !== 'rifle' ? ' special' : '')
     const role = sq.role === 'rifle' ? 'Riflemen' : sq.role === 'para' ? 'Paratroopers' : STATS.specials[sq.special!].label
     b.innerHTML = `<span class="sq-key">${sq.num}</span><span class="sq-name">${sq.name}</span><span class="sq-role">${role}</span><span class="pips"></span><span class="sq-order"></span>`
@@ -111,7 +111,7 @@ function fallBack(sq: Squad) {
 function updateCards() {
   if (!sim) return
   // specials come and go: rebuild when the set of living squads changes
-  const want = sim.squads.filter(s => s.side === 'khaki' && s.members.some(m => m.alive))
+  const want = sim.squads.filter(s => s.side === 'khaki' && s.role !== 'convoy' && s.members.some(m => m.alive))
   if (want.length !== cardEls.size || want.some(s => !cardEls.has(s))) buildCards()
   for (const [sq, b] of cardEls) {
     const al = sq.members.filter(m => m.alive)
@@ -289,7 +289,7 @@ function tapAt(e: PointerEvent) {
   const tag = rend.tagRects.find(t => l.x >= t.x - 4 && l.x <= t.x + t.w + 4 && l.y >= t.y - 6 && l.y <= t.y + t.h + 6)
   if (tag) { select(tag.sq); return }
   let best: Squad | null = null, bd = Math.max(16, 26 / rend.view.sc)
-  for (const u of sim.units) if (u.alive && u.side === 'khaki') { const d = dist(u, p) - (u.armored ? 12 : 0); if (d < bd) { bd = d; best = u.squad } }
+  for (const u of sim.units) if (u.alive && u.side === 'khaki' && u.squad.role !== 'convoy') { const d = dist(u, p) - (u.armored ? 12 : 0); if (d < bd) { bd = d; best = u.squad } }
   if (best) select(best)
 }
 // + goes straight to full zoom (plastic figures), on the selected squad if there is one
@@ -319,14 +319,14 @@ function lpStart(cx: number, cy: number) {
 function lpCancel() { if (lp) cancelAnimationFrame(lp.raf); lp = null; lpRing.hidden = true }
 // What did you press on? An enemy, a friend, or open ground (maybe an enemy objective).
 type PressCtx = { kind: 'enemy' | 'friend'; u: Unit } | { kind: 'ground' }
-/** What's under a long-press: a seen enemy, one of your tanks, or just ground. */
+/** What's under a long-press: a seen enemy, one of your tanks or trucks, or just ground. */
 function pressContext(p: { x: number; y: number }, mine: Set<Squad>): PressCtx {
   const r = Math.max(14, 22 / rend.view.sc)
   let best: Unit | null = null, bd = r
   for (const u of sim!.units) if (u.alive && u.side === 'olive' && sim!.visK.has(u)) { const d = dist(u, p) - (u.armored ? 14 : 0); if (d < bd) { bd = d; best = u } }
   if (best) return { kind: 'enemy', u: best }
   bd = r + 14
-  for (const u of sim!.units) if (u.alive && u.side === 'khaki' && u.armored && !mine.has(u.squad)) { const d = dist(u, p); if (d < bd) { bd = d; best = u } }
+  for (const u of sim!.units) if (u.alive && u.side === 'khaki' && (u.armored || u.squad.role === 'convoy') && !mine.has(u.squad)) { const d = dist(u, p); if (d < bd) { bd = d; best = u } }
   if (best) return { kind: 'friend', u: best }
   return { kind: 'ground' }
 }
@@ -366,7 +366,7 @@ window.addEventListener('keydown', e => {
   if (k === ' ') { e.preventDefault(); paused = !paused; ui(); return }
   if (sim.over) return
   if (k === '0') return selectAll()
-  if (k >= '1' && k <= '9') return select(sim.squads.find(s => s.side === 'khaki' && s.num === +k && s.members.some(m => m.alive)) ?? null)
+  if (k >= '1' && k <= '9') return select(sim.squads.find(s => s.side === 'khaki' && s.role !== 'convoy' && s.num === +k && s.members.some(m => m.alive)) ?? null)
   const ck: Record<string, SpecialId> = { g: 'mg', b: 'bazooka', t: 'tank', f: 'flame' }
   if (ck[k]) return callIn(ck[k])
   if (k === 'r') return callRifles()
@@ -430,8 +430,8 @@ function openMissions() {
   $('msList').innerHTML = MISSIONS.map(M => {
     let best: any = {}; try { best = JSON.parse(localStorage.getItem(`kao2-best-${M.id}`) || '{}') || {} } catch (_) { /* */ }
     const RC = ['', 'b', 's', 'g'], med = ['speed', 'carnage', 'thrift'].map(k => `<i class="medal ${RC[best[k] || 0]}" title="${k}"></i>`).join('')
-    return `<button type="button" class="mcard ${M === mission ? 'cur' : ''}" data-m="${M.id}"><span class="swatch" style="background:#d6bf8e"></span><span class="bi">Mission ${String(M.number).padStart(2, '0')} · ${M.biome}</span><b>${M.name}</b><p>${M.pitch}</p><span class="best">Best ${med} ${(best.ribbons || []).length}/${M.ribbons.length} ribbons</span></button>`
-  }).join('') + '<p class="sub" style="margin:8px 2px">Rebuild preview: Operation Sandbox with the new unit triangle. Frostbite comes back later.</p>'
+    return `<button type="button" class="mcard ${M === mission ? 'cur' : ''}" data-m="${M.id}"><span class="swatch" style="background:${M.snow ? '#cfe0ec' : '#d6bf8e'}"></span><span class="bi">Mission ${String(M.number).padStart(2, '0')} · ${M.biome}</span><b>${M.name}</b><p>${M.pitch}</p><span class="best">Best ${med} ${(best.ribbons || []).length}/${M.ribbons.length} ribbons</span></button>`
+  }).join('')
   $('msList').querySelectorAll<HTMLElement>('.mcard').forEach(b => b.addEventListener('click', () => pickMission(b.dataset.m!)))
   $('ms').hidden = false
 }

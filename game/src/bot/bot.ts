@@ -4,6 +4,8 @@ import { familyOf, type PowerId, type SpecialId } from '../data/stats'
 import { centroid, Sim } from '../sim/sim'
 import type { Squad } from '../sim/types'
 import type { MissionDef } from '../missions/types'
+import { polyAt, polyLen, type Convoy } from '../missions/convoy'
+import { BRIDGE, ROAD } from '../missions/frostbite'
 
 export type BotStyle = 'commander' | 'grunts'
 
@@ -35,7 +37,35 @@ export class Bot {
     this.sim.issue(sq, type, x, y, true)
   }
 
-  think() {
+  think() { if (this.sim.mission.id === 'frost') this.thinkFrost(); else this.thinkSandbox() }
+
+  /** Frostbite: one rifle squad rides with the lead truck, one guards the bridge until the
+   *  convoy is past it, the rest clear the road ahead and finally take the outpost. */
+  private thinkFrost() {
+    const s = this.sim, cv: Convoy = s.ms.convoy, lead = cv.lead(), op = s.point('outpost')
+    if (!lead) return
+    if (s.riflesReady()) s.callRifles(lead)
+    const squads = s.khakiSquads().filter(q => s.aliveOf(q).length)
+    const rifles = squads.filter(q => q.role === 'rifle' || q.role === 'para'), specials = squads.filter(q => q.role === 'special')
+    const known = s.knownEnemies('khaki')
+    const ahead = polyAt(ROAD, Math.min(polyLen(ROAD), cv.progress() * polyLen(ROAD) + 260))
+    const near = known.filter(e => Math.hypot(e.x - lead.x, e.y - lead.y) < 380).sort((a, b) => Math.hypot(a.x - lead.x, a.y - lead.y) - Math.hypot(b.x - lead.x, b.y - lead.y))[0]
+    // threats to the trucks first; then the road ahead; near the end, the outpost (then back to the trucks)
+    const late = cv.progress() > 0.7 || cv.why === 'outpost'
+    const goal: { x: number; y: number } = near ?? (late ? (op.owner !== 'khaki' ? op : lead) : ahead)
+    const bridgeDone = s.ms.bridge.blown || cv.progress() > 0.5
+    rifles.forEach((q, i) => {
+      if (i === 0) { if (q.order.type !== 'escort' || q.order.target !== lead) s.issue(q, 'escort', lead.x, lead.y, true, lead); this.lastOrder.delete(q); return }
+      if (i === 1 && !bridgeDone && rifles.length >= 3) { this.order(q, 'defend', BRIDGE.x - 30, BRIDGE.y + 10); return }
+      this.order(q, 'attack', goal.x, goal.y)
+    })
+    specials.forEach(q => this.order(q, 'attack', goal.x, goal.y))
+    if (this.style === 'grunts') return
+    this.answer(known, specials, lead, goal === (op as object) && op.o > 2)
+    this.usePowers(known, lead)
+  }
+
+  private thinkSandbox() {
     const s = this.sim, mast = s.point('mast'), well = s.point('well'), base = s.points.find(p => p.base)!
     // riflemen never run out: keep the field topped up with fresh squads
     if (s.riflesReady()) s.callRifles(mast.owner === 'khaki' ? mast : base)
@@ -66,8 +96,13 @@ export class Bot {
     }
     if (this.style === 'grunts') return
 
-    // Answer what olive brings: the triangle.
     const near = goal ?? (threatAt(mast) > threatAt(well) ? mast : well)
+    this.answer(known, specials, near, !!goal && !goal.base && goal.k > 0 && goal.o > 2 && s.t > 120)
+    this.usePowers(known, near)
+  }
+  /** Answer what olive brings: the triangle. stuck: burn a dug-in point out. */
+  private answer(known: ReturnType<Sim['knownEnemies']>, specials: Squad[], near: { x: number; y: number }, stuck: boolean) {
+    const s = this.sim
     const tanks = known.filter(e => e.e.armored).length
     const mgs = known.filter(e => familyOf(e.e.kind) === 'burst').length
     const baz = known.filter(e => familyOf(e.e.kind) === 'rocket').length
@@ -78,13 +113,17 @@ export class Bot {
     if (mgs > 0 && !have('tank')) call('tank')
     if (s.t > 60 && !specials.length && known.length > 5) call('mg')
     // stuck on a point for a long time: burn it out
-    if (goal && !goal.base && goal.k > 0 && goal.o > 2 && s.t > 120) call('flame')
-
-    // Powers on clusters well away from our own men.
+    if (stuck) call('flame')
+  }
+  /** Powers on clusters well away from our own men. */
+  private usePowers(known: ReturnType<Sim['knownEnemies']>, near: { x: number; y: number }) {
+    const s = this.sim
     const ours = s.units.filter(u => u.alive && u.side === 'khaki')
     for (const p of s.powers) {
       if (!s.powerReady(p)) continue
       if (p === 'uav') { if (s.t > 30) s.callPower(p, near); continue }
+      if (p === 'supply') { if (s.t > 60) s.callPower(p, near); continue }
+      if (p === 'smoke') { if (known.some(e => Math.hypot(e.x - near.x, e.y - near.y) < 200)) s.callPower(p, near); continue }
       let best: { x: number; y: number } | null = null, bn = 3
       for (const e of known) {
         const n = known.filter(o => Math.hypot(o.x - e.x, o.y - e.y) < 70).length

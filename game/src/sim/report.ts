@@ -36,6 +36,7 @@ export function reportData(sim: Sim) {
     { id: 'road', name: 'Road closed', on: st.trucks >= 3, how: 'Wrecked 3+ trucks' },
     { id: 'iron', name: 'Band of brothers', on: win && st.squadsWiped === 0, how: 'Win, no rifle squad wiped out' },
   ]
+  all.push(...(sim.mission.missionRibbons?.(sim, win) ?? []))
   const ribbons = sim.mission.ribbons.map(id => all.find(r => r.id === id)!).filter(Boolean)
   return { medals, ribbons, score: sc }
 }

@@ -3,6 +3,7 @@
 import type { PowerId, UnitKind } from '../data/stats'
 import type { Pt } from '../sim/geom'
 import type { Sim } from '../sim/sim'
+import type { Side, Unit } from '../sim/types'
 
 export type ObstacleSpec =
   | { k: 'rock'; x: number; y: number; r: number }
@@ -10,13 +11,20 @@ export type ObstacleSpec =
   | { k: 'bld'; x: number; y: number; w: number; h: number }
   | { k: 'bags'; x: number; y: number; w: number; h: number }
   | { k: 'post'; post: string; x: number; y: number; r: number }
+  | { k: 'gorge'; x: number; y: number; r: number }
 
 export interface PointSpec { id: string; name: string; x: number; y: number; r: number; owner: 'khaki' | 'olive'; base?: boolean }
 
 /** Painted ground features, drawn once into the terrain layer. */
 export interface TerrainSpec {
-  biome: 'desert'
+  biome: 'desert' | 'alpine'
   seed: number
+  /** Alpine: the ravine's centre line, painted as a dark cut. */
+  ravine?: Pt[]
+  /** Alpine: a frozen ford across the ravine. */
+  ford?: Pt
+  /** Roads as polylines (painted, and snow is slower off them). */
+  roads?: { pts: Pt[]; w: number; track?: boolean }[]
   /** Wide pale bands (dry river beds). Cubic bezier: start, c1, c2, end. */
   wadis: [Pt, Pt, Pt, Pt][]
   /** Dirt tracks. Width in px. */
@@ -44,6 +52,8 @@ export interface MissionDef {
   anchors: Record<string, Pt>
   terrain: TerrainSpec
   music: 'theme1' | 'theme2'
+  /** Deep snow: men are slower off the roads (STATS.snow). */
+  snow?: boolean
   /** Where the phone camera starts. */
   phoneCamera: Pt
   powers: PowerId[]
@@ -58,6 +68,16 @@ export interface MissionDef {
   /** Where waves aim. */
   hud(sim: Sim): Chip[]
   endText(sim: Sim, result: 'win' | 'lose'): { title: string; text: string }
+  /** Extra command posts the mission adds (a convoy's lead truck). */
+  extraPosts?(sim: Sim): { id: string; name: string; x: number; y: number }[]
+  /** Every explosion, after it hurt whoever was in it (a bridge can take damage). */
+  onBlast?(sim: Sim, x: number, y: number, r: number, dmg: number, side?: Side): void
+  /** A convoy truck was destroyed. */
+  onCargoLost?(sim: Sim, truck: Unit): void
+  /** Extra things to draw on the map that the mission owns (a bridge). */
+  bridge?(sim: Sim): { x1: number; y1: number; x2: number; y2: number; hp: number; maxHp: number; blown: boolean; charge: number } | null
+  /** Commendations only this mission has. */
+  missionRibbons?(sim: Sim, win: boolean): { id: string; name: string; on: boolean; how: string }[]
 }
 
 export interface WaveGroup { men: UnitKind[] }
