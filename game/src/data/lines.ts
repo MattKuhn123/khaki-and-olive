@@ -2,18 +2,17 @@
 // Mission-specific lines live in the mission file.
 import type { OrderType } from './stats'
 
-export const ORDER_NOUN: Record<OrderType, string> = { move: 'Move', attack: 'Attack', defend: 'Defend', recon: 'Recon', fallback: 'Fall back', take: 'Take', suppress: 'Suppress', flank: 'Flank', escort: 'Escort' }
+export const ORDER_NOUN: Record<OrderType, string> = { move: 'Move', attack: 'Attack', defend: 'Defend', recon: 'Recon', fallback: 'Fall back', suppress: 'Suppress', flank: 'Flank', escort: 'Escort' }
 export const ORDER_ACK: Record<OrderType, string> = {
   move: 'Moving out.', attack: 'Going in.', defend: 'Digging in.', recon: 'Eyes out, going quiet.', fallback: 'Falling back to the trucks.',
-  take: 'Taking it.', suppress: 'Keeping their heads down.', flank: 'Going around.', escort: 'Sticking close.',
+  suppress: 'Keeping their heads down.', flank: 'Going around.', escort: 'Sticking close.',
 }
 export const ORDER_PHONE: Record<OrderType, string> = {
   move: '<b>Move:</b> steady, uses cover, stops to fight.',
-  attack: '<b>Attack:</b> go after it and shoot it first.',
+  attack: '<b>Attack:</b> go after it. On a target, shoot it first. On an enemy objective, fight in and spread out to capture it.',
   defend: '<b>Defend:</b> dig in around a point and hold.',
   recon: '<b>Recon:</b> slow, sneaky, holds fire, sees far.',
   fallback: '<b>Fall back:</b> sprint to the trucks.',
-  take: '<b>Take:</b> rush in and spread out inside the circle to capture it.',
   suppress: '<b>Suppress:</b> stay put and pour fire on it so it can barely shoot back.',
   flank: '<b>Flank:</b> sneak round to its open side, out of its sight, then hit it.',
   escort: '<b>Escort:</b> stick close to it and shoot anything that comes near.',

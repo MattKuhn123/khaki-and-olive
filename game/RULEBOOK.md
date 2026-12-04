@@ -51,7 +51,7 @@ Regenerate with `npm run rulebook`.
 
 ## Orders: what you get depends on where you press
 
-- ✓ Take on an enemy objective: the men rush in and spread out inside the circle
+- ✓ Attack on an enemy objective: the men fight their way in and spread out inside the circle to capture it
 - ✓ Attack on an enemy soldier: the whole squad shoots that one first
 - ✓ Suppress: the squad stays put and pins its target (x2.5 suppression, even near misses count)
 - ✓ Suppress pins harder than a plain Attack

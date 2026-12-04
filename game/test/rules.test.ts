@@ -229,10 +229,10 @@ describe('Objectives', () => {
 })
 
 describe('Orders: what you get depends on where you press', () => {
-  it('Take on an enemy objective: the men rush in and spread out inside the circle', () => {
+  it('Attack on an enemy objective: the men fight their way in and spread out inside the circle to capture it', () => {
     const sim = arena({ points: [{ id: 'hill', name: 'Hill', x: 450, y: 200, r: 70, owner: 'olive' }] })
     const sq = place(sim, 'khaki', ['rifle', 'rifle', 'rifle', 'rifle'], 400, 520)
-    sim.issue(sq, 'take', 450, 200)
+    sim.issue(sq, 'attack', 450, 200)
     run(sim, 40)
     for (const m of sq.members) expect(Math.hypot(m.x - 450, m.y - 200)).toBeLessThan(70)
     expect(sim.point('hill').owner).toBe('khaki')
