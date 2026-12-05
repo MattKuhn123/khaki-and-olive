@@ -84,8 +84,8 @@ function uiRadio() {
 
 // ---------------- tips (each shows once ever) ----------------
 const TIPS: Record<string, () => [string, string]> = {
-  select: () => ['Give an order', `${touchUI ? 'Tap a squad card, then a sector' : 'Click a squad card, then right-click a sector'} on the map.`],
-  order: () => ['Attack or Defend', `${touchUI ? 'Tap' : 'Right-click'} a sector (or an enemy in it), then Attack or Defend. They work out how.`],
+  select: () => ['Give an order', `${touchUI ? 'Tap a squad card, then hold on a sector' : 'Click a squad card, then right-click a sector'} on the map.`],
+  order: () => ['Attack or Defend', `${touchUI ? 'Hold on' : 'Right-click'} a sector (or an enemy in it), then Attack or Defend. They work out how.`],
   callin: () => ['Call in specials', 'MGs beat bazookas, bazookas beat tanks, tanks beat MGs.'],
   respawn: () => ['Riflemen never run out', 'The dead stay dead. Call a fresh squad with the rifle button.'],
   dugin: () => ['Dug in', `Men who sit still for ${STATS.digIn.time} s dig in: harder to kill and to pin, until they move.`],
@@ -305,11 +305,8 @@ function tapAt(e: PointerEvent) {
   let best: Squad | null = null, bd = Math.max(16, 26 / rend.view.sc)
   for (const u of sim.units) if (u.alive && u.side === 'khaki' && u.squad.role !== 'convoy') { const d = dist(u, p) - (u.armored ? 12 : 0); if (d < bd) { bd = d; best = u.squad } }
   if (best) { select(best); return }
-  // open ground (or an enemy) with a mouse: left-click unpicks; orders are the right-click (Matt's ask)
-  if (e.pointerType === 'mouse') { if (selected) deselect(); return }
-  // on touch there's no right-click: with a squad picked, ask Attack or Defend for that sector
-  if (selected && selected.members.some(m => m.alive)) openSecPop(sim.sectorOf(p))
-  else closeSecPop()
+  // open ground (or an enemy): a tap or left-click unpicks. Orders are the long-press / right-click (Matt's ask)
+  if (selected) deselect()
 }
 // + goes straight to full zoom (plastic figures), on the selected squad if there is one
 $('zin').addEventListener('click', () => {
@@ -445,7 +442,7 @@ function briefShow(i: number) {
 document.querySelectorAll<HTMLElement>('.btab').forEach(el => el.addEventListener('click', () => briefShow(+el.dataset.p!)))
 $('bPrev').addEventListener('click', () => (bPage ? briefShow(bPage - 1) : briefQuick()))
 $('bManual').addEventListener('click', () => briefShow(0))
-if (!touchUI) document.querySelectorAll('.order-word').forEach(el => (el.textContent = 'right-click'))
+document.querySelectorAll('.order-word').forEach(el => { const w = touchUI ? 'hold on' : 'right-click'; el.textContent = el.classList.contains('cap') ? w[0].toUpperCase() + w.slice(1) : w })
 if (!touchUI) document.querySelectorAll('.tap-word').forEach(el => (el.textContent = el.textContent === 'tap' ? 'click' : 'Click'))
 document.querySelectorAll<HTMLElement>('[data-stat]').forEach(el => { el.textContent = String(el.dataset.stat!.split('.').reduce((o: any, k) => o?.[k], STATS)) })
 function fitVV() { try { const h = window.visualViewport ? window.visualViewport.height : window.innerHeight; document.documentElement.style.setProperty('--vvh', Math.round(Math.min(h, window.innerHeight)) + 'px') } catch (_) { /* */ } }

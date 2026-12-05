@@ -359,7 +359,7 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
     <div class="cardbar"><div><div class="eyebrow" id="briefEyebrow">Mission 01</div><button class="linkbtn" id="toMissions" type="button">‹ Missions</button></div><button class="go" id="beginTop" type="button">Begin</button></div>
     <div class="btabs" role="tablist"><button class="btab" type="button" role="tab" data-p="0" aria-selected="true">Mission</button><button class="btab" type="button" role="tab" data-p="1" aria-selected="false">Units</button><button class="btab" type="button" role="tab" data-p="2" aria-selected="false">Orders</button><button class="btab" type="button" role="tab" data-p="3" aria-selected="false">Support</button></div>
     <div class="cardbody" id="briefBody"><section class="bquick" id="bQuick"><div id="bShort"></div>
-      <div class="howto"><div><b>1</b><span class="tap-word">Tap</span> a squad</div><div><b>2</b><span class="tap-word">Tap</span> a sector</div><div><b>3</b>Attack or Defend</div></div>
+      <div class="howto"><div><b>1</b><span class="tap-word">Tap</span> a squad</div><div><b>2</b><span class="order-word cap">Hold on</span> a sector</div><div><b>3</b>Attack or Defend</div></div>
       <p class="tip" id="bTip"></p>
     </section>
     <section class="bpage manual" data-p="0"><div id="bMission"></div><ul id="bRules"></ul></section>
@@ -371,7 +371,7 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
       <tr><td>Tank</td><td>MG teams</td><td>Bullets bounce off. The cannon bursts where it lands. Bazookas kill it.</td></tr>
       <tr><td>Flamer</td><td>Dug-in men</td><td>Burns men out of cover up close. Ignores cover. A panic button: few of them, long wait.</td></tr>
     </table></div><p class="sub">Specials come from the call-in buttons (the icons under the squads). Each has a small pool and a wait between calls. Press one, then tap one of your lit command posts to bring it in there (with only one post, it comes straight in). Lost units never come back.</p></section>
-    <section class="bpage manual" data-p="2" hidden><h3>Orders</h3><p class="sub">The map is split into sectors, like a field map: letters across the top, numbers down the side. Pick a squad, <span class="order-word">tap</span> a sector (or an enemy in it), then choose. <span class="tap-word">Tap</span> a picked squad's card again to unpick it. On a laptop, left-click open ground (or Esc) to unpick.</p><div class="tablewrap"><table>
+    <section class="bpage manual" data-p="2" hidden><h3>Orders</h3><p class="sub">The map is split into sectors, like a field map: letters across the top, numbers down the side. Pick a squad, <span class="order-word">tap</span> a sector (or an enemy in it), then choose. <span class="tap-word">Tap</span> open ground (or a picked squad's card again) to unpick it. Esc works too on a laptop.</p><div class="tablewrap"><table>
       <tr><th>Order</th><th>What the squad does</th></tr>
       <tr><td>Attack</td><td>Runs in, shooting on the move, and hunts down every enemy inside the sector: machine gunners pin, riflemen sneak round enemies behind cover, the rest charge. Storms any objective in it. Once it's clear, they hold it. The sector shows red, then blue.</td></tr>
       <tr><td>Defend</td><td>Goes in carefully, stopping to shoot back, takes the best cover inside the sector and fights anything that comes in. Never leaves it. The sector shows blue.</td></tr>
