@@ -263,7 +263,8 @@ const toWorld = (cx: number, cy: number) => { const r = cv.getBoundingClientRect
 const localXY = (cx: number, cy: number) => { const r = cv.getBoundingClientRect(); return { x: cx - r.left, y: cy - r.top } }
 const ptrs = new Map<number, { x: number; y: number }>()
 let drag: any = null
-cv.addEventListener('contextmenu', e => e.preventDefault())
+// no browser menu anywhere on the map: right-click gives orders, and the Attack/Defend pop-up can open under the cursor
+mapwrap.addEventListener('contextmenu', e => e.preventDefault())
 cv.addEventListener('pointerdown', e => {
   if (!sim) return
   if (e.pointerType === 'mouse' && e.button === 2) { lpCancel(); if (running && !sim.over) pressOrder(e.clientX, e.clientY); return }
