@@ -361,13 +361,13 @@ function fresh() {
   rend.setSim(sim); frameView()
   snap = null; $('readout').textContent = ''
 }
-function drop(at?: { x: number; y: number }) {
+function drop(at?: { x: number; y: number }, to?: { x: number; y: number }) {
   audioInit()
   const k = sel
   if (!at) { const who = k === 'supply' && khaki.length ? khaki : olive, live = who.filter(u => u.alive); const c = live.length ? live : who; at = { x: c.reduce((a, u) => a + u.x, 0) / c.length, y: c.reduce((a, u) => a + u.y, 0) / c.length } }
   sim.powerReadyAt[k] = 0; sim.cp = 1e9 // no cooldowns or costs in the lab
   const hp = new Map<Unit, number>(); for (const u of sim.units) hp.set(u, u.hp)
-  sim.callPower(k, at)
+  sim.callPower(k, at, to)
   snap = { k, t: sim.t, hp, alive: olive.filter(u => u.alive).length, landed: 0 }
 }
 function readout() {
@@ -383,7 +383,7 @@ function readout() {
   if (!parts.length) parts.push('Nothing hit yet')
   $('readout').textContent = `${POWERS[s.k].name}: ${parts.join(' · ')} · ${Math.round(sim.t - s.t)} s ago`
 }
-function updateTag() { $('tag').textContent = `Click the field to drop ${POWERS[sel].name.toLowerCase()}` }
+function updateTag() { $('tag').textContent = sel === 'air' || sel === 'napalm' ? `Press the field and slide the way the ${sel === 'air' ? 'bomber' : 'plane'} flies (a click: from the south)` : `Click the field to drop ${POWERS[sel].name.toLowerCase()}` }
 
 // targets and switches
 for (const t of TARGETS) {
@@ -402,10 +402,12 @@ let soundOn = true
 $('sound').addEventListener('click', () => { soundOn = !soundOn; $('sound').textContent = soundOn ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', String(soundOn)) })
 function sound(kind: string, x?: number, _y?: number, r?: number) { if (soundOn) sfx(kind, x == null ? 1 : 0.8, r) }
 document.addEventListener('pointerdown', () => audioInit(), { once: true })
-cv.addEventListener('click', e => {
-  const r = cv.getBoundingClientRect(), v = rend.view
-  drop({ x: (e.clientX - r.left - v.ox) / v.sc, y: (e.clientY - r.top - v.oy) / v.sc })
-})
+// press the field to drop there; for planes, slide the way they should fly first (like the game)
+const toWorld = (e: PointerEvent) => { const r = cv.getBoundingClientRect(), v = rend.view; return { x: (e.clientX - r.left - v.ox) / v.sc, y: (e.clientY - r.top - v.oy) / v.sc } }
+cv.addEventListener('pointerdown', e => { if (e.button > 0) return; try { cv.setPointerCapture(e.pointerId) } catch (_) { /* */ } const w = toWorld(e); rend.aim = { k: sel, from: w, to: w } })
+cv.addEventListener('pointermove', e => { if (rend.aim) rend.aim.to = toWorld(e) })
+cv.addEventListener('pointerup', () => { const a = rend.aim; rend.aim = null; if (a) drop(a.from, a.to) })
+cv.addEventListener('pointercancel', () => { rend.aim = null })
 /** A little closer than the whole field, so the plastic men show as figures. */
 function frameView() { rend.view.zoom = cv.clientWidth < 700 ? 1 : 1.35; rend.centerOn(W / 2 - 10, H / 2) }
 new ResizeObserver(() => { rend.resize(); frameView() }).observe(cv)
@@ -423,7 +425,7 @@ function frame(now: number) {
     } else autoT = 0
   }
   for (const ev of sim.drainEvents()) if (ev.e !== 'radio' && ev.e !== 'banner' && ev.e !== 'end') rend.apply(ev, sound)
-  rend.step(dt); rend.render({ squads: [], all: false }, null)
+  rend.step(dt); rend.render({ squads: [], all: false }, rend.aim ? sel : null)
   roT -= dt; if (roT <= 0) { roT = 0.25; readout() }
   requestAnimationFrame(frame)
 }
