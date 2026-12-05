@@ -1,7 +1,7 @@
 // "Send to game": the button every lab has next to Copy settings. It opens a new GitHub issue
 // with the lab's changes already filled in; Matt presses Submit and the "Lab settings to the game"
 // GitHub Action writes them into the data files, runs the rulebook tests, rebuilds the pages and
-// opens (or adds to) the "Lab settings" pull request. Nothing secret lives here: the issue is
+// pushes the "lab-settings" branch, then comments an Open pull request link (or adds to the open PR). Nothing secret lives here: the issue is
 // filed under whoever is signed in to GitHub, and the Action only acts on the repo owner's issues.
 //
 // Each lab turns its changes into edits: which data file, the path to the value, the new value.
@@ -34,7 +34,7 @@ export function issueFor(lab: string, labName: string, edits: Edit[]) {
   const n = edits.length
   const title = `${SEND_TITLE}: ${labName}, ${n} change${n === 1 ? '' : 's'}`
   const block = '```json\n' + JSON.stringify({ lab, edits }, null, 1) + '\n```'
-  const intro = `Sent from the **${labName}**. Press **Submit new issue** and a pull request with these changes follows in a few minutes. Merge it to put them in the game.`
+  const intro = `Sent from the **${labName}**. Press **Submit new issue** and in a few minutes this issue gets a link to the pull request with these changes. Merge it to put them in the game.`
   const link = (body: string) => `https://github.com/${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`
   const full = link(intro + '\n\n' + block)
   if (full.length <= MAX_URL) return { title, block, url: full, onClipboard: false }
@@ -53,7 +53,7 @@ export function wireSend(lab: string, labName: string, edits: () => Edit[], butt
     }
     window.open(it.url, '_blank', 'noopener')
     out.textContent = it.onClipboard
-      ? 'GitHub opened. Paste into the issue (the changes are on your clipboard), then Submit. A pull request follows in a few minutes.'
-      : 'GitHub opened with your changes. Press Submit there; a pull request follows in a few minutes.'
+      ? 'GitHub opened. Paste into the issue (the changes are on your clipboard), then Submit. The issue gets a pull request link in a few minutes.'
+      : 'GitHub opened with your changes. Press Submit there; the issue gets a pull request link in a few minutes.'
   })
 }

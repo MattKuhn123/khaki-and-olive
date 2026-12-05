@@ -2,8 +2,9 @@ name: Lab settings to the game
 
 # A lab's "Send to game" button opens an issue titled "Lab settings: ..." holding the changes.
 # This writes them into the data files (game/scripts/apply-lab.ts), runs the rulebook tests,
-# rebuilds every page and puts the result on the "Lab settings" pull request: it opens one,
-# or adds to the open one, so several sends gather in a single PR until it is merged.
+# rebuilds every page and pushes the result to the lab-settings branch. The issue then gets an
+# "Open the pull request" link (Actions here may not open or approve PRs themselves), or, when
+# that PR is already open, the changes are added to it, so several sends gather in one PR.
 # Only the repository owner's issues are acted on; anyone else's are left alone.
 
 on:
@@ -12,8 +13,8 @@ on:
 
 permissions:
   contents: write
-  pull-requests: write
   issues: write
+  pull-requests: read
 
 concurrency:
   group: lab-settings
@@ -48,7 +49,14 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=${GITHUB_REPOSITORY_OWNER}:$BRANCH" --jq '.[0].number // empty')
-          if [ -n "$pr" ]; then
+          keep=$pr
+          # sends whose PR hasn't been opened yet: the branch is ahead of main and no closed PR ended it
+          if [ -z "$keep" ] && git rev-parse -q --verify "origin/$BRANCH" > /dev/null && [ -n "$(git rev-list origin/main..origin/$BRANCH)" ]; then
+            tip=$(git rev-parse "origin/$BRANCH")
+            ended=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=closed&head=${GITHUB_REPOSITORY_OWNER}:$BRANCH&per_page=100" --jq "[.[] | select(.head.sha == \"$tip\")] | length")
+            [ "$ended" = 0 ] && keep=yes
+          fi
+          if [ -n "$keep" ]; then
             git checkout -B "$BRANCH" "origin/$BRANCH"
             # catch up with main; built pages are rebuilt below, so main's copies win any clash there
             if ! git merge --no-edit origin/main; then
@@ -94,7 +102,7 @@ jobs:
           git commit -m "Lab settings from #$ISSUE" -m "$(cat /tmp/summary.md)"
           git push --force-with-lease origin "$BRANCH"
 
-      - name: Open or update the pull request
+      - name: Hand over the pull request
         env:
           PR: ${{ steps.base.outputs.pr }}
           TESTS: ${{ steps.tests.outcome }}
@@ -108,20 +116,14 @@ jobs:
             printf '<details><summary>Balance report (3 games per bot)</summary>\n\n'; cat balance-report.md; printf '\n</details>\n'
           } > /tmp/round.md
           if [ -z "$PR" ]; then
-            {
-              echo "Changes sent from the labs with **Send to game**. Every send adds a commit here until this is merged. Merge it to put them in the game."
-              echo
-              echo "From #$ISSUE:"
-              echo
-              cat /tmp/round.md
-            } > /tmp/pr.md
-            PR=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f title='Lab settings' -f head="$BRANCH" -f base=main -F body=@/tmp/pr.md --jq .number)
-            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/assignees" -f "assignees[]=$GITHUB_REPOSITORY_OWNER" > /dev/null || true
+            # Actions may not open pull requests here (that setting also lets them approve), so Matt opens it with one tap
+            link="https://github.com/$GITHUB_REPOSITORY/compare/main...$BRANCH?expand=1&title=Lab%20settings"
+            { echo "Ready: [**Open the Lab settings pull request**]($link), then merge it to put these changes in the game. Later sends add to the same branch until it's merged."; echo; cat /tmp/round.md; } > /tmp/comment.md
           else
-            { echo "From #$ISSUE:"; echo; cat /tmp/round.md; } > /tmp/comment.md
-            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@/tmp/comment.md > /dev/null
+            { echo "Added to #$PR. Merge it to put these changes in the game."; echo; cat /tmp/round.md; } > /tmp/comment.md
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@/tmp/round.md > /dev/null
           fi
-          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" -f body="On its way: added to #$PR. Merge that to put it in the game." > /dev/null
+          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" -F body=@/tmp/comment.md > /dev/null
           gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$ISSUE" -f state=closed -f state_reason=completed > /dev/null
 
       - name: Say what went wrong
