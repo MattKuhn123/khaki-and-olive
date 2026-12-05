@@ -20,6 +20,7 @@ const CTLS: Ctl[] = [
   { kind: 'bool', path: 'top.speedButton', label: 'Speed button' },
   { kind: 'head', label: 'Map' },
   { kind: 'bool', path: 'map.zoomButtons', label: 'Zoom buttons', help: '+ − Fit (pinch and scroll still zoom)' },
+  { kind: 'enum', path: 'map.squadTags', label: 'Squad tags', options: [['full', 'Full'], ['picked', 'Picked'], ['letter', 'Letter'], ['off', 'Off']], help: 'Picked: words only over the squad you picked. Letters glow orange in a fight.' },
   { kind: 'head', label: 'Radio' },
   { kind: 'range', path: 'radio.phoneLines', label: 'Lines on phone', min: 0, max: 4, step: 1, help: '0 hides it; where-to-tap cues still show' },
   { kind: 'range', path: 'radio.laptopLines', label: 'Lines on laptop', min: 0, max: 12, step: 1 },

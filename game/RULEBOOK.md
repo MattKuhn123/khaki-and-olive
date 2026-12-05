@@ -50,6 +50,14 @@ Regenerate with `npm run rulebook`.
 - ✓ A bot that plays the triangle can win Operation Sandbox
 - ✓ Grunt spam is allowed: a riflemen-only bot can win, but it is slower and bloodier
 
+## The screen: keeping the map clear
+
+- ✓ Squad tags show just the letter; only the squad you picked spells out what it is doing
+- ✓ The HUD lab can switch squad tags to full words, letters only, or none
+- ✓ A letter badge glows orange while its squad is pinned, attacking or trading shots, and stays dark otherwise
+- ✓ A squad sitting quietly at the start has a dark badge
+- ✓ The radio never covers the map: a strip under it on phones, a log in the side panel on laptops (8 lines)
+
 ## Soldiers and vehicles
 
 - ✓ Health: rifle 100, mg 110, bazooka 100, flame 130, tank 520

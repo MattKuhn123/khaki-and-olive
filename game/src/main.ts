@@ -10,6 +10,7 @@ import { icon } from './ui/icons'
 import { unitIconCanvas } from './ui/unit-icon'
 import { HUD, type HudSettings } from './data/hud'
 import { applyHud } from './ui/hud-apply'
+import { radioHome } from './ui/map-tags'
 import { clamp, dist } from './sim/geom'
 import { fmtT, RANKS, reportData } from './sim/report'
 import { loadoutOk, reqOf } from './sim/loadout'
@@ -24,7 +25,7 @@ const cv = $('cv') as HTMLCanvasElement, mapwrap = $('mapwrap')
 const rend = new Renderer(cv)
 // how the controls are laid out (src/data/hud.ts); the HUD lab swaps in its own copy live
 let hud: HudSettings = HUD
-applyHud(hud)
+applyHud(hud); rend.tagStyle = hud.map.squadTags
 new ResizeObserver(() => rend.resize()).observe(mapwrap)
 
 let mission: MissionDef = MISSIONS[0]
@@ -440,7 +441,7 @@ if (!touchUI) document.querySelectorAll('.tap-word').forEach(el => (el.textConte
 document.querySelectorAll<HTMLElement>('[data-stat]').forEach(el => { el.textContent = String(el.dataset.stat!.split('.').reduce((o: any, k) => o?.[k], STATS)) })
 function fitVV() { try { const h = window.visualViewport ? window.visualViewport.height : window.innerHeight; document.documentElement.style.setProperty('--vvh', Math.round(Math.min(h, window.innerHeight)) + 'px') } catch (_) { /* */ } }
 // Phones keep the radio as a strip under the map; laptops move it into the side panel under Call in.
-function placeRadio() { const r = $('radio'), home = phoneQ() ? $('mapwrap') : $('radioBox'); if (r.parentElement !== home) { if (phoneQ()) home.insertBefore(r, $('banner')); else home.appendChild(r); uiRadio() } }
+function placeRadio() { const r = $('radio'), onMap = radioHome(phoneQ()) === 'map', home = onMap ? $('mapwrap') : $('radioBox'); if (r.parentElement !== home) { if (onMap) home.insertBefore(r, $('banner')); else home.appendChild(r); uiRadio() } }
 placeRadio(); window.addEventListener('resize', placeRadio)
 fitVV(); window.addEventListener('resize', fitVV); window.visualViewport?.addEventListener('resize', fitVV)
 $('helpBtn').addEventListener('click', () => { paused = true; $('beginTop').textContent = running ? 'Close' : 'Begin'; $('brief').hidden = false; briefQuick(); ui() })
@@ -524,7 +525,7 @@ if (hudLab) {
   const a = liveSquads()[0]; if (a) select(a)
   window.addEventListener('message', e => {
     const d = e.data || {}
-    if (d.hud) { hud = d.hud; applyHud(hud); buildCards(); buildCallIn(); uiRadio(); ui(); rend.resize() }
+    if (d.hud) { hud = d.hud; applyHud(hud); rend.tagStyle = hud.map.squadTags; buildCards(); buildCallIn(); uiRadio(); ui(); rend.resize() }
     if (d.restart) { startGame(mission.standardPowers); const q = liveSquads()[0]; if (q) select(q) }
     if (d.call) { armCall(d.call) }
   })

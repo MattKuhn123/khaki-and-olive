@@ -16,6 +16,7 @@ export const HUD = {
   // The map.
   map: {
     zoomButtons: true,  // + − Fit in the corner
+    squadTags: 'picked' as import('../ui/map-tags').TagStyle, // tags over your men: full (letter + words), picked (words only on the picked squad), letter, off
   },
   // Radio chatter. On phones it sits in a strip under the map, on laptops in the side panel under Call in.
   radio: {
