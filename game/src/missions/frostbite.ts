@@ -2,11 +2,13 @@
 // At least two must arrive. Olive ambushes the road from the ridges, sends ski troops
 // over the hills, tries to blow the bridge, and late on sends a tank down the outpost road.
 import { STATS, type UnitKind } from '../data/stats'
-import { mulberry32, segPointDist, type Pt } from '../sim/geom'
+import { segPointDist, type Pt } from '../sim/geom'
 import { isCargo, type Sim } from '../sim/sim'
 import type { Squad } from '../sim/types'
 import { Convoy, polyLen, route } from './convoy'
 import { sectorName } from '../sim/sectors'
+import { MAPS } from '../data/maps'
+import { garrisons } from './garrisons'
 import type { Chip, MissionDef, ObstacleSpec } from './types'
 
 const W = 1500, H = 950
@@ -24,8 +26,11 @@ export const OUTPOST = { x: 1330, y: 140 }
 export const CONVOY_N = 4, CONVOY_NEED = 2
 const PARK = P([[1300, 120], [1340, 120], [1300, 152], [1340, 152]])
 
-const nearRoute = (x: number, y: number, pad: number) => [ROAD, TRACK].some(L => L.some((q, i) => i > 0 && segPointDist(L[i - 1].x, L[i - 1].y, q.x, q.y, x, y) < pad))
 
+const M = () => MAPS.frost
+
+/** The ravine as a chain of gorge pieces, open at the bridge and the ford, then everything from
+ *  src/data/maps.ts (outpost, ambush ridges, pines and boulders). */
 function buildMap(): ObstacleSpec[] {
   const ob: ObstacleSpec[] = []
   for (let y = -10; y < 975; y += 22) {
@@ -33,33 +38,14 @@ function buildMap(): ObstacleSpec[] {
     if (Math.hypot(x - BRIDGE.x, y - BRIDGE.y) < 40 || Math.hypot(x - FORD.x, y - FORD.y) < 52) continue
     ob.push({ k: 'gorge', x, y, r: 26 })
   }
-  // the hilltop outpost
-  ob.push({ k: 'bld', x: 1262, y: 72, w: 52, h: 38 }, { k: 'bld', x: 1368, y: 88, w: 46, h: 42 }, { k: 'post', post: 'flag', x: 1330, y: 128, r: 7 })
-  ob.push({ k: 'bags', x: 1290, y: 200, w: 58, h: 10 }, { k: 'bags', x: 1372, y: 160, w: 10, h: 46 }, { k: 'bags', x: 1250, y: 130, w: 10, h: 46 })
-  // ambush ridges along the road
-  for (const [x, y, r] of [[360, 712, 20], [412, 706, 17], [842, 622, 22], [892, 616, 18], [1060, 502, 20], [1106, 506, 16], [1170, 432, 20], [690, 440, 17], [560, 560, 18], [1000, 300, 22], [1220, 330, 18]]) ob.push({ k: 'rock', x, y, r })
-  for (const [x, y, r] of [[396, 670, 24], [876, 645, 24], [1090, 462, 22], [1202, 396, 22], [722, 410, 22], [520, 600, 22], [600, 760, 22]]) ob.push({ k: 'scrub', x, y, r })
-  // pines and boulders, kept off the roads, the ravine, the rally area and the outpost
-  const rng = mulberry32(2024)
-  const scatter = (n: number, k: 'scrub' | 'rock', rmin: number, rmax: number) => {
-    let tries = 0
-    while (n > 0 && tries++ < 2000) {
-      const x = 30 + rng() * (W - 60), y = 30 + rng() * (H - 60), r = rmin + rng() * (rmax - rmin)
-      if (nearRoute(x, y, r + 36) || Math.abs(x - rx(y)) < r + 50 || (y > 810 && x < 760) || Math.hypot(x - OUTPOST.x, y - OUTPOST.y) < 130 || Math.hypot(x - FORD.x, y - FORD.y) < 90) continue
-      if (ob.some(o => o.k !== 'gorge' && 'r' in o && Math.hypot(o.x - x, o.y - y) < o.r + r + 14)) continue
-      ob.push({ k, x, y, r }); n--
-    }
-  }
-  scatter(46, 'scrub', 18, 28); scatter(30, 'rock', 14, 26)
-  return ob
+  return ob.concat(M().obstacles)
 }
 
-// Ski troops: a squad every minute or so, from the east ridge, the north ridge or the west slope.
-// Every third wave brings a bazooka team that goes for the trucks.
-export const SKI = { start: 55, gap: 62, speedUp: 2, maxSpeedUp: 20, waves: 12, bazookaEvery: 3 }
-const skiGap = (n: number) => SKI.gap - Math.min(SKI.maxSpeedUp, n * SKI.speedUp)
-export const SAPPERS = [120, 340]
-export const ARMOR_AT = 0.62 // the olive tank comes down the outpost road once the lead truck is this far along
+// Ski troops: one squad at each time in the ski table (src/data/maps.ts), from the east ridge,
+// the north ridge or the west slope. Some bring bazookas that go for the trucks.
+/** How many ski waves Frostbite has. */
+export const skiCount = () => M().ski.length
+const skiGap = (n: number) => { const T = M().ski; return n < T.length ? Math.max(1, T[n].at - T[n - 1].at) : 1e9 }
 
 function convoyOf(sim: Sim): Convoy { return sim.ms.convoy }
 
@@ -68,10 +54,10 @@ function hunt(sim: Sim, sq: Squad) { const l = convoyOf(sim).lead(); if (l) sim.
 function skiWave(sim: Sim) {
   const ms = sim.ms, cv = convoyOf(sim), lead = cv.lead()
   if (!lead || cv.why === 'arrived') return
-  const n = ++ms.wave, size = Math.min(3 + n, 9), side = n % 3
+  const n = ++ms.wave, w = M().ski[n - 1], side = w.from === 'east' ? 0 : w.from === 'north' ? 1 : 2
   const base = side === 0 ? { x: W - 15, y: sim.R(250, 750) } : side === 1 ? { x: sim.R(350, 1150), y: 15 } : { x: 15, y: sim.R(250, 650) }
-  const kinds: UnitKind[] = Array.from({ length: size }, (_, i) => (i === 1 && size >= 5 ? 'mg' : 'rifle'))
-  if (n % SKI.bazookaEvery === 0) kinds.push('bazooka', 'bazooka')
+  const kinds: UnitKind[] = [...Array(Math.min(1, w.rifles)).fill('rifle'), ...Array(w.mg).fill('mg'), ...Array(Math.max(0, w.rifles - 1)).fill('rifle'), ...Array(w.bazooka).fill('bazooka')]
+  if (!kinds.length) return
   const pts = kinds.map((_, i) => sim.world.openPoint(base.x + (side === 0 ? -(i % 3) * 16 : (i % 5) * 16), base.y + (side === 1 ? (i % 3) * 14 : (i % 5) * 16)))
   const sq = sim.makeSquad('olive', 'olive', `Ski troops ${n}`, 'X', pts, kinds, { ai: 'assault' })
   ms.waveSquads.push(sq); hunt(sim, sq)
@@ -79,7 +65,7 @@ function skiWave(sim: Sim) {
   const where = side === 0 ? 'east ridge' : side === 1 ? 'north ridge' : 'west slope'
   sim.radio('HQ', `Ski troops coming over the ${where} in ${sectorName(sim.sectorOf(base))}: ${kinds.length} olive${kinds.includes('bazooka') ? ', with bazookas. They want the trucks' : ''}.`)
   if (n === 1) sim.banner('Ambush country', 'Olive ski troops are hunting the convoy.')
-  else if (n === SKI.bazookaEvery) sim.banner('Bazookas', 'Olive bazookas are going for the trucks. MGs beat bazookas.')
+  else if (w.bazooka && !M().ski.slice(0, n - 1).some(q => q.bazooka)) sim.banner('Bazookas', 'Olive bazookas are going for the trucks. MGs beat bazookas.')
 }
 
 function bridgeTick(sim: Sim, dt: number) {
@@ -113,23 +99,24 @@ export const frostbite: MissionDef = {
   id: 'frost', number: 2, name: 'Operation Frostbite', sub: 'Alpine pass', biome: 'Alpine',
   pitch: 'Escort four supply trucks up a snowy pass to the hilltop outpost. At least two must make it.',
   size: { w: W, h: H }, mapSeed: 2024,
+  // The ground plan lives in src/data/maps.ts; the ravine, road and bridge are drawn from code here.
   // Lines fit the ground: the bridge and the track ambush share C2, each ridge ambush has its own
   // sector, the ford is D1, the outpost E1, and the rally point runs along row 4.
-  sectors: { xs: [270, 540, 815, 1140], ys: [260, 570, 780] },
-  obstacles: buildMap(),
-  points: [{ id: 'outpost', name: 'Outpost', x: OUTPOST.x, y: OUTPOST.y, r: 82, owner: 'olive' }],
-  anchors: { rally: { x: 330, y: 880 }, rifles1: { x: 230, y: 900 }, rifles2: { x: 450, y: 880 } },
+  get sectors() { return M().sectors },
+  get obstacles() { return buildMap() },
+  get points() { return M().points },
+  get anchors() { return M().anchors },
   terrain: {
     biome: 'alpine', seed: 2024, wadis: [], tracks: [],
-    tape: { x: 30, y: 830, w: 700, h: 105, label: 'KHAKI RALLY POINT · CONVOY START' },
+    get tape() { return { ...M().tape, label: 'KHAKI RALLY POINT · CONVOY START' } },
     ravine: Array.from({ length: 101 }, (_, i) => ({ x: rx(-20 + i * 10), y: -20 + i * 10 })),
     ford: FORD,
     roads: [{ pts: TRACK, w: 13, track: true }, { pts: ROAD, w: 17 }],
   },
   music: 'theme2', snow: true, phoneCamera: { x: 380, y: 760 },
-  powers: ['uav', 'smoke', 'supply', 'arty', 'para'],
-  standardPowers: ['smoke', 'arty', 'supply'],
-  medals: { speed: [540, 720], carnage: [1200, 900, 600], thrift: [1, 3, 5] },
+  get powers() { return M().powers },
+  get standardPowers() { return M().standardPowers },
+  get medals() { return M().medals },
   ribbons: ['convoy', 'bridge', 'rain', 'biggun', 'buster', 'iron'],
   briefing: {
     short: '<h2>Operation Frostbite</h2><p>Get at least <b>two of the four trucks</b> up the snowy pass to the outpost in <b>E1</b>. They only roll with a squad beside them and no olive in sight. Hold your finger on a truck to escort it.</p>',
@@ -153,18 +140,11 @@ export const frostbite: MissionDef = {
     sim.world.paveRoads([ROAD, TRACK], 24); sim.world.offRoadCost = STATS.snow.pathCost
     ms.convoy = new Convoy(sim, ms.road, CONVOY_N, 'outpost', PARK)
     // olive: the outpost garrison and ambush teams dug into the ridges
-    const k = (a: number[][]) => a.map(([x, y]) => sim.world.openPoint(x, y))
-    sim.makeSquad('olive', 'olive', 'Outpost garrison', 'O', k([[1300, 120], [1350, 112], [1312, 176], [1360, 170], [1330, 150], [1285, 150]]), ['rifle', 'rifle', 'mg', 'rifle', 'rifle', 'mg'], { ai: 'garrison' })
-    const amb = (name: string, pts: number[][], w: UnitKind[]) => sim.makeSquad('olive', 'olive', name, 'X', k(pts), w, { ai: 'garrison' })
-    amb('Ridge ambush 1', [[372, 690], [398, 692], [420, 684], [388, 660]], ['rifle', 'rifle', 'rifle', 'rifle'])
-    amb('Bridge ambush', [[850, 600], [880, 598], [905, 600], [870, 628], [895, 630]], ['rifle', 'mg', 'rifle', 'rifle', 'rifle'])
-    amb('Ridge ambush 2', [[1062, 482], [1090, 486], [1110, 484], [1085, 450]], ['rifle', 'rifle', 'mg', 'rifle'])
-    amb('Ridge ambush 3', [[1170, 412], [1196, 418], [1210, 380], [1180, 384]], ['rifle', 'rifle', 'rifle', 'rifle'])
-    amb('Track ambush', [[690, 420], [714, 424], [728, 394]], ['rifle', 'mg', 'rifle'])
+    garrisons(sim, M().garrisons)
 
-    S.every(skiGap, skiWave, { from: SKI.start, until: () => ms.wave >= SKI.waves || convoyOf(sim).why === 'arrived', name: 'ski' })
+    S.every(skiGap, skiWave, { from: M().ski[0]?.at ?? Infinity, until: () => ms.wave >= skiCount() || convoyOf(sim).why === 'arrived', name: 'ski' })
     // sappers come for the bridge from the east, twice
-    for (const at of SAPPERS) S.after(at, () => {
+    for (const at of M().sappers) S.after(at, () => {
       if (ms.bridge.blown) return
       const y0 = sim.R(420, 700), sq = sim.makeSquad('olive', 'olive', 'Sappers', 'X', [0, 1, 2].map(i => sim.world.openPoint(W - 20 - i * 14, y0 + i * 12)), ['rifle', 'rifle', 'rifle'], { ai: 'assault' })
       ms.sappers = [...(ms.sappers ?? []), sq]
@@ -176,10 +156,10 @@ export const frostbite: MissionDef = {
       const l = convoyOf(sim).lead(); if (!l || convoyOf(sim).why === 'arrived') return 'stop'
       for (let i = 0; i < 4; i++) sim.shells.push({ x: l.x + sim.R(-90, 90), y: l.y + sim.R(-80, 80), land: sim.t + 4 + i * 1.6 })
       sim.radio('HQ', 'Olive mortars ranging on the convoy!')
-    }, { from: 150, name: 'mortars' })
+    }, { from: M().mortarsFrom, name: 'mortars' })
     // late on, an olive tank comes down the outpost road
-    S.when(() => convoyOf(sim).progress() >= ARMOR_AT, () => {
-      const sq = sim.makeSquad('olive', 'olive', 'Olive armor', 'X', [sim.world.openPoint(1460, 30)], ['tank'], { ai: 'assault' })
+    S.when(() => convoyOf(sim).progress() >= M().armorAt, () => {
+      const a = M().armorFrom, sq = sim.makeSquad('olive', 'olive', 'Olive armor', 'X', [sim.world.openPoint(a.x, a.y)], ['tank'], { ai: 'assault' })
       ms.waveSquads.push(sq); hunt(sim, sq)
       sim.banner('Olive armor', 'A tank is coming down the outpost road. Get bazookas up front.')
     }, 'olive armor')
@@ -199,7 +179,7 @@ export const frostbite: MissionDef = {
     const cv = convoyOf(sim), alive = cv.alive().length, arrived = cv.arrived()
     if (alive < CONVOY_NEED) return 'lose'
     if (arrived >= CONVOY_NEED && arrived === alive && sim.point('outpost').owner === 'khaki') {
-      const near = sim.units.some(s => s.alive && s.side === 'olive' && Math.hypot(s.x - OUTPOST.x, s.y - OUTPOST.y) < 230)
+      const op = sim.point('outpost'), near = sim.units.some(s => s.alive && s.side === 'olive' && Math.hypot(s.x - op.x, s.y - op.y) < 230)
       if (!near) return 'win'
     }
     return null
