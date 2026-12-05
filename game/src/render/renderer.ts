@@ -1,6 +1,7 @@
 // Draws the battle. The sim says what happened (events); everything purely visual,
 // like puddles, flying plastic men, smoke and sparks, lives here and uses Math.random freely.
 import { ACT_LABEL } from '../data/lines'
+import { badgeAlarm, heatOf, tagShowsWords, type Heat, type TagStyle } from '../ui/map-tags'
 import { bodyOf, STATS } from '../data/stats'
 import { LOOK } from '../data/look'
 import { POWERS } from '../data/powers'
@@ -46,6 +47,7 @@ export class Renderer {
   figMode = true; FS = 1; TS = 1
   /** Labs that should always show figures (the unit lab) set this. */
   forceFigures = false
+  tagStyle: TagStyle = 'picked' // squad tags over the men: see src/ui/map-tags.ts
   hud = true // the labs turn off order lines, squad tags and callouts
   reveal = false // the labs can lift the fog of war
   tracers: { x1: number; y1: number; x2: number; y2: number; life: number; side: Side; heavy?: boolean; mg?: boolean }[] = []
@@ -560,13 +562,12 @@ export class Renderer {
     }
   }
   /** The squad's map tag: what it is doing right now, coloured by how hot it is. */
-  private squadStatus(sq: Squad): [string, string] {
-    if (sq.status) return [sq.status, /HALTED/.test(sq.status) ? '#e27a3b' : /WAITING/.test(sq.status) ? '#f3e3a6' : '#ebe4cf']
-    const sim = this.sim!, a = sim.activity(sq)
-    let t = ACT_LABEL[a].toUpperCase()
-    const col = a === 'pinned' || a === 'attack' || a === 'flank' || a === 'pin' || a === 'capture' ? '#e27a3b'
-      : a === 'fighting' ? '#f3e3a6' : a === 'cover' || a === 'dugin' ? '#9fb7c9' : a === 'waiting' ? '#a29c86' : '#ebe4cf'
-    return [t, col]
+  private squadStatus(sq: Squad): [string, string, Heat] {
+    if (sq.status) { const h: Heat = /HALTED/.test(sq.status) ? 'hot' : 'calm'; return [sq.status, h === 'hot' ? '#e27a3b' : /WAITING/.test(sq.status) ? '#f3e3a6' : '#ebe4cf', h] }
+    const sim = this.sim!, a = sim.activity(sq), h = heatOf(a)
+    const t = ACT_LABEL[a].toUpperCase()
+    const col = h === 'hot' ? '#e27a3b' : h === 'busy' ? '#f3e3a6' : a === 'cover' || a === 'dugin' ? '#9fb7c9' : a === 'waiting' ? '#a29c86' : '#ebe4cf'
+    return [t, col, h]
   }
   private drawOverlay(sel: SelState, armed: string | null, calling = false) {
     const sim = this.sim!, ctx = this.ctx, v = this.view, narrow = v.cw < 600, fs = narrow ? 11 : 12
@@ -601,21 +602,24 @@ export class Renderer {
       for (let j = 0; j < g.rows; j++) { const y0 = v.oy + g.ys[j] * v.sc, y1 = v.oy + g.ys[j + 1] * v.sc, y = clamp(y0 + 14, top + 20, y1 - 14); if (y1 - 14 > top + 20 && y < v.ch - 14) pill(String(j + 1), left, y) } }
     this.tagRects = []
     for (const sq of sim.squads) {
-      if (sq.side !== 'khaki') continue; const al = sq.members.filter(m => m.alive); if (!al.length) continue
+      if (sq.side !== 'khaki' || this.tagStyle === 'off') continue; const al = sq.members.filter(m => m.alive); if (!al.length) continue
       const s = selSet.has(sq), c = centroid(al); let top = al[0]; for (const m of al) if (m.y < top.y) top = m
       const p = this.w2s(c.x, top.y); let y = p.y - (!this.figMode ? 16 : (top.armored ? 22 * this.TS : 31 * this.FS) * v.sc + 8)
-      const [st, scol] = this.squadStatus(sq)
+      const [st, scol, heat] = this.squadStatus(sq), words = tagShowsWords(this.tagStyle, s)
       const seen = al.some(m => sim.visO.has(m))
       ctx.font = `600 ${fs}px "Barlow Condensed", Arial Narrow, sans-serif`
-      const w1 = ctx.measureText(st).width, w = 18 + 6 + w1 + 22
+      const w = words ? 18 + 6 + ctx.measureText(st).width + 22 : 20
       const x = clamp(p.x - w / 2, 4, v.cw - w - 4), h = 18
       let y0 = y; for (let k = 0; k < 6; k++) { const hit = this.tagRects.find(t => x < t.x + t.w + 3 && x + w > t.x - 3 && y0 - h / 2 < t.y + t.h + 2 && y0 + h / 2 > t.y - 2); if (!hit) break; y0 = hit.y - h / 2 - 3 }
       y = y0
       ctx.fillStyle = 'rgba(24,26,19,.9)'; rr(ctx, x, y - h / 2, w, h, 3); ctx.fill()
       if (s) { ctx.strokeStyle = PAL.khaki; ctx.lineWidth = 1.5; ctx.stroke() }
-      ctx.fillStyle = s ? PAL.khaki : sq.role === 'special' ? '#4a4a2c' : '#3a3e30'; rr(ctx, x + 2, y - h / 2 + 2, 16, h - 4, 2); ctx.fill()
+      // letter-only badges glow orange while their squad is in a fight
+      const alarm = !words && badgeAlarm(heat)
+      ctx.fillStyle = s ? PAL.khaki : alarm ? '#e27a3b' : sq.role === 'special' ? '#4a4a2c' : '#3a3e30'; rr(ctx, x + 2, y - h / 2 + 2, 16, h - 4, 2); ctx.fill()
       ctx.textBaseline = 'middle'; ctx.textAlign = 'center'
-      ctx.font = `400 ${fs}px "Saira Stencil One", Impact, sans-serif`; ctx.fillStyle = s ? '#231f12' : PAL.khaki; ctx.fillText(sq.key, x + 10, y + 1)
+      ctx.font = `400 ${fs}px "Saira Stencil One", Impact, sans-serif`; ctx.fillStyle = s || alarm ? '#231f12' : PAL.khaki; ctx.fillText(sq.key, x + 10, y + 1)
+      if (!words) { ctx.strokeStyle = 'rgba(24,26,19,.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(p.x, y + h / 2); ctx.lineTo(p.x, p.y - (this.figMode ? (top.armored ? 18 * this.TS : 27 * this.FS) * v.sc : 8)); ctx.stroke(); this.tagRects.push({ sq, x, y: y - h / 2, w, h }); continue }
       ctx.font = `600 ${fs}px "Barlow Condensed", Arial Narrow, sans-serif`; ctx.textAlign = 'left'
       ctx.fillStyle = scol; ctx.fillText(st, x + 24, y + 1)
       const ex = x + w - 11
