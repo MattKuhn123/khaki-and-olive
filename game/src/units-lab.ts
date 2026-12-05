@@ -12,6 +12,8 @@ import { Renderer } from './render/renderer'
 import * as F from './render/figures'
 import { DT, Sim } from './sim/sim'
 import type { Side } from './sim/types'
+import { mountLabNav } from './ui/lab-nav'
+mountLabNav('units')
 
 const $ = (id: string) => document.getElementById(id)!
 type Obj = Record<string, any>

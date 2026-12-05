@@ -18,6 +18,8 @@ import { gridFor } from './sim/sectors'
 import { DT, Sim } from './sim/sim'
 import type { Unit } from './sim/types'
 import ReportWorker from './maps-worker?worker&inline'
+import { mountLabNav } from './ui/lab-nav'
+mountLabNav('maps')
 
 type Mid = 'sandbox' | 'frost'
 const $ = (id: string) => document.getElementById(id)!

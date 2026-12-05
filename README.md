@@ -2,9 +2,11 @@
 
 A casual real-time strategy game about toy army men, played in the browser. Command khaki squads against waves of olive plastic soldiers across the desert and the alpine passes. Works on phones and desktop.
 
-**Play:** https://mattkuhn123.github.io/khaki-and-olive/
+**Start page:** https://mattkuhn123.github.io/khaki-and-olive/ (Play, every lab, and the old prototype)
 
-**Rebuild preview:** https://mattkuhn123.github.io/khaki-and-olive/play/ (Operation Sandbox with the new unit triangle, once merged)
+**Play:** https://mattkuhn123.github.io/khaki-and-olive/play/
+
+**First prototype:** https://mattkuhn123.github.io/khaki-and-olive/prototype/
 
 ## How to play
 
@@ -14,13 +16,13 @@ A casual real-time strategy game about toy army men, played in the browser. Comm
 
 ## About
 
-This is the first playable prototype: a single self-contained `index.html` with canvas graphics, Web Audio sound effects and an original soundtrack composed in BeepBox.
+The first playable prototype is a single self-contained `prototype/index.html` with canvas graphics, Web Audio sound effects and an original soundtrack composed in BeepBox.
 
-Music playback uses the [BeepBox](https://github.com/johnnesky/beepbox) synth by John Nesky, included under the MIT license (notice kept in `index.html`).
+Music playback uses the [BeepBox](https://github.com/johnnesky/beepbox) synth by John Nesky, included under the MIT license (notice kept in `prototype/index.html`).
 
 ## The rebuild (`game/`)
 
-The rebuild is a TypeScript project in `game/`. Its build writes one self-contained page to `play/index.html`, so the prototype at the site root stays untouched.
+The rebuild is a TypeScript project in `game/`. Its build writes one self-contained page to `play/index.html`, plus one page per lab (`units/`, `battle/`, `maps/`, `powers/`, `hud/`, `sfx/`). The list of pages lives in [`game/src/data/pages.ts`](game/src/data/pages.ts): it feeds the bar along the top of every lab, and a test checks the start page (`index.html` at the root) links them all.
 
 - **Balance numbers:** every damage, health, speed, cooldown and cost lives in [`game/src/data/stats.ts`](game/src/data/stats.ts).
 - **Rulebook:** [`game/RULEBOOK.md`](game/RULEBOOK.md) lists how the game works, one tested rule per line. Regenerate with `npm run rulebook`.

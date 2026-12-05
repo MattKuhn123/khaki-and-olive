@@ -14,6 +14,8 @@ import { Renderer } from './render/renderer'
 import { DT, Sim } from './sim/sim'
 import type { Unit } from './sim/types'
 import { ICON_GALLERY } from './ui/power-icon-gallery'
+import { mountLabNav } from './ui/lab-nav'
+mountLabNav('powers')
 
 const $ = (id: string) => document.getElementById(id)!
 const IDS = Object.keys(STATS.powers) as PowerId[]

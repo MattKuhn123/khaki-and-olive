@@ -10,6 +10,8 @@ import type { ObstacleSpec } from './missions/types'
 import { Renderer } from './render/renderer'
 import { DT, Sim } from './sim/sim'
 import type { Side } from './sim/types'
+import { mountLabNav } from './ui/lab-nav'
+mountLabNav('battle')
 
 const $ = (id: string) => document.getElementById(id)!
 const KINDS = Object.keys(STATS.units) as UnitKind[]

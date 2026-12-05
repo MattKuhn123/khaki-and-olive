@@ -266,6 +266,7 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
 #moreBtn{display:flex;align-items:center;justify-content:center;width:40px;padding:0}
 .moremenu{position:absolute;right:0;top:calc(100% + 4px);z-index:30;display:flex;flex-direction:column;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:6px;min-width:150px;box-shadow:0 8px 20px rgba(0,0,0,.55)}
 .moremenu .tbtn{width:100%;height:38px;text-align:left;padding:0 12px;font-size:13px}
+.moremenu a.tbtn{display:flex;align-items:center;box-sizing:border-box;text-decoration:none;color:var(--muted)}
 /* Squads: one row of cards, fall back at the end. */
 .sqrow{display:flex;gap:6px;align-items:stretch}
 .sqrow .squads{flex:1;min-width:0}
@@ -336,8 +337,8 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
     <div class="clock" id="clock">00:00</div>
     <button class="tbtn" id="pauseBtn" type="button">Pause</button>
     <button class="tbtn" id="speedBtn" type="button">Speed 1×</button>
-    <div class="more"><button class="tbtn" id="moreBtn" type="button" aria-label="Sound, music and briefing" aria-expanded="false" aria-controls="moreMenu"></button>
-      <div class="moremenu" id="moreMenu" hidden><button class="tbtn" id="soundBtn" type="button">Sound on</button><button class="tbtn" id="musicBtn" type="button">Music</button><button class="tbtn" id="helpBtn" type="button">Briefing</button></div></div>
+    <div class="more"><button class="tbtn" id="moreBtn" type="button" aria-label="Sound, music, briefing and labs" aria-expanded="false" aria-controls="moreMenu"></button>
+      <div class="moremenu" id="moreMenu" hidden><button class="tbtn" id="soundBtn" type="button">Sound on</button><button class="tbtn" id="musicBtn" type="button">Music</button><button class="tbtn" id="helpBtn" type="button">Briefing</button><a class="tbtn" id="labsLink" href="../">Home &amp; labs</a></div></div>
   </header>
   <div class="mapwrap" id="mapwrap">
     <canvas id="cv"></canvas>

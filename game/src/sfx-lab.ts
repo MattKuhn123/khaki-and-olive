@@ -4,6 +4,8 @@
 import { applyRadio, audioInit, AUD, radioKey, radioVoice, sfx } from './audio/audio'
 import { guardSliders } from './lab-touch'
 import { MASTER, RADIO, SOUNDS, type Layer } from './data/sounds'
+import { mountLabNav } from './ui/lab-nav'
+mountLabNav('sfx')
 
 const $ = (id: string) => document.getElementById(id)!
 const LIVE = { sounds: SOUNDS, radio: RADIO, master: MASTER }
