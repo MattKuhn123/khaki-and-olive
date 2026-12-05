@@ -1,0 +1,79 @@
+// Mission ground plans: every mission reads where things are and what olive sends from
+// src/data/maps.ts, which the map lab (/maps/) edits. These rules check the missions really
+// follow that data, so a change made in the lab is the change you get in the game.
+import { afterEach, describe, expect, it } from 'vitest'
+import { MAPS } from '../src/data/maps'
+import { frostbite } from '../src/missions/frostbite'
+import { sandbox } from '../src/missions/sandbox'
+import { Sim } from '../src/sim/sim'
+
+const keep = JSON.parse(JSON.stringify(MAPS))
+afterEach(() => { MAPS.sandbox = JSON.parse(JSON.stringify(keep.sandbox)); MAPS.frost = JSON.parse(JSON.stringify(keep.frost)) })
+const oliveMen = (sim: Sim) => sim.units.filter(u => u.alive && u.side === 'olive')
+const runTo = (sim: Sim, t: number) => { while (sim.t < t) sim.tick() }
+
+describe('Mission ground plans (src/data/maps.ts, edited in the map lab)', () => {
+  it('every mission starts with exactly the olive garrisons its plan lists, each man near his spot', () => {
+    for (const [M, D] of [[sandbox, MAPS.sandbox], [frostbite, MAPS.frost]] as const) {
+      const sim = new Sim(M, { seed: 1, noRifles: true })
+      const planned = D.garrisons.flatMap(g => g.men).concat(M === sandbox ? MAPS.sandbox.patrol.men : [])
+      expect(oliveMen(sim).length).toBe(planned.length)
+      for (const m of planned) expect(oliveMen(sim).some(u => u.kind === m.k && Math.hypot(u.x - m.x, u.y - m.y) < 30)).toBe(true)
+    }
+  })
+  it('objectives, cover and sector lines come from the plan', () => {
+    MAPS.sandbox.points[1].x = 900; MAPS.sandbox.sectors.xs = [500, 1000]
+    MAPS.sandbox.obstacles = [...MAPS.sandbox.obstacles, { k: 'rock', x: 700, y: 700, r: 25 }]
+    const sim = new Sim(sandbox, { seed: 1, noRifles: true })
+    expect(sim.point('well').x).toBe(900)
+    expect(sim.grid.cols).toBe(3)
+    expect(sim.world.ob.some(o => o.k === 'rock' && o.x === 700 && o.y === 700 && o.r === 25)).toBe(true)
+  })
+  it('Sandbox waves come at the times in the wave table, with the men it lists, down the wave lanes', () => {
+    MAPS.sandbox.waves = [{ at: 20, rifles: 2, mg: 1, bazooka: 0, tanks: 0, mortars: false }, { at: 30, rifles: 1, mg: 0, bazooka: 1, tanks: 0, mortars: false }]
+    MAPS.sandbox.lanes = [300]
+    const sim = new Sim(sandbox, { seed: 2, noRifles: true })
+    runTo(sim, 19.9); expect(sim.ms.wave).toBe(0)
+    runTo(sim, 20.1); expect(sim.ms.wave).toBe(1)
+    expect(sim.transports.map(t => t.men.slice().sort())).toEqual([['mg', 'rifle', 'rifle']])
+    expect(Math.abs(sim.transports[0].x - 300)).toBeLessThanOrEqual(30)
+    runTo(sim, 29.9); expect(sim.ms.wave).toBe(1)
+    runTo(sim, 30.1); expect(sim.ms.wave).toBe(2)
+  })
+  it('the Sandbox briefing counts the waves in the table', () => {
+    MAPS.sandbox.waves = [{ at: 10, rifles: 1, mg: 0, bazooka: 0, tanks: 0, mortars: false }]
+    expect(sandbox.briefing.short).toContain('one olive wave')
+  })
+  it('taking the Radio Mast shows every olive soldier for the seconds in the plan', () => {
+    MAPS.sandbox.mastReveal = 30
+    const sim = new Sim(sandbox, { seed: 1, noRifles: true })
+    sim.script.captured(sim, Object.assign(sim.point('mast'), { owner: 'khaki' as const }))
+    expect(sim.revealUntil - sim.t).toBe(30)
+  })
+  it('Frostbite ski waves come at the times in the ski table, from the side it names, with the men it lists', () => {
+    MAPS.frost.ski = [{ at: 15, rifles: 2, mg: 1, bazooka: 2, from: 'west' }]
+    const sim = new Sim(frostbite, { seed: 3, noRifles: true })
+    const before = oliveMen(sim).length
+    runTo(sim, 14.9); expect(sim.ms.wave).toBe(0)
+    runTo(sim, 15.1); expect(sim.ms.wave).toBe(1)
+    const ski = sim.ms.waveSquads[0], men = ski.members
+    expect(oliveMen(sim).length - before).toBe(5)
+    expect(men.map((u: any) => u.kind).sort()).toEqual(['bazooka', 'bazooka', 'mg', 'rifle', 'rifle'])
+    expect(Math.min(...men.map((u: any) => u.x))).toBeLessThan(120) // the west slope
+  })
+  it('Frostbite medals, powers and standard issue come from the plan', () => {
+    MAPS.frost.powers = ['uav', 'arty']; MAPS.frost.standardPowers = ['arty']; MAPS.frost.medals.speed = [400, 500]
+    expect(frostbite.powers).toEqual(['uav', 'arty'])
+    expect(new Sim(frostbite, { seed: 1 }).powers).toEqual(['arty'])
+    expect(frostbite.medals.speed).toEqual([400, 500])
+  })
+  it("the game's own plans are in good order: wave times rise, and everything sits on the map", () => {
+    for (const D of [MAPS.sandbox, MAPS.frost]) {
+      const waves = 'waves' in D ? (D as any).waves : (D as any).ski
+      for (let i = 1; i < waves.length; i++) expect(waves[i].at).toBeGreaterThan(waves[i - 1].at)
+      const on = (p: { x: number; y: number }) => p.x >= 0 && p.x <= 1500 && p.y >= 0 && p.y <= 950
+      for (const p of [...D.points, ...D.garrisons.flatMap(g => g.men), ...Object.values(D.anchors)]) expect(on(p)).toBe(true)
+      expect(D.standardPowers.every(p => D.powers.includes(p))).toBe(true)
+    }
+  })
+})

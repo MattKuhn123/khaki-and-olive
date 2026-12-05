@@ -13,8 +13,8 @@
 
 | Play style | Win rate | Avg length | Riflemen lost | Specials lost | Specials called | Olive melted | Losses reached wave |
 |---|---|---|---|---|---|---|---|
-| commander | 83% | 6:31 (wins 6:42) | 55 | 3.8 | 5.1 | 75 | 6, 5 |
-| grunts | 0% | 3:56 (wins n/a) | 82 | 0.0 | 0.0 | 35 | 4, 4, 3, 3, 4, 3, 3, 4, 3, 3, 4, 4 |
+| commander | 92% | 6:36 (wins 6:39) | 51 | 2.9 | 5.1 | 79 | 6 |
+| grunts | 0% | 4:08 (wins n/a) | 95 | 0.0 | 0.0 | 36 | 4, 3, 3, 4, 4, 3, 6, 5, 4, 4, 3, 3 |
 
 `commander` plays the triangle and the standard powers. `grunts` only ever uses riflemen, no specials and no powers: it should be able to win, but slower and bloodier.
 
