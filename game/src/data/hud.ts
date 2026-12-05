@@ -1,0 +1,59 @@
+// How the game's controls are laid out: every size, toggle and order the HUD lab can change.
+// Tune them in the HUD lab (/hud/), press Copy settings and paste the result to Claude.
+// Nothing here changes how the battle plays, only what you see around the map.
+
+export type LabelStyle = 'none' | 'short' | 'full'
+
+export const HUD = {
+  // The strip along the top.
+  top: {
+    brand: true,        // laptop: the game's name and the mission line in the top-left corner
+    objectiveChips: true, // who holds each objective, the wave timer
+    cpChip: true,       // command points
+    lostChip: true,     // specials lost
+    speedButton: true,  // ½× / 1× / 2×
+  },
+  // The map.
+  map: {
+    zoomButtons: true,  // + − Fit in the corner
+  },
+  // Radio chatter. On phones it sits in a strip under the map, on laptops over the map's corner.
+  radio: {
+    phoneLines: 2,      // lines of chatter kept on screen (0 hides the strip; where-to-tap cues still show)
+    laptopLines: 4,
+    fontSize: 11.5,     // px
+  },
+  // The squad cards.
+  squads: {
+    allCard: true,      // the All card that picks every squad
+    pips: true,         // a dot per man (hollow when he's dead)
+    activity: true,     // what the squad is doing: Moving, Pinned!...
+    postureIcon: true,  // Aggressive / Defensive / Hold icon in the card's corner
+    nameSize: 13,       // px, phone
+    cardMinWidth: 62,   // px, phone: narrower cards fit more squads before the row scrolls
+    fallBack: 'end' as 'end' | 'start' | 'off', // where the fall back button sits in the row
+  },
+  // The call-in row: rifles and specials, then your powers.
+  calls: {
+    label: 'none' as LabelStyle, // words under each icon: none, short (MG) or full (MG team)
+    counter: true,      // how many are left, the cooldown, the CP cost
+    iconSize: 22,       // px
+    buttonHeight: 50,   // px, phone
+    gap: 4,             // px between buttons
+    powersOwnRow: false, // phone: put the powers on a row of their own under the call-ins
+  },
+  // Phones: which block comes first under the map.
+  phone: {
+    order: ['squads', 'calls'] as ('squads' | 'calls')[],
+  },
+  // Laptops: the panel on the right.
+  laptop: {
+    panelWidth: 300,    // px
+    squadColumns: 2,
+    callColumns: 5,
+  },
+}
+
+export type HudSettings = typeof HUD
+/** A deep copy of the defaults, for the lab to change freely. */
+export const hudDefaults = (): HudSettings => JSON.parse(JSON.stringify(HUD))

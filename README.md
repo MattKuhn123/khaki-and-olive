@@ -24,6 +24,7 @@ The rebuild is a TypeScript project in `game/`. Its build writes one self-contai
 
 - **Balance numbers:** every damage, health, speed, cooldown and cost lives in [`game/src/data/stats.ts`](game/src/data/stats.ts).
 - **Rulebook:** [`game/RULEBOOK.md`](game/RULEBOOK.md) lists how the game works, one tested rule per line. Regenerate with `npm run rulebook`.
+- **HUD layout:** sizes and switches for the controls around the map live in [`game/src/data/hud.ts`](game/src/data/hud.ts). Tune them live in the HUD lab at https://mattkuhn123.github.io/khaki-and-olive/hud/ and paste its Copy settings to Claude.
 - **Balance report:** [`game/balance-report.md`](game/balance-report.md) comes from bots playing whole missions and unit duels. Regenerate with `npm run balance`.
 
 ```sh

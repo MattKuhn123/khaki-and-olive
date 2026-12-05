@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HUD Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Barlow+Condensed:wght@400;500;600;700&display=swap">
+<style>
+/* Made for a PC: the settings down the left, the real game in a phone frame and a laptop frame on the right. Same dark table look as the game. */
+:root{
+  --table:#1b1d16; --panel:#24271d; --panel-2:#2d3125; --line:#41463a; --text:#ebe4cf; --muted:#a29c86;
+  --khaki:#cdb47b; --ink:#231f12; --orange:#e27a3b;
+  --f-display:"Saira Stencil One","Arial Black",Impact,sans-serif;
+  --f-body:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--table);color:var(--text);font:500 15px/1.25 var(--f-body);overflow:hidden}
+.app{height:100%;display:grid;grid-template-columns:340px minmax(0,1fr);gap:10px;padding:10px 12px}
+.side{min-height:0;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:12px;display:flex;flex-direction:column;gap:6px}
+h1{margin:0;font:400 20px var(--f-display);letter-spacing:.05em;color:var(--khaki)}
+h2{margin:10px 0 2px;font:600 13px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);border-top:1px solid var(--line);padding-top:8px}
+.note{margin:0;color:var(--muted);font-size:14px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;min-height:30px;position:relative;padding-left:10px}
+.row.changed::before{content:"";position:absolute;left:0;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--orange)}
+.row label{font-size:15px}
+.row small{display:block;color:var(--muted);font-size:12.5px;line-height:1.2}
+.rng{display:flex;align-items:center;gap:6px}
+.rng input{width:120px;accent-color:var(--khaki)}
+.rng output{width:34px;text-align:right;font-variant-numeric:tabular-nums}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--khaki)}
+.seg{display:flex;gap:2px}
+button,select{font:600 13px var(--f-body);letter-spacing:.06em;text-transform:uppercase;background:var(--panel-2);color:var(--text);border:1px solid var(--line);border-radius:3px;padding:6px 10px;cursor:pointer}
+button:hover,select:hover{border-color:var(--khaki)}
+.seg button{padding:5px 8px;letter-spacing:.02em}
+.seg button[aria-pressed=true]{background:var(--khaki);color:var(--ink);border-color:var(--khaki)}
+.bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+#copy{background:var(--khaki);color:var(--ink);border-color:var(--khaki)}
+#copied{font-size:14px;color:var(--khaki)}
+#copytext{width:100%;height:140px;background:var(--table);color:var(--text);border:1px solid var(--line);font:12px ui-monospace,monospace}
+.stage{min-width:0;min-height:0;display:flex;flex-direction:column;gap:8px}
+.stagebar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.stagebar .note{flex:1}
+.frames{flex:1;min-height:0;display:flex;gap:16px;align-items:flex-start;justify-content:center}
+.frame{display:flex;flex-direction:column;gap:4px;align-items:center;min-width:0}
+.frame .cap{font:600 12px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.screen{position:relative;overflow:hidden;border:6px solid #0d0e0a;border-radius:14px;background:#000;box-shadow:0 8px 26px rgba(0,0,0,.5)}
+.screen.lap{border-radius:6px;border-width:5px}
+.screen iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;background:var(--table)}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <h1>HUD Lab</h1>
+    <p class="note">Change how the controls around the map look. Both frames run the real game. When you like it, press Copy settings and paste the result to Claude to put it in the game. An orange dot marks a change.</p>
+    <div class="bar"><button type="button" id="copy">Copy settings</button><button type="button" id="reset">Reset all</button></div>
+    <p id="copied"></p>
+    <textarea id="copytext" hidden readonly aria-label="Settings to copy"></textarea>
+    <div id="ctls"></div>
+  </aside>
+  <main class="stage">
+    <div class="stagebar">
+      <label>Show <select id="view"><option value="both">Both</option><option value="phone">Phone only</option><option value="lap">Laptop only</option></select></label>
+      <label>Phone <select id="phoneSize"></select></label>
+      <label>Laptop <select id="lapSize"></select></label>
+      <button type="button" id="restart">Restart battle</button>
+      <button type="button" id="armCall" title="Arm the MG call-in in both frames, to see the where-to-tap cue">Show a call-in cue</button>
+      <span class="note">Tap and play inside the frames as usual.</span>
+    </div>
+    <div class="frames" id="frames">
+      <div class="frame" id="phoneFrame"><span class="cap" id="phoneCap">Phone</span><div class="screen" id="phoneScreen"><iframe id="phone" title="The game on a phone"></iframe></div></div>
+      <div class="frame" id="lapFrame"><span class="cap" id="lapCap">Laptop</span><div class="screen lap" id="lapScreen"><iframe id="lap" title="The game on a laptop"></iframe></div></div>
+    </div>
+  </main>
+</div>
+<script type="module" src="../src/hud-lab.ts"></script>
+</body>
+</html>

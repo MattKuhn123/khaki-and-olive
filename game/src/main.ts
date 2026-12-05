@@ -6,6 +6,8 @@ import { MISSIONS } from './missions'
 import type { MissionDef } from './missions/types'
 import { Renderer } from './render/renderer'
 import { icon } from './ui/icons'
+import { HUD, type HudSettings } from './data/hud'
+import { applyHud } from './ui/hud-apply'
 import { clamp, dist } from './sim/geom'
 import { fmtT, RANKS, reportData } from './sim/report'
 import { loadoutOk, reqOf } from './sim/loadout'
@@ -17,6 +19,9 @@ const touchUI = window.matchMedia?.('(pointer: coarse)').matches
 const phoneQ = () => window.matchMedia('(max-width:820px)').matches
 const cv = $('cv') as HTMLCanvasElement, mapwrap = $('mapwrap')
 const rend = new Renderer(cv)
+// how the controls are laid out (src/data/hud.ts); the HUD lab swaps in its own copy live
+let hud: HudSettings = HUD
+applyHud(hud)
 new ResizeObserver(() => rend.resize()).observe(mapwrap)
 
 let mission: MissionDef = MISSIONS[0]
@@ -60,7 +65,14 @@ function drainEvents() {
 function showBanner(t: string, p: string, dur = 5) { $('bannerT').textContent = t; $('bannerP').textContent = p; $('banner').hidden = false; banner = { until: performance.now() + dur * 1000 } }
 // The radio strip also carries the one thing to do next (where to tap after arming a call-in or a power).
 let radioCue = ''
-function uiRadio() { $('radio').innerHTML = radioLog.map((m, i) => `<div class="${m.from === 'HQ' ? 'hq' : ''} ${i < radioLog.length - 3 ? 'old' : ''}"><b>${m.from}:</b> ${m.text}</div>`).join('') + (radioCue ? `<div class="cue">${radioCue}</div>` : '') }
+function uiRadio() {
+  const max = phoneQ() ? hud.radio.phoneLines : hud.radio.laptopLines
+  const lines = Math.max(0, max - (radioCue ? 1 : 0)), log = lines ? radioLog.slice(-lines) : []
+  const el = $('radio')
+  el.innerHTML = log.map((m, i) => `<div class="${m.from === 'HQ' ? 'hq' : ''} ${i < log.length - 3 ? 'old' : ''}"><b>${m.from}:</b> ${m.text}</div>`).join('') + (radioCue ? `<div class="cue">${radioCue}</div>` : '')
+  const shown = log.length + (radioCue ? 1 : 0)
+  el.classList.toggle('empty', !shown); el.style.setProperty('--radio-lines', String(Math.max(max, radioCue ? 1 : 0)))
+}
 
 // ---------------- tips (each shows once ever) ----------------
 const TIPS: Record<string, () => [string, string]> = {
@@ -144,20 +156,20 @@ function updateCards() {
 
 // ---------------- call-in and support buttons ----------------
 // One row of icon buttons: rifles and the specials, then (after a thin line) the powers you brought.
-function callButton(id: string, cls: string, title: string, onClick: () => void): HTMLButtonElement {
+function callButton(id: string, cls: string, title: string, onClick: () => void, short = '', full = ''): HTMLButtonElement {
   const b = document.createElement('button'); b.type = 'button'; b.className = 'cb ' + cls; b.title = title; b.setAttribute('aria-label', title)
-  b.innerHTML = `${icon(id, 22)}<span class="sub"></span>`; b.addEventListener('click', onClick); return b
+  b.innerHTML = `${icon(id, 22)}<span class="nm s">${short}</span><span class="nm f">${full}</span><span class="sub"></span>`; b.addEventListener('click', onClick); return b
 }
 function buildCallIn() {
   const box = $('callin'); box.innerHTML = ''; if (!sim) return
-  const r = callButton('rifles', 'call', 'Riflemen: endless grunts (R)', callRifles); r.id = 'call-rifles'; box.appendChild(r)
+  const r = callButton('rifles', 'call', 'Riflemen: endless grunts (R)', callRifles, 'Rifles', 'Riflemen'); r.id = 'call-rifles'; box.appendChild(r)
   for (const id of sim.roster) {
-    const S = STATS.specials[id], b = callButton(id, 'call', `${S.label}: ${S.beats}`, () => callIn(id)); b.id = 'call-' + id; box.appendChild(b)
+    const S = STATS.specials[id], b = callButton(id, 'call', `${S.label}: ${S.beats}`, () => callIn(id), S.short, S.label); b.id = 'call-' + id; box.appendChild(b)
   }
   if (!sim.powers.length) return
   const sep = document.createElement('span'); sep.className = 'sep'; box.appendChild(sep)
   for (const k of sim.powers) {
-    const b = callButton(k, 'pw', `${POWER_INFO[k].name}: ${POWER_INFO[k].what} (${POWER_INFO[k].key.toUpperCase()})`, () => { if (!sim || !running || sim.over || !sim.powerReady(k)) return; armedPower = armedPower === k ? null : k; armedCall = null; ui() })
+    const b = callButton(k, 'pw', `${POWER_INFO[k].name}: ${POWER_INFO[k].what} (${POWER_INFO[k].key.toUpperCase()})`, () => { if (!sim || !running || sim.over || !sim.powerReady(k)) return; armedPower = armedPower === k ? null : k; armedCall = null; ui() }, POWER_INFO[k].short, POWER_INFO[k].name)
     b.id = 'sup-' + k; b.querySelector('.sub')!.id = 'cd-' + k; box.appendChild(b)
   }
 }
@@ -220,7 +232,9 @@ function ui() {
     : wheelHint
   if (cue !== radioCue) { radioCue = cue; uiRadio() }
   const chip = (txt: string, own: string) => `<span class="chip" data-own="${own}">${txt}</span>`
-  $('chips').innerHTML = mission.hud(sim).map(c => chip(phone ? c.short : c.text, c.own)).join('') + chip(phone ? `CP ${Math.floor(sim.cp)}` : `CP: ${Math.floor(sim.cp)}`, 'khaki') + chip(phone ? `Lost ${sim.stats.specialsLost}` : `Specials lost: ${sim.stats.specialsLost}`, sim.stats.specialsLost ? 'alert' : '')
+  $('chips').innerHTML = (hud.top.objectiveChips ? mission.hud(sim).map(c => chip(phone ? c.short : c.text, c.own)).join('') : '')
+    + (hud.top.cpChip ? chip(phone ? `CP ${Math.floor(sim.cp)}` : `CP: ${Math.floor(sim.cp)}`, 'khaki') : '')
+    + (hud.top.lostChip ? chip(phone ? `Lost ${sim.stats.specialsLost}` : `Specials lost: ${sim.stats.specialsLost}`, sim.stats.specialsLost ? 'alert' : '') : '')
   const t = Math.floor(sim.t); $('clock').textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
   $('pauseBtn').textContent = paused ? (phone ? 'Play' : 'Resume') : 'Pause'; $('ptag').hidden = !(paused && running && !sim.over)
   const sp = speedMul === 0.5 ? '½' : String(speedMul); $('speedBtn').textContent = phone ? `${sp}×` : `Speed ${sp}×`; $('soundBtn').textContent = AUD.on ? 'Sound on' : 'Sound off'
@@ -470,6 +484,21 @@ function frame(now: number) {
   uiT -= dt; if (uiT <= 0) { uiT = 0.25; ui() }
   requestAnimationFrame(frame)
 }
-newGame(); fillBrief(); openMissions()
+newGame(); fillBrief()
+// Inside the HUD lab (/hud/ loads this page with ?hudlab): skip the menus, start Sandbox quietly
+// with Alpha picked, and take new HUD settings from the lab as they change.
+const hudLab = new URLSearchParams(location.search).has('hudlab')
+if (hudLab) {
+  AUD.on = false; tipsSeen = Object.fromEntries(Object.keys(TIPS).map(k => [k, 1]))
+  startGame(mission.standardPowers)
+  const a = liveSquads()[0]; if (a) select(a)
+  window.addEventListener('message', e => {
+    const d = e.data || {}
+    if (d.hud) { hud = d.hud; applyHud(hud); buildCards(); uiRadio(); ui(); rend.resize() }
+    if (d.restart) { startGame(mission.standardPowers); const q = liveSquads()[0]; if (q) select(q) }
+    if (d.call) { armCall(d.call) }
+  })
+  window.parent?.postMessage({ hudReady: true }, '*')
+} else openMissions()
 requestAnimationFrame(frame)
 ;(window as any).__kao = { get sim() { return sim }, rend, startGame, MISSIONS }
