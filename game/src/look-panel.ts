@@ -132,7 +132,7 @@ function unitControls(id: string, rebuild: () => void): Ctl[] {
     num('colorDrift', 'Shade differences', 0, 0.4, 0.01, true), num('dirtDrift', 'Dusty plastic', 0, 0.6, 0.01, true),
     { t: 'h', label: 'Team colors' }, { t: 'colors' },
     { t: 'h', label: 'Motion' },
-    num('walkBob', 'Walk hop', 0, 4, 0.1), num('walkSway', 'Walk sway', 0, 0.2, 0.005), num('meltTime', 'Melt time (s)', 0.3, 5, 0.1),
+    num('meltTime', 'Melt time (s)', 0.3, 5, 0.1),
     { t: 'h', label: 'Map view (game)' },
     num('figureZoom', 'Figures from zoom', 1, 4, 0.1), num('iconSize', 'Icon size', 3, 12, 0.5),
     { t: 'chk', path: ['iconPuddles'], label: 'Puddles in icon view' }, { t: 'chk', path: ['iconHelmets'], label: 'Helmets in icon view' },
@@ -485,13 +485,10 @@ function drawPose(ctx: CanvasRenderingContext2D, kind: RowKind, kit: string | un
     return
   }
   F.arrowUp(face, P, 6.5, 12)
-  const walking = kind === 'rifle' || kind === 'mg' || kind === 'bazooka' || kind === 'flame'
   const firing = kind === 'rifleAim' || kind === 'mgProne'
-  const ph = t * 10.5 + c
   const kick = firing ? Math.max(0, 1 - ((t * (kind === 'mgProne' ? 6 : 1.2) + c * 0.2) % 1) * 5) : 0
   const kb = 1.4 * F.lk(kk, 'recoil')
-  ctx.translate(-Math.cos(face) * kick * kb, -Math.sin(face) * kick * kb * 0.5 - (walking ? Math.abs(Math.sin(ph)) * LOOK.walkBob : 0))
-  if (walking && LOOK.walkSway) ctx.rotate(Math.sin(ph) * LOOK.walkSway)
+  ctx.translate(-Math.cos(face) * kick * kb, -Math.sin(face) * kick * kb * 0.5)
   const vw = F.viewFor(face)
   ctx.scale(F.lk(kk, 'bodyWidth') * (vw.flip ? -1 : 1), F.lk(kk, 'bodyHeight'))
   F.figure(fk, vw.view, kind === 'mgProne', P, false, kind === 'flame' && Math.sin(t * 9) > 0, g, kit)

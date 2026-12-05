@@ -27,7 +27,7 @@ type Part = { k: string; x: number; y: number; vx?: number; vy?: number; life: n
 type Decal = { pal?: Pal; bit?: Bit; k: string; x: number; y: number; t0?: number; col?: string; deep?: string; n?: number[]; face?: number; r?: number; rot?: number; sz?: number; scale?: number; side?: Side }
 type Flyer = { x: number; y: number; z: number; vx: number; vy: number; vz: number; rot: number; vr: number; col: string; deep: string; light: string; done?: boolean; bounced?: boolean; n: number[] }
 // per-figure look and animation state, purely visual
-type Vis = { P: Pal; grime: Grime; ph: number; hopA: number; kick: number; aim: number; setup: number; hull: number; turret: number; tread: number; lx: number; ly: number; fired: number; moving: boolean }
+type Vis = { P: Pal; grime: Grime; kick: number; aim: number; setup: number; hull: number; turret: number; tread: number; lx: number; ly: number; fired: number; moving: boolean }
 // a fallen figure: tips over (or flies), then melts into a puddle
 type Corpse = { x: number; y: number; kind: string; side: Side; P: Pal; t: number; land: number; dir: number; sign: number; maimed: boolean; burn: boolean; n: number[]; fling: { z: number; vx: number; vy: number; vz: number; rot: number; spin: number } | null; done?: boolean }
 // a flying piece of plastic: an arm, a leg, a head, a gun or a helmet
@@ -193,14 +193,13 @@ export class Renderer {
     const sim = this.sim!
     for (const u of sim.units) {
       let v = this.vis.get(u)
-      if (!v) { v = { P: F.variedPal(u.side), grime: F.makeGrime(), ph: Math.random() * 3, hopA: 0, kick: 0, aim: 0, setup: 0, hull: u.face, turret: u.face, tread: 0, lx: u.x, ly: u.y, fired: u.lastFired, moving: false }; this.vis.set(u, v) }
+      if (!v) { v = { P: F.variedPal(u.side), grime: F.makeGrime(), kick: 0, aim: 0, setup: 0, hull: u.face, turret: u.face, tread: 0, lx: u.x, ly: u.y, fired: u.lastFired, moving: false }; this.vis.set(u, v) }
       if (!u.alive) { v.lx = u.x; v.ly = u.y; v.aim = 0; v.setup = 0; v.hull = u.face; v.turret = u.face; continue }
       const d = Math.hypot(u.x - v.lx, u.y - v.ly); v.lx = u.x; v.ly = u.y
       const moving = dt > 0 && d / dt > 3; v.moving = moving
       if (u.lastFired !== v.fired) { v.fired = u.lastFired; v.kick = 1 }
       v.kick = Math.max(0, v.kick - dt * (u.armored ? 4 : 7))
       const busy = !!(u.target && u.target.alive) || sim.t - u.lastFired < 2
-      if (moving) { v.hopA = Math.min(1, v.hopA + dt * 6); v.ph += dt * 10.5 } else v.hopA = Math.max(0, v.hopA - dt * 6)
       v.aim = clamp(v.aim + (bodyOf(u.kind) === 'rifle' && !moving && busy ? dt / 0.2 : -dt / 0.25), 0, 1)
       v.setup = clamp(v.setup + (bodyOf(u.kind) === 'mg' && !moving && busy ? dt / 0.5 : -dt / 0.4), 0, 1)
       if (u.armored) {
@@ -260,8 +259,7 @@ export class Renderer {
     F.setCtx(ctx)
     F.arrowUp(s.face, P, 6.5, 12)
     const c = Math.cos(s.face), sn = Math.sin(s.face), kb = (bodyOf(s.kind) === 'bazooka' ? 4 : 1.4) * F.lk(s.kind, 'recoil')
-    ctx.translate(-c * v.kick * kb, -sn * v.kick * kb * 0.5 - Math.abs(Math.sin(v.ph)) * LOOK.walkBob * v.hopA) // hop and sway are off by default (LOOK.walkBob, walkSway)
-    if (LOOK.walkSway) ctx.rotate(Math.sin(v.ph) * LOOK.walkSway * v.hopA)
+    ctx.translate(-c * v.kick * kb, -sn * v.kick * kb * 0.5)
     const body = bodyOf(s.kind), vw = F.viewFor(s.face), prone = body === 'mg' && v.setup > 0.5
     const fk: FigKind = body === 'rifle' && v.aim > 0.5 ? 'rifleAim' : (body as FigKind)
     ctx.scale(F.lk(s.kind, 'bodyWidth') * (vw.flip ? -1 : 1), F.lk(s.kind, 'bodyHeight'))
