@@ -84,8 +84,8 @@ function uiRadio() {
 
 // ---------------- tips (each shows once ever) ----------------
 const TIPS: Record<string, () => [string, string]> = {
-  select: () => ['Give an order', `${touchUI ? 'Tap' : 'Click'} a squad card, then a sector on the map.`],
-  order: () => ['Attack or Defend', `${touchUI ? 'Tap' : 'Click'} a sector (or an enemy in it), then Attack or Defend. They work out how.`],
+  select: () => ['Give an order', `${touchUI ? 'Tap a squad card, then hold on a sector' : 'Click a squad card, then right-click a sector'} on the map.`],
+  order: () => ['Attack or Defend', `${touchUI ? 'Hold on' : 'Right-click'} a sector (or an enemy in it), then Attack or Defend. They work out how.`],
   callin: () => ['Call in specials', 'MGs beat bazookas, bazookas beat tanks, tanks beat MGs.'],
   respawn: () => ['Riflemen never run out', 'The dead stay dead. Call a fresh squad with the rifle button.'],
   dugin: () => ['Dug in', `Men who sit still for ${STATS.digIn.time} s dig in: harder to kill and to pin, until they move.`],
@@ -104,6 +104,8 @@ function doneTip(id: string) { if (banner?.tip === id) banner.until = 0 }
 const liveSquads = () => sim ? sim.squads.filter(q => q.side === 'khaki' && q.role !== 'convoy' && q.members.some(m => m.alive)) : []
 const selSquads = () => !selected ? [] : allSel ? liveSquads() : [selected]
 function select(sq: Squad | null) { if (!sq || !sq.members.some(m => m.alive)) return; const first = !selected; selected = sq; allSel = false; armedPower = null; doneTip('select'); if (first) queueTip('order'); ui() }
+/** Unpick: nobody selected, so map taps no longer open the Attack/Defend pop-up. */
+function deselect() { selected = null; allSel = false; closeSecPop(); ui() }
 function selectAll() { if (!sim || sim.over) return; const l = liveSquads(); if (!l.length) return; const first = !selected; selected = l[0]; allSel = true; armedPower = null; doneTip('select'); if (first) queueTip('order'); ui() }
 
 // ---------------- squad cards ----------------
@@ -111,13 +113,13 @@ const cardEls = new Map<Squad, HTMLButtonElement>()
 function buildCards() {
   const box = $('squads'); box.innerHTML = ''; cardEls.clear()
   const all = document.createElement('button'); all.type = 'button'; all.className = 'squad allcard'; all.id = 'sq-all'
-  all.innerHTML = '<span class="sq-name">All</span><span class="sq-order">every squad</span>'; all.addEventListener('click', () => selectAll()); box.appendChild(all)
+  all.innerHTML = '<span class="sq-name">All</span><span class="sq-order">every squad</span>'; all.addEventListener('click', () => (allSel ? deselect() : selectAll())); box.appendChild(all)
   if (!sim) return
   for (const sq of sim.squads.filter(s => s.side === 'khaki' && s.role !== 'convoy' && s.members.some(m => m.alive))) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'squad' + (sq.role !== 'rifle' ? ' special' : '')
     const role = sq.role === 'rifle' ? 'Riflemen' : sq.role === 'para' ? 'Paratroopers' : STATS.specials[sq.special!].label
     b.innerHTML = `<span class="sq-key">${sq.num}</span><span class="sq-name">${sq.name}</span><span class="sq-role">${role}</span><span class="pips"></span><span class="sq-order"></span>`
-    b.addEventListener('click', () => { select(sq); const al = sq.members.filter(m => m.alive); if (al.length && rend.view.zoom > 1.05) { const c = centroid(al); rend.centerOn(c.x, c.y - 60) } })
+    b.addEventListener('click', () => { if (sq === selected && !allSel) return deselect(); select(sq); const al = sq.members.filter(m => m.alive); if (al.length && rend.view.zoom > 1.05) { const c = centroid(al); rend.centerOn(c.x, c.y - 60) } })
     box.appendChild(b); cardEls.set(sq, b)
   }
 }
@@ -313,9 +315,8 @@ function tapAt(e: PointerEvent) {
   let best: Squad | null = null, bd = Math.max(16, 26 / rend.view.sc)
   for (const u of sim.units) if (u.alive && u.side === 'khaki' && u.squad.role !== 'convoy') { const d = dist(u, p) - (u.armored ? 12 : 0); if (d < bd) { bd = d; best = u.squad } }
   if (best) { select(best); return }
-  // open ground (or an enemy): with a squad picked, ask Attack or Defend for that sector
-  if (selected && selected.members.some(m => m.alive)) openSecPop(sim.sectorOf(p))
-  else closeSecPop()
+  // open ground (or an enemy): a tap or left-click unpicks. Orders are the long-press / right-click (Matt's ask)
+  if (selected) deselect()
 }
 // + goes straight to full zoom (plastic figures), on the selected squad if there is one
 $('zin').addEventListener('click', () => {
@@ -434,7 +435,7 @@ window.addEventListener('keydown', e => {
   if (k === 'r') return callRifles()
   for (const pk of sim.powers) if (powerText(pk).key === k && sim.powerReady(pk)) { armedPower = armedPower === pk ? null : pk; armedCall = null; ui(); return }
   if (k === 'h') { for (const q of selSquads()) fallBack(q); return }
-  if (k === 'escape') { armedPower = null; armedCall = null; closeSecPop(); ui() }
+  if (k === 'escape') { if (!armedPower && !armedCall && !secPop) return deselect(); armedPower = null; armedCall = null; closeSecPop(); ui(); return }
   if (secPop && (k === 'a' || k === 'd')) { giveSectorOrder(k === 'a' ? 'attack' : 'defend'); return }
 })
 
@@ -451,6 +452,7 @@ function briefShow(i: number) {
 document.querySelectorAll<HTMLElement>('.btab').forEach(el => el.addEventListener('click', () => briefShow(+el.dataset.p!)))
 $('bPrev').addEventListener('click', () => (bPage ? briefShow(bPage - 1) : briefQuick()))
 $('bManual').addEventListener('click', () => briefShow(0))
+document.querySelectorAll('.order-word').forEach(el => { const w = touchUI ? 'hold on' : 'right-click'; el.textContent = el.classList.contains('cap') ? w[0].toUpperCase() + w.slice(1) : w })
 if (!touchUI) document.querySelectorAll('.tap-word').forEach(el => (el.textContent = el.textContent === 'tap' ? 'click' : 'Click'))
 document.querySelectorAll<HTMLElement>('[data-stat]').forEach(el => { el.textContent = String(el.dataset.stat!.split('.').reduce((o: any, k) => o?.[k], STATS)) })
 function fitVV() { try { const h = window.visualViewport ? window.visualViewport.height : window.innerHeight; document.documentElement.style.setProperty('--vvh', Math.round(Math.min(h, window.innerHeight)) + 'px') } catch (_) { /* */ } }
