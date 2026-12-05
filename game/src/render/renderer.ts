@@ -6,6 +6,7 @@ import { LOOK } from '../data/look'
 import { POWERS } from '../data/powers'
 import { centroid, type Sim } from '../sim/sim'
 import { clamp } from '../sim/geom'
+import { sectorName, sectorRect, type Sector } from '../sim/sectors'
 import type { Side, SimEvent, Squad, Unit } from '../sim/types'
 import { paintTerrain, rr } from './terrain'
 import * as F from './figures'
@@ -53,6 +54,8 @@ export class Renderer {
   orderFlash: { x: number; y: number; t0: number } | null = null
   shake = 0; flash = 0
   tagRects: { sq: Squad; x: number; y: number; w: number; h: number }[] = []
+  /** the sector the Attack / Defend pop-up is open on */
+  pickSector: Sector | null = null
   mouse: { x: number; y: number } | null = null; armedPreview = false
 
   constructor(public cv: HTMLCanvasElement) {
@@ -381,6 +384,7 @@ export class Renderer {
     }
     for (const sh of sim.shells) { const left = sh.land - sim.t; if (left < 1.6) { const f = 1 - left / 1.6; ctx.strokeStyle = rgba(sh.run?.k === 'arty' ? POWERS.arty.ring! : '#e27a3b', 0.3 + 0.6 * f); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sh.x, sh.y, 48 * (1 - f * 0.6), 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(sh.x, sh.y, 3, 0, 7); ctx.stroke() } }
     const selSet = new Set(sel.squads)
+    if (this.hud) this.drawSectors(selSet)
     if (this.hud) for (const sq of sim.squads) if (sq.side === 'khaki') this.drawOrder(sq, selSet.has(sq))
     const showAll = !!sim.over || this.reveal
     ctx.font = '600 10px "IBM Plex Mono", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
@@ -399,6 +403,7 @@ export class Renderer {
       else ctx.ellipse(m.x, m.y, 11 * fk, 5 * fk, 0, 0, 7)
       ctx.stroke()
     }
+    for (const s of shown) if (sim.dugIn(s)) this.drawFoxhole(s, fig)
     if (fig) {
       for (const s of shown) this.drawShadow(s)
       const list: { y: number; f: () => void }[] = []
@@ -498,6 +503,40 @@ export class Renderer {
       if (B.charge > 0) { ctx.strokeStyle = '#e27a3b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, 26, -Math.PI / 2, -Math.PI / 2 + B.charge * Math.PI * 2); ctx.stroke() }
     }
   }
+  /** The sector grid, faint, with every sector a khaki squad is ordered into tinted: red for Attack, blue for Defend. */
+  private drawSectors(selSet: Set<Squad>) {
+    const sim = this.sim!, ctx = this.ctx, g = sim.grid, sc = this.view.sc
+    const tint = new Map<string, { s: Sector; atk: boolean; sel: boolean }>()
+    for (const sq of sim.squads) {
+      const o = sq.order; if (sq.side !== 'khaki' || !o.sector || !sq.members.some(m => m.alive)) continue
+      const k = sectorName(o.sector), t = tint.get(k), atk = o.goal === 'attack'
+      tint.set(k, { s: o.sector, atk: atk || !!t?.atk, sel: selSet.has(sq) || !!t?.sel })
+    }
+    for (const t of tint.values()) {
+      const r = sectorRect(g, t.s), col = t.atk ? '226,122,59' : '80,150,225'
+      ctx.fillStyle = `rgba(${col},${t.sel ? 0.16 : 0.09})`; ctx.fillRect(r.x, r.y, r.w, r.h)
+      ctx.strokeStyle = `rgba(${col},${t.sel ? 0.85 : 0.45})`; ctx.lineWidth = (t.sel ? 2 : 1.4) / sc; ctx.strokeRect(r.x + 1 / sc, r.y + 1 / sc, r.w - 2 / sc, r.h - 2 / sc)
+    }
+    ctx.strokeStyle = 'rgba(40,34,20,.28)'; ctx.lineWidth = 1 / sc; ctx.setLineDash([6 / sc, 5 / sc]); ctx.beginPath()
+    for (let i = 1; i < g.cols; i++) { ctx.moveTo(i * g.w, 0); ctx.lineTo(i * g.w, sim.H) }
+    for (let j = 1; j < g.rows; j++) { ctx.moveTo(0, j * g.h); ctx.lineTo(sim.W, j * g.h) }
+    ctx.stroke(); ctx.setLineDash([])
+    if (this.pickSector) { const r = sectorRect(g, this.pickSector); ctx.fillStyle = 'rgba(244,232,196,.12)'; ctx.fillRect(r.x, r.y, r.w, r.h); ctx.strokeStyle = 'rgba(244,232,196,.9)'; ctx.lineWidth = 2 / sc; ctx.strokeRect(r.x, r.y, r.w, r.h) }
+  }
+  /** A dug-in man: a low ring of sandbags round him, open at the back. */
+  private drawFoxhole(s: Unit, fig: boolean) {
+    const ctx = this.ctx, k = fig ? this.FS * this.own(s.kind) : Math.max(1, LOOK.iconSize / this.view.sc / 9), r = (fig ? 11 : 9) * k
+    ctx.save(); ctx.translate(s.x, s.y + (fig ? 1 * k : 0)); if (fig) ctx.scale(1, 0.6)
+    ctx.fillStyle = 'rgba(70,48,18,.28)'; ctx.beginPath(); ctx.arc(0, 0, r + 3 * k, 0, 7); ctx.fill()
+    for (let a = -2.1; a <= 2.11; a += 0.6) {
+      const ang = s.face + a, x = Math.cos(ang) * r, y = Math.sin(ang) * r
+      ctx.save(); ctx.translate(x, y); ctx.rotate(ang + Math.PI / 2)
+      ctx.fillStyle = '#6e5c3a'; rr(ctx, -4 * k, -2.3 * k, 8 * k, 4.6 * k, 1.8 * k); ctx.fill()
+      ctx.fillStyle = 'rgba(222,204,158,.6)'; rr(ctx, -3.3 * k, -2 * k, 6.6 * k, 1.9 * k, 1 * k); ctx.fill()
+      ctx.restore()
+    }
+    ctx.restore()
+  }
   private drawPoint(pt: Sim['points'][number]) {
     const ctx = this.ctx, own = pt.owner, col = own === 'khaki' ? PAL.khaki : own === 'olive' ? PAL.olive : '#bdb39a'
     ctx.save()
@@ -526,7 +565,7 @@ export class Renderer {
     const sim = this.sim!, a = sim.activity(sq)
     let t = ACT_LABEL[a].toUpperCase()
     const col = a === 'pinned' || a === 'attack' || a === 'flank' || a === 'pin' || a === 'capture' ? '#e27a3b'
-      : a === 'fighting' ? '#f3e3a6' : a === 'cover' ? '#9fb7c9' : a === 'waiting' ? '#a29c86' : '#ebe4cf'
+      : a === 'fighting' ? '#f3e3a6' : a === 'cover' || a === 'dugin' ? '#9fb7c9' : a === 'waiting' ? '#a29c86' : '#ebe4cf'
     return [t, col]
   }
   private drawOverlay(sel: SelState, armed: string | null, calling = false) {
@@ -553,6 +592,13 @@ export class Renderer {
       ctx.strokeStyle = 'rgba(255,255,255,.15)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, y, 6, 0, 7); ctx.stroke()
       ctx.strokeStyle = PAL.khaki; ctx.beginPath(); ctx.arc(cx, y, 6, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); ctx.stroke()
     }
+    // sector names along the top and left edges of what's on screen
+    { const g = sim.grid; ctx.font = `600 ${fs}px "IBM Plex Mono", monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+      const top = Math.max(v.oy, 0) + 10, left = Math.max(v.ox, 0) + 10
+      const pill = (t: string, x: number, y: number) => { ctx.fillStyle = 'rgba(20,22,16,.72)'; rr(ctx, x - 8, y - 8, 16, 16, 2); ctx.fill(); ctx.fillStyle = '#e6d39e'; ctx.fillText(t, x, y + 0.5) }
+      // each column's letter near its left edge, each row's number near its top, kept on screen
+      for (let i = 0; i < g.cols; i++) { const x0 = v.ox + i * g.w * v.sc, x1 = x0 + g.w * v.sc, x = clamp(x0 + 14, left + 20, x1 - 14); if (x1 - 14 > left + 20 && x < v.cw - 14) pill(String.fromCharCode(65 + i), x, top) }
+      for (let j = 0; j < g.rows; j++) { const y0 = v.oy + j * g.h * v.sc, y1 = y0 + g.h * v.sc, y = clamp(y0 + 14, top + 20, y1 - 14); if (y1 - 14 > top + 20 && y < v.ch - 14) pill(String(j + 1), left, y) } }
     this.tagRects = []
     for (const sq of sim.squads) {
       if (sq.side !== 'khaki') continue; const al = sq.members.filter(m => m.alive); if (!al.length) continue

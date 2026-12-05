@@ -8,6 +8,8 @@ import { duelStats } from '../src/bot/duel'
 import { reportData } from '../src/sim/report'
 import { centroid, Sim } from '../src/sim/sim'
 import { dist } from '../src/sim/geom'
+import { inSector, sameSector, sectorName } from '../src/sim/sectors'
+import { SECTOR_LINES } from '../src/data/lines'
 import { arena, place, run } from './helpers'
 
 describe('Riflemen: cheap, endless grunts', () => {
@@ -238,75 +240,141 @@ describe('Objectives', () => {
   })
 })
 
-describe('Orders: one press, the squad works out the rest', () => {
-  it('hold on the ground: the squad goes there and takes cover when it stops', () => {
-    const sim = arena({ obstacles: [{ k: 'bags', x: 430, y: 250, w: 60, h: 10 }] })
+describe('Orders: pick a squad, pick a sector, Attack or Defend', () => {
+  // the test arena is 900 x 600: four columns (A-D, 225 px) and three rows (1-3, 200 px). C2 is x 450-675, y 200-400.
+  const C2 = { i: 2, j: 1 }
+  const inC2 = (sim: Sim, p: { x: number; y: number }) => inSector(sim.grid, C2, p)
+  it('the map is split into sectors named like a field map: letters across the top, numbers down the side, A1 top-left', () => {
+    const sim = new Sim(sandbox, { seed: 1, events: false })
+    expect(sim.grid.cols).toBe(6); expect(sim.grid.rows).toBe(4)
+    expect(sectorName(sim.sectorOf({ x: 10, y: 10 }))).toBe('A1')
+    expect(sectorName(sim.sectorOf({ x: 1490, y: 940 }))).toBe('F4')
+    expect(sectorName(sim.sectorOf(sim.point('mast')))).toBe('B2')
+  })
+  it('Defend: the squad goes into the sector carefully, takes cover there and stays inside it', () => {
+    const sim = arena({ obstacles: [{ k: 'bags', x: 560, y: 300, w: 60, h: 10 }] })
     const sq = place(sim, 'khaki', ['rifle', 'rifle', 'rifle'], 420, 500)
-    sim.command(sq, 450, 270)
-    expect(sq.order.type).toBe('move')
+    sim.sectorOrder(sq, 'defend', C2)
+    expect(sq.order.type).toBe('defend'); expect(sq.order.stance).toBe('cautious')
     expect(sim.activity(sq)).toBe('moving')
     run(sim, 25)
-    for (const m of sq.members) expect(Math.hypot(m.x - 450, m.y - 270)).toBeLessThan(110)
+    for (const m of sq.members) expect(inC2(sim, m)).toBe(true)
     expect(sim.activity(sq)).toBe('cover')
   })
-  it(`a squad sitting quietly in cover lies low on its own: olive spots it x${STATS.spotting.lyingLow} as easily`, () => {
-    const sim = arena()
-    const sq = place(sim, 'khaki', ['rifle', 'rifle'], 420, 450)
-    sim.command(sq, 470, 440)
-    expect(sim.watching(sq)).toBe(false)
-    run(sim, 10)
-    expect(sim.watching(sq)).toBe(true)
+  it('Defend: enemies outside the sector are left alone, even in plain sight', () => {
+    const sim = arena(); sim.revealUntil = 1e9
+    const sq = place(sim, 'khaki', ['rifle', 'rifle', 'rifle'], 520, 300)
+    for (const m of sq.members) m.hp = 1e9
+    sim.sectorOrder(sq, 'defend', C2); run(sim, 8)
+    const c0 = centroid(sq.members)
+    const e = place(sim, 'olive', ['rifle'], 300, 60).members[0]; e.hp = 1e9
+    run(sim, 12)
+    expect(dist(centroid(sq.members), c0)).toBeLessThan(30)
+    for (const m of sq.members) expect(inC2(sim, m)).toBe(true)
   })
-  it('hold on an enemy objective: the men fight their way in and spread out inside the circle to capture it', () => {
-    const sim = arena({ points: [{ id: 'hill', name: 'Hill', x: 450, y: 200, r: 70, owner: 'olive' }] })
+  it('Defend: an enemy who comes into the sector gets fought: men out of sight of it move to firing spots inside the sector', () => {
+    // a building in the middle of C2 hides an olive rifleman in its corner from the defenders
+    const sim = arena({ obstacles: [{ k: 'bld', x: 590, y: 230, w: 40, h: 90 }] }); sim.revealUntil = 1e9
+    const sq = place(sim, 'khaki', ['rifle', 'rifle', 'rifle'], 470, 380)
+    for (const m of sq.members) m.hp = 1e9
+    sim.sectorOrder(sq, 'defend', C2); run(sim, 8)
+    const e = place(sim, 'olive', ['rifle'], 650, 225).members[0]; e.hp = 1e9
+    const blind = sq.members.filter(m => !sim.los(m, e)).length
+    run(sim, 15)
+    expect(blind).toBeGreaterThan(0)
+    expect(sq.members.filter(m => !sim.los(m, e)).length).toBeLessThan(blind)
+    for (const m of sq.members) expect(inC2(sim, m)).toBe(true)
+  })
+  it('Defend: once the fight is over, the men go back to their spots', () => {
+    const sim = arena()
+    const sq = place(sim, 'khaki', ['rifle', 'rifle'], 520, 300)
+    sim.sectorOrder(sq, 'defend', C2); run(sim, 8)
+    const m = sq.members[0], post = { ...m.post! }
+    m.x += 50; m.path = null
+    run(sim, 10)
+    expect(dist(m, post)).toBeLessThan(25)
+  })
+  it('Attack: the squad runs in, shooting on the move, and goes after an enemy inside the sector', () => {
+    const sim = arena(); sim.revealUntil = 1e9
+    const sq = place(sim, 'khaki', ['rifle', 'rifle', 'rifle'], 420, 560)
+    const e = place(sim, 'olive', ['rifle'], 620, 230).members[0]; e.hp = 1e9
+    run(sim, 0.5)
+    sim.sectorOrder(sq, 'attack', C2)
+    expect(sq.order.stance).toBe('aggressive')
+    expect(sq.order.target).toBe(e); expect(sim.activity(sq)).toBe('attack')
+    const d0 = dist(centroid(sq.members), e)
+    run(sim, 4)
+    expect(dist(centroid(sq.members), e)).toBeLessThan(d0 - 40)
+  })
+  it('Attack on a sector with an enemy objective in it: the men fight their way in and capture it', () => {
+    const sim = arena({ points: [{ id: 'hill', name: 'Hill', x: 560, y: 300, r: 70, owner: 'olive' }] })
     const sq = place(sim, 'khaki', ['rifle', 'rifle', 'rifle', 'rifle'], 400, 520)
-    sim.command(sq, 450, 200)
+    sim.sectorOrder(sq, 'attack', C2)
     expect(sq.order.type).toBe('attack')
     run(sim, 40)
-    for (const m of sq.members) expect(Math.hypot(m.x - 450, m.y - 200)).toBeLessThan(70)
+    for (const m of sq.members) expect(Math.hypot(m.x - 560, m.y - 300)).toBeLessThan(70)
     expect(sim.point('hill').owner).toBe('khaki')
   })
-  it('hold on an enemy in the open: riflemen charge it, and the whole squad shoots that one first', () => {
-    const sim = arena()
-    const sq = place(sim, 'khaki', ['rifle', 'rifle', 'rifle'], 420, 450)
-    const a = place(sim, 'olive', ['rifle'], 380, 310).members[0], b = place(sim, 'olive', ['rifle'], 470, 300).members[0]
-    a.hp = b.hp = 1e9
-    run(sim, 0.5)
-    sim.command(sq, b.x, b.y, b)
-    expect(sq.order.type).toBe('attack'); expect(sim.activity(sq)).toBe('attack')
-    run(sim, 1)
-    for (const m of sq.members) expect(m.target).toBe(b)
+  it('once an attacked sector is clear, the squad holds it: the Attack turns into a Defend ("C2 clear. Digging in!")', () => {
+    const sim = arena(); sim.revealUntil = 1e9
+    const sq = place(sim, 'khaki', ['rifle', 'rifle', 'rifle'], 420, 560)
+    const e = place(sim, 'olive', ['rifle'], 620, 230).members[0]
+    run(sim, 0.5); sim.sectorOrder(sq, 'attack', C2); run(sim, 3)
+    sim.damage(e, 1e9, 'melt', null)
+    let lines: string[] = []
+    for (let i = 0; i < 30 && sq.order.goal === 'attack'; i++) { run(sim, 1); lines = lines.concat(sim.drainEvents().flatMap(v => (v.e === 'radio' ? [v.text] : []))) }
+    expect(sq.order.goal).toBe('defend'); expect(sq.order.type).toBe('defend')
+    expect(lines).toContain(SECTOR_LINES.clear.replace('{s}', 'C2'))
   })
-  it('Aggressive riflemen facing an enemy dug in behind cover sneak round to a side where it has none', () => {
+  it('on the way, the order never changes: an Attack shot at from outside its sector shoots back on the run and keeps going', () => {
+    const sim = arena(); sim.revealUntil = 1e9
+    const sq = place(sim, 'khaki', ['rifle', 'rifle', 'rifle'], 120, 560)
+    for (const m of sq.members) m.hp = 1e9
+    const e = place(sim, 'olive', ['rifle'], 260, 380).members[0]; e.hp = 1e9
+    sim.sectorOrder(sq, 'attack', C2)
+    run(sim, 30)
+    expect(sameSector(sq.order.sector, C2)).toBe(true)
+    expect(inC2(sim, centroid(sq.members))).toBe(true)
+    expect(e.lastShotAt).toBeGreaterThan(0)
+  })
+  it('Defend goes carefully instead: shot at on the way, the men stop to shoot back', () => {
+    const sim = arena(); sim.revealUntil = 1e9
+    const sq = place(sim, 'khaki', ['rifle', 'rifle', 'rifle'], 120, 560)
+    for (const m of sq.members) m.hp = 1e9
+    const e = place(sim, 'olive', ['rifle'], 260, 380).members[0]; e.hp = 1e9
+    sim.sectorOrder(sq, 'defend', C2)
+    run(sim, 30)
+    expect(sameSector(sq.order.sector, C2)).toBe(true)
+    expect(inC2(sim, centroid(sq.members))).toBe(false)
+  })
+  it('Attack: riflemen facing an enemy dug in behind cover sneak round to a side where it has none', () => {
     // an olive rifleman behind sandbags facing south, khaki coming from the south
-    const sim = arena({ obstacles: [{ k: 'bags', x: 420, y: 255, w: 60, h: 10 }] })
-    const sq = place(sim, 'khaki', ['rifle', 'rifle', 'rifle'], 430, 480); sq.posture = 'aggressive'
-    const t = place(sim, 'olive', ['rifle'], 450, 245).members[0]; t.hp = 1e9
+    const sim = arena({ obstacles: [{ k: 'bags', x: 540, y: 255, w: 60, h: 10 }] }); sim.revealUntil = 1e9
+    const sq = place(sim, 'khaki', ['rifle', 'rifle', 'rifle'], 550, 480)
+    const t = place(sim, 'olive', ['rifle'], 570, 245).members[0]; t.hp = 1e9
     run(sim, 0.5)
-    sim.command(sq, t.x, t.y, t)
+    sim.sectorOrder(sq, 'attack', C2)
     expect(sq.order.type).toBe('flank'); expect(sim.activity(sq)).toBe('flank')
     const spot = { x: sq.order.x, y: sq.order.y }
     expect(sim.world.coverMult(spot, t, STATS.coverHard, STATS.coverScrub)).toBe(1)
-    const a1 = Math.atan2(480 - t.y, 450 - t.x), a2 = Math.atan2(spot.y - t.y, spot.x - t.x)
-    expect(Math.abs(Math.atan2(Math.sin(a2 - a1), Math.cos(a2 - a1)))).toBeGreaterThan(0.8)
   })
   it('flankers that reach the side switch to attacking the target', () => {
-    const sim = arena({ obstacles: [{ k: 'bags', x: 420, y: 255, w: 60, h: 10 }] })
-    const sq = place(sim, 'khaki', ['rifle', 'rifle', 'rifle'], 430, 480); sq.posture = 'aggressive'
-    const t = place(sim, 'olive', ['rifle'], 450, 245).members[0]; t.hp = 1e9
+    const sim = arena({ obstacles: [{ k: 'bags', x: 540, y: 255, w: 60, h: 10 }] }); sim.revealUntil = 1e9
+    const sq = place(sim, 'khaki', ['rifle', 'rifle', 'rifle'], 550, 480)
+    const t = place(sim, 'olive', ['rifle'], 570, 245).members[0]; t.hp = 1e9
     for (const m of sq.members) m.hp = 1e9 // this test is about the route, not the fight
-    run(sim, 0.5); sim.command(sq, t.x, t.y, t)
+    run(sim, 0.5); sim.sectorOrder(sq, 'attack', C2)
     let switched = false
     for (let i = 0; i < 40 && !switched; i++) { for (const m of sq.members) m.supp = 0; run(sim, 1); switched = sq.order.type === 'attack' && sq.order.target === t }
     expect(switched).toBe(true)
   })
-  it(`hold on an enemy with machine gunners: they stay put and pin it (x${STATS.orders.suppress.suppression} suppression, even near misses count)`, () => {
-    const sim = arena()
-    const sq = place(sim, 'khaki', ['mg', 'rifle'], 420, 450)
-    const t = place(sim, 'olive', ['rifle'], 450, 300).members[0]; t.hp = 1e9
+  it(`Attack with machine gunners: they stay put and pin the enemy down (x${STATS.orders.suppress.suppression} suppression, even near misses count)`, () => {
+    const sim = arena(); sim.revealUntil = 1e9
+    const sq = place(sim, 'khaki', ['mg', 'rifle'], 540, 450)
+    const t = place(sim, 'olive', ['rifle'], 570, 300).members[0]; t.hp = 1e9
     run(sim, 0.5)
     const before = sq.members.map(m => [m.x, m.y])
-    sim.command(sq, t.x, t.y, t)
+    sim.sectorOrder(sq, 'attack', C2)
     expect(sq.order.type).toBe('suppress'); expect(sim.activity(sq)).toBe('pin')
     let pinned = 0
     for (let i = 0; i < 8; i++) { run(sim, 0.5); if (t.supp > STATS.pinnedAt) pinned++ }
@@ -341,27 +409,29 @@ describe('Orders: one press, the squad works out the rest', () => {
     const c = { x: sq.members.reduce((a, m) => a + m.x, 0) / 3, y: sq.members.reduce((a, m) => a + m.y, 0) / 3 }
     expect(Math.hypot(c.x - tank.x, c.y - tank.y)).toBeLessThan(90)
   })
-  it('when the enemy it was after dies, the squad digs in where it is', () => {
+  it('a squad whose men are mostly pinned shows as Pinned, and says which sector it is stuck in', () => {
     const sim = arena()
-    const sq = place(sim, 'khaki', ['rifle', 'rifle'], 420, 450)
-    const t = place(sim, 'olive', ['rifle'], 450, 300).members[0]
-    run(sim, 0.5); sim.command(sq, t.x, t.y, t)
-    sim.damage(t, 1e9, 'melt', null)
-    run(sim, 1)
-    expect(sq.order.type).toBe('defend')
-  })
-  it('a squad whose men are mostly pinned shows as Pinned', () => {
-    const sim = arena()
-    const sq = place(sim, 'khaki', ['rifle', 'rifle'], 420, 450)
-    sim.command(sq, 430, 440)
+    const sq = place(sim, 'khaki', ['rifle', 'rifle'], 520, 300)
+    sim.sectorOrder(sq, 'defend', C2)
     for (const m of sq.members) m.supp = 1
     expect(sim.activity(sq)).toBe('pinned')
+    run(sim, 0.6)
+    expect(sim.drainEvents().some(v => v.e === 'radio' && v.text === SECTOR_LINES.pinned.replace('{s}', 'C2'))).toBe(true)
   })
-  it('Fall back (the ↩ next to the posture switch) sends the squad running home to the trucks', () => {
+  it('the radio speaks in sectors: first contact names the sector the enemy is in', () => {
+    const sim = arena()
+    const sq = place(sim, 'khaki', ['rifle', 'rifle'], 520, 330)
+    place(sim, 'olive', ['rifle'], 520, 180)
+    run(sim, 1.5)
+    expect(sim.drainEvents().some(v => v.e === 'radio' && v.from === sq.name && v.text === SECTOR_LINES.contact.replace('{s}', 'C1'))).toBe(true)
+  })
+  it('Fall back (the ↩ next to the squad cards) sends the squad running home to the trucks', () => {
     const sim = arena()
     const sq = place(sim, 'khaki', ['rifle', 'rifle'], 450, 200)
+    sim.sectorOrder(sq, 'attack', C2)
     sim.issue(sq, 'fallback', 0, 0)
     expect(sq.order.x).toBeCloseTo(sq.home.x, -1); expect(sq.order.y).toBeCloseTo(sq.home.y, -1)
+    expect(sq.order.sector).toBeNull()
     expect(sim.activity(sq)).toBe('fallback')
   })
 })
@@ -384,53 +454,61 @@ describe('Crowds', () => {
   })
 })
 
-describe('Postures: how far a squad goes after enemies on its own', () => {
-  // an olive rifleman in plain view, well out of range of the khaki squad
-  const setup = (posture: 'aggressive' | 'defensive' | 'hold') => {
-    const sim = arena(); sim.revealUntil = 1e9
-    const sq = place(sim, 'khaki', ['rifle', 'rifle', 'rifle'], 430, 520); sq.posture = posture
-    for (const m of sq.members) m.hp = 1e9
-    const e = place(sim, 'olive', ['rifle'], 450, 190).members[0]; e.hp = 1e9
-    const c0 = centroid(sq.members)
-    return { sim, sq, e, c0 }
-  }
-  it(`every khaki squad starts ${STATS.postures.default}`, () => {
+describe(`Digging in: sit still ${STATS.digIn.time} s and you get tougher`, () => {
+  it(`a soldier who hasn't walked for ${STATS.digIn.time} s is dug in; walking anywhere loses it`, () => {
     const sim = arena()
-    expect(place(sim, 'khaki', ['rifle'], 430, 520).posture).toBe(STATS.postures.default)
+    const m = place(sim, 'khaki', ['rifle'], 450, 300).members[0]
+    run(sim, STATS.digIn.time - 1); expect(sim.dugIn(m)).toBe(false)
+    run(sim, 1.5); expect(sim.dugIn(m)).toBe(true)
+    sim.issue(m.squad, 'move', 450, 200, true); run(sim, 1)
+    expect(sim.dugIn(m)).toBe(false)
   })
-  it(`Aggressive: goes after any enemy it knows of within ${STATS.postures.aggressive.chase}`, () => {
-    const { sim, sq, e, c0 } = setup('aggressive')
-    run(sim, 12)
-    expect(dist(centroid(sq.members), e)).toBeLessThan(dist(c0, e) - 60)
-  })
-  it(`Defensive: ignores enemies more than ${STATS.postures.defensive.leash} from where it was sent`, () => {
-    const { sim, sq, c0 } = setup('defensive')
-    run(sim, 12)
-    expect(dist(centroid(sq.members), c0)).toBeLessThan(30)
-  })
-  it('Defensive: once the fight is over, the men go back to their spots', () => {
+  it('either side digs in; tanks never do', () => {
     const sim = arena()
-    const sq = place(sim, 'khaki', ['rifle', 'rifle'], 430, 520); sq.posture = 'defensive'
-    sim.command(sq, 440, 500); run(sim, 8)
-    const m = sq.members[0], post = { ...m.post! }
-    m.x += 70; m.path = null
-    run(sim, 10)
-    expect(dist(m, post)).toBeLessThan(25)
+    const o = place(sim, 'olive', ['rifle'], 450, 100).members[0], t = place(sim, 'khaki', ['tank'], 450, 500).members[0]
+    run(sim, STATS.digIn.time + 1)
+    expect(sim.dugIn(o)).toBe(true); expect(sim.dugIn(t)).toBe(false)
   })
-  it('Hold: told to attack an enemy out of reach, the men stay where they are', () => {
-    const { sim, sq, e } = setup('hold')
-    const before = sq.members.map(m => ({ x: m.x, y: m.y }))
-    sim.command(sq, e.x, e.y, e)
-    expect(sim.activity(sq)).toBe('pin')
-    run(sim, 10)
-    sq.members.forEach((m, i) => expect(dist(m, before[i])).toBeLessThan(3))
-  })
-  it('an order on open ground is an attack move: Aggressive squads charge there, the others go steady and stop to fight', () => {
+  it(`dug-in men take x${STATS.digIn.damage} damage from bullets, rockets, shells and grenades`, () => {
     const sim = arena()
-    const a = place(sim, 'khaki', ['rifle'], 300, 520); a.posture = 'aggressive'
-    const d = place(sim, 'khaki', ['rifle'], 600, 520)
-    sim.command(a, 300, 300); sim.command(d, 600, 300)
-    expect(a.order.type).toBe('attack'); expect(d.order.type).toBe('move')
+    const m = place(sim, 'khaki', ['rifle'], 450, 300).members[0]
+    m.stillSince = sim.t - STATS.digIn.time
+    sim.damage(m, 50, 'melt', null)
+    expect(m.hp).toBeCloseTo(STATS.units.rifle.hp - 50 * STATS.digIn.damage, 6)
+    const hp = m.hp; sim.damage(m, 20, 'burst', null)
+    expect(m.hp).toBeCloseTo(hp - 20 * STATS.digIn.damage, 6)
+  })
+  it(`dug-in men get x${STATS.digIn.suppression} of the pinning from fire landing near them`, () => {
+    const pin = (dug: boolean) => {
+      const sim = arena()
+      const m = place(sim, 'khaki', ['rifle'], 450, 300).members[0]; m.hp = 1e9
+      if (dug) m.stillSince = sim.t - STATS.digIn.time
+      sim.explode(450, 360, 10, 0, null, 0.5, 'olive')
+      return m.supp
+    }
+    expect(pin(true)).toBeCloseTo(pin(false) * STATS.digIn.suppression, 6)
+  })
+  it('flames, artillery and airstrikes ignore it', () => {
+    const sim = arena()
+    const m = place(sim, 'khaki', ['rifle'], 450, 300).members[0]; m.hp = 1e9
+    m.stillSince = sim.t - STATS.digIn.time
+    sim.damage(m, 30, 'burn', null); expect(m.hp).toBeCloseTo(1e9 - 30, 3)
+    for (const k of ['arty', 'air'] as const) {
+      const sim2 = arena(), n = place(sim2, 'khaki', ['rifle'], 450, 300).members[0], ref = place(sim2, 'khaki', ['rifle'], 300, 300).members[0]
+      n.stillSince = sim2.t - STATS.digIn.time
+      sim2.explode(450, 300, 20, 30, { k, kills: 0, left: 1 }, 0.5, 'olive')
+      sim2.explode(300, 300, 20, 30, { k, kills: 0, left: 1 }, 0.5, 'olive')
+      expect(n.hp).toBeCloseTo(ref.hp, 6)
+    }
+  })
+  it('a squad that is mostly dug in shows "Dug in" and says so on the radio', () => {
+    const sim = arena()
+    const sq = place(sim, 'khaki', ['rifle', 'rifle'], 520, 300)
+    sim.sectorOrder(sq, 'defend', { i: 2, j: 1 })
+    let said = false
+    for (let i = 0; i < STATS.digIn.time + 15 && !said; i++) { run(sim, 1); said = sim.drainEvents().some(v => v.e === 'radio' && v.text === SECTOR_LINES.dugIn.replace('{s}', 'C2')) }
+    expect(said).toBe(true)
+    expect(sim.activity(sq)).toBe('dugin')
   })
 })
 

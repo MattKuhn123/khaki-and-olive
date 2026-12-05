@@ -10,9 +10,6 @@ export const ICON_PATHS: Record<string, string> = {
   tank: 'M5 19h14a2.5 2.5 0 000-5H5a2.5 2.5 0 000 5zM7 14v-3h9v3M16 12h6',
   flame: 'M12 3c3 4 6 6 6 11a6 6 0 01-12 0c0-3 2-4 3-7 1 2 2 3 3 3 0-3-1-5 0-7z',
   // squad orders
-  aggressive: 'M5 6l6 6-6 6M12 6l6 6-6 6',
-  defensive: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z',
-  hold: 'M6 21V4h11l-2 4 2 4H6',
   fallback: 'M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
 }

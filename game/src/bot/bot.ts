@@ -3,6 +3,7 @@
 import { familyOf, type PowerId, type SpecialId } from '../data/stats'
 import { centroid, Sim } from '../sim/sim'
 import type { Squad } from '../sim/types'
+import { sectorName } from '../sim/sectors'
 import type { MissionDef } from '../missions/types'
 import { polyAt, polyLen, type Convoy } from '../missions/convoy'
 import { BRIDGE, ROAD } from '../missions/frostbite'
@@ -29,12 +30,12 @@ export class Bot {
   private lastOrder = new Map<Squad, string>()
   constructor(private sim: Sim, private style: BotStyle) {}
 
-  private order(sq: Squad, type: 'attack' | 'defend' | 'move', x: number, y: number) {
-    const key = `${type}:${Math.round(x / 40)}:${Math.round(y / 40)}`
-    if (this.lastOrder.get(sq) === key && !(sq.arrived && type === 'attack')) return
-    if (this.lastOrder.get(sq) === key && sq.arrived) return
+  /** Like a player: "Attack C3" or "Defend A2" on the sector holding (x, y). Repeating the same order does nothing. */
+  private order(sq: Squad, goal: 'attack' | 'defend', x: number, y: number) {
+    const sec = this.sim.sectorOf({ x, y }), key = `${goal}:${sectorName(sec)}`
+    if (this.lastOrder.get(sq) === key) return
     this.lastOrder.set(sq, key)
-    this.sim.issue(sq, type, x, y, true)
+    this.sim.sectorOrder(sq, goal, sec, true)
   }
 
   think() { if (this.sim.mission.id === 'frost') this.thinkFrost(); else this.thinkSandbox() }

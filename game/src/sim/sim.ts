@@ -2,15 +2,16 @@
 // mission and a seed and it plays out the same way every time. The game, the
 // tests and the balance bots all drive this same class.
 import { familyOf, rowOf, STATS, type Family, type OrderType, type PowerId, type SpecialId, type UnitKind } from '../data/stats'
-import { ORDER_ACK, SPECIAL_ARRIVE } from '../data/lines'
+import { ORDER_ACK, SECTOR_LINES, SPECIAL_ARRIVE } from '../data/lines'
 import { fill, POWERS } from '../data/powers'
 import type { MissionDef } from '../missions/types'
-import { angleDiff, clamp, compass, dist, mulberry32, type Pt } from './geom'
+import { angleDiff, clamp, dist, mulberry32, type Pt } from './geom'
 import { World } from './world'
+import { clampToSector, gridFor, inSector, sectorAt, sectorCenter, sectorName, sectorRect, type Grid, type Sector } from './sectors'
 import { Script } from '../missions/triggers'
 import type {
   BlastRun, ControlPoint, Crate, DeathKind, Fire, GameStats, Order, ParaDrop, Plane, PowerState, Rocket, SeenRecord,
-  Activity, Posture, RifleState, Shell, Side, SimEvent, Smoke, SpecialState, Squad, Stance, Transport, Uav, Unit,
+  Activity, RifleState, SectorGoal, Shell, Side, SimEvent, Smoke, SpecialState, Squad, Stance, Transport, Uav, Unit,
 } from './types'
 
 export const DT = 1 / 60
@@ -118,7 +119,7 @@ export class Sim {
       id: this.nextId++, side, kind, weapon: U.weapon as any, armored: U.armor === 'armor', x, y, face: side === 'khaki' ? -Math.PI / 2 : Math.PI / 2,
       hp: U.hp, maxHp: U.hp, alive: true, cool: this.rand(), burstLeft: 0, grenadeCool: this.rand() * 3,
       path: null, pi: 0, spot: null, supp: 0, target: null, nextScan: 0, lastFired: -99, lastShotAt: -99, lastTargetAt: -99,
-      moving: false, holding: false, flaming: -99, squad: sq, attacker: null, respawnAt: null,
+      moving: false, holding: false, flaming: -99, squad: sq, attacker: null, respawnAt: null, stillSince: this.t,
     }
     this.units.push(u); return u
   }
@@ -127,7 +128,6 @@ export class Sim {
       id: this.nextId++, side, role, special: opts.special, name, key, num: 0, members: [],
       order: { type: 'defend', x: 0, y: 0, stance: 'cautious', at: 0, quiet: true, initial: true }, arrived: true, ai: opts.ai ?? null,
       home: opts.home ?? spots[0], lastMsg: {}, dead: false, lastReeval: 0, compromisedUntil: 0, noRespawn: true, wp: 0, engaged: false, calledAt: this.t,
-      posture: side === 'khaki' ? STATS.postures.default : undefined,
     }
     spots.forEach((p, i) => sq.members.push(this.makeUnit(side, kinds[i] ?? 'rifle', p.x, p.y, sq)))
     const c = centroid(sq.members); sq.order.x = c.x; sq.order.y = c.y
@@ -145,35 +145,55 @@ export class Sim {
   addCp(n: number) { this.cp = Math.min(STATS.commandPoints.max, this.cp + n) }
 
   // ---------------- orders ----------------
-  /** The player's one press. Ground: an attack move there (an enemy objective: storm it and capture it).
-   *  An enemy: attack it, the way the squad's posture says. A friendly tank: escort it. */
+  /** The player's order: "Attack C3" or "Defend A2".
+   *  Attack: go in and hunt down every enemy inside the sector (storm and take an objective in it),
+   *  then hold it. Defend: go there carefully, take the best cover inside it, fight anything that
+   *  comes in, and never leave it. */
+  sectorOrder(sq: Squad, goal: SectorGoal, s: Sector, quiet = false) {
+    const alive = this.aliveOf(sq); if (!alive.length) return
+    const g = this.grid, rect = sectorRect(g, s), c = sectorCenter(g, s)
+    const pts = this.points.filter(q => !q.base && inSector(g, s, q))
+    let p: Pt = c
+    if (goal === 'attack') {
+      const known = this.enemiesIn(sq.side, s), pt = pts.find(q => q.owner !== sq.side)
+      // enemies already known in there: go straight for the nearest, the squad's own way (see attackPlan)
+      if (known.length) {
+        const sc = centroid(alive), e = known.reduce((a, b) => (Math.hypot(b.x - sc.x, b.y - sc.y) < Math.hypot(a.x - sc.x, a.y - sc.y) ? b : a)).e
+        this.issue(sq, this.attackPlan(sq, e), e.x, e.y, true, e, { sector: s, goal })
+        if (!quiet) sq.order.loud = true
+        if (sq.side === 'khaki' && !quiet) { this.emit({ e: 'radio', from: sq.name, text: SECTOR_LINES.attack.replace('{s}', sectorName(s)), cmd: true }); this.emit({ e: 'orderFlash', x: c.x, y: c.y }) }
+        return
+      }
+      p = pt ?? c
+    } else if (pts.length) p = pts[0]
+    else { const sp = this.world.coverSpots(c.x, c.y, Math.min(rect.w, rect.h) * 0.45, { x: 0, y: -1 }, false).filter(q => inSector(g, s, q, 12)); if (sp.length) p = sp.reduce((a, b) => (b.q > a.q || (b.q === a.q && Math.hypot(b.x - c.x, b.y - c.y) < Math.hypot(a.x - c.x, a.y - c.y)) ? b : a)) }
+    this.issue(sq, goal === 'attack' ? 'attack' : 'defend', p.x, p.y, true, null, { sector: s, goal })
+    if (!quiet) sq.order.loud = true
+    if (sq.side === 'khaki' && !quiet) { this.emit({ e: 'radio', from: sq.name, text: SECTOR_LINES[goal].replace('{s}', sectorName(s)), cmd: true }); this.emit({ e: 'orderFlash', x: c.x, y: c.y }) }
+  }
+  /** The map's sector grid. */
+  get grid() { return this._grid ??= gridFor(this.W, this.H, this.mission.sectors) }
+  private _grid: Grid | null = null
+  sectorOf(p: Pt) { return sectorAt(this.grid, p) }
+  /** Enemies of `side` it knows are inside sector s. */
+  enemiesIn(side: Side, s: Sector) { return this.knownEnemies(side).filter(e => inSector(this.grid, s, e)) }
+  /** Escort a friendly tank or truck: follow it and stay close. */
   command(sq: Squad, x: number, y: number, target: Unit | null = null) {
-    if (target && target.side === sq.side) { if ((target.armored || isCargo(target)) && target.squad !== sq) { this.issue(sq, 'escort', x, y, false, target); return } target = null }
-    if (target) {
-      this.issue(sq, this.attackPlan(sq, target), x, y, false, target)
-      if (sq.posture === 'hold') for (const m of this.aliveOf(sq)) { m.path = null; m.spot = { x: m.x, y: m.y } }
-      return
-    }
-    const pt = this.points.find(q => !q.base && Math.hypot(q.x - x, q.y - y) < q.r && q.owner !== sq.side)
-    this.issue(sq, pt || sq.posture === 'aggressive' ? 'attack' : 'move', x, y)
+    if (target && target.side === sq.side && (target.armored || isCargo(target)) && target.squad !== sq) this.issue(sq, 'escort', x, y, false, target)
   }
-  /** Set how far a squad goes after enemies on its own. */
-  setPosture(sq: Squad, p: Posture) {
-    sq.posture = p; sq.lastReeval = -99
-    if (p === 'hold') for (const m of this.aliveOf(sq)) if (m.path && sq.arrived) { m.path = null; m.spot = { x: m.x, y: m.y } }
-    if (sq.side === 'khaki') this.emit({ e: 'radio', from: sq.name, text: p === 'aggressive' ? 'Going hunting.' : p === 'defensive' ? 'Holding this patch.' : 'Not budging.', cmd: true })
-  }
-  /** How a squad goes after one enemy. Hold: shoot from where they stand. Defensive: fire from cover
-   *  in range. Aggressive: machine gunners pin it, riflemen sneak round an enemy dug in behind cover, the rest charge. */
+  /** How an attacking squad goes after one enemy: machine gunners pin it, riflemen sneak round an enemy
+   *  dug in behind cover, the rest charge. */
   attackPlan(sq: Squad, e: Unit): OrderType {
     const alive = this.aliveOf(sq)
-    if (sq.posture === 'hold') return 'suppress'
     if (!alive.length || e.armored) return 'attack'
-    if (sq.posture === 'defensive') return alive.some(m => fam(m) === 'burst') ? 'suppress' : 'attack'
     if (alive.some(m => fam(m) === 'burst')) return 'suppress'
     if (alive.some(m => fam(m) !== 'bullet') || alive.length < 3) return 'attack'
     return this.world.coverMult(centroid(alive), e, STATS.coverHard, STATS.coverScrub) < 1 ? 'flank' : 'attack'
   }
+  /** A soldier who hasn't walked for STATS.digIn.time seconds is dug in (tanks and trucks never are). */
+  dugIn(u: Unit) { return u.alive && !u.armored && !isCargo(u) && this.t - u.stillSince >= STATS.digIn.time }
+  /** Most of the squad is dug in. */
+  squadDugIn(sq: Squad) { const al = this.aliveOf(sq); return al.length > 0 && al.filter(m => this.dugIn(m)).length >= Math.ceil(al.length / 2) }
   /** What a squad is doing right now, for its map tag, its card and the radio. */
   activity(sq: Squad): Activity {
     const al = this.aliveOf(sq), o = sq.order
@@ -181,6 +201,7 @@ export class Sim {
     const moving = al.some(m => m.path)
     if (o.type === 'fallback') return moving ? 'fallback' : 'cover'
     if (al.filter(m => m.supp > STATS.pinnedAt && !m.armored).length >= Math.ceil(al.length / 2)) return 'pinned'
+    if (!moving && (o.initial || o.type === 'defend' || o.type === 'move') && this.squadDugIn(sq)) return 'dugin'
     if (o.initial) return 'waiting'
     if (o.type === 'escort') return 'escort'
     if (o.type === 'flank') return 'flank'
@@ -195,16 +216,20 @@ export class Sim {
   private objectiveAt(x: number, y: number) { return this.points.find(q => !q.base && Math.hypot(q.x - x, q.y - y) < q.r) ?? null }
   /** Squads settled quietly in cover lie low on their own: they are harder to spot. */
   watching(sq: Squad) { return sq.side === 'khaki' && sq.arrived && !sq.order.initial && (sq.order.type === 'move' || sq.order.type === 'defend') && this.t >= sq.compromisedUntil }
-  /** Give a squad an order. target is the enemy for attack/suppress/flank, or the friend for escort. */
-  issue(sq: Squad, type: OrderType, x: number, y: number, quiet = false, target: Unit | null = null) {
+  /** Give a squad an order. target is the enemy for attack/suppress/flank, or the friend for escort.
+   *  A new order stays part of the squad's sector order (Attack C3...) unless it's a fall back or an escort,
+   *  or `so` names another one (sector null clears it). */
+  issue(sq: Squad, type: OrderType, x: number, y: number, quiet = false, target: Unit | null = null, so?: { sector: Sector | null; goal?: SectorGoal }) {
     const alive = this.aliveOf(sq); if (!alive.length) return
+    const keep = type !== 'fallback' && type !== 'escort'
+    const sector = so ? so.sector : keep ? sq.order.sector ?? null : null, goal = so ? so.goal : keep ? sq.order.goal : undefined
     const stance = ORDER_STANCE[type], W = this.world
     if (target && !target.alive) target = null
     if ((type === 'suppress' || type === 'flank' || type === 'escort') && !target) type = type === 'escort' ? 'move' : 'attack'
     if (target) { x = target.x; y = target.y }
     if (type === 'fallback') { x = sq.home.x; y = sq.home.y }
     const p = W.openPoint(x, y); x = p.x; y = p.y
-    sq.order = { type, x, y, stance, at: this.t, quiet, target }; sq.arrived = false; sq.lastReeval = this.t
+    sq.order = { type, x, y, stance, at: this.t, quiet, target, sector, goal: sector ? goal : undefined }; sq.arrived = false; sq.lastReeval = this.t
     if (target && type !== 'escort') for (const m of alive) if (this.visible(m.side, target)) m.target = target
     if (type === 'suppress' || (type === 'attack' && target)) { this.engageOrder(sq, alive, target!, type, quiet); return }
     if (type === 'flank' && this.flankOrder(sq, alive, target!, quiet)) return
@@ -218,10 +243,12 @@ export class Sim {
       const pt = this.points.find(q => Math.hypot(q.x - x, q.y - y) < q.r)
       let cands = W.coverSpots(x, y, 85, dir, false)
       if (pt) cands = cands.filter(c2 => Math.hypot(c2.x - pt.x, c2.y - pt.y) < pt.r - 12)
+      if (sector) cands = cands.filter(c2 => inSector(this.grid, sector, c2, 8))
       spots = this.pickSpots(cands, x, y, alive.length, dir)
-    } else if (type === 'defend') { const th = this.threatDir(sq.side, x, y, dir); spots = this.pickSpots(W.coverSpots(x, y, 105, th, false), x, y, alive.length, th) }
+    } else if (type === 'defend') { const th = this.threatDir(sq.side, x, y, dir); spots = this.pickSpots(W.coverSpots(x, y, 105, th, false).filter(c2 => !sector || inSector(this.grid, sector, c2, 8)), x, y, alive.length, th) }
     else if (type === 'move' && sq.side === 'khaki') { const th = this.threatDir(sq.side, x, y, dir); spots = this.pickSpots(W.coverSpots(x, y, 105, th, false), x, y, alive.length, th) }
     else spots = this.formation(x, y, alive.length, dir.x, dir.y, 20)
+    if (sector) spots = spots.map(p2 => inSector(this.grid, sector, p2, 6) ? p2 : (q => W.openPoint(q.x, q.y))(clampToSector(this.grid, sector, p2, 12)))
     W.buildDanger(this.knownEnemies(sq.side), type === 'fallback' ? 'fallback' : stance)
     const a = assign(alive, spots)
     for (const m of alive) { const sp = a.get(m)!; m.path = W.findPath(m.x, m.y, sp.x, sp.y, type === 'fallback' ? 'fallback' : stance); m.pi = 0; m.spot = sp; m.post = sp }
@@ -447,7 +474,7 @@ export class Sim {
   }
   private spotArmor(e: Unit) {
     this.stats.oliveTanksSeen++
-    if (this.t - (this.ms.armorSaid ?? -99) > 20) { this.ms.armorSaid = this.t; this.radio('HQ', `Olive tank ${compass(e.x - this.W / 2, e.y - this.H / 2)}! Get bazookas on it.`); this.callout(e.x, e.y, 'ENEMY ARMOR', '#e27a3b') }
+    if (this.t - (this.ms.armorSaid ?? -99) > 20) { this.ms.armorSaid = this.t; this.radio('HQ', `Olive tank in ${sectorName(this.sectorOf(e))}! Get bazookas on it.`); this.callout(e.x, e.y, 'ENEMY ARMOR', '#e27a3b') }
   }
   los(a: Pt, b: Pt) { if (this.smokes.length && this.smokeBlocks(a, b)) return false; return this.world.los(a, b) }
   inSmoke(p: Pt) { return this.smokes.some(m => this.t > m.t0 && (p.x - m.x) ** 2 + (p.y - m.y) ** 2 < (m.R * 0.85) ** 2) }
@@ -510,7 +537,7 @@ export class Sim {
     if (this.t >= s.nextScan) {
       s.nextScan = this.t + 0.25 + this.rand() * 0.1
       const prev = s.target; s.target = this.pickTarget(s)
-      if (s.target && !prev && s.side === 'khaki' && this.say(sq, 'contact', `Contact ${compass(s.target.x - s.x, s.target.y - s.y)}!`, 20)) this.callout(s.x, s.y, 'CONTACT', '#f3e3a6')
+      if (s.target && !prev && s.side === 'khaki' && this.say(sq, 'contact', SECTOR_LINES.contact.replace('{s}', sectorName(this.sectorOf(s.target))), 20)) this.callout(s.x, s.y, 'CONTACT', '#f3e3a6')
     }
     if (s.target && !s.target.alive) s.target = null
     if (s.target) s.lastTargetAt = this.t
@@ -543,6 +570,7 @@ export class Sim {
         else if (this.t - pg.t > (last && dd < STATS.jam.near ? STATS.jam.skip : STATS.jam.giveUp)) { s.path = null; s.spot = { x: s.x, y: s.y }; s.prog = undefined }
       }
     }
+    if (s.moving) s.stillSince = this.t // walking: no longer dug in
     if (fire) {
       const t = s.target!
       this.turn(s, Math.atan2(t.y - s.y, t.x - s.x), dt * (s.armored ? 0.8 : 2))
@@ -640,7 +668,7 @@ export class Sim {
       const dd = Math.hypot(u.x - ex, u.y - ey)
       const sup = s.squad.order.type === 'suppress'
       // suppressing fire is aimed to keep heads down, so even misses pin the target
-      if (dd < 26 || (sup && u === t)) u.supp = Math.min(1, u.supp + (W.suppress ?? 0) * (u === t ? 1 : 0.5) * (sup ? STATS.orders.suppress.suppression : 1))
+      if (dd < 26 || (sup && u === t)) u.supp = Math.min(1, u.supp + (W.suppress ?? 0) * (u === t ? 1 : 0.5) * (sup ? STATS.orders.suppress.suppression : 1) * (this.dugIn(u) ? STATS.digIn.suppression : 1))
     }
     if (hit) {
       if (t.armored) this.emit({ e: 'spark', x: t.x + this.R(-6, 6), y: t.y + this.R(-6, 6) })
@@ -701,10 +729,13 @@ export class Sim {
   damage(t: Unit, amt: number, how: DeathKind, src: Unit | null) {
     if (!t.alive) return
     if (how === 'melt' && isCargo(t)) amt *= STATS.convoy.bulletDamage // truck bodies soak up bullets
+    if (how !== 'burn' && !this.fromAbove() && this.dugIn(t)) amt *= STATS.digIn.damage // a foxhole helps, except against fire and bombs
     t.hp -= amt
     this.emit({ e: 'hurt', x: t.x, y: t.y, side: t.side })
     if (t.hp <= 0) this.kill(t, how, src)
   }
+  /** Is the blast going off right now artillery or an airstrike? Digging in doesn't help against those. */
+  private fromAbove() { const k = this.blast?.run?.k; return k === 'arty' || k === 'air' }
   kill(t: Unit, how: DeathKind, src: Unit | null = null) {
     if (!t.alive) return
     const khaki = t.side === 'khaki', sq = t.squad
@@ -752,7 +783,7 @@ export class Sim {
       const d = Math.hypot(u.x - x, u.y - y)
       if (d < r) this.damage(u, (dmg * (1 - d / r) + 20) * (u.armored ? armorMult : 1), 'burst', null)
       if (u.alive && !u.armored && !isCargo(u) && d < r * 1.7 && d > 0.1) { const push = STATS.blastPush * (1 - d / (r * 1.7)); u.x += ((u.x - x) / d) * push; u.y += ((u.y - y) / d) * push }
-      if (u.alive && d < 110 && !u.armored) { u.supp = Math.min(1, u.supp + 0.6 * (1 - d / 110)); u.squad.compromisedUntil = this.t + 6 }
+      if (u.alive && d < 110 && !u.armored) { u.supp = Math.min(1, u.supp + 0.6 * (1 - d / 110) * (this.dugIn(u) && !this.fromAbove() ? STATS.digIn.suppression : 1)); u.squad.compromisedUntil = this.t + 6 }
     }
     const bk = this.blast.kills; this.blast = prevBlast
     this.mission.onBlast?.(this, x, y, r, dmg, side)
@@ -784,12 +815,13 @@ export class Sim {
     if (arrived && !sq.arrived) {
       sq.arrived = true
       if (sq.side === 'khaki' && !o.quiet) this.radio(sq.name, o.type === 'fallback' ? 'Back at the trucks.' : o.type === 'move' || o.type === 'defend' ? 'In cover, eyes open.' : 'In position.')
+      else if (sq.side === 'khaki' && o.sector && o.loud) this.radio(sq.name, SECTOR_LINES[o.goal === 'attack' ? 'arriveAttack' : 'arriveDefend'].replace('{s}', sectorName(o.sector)))
     }
     if (sq.side === 'khaki') {
       const pinned = alive.filter(m => m.supp > STATS.pinnedAt && !m.armored).length
       const act = this.activity(sq)
-      if (act !== sq.act) { sq.act = act; if (act === 'capture') { const pt = this.objectiveAt(o.x, o.y); if (pt) this.say(sq, 'capture', `In the ${pt.name}. Taking it!`, 20) } }
-      if (pinned >= Math.ceil(alive.length / 2) && o.type !== 'fallback' && this.say(sq, 'pinned', "We're pinned down!", 25)) { const c = centroid(alive); this.callout(c.x, c.y, 'PINNED', '#e27a3b') }
+      if (act !== sq.act) { sq.act = act; if (act === 'dugin' && !o.initial) this.say(sq, 'dugin', SECTOR_LINES.dugIn.replace('{s}', sectorName(this.sectorOf(centroid(alive)))), 45); if (act === 'capture') { const pt = this.objectiveAt(o.x, o.y); if (pt) this.say(sq, 'capture', `In the ${pt.name}. Taking it!`, 20) } }
+      if (pinned >= Math.ceil(alive.length / 2) && o.type !== 'fallback' && this.say(sq, 'pinned', SECTOR_LINES.pinned.replace('{s}', sectorName(this.sectorOf(centroid(alive)))), 25)) { const c = centroid(alive); this.callout(c.x, c.y, 'PINNED', '#e27a3b') }
     }
     if (sq.ai === 'patrol') {
       const wps: Pt[] = this.ms.patrol ?? []
@@ -804,6 +836,7 @@ export class Sim {
     if (tg && !tg.alive) {
       o.target = null
       if (o.type === 'escort') { if (sq.side === 'khaki') this.radio(sq.name, "We lost who we were guarding. Holding here."); this.issue(sq, 'defend', o.x, o.y, true) }
+      else if (o.sector && o.goal) { sq.lastReeval = -99; this.sectorThink(sq, alive, arrived) }
       else { if (sq.side === 'khaki') this.radio(sq.name, 'Target down.'); const c = centroid(alive); this.issue(sq, 'defend', c.x, c.y, true) }
       return
     }
@@ -812,32 +845,70 @@ export class Sim {
       if (this.t - sq.lastReeval > (o.type === 'escort' ? 1.2 : 2.5) && o.type !== 'flank') {
         sq.lastReeval = this.t
         const moved = Math.hypot(tg.x - o.x, tg.y - o.y)
-        if (moved > (o.type === 'escort' ? 30 : 60) && !(sq.posture === 'hold' && o.type !== 'escort')) { this.issue(sq, o.type, tg.x, tg.y, true, tg); return }
+        if (moved > (o.type === 'escort' ? 30 : 60)) { this.issue(sq, o.type, tg.x, tg.y, true, tg); return }
         if (o.type !== 'escort') for (const m of alive) if (this.visible(sq.side, tg) && dist(m, tg) <= STATS.weapons[m.weapon].range && this.los(m, tg)) m.target = tg
       }
       return
     }
-    // Khaki squads go after enemies on their own as far as their posture allows.
-    if (sq.side === 'khaki' && sq.posture && o.type !== 'fallback' && o.type !== 'escort') {
-      if (this.t - sq.lastReeval < 2.5) return
-      sq.lastReeval = this.t
-      if (sq.posture === 'aggressive') { const c = centroid(alive); this.chase(sq, alive, c.x, c.y, STATS.postures.aggressive.chase, false) }
-      else if (sq.posture === 'defensive') {
-        const L = STATS.postures.defensive.leash
-        if (!this.chase(sq, alive, o.x, o.y, L, true))
-          for (const m of alive) if (!m.path && !m.target && m.post && dist(m, m.post) > 24 && this.t - m.lastFired > 3) this.setPath(m, m.post, o.stance)
-      }
-      return
-    }
+    // A sector order: Attack hunts the sector down, Defend holds it.
+    if (o.sector && o.goal && o.type !== 'fallback' && o.type !== 'escort') { this.sectorThink(sq, alive, arrived); return }
     // Attack: units with nothing in sight find a firing spot on enemies near the objective.
     if (o.type === 'attack' && this.t - sq.lastReeval > 2.5) {
       sq.lastReeval = this.t
-      if (!this.chase(sq, alive, o.x, o.y, 280, false) && arrived && sq.side === 'olive') this.issue(sq, 'defend', o.x, o.y, true)
+      if (!this.chase(sq, alive, o.x, o.y, 280) && arrived && sq.side === 'olive') this.issue(sq, 'defend', o.x, o.y, true)
     }
   }
+  /** Attack: go after the enemies known to be inside the sector one by one (the squad picks how: see
+   *  attackPlan), take any objective in it, and once it's clear, hold it (the order turns into Defend).
+   *  Defend: fight anything inside the sector from firing spots inside it, then go back to cover. */
+  private sectorThink(sq: Squad, alive: Unit[], arrived: boolean) {
+    const o = sq.order, s = o.sector!, g = this.grid
+    if (this.t - sq.lastReeval < 2.5) return
+    sq.lastReeval = this.t
+    if (o.goal === 'attack') {
+      const c = centroid(alive), known = this.enemiesIn(sq.side, s)
+      if (known.length) {
+        const e = known.reduce((a, b) => (Math.hypot(b.x - c.x, b.y - c.y) < Math.hypot(a.x - c.x, a.y - c.y) ? b : a)).e
+        if (o.target !== e) this.issue(sq, this.attackPlan(sq, e), e.x, e.y, true, e)
+        return
+      }
+      const pt = this.points.find(q => !q.base && q.owner !== sq.side && inSector(g, s, q))
+      if (pt) {
+        // storm the objective: get inside its circle and stay there until it's ours
+        if (o.target || Math.hypot(o.x - pt.x, o.y - pt.y) > pt.r || (arrived && !alive.some(m => dist(m, pt) < pt.r))) this.issue(sq, 'attack', pt.x, pt.y, true)
+        return
+      }
+      // nobody left to fight: get into the sector, then it's ours
+      if (!inSector(g, s, c)) { if (arrived) this.sectorOrder(sq, 'attack', s, true); return }
+      if (arrived) {
+        if (sq.side === 'khaki') this.radio(sq.name, SECTOR_LINES.clear.replace('{s}', sectorName(s)))
+        this.sectorOrder(sq, 'defend', s, true)
+      }
+      return
+    }
+    // Defend
+    if (!this.chaseIn(sq, alive, s))
+      for (const m of alive) if (!m.path && !m.target && m.post && dist(m, m.post) > 24 && this.t - m.lastFired > 3) this.setPath(m, m.post, o.stance)
+  }
+  /** Idle men with nothing to shoot find a firing spot, inside the sector, on known enemies inside it. */
+  private chaseIn(sq: Squad, alive: Unit[], s: Sector) {
+    const known = this.enemiesIn(sq.side, s)
+    if (!known.length) return false
+    const taken = alive.filter(m => m.spot).map(m => m.spot!)
+    for (const m of alive) {
+      if (m.path || m.target || this.t - m.lastTargetAt < 3) continue
+      let e: SeenRecord | null = null, bd = 1e9
+      for (const k of known) { const d = Math.hypot(k.x - m.x, k.y - m.y) + this.targetScore(m, k.e, 0); if (d < bd) { bd = d; e = k } }
+      if (!e) continue
+      const [minD, maxD] = fam(m) === 'flame' ? [25, 65] : fam(m) === 'rocket' ? (e.e.armored ? [110, 190] : [120, 200]) : m.armored ? [80, 170] : [45, 110]
+      const p = this.firePosition(m, e, minD, maxD, taken, q => inSector(this.grid, s, q, 6))
+      if (p) { this.setPath(m, p, sq.order.stance); taken.push(p) }
+    }
+    return true
+  }
   /** Idle men with nothing to shoot find a firing spot on known enemies within r of (cx, cy).
-   *  leash: the firing spot must also be within r. Returns whether there was anyone to go after. */
-  private chase(sq: Squad, alive: Unit[], cx: number, cy: number, r: number, leash: boolean) {
+   *  Returns whether there was anyone to go after. */
+  private chase(sq: Squad, alive: Unit[], cx: number, cy: number, r: number) {
     const known = this.knownEnemies(sq.side).filter(e => Math.hypot(e.x - cx, e.y - cy) < r)
     if (!known.length) return false
     const taken = alive.filter(m => m.spot).map(m => m.spot!)
@@ -848,17 +919,17 @@ export class Sim {
       if (!e) continue
       const [minD, maxD] = fam(m) === 'flame' ? [25, 65] : fam(m) === 'rocket' ? (e.e.armored ? [110, 190] : [120, 200]) : m.armored ? [80, 170] : [45, 110]
       const p = this.firePosition(m, e, minD, maxD, taken)
-      if (p && (!leash || Math.hypot(p.x - cx, p.y - cy) <= r)) { this.setPath(m, p, sq.order.stance); taken.push(p) }
+      if (p) { this.setPath(m, p, sq.order.stance); taken.push(p) }
     }
     return true
   }
-  private firePosition(m: Unit, e: Pt, minD: number, maxD: number, taken: Pt[]) {
+  private firePosition(m: Unit, e: Pt, minD: number, maxD: number, taken: Pt[], ok?: (p: Pt) => boolean) {
     let best: Pt | null = null, bs = 1e9; const Wd = this.world
     for (let a = 0; a < 16; a++) for (const rr of [minD, (minD + maxD) / 2, maxD]) {
       const ang = (a / 16) * Math.PI * 2, x = e.x + Math.cos(ang) * rr, y = e.y + Math.sin(ang) * rr
       if (x < 12 || y < 12 || x > this.W - 12 || y > this.H - 12) continue
       if (Wd.blocked[Wd.cellOf(x, y)] || Wd.pointBlocked(x, y)) continue
-      const p = { x, y }; if (!this.world.los(p, e)) continue
+      const p = { x, y }; if ((ok && !ok(p)) || !this.world.los(p, e)) continue
       let sc = Math.hypot(x - m.x, y - m.y) - (Wd.hasCover(p) ? 30 : 0) - (Wd.inScrub(p) ? 12 : 0)
       if (taken.some(t => Math.hypot(t.x - x, t.y - y) < 16)) sc += 60
       if (sc < bs) { bs = sc; best = p }

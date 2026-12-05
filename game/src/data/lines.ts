@@ -9,7 +9,18 @@ export const ORDER_ACK: Record<OrderType, string> = {
 /** Map tag and squad card text for what a squad is doing. */
 export const ACT_LABEL: Record<import('../sim/types').Activity, string> = {
   regroup: 'Regrouping', pinned: 'Pinned!', fallback: 'Falling back', escort: 'Escorting', flank: 'Flanking', pin: 'Pinning',
-  attack: 'Attacking', capture: 'Capturing', moving: 'Moving', fighting: 'Fighting', cover: 'In cover', waiting: 'Waiting',
+  attack: 'Attacking', capture: 'Capturing', moving: 'Moving', fighting: 'Fighting', cover: 'In cover', waiting: 'Waiting', dugin: 'Dug in',
+}
+/** What a squad says about its sector orders. {s} is the sector's name, like C3. */
+export const SECTOR_LINES = {
+  attack: 'Moving on {s}!',
+  defend: "Heading for {s}. We'll hold it.",
+  arriveAttack: 'In {s}. Clearing it!',
+  arriveDefend: 'In {s}. Eyes open.',
+  clear: '{s} clear. Digging in!',
+  dugIn: 'Dug in at {s}.',
+  contact: 'Contact, {s}!',
+  pinned: 'Pinned down in {s}!',
 }
 export const SPECIAL_ARRIVE: Record<string, string> = {
   mg: 'MG team up. Point us at their infantry.',

@@ -14,7 +14,8 @@ import { clamp, dist } from './sim/geom'
 import { fmtT, RANKS, reportData } from './sim/report'
 import { loadoutOk, reqOf } from './sim/loadout'
 import { centroid, DT, Sim } from './sim/sim'
-import type { Posture, Squad, Unit } from './sim/types'
+import type { SectorGoal, Squad, Unit } from './sim/types'
+import { sectorCenter, sectorName, type Sector } from './sim/sectors'
 
 const $ = (id: string) => document.getElementById(id)!
 const touchUI = window.matchMedia?.('(pointer: coarse)').matches
@@ -45,7 +46,7 @@ let loadout: PowerId[] = loadPowers(mission)
 function newGame(powers = loadout) {
   sim = new Sim(mission, { seed: (Math.random() * 1e9) | 0, powers })
   rend.setSim(sim, true)
-  selected = null; allSel = false; armedPower = null; armedCall = null; radioLog.length = 0
+  selected = null; allSel = false; armedPower = null; armedCall = null; radioLog.length = 0; closeSecPop()
   buildCards(); buildCallIn(); drainEvents(); ui()
 }
 function startGame(powers: PowerId[]) {
@@ -78,11 +79,11 @@ function uiRadio() {
 
 // ---------------- tips (each shows once ever) ----------------
 const TIPS: Record<string, () => [string, string]> = {
-  select: () => ['Give an order', touchUI ? 'Hold the map to send everyone, or tap a card for one squad.' : 'Right-click the map to send everyone, or click a card for one squad.'],
-  order: () => ['Give an order', touchUI ? 'Hold the map where they go, or hold an enemy to attack it. They work out how.' : 'Right-click where they go, or right-click an enemy to attack it. They work out how.'],
+  select: () => ['Give an order', `${touchUI ? 'Tap' : 'Click'} a squad card, then a sector on the map.`],
+  order: () => ['Attack or Defend', `${touchUI ? 'Tap' : 'Click'} a sector (or an enemy in it), then Attack or Defend. They work out how.`],
   callin: () => ['Call in specials', 'MGs beat bazookas, bazookas beat tanks, tanks beat MGs.'],
   respawn: () => ['Riflemen never run out', 'The dead stay dead. Call a fresh squad with the rifle button.'],
-  posture: () => ['Change how they fight', `${touchUI ? 'Tap' : 'Click'} a picked squad's card again: Aggressive, Defensive, Hold.`],
+  dugin: () => ['Dug in', `Men who sit still for ${STATS.digIn.time} s dig in: harder to kill and to pin, until they move.`],
 }
 let tipsSeen: Record<string, number> = {}; try { tipsSeen = JSON.parse(localStorage.getItem('kao2-tips') || '{}') || {} } catch (_) { /* */ }
 let tipQ: string[] = []
@@ -97,7 +98,7 @@ function doneTip(id: string) { if (banner?.tip === id) banner.until = 0 }
 // ---------------- selection ----------------
 const liveSquads = () => sim ? sim.squads.filter(q => q.side === 'khaki' && q.role !== 'convoy' && q.members.some(m => m.alive)) : []
 const selSquads = () => !selected ? [] : allSel ? liveSquads() : [selected]
-function select(sq: Squad | null) { if (!sq || !sq.members.some(m => m.alive)) return; const first = !selected; if (!first) queueTip('posture'); selected = sq; allSel = false; armedPower = null; doneTip('select'); if (first) queueTip('order'); ui() }
+function select(sq: Squad | null) { if (!sq || !sq.members.some(m => m.alive)) return; const first = !selected; selected = sq; allSel = false; armedPower = null; doneTip('select'); if (first) queueTip('order'); ui() }
 function selectAll() { if (!sim || sim.over) return; const l = liveSquads(); if (!l.length) return; const first = !selected; selected = l[0]; allSel = true; armedPower = null; doneTip('select'); if (first) queueTip('order'); ui() }
 
 // ---------------- squad cards ----------------
@@ -105,29 +106,15 @@ const cardEls = new Map<Squad, HTMLButtonElement>()
 function buildCards() {
   const box = $('squads'); box.innerHTML = ''; cardEls.clear()
   const all = document.createElement('button'); all.type = 'button'; all.className = 'squad allcard'; all.id = 'sq-all'
-  all.innerHTML = '<span class="sq-name">All</span><span class="sq-order">every squad</span>'; all.addEventListener('click', () => (allSel ? cyclePosture() : selectAll())); box.appendChild(all)
+  all.innerHTML = '<span class="sq-name">All</span><span class="sq-order">every squad</span>'; all.addEventListener('click', () => selectAll()); box.appendChild(all)
   if (!sim) return
   for (const sq of sim.squads.filter(s => s.side === 'khaki' && s.role !== 'convoy' && s.members.some(m => m.alive))) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'squad' + (sq.role !== 'rifle' ? ' special' : '')
     const role = sq.role === 'rifle' ? 'Riflemen' : sq.role === 'para' ? 'Paratroopers' : STATS.specials[sq.special!].label
-    b.innerHTML = `<span class="sq-key">${sq.num}</span><span class="sq-name">${sq.name}</span><span class="sq-role">${role}</span><span class="pips"></span><span class="sq-order"></span><span class="sq-post"></span>`
-    b.addEventListener('click', () => { if (selected === sq && !allSel) { cyclePosture(); return } select(sq); const al = sq.members.filter(m => m.alive); if (al.length && rend.view.zoom > 1.05) { const c = centroid(al); rend.centerOn(c.x, c.y - 60) } })
+    b.innerHTML = `<span class="sq-key">${sq.num}</span><span class="sq-name">${sq.name}</span><span class="sq-role">${role}</span><span class="pips"></span><span class="sq-order"></span>`
+    b.addEventListener('click', () => { select(sq); const al = sq.members.filter(m => m.alive); if (al.length && rend.view.zoom > 1.05) { const c = centroid(al); rend.centerOn(c.x, c.y - 60) } })
     box.appendChild(b); cardEls.set(sq, b)
   }
-}
-function setPosture(p: Posture) {
-  if (!sim || sim.over || !selected) return
-  for (const q of allSel ? liveSquads() : [selected]) sim.setPosture(q, p)
-  drainEvents(); ui()
-}
-// Tapping the picked squad's card again steps its posture round: Aggressive, Defensive, Hold.
-const POSTURES: Posture[] = ['aggressive', 'defensive', 'hold']
-const P_NAME: Record<Posture, string> = { aggressive: 'Aggressive', defensive: 'Defensive', hold: 'Hold' }
-let postureFlash = 0
-function cyclePosture() {
-  const qs = selSquads(); if (!qs.length) return
-  const next = POSTURES[(POSTURES.indexOf(qs[0].posture ?? 'defensive') + 1) % POSTURES.length]
-  postureFlash = performance.now() + 1600; doneTip('posture'); setPosture(next)
 }
 $('fallBtn').innerHTML = icon('fallback', 22)
 $('fallBtn').addEventListener('click', () => { if (selected) for (const q of allSel ? liveSquads() : [selected]) fallBack(q) })
@@ -146,12 +133,10 @@ function updateCards() {
     b.querySelector('.pips')!.innerHTML = sq.members.map(m => `<span class="pip ${!m.alive ? 'gone' : m.hp < m.maxHp * 0.6 ? 'hurt' : ''}"></span>`).join('')
     const oe = b.querySelector('.sq-order')!
     b.classList.toggle('dead', !al.length)
-    const act = sim.activity(sq), flash = performance.now() < postureFlash && (allSel || sq === selected)
-    const pos: Posture = sq.posture ?? 'defensive'
-    oe.textContent = flash ? P_NAME[pos] : ACT_LABEL[act]
-    oe.classList.toggle('pin', !flash && act === 'pinned'); oe.classList.toggle('flash', flash)
-    const pe = b.querySelector<HTMLElement>('.sq-post')!
-    if (pe.dataset.p !== pos) { pe.dataset.p = pos; pe.innerHTML = icon(pos, 16); pe.title = P_NAME[pos] }
+    const act = sim.activity(sq), sec = sq.order.sector
+    oe.textContent = ACT_LABEL[act] + (sec && act !== 'pinned' && act !== 'regroup' ? ` ${sectorName(sec)}` : '')
+    oe.classList.toggle('pin', act === 'pinned')
+    if (act === 'dugin') queueTip('dugin')
   }
   $('sq-all').classList.toggle('sel', allSel)
 }
@@ -201,8 +186,7 @@ function landCall(at: { x: number; y: number }) {
 function callRifles() { armCall('rifles') }
 function callIn(id: SpecialId) { armCall(id) }
 // ---------------- the HUD ----------------
-let wheelHint = '', wheelUses = 0
-try { wheelUses = +(localStorage.getItem('kao-wheel') || 0) } catch (_) { /* */ }
+let wheelHint = ''
 function ui() {
   if (!sim) return
   const phone = phoneQ()
@@ -305,6 +289,7 @@ cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', e
 cv.addEventListener('wheel', e => { e.preventDefault(); const m = localXY(e.clientX, e.clientY); rend.zoomAt(rend.view.zoom * (e.deltaY < 0 ? 1.18 : 1 / 1.18), m.x, m.y) }, { passive: false })
 function tapAt(e: PointerEvent) {
   if (!sim || !running || sim.over) return
+  if (secPop) closeSecPop()
   const p = toWorld(e.clientX, e.clientY), l = localXY(e.clientX, e.clientY)
   if (armedCall) { landCall(sim.nearestCp(p)); return }
   if (armedPower) { sim.callPower(armedPower, p); armedPower = null; drainEvents(); ui(); return }
@@ -312,7 +297,10 @@ function tapAt(e: PointerEvent) {
   if (tag) { select(tag.sq); return }
   let best: Squad | null = null, bd = Math.max(16, 26 / rend.view.sc)
   for (const u of sim.units) if (u.alive && u.side === 'khaki' && u.squad.role !== 'convoy') { const d = dist(u, p) - (u.armored ? 12 : 0); if (d < bd) { bd = d; best = u.squad } }
-  if (best) select(best)
+  if (best) { select(best); return }
+  // open ground (or an enemy): with a squad picked, ask Attack or Defend for that sector
+  if (selected && selected.members.some(m => m.alive)) openSecPop(sim.sectorOf(p))
+  else closeSecPop()
 }
 // + goes straight to full zoom (plastic figures), on the selected squad if there is one
 $('zin').addEventListener('click', () => {
@@ -352,20 +340,51 @@ function pressContext(p: { x: number; y: number }, mine: Set<Squad>): PressCtx {
   if (best) return { kind: 'friend', u: best }
   return { kind: 'ground' }
 }
-/** One press, one order: go there, attack that, or escort that tank. The squad works out the rest. */
+/** A long press (or right-click): on one of your tanks or trucks, escort it. Anywhere else: Attack or Defend
+ *  that sector. With nobody picked, the order goes to everyone. */
 function pressOrder(cx: number, cy: number) {
   if (!sim || !running || sim.over) return
   const p = toWorld(cx, cy)
   armedPower = null; armedCall = null
-  // nobody picked yet: the order goes to everyone
   if (!(selected && selected.members.some(m => m.alive))) { selectAll(); if (!selected) return }
-  const sq = selected!
-  const squads = allSel ? liveSquads() : [sq]
+  const squads = allSel ? liveSquads() : [selected!]
   const ctx = pressContext(p, new Set(squads))
-  const target = ctx.kind === 'ground' ? null : ctx.u
-  for (const q of squads) { if (target && q === target.squad) continue; sim.command(q, target ? target.x : p.x, target ? target.y : p.y, target) }
-  wheelHint = ''; drainEvents(); doneTip('order'); queueTip('callin'); wheelUses++; try { localStorage.setItem('kao-wheel', String(wheelUses)) } catch (_) { /* */ }
-  ui()
+  if (ctx.kind === 'friend') {
+    for (const q of squads) if (q !== ctx.u.squad) sim.command(q, ctx.u.x, ctx.u.y, ctx.u)
+    closeSecPop(); wheelHint = ''; drainEvents(); ui(); return
+  }
+  openSecPop(sim.sectorOf(p))
+}
+
+// ---------------- the sector pop-up: Attack C3 / Defend C3 ----------------
+let secPop: Sector | null = null
+const popEl = document.createElement('div'); popEl.className = 'secpop'; popEl.hidden = true
+popEl.innerHTML = '<button type="button" class="atk"></button><button type="button" class="dfd"></button>'
+mapwrap.appendChild(popEl)
+const [atkBtn, dfdBtn] = [...popEl.querySelectorAll('button')] as HTMLButtonElement[]
+atkBtn.addEventListener('click', () => giveSectorOrder('attack')); dfdBtn.addEventListener('click', () => giveSectorOrder('defend'))
+for (const ev of ['pointerdown', 'pointerup', 'wheel'] as const) popEl.addEventListener(ev, e => e.stopPropagation())
+function openSecPop(s: Sector) {
+  secPop = s; const n = sectorName(s)
+  atkBtn.textContent = `ATTACK ${n}`; dfdBtn.textContent = `DEFEND ${n}`
+  atkBtn.title = touchUI ? '' : 'A'; dfdBtn.title = touchUI ? '' : 'D'
+  popEl.hidden = false; placeSecPop(); rend.pickSector = s
+}
+function closeSecPop() { secPop = null; popEl.hidden = true; rend.pickSector = null }
+/** Keep the pop-up on its sector as the map pans and zooms, inside the map. */
+function placeSecPop() {
+  if (!secPop || !sim) return
+  const c = sectorCenter(sim.grid, secPop), p = rend.w2s(c.x, c.y), cvR = cv.getBoundingClientRect(), wr = mapwrap.getBoundingClientRect()
+  const w = popEl.offsetWidth || 140, h = popEl.offsetHeight || 100
+  const x = clamp(p.x + cvR.left - wr.left, w / 2 + 4, wr.width - w / 2 - 4), y = clamp(p.y + cvR.top - wr.top, h / 2 + 4, wr.height - h / 2 - 4)
+  popEl.style.left = x + 'px'; popEl.style.top = y + 'px'
+}
+function giveSectorOrder(goal: SectorGoal) {
+  if (!sim || !secPop || sim.over) { closeSecPop(); return }
+  const s = secPop
+  if (!(selected && selected.members.some(m => m.alive))) selectAll()
+  for (const q of allSel ? liveSquads() : selected ? [selected] : []) sim.sectorOrder(q, goal, s)
+  closeSecPop(); wheelHint = ''; drainEvents(); doneTip('order'); queueTip('callin'); ui()
 }
 
 // ---------------- buttons and keys ----------------
@@ -400,7 +419,8 @@ window.addEventListener('keydown', e => {
   if (k === 'r') return callRifles()
   for (const pk of sim.powers) if (powerText(pk).key === k && sim.powerReady(pk)) { armedPower = armedPower === pk ? null : pk; armedCall = null; ui(); return }
   if (k === 'h') { for (const q of selSquads()) fallBack(q); return }
-  if (k === 'escape') { armedPower = null; armedCall = null; ui() }
+  if (k === 'escape') { armedPower = null; armedCall = null; closeSecPop(); ui() }
+  if (secPop && (k === 'a' || k === 'd')) { giveSectorOrder(k === 'a' ? 'attack' : 'defend'); return }
 })
 
 // ---------------- briefing ----------------
@@ -416,7 +436,8 @@ function briefShow(i: number) {
 document.querySelectorAll<HTMLElement>('.btab').forEach(el => el.addEventListener('click', () => briefShow(+el.dataset.p!)))
 $('bPrev').addEventListener('click', () => (bPage ? briefShow(bPage - 1) : briefQuick()))
 $('bManual').addEventListener('click', () => briefShow(0))
-if (!touchUI) document.querySelectorAll('.hold-word').forEach(el => (el.textContent = 'Right-click the map'))
+if (!touchUI) document.querySelectorAll('.tap-word').forEach(el => (el.textContent = el.textContent === 'tap' ? 'click' : 'Click'))
+document.querySelectorAll<HTMLElement>('[data-stat]').forEach(el => { el.textContent = String(el.dataset.stat!.split('.').reduce((o: any, k) => o?.[k], STATS)) })
 function fitVV() { try { const h = window.visualViewport ? window.visualViewport.height : window.innerHeight; document.documentElement.style.setProperty('--vvh', Math.round(Math.min(h, window.innerHeight)) + 'px') } catch (_) { /* */ } }
 fitVV(); window.addEventListener('resize', fitVV); window.visualViewport?.addEventListener('resize', fitVV)
 $('helpBtn').addEventListener('click', () => { paused = true; $('beginTop').textContent = running ? 'Close' : 'Begin'; $('brief').hidden = false; briefQuick(); ui() })
@@ -483,7 +504,9 @@ function frame(now: number) {
     drainEvents()
     rend.step(dt * speedMul)
   } else if (sim?.over) { drainEvents(); rend.step(dt) }
+  if (secPop && (!sim || sim.over || !running)) closeSecPop()
   rend.render({ squads: selSquads(), all: allSel }, armedPower, !!armedCall)
+  placeSecPop()
   if (sim) { let hot = false; for (const s of sim.units) if (s.alive && ((s.side === 'olive' && sim.visK.has(s)) || sim.t - s.lastFired < 3)) { hot = true; break } musicTick(hot, sim.t, running && !paused && !sim.over) }
   uiT -= dt; if (uiT <= 0) { uiT = 0.25; ui() }
   requestAnimationFrame(frame)
