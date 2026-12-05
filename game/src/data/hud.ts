@@ -17,10 +17,10 @@ export const HUD = {
   map: {
     zoomButtons: true,  // + − Fit in the corner
   },
-  // Radio chatter. On phones it sits in a strip under the map, on laptops over the map's corner.
+  // Radio chatter. On phones it sits in a strip under the map, on laptops in the side panel under Call in.
   radio: {
     phoneLines: 2,      // lines of chatter kept on screen (0 hides the strip; where-to-tap cues still show)
-    laptopLines: 4,
+    laptopLines: 8,     // the panel box grows to fill the space; the oldest lines drop off the top if it runs out
     fontSize: 11.5,     // px
   },
   // The squad cards.

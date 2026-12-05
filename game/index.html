@@ -291,6 +291,14 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
 .cb.pw.on{background:var(--alert);border-color:var(--alert)}
 .calls .sep{flex:none;width:1px;background:var(--line);margin:4px 1px}
 .radio div.cue{border-left-color:var(--khaki);color:var(--khaki);background:rgba(48,46,28,.92)}
+/* Laptops: the radio is a log in the side panel under Call in, so nothing covers the map. Newest line at the bottom; lines wrap. */
+.box-radio{display:none}
+@media (min-width:821px){
+  .box-radio{display:flex;flex-direction:column;flex:1 1 auto;min-height:90px}
+  .box-radio .radio{position:static;max-width:none;flex:1 1 auto;min-height:0;overflow:hidden;justify-content:flex-end;gap:3px;line-height:1.35}
+  .box-radio .radio div{white-space:normal;background:none;padding:1px 7px}
+  .box-radio .radio div.cue{background:rgba(48,46,28,.92)}
+}
 @media (min-width:821px){
   .calls{flex-wrap:wrap}
   .calls .sep{flex-basis:100%;width:auto;height:0;margin:0}
@@ -341,6 +349,7 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
   <aside>
     <div class="box box-squads"><h3>Squads</h3><div class="sqrow"><div class="squads" id="squads"></div><button type="button" class="fallbtn" id="fallBtn" title="Fall back to the trucks (H)" aria-label="Fall back"></button></div></div>
     <div class="box box-callin"><h3>Call in</h3><div class="calls" id="callin"></div></div>
+    <div class="box box-radio" id="radioBox"><h3>Radio</h3></div>
   </aside>
 </div>
 

@@ -22,7 +22,7 @@ const CTLS: Ctl[] = [
   { kind: 'bool', path: 'map.zoomButtons', label: 'Zoom buttons', help: '+ − Fit (pinch and scroll still zoom)' },
   { kind: 'head', label: 'Radio' },
   { kind: 'range', path: 'radio.phoneLines', label: 'Lines on phone', min: 0, max: 4, step: 1, help: '0 hides it; where-to-tap cues still show' },
-  { kind: 'range', path: 'radio.laptopLines', label: 'Lines on laptop', min: 0, max: 6, step: 1 },
+  { kind: 'range', path: 'radio.laptopLines', label: 'Lines on laptop', min: 0, max: 12, step: 1 },
   { kind: 'range', path: 'radio.fontSize', label: 'Text size', min: 9, max: 15, step: 0.5, unit: 'px' },
   { kind: 'head', label: 'Squad cards' },
   { kind: 'bool', path: 'squads.allCard', label: 'All card' },
