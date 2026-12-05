@@ -244,6 +244,14 @@ Regenerate with `npm run rulebook`.
 - ✓ Your own shells and rockets only hurt the enemy
 - ✓ With friendly fire turned on, explosions hurt your own men too
 - ✓ A supply drop gets every special ready 15 s sooner
+- ✓ Aim the airstrike by pressing the spot and sliding the way the plane should fly: the line of drops runs that way
+- ✓ The airstrike drops in flight order, the first one nearest where the plane came from
+- ✓ A plain tap (or a slide under 12 px) sends the airstrike up from the south, like before
+- ✓ Aim the napalm run by pressing the spot and sliding the way the plane should fly: the line of drops runs that way
+- ✓ The napalm run drops in flight order, the first one nearest where the plane came from
+- ✓ A plain tap (or a slide under 12 px) sends the napalm run up from the south, like before
+- ✓ HQ says which way the bomber comes in from
+- ✓ The plane starts off the map whichever way it flies, and is gone once it has flown out the other side
 
 ## Command points
 

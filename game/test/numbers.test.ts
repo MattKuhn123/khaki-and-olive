@@ -488,9 +488,9 @@ describe('Support powers', () => {
   it(`planes fly at ${table(['napalm', 'para', 'air'], k => `${(STATS.powers as any)[k].planeSpeed} px/s`)}`, () => {
     for (const k of ['napalm', 'para', 'air'] as const) {
       const sim = arena(); sim.cp = 15
-      sim.callPower(k, { x: 450, y: 300 }); const y0 = sim.planes[0].y
+      sim.callPower(k, { x: 450, y: 300 }); const p0 = { ...sim.planes[0] }
       run(sim, 0.5)
-      expect(y0 - sim.planes[0].y).toBeCloseTo(STATS.powers[k].planeSpeed * 0.5, 0)
+      expect(dist(p0, sim.planes[0])).toBeCloseTo(STATS.powers[k].planeSpeed * 0.5, 0)
     }
   })
   it(`paratroopers float down for ${STATS.powers.para.fall} s and land in a ring ${STATS.powers.para.spread} px around their leader`, () => {

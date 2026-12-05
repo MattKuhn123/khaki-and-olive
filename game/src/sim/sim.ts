@@ -20,6 +20,26 @@ const SPECIAL_KEY: Record<SpecialId, string> = { mg: 'G', bazooka: 'Z', tank: 'T
 // how each unit's weapon fires (a unit's behavior follows its weapon family, not its name)
 /** n offsets `gap` apart, centred on 0: where bombs or fire land along a plane's line. */
 const line = (n: number, gap: number) => Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * gap)
+/** Shortest drag (px) that counts as aiming a plane's run; anything shorter is a plain tap. */
+export const AIM_MIN = 12
+const SOUTH: Pt = { x: 0, y: -1 } // heading of a plane that comes from the south (flies up the map)
+/** Which way a plane flies when the player pressed at `p` and dragged to `to`: toward `to`, or up the map. */
+export function heading(p: Pt, to?: Pt): Pt {
+  const d = to ? Math.hypot(to.x - p.x, to.y - p.y) : 0
+  return to && d >= AIM_MIN ? { x: (to.x - p.x) / d, y: (to.y - p.y) / d } : SOUTH
+}
+/** Where a bombing run's bombs (air) or fires (napalm) will land, in drop order, if called at `p` aimed toward `to`.
+ *  Other powers drop no line, so: just `p`. Used for the aiming preview. */
+export function runSpots(k: PowerId, p: Pt, to?: Pt): Pt[] {
+  const h = heading(p, to)
+  const offs = k === 'air' ? line(STATS.powers.air.bombs, STATS.powers.air.bombGap) : k === 'napalm' ? line(STATS.powers.napalm.fires, STATS.powers.napalm.fireGap) : [0]
+  return [...offs].sort((a, b) => b - a).map(o => ({ x: p.x - h.x * o, y: p.y - h.y * o }))
+}
+/** The compass word (north, south-east...) for a direction on the map (north = up). */
+export function compass(x: number, y: number): string {
+  const i = Math.round(Math.atan2(x, -y) / (Math.PI / 4)) & 7
+  return ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][i]
+}
 const fam = (u: Unit): Family | 'none' => familyOf(u.kind)
 /** Convoy trucks: driven by the mission script, unarmed, never selected. */
 export const isCargo = (u: Unit) => u.squad.role === 'convoy'
@@ -381,15 +401,17 @@ export class Sim {
     if (this.over || !this.powers.includes(k) || this.t < this.powerReadyAt[k]) return false
     return P.kind === 'timer' || this.cp >= P.cost
   }
-  callPower(k: PowerId, p: Pt) {
+  /** Fire power `k` at `p`. `to` is where the player dragged to while aiming: bombers and napalm
+   *  fly from `p` toward it. Without a drag (or a drag shorter than AIM_MIN px) they come from the south. */
+  callPower(k: PowerId, p: Pt, to?: Pt) {
     if (!this.powerReady(k)) return false
     const P = STATS.powers[k] as any
     if (P.kind === 'timer') this.powerReadyAt[k] = this.t + P.cooldown
     else { this.cp -= P.cost; this.powerReadyAt[k] = this.t + STATS.commandPoints.lockout }
     p = { x: clamp(p.x, 20, this.W - 20), y: clamp(p.y, 20, this.H - 20) }
-    const H = this.H
     const L = POWERS[k]
-    this.radio('HQ', fill(k, L.radio)); this.callout(p.x, p.y, L.callout, L.color)
+    const head = heading(p, to)
+    this.radio('HQ', fill(k, L.radio, { from: compass(-head.x, -head.y) })); this.callout(p.x, p.y, L.callout, L.color)
     if (L.sound) this.emit({ e: 'sfx', kind: L.sound }) // HQ sounds play at full volume wherever you look
     if (k === 'uav') {
       this.uavs.push({ x: p.x, y: p.y, r: P.radius, t0: this.t, until: this.t + P.duration }); this.visTimer = 0
@@ -398,17 +420,23 @@ export class Sim {
     } else if (k === 'supply') {
       this.crates.push({ x: p.x, y: p.y, t0: this.t, land: this.t + P.fall })
     } else if (k === 'napalm') {
-      this.planes.push({ kind: 'napalm', x: p.x, y: H + 140, speed: P.planeSpeed, bombs: line(P.fires, P.fireGap).map(o => ({ y: p.y + o, dropped: false })) })
+      this.planes.push(this.plane('napalm', p, head, P.planeSpeed, line(P.fires, P.fireGap)))
     } else if (k === 'para') {
-      this.planes.push({ kind: 'para', x: p.x, y: H + 140, speed: P.planeSpeed, bombs: [{ y: p.y, dropped: false }], target: p })
+      this.planes.push({ ...this.plane('para', p, SOUTH, P.planeSpeed, [0]), target: p })
     } else if (k === 'arty') {
       const run: BlastRun = { k: 'arty', kills: 0, left: P.shells }
       for (let i = 0; i < P.shells; i++) this.shells.push({ x: p.x + this.R(-P.spread, P.spread), y: p.y + this.R(-P.spread * 0.85, P.spread * 0.85), land: this.t + P.delay + i * P.gap, r: P.radius, dmg: P.damage, run })
     } else if (k === 'air') {
-      const n = P.bombs, offs = line(n, P.bombGap)
-      this.planes.push({ kind: 'air', run: { k: 'air', kills: 0, left: n }, x: p.x, y: H + 140, speed: P.planeSpeed, bombs: offs.map(o => ({ y: p.y + o, dropped: false })) })
+      this.planes.push({ ...this.plane('air', p, head, P.planeSpeed, line(P.bombs, P.bombGap)), run: { k: 'air', kills: 0, left: P.bombs } })
     }
     return true
+  }
+  /** A plane that starts 140 px off the map and flies through `p` along `head`, dropping at each offset along its path. */
+  private plane(kind: Plane['kind'], p: Pt, head: Pt, speed: number, offs: number[]): Plane {
+    const back = (v: number, at: number, max: number) => v > 0 ? (at + 140) / v : v < 0 ? (max + 140 - at) / -v : Infinity
+    const d = Math.min(back(head.x, p.x, this.W), back(head.y, p.y, this.H))
+    // drop in flight order: the first bomb is the one nearest where the plane comes from
+    return { kind, x: p.x - head.x * d, y: p.y - head.y * d, vx: head.x, vy: head.y, speed, bombs: [...offs].sort((a, b) => b - a).map(o => ({ x: p.x - head.x * o, y: p.y - head.y * o, dropped: false })) }
   }
 
   // ---------------- the tick ----------------
@@ -972,19 +1000,20 @@ export class Sim {
   // ---------------- powers in flight ----------------
   private planesTick(dt: number) {
     for (const pl of this.planes) {
-      pl.y -= pl.speed * dt
-      for (const b of pl.bombs) if (!b.dropped && pl.y <= b.y + 30) {
+      pl.x += pl.vx * pl.speed * dt; pl.y += pl.vy * pl.speed * dt
+      for (const b of pl.bombs) if (!b.dropped && (pl.x - b.x) * pl.vx + (pl.y - b.y) * pl.vy >= -30) {
         b.dropped = true
-        if (pl.kind === 'napalm') this.shells.push({ x: pl.x + this.R(-10, 10), y: b.y, land: this.t + 0.35, napalm: true, bomb: true })
+        const side = (s: number) => { const o = this.R(-s, s); return { x: b.x - pl.vy * o, y: b.y + pl.vx * o } } // drift off the line
+        if (pl.kind === 'napalm') this.shells.push({ ...side(10), land: this.t + 0.35, napalm: true, bomb: true })
         else if (pl.kind === 'para') {
           const c = pl.target!, pts: Pt[] = []
           const P = STATS.powers.para, n = P.men.length, step = (Math.PI * 2) / Math.max(1, n - 1)
           for (let i = 0; i < n; i++) pts.push(this.world.openPoint(c.x + Math.cos(i * step) * (i ? P.spread : 0), c.y + Math.sin(i * step) * (i ? P.spread * 0.85 : 0)))
           this.paraFall.push({ pts, t0: this.t, land: this.t + P.fall })
-        } else { const P = STATS.powers.air; this.shells.push({ x: pl.x + this.R(-P.scatter, P.scatter), y: b.y, land: this.t + 0.35, r: P.radius, dmg: P.damage, bomb: true, run: pl.run }) }
+        } else { const P = STATS.powers.air; this.shells.push({ ...side(P.scatter), land: this.t + 0.35, r: P.radius, dmg: P.damage, bomb: true, run: pl.run }) }
       }
     }
-    this.planes = this.planes.filter(pl => pl.y > -160)
+    this.planes = this.planes.filter(pl => pl.bombs.some(b => !b.dropped) || (pl.x > -160 && pl.y > -160 && pl.x < this.W + 160 && pl.y < this.H + 160))
   }
   private shellsTick() {
     for (const sh of this.shells) if (!sh.whistled && !sh.bomb && this.t >= sh.land - 1.1) { sh.whistled = true; this.emit({ e: 'sfx', kind: 'whistle', x: sh.x, y: sh.y }) }

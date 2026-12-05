@@ -5,7 +5,7 @@ import { badgeAlarm, heatOf, tagShowsWords, type Heat, type TagStyle } from '../
 import { bodyOf, STATS } from '../data/stats'
 import { LOOK } from '../data/look'
 import { POWERS } from '../data/powers'
-import { centroid, type Sim } from '../sim/sim'
+import { centroid, heading, runSpots, type Sim } from '../sim/sim'
 import { clamp } from '../sim/geom'
 import { sectorName, sectorRect, type Sector } from '../sim/sectors'
 import type { Side, SimEvent, Squad, Unit } from '../sim/types'
@@ -65,6 +65,8 @@ export class Renderer {
   /** the sector the Attack / Defend pop-up is open on */
   pickSector: Sector | null = null
   mouse: { x: number; y: number } | null = null; armedPreview = false
+  /** The power being aimed right now: pressed at `from`, finger now at `to` (world px). */
+  aim: { k: string; from: { x: number; y: number }; to: { x: number; y: number } } | null = null
 
   constructor(public cv: HTMLCanvasElement) {
     this.ctx = cv.getContext('2d')!
@@ -459,7 +461,7 @@ export class Renderer {
       ctx.save(); ctx.translate(r.x, r.y - (this.figMode ? 15 * this.FS : 0)); ctx.rotate(a); ctx.fillStyle = '#4a4a3c'; rr(ctx, -6, -1.6, 10, 3.2, 1.5); ctx.fill(); ctx.fillStyle = 'rgba(255,200,90,.95)'; ctx.beginPath(); ctx.arc(-7, 0, 2, 0, 7); ctx.fill(); ctx.restore()
     }
     for (const pl of sim.planes) for (const sh of [true, false]) {
-      ctx.save(); ctx.translate(pl.x + (sh ? 34 : 0), pl.y + (sh ? 46 : 0)); const k = 1.6
+      ctx.save(); ctx.translate(pl.x + (sh ? 34 : 0), pl.y + (sh ? 46 : 0)); ctx.rotate(Math.atan2(pl.vx, -pl.vy)); const k = 1.6
       ctx.fillStyle = sh ? 'rgba(40,30,10,.25)' : POWERS[pl.kind].plane ?? PAL.khaki; ctx.strokeStyle = PAL.khakiDeep; ctx.lineWidth = 1.2
       ctx.beginPath(); ctx.ellipse(0, 0, 5 * k, 20 * k, 0, 0, 7); ctx.fill(); if (!sh) ctx.stroke()
       rr(ctx, -26 * k, -6 * k, 52 * k, 9 * k, 3); ctx.fill(); if (!sh) ctx.stroke()
@@ -702,7 +704,22 @@ export class Renderer {
         ctx.fillStyle = on ? '#f4e8c4' : 'rgba(230,211,158,.85)'; ctx.beginPath(); ctx.moveTo(p.x, p.y - rad + 2); ctx.lineTo(p.x - 7, p.y - rad - 10); ctx.lineTo(p.x + 7, p.y - rad - 10); ctx.closePath(); ctx.fill()
       }
     }
-    if (armed && this.mouse) { const p = this.w2s(this.mouse.x, this.mouse.y); ctx.strokeStyle = '#e27a3b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 14, 0, 7); ctx.moveTo(p.x - 20, p.y); ctx.lineTo(p.x + 20, p.y); ctx.moveTo(p.x, p.y - 20); ctx.lineTo(p.x, p.y + 20); ctx.stroke() }
+    const at = this.aim ? this.aim.from : armed ? this.mouse : null
+    if (armed && at) { const p = this.w2s(at.x, at.y); ctx.strokeStyle = '#e27a3b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 14, 0, 7); ctx.moveTo(p.x - 20, p.y); ctx.lineTo(p.x + 20, p.y); ctx.moveTo(p.x, p.y - 20); ctx.lineTo(p.x, p.y + 20); ctx.stroke() }
+    if ((armed === 'air' || armed === 'napalm') && at) this.drawRunAim(armed, at, this.aim?.to)
+  }
+  /** Bombing-run aim: a dot where each bomb (or fire) will land and an arrow the way the plane flies. */
+  private drawRunAim(k: 'air' | 'napalm', from: { x: number; y: number }, to?: { x: number; y: number }) {
+    const ctx = this.ctx, sc = this.view.sc, spots = runSpots(k, from, to).map(q => this.w2s(q.x, q.y)), h = heading(from, to)
+    const r = (k === 'air' ? STATS.powers.air.radius : STATS.powers.napalm.radius) * sc
+    ctx.save(); ctx.strokeStyle = 'rgba(226,122,59,.9)'; ctx.fillStyle = 'rgba(226,122,59,.16)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4])
+    for (const q of spots) { ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, 7); ctx.fill(); ctx.stroke() }
+    ctx.setLineDash([]); ctx.lineWidth = 3; ctx.strokeStyle = '#e27a3b'; ctx.fillStyle = '#e27a3b'
+    const a = spots[0], b = spots[spots.length - 1], tip = { x: b.x + h.x * (r + 18), y: b.y + h.y * (r + 18) }
+    ctx.beginPath(); ctx.moveTo(a.x - h.x * (r + 10), a.y - h.y * (r + 10)); ctx.lineTo(tip.x, tip.y); ctx.stroke()
+    const ang = Math.atan2(h.y, h.x); ctx.beginPath(); ctx.moveTo(tip.x + Math.cos(ang) * 10, tip.y + Math.sin(ang) * 10)
+    ctx.lineTo(tip.x + Math.cos(ang + 2.5) * 12, tip.y + Math.sin(ang + 2.5) * 12); ctx.lineTo(tip.x + Math.cos(ang - 2.5) * 12, tip.y + Math.sin(ang - 2.5) * 12); ctx.closePath(); ctx.fill()
+    ctx.restore()
   }
 }
 
