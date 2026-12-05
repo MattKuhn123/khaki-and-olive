@@ -4,26 +4,28 @@
 
 export interface TeamColors { col: string; deep: string; light: string; ink: string; tread: string }
 
-// What each soldier type wears and carries. Pieces are mixed from WWII, Vietnam and Napoleonic
+// What each soldier type wears and carries. Pieces are mixed from WWII, Vietnam, Napoleonic and modern
 // kit, picked for looks, not history. 'own' holds this type's own value for any "All soldiers"
 // number (figureSize, headSize, bodyWidth, bodyHeight, outline, chamfer, shine, grime, recoil);
 // anything not in 'own' follows the All soldiers setting.
-export type Hat = 'pot' | 'brodie' | 'boonie' | 'shako' | 'bicorne'
-export type Pack = 'none' | 'field' | 'bedroll' | 'ammo' | 'alice' | 'knapsack'
+export type Hat = 'pot' | 'brodie' | 'boonie' | 'shako' | 'bicorne' | 'ballistic' | 'cap'
+export type Pack = 'none' | 'field' | 'bedroll' | 'ammo' | 'alice' | 'knapsack' | 'assault'
 export type Shared = 'figureSize' | 'headSize' | 'bodyWidth' | 'bodyHeight' | 'outline' | 'chamfer' | 'shine' | 'grime' | 'recoil'
 // a posed part: moved by (x, y) figure units and turned by r degrees around its pivot; arms and legs can also be stretched
 export interface PartFix { x: number; y: number; r: number; len?: number } // len: arm, leg or shin length (1 = as sculpted)
 export interface Kit {
   own: Partial<Record<Shared, number>>
   parts: Record<string, PartFix> // posed head, arms and weapon, keyed pose.facing.part, e.g. 'fire.side.weapon' (pose walk|fire, facing side|front|back, part head|weapon|arm1|arm2|leg1|leg2|shin1|shin2; legN turns at the hip, shinN at the knee); set by dragging in the unit lab's Look tab
-  hat: Hat // pot = WWII steel pot, brodie = flat dish helmet, boonie = Vietnam jungle hat, shako = tall Napoleonic cap, bicorne = Napoleonic two-point hat
-  pack: Pack // field = small haversack, bedroll = haversack with a rolled blanket, ammo = big ammo box, alice = Vietnam frame pack, knapsack = Napoleonic square pack with blanket roll
+  hat: Hat // pot = WWII steel pot, brodie = flat dish helmet, boonie = Vietnam jungle hat, shako = tall Napoleonic cap, bicorne = Napoleonic two-point hat, ballistic = modern high-cut helmet with night-vision mount, cap = modern patrol cap
+  pack: Pack // field = small haversack, bedroll = haversack with a rolled blanket, ammo = big ammo box, alice = Vietnam frame pack, knapsack = Napoleonic square pack with blanket roll, assault = modern assault pack with webbing loops
   canteen: boolean // canteen at the hip
   pouches: boolean // ammo pouches on the belt
   bandolier: boolean // cloth ammo bandolier across the chest
   crossbelts: boolean // Napoleonic X straps over the chest
   radio: boolean // field radio with an aerial on the back
-  gun: string // weapon style: rifle (rifle | musket | assault), mg (heavy | light), bazooka (tube | flared | rocket), flame (twin | single | triple)
+  plates: boolean // modern plate carrier vest with magazine pouches
+  kneepads: boolean // modern knee pads
+  gun: string // weapon style: rifle (rifle | musket | assault | carbine), mg (heavy | light | lmg), bazooka (tube | flared | rocket | atgm | disposable), flame (twin | single | triple | modern)
   gunLength: number // weapon length (1 = normal)
   gunThick: number // weapon thickness (1 = normal)
   bayonet: boolean // blade on the muzzle (rifles only)
@@ -38,7 +40,7 @@ export type IconShape = 'circle' | 'square' | 'triangle' | 'diamond' | 'pill' | 
 export type IconMark = 'none' | 'rifle' | 'rifles' | 'mgun' | 'bazooka' | 'rocket' | 'flamer' | 'tank' | 'truck' | 'mortar' | 'grenade' | 'helmet' | 'dot' | 'dots' | 'ring' | 'bar' | 'flame' | 'gun' | 'star' | 'knife' | 'plus' | 'chevron' | 'bolt' | 'crosshair' | 'skull' | 'letter'
 export interface UnitIcon { shape: IconShape; mark: IconMark; letter: string }
 export interface TankLook {
-  turret: 'round' | 'box' // turret shape
+  turret: 'round' | 'box' | 'wedge' // turret shape (wedge = modern angled armor)
   turretSize: number
   barrelLength: number
   barrelThick: number
@@ -46,8 +48,10 @@ export interface TankLook {
   wheels: number // road wheels along each track
   hatch: boolean // commander's hatch on the turret
   turretMg: boolean // machine gun on the turret roof
+  skirts: boolean // modern armor skirts over the tracks
+  smoke: boolean // modern smoke grenade launchers on the turret sides
 }
-const kit = (k: Partial<Kit>): Kit => ({ own: {}, parts: {}, hat: 'pot', pack: 'field', canteen: false, pouches: false, bandolier: false, crossbelts: false, radio: false, gun: '', gunLength: 1, gunThick: 1, bayonet: false, lean: 0, stride: 1, ...k })
+const kit = (k: Partial<Kit>): Kit => ({ own: {}, parts: {}, hat: 'pot', pack: 'field', canteen: false, pouches: false, bandolier: false, crossbelts: false, radio: false, plates: false, kneepads: false, gun: '', gunLength: 1, gunThick: 1, bayonet: false, lean: 0, stride: 1, ...k })
 
 export const LOOK = {
   // plastic colors: body, darker shade (back limbs, guns), lighter shade (faces, icons), outline, tank treads
@@ -90,6 +94,6 @@ export const LOOK = {
   },
   // each unit's own map icon, by unit id (the unit lab's Look tab, Map icon)
   icons: {} as Record<string, UnitIcon>,
-  tank: { turret: 'round', turretSize: 1, barrelLength: 1, barrelThick: 1, hullHeight: 1, wheels: 5, hatch: true, turretMg: false } as TankLook,
+  tank: { turret: 'round', turretSize: 1, barrelLength: 1, barrelThick: 1, hullHeight: 1, wheels: 5, hatch: true, turretMg: false, skirts: false, smoke: false } as TankLook,
 }
 export type Look = typeof LOOK

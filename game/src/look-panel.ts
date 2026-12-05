@@ -100,14 +100,14 @@ const SHARED: [Shared, string, number, number, number][] = [
   ['grime', 'Dirt', 0, 2.5, 0.05],
   ['recoil', 'Recoil', 0, 3, 0.1],
 ]
-const HATS: [Hat, string][] = [['pot', 'Steel pot (WWII)'], ['brodie', 'Dish helmet (WWII)'], ['boonie', 'Boonie hat (Vietnam)'], ['shako', 'Shako (Napoleonic)'], ['bicorne', 'Bicorne (Napoleonic)']]
-const PACKS: [Pack, string][] = [['none', 'None'], ['field', 'Haversack'], ['bedroll', 'Haversack and bedroll'], ['ammo', 'Ammo box'], ['alice', 'Frame pack (Vietnam)'], ['knapsack', 'Knapsack and blanket (Napoleonic)']]
+const HATS: [Hat, string][] = [['pot', 'Steel pot (WWII)'], ['brodie', 'Dish helmet (WWII)'], ['boonie', 'Boonie hat (Vietnam)'], ['shako', 'Shako (Napoleonic)'], ['bicorne', 'Bicorne (Napoleonic)'], ['ballistic', 'Ballistic helmet with night-vision mount (modern)'], ['cap', 'Patrol cap (modern)']]
+const PACKS: [Pack, string][] = [['none', 'None'], ['field', 'Haversack'], ['bedroll', 'Haversack and bedroll'], ['ammo', 'Ammo box'], ['alice', 'Frame pack (Vietnam)'], ['knapsack', 'Knapsack and blanket (Napoleonic)'], ['assault', 'Assault pack (modern)']]
 type Soldier = Exclude<Body, 'tank'>
 const GUNS: Record<Soldier, [string, string][]> = {
-  rifle: [['rifle', 'Bolt rifle (WWII)'], ['musket', 'Musket (Napoleonic)'], ['assault', 'Assault rifle (Vietnam)']],
-  mg: [['heavy', 'Heavy, water-cooled (WWII)'], ['light', 'Light, belt-fed (Vietnam)']],
-  bazooka: [['tube', 'Bazooka tube'], ['flared', 'Tube with blast cone'], ['rocket', 'Rocket launcher with warhead']],
-  flame: [['twin', 'Twin tanks'], ['single', 'One big tank'], ['triple', 'Three tanks']],
+  rifle: [['rifle', 'Bolt rifle (WWII)'], ['musket', 'Musket (Napoleonic)'], ['assault', 'Assault rifle (Vietnam)'], ['carbine', 'Carbine with optic (modern)']],
+  mg: [['heavy', 'Heavy, water-cooled (WWII)'], ['light', 'Light, belt-fed (Vietnam)'], ['lmg', 'Light machine gun with optic (modern)']],
+  bazooka: [['tube', 'Bazooka tube'], ['flared', 'Tube with blast cone'], ['rocket', 'Rocket launcher with warhead'], ['atgm', 'Guided missile launcher (modern)'], ['disposable', 'Disposable launcher (modern)']],
+  flame: [['twin', 'Twin tanks'], ['single', 'One big tank'], ['triple', 'Three tanks'], ['modern', 'Framed tank with gauge (modern)']],
 }
 const BODY_NAME: Record<Body, string> = { rifle: 'Rifleman', mg: 'Machine gunner', bazooka: 'Bazooka', flame: 'Flamer', tank: 'Tank' }
 const COLORS: [keyof TeamColors, string][] = [['col', 'Body'], ['deep', 'Shade'], ['light', 'Light'], ['ink', 'Outline'], ['tread', 'Treads']]
@@ -140,10 +140,10 @@ function unitControls(id: string, rebuild: () => void): Ctl[] {
   const body = bodyOf(id)
   if (body === 'tank') return [
     { t: 'h', label: 'Hull', note: Object.keys(STATS.units).filter(k => bodyOf(k) === 'tank').length > 1 ? 'Every tank shares this look.' : '' },
-    num('tankSize', 'Tank size', 0.7, 1.8, 0.05), num('tank.hullHeight', 'Hull height', 0.5, 1.6, 0.05), num('tank.wheels', 'Road wheels', 3, 8, 1),
+    num('tankSize', 'Tank size', 0.7, 1.8, 0.05), num('tank.hullHeight', 'Hull height', 0.5, 1.6, 0.05), num('tank.wheels', 'Road wheels', 3, 8, 1), { t: 'chk', path: ['tank', 'skirts'], label: 'Armor skirts (modern)' },
     { t: 'h', label: 'Turret' },
-    { t: 'sel', path: ['tank', 'turret'], label: 'Turret shape', opts: [['round', 'Round'], ['box', 'Boxy']] },
-    num('tank.turretSize', 'Turret size', 0.6, 1.5, 0.05), { t: 'chk', path: ['tank', 'hatch'], label: "Commander's hatch" }, { t: 'chk', path: ['tank', 'turretMg'], label: 'Machine gun on the roof' },
+    { t: 'sel', path: ['tank', 'turret'], label: 'Turret shape', opts: [['round', 'Round'], ['box', 'Boxy'], ['wedge', 'Angled wedge (modern)']] },
+    num('tank.turretSize', 'Turret size', 0.6, 1.5, 0.05), { t: 'chk', path: ['tank', 'hatch'], label: "Commander's hatch" }, { t: 'chk', path: ['tank', 'turretMg'], label: 'Machine gun on the roof' }, { t: 'chk', path: ['tank', 'smoke'], label: 'Smoke launchers (modern)' },
     { t: 'h', label: 'Gun' }, num('tank.barrelLength', 'Barrel length', 0.5, 1.6, 0.05), num('tank.barrelThick', 'Barrel thickness', 0.5, 2, 0.05),
   ]
   // a new unit wears its body's gear until it gets its own
@@ -163,6 +163,7 @@ function unitControls(id: string, rebuild: () => void): Ctl[] {
     { t: 'chk', path: P('canteen'), label: 'Canteen' }, { t: 'chk', path: P('pouches'), label: 'Belt pouches' },
     { t: 'chk', path: P('bandolier'), label: 'Bandolier' }, { t: 'chk', path: P('crossbelts'), label: 'Cross belts (Napoleonic)' },
     { t: 'chk', path: P('radio'), label: 'Field radio' },
+    { t: 'chk', path: P('plates'), label: 'Plate carrier vest (modern)' }, { t: 'chk', path: P('kneepads'), label: 'Knee pads (modern)' },
     { t: 'h', label: 'Weapon' },
     { t: 'sel', path: P('gun'), label: 'Style', opts: GUNS[body] },
     num(k + '.gunLength', 'Length', 0.6, 1.5, 0.05), num(k + '.gunThick', 'Thickness', 0.6, 1.6, 0.05),
