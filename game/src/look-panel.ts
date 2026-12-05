@@ -112,7 +112,7 @@ const GUNS: Record<Soldier, [string, string][]> = {
 const BODY_NAME: Record<Body, string> = { rifle: 'Rifleman', mg: 'Machine gunner', bazooka: 'Bazooka', flame: 'Flamer', tank: 'Tank' }
 const COLORS: [keyof TeamColors, string][] = [['col', 'Body'], ['deep', 'Shade'], ['light', 'Light'], ['ink', 'Outline'], ['tread', 'Treads']]
 
-const MARKS: [IconMark, string][] = [['none', 'Nothing'], ['rifle', 'Rifle'], ['rifles', 'Crossed rifles'], ['mgun', 'Machine gun'], ['bazooka', 'Bazooka'], ['flamer', 'Flamethrower'],
+const MARKS: [IconMark, string][] = [['none', 'Nothing'], ['rifle', 'Rifle'], ['rifles', 'Crossed rifles'], ['mgun', 'Machine gun'], ['bazooka', 'Bazooka'], ['rocket', 'Rocket launcher'], ['flamer', 'Flamethrower'],
   ['tank', 'Tank'], ['truck', 'Truck'], ['mortar', 'Mortar'], ['grenade', 'Grenade'], ['helmet', 'Helmet'], ['dot', 'Dot'], ['dots', 'Three dots'], ['ring', 'Ring'], ['bar', 'Bar'], ['flame', 'Flame'], ['gun', 'Gun hub'], ['star', 'Star'],
   ['knife', 'Knife'], ['plus', 'Plus'], ['chevron', 'Chevrons'], ['bolt', 'Lightning bolt'], ['crosshair', 'Crosshair'], ['skull', 'Skull'], ['letter', 'Letters…']]
 const SHAPES: [IconShape, string][] = [['circle', 'Circle'], ['square', 'Square'], ['triangle', 'Triangle'], ['diamond', 'Diamond'], ['pill', 'Pill (tank)'], ['hexagon', 'Hexagon'], ['star', 'Star'], ['cross', 'Cross']]

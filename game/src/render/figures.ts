@@ -613,10 +613,10 @@ export function tankArrow(hull: number, P: Pal) {
 }
 
 // ---------- zoomed-out map icons: the shape says the role, the notch says the heading ----------
-const BODY_ICON: Record<string, [IconShape, IconMark]> = { rifle: ['circle', 'dot'], mg: ['square', 'dots'], bazooka: ['triangle', 'ring'], flame: ['diamond', 'flame'], tank: ['pill', 'gun'] }
+const BODY_ICON: Record<string, [IconShape, IconMark]> = { rifle: ['circle', 'rifle'], mg: ['square', 'mgun'], bazooka: ['triangle', 'bazooka'], flame: ['diamond', 'flamer'], tank: ['pill', 'tank'] }
 // the icon a unit gets from its body alone
 export function bodyIcon(kind: string): UnitIcon {
-  const [shape, mark] = BODY_ICON[bodyOf(kind)] ?? ['circle', 'dot']
+  const [shape, mark] = BODY_ICON[bodyOf(kind)] ?? ['circle', 'rifle']
   return { shape, mark, letter: '' }
 }
 // a unit's map icon: its own from the unit lab, else its body's
@@ -625,7 +625,7 @@ export function iconOf(kind: string): UnitIcon {
 }
 // Weapon and vehicle silhouettes: flat stencil shapes in ink, side view, muzzle or nose to the right,
 // hard-edged like the figures. Points are in s (half the icon size); holes are cut in the icon's fill.
-type Silhouette = 'rifle' | 'rifles' | 'mgun' | 'bazooka' | 'flamer' | 'tank' | 'truck' | 'mortar' | 'grenade' | 'helmet'
+type Silhouette = 'rifle' | 'rifles' | 'mgun' | 'bazooka' | 'rocket' | 'flamer' | 'tank' | 'truck' | 'mortar' | 'grenade' | 'helmet'
 type Pen = (c: CanvasRenderingContext2D, s: number, lw: number, fill: string) => void
 const sShape = (c: CanvasRenderingContext2D, s: number, pts: number[][]) => { c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x * s, y * s) : c.moveTo(x * s, y * s))); c.closePath(); c.fill() }
 const sBox = (c: CanvasRenderingContext2D, s: number, x: number, y: number, w: number, h: number) => c.fillRect(x * s, y * s, w * s, h * s)
@@ -638,7 +638,7 @@ const sRifle: Pen = (c, s) => {
   sShape(c, s, [[-0.35, 0.08], [-0.1, 0.08], [-0.18, 0.4], [-0.4, 0.4]]) // magazine
 }
 // how big a silhouette sits in each outer shape (they are wide, so roomy shapes take them larger)
-const SIL_FIT: Partial<Record<IconShape, number>> = { circle: 1.12, square: 1.15, hexagon: 1.1, triangle: 0.78, diamond: 0.9, pill: 1.35, star: 0.75, cross: 0.8 }
+const SIL_FIT: Partial<Record<IconShape, number>> = { circle: 1.12, square: 1.15, hexagon: 1.1, triangle: 0.88, diamond: 0.9, pill: 1.35, star: 0.75, cross: 0.8 }
 const SILHOUETTE: Record<Silhouette, Pen> = {
   rifle: sRifle,
   rifles: (c, s, lw, fill) => { for (const a of [-0.75, 0.75]) { c.save(); c.rotate(a); if (a > 0) c.scale(-1, 1); c.scale(0.85, 0.85); sRifle(c, s, lw, fill); c.restore() } },
@@ -651,7 +651,17 @@ const SILHOUETTE: Record<Silhouette, Pen> = {
     c.fillStyle = fill; for (const x of [0.02, 0.32, 0.62]) sDot(c, s, x, -0.14, 0.075); c.fillStyle = c.strokeStyle
     c.lineCap = 'butt'; sLine(c, s, lw * 1.3, [[0.5, 0.75], [0.72, 0.02], [1.0, 0.75]]) // bipod
   },
-  bazooka: (c, s) => {
+  // the bazooka man's own tube: long and plain, blast cone at the back, open muzzle (no warhead)
+  bazooka: (c, s, lw, fill) => {
+    sBox(c, s, -1.05, -0.2, 2.45, 0.38) // tube
+    sShape(c, s, [[-0.95, -0.2], [-1.45, -0.42], [-1.45, 0.4], [-0.95, 0.18]]) // blast cone
+    sBox(c, s, 1.18, -0.26, 0.22, 0.5) // muzzle collar
+    c.fillStyle = fill; sBox(c, s, 1.32, -0.1, 0.08, 0.18); c.fillStyle = c.strokeStyle // open muzzle
+    sBox(c, s, 0.2, -0.36, 0.1, 0.2) // sight
+    sBox(c, s, -0.4, 0.13, 0.14, 0.36); sBox(c, s, 0.1, 0.13, 0.14, 0.28) // grips
+  },
+  // a rocket launcher with the warhead showing (the lab's 'rocket' gun style)
+  rocket: (c, s) => {
     sBox(c, s, -1.25, -0.2, 1.95, 0.36) // tube
     sShape(c, s, [[-1.45, -0.32], [-1.2, -0.2], [-1.2, 0.16], [-1.45, 0.28]]) // flared back end
     sShape(c, s, [[0.65, -0.28], [1.05, -0.28], [1.45, -0.02], [1.05, 0.24], [0.65, 0.24]]) // warhead
