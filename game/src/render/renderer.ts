@@ -42,6 +42,12 @@ export class Renderer {
   terrain: HTMLCanvasElement | null = null; scrubLayer: HTMLCanvasElement | null = null
   mess: HTMLCanvasElement; mctx: CanvasRenderingContext2D; MS = 1.5
   fog: HTMLCanvasElement; fctx: CanvasRenderingContext2D
+  /** Screen-sized copies of the big map layers (ground, scrub, fog), redrawn only when the view moves.
+   *  Scaling a whole-map image every frame is the main cost of a frame without a GPU; a 1:1 copy is cheap. */
+  private layers = new Map<string, { cv: HTMLCanvasElement; g: CanvasRenderingContext2D; key: string }>()
+  private layerGen = 0; private fogAt = -1; private fogGen = 0; private fogSimT = NaN
+  /** How often the fog of war is repainted (seconds); the view moving repaints it at once. */
+  static FOG_EVERY = 1 / 20
   parts: Part[] = []; decals: Decal[] = []; flyers: Flyer[] = []
   vis = new Map<Unit, Vis>(); corpses: Corpse[] = []; bits: Bit[] = []
   figMode = true; FS = 1; TS = 1
@@ -71,10 +77,30 @@ export class Renderer {
     if (first) { const t = paintTerrain(sim.mission, sim.world); this.terrain = t.terrain; this.scrubLayer = t.scrubLayer }
     this.mess.width = sim.W * this.MS; this.mess.height = sim.H * this.MS; this.mctx.setTransform(this.MS, 0, 0, this.MS, 0, 0)
     this.fog.width = sim.W / 2; this.fog.height = sim.H / 2
+    this.layerGen++; this.fogAt = -1; this.fogSimT = NaN
     this.parts = []; this.decals = []; this.flyers = []; this.tracers = []; this.callouts = []; this.pings = []
     this.vis = new Map(); this.corpses = []; this.bits = []
     if (!keepView) this.view.init = false
     this.resize()
+  }
+
+  /** A screen-sized layer, repainted (in map coordinates) only when the view or `extra` changes. */
+  private layer(name: string, extra: string | number, paint: (g: CanvasRenderingContext2D) => void) {
+    const { sc, ox, oy, dpr } = this.view, w = this.cv.width, h = this.cv.height
+    let L = this.layers.get(name)
+    if (!L) { const cv = document.createElement('canvas'); L = { cv, g: cv.getContext('2d')!, key: '' }; this.layers.set(name, L) }
+    const key = `${this.layerGen}|${extra}|${w}x${h}|${sc}|${ox}|${oy}|${dpr}`
+    if (L.key !== key) {
+      if (L.cv.width !== w || L.cv.height !== h) { L.cv.width = w; L.cv.height = h } else { L.g.setTransform(1, 0, 0, 1, 0, 0); L.g.clearRect(0, 0, w, h) }
+      L.g.setTransform(sc * dpr, 0, 0, sc * dpr, ox * dpr, oy * dpr); paint(L.g); L.key = key
+    }
+    return L
+  }
+  /** Copy a screen layer onto the frame, shifted by the screen shake (in map units). */
+  private blit(cv: HTMLCanvasElement, sx: number, sy: number) {
+    const ctx = this.ctx, { sc, ox, oy, dpr } = this.view
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(cv, Math.round(sx * sc * dpr), Math.round(sy * sc * dpr)); ctx.restore()
+    ctx.setTransform(sc * dpr, 0, 0, sc * dpr, (ox + sx * sc) * dpr, (oy + sy * sc) * dpr)
   }
 
   // ---------------- camera ----------------
@@ -366,13 +392,17 @@ export class Renderer {
     const W = sim.W, H = sim.H
     const sx = this.shake > 0.3 ? R(-this.shake, this.shake) : 0, sy = this.shake > 0.3 ? R(-this.shake, this.shake) : 0
     ctx.setTransform(sc * dpr, 0, 0, sc * dpr, (ox + sx * sc) * dpr, (oy + sy * sc) * dpr)
-    ctx.drawImage(this.terrain, 0, 0, W, H)
-    // finished decals are baked into the mess layer so they cost nothing per frame
-    { const live: Decal[] = []; const main = this.ctx; this.ctx = this.mctx
-      for (const d of this.decals) { if (d.k === 'melt' && sim.t - d.t0! < 2.3) live.push(d); else this.drawDecal(d) }
+    // ground = terrain + the mess of battle, kept as one screen-sized picture
+    const ground = this.layer('ground', '', g => { g.drawImage(this.terrain!, 0, 0, W, H); g.drawImage(this.mess, 0, 0, W, H) })
+    // finished decals are baked into the mess layer (and the ground picture) so they cost nothing per frame
+    { const live: Decal[] = []; const main = this.ctx
+      for (const d of this.decals) {
+        if (d.k === 'melt' && sim.t - d.t0! < 2.3) { live.push(d); continue }
+        this.ctx = this.mctx; this.drawDecal(d); this.ctx = ground.g; this.drawDecal(d)
+      }
       this.ctx = main; this.decals = live }
     ctx = this.ctx
-    ctx.drawImage(this.mess, 0, 0, W, H)
+    this.blit(ground.cv, sx, sy)
     for (const d of this.decals) this.drawDecal(d)
     for (const pt of sim.points) this.drawPoint(pt)
     const br = sim.mission.bridge?.(sim); if (br) this.drawBridge(br)
@@ -420,7 +450,7 @@ export class Renderer {
     this.pings = this.pings.filter(pg => sim.t - pg.t0 < 1.2)
     // olive troop trucks
     for (const tr of sim.transports) { ctx.save(); ctx.translate(tr.x, tr.y); ctx.fillStyle = 'rgba(40,30,10,.3)'; ctx.fillRect(-11, -24, 26, 52); ctx.fillStyle = PAL.oliveDeep; ctx.fillRect(-13, -28, 26, 50); ctx.fillStyle = PAL.olive; ctx.fillRect(-11, -26, 22, 30); ctx.fillStyle = PAL.oliveLight; ctx.fillRect(-10, 8, 20, 12); ctx.fillStyle = '#2b2f22'; ctx.fillRect(-8, 12, 16, 4); ctx.restore() }
-    ctx.drawImage(this.scrubLayer!, 0, 0, W, H)
+    this.blit(this.layer('scrub', '', g => g.drawImage(this.scrubLayer!, 0, 0, W, H)).cv, sx, sy)
     // rockets: a dart with a smoky trail
     for (const r of sim.rockets) {
       const a = Math.atan2(r.ty - r.sy, r.tx - r.sx)
@@ -458,13 +488,18 @@ export class Renderer {
         const g = ctx.createRadialGradient(x, y, 0, x, y, r); const cl = POWERS.smoke.cloud!; g.addColorStop(0, rgba(cl, 0.78 * a)); g.addColorStop(0.7, rgba(cl, 0.5 * a, -22)); g.addColorStop(1, rgba(cl, 0, -32)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill() }
     }
     if (!showAll) {
-      const f = this.fctx
-      f.setTransform(1, 0, 0, 1, 0, 0); f.globalCompositeOperation = 'source-over'; f.clearRect(0, 0, this.fog.width, this.fog.height)
-      f.fillStyle = 'rgba(22,24,16,.36)'; f.fillRect(0, 0, this.fog.width, this.fog.height)
-      f.setTransform(0.5, 0, 0, 0.5, 0, 0); f.globalCompositeOperation = 'destination-out'
-      for (const u of sim.uavs) { const g = f.createRadialGradient(u.x, u.y, u.r * 0.7, u.x, u.y, u.r); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); f.fillStyle = g; f.beginPath(); f.arc(u.x, u.y, u.r, 0, 7); f.fill() }
-      for (const s of sim.units) { if (!s.alive || s.side !== 'khaki') continue; const r = sim.sightOf(s), g = f.createRadialGradient(s.x, s.y, r * 0.6, s.x, s.y, r); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); f.fillStyle = g; f.beginPath(); f.arc(s.x, s.y, r, 0, 7); f.fill() }
-      ctx.drawImage(this.fog, 0, 0, W, H)
+      // the fog is repainted a few times a second (units move slowly), not every frame
+      const now = performance.now() / 1000
+      if (sim.t !== this.fogSimT && now - this.fogAt >= Renderer.FOG_EVERY) {
+        this.fogAt = now; this.fogSimT = sim.t; this.fogGen++
+        const f = this.fctx
+        f.setTransform(1, 0, 0, 1, 0, 0); f.globalCompositeOperation = 'source-over'; f.clearRect(0, 0, this.fog.width, this.fog.height)
+        f.fillStyle = 'rgba(22,24,16,.36)'; f.fillRect(0, 0, this.fog.width, this.fog.height)
+        f.setTransform(0.5, 0, 0, 0.5, 0, 0); f.globalCompositeOperation = 'destination-out'
+        for (const u of sim.uavs) { const g = f.createRadialGradient(u.x, u.y, u.r * 0.7, u.x, u.y, u.r); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); f.fillStyle = g; f.beginPath(); f.arc(u.x, u.y, u.r, 0, 7); f.fill() }
+        for (const s of sim.units) { if (!s.alive || s.side !== 'khaki') continue; const r = sim.sightOf(s), g = f.createRadialGradient(s.x, s.y, r * 0.6, s.x, s.y, r); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); f.fillStyle = g; f.beginPath(); f.arc(s.x, s.y, r, 0, 7); f.fill() }
+      }
+      this.blit(this.layer('fog', this.fogGen, g => g.drawImage(this.fog, 0, 0, W, H)).cv, sx, sy)
     }
     for (const u of sim.uavs) {
       const left = u.until - sim.t; ctx.strokeStyle = rgba(POWERS.uav.ring!, left < 3 ? 0.25 + 0.25 * Math.sin(sim.t * 12) : 0.45); ctx.lineWidth = 1.5 / Math.min(1, sc); ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.arc(u.x, u.y, u.r, 0, 7); ctx.stroke(); ctx.setLineDash([])
