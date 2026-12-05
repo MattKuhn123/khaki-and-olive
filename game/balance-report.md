@@ -6,15 +6,15 @@
 
 | Play style | Win rate | Avg length | Riflemen lost | Specials lost | Specials called | Olive melted | Losses reached wave |
 |---|---|---|---|---|---|---|---|
-| commander | 100% | 9:19 (wins 9:19) | 49 | 7.8 | 5.9 | 85 | none |
-| grunts | 83% | 13:02 (wins 13:54) | 222 | 0.0 | 0.0 | 81 | 8, 8 |
+| commander | 100% | 8:46 (wins 8:46) | 45 | 7.4 | 6.1 | 85 | none |
+| grunts | 75% | 15:06 (wins 15:01) | 246 | 0.0 | 0.0 | 81 | 6, 8, 8 |
 
 ## Operation Frostbite
 
 | Play style | Win rate | Avg length | Riflemen lost | Specials lost | Specials called | Olive melted | Losses reached wave |
 |---|---|---|---|---|---|---|---|
-| commander | 100% | 6:44 (wins 6:44) | 54 | 3.2 | 4.8 | 80 | none |
-| grunts | 0% | 4:42 (wins n/a) | 93 | 0.0 | 0.0 | 42 | 5, 4, 4, 9, 4, 3, 4, 4, 4, 6, 4, 5 |
+| commander | 83% | 6:31 (wins 6:42) | 55 | 3.8 | 5.1 | 75 | 6, 5 |
+| grunts | 0% | 3:56 (wins n/a) | 82 | 0.0 | 0.0 | 35 | 4, 4, 3, 3, 4, 3, 3, 4, 3, 3, 4, 4 |
 
 `commander` plays the triangle and the standard powers. `grunts` only ever uses riflemen, no specials and no powers: it should be able to win, but slower and bloodier.
 

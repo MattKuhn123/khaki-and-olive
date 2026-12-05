@@ -4,6 +4,7 @@ import type { PowerId, UnitKind } from '../data/stats'
 import type { Pt } from '../sim/geom'
 import type { Sim } from '../sim/sim'
 import type { Side, Unit } from '../sim/types'
+import type { GridSpec } from '../sim/sectors'
 
 export type ObstacleSpec =
   | { k: 'rock'; x: number; y: number; r: number }
@@ -43,8 +44,9 @@ export interface MissionDef {
   biome: string
   pitch: string
   size: { w: number; h: number }
-  /** The sector grid (A1 top-left). Leave out for about 250 px squares. */
-  sectors?: { cols: number; rows: number }
+  /** The sector grid (A1 top-left): even columns and rows, or the x and y of each line between
+   *  sectors so they follow the ground. Leave out for about 250 px squares. */
+  sectors?: GridSpec
   mapSeed: number
   obstacles: ObstacleSpec[]
   points: PointSpec[]

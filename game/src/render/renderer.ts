@@ -518,8 +518,8 @@ export class Renderer {
       ctx.strokeStyle = `rgba(${col},${t.sel ? 0.85 : 0.45})`; ctx.lineWidth = (t.sel ? 2 : 1.4) / sc; ctx.strokeRect(r.x + 1 / sc, r.y + 1 / sc, r.w - 2 / sc, r.h - 2 / sc)
     }
     ctx.strokeStyle = 'rgba(40,34,20,.28)'; ctx.lineWidth = 1 / sc; ctx.setLineDash([6 / sc, 5 / sc]); ctx.beginPath()
-    for (let i = 1; i < g.cols; i++) { ctx.moveTo(i * g.w, 0); ctx.lineTo(i * g.w, sim.H) }
-    for (let j = 1; j < g.rows; j++) { ctx.moveTo(0, j * g.h); ctx.lineTo(sim.W, j * g.h) }
+    for (let i = 1; i < g.cols; i++) { ctx.moveTo(g.xs[i], 0); ctx.lineTo(g.xs[i], sim.H) }
+    for (let j = 1; j < g.rows; j++) { ctx.moveTo(0, g.ys[j]); ctx.lineTo(sim.W, g.ys[j]) }
     ctx.stroke(); ctx.setLineDash([])
     if (this.pickSector) { const r = sectorRect(g, this.pickSector); ctx.fillStyle = 'rgba(244,232,196,.12)'; ctx.fillRect(r.x, r.y, r.w, r.h); ctx.strokeStyle = 'rgba(244,232,196,.9)'; ctx.lineWidth = 2 / sc; ctx.strokeRect(r.x, r.y, r.w, r.h) }
   }
@@ -597,8 +597,8 @@ export class Renderer {
       const top = Math.max(v.oy, 0) + 10, left = Math.max(v.ox, 0) + 10
       const pill = (t: string, x: number, y: number) => { ctx.fillStyle = 'rgba(20,22,16,.72)'; rr(ctx, x - 8, y - 8, 16, 16, 2); ctx.fill(); ctx.fillStyle = '#e6d39e'; ctx.fillText(t, x, y + 0.5) }
       // each column's letter near its left edge, each row's number near its top, kept on screen
-      for (let i = 0; i < g.cols; i++) { const x0 = v.ox + i * g.w * v.sc, x1 = x0 + g.w * v.sc, x = clamp(x0 + 14, left + 20, x1 - 14); if (x1 - 14 > left + 20 && x < v.cw - 14) pill(String.fromCharCode(65 + i), x, top) }
-      for (let j = 0; j < g.rows; j++) { const y0 = v.oy + j * g.h * v.sc, y1 = y0 + g.h * v.sc, y = clamp(y0 + 14, top + 20, y1 - 14); if (y1 - 14 > top + 20 && y < v.ch - 14) pill(String(j + 1), left, y) } }
+      for (let i = 0; i < g.cols; i++) { const x0 = v.ox + g.xs[i] * v.sc, x1 = v.ox + g.xs[i + 1] * v.sc, x = clamp(x0 + 14, left + 20, x1 - 14); if (x1 - 14 > left + 20 && x < v.cw - 14) pill(String.fromCharCode(65 + i), x, top) }
+      for (let j = 0; j < g.rows; j++) { const y0 = v.oy + g.ys[j] * v.sc, y1 = v.oy + g.ys[j + 1] * v.sc, y = clamp(y0 + 14, top + 20, y1 - 14); if (y1 - 14 > top + 20 && y < v.ch - 14) pill(String(j + 1), left, y) } }
     this.tagRects = []
     for (const sq of sim.squads) {
       if (sq.side !== 'khaki') continue; const al = sq.members.filter(m => m.alive); if (!al.length) continue

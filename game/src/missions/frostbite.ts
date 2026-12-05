@@ -6,6 +6,7 @@ import { mulberry32, segPointDist, type Pt } from '../sim/geom'
 import { isCargo, type Sim } from '../sim/sim'
 import type { Squad } from '../sim/types'
 import { Convoy, polyLen, route } from './convoy'
+import { sectorName } from '../sim/sectors'
 import type { Chip, MissionDef, ObstacleSpec } from './types'
 
 const W = 1500, H = 950
@@ -76,7 +77,7 @@ function skiWave(sim: Sim) {
   ms.waveSquads.push(sq); hunt(sim, sq)
   sim.addCp(STATS.commandPoints.perWave)
   const where = side === 0 ? 'east ridge' : side === 1 ? 'north ridge' : 'west slope'
-  sim.radio('HQ', `Ski troops coming over the ${where}: ${kinds.length} olive${kinds.includes('bazooka') ? ', with bazookas. They want the trucks' : ''}.`)
+  sim.radio('HQ', `Ski troops coming over the ${where} in ${sectorName(sim.sectorOf(base))}: ${kinds.length} olive${kinds.includes('bazooka') ? ', with bazookas. They want the trucks' : ''}.`)
   if (n === 1) sim.banner('Ambush country', 'Olive ski troops are hunting the convoy.')
   else if (n === SKI.bazookaEvery) sim.banner('Bazookas', 'Olive bazookas are going for the trucks. MGs beat bazookas.')
 }
@@ -88,7 +89,7 @@ function bridgeTick(sim: Sim, dt: number) {
   const guard = sim.units.some(u => u.alive && u.side === 'khaki' && !isCargo(u) && Math.hypot(u.x - BRIDGE.x, u.y - BRIDGE.y) < C.guard)
   if (sap && !guard) {
     B.charge += dt
-    if (!B.warned) { B.warned = true; sim.radio('HQ', 'Olive sappers on the bridge! Get someone down there!'); sim.callout(BRIDGE.x, BRIDGE.y, 'SAPPERS', '#e27a3b') }
+    if (!B.warned) { B.warned = true; sim.radio('HQ', `Olive sappers on the bridge in ${sectorName(sim.sectorOf(BRIDGE))}! Get someone down there!`); sim.callout(BRIDGE.x, BRIDGE.y, 'SAPPERS', '#e27a3b') }
     if (B.charge >= C.charge) blowBridge(sim, 'olive')
   } else B.charge = Math.max(0, B.charge - dt * 0.5)
   if (!sap) B.warned = false
@@ -112,7 +113,9 @@ export const frostbite: MissionDef = {
   id: 'frost', number: 2, name: 'Operation Frostbite', sub: 'Alpine pass', biome: 'Alpine',
   pitch: 'Escort four supply trucks up a snowy pass to the hilltop outpost. At least two must make it.',
   size: { w: W, h: H }, mapSeed: 2024,
-  sectors: { cols: 6, rows: 4 },
+  // Lines fit the ground: the bridge and the track ambush share C2, each ridge ambush has its own
+  // sector, the ford is D1, the outpost E1, and the rally point runs along row 4.
+  sectors: { xs: [270, 540, 815, 1140], ys: [260, 570, 780] },
   obstacles: buildMap(),
   points: [{ id: 'outpost', name: 'Outpost', x: OUTPOST.x, y: OUTPOST.y, r: 82, owner: 'olive' }],
   anchors: { rally: { x: 330, y: 880 }, rifles1: { x: 230, y: 900 }, rifles2: { x: 450, y: 880 } },
@@ -129,14 +132,15 @@ export const frostbite: MissionDef = {
   medals: { speed: [540, 720], carnage: [1200, 900, 600], thrift: [1, 3, 5] },
   ribbons: ['convoy', 'bridge', 'rain', 'biggun', 'buster', 'iron'],
   briefing: {
-    short: '<h2>Operation Frostbite</h2><p>Get at least <b>two of the four trucks</b> up the snowy pass to the outpost. They only roll with a squad beside them and no olive in sight. Press a truck to escort it.</p>',
-    tip: 'Send a squad ahead to clear the ridges, and keep one with the trucks.',
+    short: '<h2>Operation Frostbite</h2><p>Get at least <b>two of the four trucks</b> up the snowy pass to the outpost in <b>E1</b>. They only roll with a squad beside them and no olive in sight. Hold your finger on a truck to escort it.</p>',
+    tip: 'Attack the ridge sectors ahead of the trucks, and Defend the bridge in C2.',
     intro: '<h2>Operation Frostbite</h2><p>Four supply trucks have to get up an alpine pass to the hilltop <b>outpost</b>, which olive holds. Olive has dug in along the ridges above the road. At least two trucks must arrive, and the outpost must be khaki when they do.</p>',
     rules: [
       'The trucks drive themselves. They stop when olive is in sight of them, when no khaki squad is near the lead truck, or at the end of the road while the outpost is still olive.',
-      'Press a truck to escort it. The lead truck is also a command post: fresh squads can join the convoy on the road.',
+      'Hold your finger on a truck (right-click on a computer) to escort it. The lead truck is also a command post: fresh squads can join the convoy on the road.',
+      'Olive waits on the ridges above the road: B3, D2, D3 and E2. Attack each sector before the trucks reach it, then take the outpost in E1.',
       'Riflemen never run out. Specials come from a small pool and never come back.',
-      'Olive sappers will try to blow the bridge. Keep a man near it, or the convoy takes the long, slow track by the frozen ford. Your own artillery can bring it down too.',
+      'Olive sappers will try to blow the bridge in C2. Defend C2, or the convoy takes the long, slow track by the frozen ford in D1. Your own artillery can bring the bridge down too.',
       'Ski troops hunt the convoy from three sides. Some bring bazookas, and later a tank comes down the outpost road.',
       'Deep snow slows everyone off the road.',
     ],
@@ -165,7 +169,7 @@ export const frostbite: MissionDef = {
       const y0 = sim.R(420, 700), sq = sim.makeSquad('olive', 'olive', 'Sappers', 'X', [0, 1, 2].map(i => sim.world.openPoint(W - 20 - i * 14, y0 + i * 12)), ['rifle', 'rifle', 'rifle'], { ai: 'assault' })
       ms.sappers = [...(ms.sappers ?? []), sq]
       sim.issue(sq, 'attack', BRIDGE.x + 20, BRIDGE.y + 10, true)
-      sim.radio('HQ', 'Olive sappers moving on the bridge from the east.')
+      sim.radio('HQ', `Olive sappers moving on the bridge in ${sectorName(sim.sectorOf(BRIDGE))} from the east.`)
     }, 'sappers')
     // olive mortars walk onto the convoy every minute and a half or so
     S.every(() => sim.R(80, 110), () => {

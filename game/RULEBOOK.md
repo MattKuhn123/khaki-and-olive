@@ -34,6 +34,10 @@ Regenerate with `npm run rulebook`.
 - ✓ One khaki man guarding the bridge stops the sappers
 - ✓ Once it is blown nobody can cross there, and trucks still west of it take the slow track by the frozen ford
 
+## Operation Frostbite: sectors
+
+- ✓ Sector lines follow the pass: the bridge is C2, the ford D1, the outpost E1, and each ambush team starts inside one sector
+
 ## Snow
 
 - ✓ Deep snow off the road slows men to x0.7 and tanks to x0.75
@@ -192,6 +196,7 @@ Regenerate with `npm run rulebook`.
 ## Orders: pick a squad, pick a sector, Attack or Defend
 
 - ✓ The map is split into sectors named like a field map: letters across the top, numbers down the side, A1 top-left
+- ✓ Sector lines follow the ground: in Sandbox the Mast is A1, the Well C2 and the trucks B4, each whole inside its sector
 - ✓ Defend: the squad goes into the sector carefully, takes cover there and stays inside it
 - ✓ Defend: enemies outside the sector are left alone, even in plain sight
 - ✓ Defend: an enemy who comes into the sector gets fought: men out of sight of it move to firing spots inside the sector

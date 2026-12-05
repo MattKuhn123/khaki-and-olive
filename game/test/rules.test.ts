@@ -246,10 +246,19 @@ describe('Orders: pick a squad, pick a sector, Attack or Defend', () => {
   const inC2 = (sim: Sim, p: { x: number; y: number }) => inSector(sim.grid, C2, p)
   it('the map is split into sectors named like a field map: letters across the top, numbers down the side, A1 top-left', () => {
     const sim = new Sim(sandbox, { seed: 1, events: false })
-    expect(sim.grid.cols).toBe(6); expect(sim.grid.rows).toBe(4)
+    expect(sim.grid.cols).toBe(4); expect(sim.grid.rows).toBe(4)
     expect(sectorName(sim.sectorOf({ x: 10, y: 10 }))).toBe('A1')
-    expect(sectorName(sim.sectorOf({ x: 1490, y: 940 }))).toBe('F4')
-    expect(sectorName(sim.sectorOf(sim.point('mast')))).toBe('B2')
+    expect(sectorName(sim.sectorOf({ x: 1490, y: 940 }))).toBe('D4')
+  })
+  it('sector lines follow the ground: in Sandbox the Mast is A1, the Well C2 and the trucks B4, each whole inside its sector', () => {
+    const sim = new Sim(sandbox, { seed: 1, events: false })
+    const whole = (id: string, name: string) => {
+      const p = sim.point(id); expect(sectorName(sim.sectorOf(p))).toBe(name)
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) expect(sectorName(sim.sectorOf({ x: p.x + dx * p.r, y: p.y + dy * p.r }))).toBe(name)
+    }
+    whole('mast', 'A1'); whole('well', 'C2'); whole('rally', 'B4')
+    // each olive garrison starts inside one sector
+    for (const sq of sim.squads.filter(q => q.side === 'olive')) expect(new Set(sq.members.map(m => sectorName(sim.sectorOf(m)))).size).toBe(1)
   })
   it('Defend: the squad goes into the sector carefully, takes cover there and stays inside it', () => {
     const sim = arena({ obstacles: [{ k: 'bags', x: 560, y: 300, w: 60, h: 10 }] })
