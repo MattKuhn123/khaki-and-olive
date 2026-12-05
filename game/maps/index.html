@@ -42,6 +42,11 @@ nav{display:flex;flex-direction:column;gap:8px;min-height:0;overflow:auto}
 nav .pick{text-align:left;text-transform:none;letter-spacing:0;padding:7px 9px;display:flex;flex-direction:column;align-items:flex-start;gap:1px}
 nav .pick b{font-size:16px;font-weight:600}
 nav .pick small{color:var(--muted);font-size:13px;font-weight:500}
+.row.txt{grid-template-columns:1fr 190px}
+.row.txt input,.row.txt select{width:100%}
+.newmap{display:flex;gap:4px;margin-top:4px}
+.newmap select{flex:1;min-width:0}
+.row textarea.wide{font-size:14px}
 nav .pick[aria-pressed=true] small{color:var(--ink)}
 .tools{display:grid;grid-template-columns:1fr 1fr;gap:4px}
 .tools button{text-transform:none;letter-spacing:0;font-size:14px;padding:5px 6px}
@@ -125,7 +130,7 @@ table.rep td{padding:3px 4px;text-align:right;border-top:1px solid var(--line);f
     <div class="box layers"><h2>Show</h2>
       <label><input type="checkbox" id="showSectors" checked> Sector lines</label>
       <label><input type="checkbox" id="showOlive" checked> Olive plan (lanes, routes)</label>
-      <label><input type="checkbox" id="showCover" checked> Cover outlines</label>
+      <label><input type="checkbox" id="showCover" checked> Cover and ground outlines</label>
     </div>
     <div class="box keys"><h2>Mouse</h2>
       <b>Drag</b> anything to move it. <b>Drag the small square</b> on a picked thing to resize it. <b>Drag empty ground</b> to pan, <b>wheel</b> to zoom. <b>Delete</b> removes the picked thing, <b>Esc</b> drops the tool.

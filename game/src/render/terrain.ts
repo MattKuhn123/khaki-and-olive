@@ -14,8 +14,9 @@ export function paintTerrain(m: MissionDef, world: World) {
   const scrubLayer = document.createElement('canvas'); scrubLayer.width = W * TS; scrubLayer.height = H * TS
   const g = terrain.getContext('2d')!, r = mulberry32(m.terrain.seed); g.setTransform(TS, 0, 0, TS, 0, 0)
   const sgc = scrubLayer.getContext('2d')!; sgc.setTransform(TS, 0, 0, TS, 0, 0)
-  const T = m.terrain, snow = T.biome === 'alpine'
+  const T = m.terrain, snow = T.biome === 'alpine', swamp = T.biome === 'swamp', town = T.biome === 'urban'
   if (snow) paintSnow(g, r, T, W, H)
+  else if (swamp || town) paintGround(g, r, W, H, swamp)
   else {
   g.fillStyle = '#d6bf8e'; g.fillRect(0, 0, W, H)
   for (let i = 0; i < 70; i++) { const x = r() * W, y = r() * H, rad = 60 + r() * 200, light = r() < 0.5; const gr = g.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, light ? 'rgba(240,222,176,.35)' : 'rgba(176,146,96,.22)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - rad, y - rad, rad * 2, rad * 2) }
@@ -33,6 +34,7 @@ export function paintTerrain(m: MissionDef, world: World) {
     if (t.ruts) { g.strokeStyle = 'rgba(130,104,66,.25)'; g.lineWidth = 1.5; g.setLineDash([4, 5]); g.beginPath(); g.moveTo(a.x - 6, a.y); g.bezierCurveTo(b.x - 6, b.y, c.x - 6, c.y, d.x - 6, d.y); g.stroke(); g.setLineDash([]) }
   }
   }
+  if (T.paint) paintMap(g, r, T.paint, T.biome)
   const tp = T.tape
   if (tp.w) {
     g.strokeStyle = snow ? 'rgba(70,82,100,.55)' : 'rgba(120,96,50,.55)'; g.lineWidth = 2; g.setLineDash([10, 6]); g.strokeRect(tp.x, tp.y, tp.w, tp.h); g.setLineDash([])
@@ -46,14 +48,40 @@ export function paintTerrain(m: MissionDef, world: World) {
     if (o.k === 'rock') {
       g.save(); g.translate(o.x, o.y)
       g.fillStyle = 'rgba(80,60,30,.28)'; g.beginPath(); o.poly!.forEach(([x, y], i) => (i ? g.lineTo(x + 4, y + 5) : g.moveTo(x + 4, y + 5))); g.fill()
-      g.fillStyle = snow ? '#8d9196' : '#9a8a6f'; g.beginPath(); o.poly!.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill()
+      g.fillStyle = snow ? '#8d9196' : town ? '#8f8b84' : swamp ? '#7d7a62' : '#9a8a6f'; g.beginPath(); o.poly!.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill()
       const gr = g.createLinearGradient(-o.r, -o.r, o.r, o.r); gr.addColorStop(0, 'rgba(255,245,220,.35)'); gr.addColorStop(0.55, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(50,38,20,.35)'); g.fillStyle = gr; g.fill()
       g.strokeStyle = 'rgba(70,55,35,.5)'; g.lineWidth = 1; g.stroke()
       g.strokeStyle = 'rgba(70,55,35,.35)'; g.beginPath(); g.moveTo(-o.r * 0.3, -o.r * 0.1); g.lineTo(o.r * 0.1, o.r * 0.25); g.lineTo(o.r * 0.35, o.r * 0.15); g.stroke()
       if (snow) { g.fillStyle = 'rgba(250,252,255,.85)'; g.beginPath(); g.ellipse(-o.r * 0.2, -o.r * 0.35, o.r * 0.55, o.r * 0.3, -0.3, 0, 7); g.fill() }
       g.restore()
+    } else if (o.k === 'bld' && o.enter) {
+      // a building men can go into: roofless walls round a floor, with a doorway on each long side
+      const wall = town ? '#8e8679' : snow ? '#7a6550' : swamp ? '#7c6a4c' : '#b8976a', t = 4
+      g.fillStyle = 'rgba(80,60,30,.3)'; g.fillRect(o.x + 5, o.y + 6, o.w, o.h)
+      g.fillStyle = town ? '#9d978a' : swamp ? '#8a7d5e' : snow ? '#c9c2b6' : '#cdb48a'; g.fillRect(o.x, o.y, o.w, o.h)
+      g.strokeStyle = 'rgba(90,70,40,.25)'; g.lineWidth = 1
+      for (let xx = o.x + 8; xx < o.x + o.w - 4; xx += 8) { g.beginPath(); g.moveTo(xx, o.y + t); g.lineTo(xx, o.y + o.h - t); g.stroke() }
+      g.fillStyle = wall
+      const door = Math.min(14, o.w * 0.3), dx = o.x + o.w / 2 - door / 2
+      g.fillRect(o.x, o.y, dx - o.x, t); g.fillRect(dx + door, o.y, o.x + o.w - dx - door, t)
+      g.fillRect(o.x, o.y + o.h - t, dx - o.x, t); g.fillRect(dx + door, o.y + o.h - t, o.x + o.w - dx - door, t)
+      g.fillRect(o.x, o.y, t, o.h); g.fillRect(o.x + o.w - t, o.y, t, o.h)
+      // windows: gaps of light in the side walls
+      g.fillStyle = 'rgba(240,230,200,.55)'; for (let yy = o.y + 10; yy < o.y + o.h - 10; yy += 14) { g.fillRect(o.x + 1, yy, 2, 6); g.fillRect(o.x + o.w - 3, yy, 2, 6) }
+      g.strokeStyle = 'rgba(60,46,30,.6)'; g.lineWidth = 1; g.strokeRect(o.x + 0.5, o.y + 0.5, o.w - 1, o.h - 1)
     } else if (o.k === 'bld') {
       g.fillStyle = 'rgba(80,60,30,.3)'; g.fillRect(o.x + 6, o.y + 7, o.w, o.h)
+      if (town || swamp) {
+        // a solid roof: town houses in brick and slate, swamp huts in old planks
+        const roof = swamp ? '#6e5d42' : ['#8c5a44', '#6f6a66', '#9a6a4c', '#5f6670'][Math.floor(Math.abs(o.x * 7 + o.y * 3)) % 4]
+        g.fillStyle = roof; g.fillRect(o.x, o.y, o.w, o.h)
+        g.strokeStyle = 'rgba(0,0,0,.22)'; g.lineWidth = 1
+        const along = o.w >= o.h
+        for (let k = 6; k < (along ? o.h : o.w) - 2; k += 6) { g.beginPath(); if (along) { g.moveTo(o.x + 2, o.y + k); g.lineTo(o.x + o.w - 2, o.y + k) } else { g.moveTo(o.x + k, o.y + 2); g.lineTo(o.x + k, o.y + o.h - 2) } g.stroke() }
+        g.strokeStyle = 'rgba(255,240,220,.25)'; g.beginPath(); if (along) { g.moveTo(o.x, o.y + o.h / 2); g.lineTo(o.x + o.w, o.y + o.h / 2) } else { g.moveTo(o.x + o.w / 2, o.y); g.lineTo(o.x + o.w / 2, o.y + o.h) } g.stroke()
+        g.strokeStyle = 'rgba(40,30,20,.6)'; g.strokeRect(o.x + 0.5, o.y + 0.5, o.w - 1, o.h - 1)
+        continue
+      }
       g.fillStyle = snow ? '#7a6550' : '#b8976a'; g.fillRect(o.x, o.y, o.w, o.h); g.fillStyle = snow ? '#f1f4f7' : '#c9a97a'; g.fillRect(o.x + 5, o.y + 5, o.w - 10, o.h - 10)
       g.strokeStyle = 'rgba(90,66,36,.55)'; g.lineWidth = 1.2; g.strokeRect(o.x + 0.5, o.y + 0.5, o.w - 1, o.h - 1)
       g.strokeStyle = 'rgba(120,92,56,.3)'; g.lineWidth = 1; for (let yy = o.y + 12; yy < o.y + o.h - 6; yy += 9) { g.beginPath(); g.moveTo(o.x + 6, yy); g.lineTo(o.x + o.w - 6, yy); g.stroke() }
@@ -96,9 +124,14 @@ export function paintTerrain(m: MissionDef, world: World) {
       continue
     }
     sgc.fillStyle = 'rgba(70,64,30,.18)'; sgc.beginPath(); sgc.arc(o.x + 3, o.y + 4, o.r * 0.95, 0, 7); sgc.fill()
+    const [dark, light] = swamp ? ['rgba(58,78,40,.85)', 'rgba(110,130,70,.6)'] : town ? ['rgba(84,98,56,.82)', 'rgba(128,140,84,.6)'] : ['rgba(96,98,48,.78)', 'rgba(140,138,74,.6)']
     for (const [bx, by, br] of o.blobs!) {
-      sgc.fillStyle = 'rgba(96,98,48,.78)'; sgc.beginPath(); sgc.arc(o.x + bx, o.y + by, br, 0, 7); sgc.fill()
-      sgc.fillStyle = 'rgba(140,138,74,.6)'; sgc.beginPath(); sgc.arc(o.x + bx - br * 0.3, o.y + by - br * 0.3, br * 0.5, 0, 7); sgc.fill()
+      sgc.fillStyle = dark; sgc.beginPath(); sgc.arc(o.x + bx, o.y + by, br, 0, 7); sgc.fill()
+      sgc.fillStyle = light; sgc.beginPath(); sgc.arc(o.x + bx - br * 0.3, o.y + by - br * 0.3, br * 0.5, 0, 7); sgc.fill()
+    }
+    if (swamp) { // reeds poking out
+      sgc.strokeStyle = 'rgba(70,84,40,.8)'; sgc.lineWidth = 1
+      for (let k = 0; k < 8; k++) { const a = k * 2.4, d = o.r * 0.6 * ((k % 3) / 3 + 0.3), x = o.x + Math.cos(a) * d, y = o.y + Math.sin(a) * d; sgc.beginPath(); sgc.moveTo(x, y); sgc.lineTo(x + 2, y - 7); sgc.stroke() }
     }
   }
   return { terrain, scrubLayer }
@@ -123,5 +156,82 @@ function paintSnow(g: CanvasRenderingContext2D, r: () => number, T: MissionDef['
     if (rd.track) { line(rd.pts, rd.w * 2, 'rgba(176,186,198,.55)'); line(rd.pts, rd.w, 'rgba(200,208,216,.6)'); continue }
     line(rd.pts, rd.w * 2, 'rgba(150,140,126,.55)'); line(rd.pts, rd.w * 1.3, 'rgba(176,164,146,.7)')
     g.setLineDash([5, 6]); line(rd.pts, 1.4, 'rgba(110,98,84,.5)'); g.setLineDash([])
+  }
+}
+
+/** Swamp mud or town dirt to paint the rest on. */
+function paintGround(g: CanvasRenderingContext2D, r: () => number, W: number, H: number, swamp: boolean) {
+  g.fillStyle = swamp ? '#8d8c62' : '#b3ab95'; g.fillRect(0, 0, W, H)
+  for (let i = 0; i < 70; i++) {
+    const x = r() * W, y = r() * H, rad = 60 + r() * 200, light = r() < 0.5, gr = g.createRadialGradient(x, y, 0, x, y, rad)
+    gr.addColorStop(0, swamp ? (light ? 'rgba(170,166,110,.35)' : 'rgba(70,84,50,.3)') : (light ? 'rgba(220,212,190,.35)' : 'rgba(120,110,90,.25)')); gr.addColorStop(1, 'rgba(0,0,0,0)')
+    g.fillStyle = gr; g.fillRect(x - rad, y - rad, rad * 2, rad * 2)
+  }
+  g.lineCap = 'round'; g.strokeStyle = swamp ? 'rgba(80,90,50,.3)' : 'rgba(110,100,84,.2)'; g.lineWidth = 1.2
+  for (let i = 0; i < 520; i++) { const x = r() * W, y = r() * H, l = swamp ? 4 + r() * 6 : 8 + r() * 18; g.beginPath(); g.moveTo(x, y); if (swamp) g.lineTo(x + 1.5, y - l); else g.quadraticCurveTo(x + l / 2, y - 3, x + l, y + 1); g.stroke() }
+  for (let i = 0; i < 9000; i++) { g.fillStyle = r() < 0.5 ? (swamp ? 'rgba(60,70,40,.25)' : 'rgba(90,84,70,.22)') : (swamp ? 'rgba(200,200,150,.22)' : 'rgba(240,235,220,.3)'); g.fillRect(r() * W, r() * H, 1.2, 1.2) }
+}
+
+type Paint = NonNullable<MissionDef['terrain']['paint']>
+/** The painted map: town ground, marsh, lakes, rivers, roads and streets, then fords and bridges. */
+function paintMap(g: CanvasRenderingContext2D, r: () => number, P: Paint, biome: string) {
+  const snow = biome === 'alpine', town = biome === 'urban', swamp = biome === 'swamp'
+  const path = (pts: { x: number; y: number }[], close: boolean) => { g.beginPath(); pts.forEach((q, i) => (i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y))); if (close) g.closePath() }
+  const line = (pts: { x: number; y: number }[], w: number, col: string) => { g.strokeStyle = col; g.lineWidth = w; path(pts, false); g.stroke() }
+  const box = (pts: { x: number; y: number }[]) => { const xs = pts.map(p => p.x), ys = pts.map(p => p.y); return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) } }
+  g.lineCap = 'round'; g.lineJoin = 'round'
+  const water = snow ? ['rgba(120,140,160,.5)', '#8fb4c8', 'rgba(220,238,248,.55)'] : swamp ? ['rgba(70,64,40,.55)', '#4e6260', 'rgba(170,190,180,.35)'] : ['rgba(110,96,70,.5)', '#55727a', 'rgba(190,215,220,.4)']
+  for (const A of P.areas.filter(a => a.k === 'paved')) {
+    if (A.pts.length < 3) continue
+    g.save(); path(A.pts, true); g.fillStyle = snow ? 'rgba(200,204,210,.8)' : '#a7a297'; g.fill(); g.clip()
+    const b = box(A.pts); g.strokeStyle = 'rgba(80,76,70,.25)'; g.lineWidth = 1
+    for (let x = b.x0; x < b.x1; x += 24) { g.beginPath(); g.moveTo(x, b.y0); g.lineTo(x, b.y1); g.stroke() }
+    for (let y = b.y0; y < b.y1; y += 24) { g.beginPath(); g.moveTo(b.x0, y); g.lineTo(b.x1, y); g.stroke() }
+    for (let i = 0; i < (b.x1 - b.x0) * (b.y1 - b.y0) / 60; i++) { g.fillStyle = r() < 0.5 ? 'rgba(70,66,60,.25)' : 'rgba(235,230,220,.3)'; g.fillRect(b.x0 + r() * (b.x1 - b.x0), b.y0 + r() * (b.y1 - b.y0), 1.3, 1.3) }
+    g.restore(); path(A.pts, true); g.strokeStyle = 'rgba(80,76,70,.5)'; g.lineWidth = 1.5; g.stroke()
+  }
+  for (const A of P.areas.filter(a => a.k === 'marsh')) {
+    if (A.pts.length < 3) continue
+    g.save(); path(A.pts, true); g.fillStyle = snow ? 'rgba(170,190,200,.6)' : 'rgba(76,90,54,.55)'; g.fill(); g.clip()
+    const b = box(A.pts), n = (b.x1 - b.x0) * (b.y1 - b.y0) / 900
+    for (let i = 0; i < n; i++) { const x = b.x0 + r() * (b.x1 - b.x0), y = b.y0 + r() * (b.y1 - b.y0); g.fillStyle = snow ? 'rgba(200,226,240,.7)' : 'rgba(64,84,82,.65)'; g.beginPath(); g.ellipse(x, y, 6 + r() * 14, 3 + r() * 6, r() * 0.6 - 0.3, 0, 7); g.fill() }
+    g.strokeStyle = snow ? 'rgba(120,130,110,.6)' : 'rgba(60,76,34,.75)'; g.lineWidth = 1
+    for (let i = 0; i < n * 5; i++) { const x = b.x0 + r() * (b.x1 - b.x0), y = b.y0 + r() * (b.y1 - b.y0); g.beginPath(); g.moveTo(x, y); g.lineTo(x - 1.5, y - 6); g.moveTo(x + 2, y); g.lineTo(x + 3, y - 5); g.stroke() }
+    g.restore(); path(A.pts, true); g.strokeStyle = 'rgba(60,70,40,.35)'; g.lineWidth = 3; g.stroke()
+  }
+  for (const A of P.areas.filter(a => a.k === 'water')) {
+    if (A.pts.length < 3) continue
+    path(A.pts, true); g.strokeStyle = water[0]; g.lineWidth = 14; g.stroke(); g.fillStyle = water[1]; g.fill()
+    g.save(); path(A.pts, true); g.clip(); const b = box(A.pts); g.strokeStyle = water[2]; g.lineWidth = 1.2
+    for (let i = 0; i < (b.x1 - b.x0) * (b.y1 - b.y0) / 1500; i++) { const x = b.x0 + r() * (b.x1 - b.x0), y = b.y0 + r() * (b.y1 - b.y0); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 6, y - 3, x + 12, y); g.stroke() }
+    g.restore()
+  }
+  for (const L of P.lines.filter(l => l.k === 'river')) {
+    if (L.pts.length < 2) continue
+    line(L.pts, L.w + 16, water[0]); line(L.pts, L.w, water[1]); line(L.pts, L.w * 0.3, water[2])
+  }
+  for (const L of P.lines.filter(l => l.k === 'road')) {
+    if (L.pts.length < 2) continue
+    if (town) { line(L.pts, L.w + 6, '#8a857a'); line(L.pts, L.w, '#5e5d59'); g.setLineDash([8, 9]); line(L.pts, 1.4, 'rgba(230,220,180,.6)'); g.setLineDash([]) }
+    else if (snow) { line(L.pts, L.w * 2, 'rgba(150,140,126,.55)'); line(L.pts, L.w * 1.3, 'rgba(176,164,146,.7)'); g.setLineDash([5, 6]); line(L.pts, 1.4, 'rgba(110,98,84,.5)'); g.setLineDash([]) }
+    else if (swamp) { line(L.pts, L.w + 8, 'rgba(90,80,52,.45)'); line(L.pts, L.w, '#9b8c62'); g.setLineDash([4, 5]); line(L.pts.map(p => ({ x: p.x - 4, y: p.y })), 1.5, 'rgba(100,84,56,.5)'); g.setLineDash([]) }
+    else { line(L.pts, L.w + 6, 'rgba(170,140,94,.3)'); line(L.pts, L.w, 'rgba(170,140,94,.5)') }
+  }
+  for (const c of P.crossings) {
+    g.save(); g.translate(c.x, c.y); g.rotate(c.a)
+    // along the river is x; the way across is y
+    const across = 44
+    if (c.k === 'ford') {
+      g.fillStyle = snow ? 'rgba(220,236,246,.95)' : 'rgba(150,160,130,.9)'; g.beginPath(); g.ellipse(0, 0, c.r + 4, across * 0.7, 0, 0, 7); g.fill()
+      g.fillStyle = snow ? 'rgba(140,160,180,.8)' : 'rgba(110,104,84,.9)'
+      for (let k = -2; k <= 2; k++) for (const sx of [-c.r * 0.4, c.r * 0.4]) { g.beginPath(); g.ellipse(sx + (k % 2) * 4, k * 9, 3.5, 2.5, 0, 0, 7); g.fill() }
+    } else {
+      const len = across + 34
+      g.fillStyle = 'rgba(30,34,40,.35)'; g.fillRect(-c.r + 4, -len / 2 + 4, c.r * 2, len)
+      g.fillStyle = town ? '#8d8a84' : '#7a5e3e'; g.fillRect(-c.r, -len / 2, c.r * 2, len)
+      g.strokeStyle = town ? 'rgba(60,60,60,.4)' : 'rgba(60,44,28,.7)'; g.lineWidth = 1; for (let y = -len / 2 + 5; y < len / 2; y += 7) { g.beginPath(); g.moveTo(-c.r, y); g.lineTo(c.r, y); g.stroke() }
+      g.fillStyle = town ? '#6b6964' : '#5a4430'; g.fillRect(-c.r - 2, -len / 2, 3, len); g.fillRect(c.r - 1, -len / 2, 3, len)
+    }
+    g.restore()
   }
 }

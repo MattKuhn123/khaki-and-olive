@@ -3,8 +3,9 @@
 // except through `rebuildRegion` (cheap partial grid updates for future missions).
 import { clamp, mulberry32, segPointDist, segRect, type Pt } from './geom'
 import type { ObstacleSpec } from '../missions/types'
+import { STATS } from '../data/stats'
 
-export type ObstacleKind = 'rock' | 'bld' | 'bags' | 'scrub' | 'post' | 'gorge'
+export type ObstacleKind = 'rock' | 'bld' | 'bags' | 'scrub' | 'post' | 'gorge' | 'water'
 export interface Obstacle {
   k: ObstacleKind
   post?: string        // for k === 'post': which landmark (mast, well)
@@ -13,6 +14,8 @@ export interface Obstacle {
   block: boolean       // blocks movement
   los: boolean         // can block line of sight
   cover: 'hard' | 'soft' | null
+  /** a building men can go inside (tanks can't): walk-through, hides and protects whoever is in it */
+  enter?: boolean
   poly?: [number, number][]           // rock outline (visual)
   blobs?: [number, number, number][]  // scrub bushes (visual)
 }
@@ -29,6 +32,11 @@ export class World {
   roadG: Uint8Array
   /** Path cost multiplier off the roads (deep snow); 1 on maps without roads. */
   offRoadCost = 1
+  /** Marsh cells (and fords): everyone is slower there, tanks nearly stop (STATS.marsh). */
+  marshG: Uint8Array
+  /** Cells only men can use: inside and round buildings that can be entered. Tanks path round them. */
+  heavyG: Uint8Array
+  enterOb: Obstacle[] = []
   // pathfinding scratch
   private hIdx: Int32Array; private hF: Float32Array; private hN = 0
   private gS: Float32Array; private came: Int32Array; private seen: Int32Array; private done: Int32Array; private gen = 0
@@ -36,7 +44,7 @@ export class World {
   constructor(w: number, h: number, specs: ObstacleSpec[], seed: number) {
     this.W = w; this.H = h; this.GW = Math.ceil(w / CELL); this.GH = Math.ceil(h / CELL); this.N = this.GW * this.GH
     const N = this.N
-    this.roadG = new Uint8Array(N)
+    this.roadG = new Uint8Array(N); this.marshG = new Uint8Array(N); this.heavyG = new Uint8Array(N)
     this.blocked = new Uint8Array(N); this.scrubG = new Uint8Array(N); this.coverG = new Uint8Array(N); this.danger = new Float32Array(N)
     this.hIdx = new Int32Array(N * 8); this.hF = new Float32Array(N * 8)
     this.gS = new Float32Array(N); this.came = new Int32Array(N); this.seen = new Int32Array(N); this.done = new Int32Array(N)
@@ -49,6 +57,7 @@ export class World {
   private index() {
     this.losOb = this.ob.filter(o => o.los); this.coverOb = this.ob.filter(o => o.cover)
     this.blockOb = this.ob.filter(o => o.block); this.scrubOb = this.ob.filter(o => o.k === 'scrub')
+    this.enterOb = this.ob.filter(o => o.enter)
   }
 
   /** Recompute grid cells inside a rectangle (e.g. after a bridge is blown). */
@@ -58,14 +67,15 @@ export class World {
     const gy0 = clamp(Math.floor(y0 / CELL) - 2, 0, GH - 1), gy1 = clamp(Math.ceil(y1 / CELL) + 2, 0, GH - 1)
     for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++) {
       const i = gy * GW + gx, p = { x: gx * CELL + CELL / 2, y: gy * CELL + CELL / 2 }
-      let b = p.x > W - 4 || p.y > H - 4 ? 1 : 0, sc = 0, cv = 0
+      let b = p.x > W - 4 || p.y > H - 4 ? 1 : 0, sc = 0, cv = 0, hv = 0
       for (const o of this.ob) {
         const d = edgeDist(p, o)
         if (o.block && d < 7) b = 1
+        if (o.enter && d < 9) hv = 1
         if (o.k === 'scrub' && d < -2) sc = 1
         if (o.cover === 'hard' && d < 20) cv = 1
       }
-      this.blocked[i] = b; this.scrubG[i] = sc; this.coverG[i] = cv
+      this.blocked[i] = b; this.scrubG[i] = sc; this.coverG[i] = cv; this.heavyG[i] = hv
     }
   }
 
@@ -77,6 +87,16 @@ export class World {
     }
   }
   onRoad(p: Pt) { return this.roadG[this.cellOf(p.x, p.y)] === 1 }
+  /** Mark marsh: cells inside these outlines, and round each ford. */
+  paintMarsh(areas: Pt[][], fords: { x: number; y: number; r: number }[]) {
+    for (let i = 0; i < this.N; i++) {
+      const p = { x: this.ccx(i), y: this.ccy(i) }
+      if (areas.some(a => inPoly(p, a)) || fords.some(f => Math.hypot(p.x - f.x, p.y - f.y) < f.r + 6)) this.marshG[i] = 1
+    }
+  }
+  inMarsh(p: Pt) { return this.marshG[this.cellOf(p.x, p.y)] === 1 }
+  /** The enterable building this point is inside, if any. */
+  buildingAt(p: Pt) { for (const o of this.enterOb) if (p.x >= o.x && p.x <= o.x + o.w && p.y >= o.y && p.y <= o.y + o.h) return o; return null }
   /** Add obstacles during play (a blown bridge) and update only the grid around them. */
   addObstacles(specs: ObstacleSpec[]) {
     const rng = mulberry32(this.ob.length * 31 + 7)
@@ -120,7 +140,12 @@ export class World {
   /** Line of sight. Rocks are low (a man hugging one sees over it); buildings always block. */
   los(a: Pt, b: Pt) {
     for (const o of this.losOb) {
-      if (o.k === 'bld') { if (segHits(a, b, o, -3)) return false; continue }
+      if (o.k === 'bld') {
+        if (!segHits(a, b, o, -3)) continue
+        // men inside an enterable building see out (and can be seen) through its windows
+        if (o.enter && (edgeDist(a, o) < 4 || edgeDist(b, o) < 4)) continue
+        return false
+      }
       if (!segHits(a, b, o, -2)) continue
       if (edgeDist(a, o) < 14 || edgeDist(b, o) < 14) continue
       return false
@@ -132,15 +157,17 @@ export class World {
     let m = 1
     for (const o of this.coverOb) {
       if (o.k === 'scrub') { if (edgeDist(t, o) < 0) m = Math.min(m, soft); continue }
+      if (o.enter) { if (edgeDist(t, o) < 2 && edgeDist(s, o) > 2) m = Math.min(m, STATS.buildings.hitChance); continue }
       if (edgeDist(t, o) < 18 && edgeDist(s, o) > 18 && segHits(s, t, o, 3)) m = Math.min(m, hard)
     }
     return m
   }
 
   // ---------------- Pathfinding ----------------
-  cellCost(i: number, st: StanceCost) {
-    if (st === 'fallback') return this.roadG[i] ? 1 : this.offRoadCost
-    let c = this.roadG[i] ? 1 : this.offRoadCost; const sc = this.scrubG[i], cv = this.coverG[i]
+  cellCost(i: number, st: StanceCost, heavy = false) {
+    const bog = this.marshG[i] ? (heavy ? STATS.marsh.tankPathCost : STATS.marsh.pathCost) : 1
+    if (st === 'fallback') return (this.roadG[i] ? 1 : this.offRoadCost) * bog
+    let c = (this.roadG[i] ? 1 : this.offRoadCost) * bog; const sc = this.scrubG[i], cv = this.coverG[i]
     if (st === 'cautious') { if (cv) c *= 0.8; else if (sc) c *= 0.9 }
     else if (sc) c *= 1.1
     return c + this.danger[i]
@@ -181,7 +208,8 @@ export class World {
     for (;;) { let c = 2 * k + 1; if (c >= this.hN) break; if (c + 1 < this.hN && hF[c + 1] < hF[c]) c++; if (hF[c] >= lf) break; hIdx[k] = hIdx[c]; hF[k] = hF[c]; k = c }
     hIdx[k] = li; hF[k] = lf; return top
   }
-  findPath(sx: number, sy: number, tx: number, ty: number, st: StanceCost): Pt[] {
+  /** heavy: a tank, which can't go into buildings and hates marsh. */
+  findPath(sx: number, sy: number, tx: number, ty: number, st: StanceCost, heavy = false): Pt[] {
     const { GW, GH, blocked, gS, came, seen, done } = this
     const gen = ++this.gen; this.hN = 0
     const end = this.openPoint(tx, ty)
@@ -202,9 +230,9 @@ export class World {
         const nx = x + dx, ny = y + dy
         if (nx < 0 || ny < 0 || nx >= GW || ny >= GH) continue
         const ni = ny * GW + nx
-        if (blocked[ni] || done[ni] === gen) continue
+        if (blocked[ni] || done[ni] === gen || (heavy && this.heavyG[ni] && ni !== g)) continue
         if (dx && dy && (blocked[y * GW + nx] || blocked[ny * GW + x])) continue
-        const ng = gS[cur] + m * this.cellCost(ni, st)
+        const ng = gS[cur] + m * this.cellCost(ni, st, heavy)
         if (seen[ni] !== gen || ng < gS[ni]) { seen[ni] = gen; gS[ni] = ng; came[ni] = cur; this.hPush(ni, ng + hh(ni)) }
       }
     }
@@ -212,26 +240,26 @@ export class World {
     const cells: number[] = []
     for (let c = g; c !== -1; c = came[c]) cells.push(c)
     cells.reverse()
-    const pts = this.smooth(cells, st)
+    const pts = this.smooth(cells, st, heavy)
     pts[pts.length - 1] = end
     return pts
   }
-  private lineOK(a: number, b: number, lim: number, st: StanceCost) {
+  private lineOK(a: number, b: number, lim: number, st: StanceCost, heavy: boolean) {
     const ax = this.ccx(a), ay = this.ccy(a), bx = this.ccx(b), by = this.ccy(b), d = Math.hypot(bx - ax, by - ay), n = Math.ceil(d / 5)
     for (let k = 1; k < n; k++) {
       const t = k / n, c = this.cellOf(ax + (bx - ax) * t, ay + (by - ay) * t)
-      if (this.blocked[c]) return false
-      if (this.cellCost(c, st) > lim + 0.001) return false
+      if (this.blocked[c] || (heavy && this.heavyG[c])) return false
+      if (this.cellCost(c, st, heavy) > lim + 0.001) return false
     }
     return true
   }
-  private smooth(cells: number[], st: StanceCost): Pt[] {
+  private smooth(cells: number[], st: StanceCost, heavy: boolean): Pt[] {
     const out: Pt[] = []; let i = 0
     while (i < cells.length - 1) {
-      let lim = this.cellCost(cells[i], st), best = i + 1
+      let lim = this.cellCost(cells[i], st, heavy), best = i + 1
       for (let j = i + 1; j < cells.length && j < i + 40; j++) {
-        lim = Math.max(lim, this.cellCost(cells[j], st))
-        if (j === i + 1 || this.lineOK(cells[i], cells[j], lim, st)) best = j; else break
+        lim = Math.max(lim, this.cellCost(cells[j], st, heavy))
+        if (j === i + 1 || this.lineOK(cells[i], cells[j], lim, st, heavy)) best = j; else break
       }
       out.push({ x: this.ccx(cells[best]), y: this.ccy(cells[best]) }); i = best
     }
@@ -247,6 +275,14 @@ export class World {
         if (preferScrub && Math.hypot(o.x - x, o.y - y) < radius + o.r) for (let k = 0; k < 3; k++) { const a = k * 2.1; c.push({ x: o.x + Math.cos(a) * o.r * 0.45, y: o.y + Math.sin(a) * o.r * 0.45, q: 2 }) }
         continue
       }
+      if (o.enter) {
+        // a house: spread out along the inside of its walls, at the windows
+        if (Math.hypot(o.x + o.w / 2 - x, o.y + o.h / 2 - y) > radius + 40) continue
+        const nx = Math.max(1, Math.round((o.w - 16) / 18)), ny = Math.max(1, Math.round((o.h - 16) / 18))
+        for (let i = 0; i < nx; i++) for (const yy of [o.y + 9, o.y + o.h - 9]) c.push({ x: o.x + 8 + ((i + 0.5) * (o.w - 16)) / nx, y: yy, q: 0 })
+        for (let j = 0; j < ny; j++) for (const xx of [o.x + 9, o.x + o.w - 9]) c.push({ x: xx, y: o.y + 8 + ((j + 0.5) * (o.h - 16)) / ny, q: 0 })
+        continue
+      }
       if (o.cover !== 'hard') continue
       const ox = o.c ? o.x : o.x + o.w / 2, oy = o.c ? o.y : o.y + o.h / 2
       if (Math.hypot(ox - x, oy - y) > radius + 40) continue
@@ -260,8 +296,8 @@ export class World {
   }
 
   /** Keep a point out of obstacles (used by the soft physics step). */
-  pushOut(s: Pt, rad: number) {
-    for (const o of this.blockOb) {
+  pushOut(s: Pt, rad: number, heavy = false) {
+    for (const o of heavy ? [...this.blockOb, ...this.enterOb] : this.blockOb) {
       if (o.c) {
         const dx = s.x - o.x, dy = s.y - o.y, d = Math.hypot(dx, dy), m = o.r + rad
         if (d < m && d > 0.01) { s.x = o.x + (dx / d) * m; s.y = o.y + (dy / d) * m }
@@ -287,6 +323,15 @@ export function edgeDist(p: Pt, o: Obstacle) {
   const dx = Math.max(o.x - p.x, 0, p.x - o.x - o.w), dy = Math.max(o.y - p.y, 0, p.y - o.y - o.h)
   return Math.hypot(dx, dy)
 }
+/** Is p inside the outline (any simple polygon)? */
+export function inPoly(p: Pt, poly: Pt[]) {
+  let inside = false
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i], b = poly[j]
+    if ((a.y > p.y) !== (b.y > p.y) && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) inside = !inside
+  }
+  return inside
+}
 export function segHits(a: Pt, b: Pt, o: Obstacle, pad: number) {
   return o.c ? segPointDist(a.x, a.y, b.x, b.y, o.x, o.y) < o.r + pad : segRect(a.x, a.y, b.x, b.y, o.x - pad, o.y - pad, o.x + o.w + pad, o.y + o.h + pad)
 }
@@ -299,7 +344,7 @@ function makeObstacle(s: ObstacleSpec, rng: () => number): Obstacle {
       for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + rng() * 0.3, rr = s.r * (0.85 + rng() * 0.25); poly.push([Math.cos(a) * rr, Math.sin(a) * rr]) }
       return { ...base, k: 'rock', c: true, r: s.r, block: true, los: true, cover: 'hard', poly }
     }
-    case 'bld': return { ...base, k: 'bld', c: false, w: s.w, h: s.h, block: true, los: true, cover: 'hard' }
+    case 'bld': return s.enter ? { ...base, k: 'bld', c: false, w: s.w, h: s.h, block: false, los: true, cover: 'hard', enter: true } : { ...base, k: 'bld', c: false, w: s.w, h: s.h, block: true, los: true, cover: 'hard' }
     case 'bags': return { ...base, k: 'bags', c: false, w: s.w, h: s.h, block: true, los: false, cover: 'hard' }
     case 'scrub': {
       const blobs: [number, number, number][] = [], n = 5 + Math.floor(s.r / 4)
@@ -308,6 +353,8 @@ function makeObstacle(s: ObstacleSpec, rng: () => number): Obstacle {
     }
     // a ravine: nobody crosses it, but you can see and shoot across
     case 'gorge': return { ...base, k: 'gorge', c: true, r: s.r, block: true, los: false, cover: null }
+    // deep water (a river, a lake): nobody crosses it except at a ford or a bridge; it doesn't block sight
+    case 'water': return { ...base, k: 'water', c: true, r: s.r, block: true, los: false, cover: null }
     case 'post': return { ...base, k: 'post', post: s.post, c: true, r: s.r, block: true, los: false, cover: 'hard' }
   }
 }

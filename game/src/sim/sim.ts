@@ -79,6 +79,7 @@ export class Sim {
     this.mission = mission
     this.W = mission.size.w; this.H = mission.size.h
     this.world = new World(this.W, this.H, mission.obstacles, mission.mapSeed)
+    if (mission.marsh) this.world.paintMarsh(mission.marsh.areas, mission.marsh.fords)
     this.rng = mulberry32(opts.seed ?? 1)
     this.keepEvents = opts.events !== false
     this.powers = (opts.powers ?? mission.standardPowers).filter(p => mission.powers.includes(p))
@@ -153,9 +154,11 @@ export class Sim {
     const alive = this.aliveOf(sq); if (!alive.length) return
     const g = this.grid, rect = sectorRect(g, s), c = sectorCenter(g, s)
     const pts = this.points.filter(q => !q.base && inSector(g, s, q))
+    // things the mission wants men to stand on (targets to blow up), for khaki
+    const spots = sq.side === 'khaki' ? (this.mission.sectorSpots?.(this) ?? []).filter(q => inSector(g, s, q)) : []
     let p: Pt = c
     if (goal === 'attack') {
-      const known = this.enemiesIn(sq.side, s), pt = pts.find(q => q.owner !== sq.side)
+      const known = this.enemiesIn(sq.side, s), pt = pts.find(q => q.owner !== sq.side) ?? spots[0]
       // enemies already known in there: go straight for the nearest, the squad's own way (see attackPlan)
       if (known.length) {
         const sc = centroid(alive), e = known.reduce((a, b) => (Math.hypot(b.x - sc.x, b.y - sc.y) < Math.hypot(a.x - sc.x, a.y - sc.y) ? b : a)).e
@@ -165,7 +168,7 @@ export class Sim {
         return
       }
       p = pt ?? c
-    } else if (pts.length) p = pts[0]
+    } else if (pts.length || spots.length) p = pts[0] ?? spots[0]
     else { const sp = this.world.coverSpots(c.x, c.y, Math.min(rect.w, rect.h) * 0.45, { x: 0, y: -1 }, false).filter(q => inSector(g, s, q, 12)); if (sp.length) p = sp.reduce((a, b) => (b.q > a.q || (b.q === a.q && Math.hypot(b.x - c.x, b.y - c.y) < Math.hypot(a.x - c.x, a.y - c.y)) ? b : a)) }
     this.issue(sq, goal === 'attack' ? 'attack' : 'defend', p.x, p.y, true, null, { sector: s, goal })
     if (!quiet) sq.order.loud = true
@@ -251,7 +254,7 @@ export class Sim {
     if (sector) spots = spots.map(p2 => inSector(this.grid, sector, p2, 6) ? p2 : (q => W.openPoint(q.x, q.y))(clampToSector(this.grid, sector, p2, 12)))
     W.buildDanger(this.knownEnemies(sq.side), type === 'fallback' ? 'fallback' : stance)
     const a = assign(alive, spots)
-    for (const m of alive) { const sp = a.get(m)!; m.path = W.findPath(m.x, m.y, sp.x, sp.y, type === 'fallback' ? 'fallback' : stance); m.pi = 0; m.spot = sp; m.post = sp }
+    for (const m of alive) { const sp = a.get(m)!; m.path = W.findPath(m.x, m.y, sp.x, sp.y, type === 'fallback' ? 'fallback' : stance, m.armored); m.pi = 0; m.spot = sp; m.post = sp }
     if (sq.side === 'khaki' && !quiet) { this.emit({ e: 'radio', from: sq.name, text: ORDER_ACK[type], cmd: true }); this.emit({ e: 'orderFlash', x, y }) }
   }
   private visible(side: Side, u: Unit) { return (side === 'khaki' ? this.visK : this.visO).has(u) }
@@ -273,7 +276,7 @@ export class Sim {
       if (d <= R * 0.9 && this.world.los(m, e) && (type === 'suppress' || d >= this.band(m, e)[0])) { m.path = null; m.spot = { x: m.x, y: m.y }; taken.push(m.spot); continue }
       const [lo, hi] = type === 'suppress' ? [R * 0.5, R * 0.85] : this.band(m, e)
       const p = this.firePosition(m, e, lo, hi, taken) ?? this.world.openPoint(e.x, e.y)
-      m.path = this.world.findPath(m.x, m.y, p.x, p.y, st); m.pi = 0; m.spot = p; taken.push(p)
+      m.path = this.world.findPath(m.x, m.y, p.x, p.y, st, m.armored); m.pi = 0; m.spot = p; taken.push(p)
     }
     if (sq.side === 'khaki' && !quiet) { this.emit({ e: 'radio', from: sq.name, text: ORDER_ACK[type], cmd: true }); this.emit({ e: 'orderFlash', x: e.x, y: e.y }) }
   }
@@ -296,11 +299,11 @@ export class Sim {
     W.buildDanger(known, 'cautious'); W.addSightDanger(known, F.sightWeight)
     const dir = { x: (e.x - best.x) / d, y: (e.y - best.y) / d }
     const spots = this.formation(best.x, best.y, alive.length, -dir.y, dir.x, 16), a = assign(alive, spots)
-    for (const m of alive) { const sp = a.get(m)!; m.path = W.findPath(m.x, m.y, sp.x, sp.y, 'cautious'); m.pi = 0; m.spot = sp; m.target = null }
+    for (const m of alive) { const sp = a.get(m)!; m.path = W.findPath(m.x, m.y, sp.x, sp.y, 'cautious', m.armored); m.pi = 0; m.spot = sp; m.target = null }
     if (sq.side === 'khaki' && !quiet) { this.emit({ e: 'radio', from: sq.name, text: ORDER_ACK.flank, cmd: true }); this.emit({ e: 'orderFlash', x: best.x, y: best.y }) }
     return true
   }
-  private setPath(m: Unit, p: Pt, st: Stance) { this.world.buildDanger(this.knownEnemies(m.side), st); m.path = this.world.findPath(m.x, m.y, p.x, p.y, st); m.pi = 0; m.spot = p }
+  private setPath(m: Unit, p: Pt, st: Stance) { this.world.buildDanger(this.knownEnemies(m.side), st); m.path = this.world.findPath(m.x, m.y, p.x, p.y, st, m.armored); m.pi = 0; m.spot = p }
   formation(x: number, y: number, n: number, dx: number, dy: number, sp = 20) {
     const px = -dy, py = dx, per = Math.min(n, 4), out: Pt[] = []
     for (let i = 0; i < n; i++) {
@@ -523,6 +526,7 @@ export class Sim {
     const o = u.squad.order
     let v: number = rowOf(u.kind).speed
     if (this.mission.snow && !this.world.onRoad(u)) v *= u.armored ? STATS.snow.offRoadTank : STATS.snow.offRoad
+    if (this.world.inMarsh(u) && !this.world.onRoad(u)) v *= u.armored ? STATS.marsh.tank : STATS.marsh.men
     if (u.armored) return v * (this.world.inScrub(u) ? 0.8 : 1) * (o.type === 'fallback' ? 1.15 : 1)
     v *= STATS.orders[o.type].speed
     if (u.squad.ai === 'patrol' && o.type === 'move') v *= 0.75
@@ -730,6 +734,8 @@ export class Sim {
     if (!t.alive) return
     if (how === 'melt' && isCargo(t)) amt *= STATS.convoy.bulletDamage // truck bodies soak up bullets
     if (how !== 'burn' && !this.fromAbove() && this.dugIn(t)) amt *= STATS.digIn.damage // a foxhole helps, except against fire and bombs
+    // a house is a fire trap: shells, rockets and flames hurt the men inside more
+    if ((how === 'burst' || how === 'burn') && !t.armored && this.world.enterOb.length && this.world.buildingAt(t)) amt *= how === 'burn' ? STATS.buildings.burn : STATS.buildings.blast
     t.hp -= amt
     this.emit({ e: 'hurt', x: t.x, y: t.y, side: t.side })
     if (t.hp <= 0) this.kill(t, how, src)
@@ -1086,7 +1092,7 @@ export class Sim {
         a.x -= ux * push * fa; a.y -= uy * push * fa; b.x += ux * push * fb; b.y += uy * push * fb
       }
     }
-    for (const s of al) if (!isCargo(s)) this.world.pushOut(s, s.armored ? 12 : 5)
+    for (const s of al) if (!isCargo(s)) this.world.pushOut(s, s.armored ? 12 : 5, s.armored)
   }
 }
 

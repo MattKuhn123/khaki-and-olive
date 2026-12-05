@@ -75,7 +75,7 @@ export class Convoy {
     const escort = !!lead && sim.units.some(m => m.alive && m.side === 'khaki' && !isCargo(m) && (m.x - lead.x) ** 2 + (m.y - lead.y) ** 2 < C.escortRange ** 2)
     if (!escort) return 'escort'
     const lt = this.trucks.find(t => t.u === lead)
-    if (lt && sim.point(this.dest).owner !== 'khaki' && lt.s >= lt.route.len - C.outpostStop - 0.01) return 'outpost'
+    if (lt && !this.open() && lt.s >= lt.route.len - C.outpostStop - 0.01) return 'outpost'
     return null
   }
 
@@ -94,7 +94,7 @@ export class Convoy {
     this.squad.status = TAG[why ?? 'go']
     for (const t of tr) t.u.moving = false
     if (why) return
-    const open = sim.point(this.dest).owner === 'khaki'
+    const open = this.open()
     for (const t of tr) {
       if (t.arrived) continue
       // keep the gap to the truck in front on the same road
@@ -109,6 +109,8 @@ export class Convoy {
     if (t.arrived) { const i = this.trucks.indexOf(t), p = this.park[i % this.park.length]; t.u.x = p.x; t.u.y = p.y; t.u.face = -Math.PI / 2; return }
     const q = polyAt(t.route.pts, t.s); t.u.x = q.x; t.u.y = q.y; t.u.face = q.a
   }
+  /** Is the point at the end of the road khaki (or is there none)? Until it is, the trucks wait short of it. */
+  private open() { const p = this.sim.points.find(q => q.id === this.dest); return !p || p.owner === 'khaki' }
   /** Put the trucks back on their road (after physics or a blast nudged them). */
   settle() { for (const t of this.alive()) this.place(t) }
 }

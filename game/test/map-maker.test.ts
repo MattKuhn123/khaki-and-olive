@@ -1,0 +1,215 @@
+// Maps made in the map lab: painted ground (rivers, fords, bridges, marsh, lakes, streets), buildings
+// men can go into, and the four goals any such map can have. Each map is plain data in MAPS.custom.
+import { afterEach, describe, expect, it } from 'vitest'
+import { STATS } from '../src/data/stats'
+import { MAPS, type CustomMap } from '../src/data/maps'
+import { customMission, goalOf, waterPieces } from '../src/missions/custom'
+import { allMissions } from '../src/missions'
+import { runBotGame } from '../src/bot/bot'
+import { Script } from '../src/missions/triggers'
+import { Sim } from '../src/sim/sim'
+import type { Unit } from '../src/sim/types'
+import { smallEdits } from '../src/ui/lab-send'
+import { applyEdit } from '../scripts/lab-patch'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { arena, place, run } from './helpers'
+
+const P = (a: number[][]) => a.map(([x, y]) => ({ x, y }))
+/** A small blank test map (900 x 600), khaki start in the south; `over` changes any part of it. */
+function testMap(over: Partial<CustomMap> = {}): CustomMap {
+  return {
+    id: 'c-test', name: 'Test map', sub: '', biome: 'swamp', size: { w: 900, h: 600 },
+    sectors: { xs: [300, 600], ys: [300] }, lines: [], areas: [], crossings: [], obstacles: [],
+    points: [{ id: 'start', name: 'Start', x: 450, y: 540, r: 50, owner: 'khaki', base: true }],
+    anchors: { rally: { x: 450, y: 560 }, rifles1: { x: 400, y: 550 }, rifles2: { x: 500, y: 550 } },
+    tape: { x: 350, y: 500, w: 200, h: 90 }, garrisons: [], waves: [], entries: [{ x: 450, y: 15 }],
+    goal: { type: 'hold', survive: 600, road: 0, trucks: 3, need: 2, targets: [] },
+    briefing: { pitch: 'Test', intro: '', tip: '' },
+    medals: { speed: [600, 800], carnage: [1000, 500, 100], thrift: [1, 3, 5] }, powers: ['arty'], standardPowers: ['arty'],
+    ...over,
+  }
+}
+const saved = MAPS.custom.slice()
+afterEach(() => { MAPS.custom = saved.slice() })
+/** The test map as a mission, with nothing on it but what a test adds. */
+function sim(over: Partial<CustomMap> = {}, rifles = false) {
+  MAPS.custom = [...saved, testMap(over)]
+  const s = new Sim(customMission('c-test'), { seed: 3, noRifles: !rifles, powers: ['arty'] })
+  return s
+}
+const speed = (s: Sim, u: Unit) => (s as any).speedOf(u) as number
+/** A river straight across the test map at y = 300, with a ford at x 200 and a bridge at x 700. */
+const RIVER = { lines: [{ k: 'river' as const, w: 44, pts: P([[-10, 300], [910, 300]]) }], crossings: [{ k: 'ford' as const, x: 200, y: 300, r: 40 }, { k: 'bridge' as const, x: 700, y: 300, r: 36 }] }
+
+describe('Rivers, lakes, fords and bridges', () => {
+  it('a deep river stops everyone: the only ways over are the fords and bridges on it', () => {
+    const s = sim(RIVER), W = s.world
+    expect(W.pointBlocked(450, 300)).toBe(true)
+    expect(W.pointBlocked(200, 300)).toBe(false)
+    expect(W.pointBlocked(700, 300)).toBe(false)
+    // a man sent across from the middle walks round to a crossing
+    const path = W.findPath(450, 450, 450, 150, 'aggressive')
+    expect(path.some(p => Math.abs(p.y - 300) < 30 && (Math.abs(p.x - 200) < 45 || Math.abs(p.x - 700) < 45))).toBe(true)
+  })
+  it('but you can see and shoot across it', () => {
+    const s = sim(RIVER)
+    expect(s.world.los({ x: 450, y: 250 }, { x: 450, y: 350 })).toBe(true)
+  })
+  it('a lake (an outline of water) blocks like a river; a bridge on its edge opens a way', () => {
+    const m = testMap({ areas: [{ k: 'water', pts: P([[300, 200], [600, 200], [600, 400], [300, 400]]) }] })
+    const pieces = waterPieces(m)
+    expect(pieces.length).toBeGreaterThan(20)
+    const s = sim({ areas: m.areas })
+    expect(s.world.pointBlocked(450, 300)).toBe(true)
+    expect(s.world.pointBlocked(450, 450)).toBe(false)
+  })
+  it(`wading a ford is slow, like marsh: men x${STATS.marsh.men}`, () => {
+    const s = sim(RIVER)
+    const wading = place(s, 'khaki', ['rifle'], 200, 300).members[0], dry = place(s, 'khaki', ['rifle'], 450, 450).members[0]
+    expect(speed(s, wading) / speed(s, dry)).toBeCloseTo(STATS.marsh.men, 6)
+  })
+})
+
+describe('Marsh', () => {
+  const MARSH = { areas: [{ k: 'marsh' as const, pts: P([[300, 100], [600, 100], [600, 300], [300, 300]]) }] }
+  it(`bogs men down to x${STATS.marsh.men} and nearly stops tanks (x${STATS.marsh.tank})`, () => {
+    const s = sim(MARSH)
+    const inn = place(s, 'khaki', ['rifle', 'tank'], 400, 200, 60).members, out = place(s, 'khaki', ['rifle', 'tank'], 100, 450, 60).members
+    expect(speed(s, inn[0]) / speed(s, out[0])).toBeCloseTo(STATS.marsh.men, 6)
+    expect(speed(s, inn[1]) / speed(s, out[1])).toBeCloseTo(STATS.marsh.tank, 6)
+  })
+  it(`so routes go round it: a marsh step counts x${STATS.marsh.pathCost} for men and x${STATS.marsh.tankPathCost} for tanks`, () => {
+    const W = sim(MARSH).world, a = W.cellOf(450, 200), b = W.cellOf(100, 450)
+    expect(W.cellCost(a, 'aggressive') / W.cellCost(b, 'aggressive')).toBeCloseTo(STATS.marsh.pathCost, 6)
+    expect(W.cellCost(a, 'aggressive', true) / W.cellCost(b, 'aggressive', true)).toBeCloseTo(STATS.marsh.tankPathCost, 6)
+  })
+  it('a road across the marsh is a causeway: full speed on it', () => {
+    const s = sim({ ...MARSH, lines: [{ k: 'road', w: 18, pts: P([[450, 0], [450, 600]]) }] })
+    const onRoad = place(s, 'khaki', ['rifle'], 450, 200).members[0], dry = place(s, 'khaki', ['rifle'], 100, 450).members[0]
+    expect(speed(s, onRoad)).toBeCloseTo(speed(s, dry), 6)
+  })
+})
+
+describe('Buildings men can go into', () => {
+  const HOUSE = { k: 'bld' as const, x: 400, y: 260, w: 80, h: 60, enter: true }
+  it('men walk in; tanks have to go round', () => {
+    const s = arena({ obstacles: [HOUSE] }), W = s.world
+    expect(W.pointBlocked(440, 290)).toBe(false)
+    expect(W.buildingAt({ x: 440, y: 290 })).toBeTruthy()
+    const tankPath = W.findPath(440, 450, 440, 150, 'aggressive', true)
+    for (const p of tankPath) expect(W.buildingAt(p)).toBeNull()
+    const tank = place(s, 'khaki', ['tank'], 440, 290).members[0]
+    run(s, 0.1)
+    expect(W.buildingAt(tank)).toBeNull()
+  })
+  it(`a man inside is hard to hit from outside: x${STATS.buildings.hitChance}`, () => {
+    const s = arena({ obstacles: [HOUSE] })
+    const inside = place(s, 'olive', ['rifle'], 440, 300).members[0], shooter = place(s, 'khaki', ['rifle'], 440, 450).members[0]
+    const open = place(s, 'olive', ['rifle'], 700, 300).members[0], shooter2 = place(s, 'khaki', ['rifle'], 700, 450).members[0]
+    expect((s as any).hitChance(shooter, inside, 150) / (s as any).hitChance(shooter2, open, 150)).toBeCloseTo(STATS.buildings.hitChance, 5)
+  })
+  it('he sees out of the windows (and can be seen), but an empty building blocks sight like any other', () => {
+    const s = arena({ obstacles: [HOUSE] })
+    expect(s.world.los({ x: 440, y: 300 }, { x: 440, y: 450 })).toBe(true)
+    expect(s.world.los({ x: 440, y: 200 }, { x: 440, y: 450 })).toBe(false)
+  })
+  it(`shells and flames hurt men inside more: blasts x${STATS.buildings.blast}, burns x${STATS.buildings.burn}`, () => {
+    const s = arena({ obstacles: [HOUSE] })
+    const inside = place(s, 'olive', ['rifle'], 440, 300).members[0], open = place(s, 'olive', ['rifle'], 700, 300).members[0]
+    s.damage(inside, 10, 'burst', null); s.damage(open, 10, 'burst', null)
+    expect((inside.maxHp - inside.hp) / (open.maxHp - open.hp)).toBeCloseTo(STATS.buildings.blast, 6)
+    const in2 = place(s, 'olive', ['rifle'], 460, 300).members[0], open2 = place(s, 'olive', ['rifle'], 760, 300).members[0]
+    s.damage(in2, 10, 'burn', null); s.damage(open2, 10, 'burn', null)
+    expect((in2.maxHp - in2.hp) / (open2.maxHp - open2.hp)).toBeCloseTo(STATS.buildings.burn, 6)
+  })
+  it('a squad told to defend next to one goes inside it', () => {
+    const s = arena({ obstacles: [HOUSE] })
+    const sq = place(s, 'khaki', ['rifle', 'rifle', 'rifle'], 400, 450)
+    s.issue(sq, 'defend', 440, 290, true)
+    run(s, 25)
+    expect(sq.members.filter(m => s.world.buildingAt(m)).length).toBeGreaterThanOrEqual(2)
+  })
+})
+
+describe('The four goals', () => {
+  it('take & hold: won once every objective is khaki and the waves are beaten; lost if olive takes the start', () => {
+    const s = sim({ points: [...testMap().points, { id: 'hill', name: 'Hill', x: 450, y: 200, r: 50, owner: 'olive' }] })
+    expect(s.mission.checkEnd(s)).toBeNull()
+    s.point('hill').owner = 'khaki'
+    expect(s.mission.checkEnd(s)).toBe('win')
+    s.point('start').owner = 'olive'
+    expect(s.mission.checkEnd(s)).toBe('lose')
+  })
+  it('survive: won when the clock runs out with the start still khaki', () => {
+    const s = sim({ goal: { ...testMap().goal, type: 'survive', survive: 30 } })
+    run(s, 29); expect(s.over).toBeNull()
+    run(s, 2); expect(s.over?.result).toBe('win')
+  })
+  it(`destroy: men on a target with no olive within ${STATS.targets.guard} set a charge; ${STATS.targets.charge} seconds later it blows`, () => {
+    const s = sim({ goal: { ...testMap().goal, type: 'destroy', targets: [{ name: 'Dump', x: 450, y: 200 }] } })
+    s.script = new Script()
+    place(s, 'khaki', ['rifle'], 450, 200 + STATS.targets.reach - 10)
+    run(s, STATS.targets.charge - 1); expect(s.mission.targets!(s)[0].dead).toBe(false)
+    run(s, 2); expect(s.mission.targets!(s)[0].dead).toBe(true)
+    run(s, 0.1); expect(s.over?.result).toBe('win')
+  })
+  it('an olive soldier close by stops the charge', () => {
+    const s = sim({ goal: { ...testMap().goal, type: 'destroy', targets: [{ name: 'Dump', x: 450, y: 200 }] } })
+    s.script = new Script()
+    place(s, 'khaki', ['rifle'], 450, 230); const o = place(s, 'olive', ['rifle'], 450 + STATS.targets.guard - 20, 120).members[0]
+    o.hp = 1e9
+    run(s, STATS.targets.charge + 2)
+    expect(s.mission.targets!(s)[0].dead).toBe(false)
+  })
+  it(`blasts chip at targets too: ${STATS.targets.hp} points of damage and it goes up`, () => {
+    const s = sim({ goal: { ...testMap().goal, type: 'destroy', targets: [{ name: 'Dump', x: 450, y: 200 }] } })
+    for (let i = 0; i < 40 && !s.mission.targets!(s)[0].dead; i++) s.explode(450, 200, 44, 130, null, 0.5, 'khaki')
+    expect(s.mission.targets!(s)[0].dead).toBe(true)
+  })
+  it('escort: trucks drive the chosen road; enough must reach its end, and losing too many loses', () => {
+    const road = { k: 'road' as const, w: 18, pts: P([[450, 560], [450, 100]]) }
+    const s = sim({ lines: [road], goal: { ...testMap().goal, type: 'escort', road: 0, trucks: 2, need: 2 } })
+    const cv = s.ms.convoy
+    expect(cv.alive().length).toBe(2)
+    s.kill(cv.alive()[0].u, 'burst')
+    expect(s.mission.checkEnd(s)).toBe('lose')
+  })
+  it('escort with no road to drive plays as take & hold', () => {
+    expect(goalOf(testMap({ goal: { ...testMap().goal, type: 'escort' } }))).toBe('hold')
+  })
+})
+
+describe('Olive waves', () => {
+  it('each wave walks in at its entry at its time, and goes for what khaki holds', () => {
+    const s = sim({ waves: [{ at: 10, rifles: 3, mg: 1, bazooka: 0, tanks: 1, from: 0 }] })
+    run(s, 9); expect(s.units.filter(u => u.side === 'olive').length).toBe(0)
+    run(s, 2)
+    const olive = s.units.filter(u => u.side === 'olive')
+    expect(olive.map(u => u.kind).sort()).toEqual(['mg', 'rifle', 'rifle', 'rifle', 'tank'])
+    for (const u of olive) expect(Math.hypot(u.x - 450, u.y - 15)).toBeLessThan(150)
+  })
+})
+
+describe('The maps that come with the game', () => {
+  it('are listed as missions 3 on, after the missions written in code', () => {
+    const all = allMissions()
+    expect(all.slice(0, 2).map(m => m.id)).toEqual(['sandbox', 'frost'])
+    MAPS.custom.forEach((c, i) => expect(all[2 + i].number).toBe(3 + i))
+  })
+  for (const c of saved) it(`the commander bot can win ${c.name} (${c.biome}, ${c.goal.type})`, () => {
+    expect(runBotGame(allMissions().find(m => m.id === c.id)!, 1000, 'commander').result).toBe('win')
+  })
+})
+
+describe('Sending a new map to the game', () => {
+  it('a map made in the lab goes into the list in src/data/maps.ts as one new item', () => {
+    const before = MAPS.custom.slice(), now = [...before, testMap({ id: 'c-new' })]
+    const edits = smallEdits('src/data/maps.ts', ['MAPS', 'custom'], now, before)
+    expect(edits).toHaveLength(1)
+    expect(edits[0].path).toEqual(['MAPS', 'custom', before.length])
+    const text = readFileSync(join(__dirname, '../src/data/maps.ts'), 'utf8')
+    const out = applyEdit(text, edits[0]).text
+    expect(out).toContain("id: 'c-new'")
+  })
+})

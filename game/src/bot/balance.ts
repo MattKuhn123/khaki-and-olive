@@ -1,7 +1,7 @@
 // Balance report: the bots play every mission many times and we summarise.
 // Usage: npm run balance -- [games per style, default 12]
 import { writeFileSync } from 'node:fs'
-import { MISSIONS } from '../missions'
+import { allMissions } from '../missions'
 import { fmtT } from '../sim/report'
 import { runBotGame, type BotStyle, type GameResult } from './bot'
 import { duelReport } from './duel'
@@ -10,7 +10,7 @@ const n = Number(process.argv[2] ?? 12)
 const styles: BotStyle[] = ['commander', 'grunts']
 const lines: string[] = ['# Balance report', '', `${n} bot games per play style per mission. Numbers come from \`src/data/stats.ts\`.`, '']
 const all: GameResult[] = []
-for (const mission of MISSIONS) {
+for (const mission of allMissions()) {
   lines.push(`## ${mission.name}`, '')
   lines.push('| Play style | Win rate | Avg length | Riflemen lost | Specials lost | Specials called | Olive melted | Losses reached wave |', '|---|---|---|---|---|---|---|---|')
   console.log(mission.name)

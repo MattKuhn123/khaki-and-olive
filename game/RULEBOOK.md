@@ -48,15 +48,15 @@ Regenerate with `npm run rulebook`.
 - ✓ A bot that escorts the trucks and plays the triangle can win Operation Frostbite
 - ✓ The same seed plays out exactly the same way
 - ✓ A bot that plays the triangle can win Operation Sandbox
-- ✓ Grunt spam is allowed: a riflemen-only bot can win, but it is slower and bloodier
+- ✓ Grunt spam is never the easy way: when a riflemen-only bot wins, it is slower and bloodier than playing the triangle
 
 ## The screen: keeping the map clear
 
-- ✓ Squad tags show just the letter; only the squad you picked spells out what it is doing
+- ✓ Squad tags over your men follow the HUD setting (now: full); with "picked", only the squad you picked spells out what it is doing
 - ✓ The HUD lab can switch squad tags to full words, letters only, or none
 - ✓ A letter badge glows orange while its squad is pinned, attacking or trading shots, and stays dark otherwise
 - ✓ A squad sitting quietly at the start has a dark badge
-- ✓ The radio never covers the map: a strip under it on phones, a log in the side panel on laptops (8 lines)
+- ✓ The radio never covers the map: a strip under it on phones, a log in the side panel on laptops (10 lines)
 
 ## Lab changes: writing them into the data files
 
@@ -77,6 +77,51 @@ Regenerate with `npm run rulebook`.
 - ✓ The unit lab can set which specials each mission calls in, in the mission's own file
 - ✓ Every lab with Copy settings also has Send to game
 - ✓ The issue link carries the changes when they fit (7500 characters); bigger sends go by clipboard
+
+## Rivers, lakes, fords and bridges
+
+- ✓ A deep river stops everyone: the only ways over are the fords and bridges on it
+- ✓ But you can see and shoot across it
+- ✓ A lake (an outline of water) blocks like a river; a bridge on its edge opens a way
+- ✓ Wading a ford is slow, like marsh: men x0.55
+
+## Marsh
+
+- ✓ Bogs men down to x0.55 and nearly stops tanks (x0.2)
+- ✓ So routes go round it: a marsh step counts x1.8 for men and x6 for tanks
+- ✓ A road across the marsh is a causeway: full speed on it
+
+## Buildings men can go into
+
+- ✓ Men walk in; tanks have to go round
+- ✓ A man inside is hard to hit from outside: x0.4
+- ✓ He sees out of the windows (and can be seen), but an empty building blocks sight like any other
+- ✓ Shells and flames hurt men inside more: blasts x1.6, burns x1.6
+- ✓ A squad told to defend next to one goes inside it
+
+## The four goals
+
+- ✓ Take & hold: won once every objective is khaki and the waves are beaten; lost if olive takes the start
+- ✓ Survive: won when the clock runs out with the start still khaki
+- ✓ Destroy: men on a target with no olive within 140 set a charge; 30 seconds later it blows
+- ✓ An olive soldier close by stops the charge
+- ✓ Blasts chip at targets too: 2000 points of damage and it goes up
+- ✓ Escort: trucks drive the chosen road; enough must reach its end, and losing too many loses
+- ✓ Escort with no road to drive plays as take & hold
+
+## Olive waves
+
+- ✓ Each wave walks in at its entry at its time, and goes for what khaki holds
+
+## The maps that come with the game
+
+- ✓ Are listed as missions 3 on, after the missions written in code
+- ✓ The commander bot can win Operation Mudlark (swamp, destroy)
+- ✓ The commander bot can win Operation Brickyard (urban, hold)
+
+## Sending a new map to the game
+
+- ✓ A map made in the lab goes into the list in src/data/maps.ts as one new item
 
 ## Mission ground plans (src/data/maps.ts, edited in the map lab)
 
