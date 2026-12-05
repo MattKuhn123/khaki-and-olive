@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Powers Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Barlow+Condensed:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Made for a PC: the seven powers down the left, the live test field in the middle, and every
+   setting for the picked power in tabs on the right. Same dark table look as the game. */
+:root{
+  --table:#1b1d16; --panel:#24271d; --panel-2:#2d3125; --line:#41463a; --text:#ebe4cf; --muted:#a29c86;
+  --khaki:#cdb47b; --khaki-deep:#8f7a48; --olive:#93a35a; --ink:#231f12; --alert:#e27a3b; --orange:#e27a3b;
+  --f-display:"Saira Stencil One","Arial Black",Impact,sans-serif;
+  --f-body:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--table);color:var(--text);font:500 15px/1.25 var(--f-body);overflow:hidden}
+.app{height:100%;display:grid;grid-template-columns:190px minmax(0,1fr) 400px;gap:8px;padding:8px max(12px,env(safe-area-inset-right,0px)) 8px max(12px,env(safe-area-inset-left,0px))}
+h1{margin:0;font:400 20px var(--f-display);letter-spacing:.05em;color:var(--khaki)}
+h2{margin:0 0 4px;font:600 13px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.note{margin:0;color:var(--muted);font-size:14px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:8px 10px;min-width:0}
+button{font:600 14px var(--f-body);letter-spacing:.04em;text-transform:uppercase;color:var(--text);background:var(--panel-2);border:1px solid var(--line);border-radius:4px;padding:6px 11px;cursor:pointer;min-height:32px}
+button.primary{background:var(--khaki);color:var(--ink);border-color:var(--khaki)}
+button[aria-pressed=true]{background:var(--khaki);color:var(--ink);border-color:var(--khaki)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--khaki);outline-offset:2px}
+.btns{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+input,select,textarea{font:500 14px var(--f-body);color:var(--text);background:var(--table);border:1px solid var(--line);border-radius:3px;padding:4px 6px}
+textarea{width:100%;resize:vertical}
+.mono{font:500 12px var(--f-mono)}
+
+/* left: the powers */
+nav{display:flex;flex-direction:column;gap:6px;min-height:0;overflow:auto}
+nav .pick{display:grid;grid-template-columns:28px 1fr;grid-template-rows:auto auto;column-gap:8px;align-items:center;text-align:left;text-transform:none;letter-spacing:0;padding:7px 9px;min-height:50px}
+nav .pick svg{grid-row:1/3}
+nav .pick b{font-size:16px;font-weight:600}
+nav .pick small{color:var(--muted);font-size:13px;font-weight:500}
+nav .pick[aria-pressed=true] small{color:var(--ink)}
+nav .pick .dot{color:var(--alert)}
+nav .pick[aria-pressed=true] .dot{color:var(--ink)}
+
+/* middle: the field */
+main{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:8px;min-height:0;min-width:0}
+.stage{position:relative;min-height:0;border-radius:4px;overflow:hidden;background:#2a2b22}
+.stage canvas{display:block;width:100%;height:100%;cursor:crosshair}
+.tag{position:absolute;left:8px;top:8px;background:rgba(27,29,22,.85);font:600 13px var(--f-body);letter-spacing:.06em;padding:3px 8px;border-radius:3px;pointer-events:none}
+.stagebtns{position:absolute;right:8px;top:8px;display:flex;gap:6px}
+#readout{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:rgba(27,29,22,.9);padding:5px 12px;border-radius:3px;font-weight:600;letter-spacing:.03em;white-space:nowrap;pointer-events:none}
+#readout:empty{display:none}
+.bench{display:grid;grid-template-columns:1.4fr 1fr;gap:8px}
+.bench .btns button{font-size:13px;min-height:30px;padding:4px 9px}
+.inl{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:14px}
+.inl input[type=range]{width:110px;accent-color:var(--khaki)}
+
+/* right: the settings */
+aside{min-height:0;display:flex;flex-direction:column;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:12px}
+#changed{color:var(--khaki);font-size:14px}
+#copied{color:var(--muted);font-size:14px}
+#copied:empty{display:none}
+#copytext{height:110px;font:12px var(--f-mono)}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line)}
+.tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:6px 8px;min-height:30px;color:var(--muted)}
+.tabs button[aria-selected=true]{color:var(--khaki);border-bottom-color:var(--khaki)}
+.tabs button .dot{color:var(--alert);margin-left:2px}
+#pane{flex:1;min-height:0;overflow:auto;padding-right:4px;display:flex;flex-direction:column;gap:2px}
+#pane h3{margin:10px 0 2px;font:600 12px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+#pane h3:first-child{margin-top:2px}
+.row{display:grid;grid-template-columns:1fr 74px;gap:2px 8px;align-items:center;padding:4px 0 4px 8px;border-left:2px solid transparent}
+.row.changed{border-left-color:var(--alert)}
+.row label{font-size:15px}
+.row label small{display:block;color:var(--muted);font-size:12.5px}
+.row input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--khaki)}
+.row input[type=number]{width:74px;text-align:right;font-variant-numeric:tabular-nums}
+.row.wide{grid-template-columns:1fr}
+.row .fill{color:var(--muted);font-size:13px}
+.row .fill b{color:var(--text);font-weight:500}
+.row input[type=color]{width:74px;height:28px;padding:1px}
+.row select{width:100%}
+.men{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.men select{width:auto}
+.summary{background:var(--table);border-radius:3px;padding:6px 8px;color:var(--muted);font-size:14px}
+.summary b{color:var(--text);font-weight:600}
+
+/* icon picking */
+.gallery{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.gallery button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px 5px;text-transform:none;letter-spacing:0;font-weight:500;font-size:12.5px;min-height:0}
+.gallery button svg{width:32px;height:32px}
+/* a copy of the game's call-in button look (game/index.html .cb), to judge icons at real size */
+.hudrow{display:flex;gap:4px;padding:6px;background:var(--table);border-radius:3px}
+.cb{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 2px;background:var(--panel-2);color:var(--text);border:1px solid #5b6a3a;border-radius:3px;height:50px;font:inherit;letter-spacing:0;text-transform:none;cursor:default}
+.cb svg{width:var(--ico,22px);height:var(--ico,22px);flex:none}
+.cb .sub{font:500 10.5px var(--f-mono);color:var(--khaki);line-height:1;min-height:1em;white-space:nowrap}
+.cb .sub.cd{color:var(--alert)}
+.cb.out{opacity:.22}
+.cb.dis{opacity:.4}
+.cb.pw{border-color:#6b4a2e}
+.cb.pw.on{background:var(--alert);border-color:var(--alert);color:var(--ink)}
+.cb.pw.on .sub{color:var(--ink)}
+.cb.lap{height:54px}
+.hudcap{display:flex;justify-content:space-between;color:var(--muted);font-size:12.5px;margin-top:2px}
+@media (max-width:1100px){
+  body{overflow:auto}
+  .app{height:auto;grid-template-columns:minmax(0,1fr)}
+  nav{flex-direction:row;flex-wrap:wrap}
+  nav .pick{flex:1 1 140px}
+  .stage{height:auto;aspect-ratio:640/380}
+  .bench{grid-template-columns:1fr}
+  aside{min-height:70vh}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav id="list" aria-label="Powers"></nav>
+  <main>
+    <div class="stage">
+      <canvas id="field" aria-label="The test field, drawn by the game's renderer. Click to drop the picked power."></canvas>
+      <span class="tag" id="tag">Click the field to drop it</span>
+      <div class="stagebtns"><button id="speed" aria-label="Playback speed">1x</button><button id="sound" aria-pressed="true">Sound on</button></div>
+      <div id="readout" role="status"></div>
+    </div>
+    <div class="bench">
+      <div class="box">
+        <h2>Targets</h2>
+        <div class="btns" id="targets"></div>
+        <div class="btns" style="margin-top:6px">
+          <label class="inl"><input type="checkbox" id="khaki" checked> Your men nearby</label>
+          <label class="inl"><input type="checkbox" id="hurt" checked> They start wounded</label>
+          <label class="inl"><input type="checkbox" id="fog" checked> Fog of war</label>
+        </div>
+      </div>
+      <div class="box">
+        <h2>Drop it</h2>
+        <div class="btns">
+          <button class="primary" id="drop">Drop on the targets</button>
+          <button id="fresh">Fresh field</button>
+        </div>
+        <div class="btns" style="margin-top:6px">
+          <label class="inl"><input type="checkbox" id="auto"> Repeat every</label>
+          <label class="inl"><input type="range" id="every" min="3" max="30" step="1" value="10"><span id="everyv">10 s</span></label>
+        </div>
+        <label class="inl" style="margin-top:4px"><input type="checkbox" id="freshEach" checked> Fresh targets before each repeat</label>
+      </div>
+    </div>
+  </main>
+  <aside>
+    <div>
+      <h1>Powers lab</h1>
+      <p class="note">Every setting for the seven powers, run by the real game. Changes stay in this browser until you press Copy settings and paste the result to Claude. An orange mark shows a change.</p>
+    </div>
+    <div class="btns"><button class="primary" id="copy">Copy settings</button><button id="resetOne">Reset this power</button><button id="reset">Reset all</button></div>
+    <div id="changed"></div>
+    <div id="copied" role="status"></div>
+    <textarea id="copytext" hidden aria-label="Settings to copy"></textarea>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div id="pane" role="tabpanel"></div>
+  </aside>
+</div>
+<script type="module" src="../src/powers-lab.ts"></script>
+</body>
+</html>

@@ -154,6 +154,13 @@ Regenerate with `npm run rulebook`.
 - ✓ Napalm: a line of fires 36 px across that burn for 9 s, 9 damage four times a second
 - ✓ Paratroopers (4 CP): five men drop where you mark
 - ✓ Airstrike: 5 bombs in a line, each 150 damage across 54 px
+- ✓ Smoke takes 1.2 s to bloom before it blocks sight
+- ✓ The supply crate hangs under its chute for 2.6 s before anyone can use it
+- ✓ Artillery: the first shell lands 2.2 s after the call, then one every 0.45 s
+- ✓ Napalm: 6 fires 40 px apart; tanks take x0.5 of the burn and each burn pins by 0.3
+- ✓ Planes fly at napalm 520 px/s, para 520 px/s, air 520 px/s
+- ✓ Paratroopers float down for 2.8 s and land in a ring 26 px around their leader
+- ✓ Airstrike bombs fall 55 px apart, each drifting up to 14 px off the line
 - ✓ Olive mortar shells: 130 damage across 44 px
 - ✓ Artillery costs 3 command points and lands after a short warning
 - ✓ You cannot call a command-point power you cannot afford

@@ -3,6 +3,7 @@
 // object the game reads, so a fight here plays exactly as it would in the game.
 import { audioInit, sfx } from './audio/audio'
 import { guardSliders } from './lab-touch'
+import { POWERS as POWERS_LOOK } from './data/powers'
 import { STATS, type PowerId, type UnitKind } from './data/stats'
 import type { MissionDef } from './missions/types'
 import type { ObstacleSpec } from './missions/types'
@@ -36,13 +37,6 @@ function groups(): Group[] {
   g.push({ title: 'Grenades (riflemen vs tanks)', rows: (['range', 'cooldown', 'damage', 'chance'] as const).map(f => ({ path: ['grenade', f], label: f === 'chance' ? 'Chance it lands on the tank' : FIELD[f] })) })
   g.push({ title: 'Combat rules', rows: ['coverHard', 'coverScrub', 'movingShooter', 'movingTarget', 'suppressedAccuracy', 'pinnedAt', 'suppressionRecovery', 'blastPush', 'flameCone', 'rocketSpeed', 'friendlyFire'].map(f => ({ path: [f], label: FIELD[f] })) })
   g.push({ title: 'Stray bullets', rows: ['width', 'reach', 'chance'].map(f => ({ path: ['stray', f], label: FIELD[f] })) })
-  const pw = (k: string, fields: [string, string][]) => fields.map(([f, label]) => ({ path: ['powers', k, f], label }))
-  g.push({ title: 'Power: artillery', rows: pw('arty', [['shells', 'Shells'], ['spread', 'Scatter (px)'], ['radius', 'Blast radius'], ['damage', 'Damage']]) })
-  g.push({ title: 'Power: airstrike', rows: pw('air', [['bombs', 'Bombs'], ['radius', 'Blast radius'], ['damage', 'Damage']]) })
-  g.push({ title: 'Power: napalm', rows: pw('napalm', [['burn', 'Burns for (s)'], ['radius', 'Fire radius'], ['damage', 'Damage 4x a second']]) })
-  g.push({ title: 'Power: smoke', rows: pw('smoke', [['radius', 'Cloud radius'], ['duration', 'Lasts (s)']]) })
-  g.push({ title: 'Power: UAV', rows: pw('uav', [['radius', 'Reveals within'], ['duration', 'Lasts (s)']]) })
-  g.push({ title: 'Power: supply drop', rows: pw('supply', [['radius', 'Patches up within']]) })
   g.push({ title: 'Olive mortars', rows: [{ path: ['explosion', 'radius'], label: 'Blast radius' }, { path: ['explosion', 'damage'], label: 'Damage' }] })
   g.push({ title: 'Spotting: seen from x sight', rows: Object.keys(STATS.spotting).map(f => ({ path: ['spotting', f], label: FIELD[f] ?? f })) })
   return g
@@ -206,7 +200,8 @@ function frame(now: number) {
 }
 
 // ---------------- powers: tap one, then tap the field ----------------
-const POWER_NAME: [PowerId | 'mortar', string][] = [['arty', 'Artillery'], ['air', 'Airstrike'], ['napalm', 'Napalm'], ['smoke', 'Smoke'], ['uav', 'UAV'], ['para', 'Paras'], ['supply', 'Supply drop'], ['mortar', 'Olive mortars']]
+// Power numbers, looks and words are tuned in the powers lab (/powers/); here you just drop them on a fight.
+const POWER_NAME: [PowerId | 'mortar', string][] = [...(['arty', 'air', 'napalm', 'smoke', 'uav', 'para', 'supply'] as PowerId[]).map(k => [k, POWERS_LOOK[k].name] as [PowerId, string]), ['mortar', 'Olive mortars']]
 let armed: PowerId | 'mortar' | null = null
 let soundOn = true
 function sound(kind: string, x?: number, y?: number, r?: number) { if (soundOn) sfx(kind, x == null ? 1 : 0.8, r) }
