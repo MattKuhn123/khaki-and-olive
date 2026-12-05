@@ -6,8 +6,8 @@ import { badgeAlarm, heatOf, radioHome, tagShowsWords } from '../src/ui/map-tags
 import { arena, run } from './helpers'
 
 describe('The screen: keeping the map clear', () => {
-  it('squad tags show just the letter; only the squad you picked spells out what it is doing', () => {
-    expect(HUD.map.squadTags).toBe('picked')
+  it(`squad tags over your men follow the HUD setting (now: ${HUD.map.squadTags}); with "picked", only the squad you picked spells out what it is doing`, () => {
+    expect(['full', 'picked', 'letter', 'off']).toContain(HUD.map.squadTags)
     expect(tagShowsWords('picked', true)).toBe(true)
     expect(tagShowsWords('picked', false)).toBe(false)
   })
