@@ -4,6 +4,7 @@ import { ACT_LABEL, SPECIAL_HINT } from './data/lines'
 import { powerText } from './data/powers'
 import { STATS, type PowerId, type SpecialId } from './data/stats'
 import { MISSIONS } from './missions'
+import { MAPS } from './data/maps'
 import type { MissionDef } from './missions/types'
 import { Renderer } from './render/renderer'
 import { icon } from './ui/icons'
@@ -28,7 +29,10 @@ let hud: HudSettings = HUD
 applyHud(hud); rend.tagStyle = hud.map.squadTags
 new ResizeObserver(() => rend.resize()).observe(mapwrap)
 
-let mission: MissionDef = MISSIONS[0]
+// From the map lab's "Play this" (/play/?maplab=sandbox): play the lab's version of that mission.
+const labMap = new URLSearchParams(location.search).get('maplab')
+if (labMap) try { const s = JSON.parse(localStorage.getItem('kao2-maplab') || 'null'); for (const [k, v] of Object.entries(s?.changes?.[labMap] ?? {})) if (k in ((MAPS as any)[labMap] ?? {})) (MAPS as any)[labMap][k] = v } catch (_) { /* */ }
+let mission: MissionDef = MISSIONS.find(m => m.id === labMap) ?? MISSIONS[0]
 let sim: Sim | null = null
 let running = false, paused = false, speedMul = 1
 let selected: Squad | null = null, allSel = false, armedPower: PowerId | null = null
@@ -530,6 +534,7 @@ if (hudLab) {
     if (d.call) { armCall(d.call) }
   })
   window.parent?.postMessage({ hudReady: true }, '*')
-} else openMissions()
+} else if (labMap && MISSIONS.some(m => m.id === labMap)) { pickMission(labMap); $('brandSub').textContent += ' · map lab version' }
+else openMissions()
 requestAnimationFrame(frame)
 ;(window as any).__kao = { get sim() { return sim }, rend, startGame, MISSIONS }

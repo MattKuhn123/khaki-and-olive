@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Map Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Barlow+Condensed:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Made for a PC: mission and tools down the left, the map in the middle, and the olive plan,
+   mission numbers and bot report in tabs on the right. Same dark table look as the game. */
+:root{
+  --table:#1b1d16; --panel:#24271d; --panel-2:#2d3125; --line:#41463a; --text:#ebe4cf; --muted:#a29c86;
+  --khaki:#cdb47b; --khaki-deep:#8f7a48; --olive:#93a35a; --ink:#231f12; --alert:#e27a3b; --orange:#e27a3b;
+  --f-display:"Saira Stencil One","Arial Black",Impact,sans-serif;
+  --f-body:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--table);color:var(--text);font:500 15px/1.25 var(--f-body);overflow:hidden}
+.app{height:100%;display:grid;grid-template-columns:190px minmax(0,1fr) 400px;gap:8px;padding:8px max(12px,env(safe-area-inset-right,0px)) 8px max(12px,env(safe-area-inset-left,0px))}
+h1{margin:0;font:400 20px var(--f-display);letter-spacing:.05em;color:var(--khaki)}
+h2{margin:0 0 4px;font:600 13px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.note{margin:0;color:var(--muted);font-size:14px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:8px 10px;min-width:0}
+button{font:600 14px var(--f-body);letter-spacing:.04em;text-transform:uppercase;color:var(--text);background:var(--panel-2);border:1px solid var(--line);border-radius:4px;padding:6px 11px;cursor:pointer;min-height:32px}
+button.primary{background:var(--khaki);color:var(--ink);border-color:var(--khaki)}
+button[aria-pressed=true]{background:var(--khaki);color:var(--ink);border-color:var(--khaki)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--khaki);outline-offset:2px}
+.btns{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+input,select,textarea{font:500 14px var(--f-body);color:var(--text);background:var(--table);border:1px solid var(--line);border-radius:3px;padding:4px 6px}
+textarea{width:100%;resize:vertical}
+.mono{font:500 12px var(--f-mono)}
+
+
+/* left: mission and tools */
+nav{display:flex;flex-direction:column;gap:8px;min-height:0;overflow:auto}
+nav .pick{text-align:left;text-transform:none;letter-spacing:0;padding:7px 9px;display:flex;flex-direction:column;align-items:flex-start;gap:1px}
+nav .pick b{font-size:16px;font-weight:600}
+nav .pick small{color:var(--muted);font-size:13px;font-weight:500}
+nav .pick[aria-pressed=true] small{color:var(--ink)}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.tools button{text-transform:none;letter-spacing:0;font-size:14px;padding:5px 6px}
+.layers label{display:flex;gap:6px;align-items:center;color:var(--text);font-size:14px;padding:1px 0}
+.keys{color:var(--muted);font-size:13px;line-height:1.35}
+.keys b{color:var(--text);font-weight:600}
+
+/* middle: the map */
+main{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:8px;min-height:0;min-width:0}
+.stage{position:relative;min-height:0;border-radius:4px;overflow:hidden;background:#2a2b22}
+.stage canvas{display:block;width:100%;height:100%;touch-action:none}
+.tag{position:absolute;left:8px;top:8px;background:rgba(27,29,22,.88);font:600 13px var(--f-body);letter-spacing:.04em;padding:3px 8px;border-radius:3px;pointer-events:none;max-width:70%}
+.stagebtns{position:absolute;right:8px;top:8px;display:flex;gap:6px}
+#readout{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:rgba(27,29,22,.9);padding:5px 12px;border-radius:3px;font-weight:600;letter-spacing:.03em;white-space:nowrap;pointer-events:none}
+#readout:empty{display:none}
+.bench{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bench .btns button{font-size:13px;min-height:30px;padding:4px 9px}
+.inl{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:14px}
+
+/* right: the settings */
+aside{min-height:0;display:flex;flex-direction:column;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:12px}
+#changed{color:var(--khaki);font-size:14px}
+#copied{color:var(--muted);font-size:14px}
+#copied:empty{display:none}
+#copytext{height:110px;font:12px var(--f-mono)}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line)}
+.tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:6px 8px;min-height:30px;color:var(--muted)}
+.tabs button[aria-selected=true]{color:var(--khaki);border-bottom-color:var(--khaki)}
+.tabs button .dot{color:var(--alert);margin-left:2px}
+#pane{flex:1;min-height:0;overflow:auto;padding-right:4px;display:flex;flex-direction:column;gap:4px}
+#pane h3{margin:10px 0 2px;font:600 12px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+#pane h3:first-child{margin-top:2px}
+.row{display:grid;grid-template-columns:1fr 84px;gap:2px 8px;align-items:center;padding:3px 0 3px 8px;border-left:2px solid transparent}
+.row.changed{border-left-color:var(--alert)}
+.row label{font-size:15px}
+.row label small{display:block;color:var(--muted);font-size:12.5px}
+.row input[type=number]{width:84px;text-align:right;font-variant-numeric:tabular-nums}
+.row input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--khaki)}
+.row .wide{grid-column:1/-1}
+table.waves{width:100%;border-collapse:collapse;font-size:14px}
+table.waves th{font:600 11.5px var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-align:center;padding:2px}
+table.waves td{padding:2px;text-align:center;border-top:1px solid var(--line)}
+table.waves tr.changed td:first-child{box-shadow:inset 2px 0 var(--alert)}
+table.waves input[type=number]{width:46px;text-align:right;padding:3px 4px}
+table.waves input.t{width:58px}
+table.waves select{padding:3px 2px}
+table.waves button{min-height:24px;padding:1px 6px;font-size:12px}
+.pw{display:grid;grid-template-columns:1fr auto auto;gap:2px 10px;align-items:center;font-size:15px}
+.pw .hd{font:600 11.5px var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.men{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:2px 0}
+.men span{min-width:64px}
+.men button{min-height:26px;padding:1px 9px}
+.summary{background:var(--table);border-radius:3px;padding:6px 8px;color:var(--muted);font-size:14px}
+.summary b{color:var(--text);font-weight:600}
+table.rep{width:100%;border-collapse:collapse;font-size:14.5px}
+table.rep th{font:600 11.5px var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-align:right;padding:3px 4px}
+table.rep th:first-child,table.rep td:first-child{text-align:left}
+table.rep td{padding:3px 4px;text-align:right;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.better{color:#a9c46a}.worse{color:var(--alert)}
+.bar{height:6px;background:var(--table);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--khaki);width:0}
+.hot{display:grid;grid-template-columns:44px 1fr 34px;gap:4px 8px;align-items:center;font-size:14px}
+.hot .bar i{background:var(--alert)}
+@media (max-width:1100px){
+  body{overflow:auto}
+  .app{height:auto;grid-template-columns:minmax(0,1fr)}
+  nav{flex-direction:row;flex-wrap:wrap}
+  nav>.box{flex:1 1 220px}
+  .stage{height:auto;aspect-ratio:1500/950}
+  .bench{grid-template-columns:1fr}
+  aside{min-height:70vh}
+  main{order:-1}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav aria-label="Mission and tools">
+    <div class="box"><h2>Mission</h2><div class="btns" id="missions" style="flex-direction:column;align-items:stretch"></div></div>
+    <div class="box"><h2>Tool</h2><div class="tools" id="tools"></div><p class="note" id="toolhelp" style="margin-top:6px"></p></div>
+    <div class="box layers"><h2>Show</h2>
+      <label><input type="checkbox" id="showSectors" checked> Sector lines</label>
+      <label><input type="checkbox" id="showOlive" checked> Olive plan (lanes, routes)</label>
+      <label><input type="checkbox" id="showCover" checked> Cover outlines</label>
+    </div>
+    <div class="box keys"><h2>Mouse</h2>
+      <b>Drag</b> anything to move it. <b>Drag the small square</b> on a picked thing to resize it. <b>Drag empty ground</b> to pan, <b>wheel</b> to zoom. <b>Delete</b> removes the picked thing, <b>Esc</b> drops the tool.
+    </div>
+  </nav>
+  <main>
+    <div class="stage">
+      <canvas id="field" aria-label="The mission map, drawn by the game's renderer. Drag things to move them."></canvas>
+      <span class="tag" id="tag"></span>
+      <div class="stagebtns"><button id="fit">Fit</button><button id="sound" aria-pressed="false">Sound off</button></div>
+      <div id="readout" role="status"></div>
+    </div>
+    <div class="bench">
+      <div class="box">
+        <h2>Watch the bot</h2>
+        <div class="btns">
+          <button class="primary" id="watch">Watch the bot play this</button>
+          <button id="stopWatch" hidden>Back to editing</button>
+          <button id="speed" aria-label="Playback speed">8x</button>
+        </div>
+        <p class="note" id="watchNote" style="margin-top:4px">The commander bot plays your version on this map, fog lifted.</p>
+      </div>
+      <div class="box">
+        <h2>Play it yourself</h2>
+        <div class="btns"><button class="primary" id="play">Play this in the game</button></div>
+        <p class="note" style="margin-top:4px">Opens the real game in a new tab with your version of this mission.</p>
+      </div>
+    </div>
+  </main>
+  <aside>
+    <div>
+      <h1>Map Lab</h1>
+      <p class="note">Move objectives, cover, sector lines and olive, and edit the waves. Everything runs on the real game. Changes stay in this browser until you press Copy settings and paste the result to Claude. An orange mark shows a change.</p>
+    </div>
+    <div class="btns"><button class="primary" id="copy">Copy settings</button><button id="reset">Reset this mission</button></div>
+    <div id="changed"></div>
+    <div id="copied" role="status"></div>
+    <textarea id="copytext" hidden aria-label="Settings to copy"></textarea>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div id="pane" role="tabpanel"></div>
+  </aside>
+</div>
+<script type="module" src="../src/maps-lab.ts"></script>
+</body>
+</html>

@@ -12,9 +12,11 @@ export type BotStyle = 'commander' | 'grunts'
 
 export interface GameResult { seed: number; style: BotStyle; result: 'win' | 'lose' | 'timeout'; time: number; riflesLost: number; specialsLost: number; specialsCalled: number; oliveLost: number; wave: number }
 
-export function runBotGame(mission: MissionDef, seed: number, style: BotStyle, maxTime = 30 * 60): GameResult {
+/** watch: called with the new sim before play starts (the map lab counts where men fall). */
+export function runBotGame(mission: MissionDef, seed: number, style: BotStyle, maxTime = 30 * 60, watch?: (sim: Sim) => void): GameResult {
   const powers: PowerId[] = style === 'grunts' ? [] : mission.standardPowers
   const sim = new Sim(mission, { seed, powers, events: false })
+  watch?.(sim)
   const bot = new Bot(sim, style)
   while (!sim.over && sim.t < maxTime) {
     sim.tick()

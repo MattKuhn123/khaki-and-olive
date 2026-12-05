@@ -58,6 +58,17 @@ Regenerate with `npm run rulebook`.
 - ✓ A squad sitting quietly at the start has a dark badge
 - ✓ The radio never covers the map: a strip under it on phones, a log in the side panel on laptops (8 lines)
 
+## Mission ground plans (src/data/maps.ts, edited in the map lab)
+
+- ✓ Every mission starts with exactly the olive garrisons its plan lists, each man near his spot
+- ✓ Objectives, cover and sector lines come from the plan
+- ✓ Sandbox waves come at the times in the wave table, with the men it lists, down the wave lanes
+- ✓ The Sandbox briefing counts the waves in the table
+- ✓ Taking the Radio Mast shows every olive soldier for the seconds in the plan
+- ✓ Frostbite ski waves come at the times in the ski table, from the side it names, with the men it lists
+- ✓ Frostbite medals, powers and standard issue come from the plan
+- ✓ The game's own plans are in good order: wave times rise, and everything sits on the map
+
 ## Soldiers and vehicles
 
 - ✓ Health: rifle 100, mg 110, bazooka 100, flame 130, tank 520
