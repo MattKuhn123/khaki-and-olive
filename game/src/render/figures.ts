@@ -660,10 +660,11 @@ function iconMark(m: IconMark, letter: string, r: number, lw: number, y0: number
   c.restore()
 }
 // the map icon for a unit (kind = unit id): a heading notch, its shape with its inner mark, and its letter
-export function glyph(kind: string, face: number, turret: number, P: Pal, side: 'khaki' | 'olive', r: number, lw: number) {
+export function glyph(kind: string, face: number, turret: number, P: Pal, side: 'khaki' | 'olive', r: number, lw: number, notch = true) {
   const { shape, mark, letter } = iconOf(kind), fill = side === 'khaki' ? P.light : P.col
   const R0 = shape === 'pill' ? r * 1.5 : r * 1.1, R1 = R0 + r * 0.75
-  ctx.fillStyle = P.ink; ctx.beginPath(); ctx.moveTo(Math.cos(face) * R1, Math.sin(face) * R1); ctx.lineTo(Math.cos(face + 0.5) * R0, Math.sin(face + 0.5) * R0); ctx.lineTo(Math.cos(face - 0.5) * R0, Math.sin(face - 0.5) * R0); ctx.closePath(); ctx.fill()
+  // the notch shows which way the unit faces (call-in buttons leave it off)
+  if (notch) { ctx.fillStyle = P.ink; ctx.beginPath(); ctx.moveTo(Math.cos(face) * R1, Math.sin(face) * R1); ctx.lineTo(Math.cos(face + 0.5) * R0, Math.sin(face + 0.5) * R0); ctx.lineTo(Math.cos(face - 0.5) * R0, Math.sin(face - 0.5) * R0); ctx.closePath(); ctx.fill() }
   ctx.fillStyle = fill; ctx.strokeStyle = P.ink; ctx.lineWidth = lw * 1.4; ctx.beginPath()
   const poly = (n: number, rad: number, a0: number, inner = 0) => { for (let i = 0; i < n * (inner ? 2 : 1); i++) { const rr2 = inner && i % 2 ? inner : rad, a = a0 + (i * TAU) / (n * (inner ? 2 : 1)); if (i) ctx.lineTo(Math.cos(a) * rr2, Math.sin(a) * rr2); else ctx.moveTo(Math.cos(a) * rr2, Math.sin(a) * rr2) } ctx.closePath() }
   if (shape === 'circle') ctx.arc(0, 0, r * 0.85, 0, TAU)

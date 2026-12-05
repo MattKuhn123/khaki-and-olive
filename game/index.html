@@ -277,7 +277,8 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
 .sq-order.flash{color:var(--khaki)}
 /* Call-ins, then powers: icons only, always in the same place. */
 .calls{display:flex;gap:var(--cb-gap,4px)}
-.cb svg{width:var(--ico,22px);height:var(--ico,22px);flex:none}
+.cb svg,.cb .uico{width:var(--ico,22px)!important;height:var(--ico,22px)!important;flex:none}
+.cb:disabled .uico{filter:saturate(.4)}
 .cb .nm{display:none;font:600 11px var(--f-body);letter-spacing:.03em;text-transform:uppercase;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .cb{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 2px;background:var(--panel-2);color:var(--text);border:1px solid #5b6a3a;border-radius:3px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .cb .sub{font:500 10.5px var(--f-mono);color:var(--khaki);line-height:1;min-height:1em;white-space:nowrap}
