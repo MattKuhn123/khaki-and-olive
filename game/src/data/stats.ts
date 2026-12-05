@@ -150,15 +150,22 @@ export const STATS = {
 
   // ---------------- Support powers ----------------
   // timer powers recharge on `cooldown`; cp powers cost command points.
-  // req: requisition cost on the quartermaster screen.
+  // req: requisition cost on the quartermaster screen. Times are seconds, distances px.
+  // Names, words, colours, sounds and HUD icons live in data/powers.ts (the powers lab tunes both).
   powers: {
     uav:    { kind: 'timer', cooldown: 50, firstReady: 0,  req: 1, radius: 240, duration: 15 },
-    smoke:  { kind: 'timer', cooldown: 35, firstReady: 0,  req: 1, radius: 78, duration: 22 },
-    supply: { kind: 'timer', cooldown: 60, firstReady: 20, req: 2, radius: 100, specialCooldownCut: 15 },
-    arty:   { kind: 'cp', cost: 3, req: 2, shells: 7, spread: 70, radius: 44, damage: 130 },
-    napalm: { kind: 'cp', cost: 4, req: 2, burn: 9, radius: 36, damage: 9 },
-    para:   { kind: 'cp', cost: 4, req: 3, men: ['rifle', 'rifle', 'mg', 'rifle', 'rifle'] },
-    air:    { kind: 'cp', cost: 5, req: 3, bombs: 5, radius: 54, damage: 150 },
+    // fadeIn: the canister takes this long to bloom before it blocks sight.
+    smoke:  { kind: 'timer', cooldown: 35, firstReady: 0,  req: 1, radius: 78, duration: 22, fadeIn: 1.2 },
+    // fall: seconds the crate hangs under its chute.
+    supply: { kind: 'timer', cooldown: 60, firstReady: 20, req: 2, radius: 100, specialCooldownCut: 15, fall: 2.6 },
+    // delay: first shell lands this long after the call; gap: seconds between shells.
+    arty:   { kind: 'cp', cost: 3, req: 2, shells: 7, spread: 70, radius: 44, damage: 130, delay: 2.2, gap: 0.45 },
+    // fires: blobs of fire in a line, `fireGap` apart; tanks take `vsArmor` of the damage; each burn adds `pin` pinning.
+    napalm: { kind: 'cp', cost: 4, req: 2, burn: 9, radius: 36, damage: 9, fires: 6, fireGap: 40, vsArmor: 0.5, pin: 0.3, planeSpeed: 520 },
+    // men drop in a ring `spread` px wide around the first man; fall: seconds under the chutes.
+    para:   { kind: 'cp', cost: 4, req: 3, men: ['rifle', 'rifle', 'mg', 'rifle', 'rifle'], spread: 26, fall: 2.8, planeSpeed: 520 },
+    // bombGap: px between bombs along the line; scatter: px a bomb may drift sideways.
+    air:    { kind: 'cp', cost: 5, req: 3, bombs: 5, radius: 54, damage: 150, bombGap: 55, scatter: 14, planeSpeed: 520 },
   },
   commandPoints: { start: 3, perKill: 0.25, perCapture: 2, perWave: 1, max: 15, lockout: 8 },
   quartermaster: { budget: 7, maxPowers: 4 },

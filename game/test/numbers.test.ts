@@ -432,7 +432,7 @@ describe('Support powers', () => {
   it(`napalm: a line of fires ${STATS.powers.napalm.radius} px across that burn for ${STATS.powers.napalm.burn} s, ${STATS.powers.napalm.damage} damage four times a second`, () => {
     const sim = arena(); sim.cp = 10
     sim.callPower('napalm', { x: 450, y: 300 }); run(sim, 4)
-    expect(sim.fires.length).toBe(6)
+    expect(sim.fires.length).toBe(STATS.powers.napalm.fires)
     for (const f of sim.fires) expect(f.r).toBe(STATS.powers.napalm.radius)
     const f = sim.fires[2], man = big(place(sim, 'olive', ['rifle'], f.x, f.y).members[0])
     run(sim, 1)
@@ -455,6 +455,61 @@ describe('Support powers', () => {
     for (let i = 0; i < 300; i++) { sim.tick(); for (const sh of sim.shells) seen.add(sh) }
     expect(seen.size).toBe(STATS.powers.air.bombs)
     for (const sh of seen) { expect(sh.r).toBe(STATS.powers.air.radius); expect(sh.dmg).toBe(STATS.powers.air.damage) }
+  })
+  it(`smoke takes ${STATS.powers.smoke.fadeIn} s to bloom before it blocks sight`, () => {
+    const sim = arena(), P = STATS.powers.smoke
+    sim.callPower('smoke', { x: 450, y: 300 }); run(sim, P.fadeIn - 0.1)
+    expect(sim.los({ x: 450, y: 150 }, { x: 450, y: 450 })).toBe(true)
+    run(sim, 0.2)
+    expect(sim.los({ x: 450, y: 150 }, { x: 450, y: 450 })).toBe(false)
+  })
+  it(`the supply crate hangs under its chute for ${STATS.powers.supply.fall} s before anyone can use it`, () => {
+    const sim = arena(), man = place(sim, 'khaki', ['rifle'], 450, 300).members[0]
+    man.hp = 10; sim.powerReadyAt.supply = 0; sim.callPower('supply', { x: 450, y: 300 })
+    run(sim, STATS.powers.supply.fall - 0.1); expect(man.hp).toBe(10)
+    run(sim, 0.2); expect(man.hp).toBe(man.maxHp)
+  })
+  it(`artillery: the first shell lands ${STATS.powers.arty.delay} s after the call, then one every ${STATS.powers.arty.gap} s`, () => {
+    const sim = arena(); sim.cp = 10
+    sim.callPower('arty', { x: 450, y: 300 })
+    sim.shells.forEach((sh, i) => expect(sh.land).toBeCloseTo(STATS.powers.arty.delay + i * STATS.powers.arty.gap, 5))
+  })
+  it(`napalm: ${STATS.powers.napalm.fires} fires ${STATS.powers.napalm.fireGap} px apart; tanks take x${STATS.powers.napalm.vsArmor} of the burn and each burn pins by ${STATS.powers.napalm.pin}`, () => {
+    const sim = arena(), P = STATS.powers.napalm; sim.cp = 10
+    sim.callPower('napalm', { x: 450, y: 300 }); run(sim, 4)
+    const ys = sim.fires.map(f => f.y).sort((a, b) => a - b)
+    for (let i = 1; i < ys.length; i++) expect(ys[i] - ys[i - 1]).toBeCloseTo(P.fireGap, 5)
+    const f = sim.fires[0], tank = big(place(sim, 'olive', ['tank'], f.x, f.y).members[0]), man = big(place(sim, 'olive', ['rifle'], f.x, f.y).members[0])
+    man.supp = 0; run(sim, 0.26)
+    expect(lost(tank)).toBeCloseTo(lost(man) * P.vsArmor, 5)
+    expect(man.supp).toBeGreaterThan(0)
+    expect(man.supp).toBeLessThanOrEqual(P.pin + 0.001)
+  })
+  it(`planes fly at ${table(['napalm', 'para', 'air'], k => `${(STATS.powers as any)[k].planeSpeed} px/s`)}`, () => {
+    for (const k of ['napalm', 'para', 'air'] as const) {
+      const sim = arena(); sim.cp = 15
+      sim.callPower(k, { x: 450, y: 300 }); const y0 = sim.planes[0].y
+      run(sim, 0.5)
+      expect(y0 - sim.planes[0].y).toBeCloseTo(STATS.powers[k].planeSpeed * 0.5, 0)
+    }
+  })
+  it(`paratroopers float down for ${STATS.powers.para.fall} s and land in a ring ${STATS.powers.para.spread} px around their leader`, () => {
+    const sim = arena(), P = STATS.powers.para; sim.cp = 10
+    sim.callPower('para', { x: 450, y: 300 })
+    while (!sim.paraFall.length) sim.tick()
+    const g = sim.paraFall[0]
+    expect(g.land - sim.t).toBeCloseTo(P.fall, 1)
+    expect(g.pts.length).toBe(P.men.length)
+    for (const p of g.pts.slice(1)) expect(dist(p, g.pts[0])).toBeLessThanOrEqual(P.spread + 1)
+  })
+  it(`airstrike bombs fall ${STATS.powers.air.bombGap} px apart, each drifting up to ${STATS.powers.air.scatter} px off the line`, () => {
+    const sim = arena(), P = STATS.powers.air; sim.cp = 10
+    sim.callPower('air', { x: 450, y: 300 })
+    const seen = new Set<any>()
+    for (let i = 0; i < 300; i++) { sim.tick(); for (const sh of sim.shells) seen.add(sh) }
+    const ys = [...seen].map(sh => sh.y).sort((a, b) => a - b)
+    for (let i = 1; i < ys.length; i++) expect(ys[i] - ys[i - 1]).toBeCloseTo(P.bombGap, 5)
+    for (const sh of seen) expect(Math.abs(sh.x - 450)).toBeLessThanOrEqual(P.scatter)
   })
   it(`olive mortar shells: ${STATS.explosion.damage} damage across ${STATS.explosion.radius} px`, () => {
     const sim = arena()

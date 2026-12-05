@@ -70,7 +70,7 @@ export interface ControlPoint {
 export interface Rocket { x: number; y: number; sx: number; sy: number; tx: number; ty: number; t0: number; land: number; side: Side; targetId: number; direct: boolean; owner: number }
 export interface Shell { x: number; y: number; land: number; r?: number; dmg?: number; bomb?: boolean; napalm?: boolean; run?: BlastRun; whistled?: boolean; done?: boolean }
 export interface BlastRun { k: 'arty' | 'air' | 'tank' | 'rocket' | 'grenade' | 'mortar'; kills: number; left: number }
-export interface Plane { kind: 'air' | 'napalm' | 'para'; x: number; y: number; bombs: { y: number; dropped: boolean }[]; target?: Pt; run?: BlastRun }
+export interface Plane { kind: 'air' | 'napalm' | 'para'; x: number; y: number; speed: number; bombs: { y: number; dropped: boolean }[]; target?: Pt; run?: BlastRun }
 export interface Fire { x: number; y: number; r: number; until: number; seed: number; acc: number }
 export interface Smoke { x: number; y: number; R: number; t0: number; until: number; seed: number }
 export interface Uav { x: number; y: number; r: number; t0: number; until: number }
