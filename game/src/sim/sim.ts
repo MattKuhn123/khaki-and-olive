@@ -378,7 +378,9 @@ export class Sim {
     if (this.over || !this.powers.includes(k) || this.t < this.powerReadyAt[k]) return false
     return P.kind === 'timer' || this.cp >= P.cost
   }
-  callPower(k: PowerId, p: Pt) {
+  /** Calls a power on spot `p`. `to` is where a drag from `p` ended (left out on a plain tap): for
+   *  artillery its distance from the mark is the shells' scatter, kept between minSpread and maxSpread. */
+  callPower(k: PowerId, p: Pt, to?: Pt) {
     if (!this.powerReady(k)) return false
     const P = STATS.powers[k] as any
     if (P.kind === 'timer') this.powerReadyAt[k] = this.t + P.cooldown
@@ -400,7 +402,8 @@ export class Sim {
       this.planes.push({ kind: 'para', x: p.x, y: H + 140, speed: P.planeSpeed, bombs: [{ y: p.y, dropped: false }], target: p })
     } else if (k === 'arty') {
       const run: BlastRun = { k: 'arty', kills: 0, left: P.shells }
-      for (let i = 0; i < P.shells; i++) this.shells.push({ x: p.x + this.R(-P.spread, P.spread), y: p.y + this.R(-P.spread * 0.85, P.spread * 0.85), land: this.t + P.delay + i * P.gap, r: P.radius, dmg: P.damage, run })
+      const sp = artySpread(to ? dist(p, to) : undefined)
+      for (let i = 0; i < P.shells; i++) this.shells.push({ x: p.x + this.R(-sp, sp), y: p.y + this.R(-sp * 0.85, sp * 0.85), land: this.t + P.delay + i * P.gap, r: P.radius, dmg: P.damage, run })
     } else if (k === 'air') {
       const n = P.bombs, offs = line(n, P.bombGap)
       this.planes.push({ kind: 'air', run: { k: 'air', kills: 0, left: n }, x: p.x, y: H + 140, speed: P.planeSpeed, bombs: offs.map(o => ({ y: p.y + o, dropped: false })) })
@@ -1090,6 +1093,12 @@ export class Sim {
   }
 }
 
+/** How far artillery shells scatter around the mark: a dragged size kept between minSpread and
+ *  maxSpread, or the plain-tap spread when there's no drag. */
+export function artySpread(dragged?: number) {
+  const P = STATS.powers.arty
+  return dragged == null ? P.spread : clamp(dragged, P.minSpread, P.maxSpread)
+}
 export function centroid(list: Pt[]) {
   let x = 0, y = 0
   for (const m of list) { x += m.x; y += m.y }
