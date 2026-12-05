@@ -80,9 +80,9 @@ export const MAPS: { sandbox: SandboxMap; frost: FrostMap } = {
       { k: 'bags', x: 1242, y: 445, w: 10, h: 50 },
       // scrub along the dry wadi, plus brush
       { k: 'scrub', x: 170, y: 660, r: 26 },
-      { k: 'scrub', x: 258, y: 656, r: 24 },
-      { k: 'scrub', x: 340, y: 659, r: 28 },
-      { k: 'scrub', x: 415, y: 629, r: 24 },
+      { k: 'scrub', x: 268, y: 630, r: 24 },
+      { k: 'scrub', x: 340, y: 594, r: 28 },
+      { k: 'scrub', x: 415, y: 560, r: 24 },
       { k: 'scrub', x: 482, y: 552, r: 27 },
       { k: 'scrub', x: 552, y: 518, r: 25 },
       { k: 'scrub', x: 612, y: 478, r: 28 },
