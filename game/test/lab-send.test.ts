@@ -22,6 +22,15 @@ describe('Lab changes: writing them into the data files', () => {
     const src = `export const S = {\n  // how fast\n  speed: 26, // px/s\n  hp: 100,\n}\n`
     expect(put(src, ['S', 'speed'], 30)).toBe(`export const S = {\n  // how fast\n  speed: 30, // px/s\n  hp: 100,\n}\n`)
   })
+  it('a list position one past the end adds a new last item; null at a position takes that item out', () => {
+    const src = `export const M = {\n  short: [1, 2, 3],\n  rocks: [\n    { x: 1 },\n    { x: 2 },\n    { x: 3 },\n  ],\n}\n`
+    let out = put(src, ['M', 'short', 3], 4)
+    expect(out).toContain('short: [1, 2, 3, 4]')
+    out = put(out, ['M', 'rocks', 3], { x: 4 })
+    expect(out).toContain('    { x: 3 },\n    { x: 4 },\n  ],')
+    out = put(put(out, ['M', 'rocks', 1], null), ['M', 'short', 3], null)
+    expect(out).toBe(`export const M = {\n  short: [1, 2, 3],\n  rocks: [\n    { x: 1 },\n    { x: 3 },\n    { x: 4 },\n  ],\n}\n`)
+  })
   it('nested keys, list positions and kit({ ... }) calls are followed down to the value', () => {
     const src = `export const L = {\n  kits: { rifle: kit({ hat: 'pot', gun: 'rifle' }) },\n  layers: [{ f: 1 }, { f: 2 }],\n}\n`
     const out = put(put(src, ['L', 'kits', 'rifle', 'hat'], 'shako'), ['L', 'layers', 1, 'f'], 9)
