@@ -1,6 +1,6 @@
 // How the toy soldiers look. Every number here is safe to tune by hand, or live in the
-// unit lab (/units/, its Look tab), which draws with the same code as the game. Its "Copy settings"
-// button gives the changes to make to the LOOK object below.
+// unit lab (/units/, its Look tab), which draws with the same code as the game. Its "Send to game"
+// button writes the changes into the LOOK object below.
 
 export interface TeamColors { col: string; deep: string; light: string; ink: string; tread: string }
 

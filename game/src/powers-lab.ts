@@ -15,6 +15,7 @@ import { DT, Sim } from './sim/sim'
 import type { Unit } from './sim/types'
 import { ICON_GALLERY } from './ui/power-icon-gallery'
 import { mountLabNav } from './ui/lab-nav'
+import { keyEdits, wireSend } from './ui/lab-send'
 mountLabNav('powers')
 
 const $ = (id: string) => document.getElementById(id)!
@@ -428,6 +429,7 @@ function frame(now: number) {
 }
 
 // ---------------- copy / reset ----------------
+wireSend('powers', 'Powers lab', () => { const d = diff(); return [...keyEdits('src/data/stats.ts', 'STATS', d.stats), ...keyEdits('src/data/powers.ts', 'POWERS', d.look)] })
 $('copy').addEventListener('click', async () => {
   const d = diff(), n = Object.keys(d.stats).length + Object.keys(d.look).length
   const text = n ? 'Powers lab (changes from the game):\n' + JSON.stringify(d, null, 2) : 'Powers lab: no changes.'

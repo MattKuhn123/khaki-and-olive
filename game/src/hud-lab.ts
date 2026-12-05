@@ -2,6 +2,7 @@
 // game running in a phone frame and a laptop frame. "Copy settings" gives the changes to paste to Claude.
 import { HUD, hudDefaults, type HudSettings } from './data/hud'
 import { mountLabNav } from './ui/lab-nav'
+import { wireSend } from './ui/lab-send'
 mountLabNav('hud')
 
 const $ = (id: string) => document.getElementById(id)!
@@ -133,6 +134,8 @@ $('restart').addEventListener('click', () => send({ restart: true }))
 $('armCall').addEventListener('click', () => send({ call: 'mg' }))
 
 // ---------------- copy / reset ----------------
+wireSend('hud', 'HUD lab', () => Object.entries(diff()).flatMap(([g, keys]) =>
+  Object.entries(keys as object).map(([k, value]) => ({ file: 'src/data/hud.ts', path: ['HUD', g, k], value }))))
 $('copy').addEventListener('click', async () => {
   const d = diff(), text = Object.keys(d).length ? 'HUD lab (changes from the game):\n' + JSON.stringify(d, null, 2) : 'HUD lab: no changes.'
   const out = $('copied')

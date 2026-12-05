@@ -1,0 +1,126 @@
+// How lab changes reach the game. Every lab's Send to game button opens a GitHub issue holding
+// its changes; a GitHub Action writes them into the data files (scripts/lab-patch.ts), runs these
+// rules, rebuilds the pages and opens a pull request. These rules check the writing part.
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { applyEdit, code, readPatch } from '../scripts/lab-patch'
+import { HUD } from '../src/data/hud'
+import { LOOK } from '../src/data/look'
+import { MAPS } from '../src/data/maps'
+import { POWERS } from '../src/data/powers'
+import { MASTER, RADIO, SOUNDS } from '../src/data/sounds'
+import { STATS } from '../src/data/stats'
+import { MISSIONS } from '../src/missions'
+import { issueFor, MAX_URL, MISSION_SOURCE, type Edit } from '../src/ui/lab-send'
+
+const FILE = 'src/data/x.ts'
+const put = (text: string, path: (string | number)[], value: unknown, wrap?: string) => applyEdit(text, { file: FILE, path, value, wrap }).text
+
+describe('Lab changes: writing them into the data files', () => {
+  it('a changed number is swapped in place; the comments and other values around it stay', () => {
+    const src = `export const S = {\n  // how fast\n  speed: 26, // px/s\n  hp: 100,\n}\n`
+    expect(put(src, ['S', 'speed'], 30)).toBe(`export const S = {\n  // how fast\n  speed: 30, // px/s\n  hp: 100,\n}\n`)
+  })
+  it('nested keys, list positions and kit({ ... }) calls are followed down to the value', () => {
+    const src = `export const L = {\n  kits: { rifle: kit({ hat: 'pot', gun: 'rifle' }) },\n  layers: [{ f: 1 }, { f: 2 }],\n}\n`
+    const out = put(put(src, ['L', 'kits', 'rifle', 'hat'], 'shako'), ['L', 'layers', 1, 'f'], 9)
+    expect(out).toContain(`kit({ hat: 'shako', gun: 'rifle' })`)
+    expect(out).toContain(`[{ f: 1 }, { f: 9 }]`)
+  })
+  it('a key the file does not have yet is added at the end of its object, in the file\'s own style', () => {
+    expect(put(`export const S = {\n  a: 1,\n  b: 2,\n}\n`, ['S', 'c'], 3)).toBe(`export const S = {\n  a: 1,\n  b: 2,\n  c: 3,\n}\n`)
+    expect(put(`export const S = {\n  a: 1,\n  b: 2\n}\n`, ['S', 'c'], 3)).toBe(`export const S = {\n  a: 1,\n  b: 2,\n  c: 3\n}\n`)
+    expect(put(`export const S = { t: { a: 1 } }\n`, ['S', 't', 'b'], 'x')).toBe(`export const S = { t: { a: 1, b: 'x' } }\n`)
+    expect(put(`export const S = { m: { a: 1 } }\n`, ['S', 'new', 'deep'], 2)).toBe(`export const S = { m: { a: 1 }, new: { deep: 2 } }\n`)
+  })
+  it('a type note such as `{} as Record<...>` is kept when the value inside it is replaced', () => {
+    expect(put(`export const L = {\n  icons: {} as Record<string, I>,\n}\n`, ['L', 'icons'], { tank: { shape: 'pill' } }))
+      .toBe(`export const L = {\n  icons: { tank: { shape: 'pill' } } as Record<string, I>,\n}\n`)
+  })
+  it('null removes a key (the powers lab uses it when a power switches between timer and command points)', () => {
+    expect(put(`export const S = {\n  a: 1,\n  b: 2,\n  c: 3,\n}\n`, ['S', 'b'], null)).toBe(`export const S = {\n  a: 1,\n  c: 3,\n}\n`)
+    expect(put(`export const S = { p: { a: 1, b: 2 } }\n`, ['S', 'p', 'b'], null)).toBe(`export const S = { p: { a: 1 } }\n`)
+  })
+  it('a new soldier type is written as kit({ ... }) so it gets every default', () => {
+    expect(put(`export const L = {\n  kits: {\n    mg: kit({ gun: 'heavy' }),\n  },\n}\n`, ['L', 'kits', 'sniper'], { gun: 'rifle' }, 'kit'))
+      .toContain(`    sniper: kit({ gun: 'rifle' }),\n`)
+  })
+  it('long values break over lines; short ones stay on one line; text uses single quotes', () => {
+    expect(code({ a: 1, b: "it's" })).toBe(`{ a: 1, b: 'it\\'s' }`)
+    expect(code(Array.from({ length: 30 }, (_, i) => ({ x: i * 100, y: i * 50 }))).split('\n').length).toBeGreaterThan(30)
+  })
+  it('only the data files can be changed: src/data and src/missions', () => {
+    const body = (file: string) => '```json\n' + JSON.stringify({ lab: 'x', edits: [{ file, path: ['A', 'b'], value: 1 }] }) + '\n```'
+    expect(() => readPatch(body('src/data/stats.ts'))).not.toThrow()
+    expect(() => readPatch(body('src/missions/sandbox.ts'))).not.toThrow()
+    for (const bad of ['src/sim/sim.ts', '../.github/workflows/rebuild.yml', 'src/data/../sim/sim.ts', 'package.json']) expect(() => readPatch(body(bad))).toThrow()
+  })
+  it('the changes are read from the issue\'s json block, or from a bare paste of the json', () => {
+    const p = { lab: 'hud', edits: [{ file: 'src/data/hud.ts', path: ['HUD', 'radio', 'fontSize'], value: 12 }] }
+    expect(readPatch('Sent from the HUD lab.\n\n```json\n' + JSON.stringify(p, null, 1) + '\n```\n')).toEqual(p)
+    expect(readPatch('pasted:\n' + JSON.stringify(p))).toEqual(p)
+  })
+})
+
+/** Every value a lab can hand back: walk down plain objects, stop at lists and plain values. */
+function settings(o: any, path: (string | number)[], out: (string | number)[][] = []): (string | number)[][] {
+  for (const k of Object.keys(o)) {
+    if (Object.getOwnPropertyDescriptor(o, k)?.get) continue // worked out in code, not a setting
+    const v = o[k], p = [...path, k]
+    if (v && typeof v === 'object' && !Array.isArray(v)) settings(v, p, out)
+    else out.push(p)
+  }
+  return out
+}
+const ROOTS: [string, string, unknown][] = [
+  ['src/data/stats.ts', 'STATS', STATS], ['src/data/look.ts', 'LOOK', LOOK], ['src/data/hud.ts', 'HUD', HUD],
+  ['src/data/powers.ts', 'POWERS', POWERS], ['src/data/maps.ts', 'MAPS', MAPS],
+  ['src/data/sounds.ts', 'SOUNDS', SOUNDS], ['src/data/sounds.ts', 'RADIO', RADIO], ['src/data/sounds.ts', 'MASTER', MASTER],
+]
+
+describe('Lab changes: the real data files', () => {
+  it('every setting a lab can send is written out plainly in its data file, so Send to game can find it', () => {
+    const lost: string[] = []
+    for (const [file, name, obj] of ROOTS) {
+      const text = readFileSync(file, 'utf8')
+      for (const p of settings(obj, [name])) {
+        const value = p.reduce((a: any, k) => a[k], { [name]: obj })
+        try {
+          const { change } = applyEdit(text, { file, path: p, value })
+          // a soldier's kit leaves its defaults to kit(); those get added when first changed
+          if (change.was === null && !(name === 'LOOK' && p[1] === 'kits')) lost.push(p.join('.') + ' (not in the file)')
+        } catch (e) { lost.push(p.join('.') + ': ' + (e as Error).message) }
+      }
+    }
+    expect(lost).toEqual([])
+  })
+  it('the unit lab can set which specials each mission calls in, in the mission\'s own file', () => {
+    expect(Object.keys(MISSION_SOURCE).sort()).toEqual(MISSIONS.map(m => m.id).sort())
+    for (const m of MISSIONS) {
+      const { file, name } = MISSION_SOURCE[m.id]
+      const out = applyEdit(readFileSync(file, 'utf8'), { file, path: [name, 'specials'], value: ['mg', 'tank'] }).text
+      expect(out).toContain(`specials: ['mg', 'tank']`)
+    }
+  })
+  it('every lab with Copy settings also has Send to game', () => {
+    const labs = readdirSync('.').filter(d => { try { return readFileSync(join(d, 'index.html'), 'utf8').includes('id="copy"') } catch { return false } })
+    expect(labs.length).toBeGreaterThanOrEqual(6)
+    for (const d of labs) {
+      expect(readFileSync(join(d, 'index.html'), 'utf8'), d).toContain('id="send"')
+      const script = /src="\.\.\/src\/([\w-]+)\.ts"/.exec(readFileSync(join(d, 'index.html'), 'utf8'))![1]
+      expect(readFileSync(`src/${script}.ts`, 'utf8'), script).toContain('wireSend(')
+    }
+  })
+  it(`the issue link carries the changes when they fit (${MAX_URL} characters); bigger sends go by clipboard`, () => {
+    const small: Edit[] = [{ file: 'src/data/hud.ts', path: ['HUD', 'radio', 'fontSize'], value: 12 }]
+    const big: Edit[] = [{ file: 'src/data/maps.ts', path: ['MAPS', 'sandbox', 'obstacles'], value: Array.from({ length: 400 }, (_, i) => ({ x: i, y: i })) }]
+    const a = issueFor('hud', 'HUD lab', small), b = issueFor('maps', 'Map lab', big)
+    expect(a.onClipboard).toBe(false)
+    expect(a.title).toBe('Lab settings: HUD lab, 1 change')
+    expect(readPatch(decodeURIComponent(a.url.split('&body=')[1]))).toEqual({ lab: 'hud', edits: small })
+    expect(b.onClipboard).toBe(true)
+    expect(b.url.length).toBeLessThan(MAX_URL)
+    expect(readPatch(b.block)).toEqual({ lab: 'maps', edits: big })
+  })
+})

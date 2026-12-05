@@ -1,5 +1,5 @@
 // How the game's controls are laid out: every size, toggle and order the HUD lab can change.
-// Tune them in the HUD lab (/hud/), press Copy settings and paste the result to Claude.
+// Tune them in the HUD lab (/hud/) and press Send to game.
 // Nothing here changes how the battle plays, only what you see around the map.
 
 export type LabelStyle = 'none' | 'short' | 'full'

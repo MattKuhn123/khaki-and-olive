@@ -2,8 +2,8 @@
 // KHAKI & OLIVE: every sound effect recipe. Nothing is a recording: each
 // sound is built from a few layers of synthesized noise and tones.
 //
-// Tune these in the sound lab (/sfx/): press Copy settings and paste the
-// result to Claude. Times are in seconds, pitches in Hz.
+// Tune these in the sound lab (/sfx/) and press Send to game.
+// Times are in seconds, pitches in Hz.
 //
 // Layer kinds:
 //   noise: a hiss through a filter. freq: filter pitch (+ up to `jitter` at

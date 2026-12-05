@@ -1,6 +1,6 @@
 // Every mission's ground plan and olive plan as plain data: where things are, what olive has
 // and when it comes. The missions in src/missions read these, and the map and mission lab
-// (/maps/) edits them: Copy settings there gives whole sections to paste back in here.
+// (/maps/) edits them: its Send to game button writes changed sections back in here (scripts/lab-patch.ts).
 // Map units: Sandbox and Frostbite are 1500 x 950, x to the east, y to the south.
 import type { PowerId, UnitKind } from './stats'
 import type { Pt } from '../sim/geom'
