@@ -581,10 +581,13 @@ describe('Whole games', () => {
   it('a bot that plays the triangle can win Operation Sandbox', () => {
     expect(runBotGame(sandbox, 1000, 'commander').result).toBe('win')
   })
-  it('grunt spam is allowed: a riflemen-only bot can win, but it is slower and bloodier', () => {
-    const g = [1001, 1003].map(seed => runBotGame(sandbox, seed, 'grunts')).find(r => r.result === 'win')!, c = runBotGame(sandbox, 1000, 'commander')
-    expect(g).toBeDefined()
-    expect(g.time).toBeGreaterThan(c.time)
-    expect(g.riflesLost).toBeGreaterThan(c.riflesLost)
+  // A riflemen-only win is a bonus, not a rule (Matt, 2026-12-05): the balance report keeps the
+  // grunt bot's win rate as a gauge, and map changes are free to make it harder.
+  it('grunt spam is never the easy way: when a riflemen-only bot wins, it is slower and bloodier than playing the triangle', () => {
+    const c = runBotGame(sandbox, 1000, 'commander')
+    for (const g of [1001, 1003].map(seed => runBotGame(sandbox, seed, 'grunts')).filter(r => r.result === 'win')) {
+      expect(g.time).toBeGreaterThan(c.time)
+      expect(g.riflesLost).toBeGreaterThan(c.riflesLost)
+    }
   })
 })

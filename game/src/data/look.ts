@@ -87,7 +87,7 @@ export const LOOK = {
       },
     }),
     mg: kit({ pack: 'ammo', gun: 'heavy' }),
-    bazooka: kit({ pack: 'field', gun: 'flared', pouches: true, crossbelts: true, gunLength: 0.85, gunThick: 0.65, stride: 1.1 }), // Matt's pick 2026-12-04
+    bazooka: kit({ pack: 'field', gun: 'flared', pouches: true, crossbelts: true, gunLength: 0.85, gunThick: 0.65, stride: 1.1, hat: 'ballistic', plates: true }), // Matt's pick 2026-12-04
     flame: kit({ pack: 'none', gun: 'twin' }),
   },
   // each unit's own map icon, by unit id (the unit lab's Look tab, Map icon)
