@@ -43,6 +43,8 @@ export interface MissionDef {
   biome: string
   pitch: string
   size: { w: number; h: number }
+  /** The sector grid (A1 top-left). Leave out for about 250 px squares. */
+  sectors?: { cols: number; rows: number }
   mapSeed: number
   obstacles: ObstacleSpec[]
   points: PointSpec[]

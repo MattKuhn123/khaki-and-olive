@@ -28,7 +28,6 @@ export const HUD = {
     allCard: true,      // the All card that picks every squad
     pips: true,         // a dot per man (hollow when he's dead)
     activity: true,     // what the squad is doing: Moving, Pinned!...
-    postureIcon: true,  // Aggressive / Defensive / Hold icon in the card's corner
     nameSize: 13,       // px, phone
     cardMinWidth: 62,   // px, phone: narrower cards fit more squads before the row scrolls
     fallBack: 'end' as 'end' | 'start' | 'off', // where the fall back button sits in the row

@@ -102,19 +102,6 @@ Regenerate with `npm run rulebook`.
 - ✓ Flankers pick a spot about x0.65 their range from the target (kept between 90 and 170 px)
 - ✓ Flankers' routes count every spot the target can see as up to 4 extra steps, so they sneak round behind cover
 - ✓ Escorts spread out in a ring 38 px round the tank
-- ✓ Hold on the ground: the squad goes there and takes cover when it stops
-- ✓ A squad sitting quietly in cover lies low on its own: olive spots it x0.6 as easily
-- ✓ Hold on an enemy objective: the men fight their way in and spread out inside the circle to capture it
-- ✓ Hold on an enemy in the open: riflemen charge it, and the whole squad shoots that one first
-- ✓ Aggressive riflemen facing an enemy dug in behind cover sneak round to a side where it has none
-- ✓ Flankers that reach the side switch to attacking the target
-- ✓ Hold on an enemy with machine gunners: they stay put and pin it (x2.5 suppression, even near misses count)
-- ✓ Pinning fire pins harder than a plain attack
-- ✓ Tanks, bazookas and flamers always charge
-- ✓ Hold on one of your tanks: the squad escorts it, following and staying close
-- ✓ When the enemy it was after dies, the squad digs in where it is
-- ✓ A squad whose men are mostly pinned shows as Pinned
-- ✓ Fall back (the ↩ next to the posture switch) sends the squad running home to the trucks
 
 ## Crowds
 
@@ -202,14 +189,36 @@ Regenerate with `npm run rulebook`.
 - ✓ A wall stops a stray round
 - ✓ Soldiers off to the side of the bullet line are safe
 
-## Postures: how far a squad goes after enemies on its own
+## Orders: pick a squad, pick a sector, Attack or Defend
 
-- ✓ Every khaki squad starts defensive
-- ✓ Aggressive: goes after any enemy it knows of within 380
-- ✓ Defensive: ignores enemies more than 160 from where it was sent
-- ✓ Defensive: once the fight is over, the men go back to their spots
-- ✓ Hold: told to attack an enemy out of reach, the men stay where they are
-- ✓ An order on open ground is an attack move: Aggressive squads charge there, the others go steady and stop to fight
+- ✓ The map is split into sectors named like a field map: letters across the top, numbers down the side, A1 top-left
+- ✓ Defend: the squad goes into the sector carefully, takes cover there and stays inside it
+- ✓ Defend: enemies outside the sector are left alone, even in plain sight
+- ✓ Defend: an enemy who comes into the sector gets fought: men out of sight of it move to firing spots inside the sector
+- ✓ Defend: once the fight is over, the men go back to their spots
+- ✓ Attack: the squad runs in, shooting on the move, and goes after an enemy inside the sector
+- ✓ Attack on a sector with an enemy objective in it: the men fight their way in and capture it
+- ✓ Once an attacked sector is clear, the squad holds it: the Attack turns into a Defend ("C2 clear. Digging in!")
+- ✓ On the way, the order never changes: an Attack shot at from outside its sector shoots back on the run and keeps going
+- ✓ Defend goes carefully instead: shot at on the way, the men stop to shoot back
+- ✓ Attack: riflemen facing an enemy dug in behind cover sneak round to a side where it has none
+- ✓ Flankers that reach the side switch to attacking the target
+- ✓ Attack with machine gunners: they stay put and pin the enemy down (x2.5 suppression, even near misses count)
+- ✓ Pinning fire pins harder than a plain attack
+- ✓ Tanks, bazookas and flamers always charge
+- ✓ Hold on one of your tanks: the squad escorts it, following and staying close
+- ✓ A squad whose men are mostly pinned shows as Pinned, and says which sector it is stuck in
+- ✓ The radio speaks in sectors: first contact names the sector the enemy is in
+- ✓ Fall back (the ↩ next to the squad cards) sends the squad running home to the trucks
+
+## Digging in: sit still 20 s and you get tougher
+
+- ✓ A soldier who hasn't walked for 20 s is dug in; walking anywhere loses it
+- ✓ Either side digs in; tanks never do
+- ✓ Dug-in men take x0.6 damage from bullets, rockets, shells and grenades
+- ✓ Dug-in men get x0.5 of the pinning from fire landing near them
+- ✓ Flames, artillery and airstrikes ignore it
+- ✓ A squad that is mostly dug in shows "Dug in" and says so on the radio
 
 ## Report card
 

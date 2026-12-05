@@ -110,15 +110,10 @@ export const STATS = {
     escort:   { speed: 1.0, ring: 38 }, // follow a friendly unit, spread round it at `ring`
   },
 
-  // ---------------- Postures (khaki squads) ----------------
-  // Aggressive: chase anything spotted within `chase` of the squad, charge or flank on attack.
-  // Defensive: fight anything within `leash` of where you sent them, then go back. Fire from cover on attack.
-  // Hold: never move on their own; on attack, shoot only from where they stand.
-  postures: {
-    default: 'defensive' as 'aggressive' | 'defensive' | 'hold',
-    aggressive: { chase: 380 },
-    defensive: { leash: 160 },
-  },
+  // ---------------- Digging in ----------------
+  // Any soldier (either side, not tanks) who hasn't walked for `time` seconds is dug in:
+  // he takes x`damage` damage and x`suppression` pinning. Flames, artillery and airstrikes ignore it.
+  digIn: { time: 20, damage: 0.6, suppression: 0.5 },
 
   // Jams: a man who can't make headway (crowd, tank in the way) skips a waypoint that's within `near`
   // after `skip` seconds, and settles where he is after `giveUp` seconds.

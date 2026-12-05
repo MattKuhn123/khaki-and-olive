@@ -159,7 +159,7 @@ function setup(seed: number, swap = false, live = false) {
     return { x: x - dir * c * 34, y: H / 2 + (r - (n - 1) / 2) * 40 }
   })
   const lx = 90, rx = dug && !swap ? 494 : 550
-  if (left.length) { const A = sim.makeSquad('khaki', 'special', 'Khaki', 'A', col(left, lx, 1), left); A.posture = 'aggressive'; sim.issue(A, 'attack', rx, H / 2, true) }
+  if (left.length) { const A = sim.makeSquad('khaki', 'special', 'Khaki', 'A', col(left, lx, 1), left); sim.issue(A, 'attack', rx, H / 2, true) }
   if (right.length) { const B = sim.makeSquad('olive', 'olive', 'Olive', 'B', col(right, rx, -1), right, { ai: dug && !swap ? 'garrison' : 'assault' }); if (!(dug && !swap)) sim.issue(B, 'attack', lx, H / 2, true) }
   return sim
 }

@@ -112,6 +112,7 @@ export const frostbite: MissionDef = {
   id: 'frost', number: 2, name: 'Operation Frostbite', sub: 'Alpine pass', biome: 'Alpine',
   pitch: 'Escort four supply trucks up a snowy pass to the hilltop outpost. At least two must make it.',
   size: { w: W, h: H }, mapSeed: 2024,
+  sectors: { cols: 6, rows: 4 },
   obstacles: buildMap(),
   points: [{ id: 'outpost', name: 'Outpost', x: OUTPOST.x, y: OUTPOST.y, r: 82, owner: 'olive' }],
   anchors: { rally: { x: 330, y: 880 }, rifles1: { x: 230, y: 900 }, rifles2: { x: 450, y: 880 } },

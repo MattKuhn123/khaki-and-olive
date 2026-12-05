@@ -28,7 +28,6 @@ const CTLS: Ctl[] = [
   { kind: 'bool', path: 'squads.allCard', label: 'All card' },
   { kind: 'bool', path: 'squads.pips', label: 'Dot per man' },
   { kind: 'bool', path: 'squads.activity', label: 'What they’re doing', help: 'Moving, Pinned!, In cover…' },
-  { kind: 'bool', path: 'squads.postureIcon', label: 'Posture icon' },
   { kind: 'range', path: 'squads.nameSize', label: 'Name size (phone)', min: 10, max: 18, step: 0.5, unit: 'px' },
   { kind: 'range', path: 'squads.cardMinWidth', label: 'Card width (phone)', min: 44, max: 110, step: 2, unit: 'px', help: 'Narrower fits more before the row scrolls' },
   { kind: 'enum', path: 'squads.fallBack', label: 'Fall back button', options: [['start', 'Start'], ['end', 'End'], ['off', 'Off']] },

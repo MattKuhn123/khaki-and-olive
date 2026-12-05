@@ -351,7 +351,7 @@ function fresh() {
   olive = O.members
   khaki = []
   if (($('khaki') as HTMLInputElement).checked) {
-    const K = sim.makeSquad('khaki', 'special', 'Alpha', 'A', block(4, KX, OY, 24, 2), ['rifle', 'rifle', 'rifle', 'rifle']); K.posture = 'hold'
+    const K = sim.makeSquad('khaki', 'special', 'Alpha', 'A', block(4, KX, OY, 24, 2), ['rifle', 'rifle', 'rifle', 'rifle'])
     khaki = K.members
     if (($('hurt') as HTMLInputElement).checked) for (const u of khaki) u.hp = Math.round(u.maxHp * 0.4)
   }

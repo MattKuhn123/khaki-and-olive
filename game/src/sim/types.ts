@@ -1,11 +1,14 @@
 import type { OrderType, PowerId, SpecialId, UnitKind, WeaponId } from '../data/stats'
 import type { Pt } from './geom'
+import type { Sector } from './sectors'
 
 export type Side = 'khaki' | 'olive'
 export type Stance = 'aggressive' | 'cautious'
 export type DeathKind = 'melt' | 'burst' | 'burn'
 
-export interface Order { type: OrderType; x: number; y: number; stance: Stance; at: number; quiet: boolean; initial?: boolean; target?: Unit | null }
+/** sector + goal: the player's order ("Attack C3", "Defend A2") that this order is part of. */
+export interface Order { type: OrderType; x: number; y: number; stance: Stance; at: number; quiet: boolean; initial?: boolean; target?: Unit | null; sector?: Sector | null; goal?: SectorGoal; loud?: boolean }
+export type SectorGoal = 'attack' | 'defend'
 
 export interface Unit {
   id: number
@@ -18,7 +21,8 @@ export interface Unit {
   cool: number; burstLeft: number; grenadeCool: number
   path: Pt[] | null; pi: number; spot: Pt | null
   prog?: { x: number; y: number; t: number } // last place he made real headway (jam detection)
-  post?: Pt | null   // where his squad's last order put him (a Defensive squad goes back here)
+  post?: Pt | null   // where his squad's last order put him (a Defend squad goes back here)
+  stillSince: number // when he last walked: sit still long enough and he digs in
   supp: number
   target: Unit | null; nextScan: number
   lastFired: number; lastShotAt: number; lastTargetAt: number
@@ -29,9 +33,7 @@ export interface Unit {
 }
 
 /** What a squad is doing right now, shown on its map tag and card. */
-export type Activity = 'regroup' | 'pinned' | 'fallback' | 'escort' | 'flank' | 'pin' | 'attack' | 'capture' | 'moving' | 'fighting' | 'cover' | 'waiting'
-/** How far a squad will go after enemies on its own. Set on the squad, it holds for every order. */
-export type Posture = 'aggressive' | 'defensive' | 'hold'
+export type Activity = 'regroup' | 'pinned' | 'fallback' | 'escort' | 'flank' | 'pin' | 'attack' | 'capture' | 'moving' | 'fighting' | 'cover' | 'waiting' | 'dugin'
 export type SquadRole = 'rifle' | 'special' | 'para' | 'olive' | 'convoy'
 export type OliveAI = 'garrison' | 'patrol' | 'assault' | null
 
@@ -57,7 +59,6 @@ export interface Squad {
   engaged: boolean
   calledAt: number
   act?: Activity
-  posture?: Posture  // khaki only; olive is scripted
   status?: string    // a scripted squad's own map tag (the convoy says why it's halted)
 }
 

@@ -38,7 +38,7 @@ describe('Soldiers and vehicles', () => {
   it(`sight: an enemy standing still is spotted at x${STATS.spotting.still} of it: ${table(KINDS, k => STATS.units[k as UnitKind].sight)}`, () => {
     for (const k of KINDS) for (const [gap, seen] of [[-6, true], [6, false]] as const) {
       const sim = arena()
-      const viewer = place(sim, 'khaki', [k], 450, 560).members[0]; viewer.squad.posture = 'hold'
+      const viewer = place(sim, 'khaki', [k], 450, 560).members[0];
       const d = STATS.units[k].sight * STATS.spotting.still + gap
       const e = place(sim, 'olive', ['rifle'], 450, 560 - d).members[0]
       run(sim, 0.25)
@@ -68,7 +68,7 @@ describe('Weapons', () => {
   it(`range: each weapon fires at an enemy just inside it, not just outside (${table(WEAPONS, w => STATS.weapons[w as WeaponId].range)})`, () => {
     for (const w of WEAPONS) for (const [gap, fires] of [[-6, true], [15, false]] as const) {
       const sim = arena(); sim.revealUntil = 1e9
-      const s = place(sim, 'khaki', [CARRIER[w]], 450, 560).members[0]; s.squad.posture = 'hold'; s.cool = 0
+      const s = place(sim, 'khaki', [CARRIER[w]], 450, 560).members[0]; s.cool = 0
       const d = STATS.weapons[w].range + gap
       big(place(sim, 'olive', ['rifle'], 450, 560 - d).members[0])
       run(sim, fires ? 0.6 : 0.3)
@@ -266,7 +266,7 @@ describe('Spotting: who sees whom', () => {
   })
   it(`a khaki squad lying low in cover is seen x${STATS.spotting.lyingLow} as far`, () => {
     const sim = arena()
-    const sq = place(sim, 'khaki', ['rifle'], 450, 300); sim.command(sq, 455, 300); run(sim, 5)
+    const sq = place(sim, 'khaki', ['rifle'], 450, 300); sim.sectorOrder(sq, 'defend', sim.sectorOf({ x: 455, y: 300 })); run(sim, 8)
     const u = sq.members[0]; u.moving = true
     expect(sim.watching(sq)).toBe(true)
     expect(S(sim).concealOf(u)).toBeCloseTo(STATS.spotting.lyingLow, 6)
@@ -304,9 +304,9 @@ describe('Orders: one press, the squad works out the rest', () => {
   })
   it(`flankers pick a spot about x${STATS.orders.flank.distance} their range from the target (kept between 90 and 170 px)`, () => {
     const sim = arena({ obstacles: [{ k: 'bags', x: 420, y: 255, w: 60, h: 10 }] })
-    const sq = place(sim, 'khaki', ['rifle', 'rifle', 'rifle'], 430, 480); sq.posture = 'aggressive'
+    const sq = place(sim, 'khaki', ['rifle', 'rifle', 'rifle'], 430, 480)
     const t = big(place(sim, 'olive', ['rifle'], 450, 245).members[0])
-    run(sim, 0.5); sim.command(sq, t.x, t.y, t)
+    run(sim, 0.5); sim.issue(sq, 'flank', t.x, t.y, false, t)
     const want = Math.min(170, Math.max(90, STATS.weapons.rifle.range * STATS.orders.flank.distance))
     expect(Math.abs(dist({ x: sq.order.x, y: sq.order.y }, t) - want)).toBeLessThan(15)
   })

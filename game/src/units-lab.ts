@@ -302,7 +302,7 @@ function setup(mine: string[], theirs: string[], seed: number, swap: boolean, li
   const left = swap ? theirs : mine, right = swap ? mine : theirs
   const A = sim.makeSquad(ls, ls === 'khaki' ? 'special' : 'olive', 'Left', 'A', col(left.length, 90), left, ls === 'olive' ? { ai: 'assault' } : {})
   const B = sim.makeSquad(rs, rs === 'khaki' ? 'special' : 'olive', 'Right', 'B', col(right.length, 550), right, rs === 'olive' ? { ai: 'assault' } : {})
-  A.posture = B.posture = 'aggressive'; sim.issue(A, 'attack', 550, H0 / 2, true); sim.issue(B, 'attack', 90, H0 / 2, true)
+  sim.issue(A, 'attack', 550, H0 / 2, true); sim.issue(B, 'attack', 90, H0 / 2, true)
   return sim
 }
 const cv = $('arena') as HTMLCanvasElement
