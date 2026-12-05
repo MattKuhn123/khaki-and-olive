@@ -99,7 +99,7 @@ export type SimEvent =
   | { e: 'hurt'; x: number; y: number; side: Side }
   | { e: 'radio'; from: string; text: string; cmd?: boolean }
   | { e: 'callout'; x: number; y: number; text: string; col: string }
-  | { e: 'sfx'; kind: 'whistle' | 'plane' | 'drone' | 'pop' | 'whoosh' | 'sizzle' | 'engine' | 'grenade'; x?: number; y?: number }
+  | { e: 'sfx'; kind: string; x?: number; y?: number } // a sound id from data/sounds.ts
   | { e: 'banner'; t: string; p: string }
   | { e: 'ping'; x: number; y: number }
   | { e: 'decal'; k: 'crate' | 'wreck' | 'truckwreck' | 'scorch'; x: number; y: number; r?: number; face?: number; side?: Side }

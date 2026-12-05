@@ -3,6 +3,7 @@
 // tests and the balance bots all drive this same class.
 import { familyOf, rowOf, STATS, type Family, type OrderType, type PowerId, type SpecialId, type UnitKind } from '../data/stats'
 import { ORDER_ACK, SPECIAL_ARRIVE } from '../data/lines'
+import { fill, POWERS } from '../data/powers'
 import type { MissionDef } from '../missions/types'
 import { angleDiff, clamp, compass, dist, mulberry32, type Pt } from './geom'
 import { World } from './world'
@@ -357,29 +358,25 @@ export class Sim {
     else { this.cp -= P.cost; this.powerReadyAt[k] = this.t + STATS.commandPoints.lockout }
     p = { x: clamp(p.x, 20, this.W - 20), y: clamp(p.y, 20, this.H - 20) }
     const H = this.H
+    const L = POWERS[k]
+    this.radio('HQ', fill(k, L.radio)); this.callout(p.x, p.y, L.callout, L.color)
+    if (L.sound) this.emit({ e: 'sfx', kind: L.sound }) // HQ sounds play at full volume wherever you look
     if (k === 'uav') {
       this.uavs.push({ x: p.x, y: p.y, r: P.radius, t0: this.t, until: this.t + P.duration }); this.visTimer = 0
-      this.radio('HQ', 'UAV on station. Marking everything under it.'); this.callout(p.x, p.y, 'UAV', '#9fb7c9'); this.emit({ e: 'sfx', kind: 'drone' })
     } else if (k === 'smoke') {
       this.smokes.push({ x: p.x, y: p.y, R: P.radius, t0: this.t + P.fadeIn, until: this.t + P.fadeIn + P.duration, seed: this.rand() * 100 })
-      this.radio('HQ', 'Smoke out. You have cover for twenty seconds.'); this.callout(p.x, p.y, 'SMOKE', '#c9c3b2'); this.emit({ e: 'sfx', kind: 'pop', x: p.x, y: p.y })
     } else if (k === 'supply') {
       this.crates.push({ x: p.x, y: p.y, t0: this.t, land: this.t + P.fall })
-      this.radio('HQ', 'Supply crate on the way. Gather round it.'); this.callout(p.x, p.y, 'SUPPLY DROP', '#e6d39e'); this.emit({ e: 'sfx', kind: 'plane' })
     } else if (k === 'napalm') {
       this.planes.push({ kind: 'napalm', x: p.x, y: H + 140, speed: P.planeSpeed, bombs: line(P.fires, P.fireGap).map(o => ({ y: p.y + o, dropped: false })) })
-      this.radio('HQ', 'Napalm run inbound. Keep your men out of that line.'); this.emit({ e: 'sfx', kind: 'plane' }); this.callout(p.x, p.y, 'NAPALM', '#e27a3b')
     } else if (k === 'para') {
       this.planes.push({ kind: 'para', x: p.x, y: H + 140, speed: P.planeSpeed, bombs: [{ y: p.y, dropped: false }], target: p })
-      this.radio('HQ', 'Paratroopers inbound. Five men, no reinforcements for them.'); this.emit({ e: 'sfx', kind: 'plane' }); this.callout(p.x, p.y, 'PARATROOPERS', '#e6d39e')
     } else if (k === 'arty') {
       const run: BlastRun = { k: 'arty', kills: 0, left: P.shells }
       for (let i = 0; i < P.shells; i++) this.shells.push({ x: p.x + this.R(-P.spread, P.spread), y: p.y + this.R(-P.spread * 0.85, P.spread * 0.85), land: this.t + P.delay + i * P.gap, r: P.radius, dmg: P.damage, run })
-      this.radio('HQ', 'Artillery on the way. Heads down.'); this.callout(p.x, p.y, 'ARTILLERY INBOUND', '#e27a3b')
     } else if (k === 'air') {
       const n = P.bombs, offs = line(n, P.bombGap)
       this.planes.push({ kind: 'air', run: { k: 'air', kills: 0, left: n }, x: p.x, y: H + 140, speed: P.planeSpeed, bombs: offs.map(o => ({ y: p.y + o, dropped: false })) })
-      this.radio('HQ', 'Fighter-bomber inbound from the south.'); this.emit({ e: 'sfx', kind: 'plane' }); this.callout(p.x, p.y, 'AIRSTRIKE', '#e27a3b')
     }
     return true
   }
@@ -954,8 +951,9 @@ export class Sim {
     for (const u of this.units) if (u.alive && u.side === 'khaki' && Math.hypot(u.x - c.x, u.y - c.y) < P.radius) { u.hp = u.maxHp; u.supp = 0; healed++ }
     this.rifles.readyAt = Math.max(this.t, this.rifles.readyAt - P.specialCooldownCut)
     for (const s of Object.values(this.specials)) s.readyAt = Math.max(this.t, s.readyAt - P.specialCooldownCut)
-    this.callout(c.x, c.y, 'SPECIALS SOONER', '#e6d39e')
-    this.radio('HQ', healed ? 'Supplies down. Patch up and reload.' : 'Supplies down. Nobody was there to grab them.')
+    const L = POWERS.supply
+    this.callout(c.x, c.y, L.landed!, L.color)
+    this.radio('HQ', healed ? L.landedRadio! : 'Supplies down. Nobody was there to grab them.')
   }
   private paraLand(g: ParaDrop) {
     const men = STATS.powers.para.men as UnitKind[]
@@ -969,7 +967,7 @@ export class Sim {
       sq.dead = false
     }
     const c = centroid(g.pts); this.issue(sq, 'defend', c.x, c.y, true)
-    this.radio('Para', 'On the ground! Holding here.'); this.callout(c.x, c.y, 'PARAS LANDED', '#e6d39e')
+    this.radio('Para', POWERS.para.landedRadio!); this.callout(c.x, c.y, POWERS.para.landed!, POWERS.para.color)
   }
 
   // ---------------- olive transports ----------------

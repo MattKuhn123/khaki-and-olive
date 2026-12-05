@@ -3,6 +3,7 @@
 import { ACT_LABEL } from '../data/lines'
 import { bodyOf, STATS } from '../data/stats'
 import { LOOK } from '../data/look'
+import { POWERS } from '../data/powers'
 import { centroid, type Sim } from '../sim/sim'
 import { clamp } from '../sim/geom'
 import type { Side, SimEvent, Squad, Unit } from '../sim/types'
@@ -10,6 +11,11 @@ import { paintTerrain, rr } from './terrain'
 import * as F from './figures'
 import type { Pal, Grime, ChunkShape, FigKind } from './figures'
 
+/** '#rrggbb' as rgba() with alpha a, each channel shifted by `shade` (negative = darker). */
+export function rgba(hex: string, a: number, shade = 0) {
+  const n = parseInt(hex.slice(1, 7), 16), c = (v: number) => Math.max(0, Math.min(255, v + shade))
+  return `rgba(${c(n >> 16)},${c((n >> 8) & 255)},${c(n & 255)},${a})`
+}
 export const PAL = { khaki: '#cdb47b', khakiDeep: '#8a7444', khakiLight: '#e6d39e', olive: '#6f7f3d', oliveDeep: '#434f26', oliveLight: '#93a35a' }
 const R = (a: number, b: number) => a + Math.random() * (b - a)
 const angDiff = (a: number, b: number) => { let d = (b - a) % 6.2832; if (d > Math.PI) d -= 6.2832; if (d < -Math.PI) d += 6.2832; return d }
@@ -328,7 +334,7 @@ export class Renderer {
   }
   private drawDecal(d: Decal) {
     const ctx = this.ctx
-    if (d.k === 'crate') { ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot!); ctx.fillStyle = 'rgba(40,30,10,.3)'; ctx.fillRect(-6, -4, 14, 12); ctx.fillStyle = '#8a6a3a'; ctx.fillRect(-7, -6, 14, 12); ctx.strokeStyle = '#5a4322'; ctx.lineWidth = 1; ctx.strokeRect(-7, -6, 14, 12); ctx.beginPath(); ctx.moveTo(-7, -6); ctx.lineTo(7, 6); ctx.moveTo(7, -6); ctx.lineTo(-7, 6); ctx.stroke(); ctx.restore(); return }
+    if (d.k === 'crate') { ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot!); ctx.fillStyle = 'rgba(40,30,10,.3)'; ctx.fillRect(-6, -4, 14, 12); ctx.fillStyle = POWERS.supply.crate!; ctx.fillRect(-7, -6, 14, 12); ctx.strokeStyle = '#5a4322'; ctx.lineWidth = 1; ctx.strokeRect(-7, -6, 14, 12); ctx.beginPath(); ctx.moveTo(-7, -6); ctx.lineTo(7, 6); ctx.moveTo(7, -6); ctx.lineTo(-7, 6); ctx.stroke(); ctx.restore(); return }
     if (d.k === 'crater') { ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot!); ctx.fillStyle = 'rgba(70,52,30,.35)'; ctx.beginPath(); ctx.ellipse(0, 0, d.r! * 1.15, d.r!, 0, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(220,200,160,.35)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(-1, -1, d.r! * 1.15, d.r!, 0, 3.6, 6.0); ctx.stroke(); ctx.restore(); return }
     if (d.k === 'puddle') { F.setCtx(ctx); F.drawPuddle(d.x, d.y, d.r!, d.pal!, d.n!, 0.95); return }
     if (d.k === 'bit') { const b = d.bit!, k = d.scale || 1; F.setCtx(ctx); ctx.save(); ctx.translate(d.x, d.y); ctx.scale(1, 0.75); ctx.rotate(Math.cos(d.rot!) > 0 ? 0.15 : -0.15); ctx.scale(k, k); if (b.shape === 'helmet') F.drawHelmet(b.P, b.kind); else F.drawChunkShape(b.shape, b.kind, b.P); ctx.restore(); return }
@@ -370,9 +376,9 @@ export class Renderer {
     for (const f of sim.fires) {
       const life = clamp((f.until - sim.t) / 2, 0, 1)
       for (let i = 0; i < 7; i++) { const a = f.seed + i * 0.9 + sim.t * 0.7, d = (i ? 0.55 : 0) * f.r * (0.7 + 0.3 * Math.sin(sim.t * 5 + i)), x = f.x + Math.cos(a) * d, y = f.y + Math.sin(a) * d * 0.8, r = f.r * (0.45 + 0.15 * Math.sin(sim.t * 9 + i * 2)) * (0.6 + 0.4 * life)
-        const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(255,236,150,${0.9 * life})`); g.addColorStop(0.45, `rgba(240,130,40,${0.75 * life})`); g.addColorStop(1, 'rgba(200,60,20,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill() }
+        const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, rgba(POWERS.napalm.core!, 0.9 * life)); g.addColorStop(0.45, rgba(POWERS.napalm.flame!, 0.75 * life)); g.addColorStop(1, rgba(POWERS.napalm.flame!, 0, -40)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill() }
     }
-    for (const sh of sim.shells) { const left = sh.land - sim.t; if (left < 1.6) { const f = 1 - left / 1.6; ctx.strokeStyle = `rgba(226,122,59,${0.3 + 0.6 * f})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sh.x, sh.y, 48 * (1 - f * 0.6), 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(sh.x, sh.y, 3, 0, 7); ctx.stroke() } }
+    for (const sh of sim.shells) { const left = sh.land - sim.t; if (left < 1.6) { const f = 1 - left / 1.6; ctx.strokeStyle = rgba(sh.run?.k === 'arty' ? POWERS.arty.ring! : '#e27a3b', 0.3 + 0.6 * f); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sh.x, sh.y, 48 * (1 - f * 0.6), 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(sh.x, sh.y, 3, 0, 7); ctx.stroke() } }
     const selSet = new Set(sel.squads)
     if (this.hud) for (const sq of sim.squads) if (sq.side === 'khaki') this.drawOrder(sq, selSet.has(sq))
     const showAll = !!sim.over
@@ -417,7 +423,7 @@ export class Renderer {
     }
     for (const pl of sim.planes) for (const sh of [true, false]) {
       ctx.save(); ctx.translate(pl.x + (sh ? 34 : 0), pl.y + (sh ? 46 : 0)); const k = 1.6
-      ctx.fillStyle = sh ? 'rgba(40,30,10,.25)' : PAL.khaki; ctx.strokeStyle = PAL.khakiDeep; ctx.lineWidth = 1.2
+      ctx.fillStyle = sh ? 'rgba(40,30,10,.25)' : POWERS[pl.kind].plane ?? PAL.khaki; ctx.strokeStyle = PAL.khakiDeep; ctx.lineWidth = 1.2
       ctx.beginPath(); ctx.ellipse(0, 0, 5 * k, 20 * k, 0, 0, 7); ctx.fill(); if (!sh) ctx.stroke()
       rr(ctx, -26 * k, -6 * k, 52 * k, 9 * k, 3); ctx.fill(); if (!sh) ctx.stroke()
       rr(ctx, -10 * k, 14 * k, 20 * k, 5 * k, 2); ctx.fill()
@@ -443,7 +449,7 @@ export class Renderer {
     for (const m of sim.smokes) {
       const age = sim.t - m.t0; if (age < 0) continue; const a = clamp(age / 1.2, 0, 1) * clamp((m.until - sim.t) / 3, 0, 1)
       for (let i = 0; i < 11; i++) { const ang = m.seed + i * 0.57 + age * 0.05 * (i % 3 - 1), d = i ? 20 + ((m.seed * 7 + i * 13) % 38) : 0, x = m.x + Math.cos(ang) * d * (0.6 + 0.4 * Math.min(1, age)), y = m.y + Math.sin(ang) * d * 0.8, r = (26 + ((i * 17) % 14)) * (0.7 + 0.3 * Math.min(1, age / 2))
-        const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(222,218,205,${0.78 * a})`); g.addColorStop(0.7, `rgba(200,196,182,${0.5 * a})`); g.addColorStop(1, 'rgba(190,186,170,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill() }
+        const g = ctx.createRadialGradient(x, y, 0, x, y, r); const cl = POWERS.smoke.cloud!; g.addColorStop(0, rgba(cl, 0.78 * a)); g.addColorStop(0.7, rgba(cl, 0.5 * a, -22)); g.addColorStop(1, rgba(cl, 0, -32)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill() }
     }
     if (!showAll) {
       const f = this.fctx
@@ -455,15 +461,15 @@ export class Renderer {
       ctx.drawImage(this.fog, 0, 0, W, H)
     }
     for (const u of sim.uavs) {
-      const left = u.until - sim.t; ctx.strokeStyle = `rgba(159,183,201,${left < 3 ? 0.25 + 0.25 * Math.sin(sim.t * 12) : 0.45})`; ctx.lineWidth = 1.5 / Math.min(1, sc); ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.arc(u.x, u.y, u.r, 0, 7); ctx.stroke(); ctx.setLineDash([])
+      const left = u.until - sim.t; ctx.strokeStyle = rgba(POWERS.uav.ring!, left < 3 ? 0.25 + 0.25 * Math.sin(sim.t * 12) : 0.45); ctx.lineWidth = 1.5 / Math.min(1, sc); ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.arc(u.x, u.y, u.r, 0, 7); ctx.stroke(); ctx.setLineDash([])
       const a = (sim.t - u.t0) * 0.8, dx = u.x + Math.cos(a) * 70, dy = u.y + Math.sin(a) * 70
-      for (const sh of [true, false]) { ctx.save(); ctx.translate(dx + (sh ? 16 : 0), dy + (sh ? 22 : 0)); ctx.rotate(a + Math.PI); ctx.fillStyle = sh ? 'rgba(40,30,10,.22)' : '#9fb7c9'; ctx.strokeStyle = '#4b5d6b'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(0, 0, 3, 10, 0, 0, 7); ctx.fill(); if (!sh) ctx.stroke(); rr(ctx, -14, -2, 28, 4, 2); ctx.fill(); if (!sh) ctx.stroke(); ctx.restore() }
+      for (const sh of [true, false]) { ctx.save(); ctx.translate(dx + (sh ? 16 : 0), dy + (sh ? 22 : 0)); ctx.rotate(a + Math.PI); ctx.fillStyle = sh ? 'rgba(40,30,10,.22)' : POWERS.uav.ring!; ctx.strokeStyle = '#4b5d6b'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(0, 0, 3, 10, 0, 0, 7); ctx.fill(); if (!sh) ctx.stroke(); rr(ctx, -14, -2, 28, 4, 2); ctx.fill(); if (!sh) ctx.stroke(); ctx.restore() }
     }
-    const chute = (x: number, y: number, f: number, col: string) => { const z = (1 - f) * 90, k = 1 + (1 - f) * 0.8; ctx.fillStyle = `rgba(60,44,18,${0.15 + 0.2 * f})`; ctx.beginPath(); ctx.ellipse(x, y, 6, 4, 0, 0, 7); ctx.fill()
+    const chute = (x: number, y: number, f: number, col: string, canopy: string) => { const z = (1 - f) * 90, k = 1 + (1 - f) * 0.8; ctx.fillStyle = `rgba(60,44,18,${0.15 + 0.2 * f})`; ctx.beginPath(); ctx.ellipse(x, y, 6, 4, 0, 0, 7); ctx.fill()
       ctx.save(); ctx.translate(x + Math.sin(sim.t * 3 + x) * 3 * (1 - f), y - z); ctx.scale(k, k); ctx.strokeStyle = 'rgba(80,70,50,.8)'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(-9, -12); ctx.lineTo(0, 0); ctx.lineTo(9, -12); ctx.stroke()
-      ctx.fillStyle = '#ece4cc'; ctx.strokeStyle = '#8f8670'; ctx.beginPath(); ctx.arc(0, -12, 10, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, 3.4, 0, 7); ctx.fill(); ctx.restore() }
-    for (const c of sim.crates) chute(c.x, c.y, clamp((sim.t - c.t0) / (c.land - c.t0), 0, 1), '#8a6a3a')
-    for (const g of sim.paraFall) for (const p of g.pts) chute(p.x, p.y, clamp((sim.t - g.t0) / (g.land - g.t0), 0, 1), PAL.khaki)
+      ctx.fillStyle = canopy; ctx.strokeStyle = '#8f8670'; ctx.beginPath(); ctx.arc(0, -12, 10, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, 3.4, 0, 7); ctx.fill(); ctx.restore() }
+    for (const c of sim.crates) chute(c.x, c.y, clamp((sim.t - c.t0) / (c.land - c.t0), 0, 1), POWERS.supply.crate!, POWERS.supply.canopy!)
+    for (const g of sim.paraFall) for (const p of g.pts) chute(p.x, p.y, clamp((sim.t - g.t0) / (g.land - g.t0), 0, 1), PAL.khaki, POWERS.para.canopy!)
     if (this.hud) this.drawOverlay(sel, armed, calling)
     if (sim.mission.snow && !reducedMotion) { // falling snow, in screen space
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = 'rgba(255,255,255,.75)'; const T = performance.now() / 1000, cw = this.view.cw, ch = this.view.ch

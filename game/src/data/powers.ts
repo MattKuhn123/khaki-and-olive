@@ -1,0 +1,100 @@
+// How each support power looks, sounds and reads: names, words, colours, sounds and the HUD
+// icon. The numbers (damage, cooldowns, costs) live in stats.ts. The powers lab (/powers/)
+// tunes both; Copy settings there gives the changed keys to paste back into these files.
+//
+// Words may name a stat in braces, e.g. {duration}: it is filled in from STATS.powers, so
+// the text never drifts from the numbers. A list (the paratroopers' men) gives its length.
+import { STATS, type PowerId } from './stats'
+
+export interface PowerLook {
+  name: string        // full name: briefing, quartermaster, tooltips
+  short: string       // short button label
+  key: string         // keyboard shortcut
+  what: string        // one line on the quartermaster card
+  hint: string        // the line shown while the power is armed (may use <b>)
+  radio: string       // HQ's radio line when it's called
+  callout: string     // the word that floats over the map where it lands
+  color: string       // callout colour
+  sound: string       // sound played when it's called ('' = none), from data/sounds.ts
+  icon: string        // HUD button icon: one SVG path on a 24x24 grid, stroked
+  // visuals on the map
+  ring?: string       // UAV ring + drone, artillery warning rings
+  cloud?: string      // smoke cloud
+  flame?: string      // napalm flames (outer)
+  core?: string       // napalm flames (hot centre)
+  canopy?: string     // parachutes
+  crate?: string      // supply crate
+  plane?: string      // the plane that flies over
+  landed?: string     // callout when it lands (supply, paras)
+  landedRadio?: string
+}
+
+export const POWERS: Record<PowerId, PowerLook> = {
+  uav: {
+    name: 'UAV', short: 'UAV', key: 'u',
+    what: 'Reveals olive in a wide circle for {duration} s',
+    hint: '<b>UAV:</b> tap the map. A drone shows every olive soldier in a wide ring for {duration} seconds.',
+    radio: 'UAV on station. Marking everything under it.', callout: 'UAV', color: '#9fb7c9', sound: 'drone',
+    icon: 'M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6z',
+    ring: '#9fb7c9',
+  },
+  smoke: {
+    name: 'Smoke', short: 'Smoke', key: 's',
+    what: 'A smoke cloud that blocks sight for {duration} s',
+    hint: '<b>Smoke:</b> tap the map. A cloud there blocks sight for about {duration} seconds.',
+    radio: 'Smoke out. You have cover for twenty seconds.', callout: 'SMOKE', color: '#c9c3b2', sound: 'pop',
+    icon: 'M4 15a4 4 0 014-4 5 5 0 019-1 4 4 0 013 7H6a3 3 0 01-2-2zM7 20h10',
+    cloud: '#dedacd',
+  },
+  supply: {
+    name: 'Supply drop', short: 'Supply', key: 'c',
+    what: 'Heals men nearby, call-ins ready sooner',
+    hint: '<b>Supply drop:</b> tap where your men are. Heals them, and fresh squads and specials are ready {specialCooldownCut} s sooner.',
+    radio: 'Supply crate on the way. Gather round it.', callout: 'SUPPLY DROP', color: '#e6d39e', sound: 'plane',
+    icon: 'M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9',
+    canopy: '#ece4cc', crate: '#8a6a3a', landed: 'SPECIALS SOONER', landedRadio: 'Supplies down. Patch up and reload.',
+  },
+  arty: {
+    name: 'Artillery', short: 'Arty', key: 'z',
+    what: '{shells} shells around a spot',
+    hint: '<b>Artillery:</b> tap the map. {shells} shells land around that spot.',
+    radio: 'Artillery on the way. Heads down.', callout: 'ARTILLERY INBOUND', color: '#e27a3b', sound: '',
+    icon: 'M12 2v6M12 16v6M2 12h6M16 12h6M12 9a3 3 0 100 6 3 3 0 000-6',
+    ring: '#e27a3b',
+  },
+  napalm: {
+    name: 'Napalm', short: 'Napalm', key: 'n',
+    what: 'A line of fire that melts anyone in it',
+    hint: '<b>Napalm:</b> tap the map. A line of fire through that spot melts the olive in it.',
+    radio: 'Napalm run inbound. Keep your men out of that line.', callout: 'NAPALM', color: '#e27a3b', sound: 'plane',
+    icon: 'M3 20h18M6 20c-2-3 0-5 1-7 1 2 2 2 2 2 0-3 1-5 3-7 0 3 3 5 3 8 1-1 1-2 1-3 2 2 3 4 2 7',
+    flame: '#f08228', core: '#ffec96', plane: '#cdb47b',
+  },
+  para: {
+    name: 'Paratroopers', short: 'Paras', key: 'p',
+    what: '{men} men drop in where you tap',
+    hint: '<b>Paratroopers:</b> tap the map. {men} men drop there and hold it. They never respawn.',
+    radio: 'Paratroopers inbound. Five men, no reinforcements for them.', callout: 'PARATROOPERS', color: '#e6d39e', sound: 'plane',
+    icon: 'M3 11a9 7 0 0118 0zM3 11l9 7 9-7M12 11v7M12 18v4',
+    canopy: '#ece4cc', plane: '#cdb47b', landed: 'PARAS LANDED', landedRadio: 'On the ground! Holding here.',
+  },
+  air: {
+    name: 'Airstrike', short: 'Air', key: 'x',
+    what: 'A line of {bombs} big bombs',
+    hint: '<b>Airstrike:</b> tap the map. A bomber drops a line of {bombs} bombs through that spot.',
+    radio: 'Fighter-bomber inbound from the south.', callout: 'AIRSTRIKE', color: '#e27a3b', sound: 'plane',
+    icon: 'M12 2l2 7 8 4v2l-8-2-1 6 3 2v1l-4-1-4 1v-1l3-2-1-6-8 2v-2l8-4z',
+    plane: '#cdb47b',
+  },
+}
+
+/** Fills {stat} names in a power's words from STATS.powers (lists give their length). */
+export function fill(k: PowerId, text: string): string {
+  const P = STATS.powers[k] as Record<string, unknown>
+  return text.replace(/\{(\w+)\}/g, (m, f) => { const v = P[f]; return Array.isArray(v) ? String(v.length) : v == null ? m : String(v) })
+}
+/** One power's words with its numbers filled in. */
+export function powerText(k: PowerId) {
+  const L = POWERS[k]
+  return { name: L.name, short: L.short, key: L.key, what: fill(k, L.what), hint: fill(k, L.hint), radio: fill(k, L.radio) }
+}
