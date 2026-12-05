@@ -31,10 +31,11 @@ export interface Kit {
   stride: number // how far apart the feet stand (1 = normal)
 }
 // A unit's map icon: its outer shape and the mark inside it (a picture, or up to 2 letters when
-// mark is 'letter'). Units not listed in LOOK.icons use their body's icon: rifle circle + dot,
-// mg square + three dots, bazooka triangle + ring, flame diamond + flame, tank pill + gun.
+// mark is 'letter'). Units not listed in LOOK.icons use their body's icon: rifle circle + rifle,
+// mg square + machine gun, bazooka triangle + bazooka, flame diamond + flamethrower, tank pill + tank
+// (the marks are solid stencil silhouettes).
 export type IconShape = 'circle' | 'square' | 'triangle' | 'diamond' | 'pill' | 'hexagon' | 'star' | 'cross'
-export type IconMark = 'none' | 'dot' | 'dots' | 'ring' | 'bar' | 'flame' | 'gun' | 'star' | 'knife' | 'plus' | 'chevron' | 'bolt' | 'crosshair' | 'skull' | 'letter'
+export type IconMark = 'none' | 'rifle' | 'rifles' | 'mgun' | 'bazooka' | 'rocket' | 'flamer' | 'tank' | 'truck' | 'mortar' | 'grenade' | 'helmet' | 'dot' | 'dots' | 'ring' | 'bar' | 'flame' | 'gun' | 'star' | 'knife' | 'plus' | 'chevron' | 'bolt' | 'crosshair' | 'skull' | 'letter'
 export interface UnitIcon { shape: IconShape; mark: IconMark; letter: string }
 export interface TankLook {
   turret: 'round' | 'box' // turret shape
