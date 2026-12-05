@@ -270,8 +270,12 @@ cv.addEventListener('pointerdown', e => {
   if (e.button > 0) return
   try { cv.setPointerCapture(e.pointerId) } catch (_) { /* */ }
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY })
-  if (ptrs.size === 1) { drag = { moved: false, sx: e.clientX, sy: e.clientY, camX: rend.view.camX, camY: rend.view.camY }; lpStart(e.clientX, e.clientY) }
-  else if (ptrs.size === 2) { lpCancel(); const [a, b] = [...ptrs.values()]; drag = { pinch: true, moved: true, d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, z0: rend.view.zoom } }
+  if (ptrs.size === 1) {
+    drag = { moved: false, sx: e.clientX, sy: e.clientY, camX: rend.view.camX, camY: rend.view.camY }; lpStart(e.clientX, e.clientY)
+    // a power is armed: this press is its aim point; dragging shapes it (plane direction) instead of panning
+    if (armedPower && running && !sim.over) { const w = toWorld(e.clientX, e.clientY); rend.aim = { k: armedPower, from: w, to: w } }
+  }
+  else if (ptrs.size === 2) { lpCancel(); rend.aim = null; const [a, b] = [...ptrs.values()]; drag = { pinch: true, moved: true, d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, z0: rend.view.zoom } }
 })
 cv.addEventListener('pointermove', e => {
   if (!sim) return
@@ -279,6 +283,7 @@ cv.addEventListener('pointermove', e => {
   const pt = ptrs.get(e.pointerId); if (!pt || !drag) return
   pt.x = e.clientX; pt.y = e.clientY
   if (drag.pinch && ptrs.size >= 2) { const [a, b] = [...ptrs.values()], m = localXY((a.x + b.x) / 2, (a.y + b.y) / 2); rend.zoomAt((drag.z0 * Math.hypot(a.x - b.x, a.y - b.y)) / drag.d0, m.x, m.y) }
+  else if (!drag.pinch && rend.aim) { rend.aim.to = toWorld(e.clientX, e.clientY); if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 9) drag.moved = true }
   else if (!drag.pinch) {
     const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy
     if (!drag.moved && Math.hypot(dx, dy) > 9) { drag.moved = true; lpCancel() }
@@ -288,7 +293,12 @@ cv.addEventListener('pointermove', e => {
 function endPtr(e: PointerEvent) {
   if (!ptrs.has(e.pointerId)) return
   const tap = drag && !drag.moved && !drag.pinch && !drag.lpFired && ptrs.size === 1 && e.type === 'pointerup'
+  const aim = rend.aim; if (ptrs.size <= 1) rend.aim = null
   lpCancel(); ptrs.delete(e.pointerId)
+  // aimed power: fire on release at the press point, toward wherever the finger ended up
+  if (aim && ptrs.size === 0 && e.type === 'pointerup' && armedPower === aim.k && sim && running && !sim.over) {
+    drag = null; if (secPop) closeSecPop(); sim.callPower(armedPower, aim.from, aim.to); armedPower = null; drainEvents(); ui(); return
+  }
   if (ptrs.size === 0) { drag = null; if (tap) tapAt(e) }
   else if (ptrs.size === 1) { const [r] = [...ptrs.values()]; drag = { moved: true, sx: r.x, sy: r.y, camX: rend.view.camX, camY: rend.view.camY } }
 }

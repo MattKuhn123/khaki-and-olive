@@ -48,15 +48,15 @@ Regenerate with `npm run rulebook`.
 - ✓ A bot that escorts the trucks and plays the triangle can win Operation Frostbite
 - ✓ The same seed plays out exactly the same way
 - ✓ A bot that plays the triangle can win Operation Sandbox
-- ✓ Grunt spam is allowed: a riflemen-only bot can win, but it is slower and bloodier
+- ✓ Grunt spam is never the easy way: when a riflemen-only bot wins, it is slower and bloodier than playing the triangle
 
 ## The screen: keeping the map clear
 
-- ✓ Squad tags show just the letter; only the squad you picked spells out what it is doing
+- ✓ Squad tags over your men follow the HUD setting (now: full); with "picked", only the squad you picked spells out what it is doing
 - ✓ The HUD lab can switch squad tags to full words, letters only, or none
 - ✓ A letter badge glows orange while its squad is pinned, attacking or trading shots, and stays dark otherwise
 - ✓ A squad sitting quietly at the start has a dark badge
-- ✓ The radio never covers the map: a strip under it on phones, a log in the side panel on laptops (8 lines)
+- ✓ The radio never covers the map: a strip under it on phones, a log in the side panel on laptops (10 lines)
 
 ## Lab changes: writing them into the data files
 
@@ -199,6 +199,14 @@ Regenerate with `npm run rulebook`.
 - ✓ Your own shells and rockets only hurt the enemy
 - ✓ With friendly fire turned on, explosions hurt your own men too
 - ✓ A supply drop gets every special ready 15 s sooner
+- ✓ Aim the airstrike by pressing the spot and sliding the way the plane should fly: the line of drops runs that way
+- ✓ The airstrike drops in flight order, the first one nearest where the plane came from
+- ✓ A plain tap (or a slide under 12 px) sends the airstrike up from the south, like before
+- ✓ Aim the napalm run by pressing the spot and sliding the way the plane should fly: the line of drops runs that way
+- ✓ The napalm run drops in flight order, the first one nearest where the plane came from
+- ✓ A plain tap (or a slide under 12 px) sends the napalm run up from the south, like before
+- ✓ HQ says which way the bomber comes in from
+- ✓ The plane starts off the map whichever way it flies, and is gone once it has flown out the other side
 
 ## Command points
 
