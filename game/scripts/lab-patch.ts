@@ -5,7 +5,8 @@
 //   file:  a data file, e.g. 'src/data/stats.ts' (only src/data and src/missions are allowed)
 //   path:  the exported object first, then keys down to the value, e.g. ['STATS', 'powers', 'arty', 'delay'];
 //          numbers index into lists, e.g. ['SOUNDS', 'rifle', 'layers', 0, 'freq']
-//   value: the new value (plain JSON). null removes the key.
+//   value: the new value (plain JSON). null removes the key (or the list item).
+//          A list position one past the end adds the value as a new last item.
 //   wrap:  write the value as a call, e.g. 'kit' writes kit({ ... }) for a new soldier's kit
 // A key that isn't in the file yet is added at the end of its object.
 import ts from 'typescript'
@@ -83,9 +84,11 @@ export function applyEdit(text: string, e: Edit): { text: string; change: Change
     const lit = literal(node)
     if (ts.isArrayLiteralExpression(lit) && typeof key === 'number') {
       const el = lit.elements[key]
+      // one past the end of the list: add the value as a new last item
+      if (!el && last && key === lit.elements.length && e.value !== null) return { text: appendItem(text, lit, sf, (ind: string) => write(e.value, ind)), change: { file: e.file, path: show, was: null, now: write(e.value, '') } }
       if (!el) throw new Error(`${show}: the list has no item ${key}.`)
       if (last) {
-        if (e.value === null) throw new Error(`${show}: a lab can't remove a list item one at a time; send the whole list.`)
+        if (e.value === null) return { text: removeItem(text, lit, key, sf), change: { file: e.file, path: show, was: el.getText(sf), now: null } }
         const now = write(e.value, lineIndent(text, el.getStart(sf)))
         return { text: text.slice(0, el.getStart(sf)) + now + text.slice(el.getEnd()), change: { file: e.file, path: show, was: el.getText(sf), now } }
       }
@@ -140,6 +143,34 @@ function addProp(text: string, obj: ts.ObjectLiteralExpression, sf: ts.SourceFil
     return text.slice(0, at) + `\n${ind}${keyText(key)}: ${val(ind)},` + text.slice(at)
   }
   return text.slice(0, lastP.getEnd()) + `,\n${ind}${keyText(key)}: ${val(ind)}` + text.slice(lastP.getEnd())
+}
+
+/** Add an item at the end of a list, in the list's own layout (one line, or one item a line). */
+function appendItem(text: string, arr: ts.ArrayLiteralExpression, sf: ts.SourceFile, val: (indent: string) => string): string {
+  const els = arr.elements, close = arr.getEnd() - 1
+  if (!els.length) return text.slice(0, arr.getStart(sf)) + `[${val('')}]` + text.slice(arr.getEnd())
+  const lastE = els[els.length - 1]
+  if (!text.slice(arr.getStart(sf), close).includes('\n')) return text.slice(0, lastE.getEnd()) + `, ${val('')}` + text.slice(lastE.getEnd())
+  const ind = lineIndent(text, lastE.getStart(sf)), comma = text.slice(lastE.getEnd(), close).indexOf(',')
+  if (comma >= 0) {
+    const nl = text.indexOf('\n', lastE.getEnd() + comma)
+    const at = nl >= 0 && nl < close ? nl : lastE.getEnd() + comma + 1
+    return text.slice(0, at) + `\n${ind}${val(ind)},` + text.slice(at)
+  }
+  return text.slice(0, lastE.getEnd()) + `,\n${ind}${val(ind)}` + text.slice(lastE.getEnd())
+}
+
+/** Take item i out of a list, with its comma (and its whole line, when it had one to itself). */
+function removeItem(text: string, arr: ts.ArrayLiteralExpression, i: number, sf: ts.SourceFile): string {
+  const el = arr.elements[i]
+  let start = el.getStart(sf), end = el.getEnd()
+  const after = text.slice(end)
+  if (/^\s*,/.test(after)) end += after.indexOf(',') + 1
+  else if (i > 0) start = arr.elements[i - 1].getEnd() // the last item: take the comma before it
+  const lineStart = text.lastIndexOf('\n', start - 1) + 1, lineEnd = text.indexOf('\n', end)
+  if (!text.slice(lineStart, start).trim() && lineEnd >= 0 && !text.slice(end, lineEnd).trim()) { start = lineStart; end = lineEnd + 1 }
+  else while (text[end] === ' ') end++
+  return text.slice(0, start) + text.slice(end)
 }
 
 function removeProp(text: string, p: ts.PropertyAssignment, sf: ts.SourceFile): string {

@@ -29,6 +29,31 @@ export const keyPath = (root: string, dotted: string): (string | number)[] =>
 export const keyEdits = (file: string, root: string, changes: Record<string, unknown>): Edit[] =>
   Object.entries(changes).map(([k, value]) => ({ file, path: keyPath(root, k), value }))
 
+/** The smallest edits that turn `was` into `now` under `path`: down into lists of the same length
+ *  and into objects, so moving one rock sends its x and y, not the whole cover list (which is too
+ *  long for the issue link). Items taken out of a list or added at its end go one by one;
+ *  anything else that changes a list's length sends the whole list. */
+export function smallEdits(file: string, path: (string | number)[], now: unknown, was: unknown): Edit[] {
+  if (JSON.stringify(now) === JSON.stringify(was)) return []
+  const obj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
+  if (Array.isArray(now) && Array.isArray(was)) {
+    // the shortest of: the whole list; item by item (same length); items taken out (last first,
+    // so the positions still hold) plus new items at the end
+    const size = (e: Edit[]) => JSON.stringify(e).length
+    let best: Edit[] = [{ file, path, value: now }]
+    if (now.length === was.length) { const each = now.flatMap((x, i) => smallEdits(file, [...path, i], x, was[i])); if (size(each) < size(best)) best = each }
+    const gone: number[] = []; let j = 0
+    for (let i = 0; i < was.length; i++) { if (j < now.length && JSON.stringify(was[i]) === JSON.stringify(now[j])) j++; else gone.push(i) }
+    const outIn: Edit[] = [...gone.reverse().map(i => ({ file, path: [...path, i], value: null })), ...now.slice(j).map((v, k) => ({ file, path: [...path, j + k], value: v }))]
+    return size(outIn) < size(best) ? outIn : best
+  }
+  if (obj(now) && obj(was)) {
+    const keys = [...new Set([...Object.keys(was), ...Object.keys(now)])]
+    return keys.flatMap(k => now[k] === undefined ? (was[k] === undefined ? [] : [{ file, path: [...path, k], value: null }]) : smallEdits(file, [...path, k], now[k], was[k]))
+  }
+  return [{ file, path, value: now }]
+}
+
 /** The issue for these edits: its title, body and the link that opens it pre-filled. */
 export function issueFor(lab: string, labName: string, edits: Edit[]) {
   const n = edits.length
