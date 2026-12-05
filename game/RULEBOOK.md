@@ -61,6 +61,7 @@ Regenerate with `npm run rulebook`.
 ## Lab changes: writing them into the data files
 
 - ✓ A changed number is swapped in place; the comments and other values around it stay
+- ✓ A list position one past the end adds a new last item; null at a position takes that item out
 - ✓ Nested keys, list positions and kit({ ... }) calls are followed down to the value
 - ✓ A key the file does not have yet is added at the end of its object, in the file's own style
 - ✓ A type note such as `{} as Record<...>` is kept when the value inside it is replaced
@@ -87,6 +88,8 @@ Regenerate with `npm run rulebook`.
 - ✓ Frostbite ski waves come at the times in the ski table, from the side it names, with the men it lists
 - ✓ Frostbite medals, powers and standard issue come from the plan
 - ✓ The game's own plans are in good order: wave times rise, and everything sits on the map
+- ✓ The map lab sends only what changed: moving a rock and editing a wave fits in the Send to game link
+- ✓ Adding cover or taking a man out of a squad sends just that item, not the whole list
 
 ## Soldiers and vehicles
 
