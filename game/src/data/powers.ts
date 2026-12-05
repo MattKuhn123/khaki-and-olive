@@ -1,6 +1,6 @@
 // How each support power looks, sounds and reads: names, words, colours, sounds and the HUD
 // icon. The numbers (damage, cooldowns, costs) live in stats.ts. The powers lab (/powers/)
-// tunes both; Copy settings there gives the changed keys to paste back into these files.
+// tunes both; its Send to game button writes the changed keys back into these files.
 //
 // Words may name a stat in braces, e.g. {duration}: it is filled in from STATS.powers, so
 // the text never drifts from the numbers. A list (the paratroopers' men) gives its length.

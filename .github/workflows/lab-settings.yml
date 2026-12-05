@@ -1,0 +1,131 @@
+name: Lab settings to the game
+
+# A lab's "Send to game" button opens an issue titled "Lab settings: ..." holding the changes.
+# This writes them into the data files (game/scripts/apply-lab.ts), runs the rulebook tests,
+# rebuilds every page and puts the result on the "Lab settings" pull request: it opens one,
+# or adds to the open one, so several sends gather in a single PR until it is merged.
+# Only the repository owner's issues are acted on; anyone else's are left alone.
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: lab-settings
+  cancel-in-progress: false
+
+env:
+  BRANCH: lab-settings
+  ISSUE: ${{ github.event.issue.number }}
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  apply:
+    if: github.event.issue.user.login == github.repository_owner && startsWith(github.event.issue.title, 'Lab settings')
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: game
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: game/package-lock.json
+      - run: npm ci
+
+      - name: Start from the open Lab settings PR, or from main
+        id: base
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=${GITHUB_REPOSITORY_OWNER}:$BRANCH" --jq '.[0].number // empty')
+          if [ -n "$pr" ]; then
+            git checkout -B "$BRANCH" "origin/$BRANCH"
+            # catch up with main; built pages are rebuilt below, so main's copies win any clash there
+            if ! git merge --no-edit origin/main; then
+              for d in play battle sfx units hud powers maps; do git checkout --theirs -- "../$d" 2>/dev/null || true; git add -- "../$d"; done
+              if git diff --name-only --diff-filter=U | grep -q .; then
+                git merge --abort
+                echo "The open Lab settings PR clashes with main outside the built pages. Merge or close it, then send again." > /tmp/fail.txt
+                exit 1
+              fi
+              git commit --no-edit
+            fi
+          else
+            git checkout -B "$BRANCH" origin/main
+          fi
+          echo "pr=$pr" >> "$GITHUB_OUTPUT"
+
+      - name: Write the changes into the data files
+        env:
+          BODY: ${{ github.event.issue.body }}
+        run: |
+          printf '%s' "$BODY" > /tmp/issue.md
+          npx tsx scripts/apply-lab.ts /tmp/issue.md /tmp/summary.md 2> /tmp/fail.txt
+
+      - name: Rulebook tests
+        id: tests
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          { npm run typecheck && npm test; } 2>&1 | tail -n 60 > /tmp/tests.txt
+
+      - name: Rebuild the pages
+        run: npm run build > /tmp/fail.txt 2>&1
+
+      - name: Short balance run
+        continue-on-error: true
+        run: npm run balance -- 3 > /dev/null 2>&1
+
+      - name: Commit and push
+        run: |
+          git checkout -- balance-report.md 2>/dev/null || true  # the report goes on the PR, not in the commit
+          git add -A -- . ../play ../battle ../sfx ../units ../hud ../powers ../maps
+          if git diff --cached --quiet; then echo "Every one of these values is already in the game (or the open Lab settings PR)." > /tmp/fail.txt; exit 1; fi
+          git commit -m "Lab settings from #$ISSUE" -m "$(cat /tmp/summary.md)"
+          git push --force-with-lease origin "$BRANCH"
+
+      - name: Open or update the pull request
+        env:
+          PR: ${{ steps.base.outputs.pr }}
+          TESTS: ${{ steps.tests.outcome }}
+        run: |
+          {
+            cat /tmp/summary.md
+            echo
+            if [ "$TESTS" = success ]; then echo "Rulebook tests pass and the pages are rebuilt."
+            else printf 'Rulebook tests **fail** with these changes. Ask Claude to look, or send again.\n\n<details><summary>Test output</summary>\n\n```\n'; cat /tmp/tests.txt; printf '```\n</details>\n'; fi
+            echo
+            printf '<details><summary>Balance report (3 games per bot)</summary>\n\n'; cat balance-report.md; printf '\n</details>\n'
+          } > /tmp/round.md
+          if [ -z "$PR" ]; then
+            {
+              echo "Changes sent from the labs with **Send to game**. Every send adds a commit here until this is merged. Merge it to put them in the game."
+              echo
+              echo "From #$ISSUE:"
+              echo
+              cat /tmp/round.md
+            } > /tmp/pr.md
+            PR=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f title='Lab settings' -f head="$BRANCH" -f base=main -F body=@/tmp/pr.md --jq .number)
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/assignees" -f "assignees[]=$GITHUB_REPOSITORY_OWNER" > /dev/null || true
+          else
+            { echo "From #$ISSUE:"; echo; cat /tmp/round.md; } > /tmp/comment.md
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@/tmp/comment.md > /dev/null
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" -f body="On its way: added to #$PR. Merge that to put it in the game." > /dev/null
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$ISSUE" -f state=closed -f state_reason=completed > /dev/null
+
+      - name: Say what went wrong
+        if: failure()
+        run: |
+          { echo "Couldn't put these changes in the game:"; echo; echo '```'; tail -n 40 /tmp/fail.txt 2>/dev/null; echo '```'; echo; echo "The game is unchanged. Ask Claude, or send again."; } > /tmp/err.md
+          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" -F body=@/tmp/err.md > /dev/null

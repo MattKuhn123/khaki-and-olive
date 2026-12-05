@@ -57,8 +57,8 @@ button:hover,select:hover{border-color:var(--khaki)}
 <div class="app">
   <aside class="side">
     <h1>HUD Lab</h1>
-    <p class="note">Change how the controls around the map look. Both frames run the real game. When you like it, press Copy settings and paste the result to Claude to put it in the game. An orange dot marks a change.</p>
-    <div class="bar"><button type="button" id="copy">Copy settings</button><button type="button" id="reset">Reset all</button></div>
+    <p class="note">Change how the controls around the map look. Both frames run the real game. When you like it, press Send to game. An orange dot marks a change.</p>
+    <div class="bar"><button type="button" id="send" title="Opens a GitHub issue with your changes; a pull request follows">Send to game</button><button type="button" id="copy">Copy settings</button><button type="button" id="reset">Reset all</button></div>
     <p id="copied"></p>
     <textarea id="copytext" hidden readonly aria-label="Settings to copy"></textarea>
     <div id="ctls"></div>

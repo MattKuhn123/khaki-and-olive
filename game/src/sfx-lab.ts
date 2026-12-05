@@ -5,6 +5,7 @@ import { applyRadio, audioInit, AUD, radioKey, radioVoice, sfx } from './audio/a
 import { guardSliders } from './lab-touch'
 import { MASTER, RADIO, SOUNDS, type Layer } from './data/sounds'
 import { mountLabNav } from './ui/lab-nav'
+import { keyEdits, wireSend } from './ui/lab-send'
 mountLabNav('sfx')
 
 const $ = (id: string) => document.getElementById(id)!
@@ -144,6 +145,11 @@ $('copy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(text); out.textContent = 'Copied. Paste it to Claude to put it in the game.' }
   catch (_) { const ta = $('copytext') as HTMLTextAreaElement; ta.hidden = false; ta.value = text; ta.select(); out.textContent = 'Copy the text below and paste it to Claude.' }
 })
+const ROOT: Record<string, string> = { sounds: 'SOUNDS', radio: 'RADIO', master: 'MASTER' }
+wireSend('sfx', 'Sound lab', () => Object.entries(diff()).flatMap(([k, v]) => {
+  const [top, ...rest] = k.split('.')
+  return keyEdits('src/data/sounds.ts', ROOT[top], { [rest.join('.')]: v })
+}))
 $('reset').addEventListener('click', () => { for (const p of leaves(DEFAULT)) set(p, get(DEFAULT, p)); applyRadio(); buildCards(); $('copied').textContent = '' })
 
 if (!AUD.on) AUD.on = true // the lab always plays, whatever the game's sound switch says

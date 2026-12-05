@@ -19,6 +19,7 @@ import { DT, Sim } from './sim/sim'
 import type { Unit } from './sim/types'
 import ReportWorker from './maps-worker?worker&inline'
 import { mountLabNav } from './ui/lab-nav'
+import { wireSend } from './ui/lab-send'
 mountLabNav('maps')
 
 type Mid = 'sandbox' | 'frost'
@@ -785,6 +786,8 @@ function pretty(v: unknown, ind = ''): string {
   if (v && typeof v === 'object') return '{\n' + Object.entries(v).map(([k, x]) => `${ind}  ${JSON.stringify(k)}: ${pretty(x, ind + '  ')}`).join(',\n') + '\n' + ind + '}'
   return JSON.stringify(v)
 }
+wireSend('maps', 'Map lab', () => Object.entries(diff()).flatMap(([m, sections]) =>
+  Object.entries(sections!).map(([k, value]) => ({ file: 'src/data/maps.ts', path: ['MAPS', m, k], value }))))
 $('copy').addEventListener('click', async () => {
   const d = diff(), n = Object.keys(d).length
   const text = n ? 'Map lab (changed sections, for src/data/maps.ts):\n' + pretty(d) : 'Map lab: no changes.'

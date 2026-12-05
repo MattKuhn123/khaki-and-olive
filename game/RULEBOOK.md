@@ -58,6 +58,25 @@ Regenerate with `npm run rulebook`.
 - ✓ A squad sitting quietly at the start has a dark badge
 - ✓ The radio never covers the map: a strip under it on phones, a log in the side panel on laptops (8 lines)
 
+## Lab changes: writing them into the data files
+
+- ✓ A changed number is swapped in place; the comments and other values around it stay
+- ✓ Nested keys, list positions and kit({ ... }) calls are followed down to the value
+- ✓ A key the file does not have yet is added at the end of its object, in the file's own style
+- ✓ A type note such as `{} as Record<...>` is kept when the value inside it is replaced
+- ✓ Null removes a key (the powers lab uses it when a power switches between timer and command points)
+- ✓ A new soldier type is written as kit({ ... }) so it gets every default
+- ✓ Long values break over lines; short ones stay on one line; text uses single quotes
+- ✓ Only the data files can be changed: src/data and src/missions
+- ✓ The changes are read from the issue's json block, or from a bare paste of the json
+
+## Lab changes: the real data files
+
+- ✓ Every setting a lab can send is written out plainly in its data file, so Send to game can find it
+- ✓ The unit lab can set which specials each mission calls in, in the mission's own file
+- ✓ Every lab with Copy settings also has Send to game
+- ✓ The issue link carries the changes when they fit (7500 characters); bigger sends go by clipboard
+
 ## Mission ground plans (src/data/maps.ts, edited in the map lab)
 
 - ✓ Every mission starts with exactly the olive garrisons its plan lists, each man near his spot

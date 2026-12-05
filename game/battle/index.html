@@ -106,9 +106,9 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
   <aside>
     <div>
       <h1>Battle lab</h1>
-      <p class="note">The real game rules with your numbers. Changes stay in this browser until you copy them to Claude.</p>
+      <p class="note">The real game rules with your numbers. Changes stay in this browser until you press Send to game.</p>
     </div>
-    <div class="btns"><button class="primary" id="copy">Copy settings</button><button id="reset">Reset to game</button></div>
+    <div class="btns"><button class="primary" id="send" title="Opens a GitHub issue with your changes; a pull request follows">Send to game</button><button id="copy">Copy settings</button><button id="reset">Reset to game</button></div>
     <div id="changed"></div>
     <div id="copied" role="status"></div>
     <textarea id="copytext" hidden aria-label="Settings to copy"></textarea>

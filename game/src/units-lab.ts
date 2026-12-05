@@ -13,6 +13,7 @@ import * as F from './render/figures'
 import { DT, Sim } from './sim/sim'
 import type { Side } from './sim/types'
 import { mountLabNav } from './ui/lab-nav'
+import { MISSION_SOURCE, wireSend, type Edit } from './ui/lab-send'
 mountLabNav('units')
 
 const $ = (id: string) => document.getElementById(id)!
@@ -382,6 +383,30 @@ function frame(now: number) {
 }
 
 // ---------------- copy / reset ----------------
+/** The same changes as Copy settings, as edits for Send to game. */
+function edits(): Edit[] {
+  const out: Edit[] = [], d = diff(), stats = 'src/data/stats.ts', look = 'src/data/look.ts'
+  for (const t of ['units', 'weapons', 'specials']) for (const [k, row] of Object.entries((d[t] ?? {}) as Obj)) {
+    if (row.new) { const { new: _, ...whole } = row; out.push({ file: stats, path: ['STATS', t, k], value: whole }) }
+    else for (const [f, value] of Object.entries(row)) out.push({ file: stats, path: ['STATS', t, k, f], value })
+  }
+  for (const m of MISSIONS) if (JSON.stringify(m.specials ?? null) !== JSON.stringify(ROSTER0[m.id])) {
+    const src = MISSION_SOURCE[m.id]
+    out.push({ file: src.file, path: [src.name, 'specials'], value: m.specials ?? null })
+  }
+  // looks: own, parts and icons go whole; a new soldier type gets a full kit({ ... })
+  const walk = (o: Obj, path: string[]) => {
+    for (const [k, v] of Object.entries(o)) {
+      const p = [...path, k]
+      if (v?.new) { const { new: _, ...whole } = v; out.push({ file: look, path: p, value: whole, wrap: 'kit' }) }
+      else if (v && typeof v === 'object' && !Array.isArray(v) && !['own', 'parts', 'icons'].includes(k)) walk(v, p)
+      else out.push({ file: look, path: p, value: v })
+    }
+  }
+  walk(lookDiff(), ['LOOK'])
+  return out
+}
+wireSend('units', 'Unit lab', edits)
 $('copy').addEventListener('click', async () => {
   const look = lookDiff(), all = { ...diff(), ...(Object.keys(look).length ? { look } : {}) }
   const text = 'Unit lab (changes from the game):\n' + JSON.stringify(all, null, 2)
