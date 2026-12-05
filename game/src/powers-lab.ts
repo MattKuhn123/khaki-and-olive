@@ -35,7 +35,7 @@ const EFFECT: Record<PowerId, Num[]> = {
   uav: [{ f: 'radius', label: 'Reveals within (px)' }, { f: 'duration', label: 'Lasts (s)' }],
   smoke: [{ f: 'radius', label: 'Cloud radius (px)' }, { f: 'duration', label: 'Lasts (s)' }, { f: 'fadeIn', label: 'Blooms in (s)', help: 'Before this it doesn’t block sight yet' }],
   supply: [{ f: 'radius', label: 'Patches up men within (px)', help: 'Back to full health, pinning gone' }, { f: 'specialCooldownCut', label: 'Call-ins ready sooner by (s)' }, { f: 'fall', label: 'Crate floats down for (s)' }],
-  arty: [{ f: 'shells', label: 'Shells', int: true }, { f: 'spread', label: 'Scatter around the mark (px)' }, { f: 'radius', label: 'Blast radius (px)' }, { f: 'damage', label: 'Damage per shell', help: 'A rifleman has ' + STATS.units.rifle.hp + ' health, a tank ' + STATS.units.tank.hp },
+  arty: [{ f: 'shells', label: 'Shells', int: true }, { f: 'spread', label: 'Scatter on a plain tap (px)' }, { f: 'minSpread', label: 'Tightest drag (px)' }, { f: 'maxSpread', label: 'Widest drag (px)' }, { f: 'radius', label: 'Blast radius (px)' }, { f: 'damage', label: 'Damage per shell', help: 'A rifleman has ' + STATS.units.rifle.hp + ' health, a tank ' + STATS.units.tank.hp },
     { f: 'delay', label: 'First shell lands after (s)' }, { f: 'gap', label: 'Seconds between shells' }],
   napalm: [{ f: 'fires', label: 'Fires in the line', int: true }, { f: 'fireGap', label: 'Gap between fires (px)' }, { f: 'radius', label: 'Fire radius (px)' }, { f: 'burn', label: 'Burns for (s)' },
     { f: 'damage', label: 'Damage, 4 times a second' }, { f: 'vsArmor', label: 'Damage x vs tanks', max: 2 }, { f: 'pin', label: 'Pinning per burn', max: 1 }, { f: 'planeSpeed', label: 'Plane speed (px/s)' }],

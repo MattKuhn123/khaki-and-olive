@@ -57,7 +57,7 @@ export const POWERS: Record<PowerId, PowerLook> = {
   arty: {
     name: 'Artillery', short: 'Arty', key: 'z',
     what: '{shells} shells around a spot',
-    hint: '<b>Artillery:</b> tap the map. {shells} shells land around that spot.',
+    hint: '<b>Artillery:</b> tap the map, or drag out to size the ring. {shells} shells land inside it.',
     radio: 'Artillery on the way. Heads down.', callout: 'ARTILLERY INBOUND', color: '#e27a3b', sound: '',
     icon: 'M12 2v6M12 16v6M2 12h6M16 12h6M12 9a3 3 0 100 6 3 3 0 000-6',
     ring: '#e27a3b',

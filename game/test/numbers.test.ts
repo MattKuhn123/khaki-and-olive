@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { STATS, type OrderType, type PowerId, type SpecialId, type UnitKind, type WeaponId } from '../src/data/stats'
 import { sandbox, waveStart } from '../src/missions/sandbox'
 import { loadoutOk, reqOf } from '../src/sim/loadout'
-import { Sim } from '../src/sim/sim'
+import { AIM_MIN, Sim } from '../src/sim/sim'
 import { dist } from '../src/sim/geom'
 import type { Unit } from '../src/sim/types'
 import { arena, place, run } from './helpers'
@@ -428,6 +428,19 @@ describe('Support powers', () => {
       expect(Math.abs(sh.x - 450)).toBeLessThanOrEqual(STATS.powers.arty.spread); expect(Math.abs(sh.y - 300)).toBeLessThanOrEqual(STATS.powers.arty.spread)
       expect(sh.r).toBe(STATS.powers.arty.radius); expect(sh.dmg).toBe(STATS.powers.arty.damage)
     }
+  })
+  it(`artillery spread is yours to pick: drag out from the mark to scatter the shells anywhere from ${STATS.powers.arty.minSpread} px (one spot) to ${STATS.powers.arty.maxSpread} px (a whole area)`, () => {
+    const A = STATS.powers.arty
+    const scatter = (to?: { x: number; y: number }) => {
+      const sim = arena(); sim.cp = 10
+      sim.callPower('arty', { x: 450, y: 300 }, to)
+      return Math.max(...sim.shells.map(sh => Math.max(Math.abs(sh.x - 450), Math.abs(sh.y - 300))))
+    }
+    expect(scatter()).toBeLessThanOrEqual(A.spread)                              // a plain tap: the usual spread
+    expect(scatter({ x: 450 + AIM_MIN, y: 300 })).toBeLessThanOrEqual(A.minSpread) // a short drag: as tight as it gets
+    expect(scatter({ x: 450 + 2000, y: 300 })).toBeLessThanOrEqual(A.maxSpread) // a huge drag is capped
+    expect(scatter({ x: 450 + 2000, y: 300 })).toBeGreaterThan(A.minSpread)
+    expect(scatter({ x: 450, y: 300 + 50 })).toBeLessThanOrEqual(50)              // in between: shells land within the ring you drew
   })
   it(`napalm: a line of fires ${STATS.powers.napalm.radius} px across that burn for ${STATS.powers.napalm.burn} s, ${STATS.powers.napalm.damage} damage four times a second`, () => {
     const sim = arena(); sim.cp = 10
