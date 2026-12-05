@@ -154,7 +154,9 @@ export const STATS = {
     // fall: seconds the crate hangs under its chute.
     supply: { kind: 'timer', cooldown: 60, firstReady: 20, req: 2, radius: 100, specialCooldownCut: 15, fall: 2.6 },
     // delay: first shell lands this long after the call; gap: seconds between shells.
-    arty:   { kind: 'cp', cost: 3, req: 2, shells: 7, spread: 70, radius: 44, damage: 130, delay: 2.2, gap: 0.45 },
+    // spread: scatter around the mark for a plain tap. Drag out from the mark to pick your own,
+    // from `minSpread` (all shells on one spot) to `maxSpread` (peppering a whole area).
+    arty:   { kind: 'cp', cost: 3, req: 2, shells: 7, spread: 70, minSpread: 20, maxSpread: 180, radius: 44, damage: 130, delay: 2.2, gap: 0.45 },
     // fires: blobs of fire in a line, `fireGap` apart; tanks take `vsArmor` of the damage; each burn adds `pin` pinning.
     napalm: { kind: 'cp', cost: 4, req: 2, burn: 9, radius: 36, damage: 9, fires: 6, fireGap: 40, vsArmor: 0.5, pin: 0.3, planeSpeed: 520 },
     // men drop in a ring `spread` px wide around the first man; fall: seconds under the chutes.

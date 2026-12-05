@@ -399,7 +399,8 @@ export class Sim {
     return P.kind === 'timer' || this.cp >= P.cost
   }
   /** Fire power `k` at `p`. `to` is where the player dragged to while aiming: bombers and napalm
-   *  fly from `p` toward it. Without a drag (or a drag shorter than AIM_MIN px) they come from the south. */
+   *  fly from `p` toward it. Without a drag (or a drag shorter than AIM_MIN px) they come from the south.
+   *  For artillery the drag's length is how far the shells scatter, kept between minSpread and maxSpread. */
   callPower(k: PowerId, p: Pt, to?: Pt) {
     if (!this.powerReady(k)) return false
     const P = STATS.powers[k] as any
@@ -422,7 +423,8 @@ export class Sim {
       this.planes.push({ ...this.plane('para', p, SOUTH, P.planeSpeed, [0]), target: p })
     } else if (k === 'arty') {
       const run: BlastRun = { k: 'arty', kills: 0, left: P.shells }
-      for (let i = 0; i < P.shells; i++) this.shells.push({ x: p.x + this.R(-P.spread, P.spread), y: p.y + this.R(-P.spread * 0.85, P.spread * 0.85), land: this.t + P.delay + i * P.gap, r: P.radius, dmg: P.damage, run })
+      const sp = artySpread(p, to)
+      for (let i = 0; i < P.shells; i++) this.shells.push({ x: p.x + this.R(-sp, sp), y: p.y + this.R(-sp * 0.85, sp * 0.85), land: this.t + P.delay + i * P.gap, r: P.radius, dmg: P.damage, run })
     } else if (k === 'air') {
       this.planes.push({ ...this.plane('air', p, head, P.planeSpeed, line(P.bombs, P.bombGap)), run: { k: 'air', kills: 0, left: P.bombs } })
     }
@@ -1119,6 +1121,12 @@ export class Sim {
   }
 }
 
+/** How far artillery shells scatter around mark `p`: the length of a drag to `to`, kept between
+ *  minSpread and maxSpread, or the plain-tap spread when there's no drag (shorter than AIM_MIN). */
+export function artySpread(p: Pt, to?: Pt) {
+  const P = STATS.powers.arty, d = to ? dist(p, to) : 0
+  return d < AIM_MIN ? P.spread : clamp(d, P.minSpread, P.maxSpread)
+}
 export function centroid(list: Pt[]) {
   let x = 0, y = 0
   for (const m of list) { x += m.x; y += m.y }

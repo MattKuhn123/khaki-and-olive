@@ -5,7 +5,7 @@ import { badgeAlarm, heatOf, tagShowsWords, type Heat, type TagStyle } from '../
 import { bodyOf, STATS } from '../data/stats'
 import { LOOK } from '../data/look'
 import { POWERS } from '../data/powers'
-import { centroid, heading, runSpots, type Sim } from '../sim/sim'
+import { artySpread, centroid, heading, runSpots, type Sim } from '../sim/sim'
 import { clamp } from '../sim/geom'
 import { sectorName, sectorRect, type Sector } from '../sim/sectors'
 import type { Side, SimEvent, Squad, Unit } from '../sim/types'
@@ -683,6 +683,18 @@ export class Renderer {
     const at = this.aim ? this.aim.from : armed ? this.mouse : null
     if (armed && at) { const p = this.w2s(at.x, at.y); ctx.strokeStyle = '#e27a3b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 14, 0, 7); ctx.moveTo(p.x - 20, p.y); ctx.lineTo(p.x + 20, p.y); ctx.moveTo(p.x, p.y - 20); ctx.lineTo(p.x, p.y + 20); ctx.stroke() }
     if ((armed === 'air' || armed === 'napalm') && at) this.drawRunAim(armed, at, this.aim?.to)
+    if (armed === 'arty' && at) this.drawArtyAim(at, this.aim?.to)
+  }
+  /** Artillery aim: the ring the shells will land in. Drag out from the mark to grow or shrink it. */
+  private drawArtyAim(from: { x: number; y: number }, to?: { x: number; y: number }) {
+    const ctx = this.ctx, sc = this.view.sc, p = this.w2s(from.x, from.y), sp = artySpread(from, to) * sc
+    const r = STATS.powers.arty.radius * sc
+    ctx.save(); ctx.fillStyle = 'rgba(226,122,59,.10)'; ctx.strokeStyle = 'rgba(226,122,59,.55)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4])
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, sp + r, sp * 0.85 + r, 0, 0, 7); ctx.fill(); ctx.stroke() // where blasts can reach
+    ctx.setLineDash([]); ctx.lineWidth = 2.5; ctx.strokeStyle = '#e27a3b'
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, sp, sp * 0.85, 0, 0, 7); ctx.stroke() // where shells land
+    if (to) { const q = this.w2s(to.x, to.y); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke() }
+    ctx.restore()
   }
   /** Bombing-run aim: a dot where each bomb (or fire) will land and an arrow the way the plane flies. */
   private drawRunAim(k: 'air' | 'napalm', from: { x: number; y: number }, to?: { x: number; y: number }) {

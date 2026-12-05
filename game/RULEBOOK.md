@@ -183,6 +183,7 @@ Regenerate with `npm run rulebook`.
 - ✓ Smoke: a 78 px cloud that blocks sight for about 22 s
 - ✓ Supply drop: patches up every khaki soldier within 100 px of the crate
 - ✓ Artillery: 7 shells scattered up to 70 px around the mark, each 130 damage across 44 px
+- ✓ Artillery spread is yours to pick: drag out from the mark to scatter the shells anywhere from 20 px (one spot) to 180 px (a whole area)
 - ✓ Napalm: a line of fires 36 px across that burn for 9 s, 9 damage four times a second
 - ✓ Paratroopers (4 CP): five men drop where you mark
 - ✓ Airstrike: 5 bombs in a line, each 150 damage across 54 px
