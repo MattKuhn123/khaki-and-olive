@@ -34,7 +34,7 @@ let GRIME: Grime | null = null
 
 // The kit (gear, weapon, pose and own sizes) of the soldier type being drawn. Outside a figure
 // it is a blank kit, so tanks and shared shapes follow the All soldiers settings.
-const BLANK: Kit = { own: {}, parts: {}, hat: 'pot', pack: 'none', canteen: false, pouches: false, bandolier: false, crossbelts: false, radio: false, gun: '', gunLength: 1, gunThick: 1, bayonet: false, lean: 0, stride: 1 }
+const BLANK: Kit = { own: {}, parts: {}, hat: 'pot', pack: 'none', canteen: false, pouches: false, bandolier: false, crossbelts: false, radio: false, plates: false, kneepads: false, gun: '', gunLength: 1, gunThick: 1, bayonet: false, lean: 0, stride: 1 }
 let K: Kit = BLANK
 // a unit's own kit, or (for a unit with none yet) the kit of the body it uses
 export function kitOf(kind: string): Kit | undefined { const k = kind === 'rifleAim' ? 'rifle' : kind, kits = LOOK.kits as Record<string, Kit>; return kits[k] ?? kits[bodyOf(k)] }
@@ -68,11 +68,21 @@ function leg(n: 1 | 2, p: number[][], w: number[], c: string, ink: string) {
   part(`leg${n}`, p[0][0], p[0][1], () => {
     const [h, k] = p, kx = h[0] + (k[0] - h[0]) * REACH, ky = h[1] + (k[1] - h[1]) * REACH
     limb(h[0], h[1], kx, ky, w[0], c, ink)
-    if (p.length < 3) return
+    if (p.length < 3) { if (K.kneepads) pad(h[0] + (kx - h[0]) * 0.48, h[1] + (ky - h[1]) * 0.48, kx - h[0], ky - h[1], w[0], c, ink); return }
     const f = p[2]; ctx.save(); ctx.translate(kx - k[0], ky - k[1])
-    part(`shin${n}`, k[0], k[1], () => limb(k[0], k[1], k[0] + (f[0] - k[0]) * REACH, k[1] + (f[1] - k[1]) * REACH, w[1] ?? w[0], c, ink))
+    part(`shin${n}`, k[0], k[1], () => {
+      const fx = k[0] + (f[0] - k[0]) * REACH, fy = k[1] + (f[1] - k[1]) * REACH
+      limb(k[0], k[1], fx, fy, w[1] ?? w[0], c, ink)
+      if (K.kneepads) pad(k[0], k[1], fx - k[0], fy - k[1], w[1] ?? w[0], c, ink)
+    })
     ctx.restore()
   })
+}
+// a modern knee pad: a hard-shell block, wider than the leg, over the knee at (x, y), lined up with the leg (dx, dy)
+function pad(x: number, y: number, dx: number, dy: number, w: number, c: string, ink: string) {
+  const L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, u = Math.min(1.4, L * 0.2)
+  limb(x - ux * u * 0.4, y - uy * u * 0.4, x + ux * u, y + uy * u, w + 1, c, ink)
+  ctx.strokeStyle = ink; ctx.lineWidth = 0.4; ctx.beginPath(); ctx.moveTo(x + ux * u * 0.3 - uy * w * 0.4, y + uy * u * 0.3 + ux * w * 0.4); ctx.lineTo(x + ux * u * 0.3 + uy * w * 0.4, y + uy * u * 0.3 - ux * w * 0.4); ctx.stroke()
 }
 // boot dirt is painted where the sculpted feet are, so it is left off once the legs are posed
 const legsPosed = () => Object.keys(K.parts).some(k => k.startsWith(POSE + '.leg') || k.startsWith(POSE + '.shin'))
@@ -136,6 +146,21 @@ function hatSide(x: number, y: number, P: Pal, hat: Hat) {
     limb(x + 1.4, y - 0.7, x + 4.2, y + 0.3, 0.8, deep, ink)
     ell(x + 0.9, y - 8.5, 1, 1.5, light, ink, 0.5)
     ctx.strokeStyle = shineCol(1); ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(x - 1.4, y - 1.4); ctx.lineTo(x - 1.7, y - 5.6); ctx.stroke()
+  } else if (hat === 'ballistic') {
+    // modern high-cut helmet: low at the back, cut high over the ear, rails on the side, a
+    // night-vision mount on the brow with the goggles folded up, a counterweight pouch behind
+    ctx.beginPath(); ctx.moveTo(x - 3.3, y + 0.6); ctx.lineTo(x - 3.3, y - 0.6); ctx.ellipse(x, y - 0.6, 3.3, 3.1, 0, Math.PI, 0)
+    ctx.lineTo(x + 3.1, y - 0.3); ctx.lineTo(x + 1.3, y - 0.5); ctx.lineTo(x + 0.5, y - 1.3); ctx.lineTo(x - 1.5, y - 1.3); ctx.lineTo(x - 2.3, y + 0.6); ctx.closePath(); ctx.fill(); ctx.stroke()
+    limb(x - 1.6, y - 2, x + 1.7, y - 2, 0.7, deep, ink)
+    ctx.fillStyle = deep; rr(x - 4.3, y - 2.6, 1.2, 2, 0.3); ctx.fill(); ctx.stroke()
+    rr(x + 2.1, y - 3.3, 1.6, 1.4, 0.3); ctx.fill(); ctx.stroke()
+    limb(x + 3.2, y - 3, x + 4.6, y - 5, 1.4, deep, ink); ball(x + 4.6, y - 5, 0.45, ink)
+    ctx.strokeStyle = shineCol(1); ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(x - 0.2, y - 0.8, 2.2, 2, 0, Math.PI * 1.15, Math.PI * 1.5); ctx.stroke()
+  } else if (hat === 'cap') {
+    // modern patrol cap: a soft square-ish crown and a stiff bill
+    ctx.beginPath(); ctx.moveTo(x - 2.5, y - 0.4); ctx.lineTo(x - 2.5, y - 2.2); ctx.quadraticCurveTo(x - 0.4, y - 3.9, x + 2.1, y - 2.6); ctx.lineTo(x + 2.5, y - 0.6); ctx.closePath(); ctx.fill(); ctx.stroke()
+    limb(x + 1.4, y - 0.8, x + 4.6, y - 0.4, 0.8, col, ink)
+    ctx.strokeStyle = deep; ctx.lineWidth = 0.5; ctx.beginPath(); ctx.moveTo(x - 0.3, y - 3.2); ctx.lineTo(x - 0.1, y - 0.6); ctx.stroke()
   } else {
     // worn side to side, so from the side we see its thin rounded edge
     ctx.beginPath(); ctx.ellipse(x - 0.1, y - 0.5, 2.5, 5.6, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke()
@@ -164,6 +189,29 @@ function bicorneFace(x: number, y: number, P: Pal, front: boolean) {
   if (front) { ball(x + 3.5, y - 3.2, 1.05, deep, ink, 0.45); ball(x + 3.5, y - 3.2, 0.4, light) }
   ctx.strokeStyle = shineCol(1); ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(x - 1.4, y - 4.6); ctx.quadraticCurveTo(x - 3.2, y - 4.4, x - 4.2, y - 3.4); ctx.stroke()
 }
+// the modern high-cut helmet seen from the front or back: a dome cut up at the temples with rails
+// down each side; in front the night-vision mount with its goggles folded up, behind a counterweight pouch
+function ballisticFace(x: number, y: number, P: Pal, front: boolean) {
+  const { col, deep, ink } = P
+  ctx.fillStyle = col; ctx.strokeStyle = ink; ctx.lineWidth = 0.7
+  ctx.beginPath(); ctx.moveTo(x - 3.6, y - 0.6); ctx.ellipse(x, y - 0.6, 3.6, 3.1, 0, Math.PI, 0)
+  ctx.lineTo(x + 3.4, y + 0.4); ctx.lineTo(x + 2.5, y - 0.2); ctx.lineTo(x - 2.5, y - 0.2); ctx.lineTo(x - 3.4, y + 0.4); ctx.closePath(); ctx.fill(); ctx.stroke()
+  limb(x - 3.4, y - 2.4, x - 3.4, y - 0.6, 0.7, deep, ink); limb(x + 3.4, y - 2.4, x + 3.4, y - 0.6, 0.7, deep, ink)
+  ctx.fillStyle = deep
+  if (front) {
+    rr(x - 1, y - 3.1, 2, 1.3, 0.3); ctx.fill(); ctx.stroke()
+    ball(x - 1, y - 4.3, 0.85, deep, ink, 0.5); ball(x + 1, y - 4.3, 0.85, deep, ink, 0.5); ball(x - 1, y - 4.3, 0.35, ink); ball(x + 1, y - 4.3, 0.35, ink)
+  } else { rr(x - 1.3, y - 1.9, 2.6, 1.6, 0.3); ctx.fill(); ctx.stroke() }
+  ctx.strokeStyle = shineCol(1); ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(x, y - 0.8, 2.4, 2, 0, Math.PI * 1.15, Math.PI * 1.5); ctx.stroke()
+}
+// the modern patrol cap from the front (bill toward us) or back (an adjuster strap)
+function capFace(x: number, y: number, P: Pal, front: boolean) {
+  const { col, deep, ink } = P
+  ctx.fillStyle = col; ctx.strokeStyle = ink; ctx.lineWidth = 0.7
+  ctx.beginPath(); ctx.moveTo(x - 2.7, y - 0.6); ctx.lineTo(x - 2.6, y - 2.2); ctx.quadraticCurveTo(x, y - 4, x + 2.6, y - 2.2); ctx.lineTo(x + 2.7, y - 0.6); ctx.closePath(); ctx.fill(); ctx.stroke()
+  if (front) { ctx.beginPath(); ctx.moveTo(x - 2.7, y - 0.8); ctx.lineTo(x + 2.7, y - 0.8); ctx.lineTo(x + 2.2, y + 0.3); ctx.lineTo(x - 2.2, y + 0.3); ctx.closePath(); ctx.fill(); ctx.stroke() }
+  else { ctx.fillStyle = deep; ctx.fillRect(x - 0.9, y - 1.4, 1.8, 0.7) }
+}
 function headFront(x: number, y: number, P: Pal) {
   small(x, y, () => {
     const { col, deep, light, ink } = P, hat = K.hat
@@ -187,6 +235,10 @@ function headFront(x: number, y: number, P: Pal) {
       ctx.fillStyle = light; ctx.beginPath(); ctx.moveTo(x, y - 5.2); ctx.lineTo(x + 1.1, y - 3.8); ctx.lineTo(x, y - 2.4); ctx.lineTo(x - 1.1, y - 3.8); ctx.closePath(); ctx.fill(); ctx.stroke()
       ctx.fillStyle = deep; ctx.beginPath(); ctx.ellipse(x, y - 0.9, 2.9, 0.9, 0, 0, Math.PI); ctx.fill(); ctx.stroke()
       ell(x, y - 8.9, 1.1, 1.5, light, ink, 0.5)
+    } else if (hat === 'ballistic') {
+      ballisticFace(x, y, P, true)
+    } else if (hat === 'cap') {
+      capFace(x, y, P, true)
     } else {
       bicorneFace(x, y, P, true)
     }
@@ -215,6 +267,10 @@ function headBack(x: number, y: number, P: Pal) {
       ctx.beginPath(); ctx.moveTo(x - 2.5, y - 0.7); ctx.lineTo(x + 2.5, y - 0.7); ctx.lineTo(x + 3.1, y - 7.4); ctx.lineTo(x - 3.1, y - 7.4); ctx.closePath(); ctx.fill(); ctx.stroke()
       ctx.beginPath(); ctx.moveTo(x - 3, y - 6.4); ctx.lineTo(x + 3, y - 6.4); ctx.stroke()
       ell(x, y - 8.7, 1.1, 1.5, light, ink, 0.5)
+    } else if (hat === 'ballistic') {
+      ballisticFace(x, y, P, false)
+    } else if (hat === 'cap') {
+      capFace(x, y, P, false)
     } else {
       bicorneFace(x, y, P, false)
     }
@@ -234,6 +290,16 @@ export function rifle(x1: number, y1: number, x2: number, y2: number, P: Pal) {
     const [m0, m1] = at(0.4), [m2, m3] = at(0.43, 2.6 * T); limb(m0, m1, m2, m3, 1.2 * T, P.deep, P.ink)
     limb(x1, y1, ex, ey, 1.4 * T, P.deep, P.ink); limb(x1, y1, x1 + dx * 0.18, y1 + dy * 0.18, 2.2 * T, P.deep, P.ink)
     const [h0, h1] = at(0.3, -1.1 * T), [h2, h3] = at(0.46, -1.1 * T); limb(h0, h1, h2, h3, 0.8 * T, P.deep, P.ink)
+  } else if (K.gun === 'carbine') {
+    // modern carbine: slab stock, thick receiver, railed handguard, curved magazine, foregrip and a dark optic on top
+    const L2 = (a: number, oa: number, b: number, ob: number, w: number) => { const [p, q] = at(a, oa), [r, t] = at(b, ob); limb(p, q, r, t, w, P.deep, P.ink) }
+    L2(0.34, 0.4, 0.42, 2.8 * T, 1.3 * T) // magazine
+    L2(0.26, 0.3, 0.23, 2 * T, 1 * T) // pistol grip
+    L2(0.68, 0.5, 0.68, 1.7 * T, 0.9 * T) // foregrip
+    L2(0.2, 0, 1, 0, 0.9 * T) // barrel
+    L2(0.2, 0, 0.78, 0, 1.9 * T) // receiver and handguard
+    L2(0, 0.5, 0.2, 0, 2 * T) // stock
+    const [o0, o1] = at(0.36, -1.5 * T), [o2, o3] = at(0.5, -1.5 * T); gun(o0, o1, o2, o3, 1.3 * T, P.ink) // optic
   } else { limb(x1, y1, ex, ey, 1.4 * T, P.deep, P.ink); limb(x1, y1, x1 + dx * 0.22, y1 + dy * 0.22, 2.4 * T, P.deep, P.ink) }
   if (K.bayonet) { const [b0, b1] = at(1 + 3.4 / len); limb(ex, ey, b0, b1, 0.7, P.light, P.ink) }
 }
@@ -242,6 +308,17 @@ function belt(pts: number[][]) { for (const [x, y] of pts) { ctx.fillStyle = '#5
 // heavy machine gun, side-on: boxy receiver, fat cooling jacket with holes, belt hanging down
 export function mgSide(x0: number, y0: number, x1: number, y1: number, P: Pal) {
   const ink = P.ink, T = K.gunThick, dx = (x1 - x0) * K.gunLength, dy = (y1 - y0) * K.gunLength; x1 = x0 + dx; y1 = y0 + dy
+  if (K.gun === 'lmg') {
+    // modern light machine gun: slab stock, boxy receiver with a dark optic, soft ammo pouch, ribbed handguard, thin barrel
+    const at = (t: number) => [x0 + dx * t, y0 + dy * t]
+    const [s0, s1] = at(-0.08), [r0, r1] = at(0.14), [r2, r3] = at(0.46), [h2, h3] = at(0.7)
+    gun(s0, s1 + 0.5, r0, r1, 2.4 * T, ink); gun(r0, r1, r2, r3, 3.4 * T, ink)
+    const [o0, o1] = at(0.22), [o2, o3] = at(0.36); gun(o0, o1 - 2.6 * T, o2, o3 - 2.6 * T, 1.3 * T, ink)
+    ctx.fillStyle = P.deep; ctx.strokeStyle = ink; ctx.lineWidth = 0.6; rr(r0 + dx * 0.06 - 0.4, r1 + 1.4 * T, 3.2 * T, 3.2 * T, 0.8); ctx.fill(); ctx.stroke()
+    gun(r2, r3, h2, h3, 2.1 * T, ink); ctx.strokeStyle = P.deep; ctx.lineWidth = 0.4; for (const t of [0.52, 0.58, 0.64]) { const [a, b] = at(t); ctx.beginPath(); ctx.moveTo(a, b - 0.8 * T); ctx.lineTo(a, b + 0.8 * T); ctx.stroke() }
+    gun(h2, h3, x1, y1, 1 * T, ink); ctx.fillStyle = ink; ctx.fillRect(x1 - 0.6, y1 - 0.9, 1.2, 1.8)
+    return
+  }
   if (K.gun === 'light') {
     gun(x0 - dx * 0.08, y0 - dy * 0.08 + 0.6, x0 + dx * 0.35, y0 + dy * 0.35, 3.2 * T, ink)
     ctx.fillStyle = ink; ctx.fillRect(x0 + dx * 0.18 - 0.9, y0 + 1, 1.8 * T, 2.6 * T)
@@ -259,13 +336,16 @@ export function mgSide(x0: number, y0: number, x1: number, y1: number, P: Pal) {
 // flamethrower kit: two fuel tanks on the back, a wand with a pilot nozzle
 // fuel tanks: twin (two cylinders), single (one fat cylinder) or triple
 function tanksSide(x: number, y: number, P: Pal) {
-  const T = K.gunThick, w = (K.gun === 'single' ? 4.4 : 3.4) * T
+  const T = K.gunThick, w = (K.gun === 'single' ? 4.4 : K.gun === 'modern' ? 3.8 : 3.4) * T
+  if (K.gun === 'modern') { limb(x + 0.6, y + 1.2, x + 0.6, y - 7.4, 1, P.deep, P.ink); ball(x + 0.8 - w / 2, y - 7, 1, P.light, P.ink, 0.5) }
   ctx.fillStyle = STEEL; rr(x + 0.8 - w, y - 6.2, w, 7, 1.6); ctx.fill(); ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.stroke(); ctx.fillStyle = shineCol(1.4); ctx.fillRect(x + 1.4 - w, y - 5.4, 0.8, 5.4)
 }
 function tanksBack(x: number, y: number, P: Pal) {
-  const T = K.gunThick, set = K.gun === 'single' ? [[0, 5.2]] : K.gun === 'triple' ? [[-2.6, 2.5], [0, 2.5], [2.6, 2.5]] : [[-1.9, 3.4], [1.9, 3.4]]
+  const T = K.gunThick, set = K.gun === 'single' ? [[0, 5.2]] : K.gun === 'modern' ? [[0, 4.4]] : K.gun === 'triple' ? [[-2.6, 2.5], [0, 2.5], [2.6, 2.5]] : [[-1.9, 3.4], [1.9, 3.4]]
   for (const [o, w] of set) { ctx.fillStyle = STEEL; rr(x + o * T - w * T / 2, y - 7, w * T, 7.6, 1.6); ctx.fill(); ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.stroke() }
   ctx.fillStyle = shineCol(1.4); ctx.fillRect(x + set[0][0] * T - set[0][1] * T / 2 + 0.6, y - 6.2, 0.7, 5.6)
+  // modern: a backpack frame around the one tank and a pressure gauge on top
+  if (K.gun === 'modern') { const h = 2.9 * T; limb(x - h, y + 0.8, x - h, y - 7.6, 0.9, P.deep, P.ink); limb(x + h, y + 0.8, x + h, y - 7.6, 0.9, P.deep, P.ink); limb(x - h, y - 3, x + h, y - 3, 0.8, P.deep, P.ink); ball(x + 1.2, y - 7.4, 1, P.light, P.ink, 0.5); gun(x + 1.2, y - 7.4, x + 1.6, y - 7.9, 0.3, P.ink) }
 }
 function wand(x1: number, y1: number, x2: number, y2: number, P: Pal, lit: boolean) {
   x2 = x1 + (x2 - x1) * K.gunLength; y2 = y1 + (y2 - y1) * K.gunLength
@@ -288,6 +368,13 @@ function packBack(dy: number, P: Pal) {
     rr(-3.3, -18.4, 6.6, 7.4, 1.3); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-3.3, -15.8); ctx.quadraticCurveTo(0, -14.8, 3.3, -15.8); ctx.stroke()
     ctx.fillStyle = col; ctx.fillRect(-0.5, -15.6, 1, 2.2)
   }
+  if (pk === 'assault') {
+    // modern assault pack: a squared-off bag with rows of webbing loops and a grab handle
+    ctx.fillStyle = deep; rr(-3.3, -17.8, 6.6, 7.2, 1); ctx.fill(); ctx.stroke()
+    limb(-1, -18.3, 1, -18.3, 0.7, deep, ink)
+    ctx.strokeStyle = col; ctx.lineWidth = 0.45; for (const y of [-15.8, -14.4, -13]) { ctx.beginPath(); ctx.moveTo(-2.6, y); ctx.lineTo(2.6, y); ctx.stroke() }
+    ctx.strokeStyle = ink; ctx.lineWidth = 0.4; for (const x of [-1.3, 0, 1.3]) { ctx.beginPath(); ctx.moveTo(x, -16.2); ctx.lineTo(x, -12.6); ctx.stroke() }
+  }
   if (pk === 'knapsack') {
     ctx.fillStyle = deep; rr(-3.5, -16.9, 7, 6.2, 0.5); ctx.fill(); ctx.stroke()
     ctx.strokeStyle = col; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(-1.8, -16.9); ctx.lineTo(-1.8, -10.7); ctx.moveTo(1.8, -16.9); ctx.lineTo(1.8, -10.7); ctx.stroke()
@@ -306,6 +393,7 @@ function packSide(hy: number, P: Pal) {
   ctx.fillStyle = deep; ctx.strokeStyle = ink; ctx.lineWidth = 0.7
   if (pk === 'ammo') { ctx.fillRect(-5.6, hy - 5, 3.6, 5); ctx.strokeRect(-5.6, hy - 5, 3.6, 5) }
   if (pk === 'alice') { rr(-6.4, hy - 7, 4.6, 7.2, 1.3); ctx.fill(); ctx.stroke(); rr(-5.6, hy - 3.2, 2.2, 2.6, 0.5); ctx.fill(); ctx.stroke() }
+  if (pk === 'assault') { rr(-6, hy - 7.6, 4, 6.8, 1); ctx.fill(); ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = 0.45; for (const y of [5.6, 4.2, 2.8]) { ctx.beginPath(); ctx.moveTo(-5.5, hy - y); ctx.lineTo(-2.5, hy - y); ctx.stroke() } ctx.strokeStyle = ink; ctx.lineWidth = 0.7 }
   if (pk === 'knapsack') { ctx.fillRect(-5.8, hy - 6, 4, 5.4); ctx.strokeRect(-5.8, hy - 6, 4, 5.4); ell(-3.9, hy - 6.9, 2.6, 1.5, col, ink, 0.6) }
   if (K.radio) { ctx.fillStyle = deep; rr(-5.6, hy - 7.6, 3.4, 5.6, 0.8); ctx.fill(); ctx.stroke(); ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(-4.6, hy - 7.6); ctx.lineTo(-6.8, hy - 16.5); ctx.stroke() }
 }
@@ -313,6 +401,16 @@ function packSide(hy: number, P: Pal) {
 function strapsFront(dy: number, P: Pal, back: boolean) {
   const { deep, light, ink } = P, m = back ? -1 : 1
   ctx.save(); ctx.translate(0, dy)
+  if (K.plates) {
+    // modern plate carrier: a squared vest over the chest with shoulder straps; magazine pouches in
+    // front, rows of webbing loops behind
+    ctx.fillStyle = P.col; ctx.strokeStyle = ink; ctx.lineWidth = 0.7
+    limb(-2.3, -17.3, -2.3, -15.6, 1.3, P.col, ink); limb(2.3, -17.3, 2.3, -15.6, 1.3, P.col, ink)
+    ctx.beginPath(); ctx.moveTo(-3.6, -16.4); ctx.lineTo(3.6, -16.4); ctx.lineTo(3.7, -11.2); ctx.lineTo(-3.7, -11.2); ctx.closePath(); ctx.fill(); ctx.stroke()
+    ctx.fillStyle = deep; ctx.lineWidth = 0.55
+    if (!back) for (const x of [-2.8, -0.8, 1.2]) { rr(x, -13.7, 1.6, 2.4, 0.3); ctx.fill(); ctx.stroke() }
+    else { ctx.strokeStyle = deep; ctx.lineWidth = 0.5; for (const y of [-15.2, -13.8, -12.4]) { ctx.beginPath(); ctx.moveTo(-3, y); ctx.lineTo(3, y); ctx.stroke() } limb(-0.9, -16.8, 0.9, -16.8, 0.7, deep, ink) }
+  }
   if (K.crossbelts) { limb(-2.5, -16.1, 2.4, -11, 1, light, ink); limb(2.5, -16.1, -2.4, -11, 1, light, ink); if (!back) ball(0, -13.5, 0.75, light, ink, 0.4) }
   if (K.bandolier) { limb(-2.5 * m, -16.1, 2.5 * m, -10.9, 1.4, deep, ink); for (const t of [0.25, 0.5, 0.75]) ball((-2.5 + 5 * t) * m, -16.1 + 5.2 * t, 0.45, light) }
   if (K.pouches) { limb(-3, -11.1, 3, -11.1, 0.8, deep, ink); ctx.fillStyle = deep; ctx.strokeStyle = ink; ctx.lineWidth = 0.6; for (const x of back ? [-0.8] : [-2.5, 1]) { rr(x, -12.4, 1.5, 1.7, 0.3); ctx.fill(); ctx.stroke() } }
@@ -322,6 +420,11 @@ function strapsFront(dy: number, P: Pal, back: boolean) {
 }
 function strapsSide(hy: number, top: number, P: Pal) {
   const { deep, light, ink } = P
+  if (K.plates) {
+    // the vest's front and back plates stand proud of the chest and back, with pouches on the front
+    limb(-0.1, hy - 0.9, 0.85, top + 0.9, 7, P.col, ink)
+    ctx.fillStyle = deep; ctx.strokeStyle = ink; ctx.lineWidth = 0.55; rr(2.4, hy - 3.7, 1.5, 2.6, 0.3); ctx.fill(); ctx.stroke()
+  }
   if (K.crossbelts) limb(-0.9, top + 0.8, 2.3, hy - 0.8, 1, light, ink)
   if (K.bandolier) { limb(-0.9, top + 0.8, 2.3, hy - 0.6, 1.4, deep, ink); ball(0.7, (top + hy) / 2, 0.45, light) }
   if (K.pouches) { limb(-2.6, hy - 0.8, 2.8, hy - 1.1, 0.8, deep, ink); ctx.fillStyle = deep; ctx.strokeStyle = ink; ctx.lineWidth = 0.6; rr(0.9, hy - 2.4, 1.6, 1.8, 0.3); ctx.fill(); ctx.stroke() }
@@ -341,6 +444,10 @@ function strapsTorso(hx: number, hy: number, sx: number, sy: number, w: number, 
   let nx = -uy, ny = ux; if (nx < 0) { nx = -nx; ny = -ny } // across the torso, toward the chest
   const at = (t: number, o: number) => [hx + (sx - hx) * t + nx * o, hy + (sy - hy) * t + ny * o]
   const h = w / 2 - 0.5, [a, b] = at(0.92, -h), [c, d] = at(0.12, h)
+  if (K.plates) {
+    const [p0, p1] = at(0.14, 0), [p2, p3] = at(0.86, 0); limb(p0, p1, p2, p3, w + 1.6, P.col, ink)
+    const [m0, m1] = at(0.42, w / 2 + 0.5); ctx.fillStyle = deep; ctx.strokeStyle = ink; ctx.lineWidth = 0.55; rr(m0 - 0.8, m1 - 0.9, 1.6, 1.8, 0.3); ctx.fill(); ctx.stroke()
+  }
   if (K.crossbelts) { limb(a, b, c, d, 1.1, light, ink); const [e, f] = at(0.92, h), [g, i] = at(0.12, -h); limb(e, f, g, i, 1.1, light, ink); const [m, n] = at(0.52, 0); ball(m, n, 0.7, light, ink, 0.4) }
   if (K.bandolier) { limb(a, b, c, d, 1.4, deep, ink); for (const t of [0.3, 0.55, 0.8]) { const x = a + (c - a) * t, y = b + (d - b) * t; ball(x, y, 0.45, light) } }
   if (K.pouches) { const [p0, p1] = at(0.1, -h - 0.3), [q0, q1] = at(0.1, h + 0.3); limb(p0, p1, q0, q1, 0.8, deep, ink); const [r0, r1] = at(0.18, h * 0.4); ctx.fillStyle = deep; ctx.strokeStyle = ink; ctx.lineWidth = 0.6; rr(r0 - 0.8, r1 - 0.9, 1.6, 1.8, 0.3); ctx.fill(); ctx.stroke() }
@@ -459,7 +566,7 @@ function figureBody(kind: FigKind, view: View, prone: boolean, P: Pal, stump: bo
     }
   } else if (view === 'front') {
     leg(1, [[-1.2, -10], [-3 * sd, 0]], [3], deep, ink); leg(2, [[1.2, -10], [3 * sd, 0]], [3], col, ink); dirtLegs([[-3 * sd, 0, -2.6 * sd, -3], [3 * sd, 0, 2.6 * sd, -3]])
-    if (kind === 'flame' && K.gun !== 'single') { ctx.fillStyle = STEEL; ctx.fillRect(-4.6, -16, 1.6, 5); ctx.fillRect(3, -16, 1.6, 5) }
+    if (kind === 'flame' && K.gun !== 'single' && K.gun !== 'modern') { ctx.fillStyle = STEEL; ctx.fillRect(-4.6, -16, 1.6, 5); ctx.fillRect(3, -16, 1.6, 5) }
     limb(0, -10.5, 0, -16.5, 6.2, col, ink); shine(-2.2, -11, -2.2, -15.6); grime(1.4)
     strapsFront(0, P, false)
     const hf = (x: number) => part('head', x, -16.8, () => headFront(x, -19.3, P))
@@ -471,6 +578,7 @@ function figureBody(kind: FigKind, view: View, prone: boolean, P: Pal, stump: bo
       hf(0); part('arm1', -3, -16, () => arm(-3, -16, -1.8, -11.8, 2.3, col, ink)); part('arm2', 3, -16, () => arm(3, -16, 1.8, -11.8, 2.3, col, ink))
       part('weapon', 0, -11.2, () => {
         if (K.gun === 'light') { ball(0, -11.2, 1.7 * T, ink); ball(0, -11.2, 0.8 * T, '#111') }
+        else if (K.gun === 'lmg') { ctx.fillStyle = ink; ctx.fillRect(-1.1 * T, -15.4, 2.2 * T, 1.6); ball(0, -11.2, 1.9 * T, ink); ball(0, -11.2, 0.7 * T, '#111'); ctx.fillStyle = P.deep; ctx.strokeStyle = ink; ctx.lineWidth = 0.6; rr(-4.2, -10.4, 3, 3, 0.8); ctx.fill(); ctx.stroke(); return }
         else { ball(0, -11.2, 3.6 * T, ink); for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; ball(Math.cos(a) * 2.5 * T, -11.2 + Math.sin(a) * 2.5 * T, 0.5, P.light) } ball(0, -11.2, 1.3 * T, '#111') }
         belt([[-3.2, -9.4], [-4.2, -8], [-4.8, -6.4], [-5, -4.8]])
       })
@@ -480,6 +588,8 @@ function figureBody(kind: FigKind, view: View, prone: boolean, P: Pal, stump: bo
       part('weapon', 3.6, -17.2, () => {
         limb(3.6, -17.4, 4.2, -19.5, 3.8 * T, deep, ink)
         if (K.gun === 'rocket') { ball(3.6, -17.2, 3.2 * T, deep, ink, 0.8); ball(3.6, -17.2, 1 * T, ink) }
+        else if (K.gun === 'atgm') { ball(3.6, -17.2, 3.6 * T, deep, ink, 0.8); ball(3.6, -17.2, 2.6 * T, P.col, ink, 0.5); ctx.fillStyle = deep; ctx.strokeStyle = ink; ctx.lineWidth = 0.6; rr(5.8, -18.8, 3 * T, 3 * T, 0.5); ctx.fill(); ctx.stroke(); ball(5.8 + 1.5 * T, -18.8 + 1.5 * T, 0.7 * T, ink) }
+        else if (K.gun === 'disposable') { ball(3.6, -17.2, 2.2 * T, deep, ink, 0.8); ball(3.6, -17.2, 1.4 * T, '#111') }
         else { ball(3.6, -17.2, 2.8 * T, deep, ink, 0.8); ball(3.6, -17.2, 1.5 * T, '#111') }
       })
       part('arm1', -2.8, -16, () => arm(-2.8, -16, -1.6, -13, 2.1, col, ink))
@@ -491,24 +601,40 @@ function figureBody(kind: FigKind, view: View, prone: boolean, P: Pal, stump: bo
   } else {
     leg(1, [[-1.2, -10], [-3 * sd, 0]], [3], col, ink); leg(2, [[1.2, -10], [3 * sd, 0]], [3], deep, ink); dirtLegs([[-3 * sd, 0, -2.6 * sd, -3], [3 * sd, 0, 2.6 * sd, -3]])
     if (kind === 'rifle') part('weapon', 4.6, -15.8, () => rifle(4.6, -15.8, -8.0, -10.8, P))
-    if (kind === 'mg') part('weapon', -1.5, -12, () => { const w = K.gun === 'light' ? 2.2 : 3.8; gun(-1.5, -12, -1.5 + 6.3 * GL, -12 - 12.5 * GL, w * T, ink); if (K.gun !== 'light') for (let i = 0; i < 3; i++) ball(0.5 + i * 1.3, -16 - i * 2.5, 0.5, P.light) })
+    if (kind === 'mg') part('weapon', -1.5, -12, () => { const w = K.gun === 'light' ? 2.2 : K.gun === 'lmg' ? 2.8 : 3.8; gun(-1.5, -12, -1.5 + 6.3 * GL, -12 - 12.5 * GL, w * T, ink); if (K.gun !== 'light') for (let i = 0; i < 3; i++) ball(0.5 + i * 1.3, -16 - i * 2.5, 0.5, P.light) })
     limb(0, -10.5, 0, -16.5, 6.2, col, ink); grime(1.4)
     strapsFront(0, P, true)
     packBack(0, P)
     if (kind === 'flame') tanksBack(0, -10.4, P)
-    if (kind === 'mg') part('weapon', -1.5, -12, () => belt([[2.8, -11], [3.6, -9.6], [4, -8]]))
+    if (kind === 'mg' && K.gun !== 'lmg') part('weapon', -1.5, -12, () => belt([[2.8, -11], [3.6, -9.6], [4, -8]]))
     part('head', 0, -16.8, () => headBack(0, -19.3, P))
     if (kind === 'bazooka') part('weapon', 3.8, -17.6, () => {
       limb(3.8, -17.4, 3.4, -15.2, 3.8 * T, deep, ink)
-      const R = (K.gun === 'flared' ? 4.2 : 3.3) * T; ball(3.8, -17.6, R, deep, ink, 0.8); ball(3.8, -17.6, 1.9 * T, '#111')
+      const R = (K.gun === 'flared' ? 4.2 : K.gun === 'atgm' ? 3.8 : K.gun === 'disposable' ? 2.6 : 3.3) * T; ball(3.8, -17.6, R, deep, ink, 0.8); ball(3.8, -17.6, 1.9 * T, '#111')
     })
   }
 }
 // the bazooka tube, side-on: (x1, y1) is the back end; flared adds a blast cone, rocket shows the warhead
 function tube(x1: number, y1: number, x2: number, y2: number, P: Pal) {
   const T = K.gunThick, mx = (x1 + x2) / 2, my = (y1 + y2) / 2, hx = (x2 - x1) / 2 * K.gunLength, hy = (y2 - y1) / 2 * K.gunLength
-  const ax = mx - hx, ay = my - hy, bx = mx + hx, by = my + hy, w = 3.8 * T
+  const ax = mx - hx, ay = my - hy, bx = mx + hx, by = my + hy, w = (K.gun === 'atgm' ? 4.4 : K.gun === 'disposable' ? 2.8 : 3.8) * T
   limb(ax, ay, bx, by, w, P.deep, P.ink)
+  const along = (t: number, o = 0) => { const L = Math.hypot(bx - ax, by - ay) || 1; return [ax + (bx - ax) * t - (by - ay) / L * o, ay + (by - ay) * t + (bx - ax) / L * o] }
+  if (K.gun === 'atgm') {
+    // modern guided missile launcher: a fat tube with end caps and a boxy sight unit clamped on the side
+    for (const t of [0.04, 0.96]) { const [a, b] = along(t - 0.03), [c, d] = along(t + 0.03); limb(a, b, c, d, w * 1.2, P.deep, P.ink) }
+    const [c0, c1] = along(0.38, -w * 0.7), [c2, c3] = along(0.62, -w * 0.7); limb(c0, c1, c2, c3, 2.8 * T, P.deep, P.ink)
+    const [l0, l1] = along(0.64, -w * 0.7); ball(l0, l1, 0.8 * T, P.ink)
+    return
+  }
+  if (K.gun === 'disposable') {
+    // modern disposable launcher: a slim ribbed tube, small flared back end, pop-up sight
+    ctx.strokeStyle = P.ink; ctx.lineWidth = 0.45; for (const t of [0.3, 0.45, 0.6]) { const [a, b] = along(t, -w / 2), [c, d] = along(t, w / 2); ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke() }
+    const [s0, s1] = along(0.55, -w / 2), [s2, s3] = along(0.55, -w / 2 - 1.4); gun(s0, s1, s2, s3, 0.7, P.ink)
+    ctx.fillStyle = P.deep; ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(ax + 1, ay - w / 2); ctx.lineTo(ax - 1, ay - w * 0.75); ctx.lineTo(ax - 1, ay + w * 0.75); ctx.lineTo(ax + 1, ay + w / 2); ctx.closePath(); ctx.fill(); ctx.stroke()
+    ball(bx, by, 0.9 * T, '#111')
+    return
+  }
   if (K.gun === 'flared') { ctx.fillStyle = P.deep; ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(ax + 1.6, ay - w / 2); ctx.lineTo(ax - 1.4, ay - w * 0.85); ctx.lineTo(ax - 1.4, ay + w * 0.85); ctx.lineTo(ax + 1.6, ay + w / 2); ctx.closePath(); ctx.fill(); ctx.stroke() }
   if (K.gun === 'rocket') { ctx.fillStyle = P.deep; ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(bx, by - w * 0.35); ctx.lineTo(bx + 1.6, by - w * 0.62); ctx.lineTo(bx + 4.6, by); ctx.lineTo(bx + 1.6, by + w * 0.62); ctx.lineTo(bx, by + w * 0.35); ctx.closePath(); ctx.fill(); ctx.stroke() }
   else ball(bx, by, 1.1 * T, '#111')
@@ -582,10 +708,30 @@ export function drawTank(hull: number, turret: number, P: Pal, tread: number, ki
       for (let i = 0; i < 9; i++) { const fx = -16 + (((i * 4 + tread) % 36) + 36) % 36; if (fx > 16.5) continue; const p1 = P3(fx, fy0 - w / 2, z1), p2 = P3(fx, fy0 + w / 2, z1); ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.stroke() }
     }
   }
+  // a flat-sided block on any outline (points in order, convex): visible walls, then the top
+  const prism = (P3: (fx: number, fy: number, z: number) => number[], c: number, s: number, pts: number[][], z0: number, z1: number, cTop: string, cSide: string) => {
+    let area = 0; pts.forEach((a, i) => { const b = pts[(i + 1) % pts.length]; area += a[0] * b[1] - b[0] * a[1] })
+    const o = area > 0 ? 1 : -1
+    pts.forEach((a, i) => {
+      const b = pts[(i + 1) % pts.length]; let nx = (b[1] - a[1]) * o, ny = -(b[0] - a[0]) * o; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl
+      const wy = nx * s + ny * c, wx = nx * c - ny * s
+      if (wy <= 0.001) return
+      const q = [P3(a[0], a[1], z0), P3(b[0], b[1], z0), P3(b[0], b[1], z1), P3(a[0], a[1], z1)]
+      ctx.fillStyle = cSide; ctx.beginPath(); q.forEach((p, j) => (j ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath(); ctx.fill()
+      if (wx < 0) { ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.fill() }
+      ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.stroke()
+    })
+    const q = pts.map(([a, b]) => P3(a, b, z1))
+    ctx.fillStyle = cTop; ctx.beginPath(); q.forEach((p, j) => (j ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath(); ctx.fill(); ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.stroke()
+  }
   const far = ch >= 0 ? -8.5 : 8.5, near = -far, hullTop = 2 + 7 * TK.hullHeight
+  // modern armor skirts: thin plates hung over the outside of each track
+  // (only the near one shows: the hull hides the far one)
+  const skirt = (fy: number) => box(pt, ch, sh, 0, fy * 1.33, 30, 0.9, 2.4, 6.4, P.col, P.col, false)
   box(pt, ch, sh, 0, far, 35, 6, 0, 6, P.tread, P.tread, true)
   box(pt, ch, sh, 0, 0, 31, 12, 2, hullTop, P.col, P.deep, false)
   box(pt, ch, sh, 0, near, 35, 6, 0, 6, P.tread, P.tread, true)
+  if (TK.skirts) skirt(near)
   const t = turret, ts = TK.turretSize, tc = pt(-2, 0, 0), zb = hullTop * hz, zt = (hullTop + 4.5 * ts) * hz, rx = 6.8 * ts, ry = rx * K
   const bl = 20 * TK.barrelLength - kick * 3, bz = (hullTop + 2.2 * ts) * hz, bw = TK.barrelThick
   const b0 = [tc[0], tc[1] - bz], b1 = [tc[0] + Math.cos(t) * bl, tc[1] + Math.sin(t) * bl * K - bz]
@@ -594,6 +740,10 @@ export function drawTank(hull: number, turret: number, P: Pal, tread: number, ki
   const ct = Math.cos(t), st = Math.sin(t)
   if (TK.turret === 'box') {
     box(frame(tc[0], tc[1], ct, st), ct, st, -1, 0, 15 * ts, 11 * ts, hullTop, hullTop + 4.5 * ts, P.light, P.deep, false)
+  } else if (TK.turret === 'wedge') {
+    // modern turret: low and wide, its front armor swept back into a point, a long bustle behind
+    const w = [[9.5, 0], [4.5, 6.2], [-8.5, 6.2], [-10, 4.5], [-10, -4.5], [-8.5, -6.2], [4.5, -6.2]].map(([a, b]) => [a * ts, b * ts])
+    prism(frame(tc[0], tc[1], ct, st), ct, st, w, hullTop, hullTop + 4 * ts, P.light, P.deep)
   } else {
     ctx.fillStyle = P.deep; ctx.fillRect(tc[0] - rx, tc[1] - zt, rx * 2, zt - zb)
     ctx.beginPath(); ctx.ellipse(tc[0], tc[1] - zb, rx, ry, 0, 0, Math.PI); ctx.fill()
@@ -602,6 +752,11 @@ export function drawTank(hull: number, turret: number, P: Pal, tread: number, ki
     ctx.strokeStyle = shineCol(0.92); ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(tc[0], tc[1] - zt, rx * 0.7, ry * 0.6, 0, Math.PI * 1.1, Math.PI * 1.6); ctx.stroke()
   }
   if (TK.hatch) ell(tc[0] - ct * 2 * ts, tc[1] - zt - st * 1 * ts, 2.4 * ts, 1.3 * ts, P.col, P.deep, 0.6)
+  if (TK.smoke) {
+    // modern smoke launchers: a little bank of tubes on each side of the turret front
+    const F = frame(tc[0], tc[1], ct, st), z = hullTop + 3 * ts
+    for (const side of [-1, 1]) for (const k of [0, 1, 2]) { const q = F((1.5 + k * 1.3) * ts, side * 7 * ts, z); ball(q[0], q[1], 0.75, P.deep, P.ink, 0.4) }
+  }
   if (TK.turretMg) { const px = tc[0] - st * 3 * ts, py = tc[1] - zt + ct * 1.5 * ts - 1.2; gun(px, py, px + ct * 7, py + st * 3.5, 1, P.ink); gun(px, py + 1.2, px, py, 1.4, P.ink) }
   if (Math.sin(t) >= 0) barrel()
 }
