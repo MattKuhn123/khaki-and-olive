@@ -25,12 +25,3 @@ export const SPECIAL_HINT: Record<string, string> = {
   flame: '<b>Flamer:</b> burns men out of cover up close. Short-lived, use it to break a stubborn spot.',
 }
 
-export const POWER_INFO: Record<string, { name: string; short: string; what: string; hint: string; key: string }> = {
-  uav: { name: 'UAV', short: 'UAV', key: 'u', what: 'Reveals olive in a wide circle for 15 s', hint: '<b>UAV:</b> tap the map. A drone shows every olive soldier in a wide ring for 15 seconds.' },
-  smoke: { name: 'Smoke', short: 'Smoke', key: 's', what: 'A smoke cloud that blocks sight for 22 s', hint: '<b>Smoke:</b> tap the map. A cloud there blocks sight for about 20 seconds.' },
-  supply: { name: 'Supply drop', short: 'Supply', key: 'c', what: 'Heals men nearby, call-ins ready sooner', hint: '<b>Supply drop:</b> tap where your men are. Heals them, and fresh squads and specials are ready 15 s sooner.' },
-  arty: { name: 'Artillery', short: 'Arty', key: 'z', what: 'Seven shells around a spot', hint: '<b>Artillery:</b> tap the map. Seven shells land around that spot.' },
-  napalm: { name: 'Napalm', short: 'Napalm', key: 'n', what: 'A line of fire that melts anyone in it', hint: '<b>Napalm:</b> tap the map. A line of fire through that spot melts the olive in it.' },
-  para: { name: 'Paratroopers', short: 'Paras', key: 'p', what: 'Five men drop in where you tap', hint: '<b>Paratroopers:</b> tap the map. Five men drop there and hold it. They never respawn.' },
-  air: { name: 'Airstrike', short: 'Air', key: 'x', what: 'A line of five big bombs', hint: '<b>Airstrike:</b> tap the map. A bomber drops a line of five bombs through that spot.' },
-}

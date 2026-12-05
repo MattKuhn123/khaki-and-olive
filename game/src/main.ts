@@ -1,6 +1,7 @@
 // The browser game: wires the simulation to the screen, the controls and the sound.
 import { AUD, audioInit, cycleMusic, MUS, musicSting, musicStop, musicTheme, musicTick, radioKey, radioVoice, sfx, toggleSound } from './audio/audio'
-import { ACT_LABEL, POWER_INFO, SPECIAL_HINT } from './data/lines'
+import { ACT_LABEL, SPECIAL_HINT } from './data/lines'
+import { powerText } from './data/powers'
 import { STATS, type PowerId, type SpecialId } from './data/stats'
 import { MISSIONS } from './missions'
 import type { MissionDef } from './missions/types'
@@ -172,7 +173,7 @@ function buildCallIn() {
   if (!sim.powers.length) return
   const sep = document.createElement('span'); sep.className = 'sep'; box.appendChild(sep)
   for (const k of sim.powers) {
-    const b = callButton(k, 'pw', `${POWER_INFO[k].name}: ${POWER_INFO[k].what} (${POWER_INFO[k].key.toUpperCase()})`, () => { if (!sim || !running || sim.over || !sim.powerReady(k)) return; armedPower = armedPower === k ? null : k; armedCall = null; ui() }, POWER_INFO[k].short, POWER_INFO[k].name)
+    const b = callButton(k, 'pw', `${powerText(k).name}: ${powerText(k).what} (${powerText(k).key.toUpperCase()})`, () => { if (!sim || !running || sim.over || !sim.powerReady(k)) return; armedPower = armedPower === k ? null : k; armedCall = null; ui() }, powerText(k).short, powerText(k).name)
     b.id = 'sup-' + k; b.querySelector('.sub')!.id = 'cd-' + k; box.appendChild(b)
   }
 }
@@ -231,7 +232,7 @@ function ui() {
   ;($('fallBtn') as HTMLButtonElement).disabled = !has
   const tap = touchUI ? 'Tap' : 'Click'
   const cue = armedCall ? `<b>${tap} a lit command post</b> for the ${armedCall === 'rifles' ? 'riflemen' : STATS.specials[armedCall].label}. ${tap} its button again to cancel.`
-    : armedPower ? POWER_INFO[armedPower].hint
+    : armedPower ? powerText(armedPower).hint
     : wheelHint
   if (cue !== radioCue) { radioCue = cue; uiRadio() }
   const chip = (txt: string, own: string) => `<span class="chip" data-own="${own}">${txt}</span>`
@@ -397,7 +398,7 @@ window.addEventListener('keydown', e => {
   const ck: Record<string, SpecialId> = { g: 'mg', b: 'bazooka', t: 'tank', f: 'flame' }
   if (ck[k]) return callIn(ck[k])
   if (k === 'r') return callRifles()
-  for (const pk of sim.powers) if (POWER_INFO[pk].key === k && sim.powerReady(pk)) { armedPower = armedPower === pk ? null : pk; armedCall = null; ui(); return }
+  for (const pk of sim.powers) if (powerText(pk).key === k && sim.powerReady(pk)) { armedPower = armedPower === pk ? null : pk; armedCall = null; ui(); return }
   if (k === 'h') { for (const q of selSquads()) fallBack(q); return }
   if (k === 'escape') { armedPower = null; armedCall = null; ui() }
 })
@@ -427,7 +428,7 @@ function fillBrief() {
   $('bMission').innerHTML = mission.briefing.intro; $('bRules').innerHTML = mission.briefing.rules.map(r => `<li>${r}</li>`).join('')
   $('briefEyebrow').textContent = `Mission ${String(mission.number).padStart(2, '0')} · ${mission.biome}`
   $('brandSub').textContent = `${mission.name} · ${mission.sub.toLowerCase()}`
-  $('bPowers').innerHTML = '<tr><th>Power</th><th>Cost</th><th>What it does</th></tr>' + mission.powers.map(k => { const P = STATS.powers[k] as any; return `<tr><td>${POWER_INFO[k].name}</td><td>${P.kind === 'timer' ? P.cooldown + ' s' : P.cost + ' CP'}</td><td>${POWER_INFO[k].what}</td></tr>` }).join('')
+  $('bPowers').innerHTML = '<tr><th>Power</th><th>Cost</th><th>What it does</th></tr>' + mission.powers.map(k => { const P = STATS.powers[k] as any; return `<tr><td>${powerText(k).name}</td><td>${P.kind === 'timer' ? P.cooldown + ' s' : P.cost + ' CP'}</td><td>${powerText(k).what}</td></tr>` }).join('')
 }
 
 // ---------------- quartermaster: powers only ----------------
@@ -439,7 +440,7 @@ function renderQM() {
   $('qmPowersH').textContent = `up to ${Q.maxPowers}`; $('qmTitle').textContent = `Quartermaster · ${mission.name.replace('Operation ', '')}`
   $('qmPowers').innerHTML = mission.powers.map(k => {
     const on = qmSel.includes(k), P = STATS.powers[k] as any, dis = !on && !loadoutOk([...qmSel, k])
-    return `<button type="button" class="qt" data-k="${k}" aria-pressed="${on}" ${dis ? 'disabled' : ''}><b>${POWER_INFO[k].name}</b><span>${POWER_INFO[k].what}</span><span class="kind">${P.kind === 'timer' ? `timer · ${P.cooldown}s` : `${P.cost} CP each`}</span><em>${P.req}</em></button>`
+    return `<button type="button" class="qt" data-k="${k}" aria-pressed="${on}" ${dis ? 'disabled' : ''}><b>${powerText(k).name}</b><span>${powerText(k).what}</span><span class="kind">${P.kind === 'timer' ? `timer · ${P.cooldown}s` : `${P.cost} CP each`}</span><em>${P.req}</em></button>`
   }).join('')
   $('qmPowers').querySelectorAll<HTMLElement>('.qt').forEach(b => b.addEventListener('click', () => { const k = b.dataset.k as PowerId, i = qmSel.indexOf(k); if (i >= 0) qmSel.splice(i, 1); else qmSel.push(k); qmSel.sort((a, c) => mission.powers.indexOf(a) - mission.powers.indexOf(c)); renderQM() }))
 }
