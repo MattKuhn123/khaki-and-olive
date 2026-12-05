@@ -5,6 +5,7 @@ import { STATS, type PowerId, type SpecialId } from './data/stats'
 import { MISSIONS } from './missions'
 import type { MissionDef } from './missions/types'
 import { Renderer } from './render/renderer'
+import { icon } from './ui/icons'
 import { clamp, dist } from './sim/geom'
 import { fmtT, RANKS, reportData } from './sim/report'
 import { loadoutOk, reqOf } from './sim/loadout'
@@ -38,7 +39,7 @@ function newGame(powers = loadout) {
   sim = new Sim(mission, { seed: (Math.random() * 1e9) | 0, powers })
   rend.setSim(sim, true)
   selected = null; allSel = false; armedPower = null; armedCall = null; radioLog.length = 0
-  buildCards(); buildCallIn(); buildSupport(); drainEvents(); ui()
+  buildCards(); buildCallIn(); drainEvents(); ui()
 }
 function startGame(powers: PowerId[]) {
   ;['brief', 'qm', 'ms', 'end'].forEach(id => ($(id).hidden = true))
@@ -57,14 +58,17 @@ function drainEvents() {
   }
 }
 function showBanner(t: string, p: string, dur = 5) { $('bannerT').textContent = t; $('bannerP').textContent = p; $('banner').hidden = false; banner = { until: performance.now() + dur * 1000 } }
-function uiRadio() { $('radio').innerHTML = radioLog.map((m, i) => `<div class="${m.from === 'HQ' ? 'hq' : ''} ${i < radioLog.length - 3 ? 'old' : ''}"><b>${m.from}:</b> ${m.text}</div>`).join('') }
+// The radio strip also carries the one thing to do next (where to tap after arming a call-in or a power).
+let radioCue = ''
+function uiRadio() { $('radio').innerHTML = radioLog.map((m, i) => `<div class="${m.from === 'HQ' ? 'hq' : ''} ${i < radioLog.length - 3 ? 'old' : ''}"><b>${m.from}:</b> ${m.text}</div>`).join('') + (radioCue ? `<div class="cue">${radioCue}</div>` : '') }
 
 // ---------------- tips (each shows once ever) ----------------
 const TIPS: Record<string, () => [string, string]> = {
   select: () => ['Give an order', touchUI ? 'Hold the map to send everyone, or tap a card for one squad.' : 'Right-click the map to send everyone, or click a card for one squad.'],
   order: () => ['Give an order', touchUI ? 'Hold the map where they go, or hold an enemy to attack it. They work out how.' : 'Right-click where they go, or right-click an enemy to attack it. They work out how.'],
   callin: () => ['Call in specials', 'MGs beat bazookas, bazookas beat tanks, tanks beat MGs.'],
-  respawn: () => ['Riflemen never run out', 'The dead stay dead. Call a fresh squad from Call in.'],
+  respawn: () => ['Riflemen never run out', 'The dead stay dead. Call a fresh squad with the rifle button.'],
+  posture: () => ['Change how they fight', `${touchUI ? 'Tap' : 'Click'} a picked squad's card again: Aggressive, Defensive, Hold.`],
 }
 let tipsSeen: Record<string, number> = {}; try { tipsSeen = JSON.parse(localStorage.getItem('kao2-tips') || '{}') || {} } catch (_) { /* */ }
 let tipQ: string[] = []
@@ -79,7 +83,7 @@ function doneTip(id: string) { if (banner?.tip === id) banner.until = 0 }
 // ---------------- selection ----------------
 const liveSquads = () => sim ? sim.squads.filter(q => q.side === 'khaki' && q.role !== 'convoy' && q.members.some(m => m.alive)) : []
 const selSquads = () => !selected ? [] : allSel ? liveSquads() : [selected]
-function select(sq: Squad | null) { if (!sq || !sq.members.some(m => m.alive)) return; const first = !selected; selected = sq; allSel = false; armedPower = null; doneTip('select'); if (first) queueTip('order'); ui() }
+function select(sq: Squad | null) { if (!sq || !sq.members.some(m => m.alive)) return; const first = !selected; if (!first) queueTip('posture'); selected = sq; allSel = false; armedPower = null; doneTip('select'); if (first) queueTip('order'); ui() }
 function selectAll() { if (!sim || sim.over) return; const l = liveSquads(); if (!l.length) return; const first = !selected; selected = l[0]; allSel = true; armedPower = null; doneTip('select'); if (first) queueTip('order'); ui() }
 
 // ---------------- squad cards ----------------
@@ -87,13 +91,13 @@ const cardEls = new Map<Squad, HTMLButtonElement>()
 function buildCards() {
   const box = $('squads'); box.innerHTML = ''; cardEls.clear()
   const all = document.createElement('button'); all.type = 'button'; all.className = 'squad allcard'; all.id = 'sq-all'
-  all.innerHTML = '<span class="sq-name">All</span><span class="sq-order">every squad</span>'; all.addEventListener('click', selectAll); box.appendChild(all)
+  all.innerHTML = '<span class="sq-name">All</span><span class="sq-order">every squad</span>'; all.addEventListener('click', () => (allSel ? cyclePosture() : selectAll())); box.appendChild(all)
   if (!sim) return
   for (const sq of sim.squads.filter(s => s.side === 'khaki' && s.role !== 'convoy' && s.members.some(m => m.alive))) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'squad' + (sq.role !== 'rifle' ? ' special' : '')
     const role = sq.role === 'rifle' ? 'Riflemen' : sq.role === 'para' ? 'Paratroopers' : STATS.specials[sq.special!].label
-    b.innerHTML = `<span class="sq-key">${sq.num}</span><span class="sq-name">${sq.name}</span><span class="sq-role">${role}</span><span class="pips"></span><span class="sq-order"></span>`
-    b.addEventListener('click', () => { select(sq); const al = sq.members.filter(m => m.alive); if (al.length && rend.view.zoom > 1.05) { const c = centroid(al); rend.centerOn(c.x, c.y - 60) } })
+    b.innerHTML = `<span class="sq-key">${sq.num}</span><span class="sq-name">${sq.name}</span><span class="sq-role">${role}</span><span class="pips"></span><span class="sq-order"></span><span class="sq-post"></span>`
+    b.addEventListener('click', () => { if (selected === sq && !allSel) { cyclePosture(); return } select(sq); const al = sq.members.filter(m => m.alive); if (al.length && rend.view.zoom > 1.05) { const c = centroid(al); rend.centerOn(c.x, c.y - 60) } })
     box.appendChild(b); cardEls.set(sq, b)
   }
 }
@@ -102,7 +106,16 @@ function setPosture(p: Posture) {
   for (const q of allSel ? liveSquads() : [selected]) sim.setPosture(q, p)
   drainEvents(); ui()
 }
-document.querySelectorAll<HTMLButtonElement>('#posture button[data-p]').forEach(b => b.addEventListener('click', () => setPosture(b.dataset.p as Posture)))
+// Tapping the picked squad's card again steps its posture round: Aggressive, Defensive, Hold.
+const POSTURES: Posture[] = ['aggressive', 'defensive', 'hold']
+const P_NAME: Record<Posture, string> = { aggressive: 'Aggressive', defensive: 'Defensive', hold: 'Hold' }
+let postureFlash = 0
+function cyclePosture() {
+  const qs = selSquads(); if (!qs.length) return
+  const next = POSTURES[(POSTURES.indexOf(qs[0].posture ?? 'defensive') + 1) % POSTURES.length]
+  postureFlash = performance.now() + 1600; doneTip('posture'); setPosture(next)
+}
+$('fallBtn').innerHTML = icon('fallback', 22)
 $('fallBtn').addEventListener('click', () => { if (selected) for (const q of allSel ? liveSquads() : [selected]) fallBack(q) })
 function fallBack(sq: Squad) {
   if (!sim || !running || sim.over || !sq.members.some(m => m.alive)) return
@@ -119,23 +132,33 @@ function updateCards() {
     b.querySelector('.pips')!.innerHTML = sq.members.map(m => `<span class="pip ${!m.alive ? 'gone' : m.hp < m.maxHp * 0.6 ? 'hurt' : ''}"></span>`).join('')
     const oe = b.querySelector('.sq-order')!
     b.classList.toggle('dead', !al.length)
-    const act = sim.activity(sq)
-    oe.textContent = ACT_LABEL[act]
-    oe.classList.toggle('pin', act === 'pinned')
+    const act = sim.activity(sq), flash = performance.now() < postureFlash && (allSel || sq === selected)
+    const pos: Posture = sq.posture ?? 'defensive'
+    oe.textContent = flash ? P_NAME[pos] : ACT_LABEL[act]
+    oe.classList.toggle('pin', !flash && act === 'pinned'); oe.classList.toggle('flash', flash)
+    const pe = b.querySelector<HTMLElement>('.sq-post')!
+    if (pe.dataset.p !== pos) { pe.dataset.p = pos; pe.innerHTML = icon(pos, 16); pe.title = P_NAME[pos] }
   }
   $('sq-all').classList.toggle('sel', allSel)
 }
 
 // ---------------- call-in and support buttons ----------------
+// One row of icon buttons: rifles and the specials, then (after a thin line) the powers you brought.
+function callButton(id: string, cls: string, title: string, onClick: () => void): HTMLButtonElement {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'cb ' + cls; b.title = title; b.setAttribute('aria-label', title)
+  b.innerHTML = `${icon(id, 22)}<span class="sub"></span>`; b.addEventListener('click', onClick); return b
+}
 function buildCallIn() {
-  const box = $('callin'); box.innerHTML = ''
-  const r = document.createElement('button'); r.type = 'button'; r.className = 'cmd call rifles'; r.id = 'call-rifles'
-  r.innerHTML = `<span class="top"><span>Rifles</span><span class="left">∞</span></span><span class="beats">endless grunts</span><span class="cd"></span>`
-  r.addEventListener('click', callRifles); box.appendChild(r)
-  for (const id of sim!.roster) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'cmd call'; b.id = 'call-' + id
-    b.innerHTML = `<span class="top"><span>${STATS.specials[id].short}</span><span class="left"></span></span><span class="beats">${STATS.specials[id].beats}</span><span class="cd"></span>`
-    b.addEventListener('click', () => callIn(id)); box.appendChild(b)
+  const box = $('callin'); box.innerHTML = ''; if (!sim) return
+  const r = callButton('rifles', 'call', 'Riflemen: endless grunts (R)', callRifles); r.id = 'call-rifles'; box.appendChild(r)
+  for (const id of sim.roster) {
+    const S = STATS.specials[id], b = callButton(id, 'call', `${S.label}: ${S.beats}`, () => callIn(id)); b.id = 'call-' + id; box.appendChild(b)
+  }
+  if (!sim.powers.length) return
+  const sep = document.createElement('span'); sep.className = 'sep'; box.appendChild(sep)
+  for (const k of sim.powers) {
+    const b = callButton(k, 'pw', `${POWER_INFO[k].name}: ${POWER_INFO[k].what} (${POWER_INFO[k].key.toUpperCase()})`, () => { if (!sim || !running || sim.over || !sim.powerReady(k)) return; armedPower = armedPower === k ? null : k; armedCall = null; ui() })
+    b.id = 'sup-' + k; b.querySelector('.sub')!.id = 'cd-' + k; box.appendChild(b)
   }
 }
 // Pressing a call-in button arms it and lights up your command posts; tapping the map then
@@ -161,18 +184,6 @@ function landCall(at: { x: number; y: number }) {
 }
 function callRifles() { armCall('rifles') }
 function callIn(id: SpecialId) { armCall(id) }
-function buildSupport() {
-  const box = $('support'); box.innerHTML = ''; if (!sim) return
-  box.style.setProperty('--nsup', String(Math.max(1, sim.powers.length)))
-  for (const k of sim.powers) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'cmd sup'; b.id = 'sup-' + k
-    b.innerHTML = `<span class="nm">${POWER_INFO[k].short}</span><span class="cd" id="cd-${k}"></span>`
-    b.addEventListener('click', () => { if (!sim || !running || sim.over || !sim.powerReady(k)) return; armedPower = armedPower === k ? null : k; armedCall = null; ui() })
-    box.appendChild(b)
-  }
-  ;($('support').closest('.box') as HTMLElement).hidden = !sim.powers.length
-}
-
 // ---------------- the HUD ----------------
 let wheelHint = '', wheelUses = 0
 try { wheelUses = +(localStorage.getItem('kao-wheel') || 0) } catch (_) { /* */ }
@@ -181,46 +192,39 @@ function ui() {
   const phone = phoneQ()
   updateCards()
   pumpTips()
+  const sub = (b: HTMLElement, txt: string, cd = false) => { const e = b.querySelector('.sub')!; e.textContent = txt; e.classList.toggle('cd', cd) }
   {
     const b = $('call-rifles') as HTMLButtonElement, full = sim.riflesOnField() >= STATS.riflemen.cap, wait = Math.ceil(sim.rifles.readyAt - sim.t)
     if (armedCall === 'rifles' && !sim.riflesReady()) armedCall = null
     b.disabled = !(sim.riflesReady() && running); b.classList.toggle('on', armedCall === 'rifles')
-    b.querySelector('.cd')!.textContent = full ? (phone ? 'full' : `${STATS.riflemen.cap} out`) : wait > 0 ? `${wait}s` : phone ? '' : 'ready'
+    if (full) sub(b, 'full'); else if (wait > 0) sub(b, `${wait}s`, true); else sub(b, '∞')
   }
   for (const id of sim.roster) {
     const b = $('call-' + id) as HTMLButtonElement, st = sim.specials[id], ready = sim.specialReady(id) && running
     if (armedCall === id && !sim.specialReady(id)) armedCall = null
     b.disabled = !ready; b.classList.toggle('out', st.left <= 0); b.classList.toggle('on', armedCall === id)
-    b.querySelector('.left')!.textContent = `×${st.left}`
     const wait = Math.ceil(st.readyAt - sim.t)
-    b.querySelector('.cd')!.textContent = st.left <= 0 ? 'none left' : wait > 0 ? `${wait}s` : phone ? '' : 'ready'
+    if (st.left > 0 && wait > 0) sub(b, `${wait}s`, true); else sub(b, `×${st.left}`)
   }
   for (const k of sim.powers) {
     const b = $('sup-' + k) as HTMLButtonElement; if (!b) continue
     const P = STATS.powers[k] as any, left = Math.ceil(sim.powerReadyAt[k] - sim.t), ready = sim.powerReady(k) && running
-    b.disabled = !ready; b.classList.toggle('on', armedPower === k); b.classList.toggle('cant', !ready)
-    $('cd-' + k).textContent = left > 0 ? `${left}s` : P.kind === 'cp' ? `${P.cost}CP` : ''
+    b.disabled = !ready; b.classList.toggle('on', armedPower === k)
+    if (left > 0) sub(b, `${left}s`, true); else sub(b, P.kind === 'cp' ? `${P.cost}CP` : '')
   }
   const sq = selected, has = !!(sq && sq.members.some(m => m.alive) && !sim.over)
-  // the selected squad's details: name, what it's doing, posture
-  const pq = has ? (allSel ? liveSquads() : [sq!]) : []
-  $('posture').hidden = !pq.length
-  $('selTitle').textContent = !pq.length ? 'Orders' : allSel ? 'All squads' : `${sq!.name} · ${ACT_LABEL[sim.activity(sq!)]}`
-  $('pname').textContent = allSel ? 'All' : sq ? sq.name : ''
-  document.querySelectorAll<HTMLButtonElement>('#posture button[data-p]').forEach(b => b.classList.toggle('on', pq.length > 0 && pq.every(q => q.posture === b.dataset.p)))
-  const hint = $('orderHint')
-  hint.classList.toggle('teach', !armedPower && !armedCall && wheelUses < 3 && !sim.over && has)
-  hint.innerHTML = armedCall ? `<b>${touchUI ? 'Tap' : 'Click'} a lit command post</b> to bring ${armedCall === 'rifles' ? 'the riflemen' : 'the ' + STATS.specials[armedCall].label} in there. Press the button again to cancel.`
+  ;($('fallBtn') as HTMLButtonElement).disabled = !has
+  const tap = touchUI ? 'Tap' : 'Click'
+  const cue = armedCall ? `<b>${tap} a lit command post</b> for the ${armedCall === 'rifles' ? 'riflemen' : STATS.specials[armedCall].label}. ${tap} its button again to cancel.`
     : armedPower ? POWER_INFO[armedPower].hint
-    : !has ? (touchUI ? '<b>Hold your finger</b> on the map to send everyone, or tap a squad card to pick one squad.' : '<b>Right-click</b> the map to send everyone, or click a squad card (or press 1 to 9) to pick one squad.')
-    : wheelHint || (touchUI ? `<b>Hold your finger</b> on the map to send ${allSel ? 'everyone' : sq!.name} there, or on an enemy to attack it. ↩ falls back.` : `<b>Right-click</b> the map to send ${allSel ? 'everyone' : sq!.name} there, or an enemy to attack it. ↩ (or H) falls back.`)
+    : wheelHint
+  if (cue !== radioCue) { radioCue = cue; uiRadio() }
   const chip = (txt: string, own: string) => `<span class="chip" data-own="${own}">${txt}</span>`
   $('chips').innerHTML = mission.hud(sim).map(c => chip(phone ? c.short : c.text, c.own)).join('') + chip(phone ? `CP ${Math.floor(sim.cp)}` : `CP: ${Math.floor(sim.cp)}`, 'khaki') + chip(phone ? `Lost ${sim.stats.specialsLost}` : `Specials lost: ${sim.stats.specialsLost}`, sim.stats.specialsLost ? 'alert' : '')
   const t = Math.floor(sim.t); $('clock').textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
   $('pauseBtn').textContent = paused ? (phone ? 'Play' : 'Resume') : 'Pause'; $('ptag').hidden = !(paused && running && !sim.over)
-  const sp = speedMul === 0.5 ? '½' : String(speedMul); $('speedBtn').textContent = phone ? `${sp}×` : `Speed ${sp}×`; $('soundBtn').textContent = phone ? (AUD.on ? 'Sound' : 'Muted') : AUD.on ? 'Sound on' : 'Sound off'
-  const ml = { hi: 'loud', lo: 'quiet', off: 'off' }[MUS.level]; $('musicBtn').textContent = phone ? `♪ ${ml}` : `Music ${ml}`; ($('musicBtn') as HTMLButtonElement).disabled = !AUD.on
-  $('helpBtn').textContent = phone ? '?' : 'Briefing'
+  const sp = speedMul === 0.5 ? '½' : String(speedMul); $('speedBtn').textContent = phone ? `${sp}×` : `Speed ${sp}×`; $('soundBtn').textContent = AUD.on ? 'Sound on' : 'Sound off'
+  const ml = { hi: 'loud', lo: 'quiet', off: 'off' }[MUS.level]; $('musicBtn').textContent = `Music ${ml}`; ($('musicBtn') as HTMLButtonElement).disabled = !AUD.on
   if (banner && performance.now() > banner.until) { $('banner').hidden = true; banner = null }
 }
 
@@ -357,6 +361,12 @@ $('restartBtn').addEventListener('click', () => {
 })
 // normal, fast, then slow for more reaction time (Matt's ask): 1x -> 2x -> half speed -> 1x
 $('speedBtn').addEventListener('click', () => { speedMul = speedMul === 1 ? 2 : speedMul === 2 ? 0.5 : 1; ui() })
+// the ⋯ menu: sound, music, briefing
+$('moreBtn').innerHTML = icon('more', 20)
+function setMore(open: boolean) { $('moreMenu').hidden = !open; $('moreBtn').setAttribute('aria-expanded', String(open)) }
+$('moreBtn').addEventListener('click', () => setMore($('moreMenu').hidden))
+document.addEventListener('pointerdown', e => { if (!$('moreMenu').hidden && !(e.target as Element).closest?.('.more')) setMore(false) })
+$('helpBtn').addEventListener('click', () => setMore(false))
 $('soundBtn').addEventListener('click', () => { toggleSound(); ui() })
 $('musicBtn').addEventListener('click', () => { cycleMusic(); ui() })
 window.addEventListener('pointerdown', () => { if (AUD.on) audioInit() }, { capture: true })

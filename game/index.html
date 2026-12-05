@@ -23,9 +23,9 @@
 html,body{height:100%}
 body{margin:0;background:var(--table);color:var(--text);font-family:var(--f-body);font-size:15px;overflow:hidden}
 .app{height:100%;display:grid;grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:auto minmax(0,1fr);gap:10px;padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-header{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) repeat(6,auto);grid-template-rows:40px 26px;align-items:center;gap:6px 12px;min-width:0}
+header{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) repeat(4,auto);grid-template-rows:40px 26px;align-items:center;gap:6px 12px;min-width:0}
 header .chips{grid-column:1/-1;grid-row:2;align-items:center}
-@media (min-width:1500px){header{grid-template-columns:auto minmax(0,1fr) repeat(6,auto);grid-template-rows:44px}header .chips{grid-column:2;grid-row:1}}
+@media (min-width:1500px){header{grid-template-columns:auto minmax(0,1fr) repeat(4,auto);grid-template-rows:44px}header .chips{grid-column:2;grid-row:1}}
 .tbtn{white-space:nowrap;flex:none}
 .brand{font-family:var(--f-display);font-size:22px;letter-spacing:.04em;color:var(--khaki);line-height:1}
 .brand small{display:block;font-family:var(--f-body);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-top:4px}
@@ -66,7 +66,6 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
 .sq-order.pin{color:var(--alert)}
 .btnrow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .btnrow.three{grid-template-columns:repeat(3,minmax(0,1fr))}
-#support{grid-template-columns:repeat(2,minmax(0,1fr))}
 .cmd.sup.cant .cd{color:var(--muted)}
 .cmd{display:flex;justify-content:space-between;align-items:center;gap:6px;font:600 14px var(--f-body);letter-spacing:.04em;text-transform:uppercase;background:var(--panel-2);color:var(--text);border:1px solid var(--line);border-radius:3px;padding:8px 9px;cursor:pointer;min-width:0}
 .cmd kbd{font:500 11px var(--f-mono);color:var(--muted)}
@@ -78,17 +77,6 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
 .cmd.sup{border-color:#6b4a2e}
 .cmd.sup .cd{font:500 11px var(--f-mono);color:var(--alert)}
 .cmd.sup.on{background:var(--alert);border-color:var(--alert);color:var(--ink)}
-.hint{margin:8px 0 0;font-size:14px;color:var(--muted);line-height:1.35;min-height:2.7em}
-/* Selected squad: its posture, one tap to change. */
-.posture{display:flex;gap:4px;align-items:center}
-.posture[hidden]{display:none}
-.posture .pname{display:none;font:400 14px var(--f-display);color:var(--khaki);margin-right:4px;white-space:nowrap}
-.posture button{flex:1;min-width:0;padding:6px 4px;background:var(--panel-2);border:1px solid var(--line);color:var(--muted);border-radius:3px;font:600 13px var(--f-body);cursor:pointer;white-space:nowrap}
-.posture button.on{background:var(--khaki);border-color:var(--khaki);color:var(--ink)}
-.posture button:hover{border-color:var(--khaki)}
-.posture .pfb{flex:0 0 auto;margin-left:8px;padding:6px 10px;border-color:var(--alert);color:#f3c9a6}
-.posture .pfb:hover{border-color:#f3c9a6}
-.hint b{color:var(--text);font-weight:600}
 :focus-visible{outline:2px solid var(--khaki);outline-offset:2px}
 .modal{position:fixed;top:0;left:0;right:0;height:100%;height:var(--vvh,100dvh);display:flex;align-items:center;justify-content:center;background:rgba(14,15,11,.8);padding:max(10px,env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) max(10px,env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px));z-index:20;overflow:hidden}
 .qm h3{margin:10px 0 6px;font:400 16px var(--f-display);color:var(--khaki);letter-spacing:.03em}
@@ -186,8 +174,6 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
 .st-agg{color:var(--alert)!important}.st-cau{color:var(--khaki)!important}.st-ste{color:#9fb7c9!important}
 @keyframes wpop{from{transform:scale(.3);opacity:0}}
 .lpring{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;pointer-events:none;z-index:5;background:conic-gradient(var(--khaki) calc(var(--p,0)*1turn),rgba(20,22,16,.35) 0);-webkit-mask:radial-gradient(circle,transparent 13px,#000 14px);mask:radial-gradient(circle,transparent 13px,#000 14px)}
-.hint.teach{color:var(--khaki);animation:teach 1.4s ease-in-out infinite}
-.hint.teach b{color:var(--khaki)}
 @keyframes teach{50%{opacity:.55}}
 .squad.allcard{align-content:center;justify-items:center;text-align:center}
 .squad.allcard .sq-name{grid-column:1/-1}
@@ -210,7 +196,6 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
   .pips,.sq-order{grid-column:2}
   .pips{flex-wrap:wrap}
   .sq-name{font-size:16px}
-  .hint{font-size:13px;margin-top:6px;height:2.7em;min-height:0;overflow:hidden}
 }
 @media (min-width:821px) and (max-height:700px){
   .sq-stats{display:none}
@@ -222,8 +207,8 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
   html,body{height:100%}
   body{overflow:hidden}
   .app{height:100%;height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:6px;padding-block:6px}
-  header{display:grid;grid-template-columns:minmax(0,1fr) repeat(5,auto);grid-template-rows:30px 22px;gap:4px 5px;height:auto;align-items:center}
-  #pauseBtn{width:46px}#speedBtn{width:30px}#soundBtn{width:48px}#musicBtn{width:58px}#helpBtn{width:28px}
+  header{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,auto);grid-template-rows:30px 22px;gap:4px 5px;height:auto;align-items:center}
+  #pauseBtn{width:50px}#speedBtn{width:36px}#moreBtn{width:40px}
   .clock{white-space:nowrap}
   .tbtn{height:30px;padding:0 4px;text-align:center;overflow:hidden}
   .brand{display:none}
@@ -244,9 +229,7 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
   aside{overflow:visible;gap:6px}
   .box{padding:0;border:0;background:none}
   .box h3{display:none}
-  .box-squads{order:1}.box-stance{order:2}.box-support{order:2}.box-orders{order:3}
-  #support{gap:4px;grid-template-columns:repeat(var(--nsup,2),minmax(0,1fr))}
-  .cmd.sup{flex-direction:row;gap:4px;padding:9px 2px}
+  .box-squads{order:1}
   .squads{display:flex;flex-direction:row;gap:4px;overflow-x:auto;scrollbar-width:none}
   .squads::-webkit-scrollbar{display:none}
   .squads .squad{flex:1 0 58px;min-width:0}
@@ -263,8 +246,6 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
   .cmd.wide{grid-column:auto}
   .cmd kbd{display:none}
   .cmd{justify-content:center;padding:9px 2px;font-size:13px;letter-spacing:.02em}
-  .hint{font-size:12.5px;min-height:0;margin:4px 0 0;line-height:1.3;height:2.6em;overflow:hidden}
-  .posture .pname{display:block}.posture button{padding:5px 2px;font-size:12px}.posture .pl{display:none}
   .mapctl{right:6px;top:6px;bottom:auto}
   .mapctl button{min-width:34px;height:34px}
 }
@@ -272,29 +253,58 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
   .sq-stats{display:block;grid-column:1/-1;font-size:10.5px}
   .cmd{padding:11px 2px}
 }
-/* Call-in row: the triangle specials, each with its pool and cooldown. */
-#callin{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.cmd.call{flex-direction:column;align-items:stretch;gap:2px;padding:6px 7px;border-color:#5b6a3a}
-.cmd.call .top{display:flex;justify-content:space-between;align-items:center;gap:4px}
-.cmd.call .left{font:500 11px var(--f-mono);color:var(--khaki)}
-.cmd.call .cd{font:500 11px var(--f-mono);color:var(--alert);min-height:1.2em}
-.cmd.call .beats{font:500 10px var(--f-mono);color:var(--muted);text-transform:none;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cmd.call.out{opacity:.35}
-.cmd.call.rifles{grid-column:1/-1;border-color:var(--khaki-deep)}
 .squad.special .sq-name{color:#e6d39e}
 /* Fall back: a one-tap button tucked in the corner of each squad card */
 .squad{position:relative}
+
+/* The ⋯ menu: sound, music and the briefing, out of the way. */
+.more{position:relative}
+#moreBtn{display:flex;align-items:center;justify-content:center;width:40px;padding:0}
+.moremenu{position:absolute;right:0;top:calc(100% + 4px);z-index:30;display:flex;flex-direction:column;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:6px;min-width:150px;box-shadow:0 8px 20px rgba(0,0,0,.55)}
+.moremenu .tbtn{width:100%;height:38px;text-align:left;padding:0 12px;font-size:13px}
+/* Squads: one row of cards, the picked squad's posture as an icon in its corner, fall back at the end. */
+.sqrow{display:flex;gap:6px;align-items:stretch}
+.sqrow .squads{flex:1;min-width:0}
+.fallbtn{flex:none;width:44px;display:flex;align-items:center;justify-content:center;padding:0;background:var(--panel-2);border:1px solid var(--alert);color:#f3c9a6;border-radius:3px;cursor:pointer}
+.fallbtn:disabled{opacity:.3;cursor:default;border-color:var(--line)}
+.fallbtn:hover:not(:disabled){border-color:#f3c9a6}
+.sq-post{position:absolute;right:4px;top:4px;display:flex;color:var(--khaki)}
+.sq-post[data-p="aggressive"]{color:var(--alert)}
+.sq-post[data-p="hold"]{color:var(--olive-text)}
+.squad .sq-name{padding-right:16px}
+.squad.allcard .sq-name{padding-right:0}
+.squad.allcard .sq-post{position:static}
+.sq-order.flash{color:var(--khaki)}
+/* Call-ins, then powers: icons only, always in the same place. */
+.calls{display:flex;gap:4px}
+.cb{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 2px;background:var(--panel-2);color:var(--text);border:1px solid #5b6a3a;border-radius:3px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.cb .sub{font:500 10.5px var(--f-mono);color:var(--khaki);line-height:1;min-height:1em;white-space:nowrap}
+.cb .sub.cd{color:var(--alert)}
+.cb:hover:not(:disabled){border-color:var(--khaki-deep)}
+.cb:disabled{opacity:.4;cursor:default}
+.cb.out{opacity:.22}
+.cb.on{background:var(--khaki);color:var(--ink);border-color:var(--khaki)}
+.cb.on .sub{color:var(--ink)}
+.cb.pw{border-color:#6b4a2e}
+.cb.pw.on{background:var(--alert);border-color:var(--alert)}
+.calls .sep{flex:none;width:1px;background:var(--line);margin:4px 1px}
+.radio div.cue{border-left-color:var(--khaki);color:var(--khaki);background:rgba(48,46,28,.92)}
+@media (min-width:821px){
+  .calls{flex-wrap:wrap}
+  .calls .sep{flex-basis:100%;width:auto;height:0;margin:0}
+  .cb{flex:0 0 calc((100% - 16px)/5);height:54px}
+  .sqrow{flex-direction:column}
+  .fallbtn{width:auto;height:36px;gap:6px;font:600 13px var(--f-body);letter-spacing:.06em;text-transform:uppercase}
+  .fallbtn::after{content:'Fall back'}
+}
 @media (max-width:820px){
   .box-callin{order:2}
-  #callin{gap:4px;grid-template-columns:repeat(5,minmax(0,1fr))}
-  .cmd.call.rifles{grid-column:auto}
-  .cmd.call{padding:5px 3px;font-size:12px}
-  .cmd.call .top{justify-content:center;gap:5px}
-  .cmd.call .beats{display:none}
-  .cmd.call .cd{text-align:center;font-size:10px;min-height:0}
+  .cb{height:50px}
+  .sq-post svg{width:14px;height:14px}
+  .squads .squad{flex:1 0 62px}
+  .radio div.cue{white-space:normal}
 }
-@media (max-width:820px) and (max-height:700px){ .cmd.call .cd:empty{display:none} }
-
+@media (max-width:820px) and (max-height:700px){ .cb{height:44px;gap:1px} }
 </style>
 </head>
 <body>
@@ -305,9 +315,8 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
     <div class="clock" id="clock">00:00</div>
     <button class="tbtn" id="pauseBtn" type="button">Pause</button>
     <button class="tbtn" id="speedBtn" type="button">Speed 1×</button>
-    <button class="tbtn" id="soundBtn" type="button">Sound on</button>
-    <button class="tbtn" id="musicBtn" type="button">Music</button>
-    <button class="tbtn" id="helpBtn" type="button">Briefing</button>
+    <div class="more"><button class="tbtn" id="moreBtn" type="button" aria-label="Sound, music and briefing" aria-expanded="false" aria-controls="moreMenu"></button>
+      <div class="moremenu" id="moreMenu" hidden><button class="tbtn" id="soundBtn" type="button">Sound on</button><button class="tbtn" id="musicBtn" type="button">Music</button><button class="tbtn" id="helpBtn" type="button">Briefing</button></div></div>
   </header>
   <div class="mapwrap" id="mapwrap">
     <canvas id="cv"></canvas>
@@ -317,10 +326,8 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
     <div class="mapctl"><button type="button" id="zin" aria-label="Zoom all the way in">+</button><button type="button" id="zout" aria-label="Zoom out">−</button><button type="button" id="zfit">Fit</button></div>
   </div>
   <aside>
-    <div class="box box-squads"><h3>Squads</h3><div class="squads" id="squads"></div></div>
-    <div class="box box-callin"><h3>Call in</h3><div class="btnrow" id="callin"></div></div>
-    <div class="box box-support"><h3>Support</h3><div class="btnrow" id="support"></div></div>
-    <div class="box box-orders"><h3 id="selTitle">Orders</h3><div class="posture" id="posture" hidden><span class="pname" id="pname"></span><button type="button" data-p="aggressive" title="Chase anything they spot, charge or flank">Aggressive</button><button type="button" data-p="defensive" title="Fight near where you sent them, then go back">Defensive</button><button type="button" data-p="hold" title="Never move on their own, shoot from where they stand">Hold</button><button type="button" class="pfb" id="fallBtn" title="Fall back: sprint to the trucks (H)">↩<span class="pl"> Fall back</span></button></div><p class="hint" id="orderHint"></p></div>
+    <div class="box box-squads"><h3>Squads</h3><div class="sqrow"><div class="squads" id="squads"></div><button type="button" class="fallbtn" id="fallBtn" title="Fall back to the trucks (H)" aria-label="Fall back"></button></div></div>
+    <div class="box box-callin"><h3>Call in</h3><div class="calls" id="callin"></div></div>
   </aside>
 </div>
 
@@ -335,23 +342,23 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
     <section class="bpage manual" data-p="0"><div id="bMission"></div><ul id="bRules"></ul></section>
     <section class="bpage manual" data-p="1" hidden><h3>Units</h3><div class="tablewrap"><table>
       <tr><th>Unit</th><th>Beats</th><th>How it works</th></tr>
-      <tr><td>Riflemen</td><td>Nobody in particular</td><td>Alpha and Bravo to start. The dead stay dead, but you can call a fresh squad (Rifles, in Call in) as often as you like, up to 4 on the field. Close to a tank they lob grenades.</td></tr>
+      <tr><td>Riflemen</td><td>Nobody in particular</td><td>Alpha and Bravo to start. The dead stay dead, but you can call a fresh squad (the rifle icon under the squads) as often as you like, up to 4 on the field. Close to a tank they lob grenades.</td></tr>
       <tr><td>MG team</td><td>Bazookas</td><td>Two machine gunners lying prone. Long tracer bursts shred and pin infantry. Bullets just spark off tanks.</td></tr>
       <tr><td>Bazookas</td><td>Tanks</td><td>Two rocket men. A slow rocket wrecks armor, but it overshoots small men.</td></tr>
       <tr><td>Tank</td><td>MG teams</td><td>Bullets bounce off. The cannon bursts where it lands. Bazookas kill it.</td></tr>
       <tr><td>Flamer</td><td>Dug-in men</td><td>Burns men out of cover up close. Ignores cover. A panic button: few of them, long wait.</td></tr>
-    </table></div><p class="sub">Specials come from the Call in buttons. Each has a small pool and a wait between calls. Press one, then tap one of your lit command posts to bring it in there (with only one post, it comes straight in). Lost units never come back.</p></section>
+    </table></div><p class="sub">Specials come from the call-in buttons (the icons under the squads). Each has a small pool and a wait between calls. Press one, then tap one of your lit command posts to bring it in there (with only one post, it comes straight in). Lost units never come back.</p></section>
     <section class="bpage manual" data-p="2" hidden><h3>Orders</h3><div class="tablewrap"><table>
       <tr><th>Hold on</th><th>What the squad does</th></tr>
       <tr><td>Ground</td><td>Goes there and fights whatever it spots on the way, then takes cover. On an enemy objective it fights its way in and spreads out to capture it.</td></tr>
       <tr><td>An enemy</td><td>Attacks it, the way its posture says.</td></tr>
       <tr><td>Your tank</td><td>Escorts it: sticks close and shoots anything that comes near.</td></tr>
     </table></div><div class="tablewrap"><table>
-      <tr><th>Posture</th><th>Set it under the squads. It holds for every order.</th></tr>
+      <tr><th>Posture</th><th>Tap a picked squad's card again to switch. The icon in its corner shows which. It holds for every order.</th></tr>
       <tr><td>Aggressive</td><td>Goes after any enemy it spots. Charges in, sneaks round enemies dug in behind cover, machine gunners pin.</td></tr>
       <tr><td>Defensive</td><td>Fights anything near where you sent it, from cover, then goes back to its spot. Every squad starts here.</td></tr>
       <tr><td>Hold</td><td>Never moves on its own. Only shoots what it can reach from where it stands.</td></tr>
-    </table></div><p class="sub"><b>Fall back</b> is the ↩ button next to the posture switch (or H): the squad sprints back to the trucks. Each squad's tag and card say what it is doing (moving, flanking, pinning, in cover). A squad sitting quietly in cover lies low and is harder to spot. Support powers go wherever you tap after picking one. A missed bullet keeps flying and can hit the next olive behind the target.</p></section>
+    </table></div><p class="sub"><b>Fall back</b> is the ↩ button at the end of the squad cards (or H): the squad sprints back to the trucks. Each squad's tag and card say what it is doing (moving, flanking, pinning, in cover). A squad sitting quietly in cover lies low and is harder to spot. Support powers go wherever you tap after picking one. A missed bullet keeps flying and can hit the next olive behind the target.</p></section>
     <section class="bpage manual" data-p="3" hidden><h3>Support powers</h3><p class="sub">Tap a power, then tap the map. Timer powers recharge. Big booms cost command points (CP), earned by killing, capturing and surviving waves. They only hurt olive.</p><div class="tablewrap"><table id="bPowers"></table></div></section>
     </div>
     <div class="bnav"><button class="go ghost" id="bPrev" type="button">‹ Back</button><button class="go ghost" id="bManual" type="button">Field manual</button><button class="go" id="beginBtn" type="button">Next ›</button></div>
