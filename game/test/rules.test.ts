@@ -6,7 +6,7 @@ import { sandbox } from '../src/missions/sandbox'
 import { runBotGame } from '../src/bot/bot'
 import { duelStats } from '../src/bot/duel'
 import { reportData } from '../src/sim/report'
-import { centroid, Sim } from '../src/sim/sim'
+import { AIM_MIN, centroid, Sim } from '../src/sim/sim'
 import { dist } from '../src/sim/geom'
 import { inSector, sameSector, sectorName } from '../src/sim/sectors'
 import { SECTOR_LINES } from '../src/data/lines'
@@ -558,6 +558,49 @@ describe('Support powers', () => {
     sim.callPower('supply', { x: 450, y: 300 }); run(sim, 3)
     expect(sim.specials.mg.readyAt).toBeCloseTo(before - STATS.powers.supply.specialCooldownCut, 5)
   })
+  /** Every bomb (air) or fire (napalm) a run drops, once it has flown through. */
+  const runDrops = (sim: Sim, k: 'air' | 'napalm', p: { x: number; y: number }, to?: { x: number; y: number }) => {
+    sim.cp = 15; sim.callPower(k, p, to)
+    const seen = new Set<any>(); for (let i = 0; i < 400; i++) { sim.tick(); for (const sh of sim.shells) seen.add(sh) }
+    return [...seen] as { x: number; y: number }[]
+  }
+  for (const k of ['air', 'napalm'] as const) {
+    const what = k === 'air' ? 'the airstrike' : 'the napalm run'
+    it(`aim ${what} by pressing the spot and sliding the way the plane should fly: the line of drops runs that way`, () => {
+      const drops = runDrops(arena(), k, { x: 450, y: 300 }, { x: 600, y: 300 }) // slide right: fly east
+      const side = k === 'air' ? STATS.powers.air.scatter : 10
+      for (const d of drops) expect(Math.abs(d.y - 300)).toBeLessThanOrEqual(side + 0.001)
+      const xs = drops.map(d => d.x)
+      expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(100)
+    })
+    it(`${what} drops in flight order, the first one nearest where the plane came from`, () => {
+      const drops = runDrops(arena(), k, { x: 450, y: 300 }, { x: 300, y: 300 }) // slide left: fly west
+      for (let i = 1; i < drops.length; i++) expect(drops[i].x).toBeLessThan(drops[i - 1].x)
+    })
+    it(`a plain tap (or a slide under ${AIM_MIN} px) sends ${what} up from the south, like before`, () => {
+      const sim = arena(); sim.cp = 15
+      sim.callPower(k, { x: 450, y: 300 }, { x: 455, y: 300 })
+      const pl = sim.planes[0]
+      expect(pl.vx).toBe(0); expect(pl.vy).toBe(-1); expect(pl.y).toBeGreaterThan(sim.H)
+    })
+  }
+  it('HQ says which way the bomber comes in from', () => {
+    const sim = arena(); sim.cp = 15
+    sim.callPower('air', { x: 450, y: 300 }, { x: 450, y: 100 }) // fly north = from the south
+    sim.cp = 15; sim.powerReadyAt.air = 0
+    sim.callPower('air', { x: 450, y: 300 }, { x: 200, y: 300 }) // fly west = from the east
+    const said = sim.drainEvents().filter(e => e.e === 'radio').map(e => (e as any).text as string)
+    expect(said.some(t => t.includes('from the south'))).toBe(true)
+    expect(said.some(t => t.includes('from the east'))).toBe(true)
+  })
+  it('the plane starts off the map whichever way it flies, and is gone once it has flown out the other side', () => {
+    for (const to of [{ x: 900, y: 300 }, { x: 0, y: 300 }, { x: 450, y: 900 }, { x: 0, y: 0 }]) {
+      const sim = arena(); sim.cp = 15; sim.callPower('air', { x: 450, y: 300 }, to)
+      const pl = sim.planes[0]
+      expect(pl.x < 0 || pl.y < 0 || pl.x > sim.W || pl.y > sim.H).toBe(true)
+      run(sim, 6); expect(sim.planes.length).toBe(0)
+    }
+  })
 })
 
 describe('Report card', () => {
@@ -581,10 +624,13 @@ describe('Whole games', () => {
   it('a bot that plays the triangle can win Operation Sandbox', () => {
     expect(runBotGame(sandbox, 1000, 'commander').result).toBe('win')
   })
-  it('grunt spam is allowed: a riflemen-only bot can win, but it is slower and bloodier', () => {
-    const g = [1001, 1003].map(seed => runBotGame(sandbox, seed, 'grunts')).find(r => r.result === 'win')!, c = runBotGame(sandbox, 1000, 'commander')
-    expect(g).toBeDefined()
-    expect(g.time).toBeGreaterThan(c.time)
-    expect(g.riflesLost).toBeGreaterThan(c.riflesLost)
+  // A riflemen-only win is a bonus, not a rule (Matt, 2026-12-05): the balance report keeps the
+  // grunt bot's win rate as a gauge, and map changes are free to make it harder.
+  it('grunt spam is never the easy way: when a riflemen-only bot wins, it is slower and bloodier than playing the triangle', () => {
+    const c = runBotGame(sandbox, 1000, 'commander')
+    for (const g of [1001, 1003].map(seed => runBotGame(sandbox, seed, 'grunts')).filter(r => r.result === 'win')) {
+      expect(g.time).toBeGreaterThan(c.time)
+      expect(g.riflesLost).toBeGreaterThan(c.riflesLost)
+    }
   })
 })

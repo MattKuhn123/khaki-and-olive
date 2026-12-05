@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { STATS, type OrderType, type PowerId, type SpecialId, type UnitKind, type WeaponId } from '../src/data/stats'
 import { sandbox, waveStart } from '../src/missions/sandbox'
 import { loadoutOk, reqOf } from '../src/sim/loadout'
-import { Sim } from '../src/sim/sim'
+import { AIM_MIN, Sim } from '../src/sim/sim'
 import { dist } from '../src/sim/geom'
 import type { Unit } from '../src/sim/types'
 import { arena, place, run } from './helpers'
@@ -436,7 +436,8 @@ describe('Support powers', () => {
       sim.callPower('arty', { x: 450, y: 300 }, to)
       return Math.max(...sim.shells.map(sh => Math.max(Math.abs(sh.x - 450), Math.abs(sh.y - 300))))
     }
-    expect(scatter({ x: 450, y: 300 })).toBeLessThanOrEqual(A.minSpread)        // a tiny drag still has some scatter
+    expect(scatter()).toBeLessThanOrEqual(A.spread)                              // a plain tap: the usual spread
+    expect(scatter({ x: 450 + AIM_MIN, y: 300 })).toBeLessThanOrEqual(A.minSpread) // a short drag: as tight as it gets
     expect(scatter({ x: 450 + 2000, y: 300 })).toBeLessThanOrEqual(A.maxSpread) // a huge drag is capped
     expect(scatter({ x: 450 + 2000, y: 300 })).toBeGreaterThan(A.minSpread)
     expect(scatter({ x: 450, y: 300 + 50 })).toBeLessThanOrEqual(50)              // in between: shells land within the ring you drew
@@ -500,9 +501,9 @@ describe('Support powers', () => {
   it(`planes fly at ${table(['napalm', 'para', 'air'], k => `${(STATS.powers as any)[k].planeSpeed} px/s`)}`, () => {
     for (const k of ['napalm', 'para', 'air'] as const) {
       const sim = arena(); sim.cp = 15
-      sim.callPower(k, { x: 450, y: 300 }); const y0 = sim.planes[0].y
+      sim.callPower(k, { x: 450, y: 300 }); const p0 = { ...sim.planes[0] }
       run(sim, 0.5)
-      expect(y0 - sim.planes[0].y).toBeCloseTo(STATS.powers[k].planeSpeed * 0.5, 0)
+      expect(dist(p0, sim.planes[0])).toBeCloseTo(STATS.powers[k].planeSpeed * 0.5, 0)
     }
   })
   it(`paratroopers float down for ${STATS.powers.para.fall} s and land in a ring ${STATS.powers.para.spread} px around their leader`, () => {

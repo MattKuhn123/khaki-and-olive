@@ -1,6 +1,6 @@
 // How each support power looks, sounds and reads: names, words, colours, sounds and the HUD
 // icon. The numbers (damage, cooldowns, costs) live in stats.ts. The powers lab (/powers/)
-// tunes both; Copy settings there gives the changed keys to paste back into these files.
+// tunes both; its Send to game button writes the changed keys back into these files.
 //
 // Words may name a stat in braces, e.g. {duration}: it is filled in from STATS.powers, so
 // the text never drifts from the numbers. A list (the paratroopers' men) gives its length.
@@ -65,8 +65,8 @@ export const POWERS: Record<PowerId, PowerLook> = {
   napalm: {
     name: 'Napalm', short: 'Napalm', key: 'n',
     what: 'A line of fire that melts anyone in it',
-    hint: '<b>Napalm:</b> tap the map. A line of fire through that spot melts the olive in it.',
-    radio: 'Napalm run inbound. Keep your men out of that line.', callout: 'NAPALM', color: '#e27a3b', sound: 'plane',
+    hint: '<b>Napalm:</b> press and slide the way the plane flies. A tap: from the south.',
+    radio: 'Napalm run inbound from the {from}. Keep your men out of that line.', callout: 'NAPALM', color: '#e27a3b', sound: 'plane',
     icon: 'M3 20h18M6 20c-2-3 0-5 1-7 1 2 2 2 2 2 0-3 1-5 3-7 0 3 3 5 3 8 1-1 1-2 1-3 2 2 3 4 2 7',
     flame: '#f08228', core: '#ffec96', plane: '#cdb47b',
   },
@@ -81,17 +81,17 @@ export const POWERS: Record<PowerId, PowerLook> = {
   air: {
     name: 'Airstrike', short: 'Air', key: 'x',
     what: 'A line of {bombs} big bombs',
-    hint: '<b>Airstrike:</b> tap the map. A bomber drops a line of {bombs} bombs through that spot.',
-    radio: 'Fighter-bomber inbound from the south.', callout: 'AIRSTRIKE', color: '#e27a3b', sound: 'plane',
+    hint: '<b>Airstrike:</b> press and slide the way the bomber flies. A tap: from the south.',
+    radio: 'Fighter-bomber inbound from the {from}.', callout: 'AIRSTRIKE', color: '#e27a3b', sound: 'plane',
     icon: 'M12 2l2 7 8 4v2l-8-2-1 6 3 2v1l-4-1-4 1v-1l3-2-1-6-8 2v-2l8-4z',
     plane: '#cdb47b',
   },
 }
 
 /** Fills {stat} names in a power's words from STATS.powers (lists give their length). */
-export function fill(k: PowerId, text: string): string {
+export function fill(k: PowerId, text: string, extra: Record<string, string> = { from: 'south' }): string {
   const P = STATS.powers[k] as Record<string, unknown>
-  return text.replace(/\{(\w+)\}/g, (m, f) => { const v = P[f]; return Array.isArray(v) ? String(v.length) : v == null ? m : String(v) })
+  return text.replace(/\{(\w+)\}/g, (m, f) => { const v = f in extra ? extra[f] : P[f]; return Array.isArray(v) ? String(v.length) : v == null ? m : String(v) })
 }
 /** One power's words with its numbers filled in. */
 export function powerText(k: PowerId) {

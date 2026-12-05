@@ -11,6 +11,7 @@ import { Renderer } from './render/renderer'
 import { DT, Sim } from './sim/sim'
 import type { Side } from './sim/types'
 import { mountLabNav } from './ui/lab-nav'
+import { keyEdits, wireSend } from './ui/lab-send'
 mountLabNav('battle')
 
 const $ = (id: string) => document.getElementById(id)!
@@ -272,6 +273,7 @@ $('copy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(text); out.textContent = 'Copied. Paste it to Claude to put it in the game.' }
   catch (_) { const ta = $('copytext') as HTMLTextAreaElement; ta.hidden = false; ta.value = text; ta.select(); out.textContent = 'Copy the text below and paste it to Claude.' }
 })
+wireSend('battle', 'Battle lab', () => keyEdits('src/data/stats.ts', 'STATS', diff()))
 $('reset').addEventListener('click', () => {
   for (const g of groups()) for (const r of g.rows) set(r.path, get(DEFAULT, r.path))
   buildSliders(); newFight(); clearResults(); $('copied').textContent = ''

@@ -48,15 +48,35 @@ Regenerate with `npm run rulebook`.
 - ✓ A bot that escorts the trucks and plays the triangle can win Operation Frostbite
 - ✓ The same seed plays out exactly the same way
 - ✓ A bot that plays the triangle can win Operation Sandbox
-- ✓ Grunt spam is allowed: a riflemen-only bot can win, but it is slower and bloodier
+- ✓ Grunt spam is never the easy way: when a riflemen-only bot wins, it is slower and bloodier than playing the triangle
 
 ## The screen: keeping the map clear
 
-- ✓ Squad tags show just the letter; only the squad you picked spells out what it is doing
+- ✓ Squad tags over your men follow the HUD setting (now: full); with "picked", only the squad you picked spells out what it is doing
 - ✓ The HUD lab can switch squad tags to full words, letters only, or none
 - ✓ A letter badge glows orange while its squad is pinned, attacking or trading shots, and stays dark otherwise
 - ✓ A squad sitting quietly at the start has a dark badge
-- ✓ The radio never covers the map: a strip under it on phones, a log in the side panel on laptops (8 lines)
+- ✓ The radio never covers the map: a strip under it on phones, a log in the side panel on laptops (10 lines)
+
+## Lab changes: writing them into the data files
+
+- ✓ A changed number is swapped in place; the comments and other values around it stay
+- ✓ A list position one past the end adds a new last item; null at a position takes that item out
+- ✓ Nested keys, list positions and kit({ ... }) calls are followed down to the value
+- ✓ A key the file does not have yet is added at the end of its object, in the file's own style
+- ✓ A type note such as `{} as Record<...>` is kept when the value inside it is replaced
+- ✓ Null removes a key (the powers lab uses it when a power switches between timer and command points)
+- ✓ A new soldier type is written as kit({ ... }) so it gets every default
+- ✓ Long values break over lines; short ones stay on one line; text uses single quotes
+- ✓ Only the data files can be changed: src/data and src/missions
+- ✓ The changes are read from the issue's json block, or from a bare paste of the json
+
+## Lab changes: the real data files
+
+- ✓ Every setting a lab can send is written out plainly in its data file, so Send to game can find it
+- ✓ The unit lab can set which specials each mission calls in, in the mission's own file
+- ✓ Every lab with Copy settings also has Send to game
+- ✓ The issue link carries the changes when they fit (7500 characters); bigger sends go by clipboard
 
 ## Mission ground plans (src/data/maps.ts, edited in the map lab)
 
@@ -68,6 +88,8 @@ Regenerate with `npm run rulebook`.
 - ✓ Frostbite ski waves come at the times in the ski table, from the side it names, with the men it lists
 - ✓ Frostbite medals, powers and standard issue come from the plan
 - ✓ The game's own plans are in good order: wave times rise, and everything sits on the map
+- ✓ The map lab sends only what changed: moving a rock and editing a wave fits in the Send to game link
+- ✓ Adding cover or taking a man out of a squad sends just that item, not the whole list
 
 ## Soldiers and vehicles
 
@@ -161,6 +183,7 @@ Regenerate with `npm run rulebook`.
 - ✓ Smoke: a 78 px cloud that blocks sight for about 22 s
 - ✓ Supply drop: patches up every khaki soldier within 100 px of the crate
 - ✓ Artillery: 7 shells scattered up to 70 px around the mark, each 130 damage across 44 px
+- ✓ Artillery spread is yours to pick: drag out from the mark to scatter the shells anywhere from 20 px (one spot) to 180 px (a whole area)
 - ✓ Napalm: a line of fires 36 px across that burn for 9 s, 9 damage four times a second
 - ✓ Paratroopers (4 CP): five men drop where you mark
 - ✓ Airstrike: 5 bombs in a line, each 150 damage across 54 px
@@ -177,6 +200,14 @@ Regenerate with `npm run rulebook`.
 - ✓ Your own shells and rockets only hurt the enemy
 - ✓ With friendly fire turned on, explosions hurt your own men too
 - ✓ A supply drop gets every special ready 15 s sooner
+- ✓ Aim the airstrike by pressing the spot and sliding the way the plane should fly: the line of drops runs that way
+- ✓ The airstrike drops in flight order, the first one nearest where the plane came from
+- ✓ A plain tap (or a slide under 12 px) sends the airstrike up from the south, like before
+- ✓ Aim the napalm run by pressing the spot and sliding the way the plane should fly: the line of drops runs that way
+- ✓ The napalm run drops in flight order, the first one nearest where the plane came from
+- ✓ A plain tap (or a slide under 12 px) sends the napalm run up from the south, like before
+- ✓ HQ says which way the bomber comes in from
+- ✓ The plane starts off the map whichever way it flies, and is gone once it has flown out the other side
 
 ## Command points
 

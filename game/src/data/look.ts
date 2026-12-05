@@ -1,6 +1,6 @@
 // How the toy soldiers look. Every number here is safe to tune by hand, or live in the
-// unit lab (/units/, its Look tab), which draws with the same code as the game. Its "Copy settings"
-// button gives the changes to make to the LOOK object below.
+// unit lab (/units/, its Look tab), which draws with the same code as the game. Its "Send to game"
+// button writes the changes into the LOOK object below.
 
 export interface TeamColors { col: string; deep: string; light: string; ink: string; tread: string }
 
@@ -87,7 +87,7 @@ export const LOOK = {
       },
     }),
     mg: kit({ pack: 'ammo', gun: 'heavy' }),
-    bazooka: kit({ pack: 'field', gun: 'flared', pouches: true, crossbelts: true, gunLength: 0.85, gunThick: 0.65, stride: 1.1 }), // Matt's pick 2026-12-04
+    bazooka: kit({ pack: 'field', gun: 'flared', pouches: true, crossbelts: true, gunLength: 0.85, gunThick: 0.65, stride: 1.1, hat: 'ballistic', plates: true }), // Matt's pick 2026-12-04
     flame: kit({ pack: 'none', gun: 'twin' }),
   },
   // each unit's own map icon, by unit id (the unit lab's Look tab, Map icon)

@@ -1,6 +1,6 @@
 // Every mission's ground plan and olive plan as plain data: where things are, what olive has
 // and when it comes. The missions in src/missions read these, and the map and mission lab
-// (/maps/) edits them: Copy settings there gives whole sections to paste back in here.
+// (/maps/) edits them: its Send to game button writes changed sections back in here (scripts/lab-patch.ts).
 // Map units: Sandbox and Frostbite are 1500 x 950, x to the east, y to the south.
 import type { PowerId, UnitKind } from './stats'
 import type { Pt } from '../sim/geom'
@@ -80,9 +80,9 @@ export const MAPS: { sandbox: SandboxMap; frost: FrostMap } = {
       { k: 'bags', x: 1242, y: 445, w: 10, h: 50 },
       // scrub along the dry wadi, plus brush
       { k: 'scrub', x: 170, y: 660, r: 26 },
-      { k: 'scrub', x: 250, y: 628, r: 24 },
-      { k: 'scrub', x: 330, y: 600, r: 28 },
-      { k: 'scrub', x: 410, y: 578, r: 24 },
+      { k: 'scrub', x: 268, y: 630, r: 24 },
+      { k: 'scrub', x: 340, y: 594, r: 28 },
+      { k: 'scrub', x: 415, y: 560, r: 24 },
       { k: 'scrub', x: 482, y: 552, r: 27 },
       { k: 'scrub', x: 552, y: 518, r: 25 },
       { k: 'scrub', x: 612, y: 478, r: 28 },

@@ -1,5 +1,5 @@
 // How the game's controls are laid out: every size, toggle and order the HUD lab can change.
-// Tune them in the HUD lab (/hud/), press Copy settings and paste the result to Claude.
+// Tune them in the HUD lab (/hud/) and press Send to game.
 // Nothing here changes how the battle plays, only what you see around the map.
 
 export type LabelStyle = 'none' | 'short' | 'full'
@@ -7,28 +7,28 @@ export type LabelStyle = 'none' | 'short' | 'full'
 export const HUD = {
   // The strip along the top.
   top: {
-    brand: true,        // laptop: the game's name and the mission line in the top-left corner
+    brand: false,        // laptop: the game's name and the mission line in the top-left corner
     objectiveChips: true, // who holds each objective, the wave timer
     cpChip: true,       // command points
-    lostChip: true,     // specials lost
+    lostChip: false,     // specials lost
     speedButton: true,  // ½× / 1× / 2×
   },
   // The map.
   map: {
     zoomButtons: true,  // + − Fit in the corner
-    squadTags: 'picked' as import('../ui/map-tags').TagStyle, // tags over your men: full (letter + words), picked (words only on the picked squad), letter, off
+    squadTags: 'full' as import('../ui/map-tags').TagStyle, // tags over your men: full (letter + words), picked (words only on the picked squad), letter, off
   },
   // Radio chatter. On phones it sits in a strip under the map, on laptops in the side panel under Call in.
   radio: {
     phoneLines: 2,      // lines of chatter kept on screen (0 hides the strip; where-to-tap cues still show)
-    laptopLines: 8,     // the panel box grows to fill the space; the oldest lines drop off the top if it runs out
+    laptopLines: 10,     // the panel box grows to fill the space; the oldest lines drop off the top if it runs out
     fontSize: 11.5,     // px
   },
   // The squad cards.
   squads: {
     allCard: true,      // the All card that picks every squad
     pips: true,         // a dot per man (hollow when he's dead)
-    activity: true,     // what the squad is doing: Moving, Pinned!...
+    activity: false,     // what the squad is doing: Moving, Pinned!...
     nameSize: 13,       // px, phone
     cardMinWidth: 62,   // px, phone: narrower cards fit more squads before the row scrolls
     fallBack: 'end' as 'end' | 'start' | 'off', // where the fall back button sits in the row
