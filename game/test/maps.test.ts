@@ -6,6 +6,9 @@ import { MAPS } from '../src/data/maps'
 import { frostbite } from '../src/missions/frostbite'
 import { sandbox } from '../src/missions/sandbox'
 import { Sim } from '../src/sim/sim'
+import { readFileSync } from 'node:fs'
+import { applyEdit } from '../scripts/lab-patch'
+import { issueFor, smallEdits } from '../src/ui/lab-send'
 
 const keep = JSON.parse(JSON.stringify(MAPS))
 afterEach(() => { MAPS.sandbox = JSON.parse(JSON.stringify(keep.sandbox)); MAPS.frost = JSON.parse(JSON.stringify(keep.frost)) })
@@ -75,5 +78,28 @@ describe('Mission ground plans (src/data/maps.ts, edited in the map lab)', () =>
       for (const p of [...D.points, ...D.garrisons.flatMap(g => g.men), ...Object.values(D.anchors)]) expect(on(p)).toBe(true)
       expect(D.standardPowers.every(p => D.powers.includes(p))).toBe(true)
     }
+  })
+  it('the map lab sends only what changed: moving a rock and editing a wave fits in the Send to game link', () => {
+    const was = JSON.parse(JSON.stringify(MAPS.frost)), now = JSON.parse(JSON.stringify(MAPS.frost))
+    const i = now.obstacles.findIndex((o: any) => o.k === 'rock')
+    now.obstacles[i].x += 40; now.ski[0].rifles = 9; now.sectors.xs[0] = 300
+    const edits = smallEdits('src/data/maps.ts', ['MAPS', 'frost'], now, was)
+    expect(edits.map(e => e.path.slice(2).join('.')).sort()).toEqual([`obstacles.${i}.x`, 'sectors.xs.0', 'ski.0.rifles'])
+    expect(issueFor('maps', 'Map lab', edits).onClipboard).toBe(false)
+    let text = readFileSync('src/data/maps.ts', 'utf8')
+    for (const e of edits) text = applyEdit(text, e).text
+    expect(text).toContain(`{ k: 'rock', x: ${now.obstacles[i].x}, y: ${now.obstacles[i].y}, r: ${now.obstacles[i].r} }`)
+    expect(text).toContain(`{ at: 55, rifles: 9, mg: 0, bazooka: 0, from: 'north' }`)
+  })
+  it('adding cover or taking a man out of a squad sends just that item, not the whole list', () => {
+    const was = JSON.parse(JSON.stringify(MAPS.sandbox)), now = JSON.parse(JSON.stringify(MAPS.sandbox))
+    now.obstacles.push({ k: 'rock', x: 700, y: 700, r: 20 }); now.garrisons[1].men.splice(2, 1)
+    const edits = smallEdits('src/data/maps.ts', ['MAPS', 'sandbox'], now, was)
+    expect(edits.length).toBe(2)
+    expect(issueFor('maps', 'Map lab', edits).onClipboard).toBe(false)
+    let text = readFileSync('src/data/maps.ts', 'utf8')
+    for (const e of edits) text = applyEdit(text, e).text
+    expect(text).toContain(`{ k: 'rock', x: 100, y: 150, r: 20 },\n      { k: 'rock', x: 700, y: 700, r: 20 },\n    ],`)
+    expect(text).not.toContain(`{ k: 'rifle', x: 1075, y: 515 }`)
   })
 })
