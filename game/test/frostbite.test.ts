@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { rowOf, STATS } from '../src/data/stats'
 import { runBotGame } from '../src/bot/bot'
 import { Convoy, route } from '../src/missions/convoy'
-import { BRIDGE, CONVOY_NEED, frostbite, ROAD } from '../src/missions/frostbite'
+import { BRIDGE, CONVOY_NEED, FORD, frostbite, ROAD } from '../src/missions/frostbite'
+import { sectorName } from '../src/sim/sectors'
 import { reportData } from '../src/sim/report'
 import { Script } from '../src/missions/triggers'
 import { Sim } from '../src/sim/sim'
@@ -174,6 +175,19 @@ describe('Operation Frostbite: the bridge', () => {
     expect(sim.world.pointBlocked(BRIDGE.x, BRIDGE.y)).toBe(true)
     for (const t of convoy(sim).trucks) expect(t.route).toBe(sim.ms.track)
     expect(sim.ms.track.slow).toBe(STATS.convoy.trackSpeed)
+  })
+})
+
+describe('Operation Frostbite: sectors', () => {
+  it('sector lines follow the pass: the bridge is C2, the ford D1, the outpost E1, and each ambush team starts inside one sector', () => {
+    const sim = new Sim(frostbite, { seed: 5, noRifles: true }), at = (p: { x: number; y: number }) => sectorName(sim.sectorOf(p))
+    expect(at(BRIDGE)).toBe('C2'); expect(at(BRIDGE.w)).toBe('C2'); expect(at(BRIDGE.e)).toBe('C2')
+    expect(at(FORD)).toBe('D1')
+    const op = sim.point('outpost')
+    for (const [dx, dy] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) expect(at({ x: op.x + dx * op.r, y: op.y + dy * op.r })).toBe('E1')
+    const teams = sim.squads.filter(q => q.side === 'olive')
+    for (const sq of teams) expect(new Set(sq.members.map(at)).size).toBe(1)
+    expect(teams.map(q => at(q.members[0])).sort()).toEqual(['B3', 'C2', 'D2', 'D3', 'E1', 'E2'])
   })
 })
 

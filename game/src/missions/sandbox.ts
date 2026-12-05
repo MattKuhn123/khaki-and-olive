@@ -63,7 +63,8 @@ export const sandbox: MissionDef = {
   id: 'sandbox', number: 1, name: 'Operation Sandbox', sub: 'Dry wadi crossing', biome: 'Desert',
   pitch: 'Take the Radio Mast and the Well, then hold both through eight olive waves.',
   size: { w: 1500, h: 950 }, mapSeed: 1977,
-  sectors: { cols: 6, rows: 4 },
+  // Lines fit the ground: the Mast ridge is A1, the Well village C2, the trucks B4, the patrol B2.
+  sectors: { xs: [495, 985, 1280], ys: [360, 610, 800] },
   obstacles,
   points: [
     { id: 'mast', name: 'Radio Mast', x: 366, y: 272, r: 75, owner: 'olive' },
