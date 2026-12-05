@@ -6,6 +6,7 @@ import { MISSIONS } from './missions'
 import type { MissionDef } from './missions/types'
 import { Renderer } from './render/renderer'
 import { icon } from './ui/icons'
+import { unitIconCanvas } from './ui/unit-icon'
 import { HUD, type HudSettings } from './data/hud'
 import { applyHud } from './ui/hud-apply'
 import { clamp, dist } from './sim/geom'
@@ -156,15 +157,17 @@ function updateCards() {
 
 // ---------------- call-in and support buttons ----------------
 // One row of icon buttons: rifles and the specials, then (after a thin line) the powers you brought.
-function callButton(id: string, cls: string, title: string, onClick: () => void, short = '', full = ''): HTMLButtonElement {
+// unit: the unit kind whose map icon the button shows (call-ins); without one it gets a drawn power icon
+function callButton(id: string, cls: string, title: string, onClick: () => void, short = '', full = '', unit = ''): HTMLButtonElement {
   const b = document.createElement('button'); b.type = 'button'; b.className = 'cb ' + cls; b.title = title; b.setAttribute('aria-label', title)
-  b.innerHTML = `${icon(id, 22)}<span class="nm s">${short}</span><span class="nm f">${full}</span><span class="sub"></span>`; b.addEventListener('click', onClick); return b
+  b.innerHTML = `${unit ? '' : icon(id, 22)}<span class="nm s">${short}</span><span class="nm f">${full}</span><span class="sub"></span>`
+  if (unit) b.prepend(unitIconCanvas(unit, hud.calls.iconSize)); b.addEventListener('click', onClick); return b
 }
 function buildCallIn() {
   const box = $('callin'); box.innerHTML = ''; if (!sim) return
-  const r = callButton('rifles', 'call', 'Riflemen: endless grunts (R)', callRifles, 'Rifles', 'Riflemen'); r.id = 'call-rifles'; box.appendChild(r)
+  const r = callButton('rifles', 'call', 'Riflemen: endless grunts (R)', callRifles, 'Rifles', 'Riflemen', 'rifle'); r.id = 'call-rifles'; box.appendChild(r)
   for (const id of sim.roster) {
-    const S = STATS.specials[id], b = callButton(id, 'call', `${S.label}: ${S.beats}`, () => callIn(id), S.short, S.label); b.id = 'call-' + id; box.appendChild(b)
+    const S = STATS.specials[id], b = callButton(id, 'call', `${S.label}: ${S.beats}`, () => callIn(id), S.short, S.label, S.men[0]); b.id = 'call-' + id; box.appendChild(b)
   }
   if (!sim.powers.length) return
   const sep = document.createElement('span'); sep.className = 'sep'; box.appendChild(sep)
@@ -494,7 +497,7 @@ if (hudLab) {
   const a = liveSquads()[0]; if (a) select(a)
   window.addEventListener('message', e => {
     const d = e.data || {}
-    if (d.hud) { hud = d.hud; applyHud(hud); buildCards(); uiRadio(); ui(); rend.resize() }
+    if (d.hud) { hud = d.hud; applyHud(hud); buildCards(); buildCallIn(); uiRadio(); ui(); rend.resize() }
     if (d.restart) { startGame(mission.standardPowers); const q = liveSquads()[0]; if (q) select(q) }
     if (d.call) { armCall(d.call) }
   })
