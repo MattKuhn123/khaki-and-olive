@@ -6,11 +6,14 @@
 import { audioInit, sfx } from './audio/audio'
 import { Bot } from './bot/bot'
 import type { LabGame } from './bot/lab-games'
-import { MAPS, type FrostMap, type GarrisonSpec, type MapBase, type SandboxMap } from './data/maps'
+import { MAPS, type Biome, type CustomMap, type FrostMap, type GarrisonSpec, type MapBase, type SandboxMap } from './data/maps'
 import { POWERS } from './data/powers'
 import { STATS, type PowerId, type UnitKind } from './data/stats'
 import { guardSliders } from './lab-touch'
-import { MISSIONS } from './missions'
+import { allMissions } from './missions'
+import { goalName } from './missions/custom'
+import { inPoly } from './sim/world'
+import { segPointDist } from './sim/geom'
 import type { ObstacleSpec } from './missions/types'
 import { Renderer } from './render/renderer'
 import type { Pt } from './sim/geom'
@@ -22,7 +25,8 @@ import { mountLabNav } from './ui/lab-nav'
 import { smallEdits, wireSend } from './ui/lab-send'
 mountLabNav('maps')
 
-type Mid = 'sandbox' | 'frost'
+/** 'sandbox', 'frost', or the id of a map made here ('c-...'). */
+type Mid = string
 const $ = (id: string) => document.getElementById(id)!
 const clone = <T>(o: T): T => JSON.parse(JSON.stringify(o))
 const esc = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
@@ -30,6 +34,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const round = (v: number) => Math.round(v)
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`
 const parseT = (v: string) => { const m = /^\s*(\d+)\s*:\s*(\d{1,2})\s*$/.exec(v); return m ? +m[1] * 60 + +m[2] : Number(v) }
+/** The missions written in code; maps made in the lab are MAPS.custom. */
 const MIDS: Mid[] = ['sandbox', 'frost']
 const KINDS: UnitKind[] = ['rifle', 'mg', 'bazooka', 'flame', 'tank']
 const KIND_NAME: Record<string, string> = { rifle: 'Rifle', mg: 'MG', bazooka: 'Bazooka', flame: 'Flamer', tank: 'Tank' }
@@ -37,26 +42,43 @@ const POWER_IDS = Object.keys(STATS.powers) as PowerId[]
 
 // ---------------- the data being edited ----------------
 // DEF is the game's own version. Edits stay in this browser (only the changed sections are kept).
-const DEF = clone(MAPS) as Record<Mid, any>
+const DEF = clone(MAPS) as any
 const SAVE = 'kao2-maplab'
 let mid: Mid = 'sandbox', tab = 'picked'
 try {
   const s = JSON.parse(localStorage.getItem(SAVE) || 'null')
   if (s?.changes) for (const m of MIDS) for (const [k, v] of Object.entries(s.changes[m] ?? {})) if (k in (MAPS as any)[m]) (MAPS as any)[m][k] = v
-  if (MIDS.includes(s?.mid)) mid = s.mid
+  // maps made here: the lab keeps its whole list
+  if (Array.isArray(s?.custom)) MAPS.custom = s.custom
+  if (MIDS.includes(s?.mid) || MAPS.custom.some(c => c.id === s?.mid)) mid = s.mid
   if (typeof s?.tab === 'string') tab = s.tab
 } catch (_) { /* */ }
-const D = () => (MAPS as any)[mid] as MapBase & Partial<SandboxMap> & Partial<FrostMap>
+const isCustom = (m: Mid = mid) => m.startsWith('c-')
+/** A mission's map: Sandbox or Frostbite, or one made in the lab. */
+const mapOf = (m: Mid, root: any = MAPS) => (isCustom(m) ? root.custom.find((c: CustomMap) => c.id === m) : root[m])
+const D = () => mapOf(mid) as MapBase & Partial<SandboxMap> & Partial<FrostMap> & Partial<CustomMap>
+const C = () => mapOf(mid) as CustomMap
+/** The game's own version of a mission's map (none for a map made here and not sent yet). */
+const DEFof = (m: Mid = mid) => mapOf(m, DEF) as any
 const SB = () => MAPS.sandbox, FR = () => MAPS.frost
-const mission = () => MISSIONS.find(m => m.id === mid)!
+const mission = () => allMissions().find(m => m.id === mid)!
+const allMids = () => [...MIDS, ...MAPS.custom.map(c => c.id)]
 
-/** The sections that differ from the game, per mission. */
+/** The sections that differ from the game, per mission (every section of a new map). */
 function diff() {
-  const out: Partial<Record<Mid, Record<string, unknown>>> = {}
-  for (const m of MIDS) for (const k of Object.keys(DEF[m])) if (!same((MAPS as any)[m][k], DEF[m][k])) (out[m] ??= {})[k] = (MAPS as any)[m][k]
+  const out: Record<Mid, Record<string, unknown>> = {}
+  for (const m of allMids()) {
+    const now = mapOf(m), was = DEFof(m)
+    for (const k of Object.keys(now)) if (!was || !same(now[k], was[k])) (out[m] ??= {})[k] = now[k]
+  }
   return out
 }
-const save = () => { try { localStorage.setItem(SAVE, JSON.stringify({ changes: diff(), mid, tab })) } catch (_) { /* private mode */ } }
+/** Maps deleted here that the game still has. */
+const deleted = () => (DEF.custom as CustomMap[]).filter(c => !MAPS.custom.some(x => x.id === c.id)).map(c => c.name)
+const save = () => {
+  const changes = diff(); for (const k of Object.keys(changes)) if (isCustom(k)) delete changes[k]
+  try { localStorage.setItem(SAVE, JSON.stringify({ changes, custom: same(MAPS.custom, DEF.custom) ? undefined : MAPS.custom, mid, tab })) } catch (_) { /* private mode */ }
+}
 
 // ---------------- the map ----------------
 const cv = $('field') as HTMLCanvasElement
@@ -77,6 +99,9 @@ function rebuild(repaint = true) {
 type Sel =
   | { t: 'ob'; i: number } | { t: 'pt'; i: number } | { t: 'man'; g: number; m: number } | { t: 'gar'; g: number }
   | { t: 'route'; i: number } | { t: 'lane'; i: number } | { t: 'armor' } | { t: 'rally' } | { t: 'xs'; i: number } | { t: 'ys'; i: number }
+  // painted ground on maps made here: a line or an outline (or one of its dots), a ford or bridge,
+  // a target to blow up, a spot where olive waves come in
+  | { t: 'line'; i: number; p?: number } | { t: 'area'; i: number; p?: number } | { t: 'cross'; i: number } | { t: 'target'; i: number } | { t: 'entry'; i: number }
 let sel: Sel | null = null, hover: Sel | null = null
 const PATROL = -1
 /** Garrison g, or the Sandbox patrol (g = -1) dressed up as one. */
@@ -89,6 +114,7 @@ const centroid = (pts: Pt[]) => ({ x: pts.reduce((a, p) => a + p.x, 0) / Math.ma
 const tagAt = (g: GarrisonSpec) => { const c = centroid(g.men); return { x: c.x, y: Math.max(...g.men.map(m => m.y)) + 22 } }
 const sameSel = (a: Sel | null, b: Sel | null) => same(a, b)
 
+const AREA_NAME: Record<string, string> = { marsh: 'Marsh', water: 'Lake', paved: 'Town ground' }
 function obCenter(o: ObstacleSpec): Pt { return 'w' in o ? { x: o.x + o.w / 2, y: o.y + o.h / 2 } : { x: o.x, y: o.y } }
 function inOb(o: ObstacleSpec, p: Pt, pad: number) {
   if ('w' in o) return p.x >= o.x - pad && p.x <= o.x + o.w + pad && p.y >= o.y - pad && p.y <= o.y + o.h + pad
@@ -99,6 +125,7 @@ function sizeHandle(s: Sel | null): Pt | null {
   if (!s) return null
   if (s.t === 'ob') { const o = D().obstacles[s.i]; if (!o) return null; return 'w' in o ? { x: o.x + o.w, y: o.y + o.h } : { x: o.x + o.r * 0.7071, y: o.y + o.r * 0.7071 } }
   if (s.t === 'pt') { const p = D().points[s.i]; return p ? { x: p.x + p.r, y: p.y } : null }
+  if (s.t === 'cross') { const c = C().crossings[s.i]; return c ? { x: c.x + c.r, y: c.y } : null }
   return null
 }
 
@@ -106,6 +133,15 @@ function hitTest(p: Pt): { sel: Sel; resize?: boolean } | null {
   const tol = 9 / rend.view.sc, d = D()
   const near = (q: Pt, r = tol) => Math.hypot(q.x - p.x, q.y - p.y) <= r
   const h = sizeHandle(sel); if (h && near(h, tol * 1.2)) return { sel: sel!, resize: true }
+  if (isCustom()) {
+    const c = C()
+    // the dots of the picked line or outline come first, so they can be dragged
+    const on = sel && (sel.t === 'line' || sel.t === 'area') ? sel : null
+    if (on) { const L = on.t === 'line' ? c.lines[on.i] : c.areas[on.i]; if (L) for (let k = 0; k < L.pts.length; k++) if (near(L.pts[k], tol * 1.2)) return { sel: { t: on.t, i: on.i, p: k } } }
+    for (let i = 0; i < c.goal.targets.length; i++) if (near(c.goal.targets[i], tol * 2.2)) return { sel: { t: 'target', i } }
+    for (let i = 0; i < c.entries.length; i++) if (near(c.entries[i], tol * 2)) return { sel: { t: 'entry', i } }
+    for (let i = 0; i < c.crossings.length; i++) if (near(c.crossings[i], Math.max(tol, c.crossings[i].r * 0.6))) return { sel: { t: 'cross', i } }
+  }
   for (let i = 0; i < d.points.length; i++) if (near(d.points[i], tol * 1.8)) return { sel: { t: 'pt', i } }
   if (mid === 'frost' && near(d.anchors.rally, tol * 1.8)) return { sel: { t: 'rally' } }
   for (const g of garList()) { const G = gar(g)!; for (let m = 0; m < G.men.length; m++) if (near(G.men[m], Math.max(tol, 7))) return { sel: { t: 'man', g, m } } }
@@ -114,9 +150,14 @@ function hitTest(p: Pt): { sel: Sel; resize?: boolean } | null {
     if (mid === 'sandbox') {
       const r = SB().patrol.route; for (let i = 0; i < r.length; i++) if (near(r[i], tol * 1.3)) return { sel: { t: 'route', i } }
       const L = SB().lanes; for (let i = 0; i < L.length; i++) if (near({ x: L[i], y: 22 }, tol * 2)) return { sel: { t: 'lane', i } }
-    } else if (near(FR().armorFrom, tol * 2)) return { sel: { t: 'armor' } }
+    } else if (mid === 'frost' && near(FR().armorFrom, tol * 2)) return { sel: { t: 'armor' } }
   }
   for (let i = d.obstacles.length - 1; i >= 0; i--) if (inOb(d.obstacles[i], p, 2 / rend.view.sc)) return { sel: { t: 'ob', i } }
+  if (isCustom()) {
+    const c = C()
+    for (let i = c.lines.length - 1; i >= 0; i--) { const L = c.lines[i]; for (let k = 1; k < L.pts.length; k++) if (segPointDist(L.pts[k - 1].x, L.pts[k - 1].y, L.pts[k].x, L.pts[k].y, p.x, p.y) <= Math.max(tol, L.w / 2)) return { sel: { t: 'line', i } } }
+    for (let i = c.areas.length - 1; i >= 0; i--) if (c.areas[i].pts.length >= 3 && inPoly(p, c.areas[i].pts)) return { sel: { t: 'area', i } }
+  }
   if (show.sectors) {
     const xs = d.sectors.xs, ys = d.sectors.ys
     for (let i = 0; i < xs.length; i++) if (Math.abs(p.x - xs[i]) <= tol) return { sel: { t: 'xs', i } }
@@ -129,8 +170,14 @@ function describe(s: Sel | null): string {
   if (!s) return ''
   const d = D()
   switch (s.t) {
-    case 'ob': { const o = d.obstacles[s.i]; return o ? ({ rock: 'Rock', scrub: 'Scrub', bld: 'Building', bags: 'Sandbags', post: 'Landmark', gorge: 'Gorge' } as any)[o.k] : '' }
+    case 'ob': { const o = d.obstacles[s.i]; return o ? (o.k === 'bld' && o.enter ? 'Building (can be entered)' : ({ rock: 'Rock', scrub: 'Scrub', bld: 'Building', bags: 'Sandbags', post: 'Landmark', gorge: 'Gorge' } as any)[o.k]) : '' }
+    case 'line': { const L = C().lines[s.i]; return L ? `${L.k === 'river' ? 'River' : C().biome === 'urban' ? 'Street' : 'Road'}${s.p !== undefined ? `, dot ${s.p + 1}` : ''}` : '' }
+    case 'area': { const A = C().areas[s.i]; return A ? `${AREA_NAME[A.k]}${s.p !== undefined ? `, dot ${s.p + 1}` : ''}` : '' }
+    case 'cross': return C().crossings[s.i]?.k === 'ford' ? 'Ford' : 'Bridge'
+    case 'target': return `Target: ${C().goal.targets[s.i]?.name ?? ''}`
+    case 'entry': return `Olive wave entry ${s.i + 1}`
     case 'pt': return d.points[s.i]?.base ? `${d.points[s.i].name} (khaki base)` : `${d.points[s.i]?.name} (objective)`
+    default: return ''
     case 'man': { const G = gar(s.g); return G ? `${KIND_NAME[G.men[s.m]?.k] ?? ''} in ${G.name}` : '' }
     case 'gar': return gar(s.g)?.name ?? ''
     case 'route': return `Patrol route, stop ${s.i + 1}`
@@ -171,6 +218,11 @@ function beginDrag(s: Sel, resize: boolean, p: Pt) {
     case 'rally': orig = { anchors: clone(d.anchors), tape: clone(d.tape) }; ground = true; break
     case 'xs': orig = d.sectors.xs[s.i]; break
     case 'ys': orig = d.sectors.ys[s.i]; break
+    case 'line': orig = clone(C().lines[s.i].pts); ground = true; break
+    case 'area': orig = clone(C().areas[s.i].pts); ground = true; break
+    case 'cross': orig = clone(C().crossings[s.i]); ground = true; break
+    case 'target': orig = clone(C().goal.targets[s.i]); break
+    case 'entry': orig = clone(C().entries[s.i]); break
   }
   drag = { sel: s, resize, start: p, orig, units, moved: false, ground }
 }
@@ -204,6 +256,16 @@ function dragTo(p: Pt) {
     case 'rally': moveStart(o, dx, dy); break
     case 'xs': { const xs = d.sectors.xs; xs[s.i] = Math.max((xs[s.i - 1] ?? 0) + 40, Math.min((xs[s.i + 1] ?? W()) - 40, round(o + dx))); break }
     case 'ys': { const ys = d.sectors.ys; ys[s.i] = Math.max((ys[s.i - 1] ?? 0) + 40, Math.min((ys[s.i + 1] ?? H()) - 40, round(o + dy))); break }
+    case 'line': case 'area': {
+      // a dot moves alone (lines may run off the map edge); the whole thing moves together
+      const L = s.t === 'line' ? C().lines[s.i] : C().areas[s.i]
+      if (s.p !== undefined) L.pts[s.p] = { x: round(o[s.p].x + dx), y: round(o[s.p].y + dy) }
+      else L.pts = o.map((q: Pt) => ({ x: round(q.x + dx), y: round(q.y + dy) }))
+      break
+    }
+    case 'cross': { const c = C().crossings[s.i]; if (drag.resize) c.r = Math.max(20, round(Math.hypot(p.x - c.x, p.y - c.y))); else { c.x = clampX(o.x + dx); c.y = clampY(o.y + dy) } break }
+    case 'target': { const t = C().goal.targets[s.i]; t.x = clampX(o.x + dx); t.y = clampY(o.y + dy); break }
+    case 'entry': C().entries[s.i] = { x: clampX(o.x + dx), y: clampY(o.y + dy) }; break
   }
   for (const q of drag.units) { q.u.x = q.x + dx; q.u.y = q.y + dy }
   if (s.t === 'xs' || s.t === 'ys') (sim as any)._grid = null
@@ -221,8 +283,26 @@ function endDrag() {
 }
 
 // ---------------- adding and removing ----------------
-type Tool = 'select' | 'rock' | 'scrub' | 'bld' | 'bags' | 'squad'
+type Tool = 'select' | 'rock' | 'scrub' | 'bld' | 'house' | 'bags' | 'squad' | 'road' | 'river' | 'marsh' | 'water' | 'paved' | 'ford' | 'bridge' | 'objective' | 'target' | 'entry'
 let tool: Tool = 'select'
+/** A line or outline being drawn, dot by dot. */
+let drawing: { kind: 'road' | 'river' | 'marsh' | 'water' | 'paved'; pts: Pt[] } | null = null
+const LINE_TOOLS = ['road', 'river'], AREA_TOOLS = ['marsh', 'water', 'paved']
+const FINISH = ' Click to add dots. Double-click (or Enter) to finish, Esc to cancel.'
+/** Tools only maps made here have: painting the ground, objectives, targets, wave entries. */
+const CUSTOM_TOOLS: { id: Tool; label: string; help: string }[] = [
+  { id: 'house', label: '+ Open building', help: 'Click the map to drop a building men can go into: they shoot out of it and are hard to hit. Flamers and tank shells clear it.' },
+  { id: 'road', label: '+ Road / street', help: 'A road (a street in town). Convoys drive along roads, and roads cross marsh without slowing anyone.' + FINISH },
+  { id: 'river', label: '+ River', help: 'A deep river: nobody crosses except at a ford or a bridge.' + FINISH },
+  { id: 'marsh', label: '+ Marsh', help: 'Outline a marsh: men wade slowly, tanks nearly stop.' + FINISH },
+  { id: 'water', label: '+ Lake', help: 'Outline deep water: blocks everyone, like a river.' + FINISH },
+  { id: 'paved', label: '+ Town ground', help: 'Outline paved town ground. Looks only.' + FINISH },
+  { id: 'ford', label: '+ Ford', help: 'Click on a river to make a ford: wade across, slow like marsh.' },
+  { id: 'bridge', label: '+ Bridge', help: 'Click on a river to put a bridge over it.' },
+  { id: 'objective', label: '+ Objective', help: 'Click the map to add an objective olive holds (take & hold; the convoy drives to the one at the end of its road).' },
+  { id: 'target', label: '+ Target', help: 'Click the map to add a target to blow up (the destroy goal).' },
+  { id: 'entry', label: '+ Wave entry', help: 'Click near the map edge to add a spot where olive waves come in.' },
+]
 const TOOLS: { id: Tool; label: string; help: string }[] = [
   { id: 'select', label: 'Pick & drag', help: 'Drag things on the map to move them. Click one to see its settings.' },
   { id: 'rock', label: '+ Rock', help: 'Click the map to drop a rock: hard cover, blocks sight and movement.' },
@@ -233,6 +313,24 @@ const TOOLS: { id: Tool; label: string; help: string }[] = [
 ]
 function place(p: Pt) {
   const d = D(), x = clampX(p.x), y = clampY(p.y)
+  if (LINE_TOOLS.includes(tool) || AREA_TOOLS.includes(tool)) {
+    const q = { x: round(p.x), y: round(p.y) }
+    if (!drawing) drawing = { kind: tool as any, pts: [] }
+    const last = drawing.pts[drawing.pts.length - 1]
+    if (!last || Math.hypot(last.x - q.x, last.y - q.y) > 4 / rend.view.sc) drawing.pts.push(q)
+    updateTag(); return
+  }
+  if (isCustom()) {
+    const c = C()
+    if (tool === 'ford' || tool === 'bridge') { c.crossings.push({ k: tool, x, y, r: 36 }); sel = { t: 'cross', i: c.crossings.length - 1 }; done(true); return }
+    if (tool === 'target') { c.goal.targets.push({ name: `Target ${c.goal.targets.length + 1}`, x, y }); sel = { t: 'target', i: c.goal.targets.length - 1 }; done(false); return }
+    if (tool === 'entry') { c.entries.push({ x, y }); sel = { t: 'entry', i: c.entries.length - 1 }; done(false); return }
+    if (tool === 'objective') {
+      let n = c.points.length + 1; while (c.points.some(q => q.id === `obj${n}`)) n++
+      c.points.push({ id: `obj${n}`, name: `Objective ${n}`, x, y, r: 55, owner: 'olive' }); sel = { t: 'pt', i: c.points.length - 1 }; done(false); return
+    }
+    if (tool === 'house') { d.obstacles.push({ k: 'bld', x: x - 35, y: y - 25, w: 70, h: 50, enter: true }); sel = { t: 'ob', i: d.obstacles.length - 1 }; done(true); return }
+  }
   if (tool === 'squad') {
     const n = d.garrisons.length + 1
     d.garrisons.push({ name: `Olive squad ${n}`, key: 'X', men: [{ k: 'rifle', x: x - 26, y }, { k: 'rifle', x, y }, { k: 'rifle', x: x + 26, y }] })
@@ -243,9 +341,39 @@ function place(p: Pt) {
   d.obstacles.push(ob); sel = { t: 'ob', i: d.obstacles.length - 1 }; tab = 'picked'
   setTool('select'); changed(true); buildTabs(); buildPane()
 }
+/** After placing something: pick it, show its settings, back to Pick & drag. */
+function done(ground: boolean) { tab = 'picked'; setTool('select'); changed(ground); buildTabs(); buildPane() }
+/** Finish the line or outline being drawn (it needs 2 dots, an outline 3). */
+function finishDrawing() {
+  const dr = drawing; drawing = null
+  if (!dr || !isCustom()) return
+  const c = C()
+  if (LINE_TOOLS.includes(dr.kind) && dr.pts.length >= 2) { c.lines.push({ k: dr.kind as 'road' | 'river', w: dr.kind === 'river' ? 44 : C().biome === 'urban' ? 22 : 18, pts: dr.pts }); sel = { t: 'line', i: c.lines.length - 1 } }
+  else if (AREA_TOOLS.includes(dr.kind) && dr.pts.length >= 3) { c.areas.push({ k: dr.kind as 'marsh' | 'water' | 'paved', pts: dr.pts }); sel = { t: 'area', i: c.areas.length - 1 } }
+  else { updateTag(); return }
+  done(true)
+}
 function remove(s: Sel | null) {
   if (!s) return
   const d = D()
+  if (isCustom()) {
+    const c = C()
+    if ((s.t === 'line' || s.t === 'area') && s.p !== undefined) {
+      const L = s.t === 'line' ? c.lines[s.i] : c.areas[s.i]
+      if (L.pts.length > (s.t === 'line' ? 2 : 3)) { L.pts.splice(s.p, 1); sel = { t: s.t, i: s.i }; changed(true) }
+      return
+    }
+    if (s.t === 'line') { c.lines.splice(s.i, 1); sel = null; changed(true); return }
+    if (s.t === 'area') { c.areas.splice(s.i, 1); sel = null; changed(true); return }
+    if (s.t === 'cross') { c.crossings.splice(s.i, 1); sel = null; changed(true); return }
+    if (s.t === 'target') { c.goal.targets.splice(s.i, 1); sel = null; changed(false); return }
+    if (s.t === 'entry') {
+      // waves that came in here move to the first entry; later entries shift down one
+      c.entries.splice(s.i, 1); for (const w of c.waves) w.from = w.from === s.i ? 0 : w.from > s.i ? w.from - 1 : w.from
+      sel = null; changed(false); return
+    }
+    if (s.t === 'pt' && !d.points[s.i].base) { d.points.splice(s.i, 1); sel = null; changed(false); return }
+  }
   if (s.t === 'ob') { d.obstacles.splice(s.i, 1); sel = null; changed(true); return }
   if (s.t === 'man') {
     const G = gar(s.g)!
@@ -259,10 +387,17 @@ function remove(s: Sel | null) {
   if (s.t === 'lane' && SB().lanes.length > 1) { SB().lanes.splice(s.i, 1); sel = null; changed(false); return }
   if (s.t === 'xs' || s.t === 'ys') { d.sectors[s.t].splice(s.i, 1); sel = null; changed(false) }
 }
+const toolsHere = () => [...TOOLS, ...(isCustom() ? CUSTOM_TOOLS : [])]
+function buildTools() {
+  $('tools').innerHTML = toolsHere().map(t => `<button type="button" data-t="${t.id}">${t.label}</button>`).join('')
+  $('tools').querySelectorAll<HTMLElement>('button').forEach(b => b.addEventListener('click', () => setTool(b.dataset.t as Tool)))
+  setTool(toolsHere().some(t => t.id === tool) ? tool : 'select')
+}
 function setTool(t: Tool) {
+  if (drawing && drawing.kind !== t) finishDrawing()
   tool = t
   document.querySelectorAll<HTMLElement>('#tools button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.t === t)))
-  $('toolhelp').textContent = TOOLS.find(x => x.id === t)!.help
+  $('toolhelp').textContent = toolsHere().find(x => x.id === t)!.help
   cv.style.cursor = t === 'select' ? 'default' : 'crosshair'
 }
 
@@ -298,16 +433,18 @@ cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up)
 cv.addEventListener('pointerleave', () => { hover = null; updateTag() })
 cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBoundingClientRect(); rend.zoomAt(rend.view.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX - r.left, e.clientY - r.top) }, { passive: false })
 cv.addEventListener('contextmenu', e => e.preventDefault())
+cv.addEventListener('dblclick', () => { if (drawing) finishDrawing() })
 document.addEventListener('keydown', e => {
   const t = e.target as HTMLElement
   if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return
   if ((e.key === 'Delete' || e.key === 'Backspace') && sel && !watching) { e.preventDefault(); remove(sel); buildPane() }
-  if (e.key === 'Escape') { setTool('select'); sel = null; buildPane() }
+  if (e.key === 'Enter' && drawing) { e.preventDefault(); finishDrawing(); return }
+  if (e.key === 'Escape') { drawing = null; setTool('select'); sel = null; buildPane() }
 })
 function updateTag() {
   if (watching) return
   const what = drag ? describe(drag.sel) : hover ? describe(hover) : sel ? describe(sel) : ''
-  $('tag').textContent = tool !== 'select' ? TOOLS.find(x => x.id === tool)!.help : what || `${mission().name}: drag anything to move it`
+  $('tag').textContent = drawing ? `${drawing.pts.length} dot${drawing.pts.length === 1 ? '' : 's'}. Double-click or Enter to finish, Esc to cancel.` : tool !== 'select' ? toolsHere().find(x => x.id === tool)!.help : what || `${mission().name}: drag anything to move it`
 }
 
 // ---------------- drawing on top of the game's map ----------------
@@ -381,13 +518,44 @@ function overlay() {
         ctx.beginPath(); ctx.moveTo(x, 4); ctx.lineTo(x, 60); ctx.moveTo(x - 9, 48); ctx.lineTo(x, 60); ctx.lineTo(x + 9, 48); ctx.stroke()
         handle(x, 22, on, '#93a35a'); label(`Wave lane ${i + 1}`, x, 74, '#dfe6c8', 'rgba(67,79,38,.92)')
       })
-    } else {
+    } else if (mid === 'frost') {
       const a = FR().armorFrom; handle(a.x, a.y, isSel({ t: 'armor' }), '#93a35a'); label(`Olive tank comes in at ${Math.round(FR().armorAt * 100)}%`, a.x - 60, a.y + 18 * px, '#dfe6c8', 'rgba(67,79,38,.92)')
       const n = (f: string) => FR().ski.filter(s => s.from === f).length
       label(`Ski troops: ${n('north')} waves`, W() / 2, 14 * px, '#dfe6c8', 'rgba(67,79,38,.92)')
       label(`Ski: ${n('west')}`, 30 * px, H() / 2 - 100, '#dfe6c8', 'rgba(67,79,38,.92)')
       label(`Ski: ${n('east')}`, W() - 30 * px, H() / 2, '#dfe6c8', 'rgba(67,79,38,.92)')
     }
+  }
+  // painted ground, targets and wave entries on maps made here
+  if (isCustom()) {
+    const c = C()
+    const poly = (pts: Pt[], close: boolean) => { ctx.beginPath(); pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y))); if (close) ctx.closePath() }
+    c.lines.forEach((L, i) => {
+      const on = isSel({ t: 'line', i }) || (sel?.t === 'line' && sel.i === i)
+      if (!on && !show.cover) return
+      ctx.strokeStyle = on ? '#e27a3b' : L.k === 'river' ? 'rgba(60,110,140,.7)' : 'rgba(27,29,22,.45)'; ctx.lineWidth = (on ? 2.2 : 1) * px; ctx.setLineDash(on ? [] : [4 * px, 4 * px])
+      poly(L.pts, false); ctx.stroke(); ctx.setLineDash([])
+      if (sel?.t === 'line' && sel.i === i) L.pts.forEach((q, k) => handle(q.x, q.y, sel?.t === 'line' && sel.p === k))
+    })
+    c.areas.forEach((A, i) => {
+      const on = isSel({ t: 'area', i }) || (sel?.t === 'area' && sel.i === i)
+      if (!on && !show.cover) return
+      ctx.strokeStyle = on ? '#e27a3b' : 'rgba(27,29,22,.4)'; ctx.lineWidth = (on ? 2.2 : 1) * px; ctx.setLineDash(on ? [] : [4 * px, 4 * px])
+      poly(A.pts, true); ctx.stroke(); ctx.setLineDash([])
+      if (sel?.t === 'area' && sel.i === i) A.pts.forEach((q, k) => handle(q.x, q.y, sel?.t === 'area' && sel.p === k))
+    })
+    if (drawing) {
+      ctx.strokeStyle = '#e27a3b'; ctx.lineWidth = 2 * px; ctx.setLineDash([6 * px, 4 * px]); poly(drawing.pts, AREA_TOOLS.includes(drawing.kind)); ctx.stroke(); ctx.setLineDash([])
+      drawing.pts.forEach(q => handle(q.x, q.y, false, '#e27a3b'))
+    }
+    c.crossings.forEach((q, i) => { const on = isSel({ t: 'cross', i }); ctx.strokeStyle = on ? '#e27a3b' : 'rgba(235,228,207,.8)'; ctx.lineWidth = (on ? 2.2 : 1.2) * px; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 7); ctx.stroke(); if (on) label(q.k === 'ford' ? 'Ford' : 'Bridge', q.x, q.y - q.r - 10 * px) })
+    const g = c.goal.type
+    c.goal.targets.forEach((t, i) => { const on = isSel({ t: 'target', i }); ctx.strokeStyle = on ? '#e27a3b' : g === 'destroy' ? '#e6d39e' : 'rgba(235,228,207,.4)'; ctx.lineWidth = 2 * px; ctx.strokeRect(t.x - 16, t.y - 14, 32, 28); if (g !== 'destroy') label(`${t.name} (only for the destroy goal)`, t.x, t.y - 26 * px); else if (on) label(t.name, t.x, t.y - 26 * px) })
+    if (show.olive) c.entries.forEach((q, i) => {
+      const n = c.waves.filter(w => (c.entries[w.from] ? w.from : 0) === i).length
+      handle(q.x, q.y, isSel({ t: 'entry', i }), '#93a35a'); label(`Waves in: ${n}`, Math.max(46 * px, Math.min(W() - 46 * px, q.x)), Math.max(14 * px, Math.min(H() - 14 * px, q.y + 16 * px)), '#dfe6c8', 'rgba(67,79,38,.92)')
+    })
+    if (g === 'escort') { const R = c.lines.filter(l => l.k === 'road')[c.goal.road]; if (R?.pts.length) { const e = R.pts[R.pts.length - 1], b = R.pts[0]; label('Convoy starts', b.x, b.y - 14 * px, '#1b1d16', '#cdb47b'); label('Convoy goal', e.x, e.y - 14 * px, '#1b1d16', '#cdb47b') } }
   }
   // resize handle for the picked thing
   const h = sizeHandle(sel)
@@ -403,13 +571,14 @@ function changed(ground: boolean) {
 }
 function markChanges() {
   const d = diff(), here = d[mid] ?? {}
-  const names: Record<string, string> = { obstacles: 'cover', points: 'objectives', sectors: 'sector lines', anchors: 'rally spots', tape: 'start area', garrisons: 'olive squads', patrol: 'patrol', waves: 'waves', lanes: 'wave lanes', mastReveal: 'Mast reveal', medals: 'medals', powers: 'powers', standardPowers: 'standard powers', ski: 'ski waves', sappers: 'sappers', armorAt: 'olive tank', armorFrom: 'olive tank', mortarsFrom: 'mortars' }
+  const names: Record<string, string> = { lines: 'roads and rivers', areas: 'marsh, lakes, town ground', crossings: 'fords and bridges', goal: 'goal', entries: 'wave entries', briefing: 'briefing', name: 'name', sub: 'name', biome: 'ground', size: 'size', id: 'new map', obstacles: 'cover', points: 'objectives', sectors: 'sector lines', anchors: 'rally spots', tape: 'start area', garrisons: 'olive squads', patrol: 'patrol', waves: 'waves', lanes: 'wave lanes', mastReveal: 'Mast reveal', medals: 'medals', powers: 'powers', standardPowers: 'standard powers', ski: 'ski waves', sappers: 'sappers', armorAt: 'olive tank', armorFrom: 'olive tank', mortarsFrom: 'mortars' }
   const list = [...new Set(Object.keys(here).map(k => names[k] ?? k))]
-  const other = MIDS.filter(m => m !== mid && d[m]).map(m => MISSIONS.find(x => x.id === m)!.name.replace('Operation ', ''))
-  $('changed').textContent = (list.length ? `Changed: ${list.join(', ')}` : 'No changes yet') + (other.length ? ` · also changed: ${other.join(', ')}` : '')
-  const tabDirty: Record<string, string[]> = { olive: ['garrisons', 'patrol', 'waves', 'lanes', 'ski', 'sappers', 'armorAt', 'armorFrom', 'mortarsFrom'], mission: ['medals', 'powers', 'standardPowers', 'mastReveal', 'sectors'] }
+  const other = allMids().filter(m => m !== mid && d[m]).map(m => allMissions().find(x => x.id === m)!.name.replace('Operation ', ''))
+  const gone = deleted()
+  $('changed').textContent = (!DEFof() ? 'New map, not in the game yet' : list.length ? `Changed: ${list.join(', ')}` : 'No changes yet') + (other.length ? ` · also changed: ${other.join(', ')}` : '') + (gone.length ? ` · deleted: ${gone.join(', ')}` : '')
+  const tabDirty: Record<string, string[]> = { olive: ['garrisons', 'patrol', 'waves', 'lanes', 'ski', 'sappers', 'armorAt', 'armorFrom', 'mortarsFrom', 'entries'], mission: ['medals', 'powers', 'standardPowers', 'mastReveal', 'sectors', 'goal', 'briefing', 'name', 'sub', 'biome'] }
   document.querySelectorAll<HTMLElement>('#tabs button').forEach(b => { const keys = tabDirty[b.dataset.tab!]; b.querySelector('.dot')?.remove(); if (keys?.some(k => k in here)) b.insertAdjacentHTML('beforeend', '<span class="dot">•</span>') })
-  document.querySelectorAll<HTMLElement>('#missions button').forEach(b => { const m = b.dataset.m as Mid; b.querySelector('small')!.textContent = d[m] ? 'changed in the lab' : 'as in the game' })
+  document.querySelectorAll<HTMLElement>('#missions button[data-m]').forEach(b => { const m = b.dataset.m as Mid; b.querySelector('small')!.textContent = !DEFof(m) ? 'new, only in the lab' : d[m] ? 'changed in the lab' : 'as in the game' })
 }
 
 // ---------------- the right-hand panel ----------------
@@ -434,23 +603,31 @@ function buildPane() {
 
 function pickedPane() {
   const d = D(), pane = $('pane'), s = sel
+  if (!s && isCustom()) { pane.innerHTML = `<p class="note">Click something on the map to see its settings here: an objective, a road or river (then drag its dots), a marsh or lake, a ford or bridge, a target, a wave entry, an olive squad, cover or a sector line.</p><p class="note">Paint the ground with the tools on the left. The goal, briefing and ground type are on the Mission tab, the waves on the Olive tab.</p>`; return }
   if (!s) { pane.innerHTML = `<p class="note">Click something on the map to see its settings here: an objective, an olive squad or one of its men, a rock, a sector line${mid === 'sandbox' ? ', a patrol stop or a wave lane' : ', the rally point or where the olive tank comes in'}.</p><p class="note">Use the tools on the left to add cover or a new olive squad.</p>`; return }
   let h = `<h3>${esc(describe(s))}</h3>`
   const del = (txt: string) => `<div class="btns" style="margin-top:8px"><button id="del">${txt}</button></div>`
   if (s.t === 'ob') {
-    const o = d.obstacles[s.i], was = DEF[mid].obstacles[s.i]
+    const o = d.obstacles[s.i], was = DEFof()?.obstacles[s.i]
     h += num('fx', 'Across (x)', o.x, { was: was?.x }) + num('fy', 'Down (y)', o.y, { was: was?.y })
     if ('w' in o) h += num('fw', 'Width', o.w, { min: 6 }) + num('fh', 'Height', o.h, { min: 6 })
     else h += num('fr', 'Radius', o.r, { min: 4 })
+    if (o.k === 'bld') h += `<div class="row"><label for="fenter">Can be entered<small>Men go in, shoot out of the windows and are hard to hit. Tanks can't go in. Flamers and shells hurt them more.</small></label><input type="checkbox" id="fenter" ${o.enter ? 'checked' : ''}></div>`
     h += del('Delete it')
     pane.innerHTML = h
+    const fe = document.getElementById('fenter') as HTMLInputElement | null
+    fe?.addEventListener('change', () => { if (fe.checked) (o as any).enter = true; else delete (o as any).enter; changed(true); buildPane() })
     onNum('fx', v => { o.x = v }, true); onNum('fy', v => { o.y = v }, true)
     onNum('fw', v => { (o as any).w = Math.max(6, v) }, true); onNum('fh', v => { (o as any).h = Math.max(6, v) }, true); onNum('fr', v => { (o as any).r = Math.max(4, v) }, true)
   } else if (s.t === 'pt') {
-    const p = d.points[s.i], was = DEF[mid].points.find((q: any) => q.id === p.id)
+    const p = d.points[s.i], was = DEFof()?.points.find((q: any) => q.id === p.id)
     h += `<p class="note">${p.base ? 'If olive takes this, you lose. Moving it moves the khaki start area and rally spots too.' : 'Khaki has to take this. Its landmark moves with it.'}</p>`
+    if (isCustom()) h += `<div class="row"><label for="fpname">Name</label><input id="fpname" value="${esc(p.name)}" style="width:150px"></div>`
     h += num('fx', 'Across (x)', p.x, { was: was?.x }) + num('fy', 'Down (y)', p.y, { was: was?.y }) + num('fr', 'Capture circle radius', p.r, { min: 20, was: was?.r })
+    if (isCustom() && !p.base) h += del('Delete this objective')
     pane.innerHTML = h
+    const fpn = document.getElementById('fpname') as HTMLInputElement | null
+    fpn?.addEventListener('change', () => { p.name = fpn.value.trim() || p.name; changed(false) })
     onNum('fx', v => { beginDrag(s, false, { x: 0, y: 0 }); dragTo({ x: v - p.x, y: 0 }); drag = null }, true)
     onNum('fy', v => { beginDrag(s, false, { x: 0, y: 0 }); dragTo({ x: 0, y: v - p.y }); drag = null }, true)
     onNum('fr', v => { p.r = Math.max(20, v) })
@@ -506,14 +683,75 @@ function pickedPane() {
     pane.innerHTML = h
     onNum('fv', v => { arr[s.i] = v; arr.sort((a, b) => a - b) })
   }
+  else customPicked(s, h, del)
   document.getElementById('del')?.addEventListener('click', () => { remove(sel); buildPane() })
+}
+/** Settings for painted ground, crossings, targets and wave entries (maps made here). */
+function customPicked(s: Sel, h: string, del: (t: string) => string) {
+  const c = C(), pane = $('pane')
+  if (s.t === 'line') {
+    const L = c.lines[s.i]
+    h += `<div class="row"><label for="fkind">Kind</label><select id="fkind"><option value="road" ${L.k === 'road' ? 'selected' : ''}>${c.biome === 'urban' ? 'Street' : 'Road'}</option><option value="river" ${L.k === 'river' ? 'selected' : ''}>River</option></select></div>`
+    h += num('fw', 'Width', L.w, { min: 6 })
+    h += `<p class="note">${L.k === 'river' ? 'Nobody crosses a river except at a ford or a bridge (use those tools on it).' : 'Roads cross marsh at full speed. A convoy drives a road from its first dot to its last.'} Drag a dot to move it, drag the line to move it all.</p>`
+    h += `<div class="btns"><button id="addDot">Add a dot at the end</button>${s.p !== undefined ? '<button id="insDot">Add a dot after this one</button>' : ''}</div>`
+    h += del(s.p !== undefined && L.pts.length > 2 ? 'Delete this dot' : `Delete the ${L.k === 'river' ? 'river' : 'road'}`)
+    if (s.p !== undefined && L.pts.length > 2) h += `<div class="btns"><button id="delAll">Delete the whole ${L.k === 'river' ? 'river' : 'road'}</button></div>`
+    pane.innerHTML = h
+    ;($('fkind') as HTMLSelectElement).addEventListener('change', e => { L.k = (e.target as HTMLSelectElement).value as any; changed(true); buildPane() })
+    onNum('fw', v => { L.w = Math.max(6, v) }, true)
+    wireDots(L.pts, s)
+  } else if (s.t === 'area') {
+    const A = c.areas[s.i]
+    h += `<div class="row"><label for="fkind">Kind</label><select id="fkind">${(['marsh', 'water', 'paved'] as const).map(k => `<option value="${k}" ${A.k === k ? 'selected' : ''}>${AREA_NAME[k]}</option>`).join('')}</select></div>`
+    h += `<p class="note">${A.k === 'marsh' ? 'Men wade slowly, tanks nearly stop. Roads across it are fine.' : A.k === 'water' ? 'Deep: blocks everyone. A ford or bridge on its edge opens a way.' : 'Paved town ground. Looks only.'} Drag a dot to reshape it.</p>`
+    h += `<div class="btns"><button id="addDot">Add a dot at the end</button>${s.p !== undefined ? '<button id="insDot">Add a dot after this one</button>' : ''}</div>`
+    h += del(s.p !== undefined && A.pts.length > 3 ? 'Delete this dot' : 'Delete it')
+    if (s.p !== undefined && A.pts.length > 3) h += `<div class="btns"><button id="delAll">Delete the whole outline</button></div>`
+    pane.innerHTML = h
+    ;($('fkind') as HTMLSelectElement).addEventListener('change', e => { A.k = (e.target as HTMLSelectElement).value as any; changed(true); buildPane() })
+    wireDots(A.pts, s)
+  } else if (s.t === 'cross') {
+    const q = c.crossings[s.i]
+    h += `<div class="row"><label for="fkind">Kind</label><select id="fkind"><option value="ford" ${q.k === 'ford' ? 'selected' : ''}>Ford (wade, slow)</option><option value="bridge" ${q.k === 'bridge' ? 'selected' : ''}>Bridge</option></select></div>`
+    h += num('fr', 'Half width', q.r, { min: 20, help: 'How wide a gap it opens in the river' })
+    h += `<p class="note">Put it on a river or the edge of a lake. Drag the small square to make it wider.</p>` + del('Delete it')
+    pane.innerHTML = h
+    ;($('fkind') as HTMLSelectElement).addEventListener('change', e => { q.k = (e.target as HTMLSelectElement).value as any; changed(true); buildPane() })
+    onNum('fr', v => { q.r = Math.max(20, v) }, true)
+  } else if (s.t === 'target') {
+    const t = c.goal.targets[s.i]
+    h += `<div class="row"><label for="ftname">Name</label><input id="ftname" value="${esc(t.name)}" style="width:150px"></div>`
+    h += `<p class="note">${c.goal.type === 'destroy' ? `Khaki blows it up with shells, rockets and bombs, or by standing men on it with no olive near for ${STATS.targets.charge} seconds.` : 'Targets only count when the goal (Mission tab) is Destroy the targets.'}</p>` + del('Delete it')
+    pane.innerHTML = h
+    const f = $('ftname') as HTMLInputElement
+    f.addEventListener('change', () => { t.name = f.value.trim() || t.name; changed(false) })
+  } else if (s.t === 'entry') {
+    const n = c.waves.filter(w => (c.entries[w.from] ? w.from : 0) === s.i).length
+    h += `<p class="note">Olive waves walk in here. ${n} of the waves use it (pick each wave's entry on the Olive tab).</p>` + (c.entries.length > 1 ? del('Delete it') : '')
+    pane.innerHTML = h
+  }
+  const dAll = document.getElementById('delAll')
+  dAll?.addEventListener('click', () => { if (s.t === 'line' || s.t === 'area') { remove({ t: s.t, i: s.i }); buildPane() } })
+}
+function wireDots(pts: Pt[], s: Sel) {
+  document.getElementById('addDot')?.addEventListener('click', () => {
+    const a = pts[pts.length - 1], b = pts[pts.length - 2] ?? { x: a.x - 60, y: a.y }
+    pts.push({ x: round(a.x + (a.x - b.x) * 0.5 + 10), y: round(a.y + (a.y - b.y) * 0.5 + 10) }); changed(true); buildPane()
+  })
+  document.getElementById('insDot')?.addEventListener('click', () => {
+    if (!('p' in s) || s.p === undefined) return
+    const a = pts[s.p], b = pts[(s.p + 1) % pts.length]
+    pts.splice(s.p + 1, 0, { x: round((a.x + b.x) / 2 + 12), y: round((a.y + b.y) / 2 + 12) }); sel = { ...s, p: s.p + 1 } as Sel; changed(true); buildPane()
+  })
 }
 
 function waveRow(i: number, w: any, was: any, extra: string) {
   const ch = !same(w, was)
   return `<tr class="${ch ? 'changed' : ''}"><td>${i + 1}</td><td><input class="t" data-i="${i}" data-f="at" value="${mmss(w.at)}" aria-label="Wave ${i + 1} time"></td>` +
-    ['rifles', 'mg', 'bazooka', ...(extra === 'tanks' ? ['tanks'] : [])].map(f => `<td><input type="number" min="0" max="30" data-i="${i}" data-f="${f}" value="${w[f]}" aria-label="Wave ${i + 1} ${f}"></td>`).join('') +
-    (extra === 'tanks' ? `<td><input type="checkbox" data-i="${i}" data-f="mortars" ${w.mortars ? 'checked' : ''} aria-label="Wave ${i + 1} mortars"></td>` :
+    ['rifles', 'mg', 'bazooka', ...(extra !== 'from' ? ['tanks'] : [])].map(f => `<td><input type="number" min="0" max="30" data-i="${i}" data-f="${f}" value="${w[f]}" aria-label="Wave ${i + 1} ${f}"></td>`).join('') +
+    (extra === 'entry' ? `<td><select data-i="${i}" data-f="from" aria-label="Wave ${i + 1} comes in at">${C().entries.map((_, k) => `<option value="${k}" ${k === w.from ? 'selected' : ''}>${k + 1}</option>`).join('')}</select></td>` :
+    extra === 'tanks' ? `<td><input type="checkbox" data-i="${i}" data-f="mortars" ${w.mortars ? 'checked' : ''} aria-label="Wave ${i + 1} mortars"></td>` :
       `<td><select data-i="${i}" data-f="from" aria-label="Wave ${i + 1} comes from">${['north', 'east', 'west'].map(f => `<option ${f === w.from ? 'selected' : ''}>${f}</option>`).join('')}</select></td>`) +
     `<td><button data-del="${i}" aria-label="Delete wave ${i + 1}">✕</button></td></tr>`
 }
@@ -523,17 +761,25 @@ function wireWaves(list: any[], blank: () => any) {
     const w = list[+el.dataset.i!], f = el.dataset.f!
     if (f === 'at') { const t = parseT(el.value); if (Number.isFinite(t)) w.at = Math.max(1, Math.round(t)) }
     else if (f === 'mortars') w.mortars = (el as HTMLInputElement).checked
-    else if (f === 'from') w.from = el.value
+    else if (f === 'from') w.from = isCustom() ? Number(el.value) : el.value
     else w[f] = Math.max(0, Math.round(Number(el.value) || 0))
     list.sort((a, b) => a.at - b.at)
     changed(false); buildPane()
   }))
-  pane.querySelectorAll<HTMLElement>('[data-del]').forEach(b => b.addEventListener('click', () => { if (list.length <= 1) return; list.splice(+b.dataset.del!, 1); changed(false); buildPane() }))
+  pane.querySelectorAll<HTMLElement>('[data-del]').forEach(b => b.addEventListener('click', () => { if (list.length <= (isCustom() ? 0 : 1)) return; list.splice(+b.dataset.del!, 1); changed(false); buildPane() }))
   $('addWave').addEventListener('click', () => { list.push(blank()); changed(false); buildPane() })
 }
 function olivePane() {
   const pane = $('pane')
-  if (mid === 'sandbox') {
+  if (isCustom()) {
+    const c = C(), was = DEFof()
+    let h = `<h3>Waves</h3><p class="note">Each wave walks in at its entry (drag the entries on the map, add more with + Wave entry). ${c.goal.type === 'escort' ? 'Waves hunt the convoy.' : c.goal.type === 'destroy' ? 'Waves go to guard the targets.' : 'Waves go for the objectives khaki holds, or the khaki start.'} Time is minutes:seconds in.</p>`
+    h += `<table class="waves"><tr><th>#</th><th>Time</th><th>Rifle</th><th>MG</th><th>Baz</th><th>Tank</th><th>Entry</th><th></th></tr>` + c.waves.map((w, i) => waveRow(i, w, was?.waves[i], 'entry')).join('') + `</table>`
+    h += `<div class="btns" style="margin-top:6px"><button id="addWave">Add a wave</button></div>`
+    h += `<h3>Olive on the map at the start</h3>` + garrisonList()
+    pane.innerHTML = h
+    wireWaves(c.waves, () => { const l = c.waves[c.waves.length - 1]; return l ? { ...clone(l), at: l.at + 60 } : { at: 120, rifles: 4, mg: 0, bazooka: 0, tanks: 0, from: 0 } })
+  } else if (mid === 'sandbox') {
     const S = SB(), was = DEF.sandbox
     let h = `<h3>Waves</h3><p class="note">Trucks bring the men down the wave lanes, five to a truck. Time is minutes:seconds into the mission. Waves go for the points khaki holds, or the trucks.</p>`
     h += `<table class="waves"><tr><th>#</th><th>Time</th><th>Rifle</th><th>MG</th><th>Baz</th><th>Tank</th><th>Mortar</th><th></th></tr>` + S.waves.map((w, i) => waveRow(i, w, was.waves[i], 'tanks')).join('') + `</table>`
@@ -571,8 +817,9 @@ function garrisonList() {
 }
 
 function missionPane() {
-  const d = D(), was = DEF[mid] as MapBase, pane = $('pane'), M = d.medals
-  let h = `<h3>Sector lines</h3><p class="note">${d.sectors.xs.length + 1} columns, ${d.sectors.ys.length + 1} rows. Drag the dashed lines on the map.</p>`
+  const d = D(), was = (DEFof() ?? D()) as MapBase, pane = $('pane'), M = d.medals
+  let h = isCustom() ? customMission() : ''
+  h += `<h3>Sector lines</h3><p class="note">${d.sectors.xs.length + 1} columns, ${d.sectors.ys.length + 1} rows. Drag the dashed lines on the map.</p>`
   h += `<div class="btns"><button id="addCol">Add a column line</button><button id="addRow">Add a row line</button></div>`
   h += `<h3>Medals</h3>`
   h += num('ms0', 'Speed: gold if won within (s)', M.speed[0], { was: was.medals.speed[0], help: mmss(M.speed[0]) }) + num('ms1', 'Speed: silver within (s)', M.speed[1], { was: was.medals.speed[1], help: mmss(M.speed[1]) })
@@ -582,6 +829,7 @@ function missionPane() {
   h += `<h3>Powers</h3><p class="note">Offered: the quartermaster can pick it. Standard: picked by Standard issue, and used by the bots.</p><div class="pw"><span class="hd">Power</span><span class="hd">Offered</span><span class="hd">Standard</span>`
   h += POWER_IDS.map(k => `<span>${esc(POWERS[k].name)}</span><input type="checkbox" data-pw="${k}" ${d.powers.includes(k) ? 'checked' : ''} aria-label="${esc(POWERS[k].name)} offered"><input type="checkbox" data-std="${k}" ${d.standardPowers.includes(k) ? 'checked' : ''} ${d.powers.includes(k) ? '' : 'disabled'} aria-label="${esc(POWERS[k].name)} standard">`).join('') + `</div>`
   pane.innerHTML = h
+  if (isCustom()) wireCustomMission()
   const widest = (arr: number[], size: number) => { const e = [0, ...arr, size]; let bi = 0; for (let i = 1; i < e.length - 1; i++) if (e[i + 1] - e[i] > e[bi + 1] - e[bi]) bi = i; return round((e[bi] + e[bi + 1]) / 2) }
   $('addCol').addEventListener('click', () => { d.sectors.xs.push(widest(d.sectors.xs, W())); d.sectors.xs.sort((a, b) => a - b); changed(false); buildPane() })
   $('addRow').addEventListener('click', () => { d.sectors.ys.push(widest(d.sectors.ys, H())); d.sectors.ys.sort((a, b) => a - b); changed(false); buildPane() })
@@ -601,6 +849,45 @@ function missionPane() {
     changed(false); buildPane()
   }))
 }
+
+/** The top of the Mission tab for a map made here: its name, ground, goal and briefing. */
+function customMission() {
+  const c = C(), g = c.goal, roads = c.lines.filter(l => l.k === 'road')
+  const txt = (id: string, label: string, v: string, rows = 2) => `<div class="row"><label for="${id}" class="wide">${label}</label><textarea id="${id}" class="wide" rows="${rows}">${esc(v)}</textarea></div>`
+  let h = `<h3>Map</h3><div class="row txt"><label for="cname">Name</label><input id="cname" value="${esc(c.name)}"></div>`
+  h += `<div class="row txt"><label for="csub">Subtitle</label><input id="csub" value="${esc(c.sub)}"></div>`
+  h += `<div class="row txt"><label for="cbiome">Ground</label><select id="cbiome">${(['swamp', 'urban', 'desert', 'alpine'] as Biome[]).map(b => `<option value="${b}" ${b === c.biome ? 'selected' : ''}>${BIOME_NAME[b]}</option>`).join('')}</select></div>`
+  h += `<h3>Goal</h3><div class="row txt"><label for="cgoal">How it's won</label><select id="cgoal">${(['hold', 'escort', 'destroy', 'survive'] as const).map(t => `<option value="${t}" ${t === g.type ? 'selected' : ''}>${goalName(t)}</option>`).join('')}</select></div>`
+  if (g.type === 'hold') h += `<p class="note">Take every objective, then hold them all until the last wave is beaten. ${c.points.filter(p => !p.base).length} objectives now (add them with + Objective).</p>`
+  if (g.type === 'survive') h += num('csurv', 'Hold out for (s)', g.survive, { min: 30, help: mmss(g.survive) })
+  if (g.type === 'destroy') h += `<p class="note">Blow up every target: ${g.targets.length} now (add them with + Target).</p>`
+  if (g.type === 'escort') {
+    h += roads.length ? `<div class="row txt"><label for="croad">Convoy road</label><select id="croad">${roads.map((_, i) => `<option value="${i}" ${i === g.road ? 'selected' : ''}>Road ${i + 1}</option>`).join('')}</select></div>` : `<p class="note" style="color:var(--alert)">Draw a road first: the convoy drives it from its first dot to its last. Until then this plays as Take & hold.</p>`
+    h += num('ctrucks', 'Trucks', g.trucks, { min: 1, max: 8 }) + num('cneed', 'Trucks that must arrive', g.need, { min: 1, max: g.trucks })
+    h += `<p class="note">If an objective sits near the end of the road, the trucks wait short of it until khaki takes it.</p>`
+  }
+  h += `<p class="note">Lost if olive takes the khaki start.</p>`
+  h += `<h3>Briefing</h3>` + txt('cpitch', 'One line (mission list and short briefing)', c.briefing.pitch) + txt('cintro', 'The full briefing', c.briefing.intro, 4) + txt('ctip', 'Tip', c.briefing.tip)
+  h += `<div class="btns" style="margin-top:6px"><button id="cdel">Delete this map</button></div>`
+  return h
+}
+function wireCustomMission() {
+  const c = C(), g = c.goal
+  const text = (id: string, set: (v: string) => void, rebuildPane = false) => { const el = document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | null; el?.addEventListener('change', () => { set(el.value.trim()); changed(false); if (rebuildPane) { buildMissions(); buildPane() } }) }
+  text('cname', v => { if (v) c.name = v }, true); text('csub', v => { c.sub = v }); text('cpitch', v => { c.briefing.pitch = v }); text('cintro', v => { c.briefing.intro = v }); text('ctip', v => { c.briefing.tip = v })
+  ;($('cbiome') as HTMLSelectElement).addEventListener('change', e => { c.biome = (e.target as HTMLSelectElement).value as Biome; changed(true); buildPane() })
+  ;($('cgoal') as HTMLSelectElement).addEventListener('change', e => { g.type = (e.target as HTMLSelectElement).value as any; changed(false); buildPane() })
+  document.getElementById('croad')?.addEventListener('change', e => { g.road = Number((e.target as HTMLSelectElement).value); changed(false); buildPane() })
+  onNum('csurv', v => { g.survive = Math.max(30, Math.round(v)) })
+  onNum('ctrucks', v => { g.trucks = Math.max(1, Math.min(8, Math.round(v))); g.need = Math.min(g.need, g.trucks) })
+  onNum('cneed', v => { g.need = Math.max(1, Math.min(g.trucks, Math.round(v))) })
+  $('cdel').addEventListener('click', () => {
+    if (!confirmDel) { confirmDel = true; $('cdel').textContent = 'Press again to delete it'; return }
+    confirmDel = false
+    MAPS.custom.splice(MAPS.custom.findIndex(x => x.id === c.id), 1); save(); buildMissions(); pickMap('sandbox')
+  })
+}
+let confirmDel = false
 
 // ---------------- bot report ----------------
 // Bot games run in background workers. The game's own version is run once per mission and
@@ -639,8 +926,10 @@ function runReport() {
     R.yours[st] = { games: [], want: n }
     play(clone(D()), seeds, st, g => { if (job === id) { R.yours[st].games.push(g); progress() } })
     const key = `${mid}:${st}:${n}`, cached = gameCache.get(key)
-    R.game[st] = { games: cached ? cached.slice() : [], want: n }
-    if (!cached) play(clone(DEF[mid]), seeds, st, g => { if (job !== id) return; R.game[st].games.push(g); if (R.game[st].games.length === n) gameCache.set(key, R.game[st].games.slice()); progress() })
+    // a map made here and not in the game yet has no game version to compare with
+    const was = DEFof()
+    R.game[st] = { games: cached ? cached.slice() : [], want: was ? n : 0 }
+    if (!cached && was) play(clone(was), seeds, st, g => { if (job !== id) return; R.game[st].games.push(g); if (R.game[st].games.length === n) gameCache.set(key, R.game[st].games.slice()); progress() })
   }
   progress()
 }
@@ -684,7 +973,7 @@ function compare(Y: LabGame[], G: LabGame[]) {
     return `<tr><td>${label}</td><td class="${cls}">${Number.isFinite(a) ? fmt(a) : 'n/a'}</td><td>${Number.isFinite(b) ? fmt(b) : '…'}</td></tr>`
   }
   const pct = (v: number) => `${Math.round(v)}%`, t = (v: number) => mmss(v), n0 = (v: number) => v.toFixed(0), n1 = (v: number) => v.toFixed(1)
-  return `<table class="rep"><tr><th></th><th>Yours (${y.n})</th><th>Game (${g.n})</th></tr>` +
+  return `<table class="rep"><tr><th></th><th>Yours (${y.n})</th><th>${DEFof() ? `Game (${g.n})` : 'Game: new map'}</th></tr>` +
     row('Bot wins', y.win, g.win, pct, null) + row('Average length', y.len, g.len, t, null) + row('Length of a win', y.winLen, g.winLen, t, null) +
     row('Riflemen lost', y.rifles, g.rifles, n0, null) + row('Specials lost', y.specials, g.specials, n1, null) + row('Olive melted', y.olive, g.olive, n0, null) +
     `<tr><td>Losses reached wave</td><td>${y.losses.length ? y.losses.join(', ') : 'none'}</td><td>${g.n ? (g.losses.length ? g.losses.join(', ') : 'none') : '…'}</td></tr></table>`
@@ -696,7 +985,7 @@ function hotspots(Y: LabGame[]) {
     const list = Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, top), max = Math.max(1, ...list.map(([, v]) => v))
     return `<div class="hot">` + list.map(([k, v]) => `<span>${name(k)}</span><div class="bar"><i style="width:${(100 * v) / max}%"></i></div><span>${v.toFixed(0)}</span>`).join('') + `</div>`
   }
-  const wname = mid === 'sandbox' ? 'wave' : 'ski wave'
+  const wname = mid === 'frost' ? 'ski wave' : 'wave'
   return `<h3>Where your men fell (a game on average)</h3>` + bars(by, k => k, 6) +
     `<h3>When they fell</h3>` + bars(wave, k => (k === '0' ? 'start' : `${wname} ${k}`), 8).replace(/grid-template-columns:44px/g, '')
 }
@@ -721,7 +1010,7 @@ function stopWatch() {
 function watchReadout() {
   if (!watching) return
   const s = watching.sim, ms = s.ms
-  const wave = mid === 'sandbox' ? `wave ${ms.wave ?? 0}/${SB().waves.length}` : `ski wave ${ms.wave ?? 0}/${FR().ski.length}`
+  const wave = mid === 'frost' ? `ski wave ${ms.wave ?? 0}/${FR().ski.length}` : `wave ${ms.wave ?? 0}/${D().waves!.length}`
   const res = s.over ? (s.over.result === 'win' ? `Bot won in ${mmss(s.over.t)}` : `Bot lost at ${mmss(s.over.t)}`) : mmss(s.t)
   $('readout').textContent = `${res} · ${wave} · khaki lost ${s.stats.kLost} · olive melted ${s.stats.oLost}`
 }
@@ -753,16 +1042,39 @@ function frame(now: number) {
 
 // ---------------- buttons ----------------
 function buildMissions() {
-  $('missions').innerHTML = MIDS.map(m => { const M = MISSIONS.find(x => x.id === m)!; return `<button class="pick" data-m="${m}" aria-pressed="${m === mid}"><b>${M.name}</b><small></small></button>` }).join('')
-  $('missions').querySelectorAll<HTMLElement>('button').forEach(b => b.addEventListener('click', () => {
-    if (watching) stopWatch()
-    mid = b.dataset.m as Mid; sel = null; hover = null; save()
-    $('missions').querySelectorAll<HTMLElement>('button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.m === mid)))
-    rend.view.init = false; rebuild(true); buildPane(); markChanges()
-  }))
+  const list = allMissions().map(M => `<button class="pick" data-m="${M.id}" aria-pressed="${M.id === mid}"><b>${esc(M.name)}</b><small></small></button>`).join('')
+  $('missions').innerHTML = list + `<div class="newmap"><select id="newBiome" aria-label="Ground for the new map">${(['swamp', 'urban', 'desert', 'alpine'] as Biome[]).map(b => `<option value="${b}">${BIOME_NAME[b]}</option>`).join('')}</select><button id="newMap">+ New map</button></div>`
+  $('missions').querySelectorAll<HTMLElement>('button[data-m]').forEach(b => b.addEventListener('click', () => pickMap(b.dataset.m!)))
+  $('newMap').addEventListener('click', () => { const c = newMap(($('newBiome') as HTMLSelectElement).value as Biome); MAPS.custom.push(c); tab = 'mission'; pickMap(c.id); buildTabs(); buildPane() })
+  markChanges()
 }
-$('tools').innerHTML = TOOLS.map(t => `<button type="button" data-t="${t.id}">${t.label}</button>`).join('')
-$('tools').querySelectorAll<HTMLElement>('button').forEach(b => b.addEventListener('click', () => setTool(b.dataset.t as Tool)))
+function pickMap(m: Mid) {
+  if (watching) stopWatch()
+  mid = m; sel = null; hover = null; drawing = null; save()
+  $('missions').querySelectorAll<HTMLElement>('button[data-m]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.m === mid)))
+  rend.view.init = false; buildTools(); rebuild(true); buildPane(); markChanges()
+}
+const BIOME_NAME: Record<Biome, string> = { swamp: 'Swamp', urban: 'Town', desert: 'Desert', alpine: 'Alpine' }
+/** A blank map: the khaki start in the south, one olive objective, one wave from the north. */
+function newMap(biome: Biome): CustomMap {
+  let n = 1; while (MAPS.custom.some(c => c.id === `c-map${n}`)) n++
+  const W = 1500, H = 950
+  return {
+    id: `c-map${n}`, name: `New map ${n}`, sub: BIOME_NAME[biome], biome, size: { w: W, h: H },
+    sectors: { xs: [375, 750, 1125], ys: [317, 633] },
+    lines: [], areas: [], crossings: [], obstacles: [],
+    points: [{ id: 'obj1', name: 'Objective 1', x: 750, y: 300, r: 55, owner: 'olive' }, { id: 'start', name: 'Start', x: 750, y: 860, r: 60, owner: 'khaki', base: true }],
+    anchors: { rally: { x: 750, y: 880 }, rifles1: { x: 670, y: 870 }, rifles2: { x: 830, y: 870 } },
+    tape: { x: 600, y: 800, w: 300, h: 140 },
+    garrisons: [{ name: 'Olive squad 1', key: 'X', men: [{ k: 'rifle', x: 724, y: 300 }, { k: 'rifle', x: 750, y: 290 }, { k: 'rifle', x: 776, y: 300 }] }],
+    waves: [{ at: 120, rifles: 4, mg: 0, bazooka: 0, tanks: 0, from: 0 }],
+    entries: [{ x: 750, y: 15 }],
+    goal: { type: 'hold', survive: 600, road: 0, trucks: 3, need: 2, targets: [] },
+    briefing: { pitch: 'Take the objective and hold it.', intro: '', tip: '' },
+    medals: { speed: [600, 840], carnage: [1000, 700, 400], thrift: [1, 3, 5] },
+    powers: ['uav', 'smoke', 'supply', 'arty', 'napalm', 'para', 'air'], standardPowers: ['uav', 'arty', 'air'],
+  }
+}
 ;(['sectors', 'olive', 'cover'] as const).forEach(k => {
   const el = $(`show${k[0].toUpperCase()}${k.slice(1)}`) as HTMLInputElement
   el.addEventListener('change', () => { show[k] = el.checked })
@@ -774,7 +1086,9 @@ $('speed').addEventListener('click', () => { speed = speed === 1 ? 2 : speed ===
 $('sound').addEventListener('click', () => { soundOn = !soundOn; $('sound').textContent = soundOn ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', String(soundOn)); if (soundOn) audioInit() })
 $('play').addEventListener('click', () => { save(); window.open(`../play/?maplab=${mid}`, '_blank') })
 $('reset').addEventListener('click', () => {
-  ;(MAPS as any)[mid] = clone(DEF[mid]); sel = null; changed(true); buildPane()
+  if (!isCustom()) (MAPS as any)[mid] = clone(DEF[mid])
+  else { const was = DEFof(); if (!was) { $('copied').textContent = 'This map is new: there is no game version to go back to. Delete it on the Mission tab.'; return } MAPS.custom[MAPS.custom.findIndex(c => c.id === mid)] = clone(was) }
+  sel = null; changed(true); buildMissions(); buildPane()
 })
 
 /** JSON with one array item per line for lists of objects, so pasted cover lists stay readable. */
@@ -786,9 +1100,11 @@ function pretty(v: unknown, ind = ''): string {
   if (v && typeof v === 'object') return '{\n' + Object.entries(v).map(([k, x]) => `${ind}  ${JSON.stringify(k)}: ${pretty(x, ind + '  ')}`).join(',\n') + '\n' + ind + '}'
   return JSON.stringify(v)
 }
-wireSend('maps', 'Map lab', () => MIDS.flatMap(m => smallEdits('src/data/maps.ts', ['MAPS', m], (MAPS as any)[m], DEF[m])))
+// the whole lab against the game every time: both missions in code and the list of maps made here
+wireSend('maps', 'Map lab', () => [...MIDS.flatMap(m => smallEdits('src/data/maps.ts', ['MAPS', m], (MAPS as any)[m], DEF[m])), ...smallEdits('src/data/maps.ts', ['MAPS', 'custom'], MAPS.custom, DEF.custom)])
 $('copy').addEventListener('click', async () => {
-  const d = diff(), n = Object.keys(d).length
+  const d: Record<string, unknown> = diff(), n = Object.keys(d).length + deleted().length
+  if (deleted().length) d.deletedMaps = deleted()
   const text = n ? 'Map lab (changed sections, for src/data/maps.ts):\n' + pretty(d) : 'Map lab: no changes.'
   const out = $('copied')
   try { await navigator.clipboard.writeText(text); out.textContent = 'Copied. Paste it to Claude to put it in the game.' }
@@ -796,7 +1112,7 @@ $('copy').addEventListener('click', async () => {
 })
 new ResizeObserver(() => rend.resize()).observe(cv)
 
-buildMissions(); buildTabs(); setTool('select'); rebuild(true); buildPane(); markChanges()
+buildMissions(); buildTabs(); buildTools(); rebuild(true); buildPane(); markChanges()
 ;(window as any).__maps = { get sim() { return sim }, MAPS, diff, rend, get watching() { return watching } }
 requestAnimationFrame(frame)
 guardSliders()

@@ -40,7 +40,56 @@ export class Bot {
     this.sim.sectorOrder(sq, goal, sec, true)
   }
 
-  think() { if (this.sim.mission.id === 'frost') this.thinkFrost(); else this.thinkSandbox() }
+  think() { const id = this.sim.mission.id; if (id === 'frost') this.thinkFrost(); else if (id.startsWith('c-')) this.thinkCustom(); else this.thinkSandbox() }
+
+  /** Maps made in the map lab, any goal: escort rides with the trucks and clears the road ahead;
+   *  destroy goes for the nearest target; hold takes the objectives one by one, then splits to hold
+   *  them; survive digs in round the base. Everyone comes home when the base is threatened. */
+  private thinkCustom() {
+    const s = this.sim, base = s.points.find(p => p.base) ?? { ...s.mission.anchors.rally, base: true, owner: 'khaki', k: 0, o: 0 }
+    const squads = s.khakiSquads().filter(q => s.aliveOf(q).length)
+    const rifles = squads.filter(q => q.role === 'rifle' || q.role === 'para'), specials = squads.filter(q => q.role === 'special')
+    const known = s.knownEnemies('khaki')
+    const threatAt = (p: { x: number; y: number }, r = 260) => known.filter(e => Math.hypot(e.x - p.x, e.y - p.y) < r).length
+    const cv: Convoy | null = s.ms.convoy ?? null, lead = cv?.lead() ?? null
+    const objs = s.points.filter(p => !p.base)
+    const targets = (s.mission.targets?.(s) ?? []).filter(t => !t.dead)
+    const near = (from: { x: number; y: number }, list: { x: number; y: number }[]) => list.slice().sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y))[0]
+    if (s.riflesReady()) s.callRifles(lead ?? base)
+    let goal: { x: number; y: number } | null = null
+    if (lead && cv!.why !== 'arrived') {
+      const R: { x: number; y: number }[] = cv!.main.pts
+      const ahead = polyAt(R, Math.min(polyLen(R), cv!.progress() * polyLen(R) + 260))
+      const close = known.filter(e => Math.hypot(e.x - lead.x, e.y - lead.y) < 380)
+      const dest = cv!.why === 'outpost' ? objs.find(p => p.owner !== 'khaki') : undefined
+      goal = near(lead, close) ?? dest ?? ahead
+      rifles.forEach((q, i) => {
+        if (i === 0) { if (q.order.type !== 'escort' || q.order.target !== lead) s.issue(q, 'escort', lead.x, lead.y, true, lead); this.lastOrder.delete(q); return }
+        this.order(q, 'attack', goal!.x, goal!.y)
+      })
+      specials.forEach(q => this.order(q, 'attack', goal!.x, goal!.y))
+    } else {
+      const front = squads.length ? centroid(squads.flatMap(q => s.aliveOf(q))) : base
+      const open = objs.filter(p => p.owner !== 'khaki')
+      goal = targets.length ? near(front, targets) : open.length ? near(front, open) : null
+      if (threatAt(base, 300) >= 3) goal = base
+      if (goal) {
+        const guard = goal !== base && rifles.length >= 3 && (s.ms.wave ?? 0) >= 1 ? rifles[rifles.length - 1] : null
+        ;[...rifles, ...specials].forEach(q => q === guard ? this.order(q, 'defend', base.x, base.y - 40) : this.order(q, 'attack', goal!.x, goal!.y))
+      } else {
+        // hold what we have: share the squads out over the objectives (or the base), specials to the hottest
+        const hold = objs.length ? objs : [base]
+        rifles.forEach((q, i) => { const p = hold[i % hold.length]; this.order(q, 'defend', p.x, p.y) })
+        const hot = hold.slice().sort((a, b) => threatAt(b) - threatAt(a))[0]
+        specials.forEach(q => this.order(q, threatAt(hot, 200) ? 'attack' : 'defend', hot.x, hot.y))
+        goal = hot
+      }
+    }
+    if (this.style === 'grunts') return
+    const at = goal ?? base
+    this.answer(known, specials, at, s.t > 120 && !!goal && threatAt(goal, 120) > 2)
+    this.usePowers(known, at)
+  }
 
   /** Frostbite: one rifle squad rides with the lead truck, one guards the bridge until the
    *  convoy is past it, the rest clear the road ahead and finally take the outpost. */

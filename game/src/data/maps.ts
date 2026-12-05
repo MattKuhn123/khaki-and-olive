@@ -54,7 +54,44 @@ export interface FrostMap extends MapBase {
   mortarsFrom: number
 }
 
-export const MAPS: { sandbox: SandboxMap; frost: FrostMap } = {
+/** Maps made in the map lab. Ground: what the map is painted with. */
+export type Biome = 'desert' | 'alpine' | 'swamp' | 'urban'
+/** A painted line through its points: a road (a street in town; convoys drive them) or a deep river.
+ *  w: width in px. */
+export interface PaintLine { k: 'road' | 'river'; w: number; pts: Pt[] }
+/** A painted outline: marsh (bogs everyone down, tanks nearly stop), water (deep: blocks like a
+ *  river) or paved (town ground, looks only). */
+export interface PaintArea { k: 'marsh' | 'water' | 'paved'; pts: Pt[] }
+/** A way over a river or water: a ford (wade across, slow like marsh) or a bridge. r: its half width. */
+export interface Crossing { k: 'ford' | 'bridge'; x: number; y: number; r: number }
+/** Something khaki has to blow up (the destroy goal). */
+export interface TargetSpec { name: string; x: number; y: number }
+/** How the map is won.
+ *  hold: take every objective, then hold them all until the last wave is beaten.
+ *  escort: get `need` of `trucks` trucks down road number `road` (a road line, counted from 0) to its end.
+ *  destroy: blow up every target (blasts, or men standing at one with no olive near).
+ *  survive: keep the khaki base for `survive` seconds. */
+export interface Goal { type: 'hold' | 'escort' | 'destroy' | 'survive'; survive: number; road: number; trucks: number; need: number; targets: TargetSpec[] }
+/** An olive wave: one squad walks in at entry number `from`, tanks with it. */
+export interface CustomWave { at: number; rifles: number; mg: number; bazooka: number; tanks: number; from: number }
+export interface CustomMap extends MapBase {
+  /** 'c-' and a short name; it is how the lab and "Play this" find the map */
+  id: string
+  name: string
+  sub: string
+  biome: Biome
+  size: { w: number; h: number }
+  lines: PaintLine[]
+  areas: PaintArea[]
+  crossings: Crossing[]
+  goal: Goal
+  waves: CustomWave[]
+  /** map-edge spots where olive waves walk in */
+  entries: Pt[]
+  briefing: { pitch: string; intro: string; tip: string }
+}
+
+export const MAPS: { sandbox: SandboxMap; frost: FrostMap; custom: CustomMap[] } = {
   sandbox: {
     sectors: { xs: [495, 985, 1280], ys: [360, 610, 800] },
     obstacles: [
@@ -294,4 +331,203 @@ export const MAPS: { sandbox: SandboxMap; frost: FrostMap } = {
     powers: ['uav', 'smoke', 'supply', 'arty', 'para'],
     standardPowers: ['smoke', 'arty', 'supply'],
   },
+  // Maps made in the map lab (/maps/): Mission 3 on.
+  custom: [
+    {
+      id: 'c-mudlark',
+      name: 'Operation Mudlark',
+      sub: 'Bayou crossing',
+      biome: 'swamp',
+      size: { w: 1500, h: 950 },
+      sectors: { xs: [300, 600, 900, 1200], ys: [240, 460, 710] },
+      lines: [
+        { k: 'river', w: 44, pts: [{ x: -10, y: 440 }, { x: 260, y: 475 }, { x: 520, y: 425 }, { x: 800, y: 470 }, { x: 1080, y: 430 }, { x: 1510, y: 465 }] },
+        { k: 'road', w: 18, pts: [{ x: 760, y: 960 }, { x: 770, y: 760 }, { x: 800, y: 600 }, { x: 800, y: 470 }, { x: 790, y: 330 }, { x: 770, y: 160 }, { x: 760, y: -10 }] },
+      ],
+      areas: [
+        { k: 'marsh', pts: [{ x: 60, y: 560 }, { x: 380, y: 545 }, { x: 470, y: 640 }, { x: 400, y: 790 }, { x: 150, y: 810 }, { x: 40, y: 700 }] },
+        { k: 'marsh', pts: [{ x: 30, y: 90 }, { x: 250, y: 70 }, { x: 300, y: 180 }, { x: 200, y: 300 }, { x: 30, y: 280 }] },
+        { k: 'marsh', pts: [{ x: 1250, y: 110 }, { x: 1470, y: 100 }, { x: 1480, y: 330 }, { x: 1300, y: 360 }, { x: 1220, y: 250 }] },
+        { k: 'marsh', pts: [{ x: 950, y: 560 }, { x: 1200, y: 560 }, { x: 1260, y: 700 }, { x: 1100, y: 770 }, { x: 940, y: 690 }] },
+        { k: 'water', pts: [{ x: 560, y: 600 }, { x: 660, y: 585 }, { x: 700, y: 660 }, { x: 620, y: 720 }, { x: 540, y: 680 }] },
+      ],
+      crossings: [{ k: 'ford', x: 260, y: 475, r: 40 }, { k: 'bridge', x: 800, y: 470, r: 36 }, { k: 'ford', x: 1300, y: 448, r: 40 }],
+      obstacles: [
+        { k: 'bld', x: 460, y: 180, w: 64, h: 48, enter: true },
+        { k: 'bld', x: 330, y: 300, w: 56, h: 40 },
+        { k: 'bld', x: 1040, y: 170, w: 70, h: 50 },
+        { k: 'bld', x: 1170, y: 290, w: 64, h: 50, enter: true },
+        { k: 'bags', x: 722, y: 392, w: 44, h: 10 },
+        { k: 'bags', x: 836, y: 392, w: 44, h: 10 },
+        { k: 'bags', x: 190, y: 400, w: 40, h: 10 },
+        { k: 'bags', x: 1340, y: 380, w: 40, h: 10 },
+        { k: 'rock', x: 600, y: 300, r: 20 },
+        { k: 'rock', x: 950, y: 330, r: 22 },
+        { k: 'rock', x: 880, y: 620, r: 20 },
+        { k: 'rock', x: 560, y: 820, r: 18 },
+        { k: 'rock', x: 1350, y: 700, r: 24 },
+        { k: 'rock', x: 120, y: 420, r: 18 },
+        { k: 'scrub', x: 300, y: 560, r: 24 },
+        { k: 'scrub', x: 200, y: 640, r: 26 },
+        { k: 'scrub', x: 420, y: 700, r: 22 },
+        { k: 'scrub', x: 110, y: 180, r: 24 },
+        { k: 'scrub', x: 230, y: 230, r: 22 },
+        { k: 'scrub', x: 1300, y: 200, r: 24 },
+        { k: 'scrub', x: 1400, y: 260, r: 22 },
+        { k: 'scrub', x: 1050, y: 620, r: 24 },
+        { k: 'scrub', x: 1150, y: 700, r: 22 },
+        { k: 'scrub', x: 640, y: 380, r: 22 },
+        { k: 'scrub', x: 900, y: 380, r: 24 },
+        { k: 'scrub', x: 1000, y: 520, r: 22 },
+        { k: 'scrub', x: 480, y: 520, r: 24 },
+        { k: 'scrub', x: 650, y: 520, r: 22 },
+        { k: 'scrub', x: 1420, y: 600, r: 26 },
+        { k: 'scrub', x: 1250, y: 820, r: 22 },
+        { k: 'scrub', x: 350, y: 860, r: 24 },
+        { k: 'scrub', x: 980, y: 860, r: 22 },
+        { k: 'scrub', x: 560, y: 140, r: 24 },
+        { k: 'scrub', x: 900, y: 120, r: 22 },
+        { k: 'scrub', x: 700, y: 250, r: 20 },
+        { k: 'scrub', x: 860, y: 250, r: 20 },
+      ],
+      points: [
+        { id: 'start', name: 'Landing', x: 770, y: 860, r: 60, owner: 'khaki', base: true },
+      ],
+      garrisons: [
+        { name: 'Fuel guard', key: 'F', men: [{ k: 'rifle', x: 380, y: 260 }, { k: 'mg', x: 440, y: 250 }, { k: 'rifle', x: 475, y: 200 }, { k: 'rifle', x: 505, y: 210 }, { k: 'rifle', x: 360, y: 220 }] },
+        { name: 'Radio guard', key: 'R', men: [{ k: 'rifle', x: 1100, y: 280 }, { k: 'mg', x: 1160, y: 250 }, { k: 'rifle', x: 1190, y: 310 }, { k: 'rifle', x: 1210, y: 320 }, { k: 'bazooka', x: 1080, y: 240 }] },
+        { name: 'Bridge post', key: 'B', men: [{ k: 'rifle', x: 760, y: 375 }, { k: 'mg', x: 790, y: 372 }, { k: 'rifle', x: 820, y: 375 }, { k: 'rifle', x: 800, y: 340 }] },
+        { name: 'Barge crew', key: 'A', men: [{ k: 'rifle', x: 650, y: 120 }, { k: 'mg', x: 700, y: 130 }, { k: 'rifle', x: 730, y: 110 }, { k: 'bazooka', x: 670, y: 70 }, { k: 'rifle', x: 620, y: 90 }, { k: 'rifle', x: 740, y: 70 }] },
+        { name: 'Fuel pickets', key: 'P', men: [{ k: 'rifle', x: 330, y: 360 }, { k: 'rifle', x: 360, y: 365 }, { k: 'mg', x: 520, y: 300 }, { k: 'rifle', x: 545, y: 305 }] },
+        { name: 'Radio pickets', key: 'Q', men: [{ k: 'rifle', x: 1050, y: 330 }, { k: 'rifle', x: 1075, y: 335 }, { k: 'mg', x: 1240, y: 260 }, { k: 'rifle', x: 1000, y: 250 }] },
+        { name: 'West ford watch', key: 'W', men: [{ k: 'rifle', x: 240, y: 390 }, { k: 'rifle', x: 265, y: 388 }, { k: 'rifle', x: 290, y: 392 }] },
+        { name: 'East ford watch', key: 'E', men: [{ k: 'rifle', x: 1280, y: 370 }, { k: 'rifle', x: 1305, y: 368 }, { k: 'mg', x: 1330, y: 372 }] },
+      ],
+      waves: [
+        { at: 45, rifles: 5, mg: 1, bazooka: 0, tanks: 0, from: 0 },
+        { at: 100, rifles: 5, mg: 1, bazooka: 0, tanks: 0, from: 1 },
+        { at: 160, rifles: 6, mg: 0, bazooka: 1, tanks: 0, from: 2 },
+        { at: 220, rifles: 6, mg: 1, bazooka: 0, tanks: 1, from: 0 },
+        { at: 280, rifles: 6, mg: 1, bazooka: 1, tanks: 0, from: 1 },
+        { at: 340, rifles: 7, mg: 1, bazooka: 1, tanks: 0, from: 2 },
+        { at: 400, rifles: 7, mg: 1, bazooka: 1, tanks: 1, from: 0 },
+        { at: 460, rifles: 8, mg: 1, bazooka: 1, tanks: 0, from: 1 },
+      ],
+      anchors: { rally: { x: 770, y: 880 }, rifles1: { x: 690, y: 870 }, rifles2: { x: 850, y: 870 } },
+      tape: { x: 620, y: 800, w: 300, h: 140 },
+      entries: [{ x: 760, y: 15 }, { x: 15, y: 300 }, { x: 1485, y: 300 }],
+      goal: { type: 'destroy', survive: 600, road: 0, trucks: 3, need: 2, targets: [{ name: 'Fuel dump', x: 410, y: 235 }, { name: 'Radio truck', x: 1130, y: 255 }, { name: 'Ammo barge', x: 690, y: 95 }] },
+      briefing: { pitch: 'Cross the bayou and blow up the olive fuel dump, radio truck and ammo barge.', intro: 'Olive runs this stretch of bayou from a fuel dump in the west, a radio truck in the east and an ammo barge up the road. Get over the river at the bridge or the fords and destroy all three. Hold on to the landing: if olive takes it, you lose.', tip: 'Shell the targets, or put men on them with no olive close and they set charges.' },
+      medals: { speed: [360, 540], carnage: [1000, 700, 400], thrift: [1, 3, 5] },
+      powers: ['uav', 'smoke', 'supply', 'arty', 'napalm', 'air'],
+      standardPowers: ['uav', 'arty', 'air'],
+    },
+    {
+      id: 'c-brickyard',
+      name: 'Operation Brickyard',
+      sub: 'Canal town',
+      biome: 'urban',
+      size: { w: 1500, h: 950 },
+      sectors: { xs: [380, 750, 1120], ys: [300, 560, 780] },
+      lines: [
+        { k: 'river', w: 40, pts: [{ x: 190, y: -10 }, { x: 205, y: 300 }, { x: 190, y: 600 }, { x: 205, y: 960 }] },
+        { k: 'road', w: 22, pts: [{ x: 750, y: 960 }, { x: 750, y: -10 }] },
+        { k: 'road', w: 22, pts: [{ x: -10, y: 430 }, { x: 1510, y: 430 }] },
+        { k: 'road', w: 20, pts: [{ x: 380, y: 120 }, { x: 380, y: 800 }] },
+        { k: 'road', w: 20, pts: [{ x: 1120, y: 120 }, { x: 1120, y: 800 }] },
+        { k: 'road', w: 20, pts: [{ x: 240, y: 170 }, { x: 1260, y: 170 }] },
+        { k: 'road', w: 20, pts: [{ x: -10, y: 690 }, { x: 1260, y: 690 }] },
+      ],
+      areas: [
+        { k: 'paved', pts: [{ x: 240, y: 96 }, { x: 1258, y: 96 }, { x: 1258, y: 768 }, { x: 240, y: 768 }] },
+      ],
+      crossings: [{ k: 'bridge', x: 199, y: 430, r: 36 }, { k: 'bridge', x: 194, y: 690, r: 36 }],
+      obstacles: [
+        { k: 'bld', x: 262, y: 192, w: 46, h: 70, enter: true },
+        { k: 'bld', x: 312, y: 192, w: 48, h: 52 },
+        { k: 'bld', x: 262, y: 346, w: 96, h: 60 },
+        { k: 'bld', x: 262, y: 452, w: 46, h: 70, enter: true },
+        { k: 'bld', x: 312, y: 452, w: 48, h: 52 },
+        { k: 'bld', x: 262, y: 606, w: 96, h: 60 },
+        { k: 'bld', x: 402, y: 192, w: 90, h: 56 },
+        { k: 'bld', x: 640, y: 192, w: 88, h: 60, enter: true },
+        { k: 'bld', x: 402, y: 350, w: 70, h: 58, enter: true },
+        { k: 'bld', x: 660, y: 346, w: 68, h: 62 },
+        { k: 'bld', x: 772, y: 192, w: 80, h: 60, enter: true },
+        { k: 'bld', x: 870, y: 192, w: 110, h: 50 },
+        { k: 'bld', x: 1000, y: 196, w: 98, h: 64, enter: true },
+        { k: 'bld', x: 772, y: 330, w: 70, h: 78 },
+        { k: 'bld', x: 870, y: 300, w: 120, h: 60 },
+        { k: 'bld', x: 1010, y: 340, w: 88, h: 68, enter: true },
+        { k: 'bld', x: 1142, y: 192, w: 96, h: 90, enter: true },
+        { k: 'bld', x: 1142, y: 300, w: 96, h: 108 },
+        { k: 'bld', x: 402, y: 452, w: 96, h: 70, enter: true },
+        { k: 'bld', x: 520, y: 452, w: 90, h: 60 },
+        { k: 'bld', x: 640, y: 452, w: 88, h: 66, enter: true },
+        { k: 'bld', x: 402, y: 560, w: 120, h: 108 },
+        { k: 'bld', x: 560, y: 600, w: 80, h: 68, enter: true },
+        { k: 'bld', x: 660, y: 570, w: 68, h: 98 },
+        { k: 'bld', x: 772, y: 452, w: 90, h: 62, enter: true },
+        { k: 'bld', x: 880, y: 452, w: 100, h: 72 },
+        { k: 'bld', x: 1000, y: 452, w: 98, h: 60, enter: true },
+        { k: 'bld', x: 772, y: 560, w: 110, h: 108 },
+        { k: 'bld', x: 900, y: 590, w: 80, h: 78, enter: true },
+        { k: 'bld', x: 1000, y: 560, w: 98, h: 108 },
+        { k: 'bld', x: 1142, y: 452, w: 96, h: 100 },
+        { k: 'bld', x: 1142, y: 570, w: 96, h: 98, enter: true },
+        { k: 'bld', x: 402, y: 108, w: 155, h: 40 },
+        { k: 'bld', x: 573, y: 108, w: 155, h: 40, enter: true },
+        { k: 'bld', x: 772, y: 108, w: 155, h: 40 },
+        { k: 'bld', x: 943, y: 108, w: 155, h: 40, enter: true },
+        { k: 'bld', x: 402, y: 712, w: 326, h: 40 },
+        { k: 'bld', x: 772, y: 712, w: 326, h: 40 },
+        { k: 'bags', x: 700, y: 500, w: 10, h: 40 },
+        { k: 'bags', x: 790, y: 500, w: 10, h: 40 },
+        { k: 'bags', x: 530, y: 270, w: 70, h: 10 },
+        { k: 'rock', x: 560, y: 330, r: 14 },
+        { k: 'rock', x: 120, y: 250, r: 20 },
+        { k: 'rock', x: 1380, y: 600, r: 22 },
+        { k: 'rock', x: 600, y: 850, r: 18 },
+        { k: 'rock', x: 950, y: 830, r: 20 },
+        { k: 'scrub', x: 90, y: 560, r: 24 },
+        { k: 'scrub', x: 110, y: 780, r: 22 },
+        { k: 'scrub', x: 1360, y: 250, r: 24 },
+        { k: 'scrub', x: 1420, y: 780, r: 24 },
+        { k: 'scrub', x: 1320, y: 880, r: 22 },
+        { k: 'scrub', x: 470, y: 860, r: 22 },
+        { k: 'scrub', x: 1040, y: 880, r: 24 },
+        { k: 'scrub', x: 300, y: 880, r: 22 },
+        { k: 'scrub', x: 1400, y: 120, r: 22 },
+        { k: 'scrub', x: 80, y: 100, r: 22 },
+        { k: 'scrub', x: 600, y: 310, r: 16 },
+      ],
+      points: [
+        { id: 'square', name: 'Town Square', x: 750, y: 430, r: 60, owner: 'olive' },
+        { id: 'works', name: 'Brickworks', x: 565, y: 300, r: 55, owner: 'olive' },
+        { id: 'start', name: 'Motor pool', x: 750, y: 870, r: 60, owner: 'khaki', base: true },
+      ],
+      garrisons: [
+        { name: 'Square guard', key: 'S', men: [{ k: 'rifle', x: 790, y: 475 }, { k: 'mg', x: 815, y: 470 }, { k: 'rifle', x: 700, y: 480 }, { k: 'rifle', x: 680, y: 490 }, { k: 'rifle', x: 800, y: 380 }, { k: 'rifle', x: 700, y: 385 }] },
+        { name: 'Brickworks crew', key: 'W', men: [{ k: 'rifle', x: 660, y: 220 }, { k: 'mg', x: 690, y: 230 }, { k: 'rifle', x: 430, y: 380 }, { k: 'rifle', x: 450, y: 390 }, { k: 'bazooka', x: 560, y: 260 }] },
+        { name: 'Church snipers', key: 'C', men: [{ k: 'rifle', x: 1170, y: 220 }, { k: 'rifle', x: 1200, y: 240 }, { k: 'mg', x: 1190, y: 260 }] },
+      ],
+      waves: [
+        { at: 150, rifles: 4, mg: 1, bazooka: 0, tanks: 0, from: 0 },
+        { at: 220, rifles: 5, mg: 0, bazooka: 1, tanks: 0, from: 2 },
+        { at: 290, rifles: 5, mg: 1, bazooka: 0, tanks: 1, from: 1 },
+        { at: 360, rifles: 6, mg: 1, bazooka: 1, tanks: 0, from: 0 },
+        { at: 430, rifles: 6, mg: 1, bazooka: 0, tanks: 1, from: 2 },
+        { at: 500, rifles: 7, mg: 1, bazooka: 1, tanks: 0, from: 1 },
+        { at: 570, rifles: 7, mg: 1, bazooka: 1, tanks: 1, from: 0 },
+      ],
+      anchors: { rally: { x: 750, y: 890 }, rifles1: { x: 660, y: 880 }, rifles2: { x: 840, y: 880 } },
+      tape: { x: 600, y: 820, w: 300, h: 125 },
+      entries: [{ x: 750, y: 15 }, { x: 15, y: 430 }, { x: 1485, y: 430 }],
+      goal: { type: 'hold', survive: 600, road: 0, trucks: 3, need: 2, targets: [] },
+      briefing: { pitch: 'Take the Town Square and the Brickworks, then hold both through seven olive waves.', intro: 'Olive has fortified a canal town. Take the Town Square and the Brickworks yard, then hold them while olive counter-attacks down the streets from the north, the east, and over the canal bridges. Keep the motor pool: if olive takes it, you lose.', tip: 'Olive hides in the open buildings. Flamers and tanks burn and blast them out.' },
+      medals: { speed: [720, 960], carnage: [1200, 900, 600], thrift: [1, 3, 5] },
+      powers: ['uav', 'smoke', 'supply', 'arty', 'napalm', 'para', 'air'],
+      standardPowers: ['uav', 'smoke', 'arty'],
+    },
+  ],
 }

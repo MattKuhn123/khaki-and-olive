@@ -408,6 +408,7 @@ export class Renderer {
     for (const d of this.decals) this.drawDecal(d)
     for (const pt of sim.points) this.drawPoint(pt)
     const br = sim.mission.bridge?.(sim); if (br) this.drawBridge(br)
+    for (const t of sim.mission.targets?.(sim) ?? []) this.drawTarget(t)
     // napalm fires
     for (const f of sim.fires) {
       const life = clamp((f.until - sim.t) / 2, 0, 1)
@@ -538,6 +539,29 @@ export class Renderer {
     if (!B.blown && (B.hp < B.maxHp || B.charge > 0)) {
       const f = Math.max(0, B.hp / B.maxHp); ctx.fillStyle = 'rgba(20,20,20,.6)'; ctx.fillRect(cx - 22, cy - 30, 44, 5); ctx.fillStyle = f > 0.5 ? '#cdb47b' : '#e27a3b'; ctx.fillRect(cx - 22, cy - 30, 44 * f, 5)
       if (B.charge > 0) { ctx.strokeStyle = '#e27a3b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, 26, -Math.PI / 2, -Math.PI / 2 + B.charge * Math.PI * 2); ctx.stroke() }
+    }
+  }
+  /** A target to blow up (map lab missions): a stack of olive fuel drums and crates, with its damage
+   *  bar and the khaki charge fuse; a black heap once it's gone. */
+  private drawTarget(T: NonNullable<ReturnType<NonNullable<Sim['mission']['targets']>>>[number]) {
+    const ctx = this.ctx
+    ctx.save(); ctx.translate(T.x, T.y)
+    if (T.dead) {
+      ctx.fillStyle = 'rgba(30,26,20,.75)'; ctx.beginPath(); ctx.ellipse(0, 2, 22, 15, 0.3, 0, 7); ctx.fill()
+      ctx.fillStyle = '#3a342a'; for (const [x, y] of [[-8, -2], [6, 4], [-2, 8], [10, -6]]) { ctx.save(); ctx.translate(x, y); ctx.rotate(x * 0.3); ctx.fillRect(-5, -3, 10, 6); ctx.restore() }
+      ctx.restore(); return
+    }
+    ctx.fillStyle = 'rgba(40,34,20,.3)'; ctx.fillRect(-17, -11, 38, 30)
+    ctx.fillStyle = '#6f7f3d'; ctx.strokeStyle = 'rgba(30,36,18,.8)'; ctx.lineWidth = 1
+    for (const [x, y] of [[-12, -6], [-3, -6], [6, -6], [-8, 3], [1, 3]]) { ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.fill(); ctx.stroke() }
+    ctx.fillStyle = '#8a7a4c'; ctx.fillRect(4, 0, 14, 12); ctx.strokeRect(4, 0, 14, 12); ctx.beginPath(); ctx.moveTo(4, 0); ctx.lineTo(18, 12); ctx.stroke()
+    ctx.restore()
+    ctx.font = '600 11px "Barlow Condensed", Arial Narrow, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(27,29,22,.85)'
+    const label = T.name.toUpperCase(), w = ctx.measureText(label).width + 8
+    ctx.fillRect(T.x - w / 2, T.y + 20, w, 13); ctx.fillStyle = '#dfe6c8'; ctx.fillText(label, T.x, T.y + 30)
+    if (T.hp < T.maxHp || T.charge > 0) {
+      const f = Math.max(0, T.hp / T.maxHp); ctx.fillStyle = 'rgba(20,20,20,.6)'; ctx.fillRect(T.x - 20, T.y - 22, 40, 5); ctx.fillStyle = '#e27a3b'; ctx.fillRect(T.x - 20, T.y - 22, 40 * f, 5)
+      if (T.charge > 0) { ctx.strokeStyle = '#cdb47b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(T.x, T.y, 26, -Math.PI / 2, -Math.PI / 2 + T.charge * Math.PI * 2); ctx.stroke() }
     }
   }
   /** The sector grid, faint, with every sector a khaki squad is ordered into tinted: red for Attack, blue for Defend. */

@@ -9,16 +9,17 @@ import type { GridSpec } from '../sim/sectors'
 export type ObstacleSpec =
   | { k: 'rock'; x: number; y: number; r: number }
   | { k: 'scrub'; x: number; y: number; r: number }
-  | { k: 'bld'; x: number; y: number; w: number; h: number }
+  | { k: 'bld'; x: number; y: number; w: number; h: number; enter?: boolean }
   | { k: 'bags'; x: number; y: number; w: number; h: number }
   | { k: 'post'; post: string; x: number; y: number; r: number }
   | { k: 'gorge'; x: number; y: number; r: number }
+  | { k: 'water'; x: number; y: number; r: number }
 
 export interface PointSpec { id: string; name: string; x: number; y: number; r: number; owner: 'khaki' | 'olive'; base?: boolean }
 
 /** Painted ground features, drawn once into the terrain layer. */
 export interface TerrainSpec {
-  biome: 'desert' | 'alpine'
+  biome: 'desert' | 'alpine' | 'swamp' | 'urban'
   seed: number
   /** Alpine: the ravine's centre line, painted as a dark cut. */
   ravine?: Pt[]
@@ -30,6 +31,12 @@ export interface TerrainSpec {
   wadis: [Pt, Pt, Pt, Pt][]
   /** Dirt tracks. Width in px. */
   tracks: { pts: [Pt, Pt, Pt, Pt]; w: number; ruts?: boolean }[]
+  /** Painted from the map lab: rivers, streets, marsh, lakes, town ground, fords and bridges. */
+  paint?: {
+    lines: { k: 'road' | 'river'; w: number; pts: Pt[] }[]
+    areas: { k: 'marsh' | 'water' | 'paved'; pts: Pt[] }[]
+    crossings: { k: 'ford' | 'bridge'; x: number; y: number; r: number; a: number }[]
+  }
   /** Dashed tape around the khaki start area. */
   tape: { x: number; y: number; w: number; h: number; label: string }
 }
@@ -56,6 +63,12 @@ export interface MissionDef {
   anchors: Record<string, Pt>
   terrain: TerrainSpec
   music: 'theme1' | 'theme2'
+  /** Marsh areas and fords (STATS.marsh). */
+  marsh?: { areas: Pt[][]; fords: { x: number; y: number; r: number }[] }
+  /** Spots a khaki squad ordered into their sector goes to (targets to blow up), like an objective. */
+  sectorSpots?(sim: Sim): Pt[]
+  /** Targets to blow up, drawn on the map. */
+  targets?(sim: Sim): { name: string; x: number; y: number; hp: number; maxHp: number; charge: number; dead: boolean }[]
   /** Deep snow: men are slower off the roads (STATS.snow). */
   snow?: boolean
   /** Where the phone camera starts. */

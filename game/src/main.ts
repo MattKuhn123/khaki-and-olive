@@ -3,7 +3,7 @@ import { AUD, audioInit, cycleMusic, MUS, musicSting, musicStop, musicTheme, mus
 import { ACT_LABEL, SPECIAL_HINT } from './data/lines'
 import { powerText } from './data/powers'
 import { STATS, type PowerId, type SpecialId } from './data/stats'
-import { MISSIONS } from './missions'
+import { allMissions } from './missions'
 import { MAPS } from './data/maps'
 import type { MissionDef } from './missions/types'
 import { Renderer } from './render/renderer'
@@ -31,7 +31,13 @@ new ResizeObserver(() => rend.resize()).observe(mapwrap)
 
 // From the map lab's "Play this" (/play/?maplab=sandbox): play the lab's version of that mission.
 const labMap = new URLSearchParams(location.search).get('maplab')
-if (labMap) try { const s = JSON.parse(localStorage.getItem('kao2-maplab') || 'null'); for (const [k, v] of Object.entries(s?.changes?.[labMap] ?? {})) if (k in ((MAPS as any)[labMap] ?? {})) (MAPS as any)[labMap][k] = v } catch (_) { /* */ }
+if (labMap) try {
+  const s = JSON.parse(localStorage.getItem('kao2-maplab') || 'null')
+  // maps made in the lab: the lab's whole list stands in for the game's
+  if (Array.isArray(s?.custom)) MAPS.custom = s.custom
+  for (const [k, v] of Object.entries(s?.changes?.[labMap] ?? {})) if (k in ((MAPS as any)[labMap] ?? {})) (MAPS as any)[labMap][k] = v
+} catch (_) { /* */ }
+const MISSIONS = allMissions()
 let mission: MissionDef = MISSIONS.find(m => m.id === labMap) ?? MISSIONS[0]
 let sim: Sim | null = null
 let running = false, paused = false, speedMul = 1
@@ -466,7 +472,7 @@ const closeBrief = () => { $('brief').hidden = true; if (!running) { openQM(); r
 $('beginBtn').addEventListener('click', () => { if (document.querySelector('#brief .manual-mode') && bPage < B_PAGES - 1) briefShow(bPage + 1); else closeBrief() })
 $('beginTop').addEventListener('click', closeBrief)
 function fillBrief() {
-  $('bShort').innerHTML = mission.briefing.short; $('bTip').textContent = 'Tip: ' + mission.briefing.tip
+  $('bShort').innerHTML = mission.briefing.short; $('bTip').textContent = mission.briefing.tip ? 'Tip: ' + mission.briefing.tip : ''; $('bTip').hidden = !mission.briefing.tip
   $('bMission').innerHTML = mission.briefing.intro; $('bRules').innerHTML = mission.briefing.rules.map(r => `<li>${r}</li>`).join('')
   $('briefEyebrow').textContent = `Mission ${String(mission.number).padStart(2, '0')} · ${mission.biome}`
   $('brandSub').textContent = `${mission.name} · ${mission.sub.toLowerCase()}`
@@ -500,7 +506,7 @@ function openMissions() {
   $('msList').innerHTML = MISSIONS.map(M => {
     let best: any = {}; try { best = JSON.parse(localStorage.getItem(`kao2-best-${M.id}`) || '{}') || {} } catch (_) { /* */ }
     const RC = ['', 'b', 's', 'g'], med = ['speed', 'carnage', 'thrift'].map(k => `<i class="medal ${RC[best[k] || 0]}" title="${k}"></i>`).join('')
-    return `<button type="button" class="mcard ${M === mission ? 'cur' : ''}" data-m="${M.id}"><span class="swatch" style="background:${M.snow ? '#cfe0ec' : '#d6bf8e'}"></span><span class="bi">Mission ${String(M.number).padStart(2, '0')} · ${M.biome}</span><b>${M.name}</b><p>${M.pitch}</p><span class="best">Best ${med} ${(best.ribbons || []).length}/${M.ribbons.length} ribbons</span></button>`
+    return `<button type="button" class="mcard ${M === mission ? 'cur' : ''}" data-m="${M.id}"><span class="swatch" style="background:${({ alpine: '#cfe0ec', swamp: '#8a9466', urban: '#a29e94' } as Record<string, string>)[M.terrain.biome] ?? '#d6bf8e'}"></span><span class="bi">Mission ${String(M.number).padStart(2, '0')} · ${M.biome}</span><b>${M.name}</b><p>${M.pitch}</p><span class="best">Best ${med} ${(best.ribbons || []).length}/${M.ribbons.length} ribbons</span></button>`
   }).join('')
   $('msList').querySelectorAll<HTMLElement>('.mcard').forEach(b => b.addEventListener('click', () => pickMission(b.dataset.m!)))
   $('ms').hidden = false

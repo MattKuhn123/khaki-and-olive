@@ -188,6 +188,18 @@ export const STATS = {
   // pathCost: how much more a step off the road counts when men pick a route, so they keep to it.
   snow: { offRoad: 0.7, offRoadTank: 0.75, pathCost: 1.3 },
 
+  // ---------------- Painted ground (maps made in the map lab) ----------------
+  // Marsh (and a ford across a river) bogs everyone down, tanks nearly to a stop.
+  // pathCost: how much more a marsh step counts when men pick a route; tanks count it x`tankPathCost`.
+  marsh: { men: 0.55, tank: 0.2, pathCost: 1.8, tankPathCost: 6 },
+  // Buildings marked "can be entered": a squad inside shoots out through the windows.
+  // hitChance: what a shot from outside at a man inside is worth (x); blast and burn: men inside
+  // take this much more from shells, rockets and flames, so flamers and tanks clear houses.
+  buildings: { hitChance: 0.4, blast: 1.6, burn: 1.6 },
+  // Targets to destroy: blasts chip at them; khaki men standing at one with no olive within
+  // `guard` set a charge that blows after `charge` seconds. `reach`: how close the men must be.
+  targets: { hp: 2000, reach: 60, guard: 140, charge: 30 },
+
   // ---------------- Objectives ----------------
   capture: { ratePerMan: 3.5, maxMen: 3, baseMult: 0.5 },  // progress points per second (100 to capture); the khaki trucks fall at half speed
   explosion: { radius: 44, damage: 130 },   // olive mortar shells
