@@ -1,6 +1,8 @@
 // The HUD lab: every setting in src/data/hud.ts as a switch or slider, applied live to the real
 // game running in a phone frame and a laptop frame. "Copy settings" gives the changes to paste to Claude.
 import { HUD, hudDefaults, type HudSettings } from './data/hud'
+import { mountLabNav } from './ui/lab-nav'
+mountLabNav('hud')
 
 const $ = (id: string) => document.getElementById(id)!
 const SAVE = 'kao-hudlab'

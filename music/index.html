@@ -62,6 +62,21 @@ textarea { width: 100%; box-sizing: border-box; min-height: 4.5rem; font: .8rem 
 .err { color: var(--alert); font-size: .85rem; }
 @media (prefers-reduced-motion: reduce) { .bar > i { transition: none; } }
 </style>
+<!-- lab bar: same as game/src/ui/lab-nav.ts (this page is a static copy, not built) -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Barlow+Condensed:wght@600&display=swap">
+<style>
+.labnav{position:absolute;top:0;left:0;right:0;z-index:50;box-sizing:border-box;flex-direction:row;gap:2px;display:flex;align-items:center;height:32px;padding:0 max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));background:#14160f;border-bottom:1px solid #41463a;overflow-x:auto;white-space:nowrap;scrollbar-width:none;font:600 13px "Barlow Condensed","Arial Narrow",Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.labnav::-webkit-scrollbar{display:none}
+.labnav a{color:#a29c86;text-decoration:none;padding:4px 8px;border-radius:3px}
+.labnav a:hover{color:#ebe4cf;background:#2d3125}
+.labnav a[aria-current]{color:#1b1d16;background:#cdb47b}
+.labnav .ln-home{color:#cdb47b;font-family:"Saira Stencil One","Barlow Condensed",sans-serif;letter-spacing:.04em;margin-right:6px}
+.labnav .ln-sep{width:1px;height:16px;background:#41463a;margin:0 6px}
+.labnav>*{flex:none}
+.labnav .ln-tag{color:#6f6b5c;margin-left:2px}
+body{padding-top:33px}
+</style>
+<div class="labnav" role="navigation" aria-label="Labs"><a class="ln-home" href="../">Khaki &amp; Olive</a><a href="../play/">Play</a><span class="ln-sep"></span><span class="ln-tag">Labs</span><a href="../units/">Units</a><a href="../battle/">Battle</a><a href="../maps/">Maps</a><a href="../powers/">Powers</a><a href="../hud/">HUD</a><a href="../sfx/">Sound</a><a href="../music/" aria-current="page">Music</a></div>
 
 <div class="wrap">
   <header style="display:grid;gap:8px">

@@ -1,0 +1,18 @@
+// Every page on the site, in the order the start page and the lab bar list them.
+// Add a new lab here and it shows up in the bar on every lab; the start page (../index.html at
+// the repo root) is plain HTML, and a rulebook test checks it links every page listed here.
+export interface SitePage { id: string; path: string; name: string; what: string }
+
+export const GAME: SitePage = { id: 'play', path: 'play/', name: 'Play', what: 'The game' }
+
+export const LABS: SitePage[] = [
+  { id: 'units', path: 'units/', name: 'Units', what: 'Every unit as a recipe: numbers, weapon, kit and look. Watch it fight.' },
+  { id: 'battle', path: 'battle/', name: 'Battle', what: 'Pit two armies against each other and tune every fight number.' },
+  { id: 'maps', path: 'maps/', name: 'Maps', what: 'Move objectives, cover and olive squads, edit waves, run bot reports.' },
+  { id: 'powers', path: 'powers/', name: 'Powers', what: 'All seven support powers: timings, costs, words, sounds and icons.' },
+  { id: 'hud', path: 'hud/', name: 'HUD', what: 'The buttons and panels around the map, on a phone and a laptop.' },
+  { id: 'sfx', path: 'sfx/', name: 'Sound', what: 'Every sound effect and the radio voice, with sliders.' },
+  { id: 'music', path: 'music/', name: 'Music', what: 'The soundtrack: each theme with its calm and combat layers.' },
+]
+
+export const PROTOTYPE: SitePage = { id: 'prototype', path: 'prototype/', name: 'Prototype', what: 'The first playable version, kept as it was.' }

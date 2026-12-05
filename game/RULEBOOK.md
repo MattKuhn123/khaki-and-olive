@@ -248,6 +248,14 @@ Regenerate with `npm run rulebook`.
 
 - ✓ Thrift counts only special units lost
 
+## Finding your way: start page and lab bar
+
+- ✓ The main link opens a start page with a big Play button, every lab, and the old prototype
+- ✓ The first prototype lives on, untouched, at /prototype/
+- ✓ Every lab page in the site has a place on the start page
+- ✓ Every lab shows the lab bar along its top: home, the game, then every lab
+- ✓ The game's ⋯ menu has one quiet way out to the start page and the labs
+
 ## The stats file
 
 - ✓ Every number in src/data/stats.ts is checked by at least one rule
