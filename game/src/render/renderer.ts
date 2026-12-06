@@ -72,11 +72,27 @@ export class Renderer {
     this.ctx = cv.getContext('2d')!
     this.mess = document.createElement('canvas'); this.mctx = this.mess.getContext('2d')!
     this.fog = document.createElement('canvas'); this.fctx = this.fog.getContext('2d')!
+    // Browsers may wipe canvases while the page sits in the background (phones do this to save memory)
+    // and say so with contextrestored. Paint the ground again then, or the map stays black.
+    const restored = () => this.repaintGround()
+    for (const c of [cv, this.mess]) c.addEventListener?.('contextrestored', restored)
+    globalThis.document?.addEventListener?.('visibilitychange', () => { if (document.visibilityState === 'visible') this.repaintGround() })
   }
-  setSim(sim: Sim, keepView = false) {
-    const first = !this.sim || this.sim.mission !== sim.mission
+  /** Paint the ground (sand, roads, rocks, scrub) for the current mission from scratch.
+   *  It is the same picture every time (seeded), so this is safe whenever the old one may be gone. */
+  repaintGround() {
+    if (!this.sim) return
+    for (const c of [this.terrain, this.scrubLayer]) if (c) { c.width = 0; c.height = 0 } // hand the old memory back now (phones count it)
+    const t = paintTerrain(this.sim.mission, this.sim.world); this.terrain = t.terrain; this.scrubLayer = t.scrubLayer
+    for (const c of [this.terrain, this.scrubLayer]) c.addEventListener?.('contextrestored', () => this.repaintGround())
+    this.layerGen++
+  }
+  /** keepGround: reuse the painted ground (the map lab, redrawing the same map many times while editing). */
+  setSim(sim: Sim, keepView = false, keepGround = false) {
+    const same = !!this.sim && this.sim.mission === sim.mission && !!this.terrain
     this.sim = sim
-    if (first) { const t = paintTerrain(sim.mission, sim.world); this.terrain = t.terrain; this.scrubLayer = t.scrubLayer }
+    // a fresh ground for every game, even the same mission again: the last picture may have been wiped
+    if (!(keepGround && same)) this.repaintGround()
     this.mess.width = sim.W * this.MS; this.mess.height = sim.H * this.MS; this.mctx.setTransform(this.MS, 0, 0, this.MS, 0, 0)
     this.fog.width = sim.W / 2; this.fog.height = sim.H / 2
     this.layerGen++; this.fogAt = -1; this.fogSimT = NaN
@@ -398,11 +414,13 @@ export class Renderer {
     const ground = this.layer('ground', '', g => { g.drawImage(this.terrain!, 0, 0, W, H); g.drawImage(this.mess, 0, 0, W, H) })
     // finished decals are baked into the mess layer (and the ground picture) so they cost nothing per frame
     { const live: Decal[] = []; const main = this.ctx
-      for (const d of this.decals) {
-        if (d.k === 'melt' && sim.t - d.t0! < 2.3) { live.push(d); continue }
-        this.ctx = this.mctx; this.drawDecal(d); this.ctx = ground.g; this.drawDecal(d)
-      }
-      this.ctx = main; this.decals = live }
+      try {
+        for (const d of this.decals) {
+          if (d.k === 'melt' && sim.t - d.t0! < 2.3) { live.push(d); continue }
+          this.ctx = this.mctx; this.drawDecal(d); this.ctx = ground.g; this.drawDecal(d)
+        }
+      } finally { this.ctx = main } // never leave the screen's own pen pointed at a hidden layer
+      this.decals = live }
     ctx = this.ctx
     this.blit(ground.cv, sx, sy)
     for (const d of this.decals) this.drawDecal(d)
