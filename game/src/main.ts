@@ -434,7 +434,7 @@ function giveSectorOrder(goal: SectorGoal) {
 }
 
 // ---------------- buttons and keys ----------------
-// Pause opens the orders folder (the ⋯ button opens it on the radio set): the marked-up map, the field manual, sound.
+// Pause opens the orders folder: the marked-up map, the field manual, and the radio set (sound, music, restart).
 $('pauseBtn').addEventListener('click', () => (paused && $('pf').hidden ? (paused = false, ui()) : openPause('orders')))
 let restartArm = 0
 // a two-tap guard on the buttons that throw the operation away
@@ -446,9 +446,6 @@ function armed(id: string, label: string, sure: string) {
 $('restartBtn').addEventListener('click', () => { if (armed('restartBtn', 'Restart operation', 'Sure? Tap again')) { $('pf').hidden = true; startGame(loadout) } })
 // normal, fast, then slow for more reaction time (Matt's ask): 1x -> 2x -> half speed -> 1x
 $('speedBtn').addEventListener('click', () => { speedMul = speedMul === 1 ? 2 : speedMul === 2 ? 0.5 : 1; ui() })
-// the ⋯ menu: sound, music, briefing
-$('moreBtn').innerHTML = icon('more', 20)
-$('moreBtn').addEventListener('click', () => openPause('radio'))
 $('soundBtn').addEventListener('click', () => { toggleSound(); ui() })
 $('musicBtn').addEventListener('click', () => { cycleMusic(); ui() })
 window.addEventListener('pointerdown', () => { if (AUD.on) audioInit() }, { capture: true })
