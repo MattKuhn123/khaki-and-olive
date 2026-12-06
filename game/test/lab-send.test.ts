@@ -5,6 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { applyEdit, code, readPatch } from '../scripts/lab-patch'
+import { BRIEFINGS } from '../src/data/briefings'
 import { HUD } from '../src/data/hud'
 import { LOOK } from '../src/data/look'
 import { MAPS } from '../src/data/maps'
@@ -84,7 +85,7 @@ function settings(o: any, path: (string | number)[], out: (string | number)[][] 
 }
 const ROOTS: [string, string, unknown][] = [
   ['src/data/stats.ts', 'STATS', STATS], ['src/data/look.ts', 'LOOK', LOOK], ['src/data/hud.ts', 'HUD', HUD],
-  ['src/data/powers.ts', 'POWERS', POWERS], ['src/data/maps.ts', 'MAPS', MAPS],
+  ['src/data/powers.ts', 'POWERS', POWERS], ['src/data/maps.ts', 'MAPS', MAPS], ['src/data/briefings.ts', 'BRIEFINGS', BRIEFINGS],
   ['src/data/sounds.ts', 'SOUNDS', SOUNDS], ['src/data/sounds.ts', 'RADIO', RADIO], ['src/data/sounds.ts', 'MASTER', MASTER],
 ]
 

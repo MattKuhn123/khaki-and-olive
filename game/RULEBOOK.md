@@ -4,6 +4,19 @@ How the game works under the hood. Each line is an automated test that checks th
 
 Regenerate with `npm run rulebook`.
 
+## Briefing marks: drawing them in the Map lab
+
+- ✓ Every mission has a briefing folder with orders, and its marks sit on or just off its map
+- ✓ A click picks the topmost mark under it: a note by its text, an arrow along its curve, a ring by its line
+- ✓ The picked arrow's dots and the picked ring's size square come before anything else
+- ✓ Moving and sizing keep whole map pixels; rings and boxes never shrink to nothing
+
+## Briefing marks: sending them to the game
+
+- ✓ Moving one note sends just its x and y, written in place in briefings.ts
+- ✓ New marks and new orders are written in; a map made in the lab gets its own folder under its quoted id
+- ✓ Deleting a map made in the lab takes its folder out of the game too
+
 ## Mission triggers: the building blocks every mission script is made of
 
 - ✓ After: fires once, that many seconds into the mission

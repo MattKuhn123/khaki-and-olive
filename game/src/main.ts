@@ -18,7 +18,7 @@ import { loadoutOk, reqOf } from './sim/loadout'
 import { centroid, DT, Sim } from './sim/sim'
 import type { SectorGoal, Squad, Unit } from './sim/types'
 import { sectorCenter, sectorName, type Sector } from './sim/sectors'
-import { CAMPAIGNS } from './data/briefings'
+import { BRIEFINGS, CAMPAIGNS } from './data/briefings'
 import { briefingFor, drawBriefMap } from './ui/dossier'
 import './ui/dossier.css'
 
@@ -39,6 +39,8 @@ if (labMap) try {
   // maps made in the lab: the lab's whole list stands in for the game's
   if (Array.isArray(s?.custom)) MAPS.custom = s.custom
   for (const [k, v] of Object.entries(s?.changes?.[labMap] ?? {})) if (k in ((MAPS as any)[labMap] ?? {})) (MAPS as any)[labMap][k] = v
+  // the lab's briefing folders (commander's orders and pencil marks)
+  if (s?.briefs && typeof s.briefs === 'object') Object.assign(BRIEFINGS, s.briefs)
 } catch (_) { /* */ }
 const MISSIONS = allMissions()
 let mission: MissionDef = MISSIONS.find(m => m.id === labMap) ?? MISSIONS[0]
