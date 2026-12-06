@@ -137,13 +137,20 @@
 .chip[data-own="khaki"]{color:var(--pencil-k);border:0}
 .chip[data-own="olive"]{color:var(--pencil-o);border:0}
 .chip[data-own="alert"]{background:#f1d3c6;color:var(--pencil-o);border:0}
-.radio div{background:var(--paper-2);color:#2a2418;font-family:var(--f-type);border-left:0}
-.radio div b{color:var(--ink-2);font-weight:400}
-.radio div.hq b{color:var(--pencil-o);font-weight:700}
-.radio div.old{opacity:.6}
+/* Radio lines: paper strips, but the words are in a plain mono (the grungy typewriter face blurs at this size on
+   ordinary laptop screens). Only the speaker tag keeps the typewriter look. Older lines go a duller paper, never faded text. */
+.radio div{background:var(--paper-2);color:#1d1810;font-family:var(--f-mono);font-weight:500;border-left:0}
+.radio div b{color:var(--ink-2);font-family:var(--f-type);font-weight:400}
+.radio div.hq b{color:var(--pencil-o);font-weight:400}
+.radio div.old{opacity:1;background:var(--manila);color:#3a3020}
 .radio div.cue{background:var(--khaki);color:var(--ink);border-left:0}
-@media (max-width:820px){ .radio{border-top:0;background:var(--paper-2);box-shadow:inset 0 -3px 0 var(--manila)} .radio div{background:none} }
-@media (min-width:821px){ .box-radio .radio div{background:var(--paper-2)} .box-radio .radio div.cue{background:var(--khaki)} }
+@media (max-width:820px){ .radio{border-top:0;background:var(--paper-2);box-shadow:inset 0 -3px 0 var(--manila)} .radio div,.radio div.old{background:none} }
+@media (min-width:821px){
+  .box-radio .radio{font-size:var(--radio-fs-lap,13.5px);gap:3px}
+  .box-radio .radio div{background:var(--paper-2);padding:3px 8px}
+  .box-radio .radio div.old{background:var(--manila)}
+  .box-radio .radio div.cue{background:var(--khaki)}
+}
 .banner{background:var(--paper);border:0;border-top:3px solid var(--pencil-o);color:#2a2418}
 .banner h2{color:var(--pencil-o)}
 .banner p{color:#2a2418;font-family:var(--f-type)}

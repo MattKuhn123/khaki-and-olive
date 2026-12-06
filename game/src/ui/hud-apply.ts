@@ -5,6 +5,7 @@ import type { HudSettings } from '../data/hud'
 export function applyHud(h: HudSettings, root: HTMLElement = document.body) {
   const v = (k: string, val: string | number) => root.style.setProperty(k, String(val))
   v('--radio-fs', h.radio.fontSize + 'px')
+  v('--radio-fs-lap', h.radio.laptopFontSize + 'px')
   v('--sq-name', h.squads.nameSize + 'px')
   v('--sq-minw', h.squads.cardMinWidth + 'px')
   v('--cb-h', h.calls.buttonHeight + 'px')
