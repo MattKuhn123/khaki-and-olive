@@ -30,7 +30,14 @@ describe('Finding your way: start page and lab bar', () => {
     const music = read('music/index.html')
     for (const p of [GAME, ...LABS]) expect(music, p.name).toContain(`href="../${p.path}"`)
   })
-  it("the game's ⋯ menu has one quiet way out to the start page and the labs", () => {
-    expect(read('game/index.html')).toMatch(/id="pf"[^]*?id="labsLink" href="\.\.\/"/)
+  it('the game never mentions or links to the labs: they are dev tools, not part of the game', () => {
+    const page = read('game/index.html').replace(/<!--[^]*?-->|\/\*[^]*?\*\//g, '')
+    expect(page).not.toMatch(/\blabs?\b/i)
+    expect(page, 'no link out to the start page, which lists the labs').not.toMatch(/href="\.\.\//)
+    for (const l of LABS) expect(page, l.name).not.toContain(`../${l.path}`)
+    // every string the game's code can show (comments and URL switches like ?maplab are not shown)
+    const code = read('game/src/main.ts').replace(/\/\*[^]*?\*\/|\/\/.*$/gm, '')
+    const shown = code.match(/'[^'\n]*'|`[^`]*`|"[^"\n]*"/g) ?? []
+    expect(shown.filter(t => /\blabs?\b/i.test(t))).toEqual([])
   })
 })
