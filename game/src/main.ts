@@ -262,7 +262,7 @@ function endGame(result: 'win' | 'lose') {
   $('endEyebrow').textContent = c == null ? `${mission.biome} · Field test` : `${CAMPAIGNS[c].tab} · Campaign ${['I', 'II', 'III', 'IV'][c]}`
   $('endOp').textContent = mission.name
   $('endStamp').textContent = win ? 'Secured' : 'Failed'; $('endStamp').classList.toggle('lost', !win)
-  const et = mission.endText(sim, result); $('endText').textContent = `${et.title}. ${et.text}${win ? ' Good work, troops.' : ' Regroup. We go again.'}`
+  const et = mission.endText(sim, result); $('endText').textContent = `${et.title}. ${et.text}`
   const d = reportData(sim)
   const before = progress(), best = bestOf(mission.id), news: string[] = []
   if (win) best.won = true
