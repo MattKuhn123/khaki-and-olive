@@ -86,9 +86,7 @@
 .qrow .iss{font-size:12px;color:var(--ink-2)}
 .qrow .pts{font:400 17px var(--f-display);text-align:right}
 .qrow:disabled{opacity:.45;cursor:default}
-.formfoot{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
-.sig{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--ink-2)}
-.sig .pencil-w{font-size:22px;border-bottom:1px solid #2a2418;padding-right:30px;transform:rotate(-3deg)}
+.formfoot{display:flex;justify-content:flex-end;align-items:center;margin-top:12px}
 .rstamp{transform:rotate(-8deg);border:3px solid var(--pencil-o);color:var(--pencil-o);padding:4px 10px;text-align:center;font-family:var(--f-display);line-height:1.1}
 .rstamp small{display:block;font-size:12px}
 .rstamp b{display:block;font-weight:400;font-size:26px}

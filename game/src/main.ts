@@ -257,7 +257,7 @@ function endGame(result: 'win' | 'lose') {
   $('endEyebrow').textContent = c == null ? `${mission.biome} · Field test` : `${CAMPAIGNS[c].tab} · Campaign ${['I', 'II', 'III', 'IV'][c]}`
   $('endOp').textContent = mission.name
   $('endStamp').textContent = win ? 'Secured' : 'Failed'; $('endStamp').classList.toggle('lost', !win)
-  const et = mission.endText(sim, result); $('endText').textContent = `${et.title}. ${et.text}${win ? ' Good work, troops.' : ' Regroup. We go again.'}`
+  const et = mission.endText(sim, result); $('endText').textContent = `${et.title}. ${et.text}`
   const d = reportData(sim)
   const best = bestOf(mission.id), news: string[] = []
   // ribbon colours for each medal, so the three read apart at a glance
