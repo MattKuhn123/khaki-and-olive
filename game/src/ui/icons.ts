@@ -11,7 +11,6 @@ export const ICON_PATHS: Record<string, string> = {
   flame: 'M12 3c3 4 6 6 6 11a6 6 0 01-12 0c0-3 2-4 3-7 1 2 2 3 3 3 0-3-1-5 0-7z',
   // squad orders
   fallback: 'M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3',
-  more: 'M5 12h.01M12 12h.01M19 12h.01',
 }
 /** An inline SVG for one of the icons above (an empty square if the id is unknown). */
 export function icon(id: string, size = 22): string {
