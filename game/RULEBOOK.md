@@ -361,7 +361,7 @@ Regenerate with `npm run rulebook`.
 - ✓ The first prototype lives on, untouched, at /prototype/
 - ✓ Every lab page in the site has a place on the start page
 - ✓ Every lab shows the lab bar along its top: home, the game, then every lab
-- ✓ The game's ⋯ menu has one quiet way out to the start page and the labs
+- ✓ The game never mentions or links to the labs: they are dev tools, not part of the game
 
 ## The stats file
 

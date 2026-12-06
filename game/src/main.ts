@@ -595,7 +595,7 @@ function renderMissions() {
       html += row(i + 1, locked ? null : M, M.name.replace(/^Operation\s+/i, ''), 'where' in s ? s.where : M.sub, right)
     })
   } else {
-    html += `<div class="tsmall">From the map lab</div><h2 class="stencil camp-h">Field tests</h2><p class="camp-line">Maps made in the lab that no campaign lists yet.</p>`
+    html += `<div class="tsmall">Unassigned</div><h2 class="stencil camp-h">Field tests</h2><p class="camp-line">Operations no campaign lists yet.</p>`
     loose.forEach((M, i) => { total++; if (isWon(bestOf(M.id))) done++; html += row(i + 1, M, M.name.replace(/^Operation\s+/i, ''), M.sub, medalDots(bestOf(M.id))) })
   }
   html += `<div class="sheet-foot"><span>${playtest ? '<b class="ptest">Playtest</b> · every operation open.' : 'Tap an operation to open its orders.'}</span><span class="pencil-w">${done} of ${total} done</span></div>`
@@ -644,7 +644,7 @@ if (hudLab) {
     if (d.call) { armCall(d.call) }
   })
   window.parent?.postMessage({ hudReady: true }, '*')
-} else if (labMap && MISSIONS.some(m => m.id === labMap)) { pickMission(labMap); $('brandSub').textContent += ' · map lab version' }
+} else if (labMap && MISSIONS.some(m => m.id === labMap)) { pickMission(labMap); $('brandSub').textContent += ' · draft' }
 else openMissions()
 requestAnimationFrame(frame)
 ;(window as any).__kao = { get sim() { return sim }, rend, startGame, MISSIONS }
