@@ -27,7 +27,7 @@ const svg = (path: string, size = 22) => `<svg width="${size}" height="${size}" 
 // ---------------- what can be tuned ----------------
 // The two roots the lab edits, and their game values to compare against.
 const ROOTS = { stats: STATS as any, look: POWERS as any }
-const DEF = { stats: clone({ powers: STATS.powers, commandPoints: STATS.commandPoints, quartermaster: STATS.quartermaster }) as any, look: clone(POWERS) as any }
+const DEF = { stats: clone({ powers: STATS.powers, commandPoints: STATS.commandPoints, quartermaster: STATS.quartermaster, requests: STATS.requests }) as any, look: clone(POWERS) as any }
 type Root = keyof typeof ROOTS
 
 interface Num { f: string; label: string; help?: string; int?: boolean; max?: number; step?: number }
@@ -46,6 +46,9 @@ const EFFECT: Record<PowerId, Num[]> = {
 const COST_KEYS = ['kind', 'cooldown', 'firstReady', 'cost', 'req']
 const CP_RULES: Num[] = [{ f: 'start', label: 'Command points at the start' }, { f: 'perKill', label: 'Earned per olive killed', max: 2, step: 0.05 }, { f: 'perCapture', label: 'Earned per point captured' },
   { f: 'perWave', label: 'Earned per wave beaten' }, { f: 'max', label: 'Most you can hold' }, { f: 'lockout', label: 'After a CP power, it rests for (s)' }]
+const REQ_RULES: Num[] = [{ f: 'range', label: 'Squads ask about enemies within (px)' }, { f: 'expire', label: 'Flare burns for (s)', help: 'Answer it before then' }, { f: 'gap', label: 'No new flare sooner than (s)' },
+  { f: 'squadGap', label: 'A squad waits before asking again (s)' }, { f: 'dug', label: 'Dug-in enemies before they ask for fire', int: true, max: 6 }, { f: 'losing', label: 'Asks for help when down to this share of men', max: 1, step: 0.05 },
+  { f: 'blind', label: 'Shot at by unseen enemies within (s)', max: 10 }, { f: 'check', label: 'Squads look for trouble every (s)', max: 5, step: 0.25 }]
 const QM_RULES: Num[] = [{ f: 'budget', label: 'Requisition budget', int: true }, { f: 'maxPowers', label: 'Most powers you can take', int: true, max: 7 }]
 const COLORS: [keyof PowerLook, string][] = [['color', 'Callout text over the map'], ['ring', 'Rings (and the UAV drone)'], ['cloud', 'Smoke cloud'], ['flame', 'Flames'], ['core', 'Flame centre'], ['canopy', 'Parachutes'], ['crate', 'Crate'], ['plane', 'Plane']]
 const WORDS: [keyof PowerLook, string, string][] = [
@@ -75,7 +78,7 @@ function leaves(o: any, pre: string[] = []): string[][] {
 function diff(): Record<Root, Record<string, unknown>> {
   const out = { stats: {} as Record<string, unknown>, look: {} as Record<string, unknown> }
   for (const root of ['stats', 'look'] as Root[]) {
-    const cur = root === 'stats' ? { powers: STATS.powers, commandPoints: STATS.commandPoints, quartermaster: STATS.quartermaster } : POWERS
+    const cur = root === 'stats' ? { powers: STATS.powers, commandPoints: STATS.commandPoints, quartermaster: STATS.quartermaster, requests: STATS.requests } : POWERS
     const paths = new Map<string, string[]>()
     for (const p of [...leaves(DEF[root]), ...leaves(cur)]) paths.set(p.join('.'), p)
     for (const [k, p] of paths) { const a = get(cur, p), b = get(DEF[root], p); if (!same(a, b)) out[root][k] = a === undefined ? null : a }
@@ -264,6 +267,8 @@ function costPane(k: PowerId) {
   numRow('stats', ['powers', k, 'req'], { f: 'req', label: 'Quartermaster price (requisition)', int: true, max: 7 })
   head('Command points (all CP powers)')
   for (const n of CP_RULES) numRow('stats', ['commandPoints', n.f], n)
+  head('Squad flares (squads ask for the power that fits)')
+  for (const n of REQ_RULES) numRow('stats', ['requests', n.f], n)
   head('Quartermaster (all powers)')
   for (const n of QM_RULES) numRow('stats', ['quartermaster', n.f], n)
 }
@@ -446,7 +451,7 @@ function resetPower(k: PowerId) {
 $('resetOne').addEventListener('click', () => { resetPower(sel); changedSomething(); buildPane() })
 $('reset').addEventListener('click', () => {
   for (const k of IDS) resetPower(k)
-  Object.assign(STATS.commandPoints, clone(DEF.stats.commandPoints)); Object.assign(STATS.quartermaster, clone(DEF.stats.quartermaster))
+  Object.assign(STATS.commandPoints, clone(DEF.stats.commandPoints)); Object.assign(STATS.quartermaster, clone(DEF.stats.quartermaster)); Object.assign(STATS.requests, clone(DEF.stats.requests))
   changedSomething(); buildPane()
 })
 

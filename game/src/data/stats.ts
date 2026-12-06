@@ -164,6 +164,25 @@ export const STATS = {
     // bombGap: px between bombs along the line; scatter: px a bomb may drift sideways.
     air:    { kind: 'cp', cost: 5, req: 3, bombs: 5, radius: 54, damage: 150, bombGap: 55, scatter: 14, planeSpeed: 520 },
   },
+  // ---------------- Squads calling for support ----------------
+  // A khaki squad in trouble pops a red flare and radios for the power that fits its trouble.
+  // You get one tap to jump to the flare and a second to send the power there (normal cost).
+  // Every `check` s each squad looks at the enemies it knows of within `range` px. Its trouble,
+  // first match wins: armor (an olive tank), dug (at least `dug` dug-in enemies), losing (down to
+  // `losing` of its men with enemies near), pinned (half its men pinned, enemies near), blind
+  // (shot at in the last `blind` s with no enemy in sight). It asks for the first power in
+  // `wants` that you brought and can pay for right now. The flare burns `expire` s.
+  // One request at a time; none sooner than `gap` s after the last, a squad waits `squadGap` s.
+  requests: {
+    check: 1, range: 230, expire: 12, gap: 20, squadGap: 45, dug: 2, losing: 0.5, blind: 3,
+    wants: {
+      armor: ['air', 'arty'],
+      dug: ['napalm', 'arty'],
+      losing: ['heli', 'smoke', 'supply'],
+      pinned: ['arty', 'smoke'],
+      blind: ['uav'],
+    } as Record<string, string[]>,
+  },
   commandPoints: { start: 3, perKill: 0.25, perCapture: 2, perWave: 1, max: 15, lockout: 8 },
   quartermaster: { budget: 7, maxPowers: 4 },
 
