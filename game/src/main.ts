@@ -67,7 +67,7 @@ let loadout: PowerId[] = loadPowers(mission)
 function newGame(powers = loadout) {
   sim = new Sim(mission, { seed: (Math.random() * 1e9) | 0, powers })
   rend.setSim(sim, true)
-  selected = null; allSel = false; armedPower = null; armedCall = null; radioLog.length = 0; closeSecPop()
+  selected = null; allSel = false; armedPower = null; armedCall = null; radioLog.length = 0; tipQ = []; closeSecPop()
   buildCards(); buildCallIn(); drainEvents(); ui()
 }
 function startGame(powers: PowerId[]) {
