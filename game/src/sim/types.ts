@@ -68,11 +68,14 @@ export interface ControlPoint {
   owner: Side | 'neutral'; prog: number; k: number; o: number
 }
 
-export interface Rocket { x: number; y: number; sx: number; sy: number; tx: number; ty: number; t0: number; land: number; side: Side; targetId: number; direct: boolean; owner: number }
+export interface Rocket { x: number; y: number; sx: number; sy: number; tx: number; ty: number; t0: number; land: number; side: Side; targetId: number; direct: boolean; owner: number; heli?: boolean }
 export interface Shell { x: number; y: number; land: number; r?: number; dmg?: number; bomb?: boolean; napalm?: boolean; run?: BlastRun; whistled?: boolean; done?: boolean }
 export interface BlastRun { k: 'arty' | 'air' | 'tank' | 'rocket' | 'grenade' | 'mortar'; kills: number; left: number }
 /** A plane on a bombing (or drop) run. (vx, vy) is its heading, length 1: it flies along it at `speed` px/s. */
 export interface Plane { kind: 'air' | 'napalm' | 'para'; x: number; y: number; vx: number; vy: number; speed: number; bombs: { x: number; y: number; dropped: boolean }[]; target?: Pt; run?: BlastRun }
+/** A helicopter gunship. (x, y) is the ground spot under it; (hx, hy) where it hovers; `home` the command post it flew from.
+ *  in: flying out, hover: raking the circle round `c`, out: flying home, down: shot down, spinning to the ground. */
+export interface Heli { id: number; x: number; y: number; hx: number; hy: number; c: Pt; home: Pt; face: number; state: 'in' | 'hover' | 'out' | 'down'; hp: number; until: number; cool: number; downAt: number; hurt: boolean; lead: boolean; gone?: boolean }
 export interface Fire { x: number; y: number; r: number; until: number; seed: number; acc: number }
 export interface Smoke { x: number; y: number; R: number; t0: number; until: number; seed: number }
 export interface Uav { x: number; y: number; r: number; t0: number; until: number }
@@ -92,11 +95,11 @@ export interface GameStats {
 }
 
 export type SimEvent =
-  | { e: 'shot'; x1: number; y1: number; x2: number; y2: number; side: Side; weapon: WeaponId; hit: boolean; heavy?: boolean }
+  | { e: 'shot'; x1: number; y1: number; x2: number; y2: number; side: Side; weapon: WeaponId; hit: boolean; heavy?: boolean; from?: 'heli'; at?: 'heli' }
   | { e: 'spark'; x: number; y: number }
   | { e: 'rocket'; x: number; y: number }
   | { e: 'flame'; x: number; y: number; a: number; side: Side }
-  | { e: 'explosion'; x: number; y: number; r: number; small?: boolean }
+  | { e: 'explosion'; x: number; y: number; r: number; small?: boolean; air?: boolean }
   | { e: 'death'; x: number; y: number; face: number; side: Side; kind: UnitKind; how: DeathKind; bx: number; by: number }
   | { e: 'hurt'; x: number; y: number; side: Side }
   | { e: 'radio'; from: string; text: string; cmd?: boolean }

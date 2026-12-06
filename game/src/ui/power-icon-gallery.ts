@@ -65,4 +65,12 @@ export const ICON_GALLERY: Record<PowerId, [string, string][]> = {
     ['Swept wings', 'M12 2v20M12 7L3 15v2l9-4 9 4v-2zM9 21l3-2 3 2'],
     ['Squadron', 'M3 5l9 6 9-6M3 12l9 6 9-6'],
   ],
+  heli: [
+    ['Gunship', 'M3 5h18M12 5v3M7 8h7a4 4 0 010 8H9a2 2 0 01-2-2zM14 12h7M10 16v3M7 19h8'],
+    ['Rotor from above', 'M3 3l18 18M21 3L3 21M12 9a3 3 0 100 6 3 3 0 000-6'],
+    ['Side view', 'M2 6h14M9 6v3M5 9h8a4 4 0 014 4v1H8a3 3 0 01-3-3zM17 12h5l1-3M8 14v3h8v-3M6 17h12'],
+    ['Minigun', 'M3 4h18M12 4v4M8 8h8v6H8zM10 14v3M14 14v3M6 20l2-3M18 20l-2-3M12 20v-3'],
+    ['Hover ring', 'M4 4h16M12 4v4M9 8h6v4H9zM12 12v2M4 19a8 3 0 0016 0 8 3 0 00-16 0'],
+    ['Three helis', 'M2 4h8M6 4v2M4 6h4v3H4zM14 4h8M18 4v2M16 6h4v3h-4zM8 13h8M12 13v2M10 15h4v3h-4z'],
+  ],
 }

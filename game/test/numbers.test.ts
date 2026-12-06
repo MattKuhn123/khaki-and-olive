@@ -532,6 +532,120 @@ describe('Support powers', () => {
   })
 })
 
+describe('Helicopter gunships', () => {
+  const H = () => STATS.powers.heli
+  const mark = { x: 450, y: 200 }
+  /** Call the gunships on the mark and fly them until every one is hovering. */
+  const callHelis = (sim: Sim) => {
+    sim.cp = 15; sim.powerReadyAt.heli = 0
+    expect(sim.callPower('heli', mark)).toBe(true)
+    for (let i = 0; i < 600 && !sim.helis.every(h => h.state === 'hover'); i++) sim.tick()
+  }
+  const heliShots = (sim: Sim) => sim.drainEvents().filter(e => e.e === 'shot' && e.from === 'heli').length
+  it(`${STATS.powers.heli.helis} gunships (${STATS.powers.heli.cost} CP) fly out from HQ at ${STATS.powers.heli.speed} px/s and hover in a ring ${STATS.powers.heli.spread} px round the mark`, () => {
+    const sim = arena(); sim.cp = 15
+    sim.callPower('heli', mark)
+    expect(sim.helis.length).toBe(H().helis)
+    const hq = sim.hq(); for (const h of sim.helis) expect(Math.abs(h.y - hq.y)).toBeLessThan(1)
+    const p0 = sim.helis.map(h => ({ x: h.x, y: h.y }))
+    run(sim, 0.5)
+    sim.helis.forEach((h, i) => expect(dist(p0[i], h)).toBeCloseTo(H().speed * 0.5, 0))
+    callHelis(sim)
+    for (const h of sim.helis) expect(dist(h, mark)).toBeCloseTo(H().spread, 0)
+  })
+  it(`they shoot olive men within ${STATS.powers.heli.radius} px of the mark for ${STATS.powers.heli.duration} s, then fly back to HQ`, () => {
+    const sim = arena()
+    const inside = big(place(sim, 'olive', ['rifle'], mark.x + H().radius - 10, mark.y).members[0])
+    const outside = big(place(sim, 'olive', ['rifle'], mark.x - H().radius - 10, mark.y).members[0])
+    callHelis(sim)
+    for (const h of sim.helis) { expect(h.until - sim.t).toBeLessThanOrEqual(H().duration); expect(h.until - sim.t).toBeGreaterThan(H().duration - 1) }
+    const first = Math.min(...sim.helis.map(h => h.until)), last = Math.max(...sim.helis.map(h => h.until))
+    run(sim, first - sim.t - 0.05)
+    expect(lost(inside)).toBeGreaterThan(0); expect(lost(outside)).toBe(0)
+    expect(sim.helis.every(h => h.state === 'hover')).toBe(true)
+    run(sim, last - sim.t + 0.05)
+    expect(sim.helis.every(h => h.state === 'out')).toBe(true)
+    run(sim, 10)
+    expect(sim.helis.length).toBe(0)
+  })
+  it(`each heli fires a round every ${STATS.powers.heli.rate} s; a round hits ${STATS.powers.heli.accuracy * 100}% of the time for ${STATS.powers.heli.damage} damage (x${STATS.powers.heli.vsArmor} on tanks) and pins by ${STATS.powers.heli.pin}`, () => {
+    const sim = arena(), man = big(place(sim, 'olive', ['rifle'], mark.x, mark.y).members[0])
+    callHelis(sim); sim.drainEvents()
+    dice(sim, [], 0) // every round hits, damage rolls low (x0.8)
+    const before = lost(man); man.supp = 0
+    run(sim, 1)
+    const shots = heliShots(sim)
+    expect(shots).toBeGreaterThanOrEqual(Math.floor(H().helis / H().rate) - H().helis); expect(shots).toBeLessThanOrEqual(Math.ceil(H().helis / H().rate) + H().helis)
+    expect(lost(man) - before).toBeCloseTo(shots * H().damage * 0.8, 3)
+    expect(man.supp).toBeGreaterThan(0)
+    // a tank takes x vsArmor
+    const sim2 = arena(), tank = big(place(sim2, 'olive', ['tank'], mark.x, mark.y).members[0])
+    callHelis(sim2); sim2.drainEvents(); dice(sim2, [], 0)
+    const b2 = lost(tank); run(sim2, 1)
+    expect(lost(tank) - b2).toBeCloseTo(heliShots(sim2) * H().damage * H().vsArmor * 0.8, 3)
+    // pinning: one round
+    const sim3 = arena(), m3 = big(place(sim3, 'olive', ['rifle'], mark.x, mark.y).members[0])
+    callHelis(sim3); dice(sim3, [], 0.99); m3.supp = 0; S(sim3).heliFire(sim3.helis[0])
+    expect(m3.supp).toBeCloseTo(H().pin, 5)
+    // accuracy: a roll just over it misses
+    const sim4 = arena(), m4 = big(place(sim4, 'olive', ['rifle'], mark.x, mark.y).members[0])
+    callHelis(sim4); const b4 = lost(m4); dice(sim4, [0, H().accuracy + 0.01]); S(sim4).heliFire(sim4.helis[0])
+    expect(lost(m4)).toBe(b4)
+    dice(sim4, [0, H().accuracy - 0.01]); S(sim4).heliFire(sim4.helis[0])
+    expect(lost(m4)).toBeGreaterThan(b4)
+  })
+  it('foxholes and cover don\'t help against gunships: they shoot from above', () => {
+    const hits = (dug: boolean) => {
+      const sim = arena(), man = big(place(sim, 'olive', ['rifle'], mark.x, mark.y).members[0])
+      callHelis(sim); if (dug) man.stillSince = -1e3
+      expect(sim.dugIn(man)).toBe(dug)
+      dice(sim, [], 0); const b = lost(man); S(sim).heliFire(sim.helis[0]); return lost(man) - b
+    }
+    expect(hits(true)).toBeCloseTo(hits(false), 5)
+  })
+  it(`olive machine guns and bazookas shoot back: they hit a heli ${STATS.powers.heli.aaHit * 100}% of the time; bullets do x${STATS.powers.heli.bulletDamage}, rockets hit in full; each heli has ${STATS.powers.heli.hp} health`, () => {
+    const sim = arena()
+    callHelis(sim)
+    const h = sim.helis[0]; expect(h.hp).toBe(H().hp)
+    const mg = place(sim, 'olive', ['mg'], h.x, h.y + 120).members[0]
+    expect(sim.heliInReach(mg)).not.toBe(null)
+    expect(sim.heliInReach(place(sim, 'olive', ['rifle'], h.x, h.y + 60).members[0])).toBe(null) // riflemen don't bother
+    dice(sim, [], 0); S(sim).shootHeli(mg, h)
+    expect(H().hp - h.hp).toBeCloseTo(STATS.weapons.mg.damage * H().bulletDamage * 0.8, 3)
+    const hp1 = h.hp; dice(sim, [H().aaHit + 0.01], 0.5); mg.cool = 0; S(sim).shootHeli(mg, h)
+    expect(h.hp).toBe(hp1)
+    // a bazooka rocket that hits does its full damage when it gets there
+    const sim2 = arena(); callHelis(sim2)
+    const h2 = sim2.helis[0], baz = place(sim2, 'olive', ['bazooka'], h2.x, h2.y + 100).members[0]
+    dice(sim2, [], 0); S(sim2).shootHeli(baz, h2); baz.cool = 99
+    run(sim2, 1)
+    expect(H().hp - h2.hp).toBeCloseTo(STATS.weapons.bazooka.damage, 3)
+  })
+  it(`a heli down to ${STATS.powers.heli.smokeAt * 100}% health breaks off and flies home early`, () => {
+    const sim = arena(); callHelis(sim)
+    const h = sim.helis[0]
+    sim.hurtHeli(h, H().hp * (1 - H().smokeAt) - 1); expect(h.state).toBe('hover')
+    sim.hurtHeli(h, 2); expect(h.state).toBe('out')
+  })
+  it(`a wrecked heli spins down for ${STATS.powers.heli.fall} s, then crashes: ${STATS.powers.heli.crashDamage} damage across ${STATS.powers.heli.crashRadius} px, never to khaki`, () => {
+    const sim = arena(); callHelis(sim)
+    const h = sim.helis[0]
+    const o = big(place(sim, 'olive', ['rifle'], h.x, h.y).members[0]), k = big(place(sim, 'khaki', ['rifle'], h.x + 8, h.y).members[0])
+    const far = big(place(sim, 'olive', ['rifle'], h.x, h.y + H().crashRadius + 40).members[0])
+    sim.helis = [h] // just this one, so nobody else's minigun muddles the sums
+    sim.hurtHeli(h, 1e9); expect(h.state).toBe('down')
+    const bo = lost(o), bk = lost(k), t0 = sim.t
+    const quiet = (sec: number) => { for (let i = 0; i < Math.round(sec * 60); i++) { o.cool = k.cool = far.cool = 99; sim.tick() } } // nobody shoots
+    quiet(H().fall - 0.1); expect(sim.helis.includes(h)).toBe(true)
+    quiet(0.2); expect(sim.helis.includes(h)).toBe(false)
+    expect(sim.t - t0).toBeGreaterThan(H().fall - 0.05)
+    expect(lost(o) - bo).toBeGreaterThan(H().crashDamage * 0.4)
+    expect(lost(o) - bo).toBeLessThanOrEqual(H().crashDamage + 20)
+    expect(lost(k)).toBe(bk)
+    expect(far.hp).toBe(far.maxHp)
+  })
+})
+
 describe('Command points', () => {
   it(`you start with ${STATS.commandPoints.start} and can bank at most ${STATS.commandPoints.max}`, () => {
     const sim = arena()
