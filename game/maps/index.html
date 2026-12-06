@@ -6,7 +6,7 @@
 <title>Map Lab</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Barlow+Condensed:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Special+Elite&family=Permanent+Marker&family=Barlow+Condensed:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
 <style>
 /* Made for a PC: mission and tools down the left, the map in the middle, and the olive plan,
    mission numbers and bot report in tabs on the right. Same dark table look as the game. */
@@ -77,6 +77,7 @@ aside{min-height:0;display:flex;flex-direction:column;gap:8px;background:var(--p
 .tabs button[aria-selected=true]{color:var(--khaki);border-bottom-color:var(--khaki)}
 .tabs button .dot{color:var(--alert);margin-left:2px}
 #pane{flex:1;min-height:0;overflow:auto;padding-right:4px;display:flex;flex-direction:column;gap:4px}
+#pane>*{flex-shrink:0}
 #pane h3{margin:10px 0 2px;font:600 12px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 #pane h3:first-child{margin-top:2px}
 .row{display:grid;grid-template-columns:1fr 84px;gap:2px 8px;align-items:center;padding:3px 0 3px 8px;border-left:2px solid transparent}
@@ -110,6 +111,19 @@ table.rep td{padding:3px 4px;text-align:right;border-top:1px solid var(--line);f
 .bar i{display:block;height:100%;background:var(--khaki);width:0}
 .hot{display:grid;grid-template-columns:44px 1fr 34px;gap:4px 8px;align-items:center;font-size:14px}
 .hot .bar i{background:var(--alert)}
+/* the Briefing tab: the pencil marks over the map, the folder preview, the marks list */
+.marks{position:absolute;pointer-events:none}
+.marks svg{display:block;width:100%;height:100%;overflow:visible}
+#tools button.side-khaki[aria-pressed=true]{background:#2f5d8a;border-color:#2f5d8a;color:#f4ecd6}
+#tools button.side-olive[aria-pressed=true]{background:#b0362a;border-color:#b0362a;color:#f4ecd6}
+.bprev{background:#ece0bd;color:#231f12;border-radius:2px;padding:8px;box-shadow:0 2px 0 rgba(0,0,0,.3)}
+.bprev p{margin:0 0 6px;font:15px/1.3 "Special Elite","Courier New",monospace}
+.bmap{position:relative;width:100%;overflow:hidden;border:1px solid rgba(35,31,18,.5)}
+.bmap canvas,.bmap svg.pencil{position:absolute;inset:0;width:100%;height:100%;display:block}
+.marklist{flex-direction:column;align-items:stretch}
+.marklist button{text-transform:none;letter-spacing:0;text-align:left;font-weight:500;min-height:28px;padding:3px 8px;border-left:4px solid #2f5d8a}
+.marklist button.pk-olive{border-left-color:#b0362a}
+.marklist button[aria-pressed=true]{border-left-color:var(--orange)}
 @media (max-width:1100px){
   body{overflow:auto}
   .app{height:auto;grid-template-columns:minmax(0,1fr)}
@@ -139,6 +153,7 @@ table.rep td{padding:3px 4px;text-align:right;border-top:1px solid var(--line);f
   <main>
     <div class="stage">
       <canvas id="field" aria-label="The mission map, drawn by the game's renderer. Drag things to move them."></canvas>
+      <div class="marks" id="marks" hidden aria-hidden="true"></div>
       <span class="tag" id="tag"></span>
       <div class="stagebtns"><button id="fit">Fit</button><button id="sound" aria-pressed="false">Sound off</button></div>
       <div id="readout" role="status"></div>
@@ -163,7 +178,7 @@ table.rep td{padding:3px 4px;text-align:right;border-top:1px solid var(--line);f
   <aside>
     <div>
       <h1>Map Lab</h1>
-      <p class="note">Move objectives, cover, sector lines and olive, and edit the waves. Everything runs on the real game. Changes stay in this browser until you press Send to game. An orange mark shows a change.</p>
+      <p class="note">Move objectives, cover, sector lines and olive, edit the waves, and mark up the briefing folder (Briefing tab). Everything runs on the real game. Changes stay in this browser until you press Send to game. An orange mark shows a change.</p>
     </div>
     <div class="btns"><button class="primary" id="send" title="Opens a GitHub issue with your changes; it gets a pull request link">Send to game</button><button id="copy">Copy settings</button><button id="reset">Reset this mission</button></div>
     <div id="changed"></div>

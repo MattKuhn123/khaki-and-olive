@@ -1,11 +1,12 @@
 // The map and mission lab: move a mission's objectives, cover, sector lines and olive around,
-// edit the waves, then see what it does: watch the commander bot play it on the map, run a bot
+// edit the waves and the briefing folder's pencil marks, then see what it does: watch the commander bot play it on the map, run a bot
 // report against the game's own version, or open it in the real game. Everything it edits is
 // MAPS in src/data/maps.ts, which the real missions read. "Copy settings" gives the changed
 // sections to paste to Claude; nothing is saved to the game from here.
 import { audioInit, sfx } from './audio/audio'
 import { Bot } from './bot/bot'
 import type { LabGame } from './bot/lab-games'
+import { BRIEFINGS, type Briefing, type Mark, type MarkSide } from './data/briefings'
 import { MAPS, type Biome, type CustomMap, type FrostMap, type GarrisonSpec, type MapBase, type SandboxMap } from './data/maps'
 import { POWERS } from './data/powers'
 import { STATS, type PowerId, type UnitKind } from './data/stats'
@@ -23,6 +24,8 @@ import type { Unit } from './sim/types'
 import ReportWorker from './maps-worker?worker&inline'
 import { mountLabNav } from './ui/lab-nav'
 import { smallEdits, wireSend } from './ui/lab-send'
+import { briefingFor, drawBriefMap, marksSvg } from './ui/dossier'
+import { arrowPath, hitMark, markName, movedMark, noteBox, resizedMark, sizeHandleOf, type MarkHit } from './ui/marks-edit'
 mountLabNav('maps')
 
 /** 'sandbox', 'frost', or the id of a map made here ('c-...'). */
@@ -43,6 +46,9 @@ const POWER_IDS = Object.keys(STATS.powers) as PowerId[]
 // ---------------- the data being edited ----------------
 // DEF is the game's own version. Edits stay in this browser (only the changed sections are kept).
 const DEF = clone(MAPS) as any
+/** The briefing folders (commander's orders + grease-pencil marks), the game's and the lab's. */
+const DEFB = clone(BRIEFINGS) as Record<string, Briefing>
+const BRIEF = clone(BRIEFINGS) as Record<string, Briefing>
 const SAVE = 'kao2-maplab'
 let mid: Mid = 'sandbox', tab = 'picked'
 try {
@@ -50,6 +56,7 @@ try {
   if (s?.changes) for (const m of MIDS) for (const [k, v] of Object.entries(s.changes[m] ?? {})) if (k in (MAPS as any)[m]) (MAPS as any)[m][k] = v
   // maps made here: the lab keeps its whole list
   if (Array.isArray(s?.custom)) MAPS.custom = s.custom
+  if (s?.briefs && typeof s.briefs === 'object') Object.assign(BRIEF, s.briefs)
   if (MIDS.includes(s?.mid) || MAPS.custom.some(c => c.id === s?.mid)) mid = s.mid
   if (typeof s?.tab === 'string') tab = s.tab
 } catch (_) { /* */ }
@@ -75,9 +82,13 @@ function diff() {
 }
 /** Maps deleted here that the game still has. */
 const deleted = () => (DEF.custom as CustomMap[]).filter(c => !MAPS.custom.some(x => x.id === c.id)).map(c => c.name)
+/** The briefing folders of the missions the lab has now (a deleted map's folder goes with it). */
+const briefsNow = () => Object.fromEntries(Object.entries(BRIEF).filter(([k]) => allMids().includes(k)))
+/** The briefing folders that differ from the game. */
+const briefDiff = () => Object.fromEntries(Object.entries(briefsNow()).filter(([k, v]) => !same(v, DEFB[k])))
 const save = () => {
   const changes = diff(); for (const k of Object.keys(changes)) if (isCustom(k)) delete changes[k]
-  try { localStorage.setItem(SAVE, JSON.stringify({ changes, custom: same(MAPS.custom, DEF.custom) ? undefined : MAPS.custom, mid, tab })) } catch (_) { /* private mode */ }
+  try { localStorage.setItem(SAVE, JSON.stringify({ changes, custom: same(MAPS.custom, DEF.custom) ? undefined : MAPS.custom, briefs: briefDiff(), mid, tab })) } catch (_) { /* private mode */ }
 }
 
 // ---------------- the map ----------------
@@ -283,7 +294,7 @@ function endDrag() {
 }
 
 // ---------------- adding and removing ----------------
-type Tool = 'select' | 'rock' | 'scrub' | 'bld' | 'house' | 'bags' | 'squad' | 'road' | 'river' | 'marsh' | 'water' | 'paved' | 'ford' | 'bridge' | 'objective' | 'target' | 'entry'
+type Tool = 'select' | 'arrow' | 'ring' | 'box' | 'note' | 'rock' | 'scrub' | 'bld' | 'house' | 'bags' | 'squad' | 'road' | 'river' | 'marsh' | 'water' | 'paved' | 'ford' | 'bridge' | 'objective' | 'target' | 'entry'
 let tool: Tool = 'select'
 /** A line or outline being drawn, dot by dot. */
 let drawing: { kind: 'road' | 'river' | 'marsh' | 'water' | 'paved'; pts: Pt[] } | null = null
@@ -387,16 +398,22 @@ function remove(s: Sel | null) {
   if (s.t === 'lane' && SB().lanes.length > 1) { SB().lanes.splice(s.i, 1); sel = null; changed(false); return }
   if (s.t === 'xs' || s.t === 'ys') { d.sectors[s.t].splice(s.i, 1); sel = null; changed(false) }
 }
-const toolsHere = () => [...TOOLS, ...(isCustom() ? CUSTOM_TOOLS : [])]
+const toolsHere = () => tab === 'brief' ? MARK_TOOLS : [...TOOLS, ...(isCustom() ? CUSTOM_TOOLS : [])]
 function buildTools() {
-  $('tools').innerHTML = toolsHere().map(t => `<button type="button" data-t="${t.id}">${t.label}</button>`).join('')
-  $('tools').querySelectorAll<HTMLElement>('button').forEach(b => b.addEventListener('click', () => setTool(b.dataset.t as Tool)))
+  $('tools').innerHTML = toolsHere().map(t => `<button type="button" data-t="${t.id}">${t.label}</button>`).join('') +
+    (tab === 'brief' ? (['khaki', 'olive'] as const).map(s => `<button type="button" class="side-${s}" data-side="${s}" aria-pressed="${s === pencil}" title="Pencil colour for new marks">${s === 'khaki' ? 'Blue: khaki' : 'Red: olive'}</button>`).join('') : '')
+  $('tools').querySelectorAll<HTMLElement>('button[data-t]').forEach(b => b.addEventListener('click', () => setTool(b.dataset.t as Tool)))
+  $('tools').querySelectorAll<HTMLElement>('button[data-side]').forEach(b => b.addEventListener('click', () => {
+    pencil = b.dataset.side as MarkSide
+    $('tools').querySelectorAll<HTMLElement>('button[data-side]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.side === pencil)))
+  }))
   setTool(toolsHere().some(t => t.id === tool) ? tool : 'select')
 }
 function setTool(t: Tool) {
   if (drawing && drawing.kind !== t) finishDrawing()
+  if (draft && t !== 'arrow') finishArrow()
   tool = t
-  document.querySelectorAll<HTMLElement>('#tools button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.t === t)))
+  document.querySelectorAll<HTMLElement>('#tools button[data-t]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.t === t)))
   $('toolhelp').textContent = toolsHere().find(x => x.id === t)!.help
   cv.style.cursor = t === 'select' ? 'default' : 'crosshair'
 }
@@ -410,7 +427,12 @@ function world(e: PointerEvent | WheelEvent | MouseEvent): Pt {
 cv.addEventListener('pointerdown', e => {
   cv.setPointerCapture(e.pointerId)
   const p = world(e)
-  if (!watching && e.button === 0) {
+  if (!watching && e.button === 0 && tab === 'brief') {
+    if (tool !== 'select') { placeMark(p); return }
+    const h = markAt(p)
+    if (h) { mk = h.i; mkDrag = { ...h, start: p, orig: clone(marks()[h.i]), moved: false }; buildPane(); return }
+    if (mk !== null) { mk = null; buildPane() }
+  } else if (!watching && e.button === 0) {
     if (tool !== 'select') { place(p); return }
     const h = hitTest(p)
     if (h) { sel = h.sel; beginDrag(h.sel, !!h.resize, p); buildPane(); return }
@@ -421,28 +443,49 @@ cv.addEventListener('pointerdown', e => {
 cv.addEventListener('pointermove', e => {
   const p = world(e)
   if (drag) { dragTo(p); updateTag(); return }
+  if (mkDrag) { dragMark(p); return }
   if (pan) { const v = rend.view; v.camX = pan.cx - (e.clientX - pan.sx) / v.sc; v.camY = pan.cy - (e.clientY - pan.sy) / v.sc; rend.updateView(); return }
-  if (!watching && tool === 'select') {
+  if (!watching && tab === 'brief') {
+    const h = tool === 'select' ? markAt(p) : null
+    mkHover = h?.i ?? null
+    cv.style.cursor = tool !== 'select' ? 'crosshair' : h?.size ? 'nwse-resize' : h ? 'move' : 'grab'
+    updateTag()
+  } else if (!watching && tool === 'select') {
     const h = hitTest(p); hover = h?.sel ?? null
     cv.style.cursor = h?.resize ? 'nwse-resize' : h?.sel.t === 'xs' ? 'ew-resize' : h?.sel.t === 'ys' ? 'ns-resize' : h ? 'move' : 'grab'
     updateTag()
   }
 })
-const up = () => { if (drag) { endDrag(); buildPane() } pan = null }
+const up = () => {
+  if (drag) { endDrag(); buildPane() }
+  if (mkDrag) { const moved = mkDrag.moved; mkDrag = null; if (moved) briefChanged(); buildPane() }
+  pan = null
+}
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up)
-cv.addEventListener('pointerleave', () => { hover = null; updateTag() })
+cv.addEventListener('pointerleave', () => { hover = null; mkHover = null; updateTag() })
 cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBoundingClientRect(); rend.zoomAt(rend.view.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX - r.left, e.clientY - r.top) }, { passive: false })
 cv.addEventListener('contextmenu', e => e.preventDefault())
-cv.addEventListener('dblclick', () => { if (drawing) finishDrawing() })
+cv.addEventListener('dblclick', () => { if (drawing) finishDrawing(); if (draft) finishArrow() })
 document.addEventListener('keydown', e => {
   const t = e.target as HTMLElement
   if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return
+  if (tab === 'brief' && !watching) {
+    if ((e.key === 'Delete' || e.key === 'Backspace') && mk !== null) { e.preventDefault(); delMark(mk) }
+    if (e.key === 'Enter' && draft) { e.preventDefault(); finishArrow() }
+    if (e.key === 'Escape') { draft = null; setTool('select'); mk = null; buildPane() }
+    return
+  }
   if ((e.key === 'Delete' || e.key === 'Backspace') && sel && !watching) { e.preventDefault(); remove(sel); buildPane() }
   if (e.key === 'Enter' && drawing) { e.preventDefault(); finishDrawing(); return }
   if (e.key === 'Escape') { drawing = null; setTool('select'); sel = null; buildPane() }
 })
 function updateTag() {
   if (watching) return
+  if (tab === 'brief') {
+    const i = mkDrag?.i ?? mkHover ?? mk
+    $('tag').textContent = draft ? `Arrow: ${draft.length} dot${draft.length === 1 ? '' : 's'}. Click up to 4, double-click or Enter to finish, Esc to cancel.` : tool !== 'select' ? toolsHere().find(x => x.id === tool)!.help : i !== null && marks()[i] ? markName(marks()[i]) : `${mission().name}: briefing marks. Drag a mark to move it.`
+    return
+  }
   const what = drag ? describe(drag.sel) : hover ? describe(hover) : sel ? describe(sel) : ''
   $('tag').textContent = drawing ? `${drawing.pts.length} dot${drawing.pts.length === 1 ? '' : 's'}. Double-click or Enter to finish, Esc to cancel.` : tool !== 'select' ? toolsHere().find(x => x.id === tool)!.help : what || `${mission().name}: drag anything to move it`
 }
@@ -563,6 +606,161 @@ function overlay() {
   ctx.restore()
 }
 
+// ---------------- briefing marks (the Briefing tab) ----------------
+// The grease pencil on the briefing folder's map: arrows, rings, boxes and notes in map pixels,
+// red for olive and blue for khaki (src/data/briefings.ts). On the Briefing tab the map edits
+// these instead of the mission, drawn the same way the game draws them.
+const MARK_TOOLS: { id: Tool; label: string; help: string }[] = [
+  { id: 'select', label: 'Pick & drag', help: 'Drag a mark to move it. Drag an arrow’s dots to bend it, the small square to size a ring or box.' },
+  { id: 'arrow', label: '+ Arrow', help: 'Click 2 to 4 dots, tail first, head last. Double-click or Enter finishes (the 4th dot does too).' },
+  { id: 'ring', label: '+ Ring', help: 'Click to ring something: where olive sits, or might.' },
+  { id: 'box', label: '+ Box', help: 'Click to box something in, usually ours.' },
+  { id: 'note', label: '+ Note', help: 'Click where the note goes, then type it on the right.' },
+]
+let pencil: MarkSide = 'olive'
+let mk: number | null = null, mkHover: number | null = null
+let mkDrag: (MarkHit & { start: Pt; orig: Mark; moved: boolean }) | null = null
+/** An arrow being drawn, dot by dot. */
+let draft: Pt[] | null = null
+/** This mission's briefing as the game shows it (a map made here without one gets its one-line pitch). */
+const folder = (): Briefing => BRIEF[mid] ?? briefingFor(mission())
+/** This mission's briefing, ready to change. */
+const folderW = (): Briefing => (BRIEF[mid] ??= clone(briefingFor(mission())))
+const marks = () => folder().marks
+const measureCv = document.createElement('canvas').getContext('2d')!
+const noteWidth = (text: string, size: number) => { measureCv.font = `${size}px "Permanent Marker", cursive`; return measureCv.measureText(text).width }
+const markAt = (p: Pt) => hitMark(marks(), p, 9 / rend.view.sc, mk, noteWidth)
+function briefChanged() { save(); markChanges(); if (tab === 'brief') drawPreview() }
+function addMark(m: Mark) { const L = folderW().marks; L.push(m); mk = L.length - 1; setTool('select'); briefChanged(); buildPane() }
+function placeMark(p: Pt) {
+  const x = round(p.x), y = round(p.y), side = pencil
+  if (tool === 'arrow') {
+    draft ??= []
+    const last = draft[draft.length - 1]
+    if (!last || Math.hypot(last.x - x, last.y - y) > 6 / rend.view.sc) draft.push({ x, y })
+    if (draft.length >= 4) finishArrow(); else updateTag()
+    return
+  }
+  if (tool === 'ring') addMark(side === 'olive' ? { k: 'ring', side, x, y, rx: 110, ry: 80, dash: 'dash' } : { k: 'ring', side, x, y, rx: 110, ry: 80 })
+  else if (tool === 'box') addMark({ k: 'box', side, x: x - 100, y: y - 55, w: 200, h: 110 })
+  else if (tool === 'note') {
+    addMark({ k: 'note', side, x, y, text: side === 'olive' ? 'ARTY?' : 'TAKE', size: 50, rot: -4 })
+    const t = document.getElementById('mtext') as HTMLInputElement | null; t?.focus(); t?.select()
+  }
+}
+function finishArrow() {
+  const d = draft; draft = null
+  if (d && d.length >= 2) addMark({ k: 'arrow', side: pencil, pts: d })
+  else updateTag()
+}
+function dragMark(p: Pt) {
+  const g = mkDrag!, L = folderW().marks, dx = p.x - g.start.x, dy = p.y - g.start.y
+  if (!g.moved && Math.hypot(dx, dy) * rend.view.sc < 2) return
+  g.moved = true
+  const o = g.orig
+  if (g.size) L[g.i] = resizedMark(o, p)
+  else if (g.dot !== undefined && o.k === 'arrow') L[g.i] = { ...o, pts: o.pts.map((q, k) => k === g.dot ? { x: round(q.x + dx), y: round(q.y + dy) } : q) }
+  else L[g.i] = movedMark(o, dx, dy)
+}
+function delMark(i: number) { folderW().marks.splice(i, 1); mk = null; briefChanged(); buildPane() }
+
+/** On the Briefing tab: just the sector grid and objective names under the pencil, like the folder's map. */
+function briefOverlay() {
+  const ctx = rend.ctx, v = rend.view, px = 1 / v.sc, d = D()
+  ctx.save()
+  ctx.setTransform(v.sc * v.dpr, 0, 0, v.sc * v.dpr, v.ox * v.dpr, v.oy * v.dpr)
+  ctx.fillStyle = 'rgba(236,224,189,.22)'; ctx.fillRect(0, 0, W(), H())
+  const g = gridFor(W(), H(), d.sectors)
+  ctx.strokeStyle = 'rgba(35,31,18,.45)'; ctx.lineWidth = 1.5 * px; ctx.setLineDash([8 * px, 6 * px])
+  for (const x of d.sectors.xs) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H()); ctx.stroke() }
+  for (const y of d.sectors.ys) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W(), y); ctx.stroke() }
+  ctx.setLineDash([]); ctx.textBaseline = 'middle'
+  ctx.font = `400 ${15 * px}px "Saira Stencil One", Impact, sans-serif`; ctx.fillStyle = 'rgba(27,29,22,.5)'
+  for (let i = 0; i < g.cols; i++) for (let j = 0; j < g.rows; j++) ctx.fillText(String.fromCharCode(65 + i) + (j + 1), g.xs[i] + 8 * px, g.ys[j] + 13 * px)
+  ctx.font = `600 ${13 * px}px "Barlow Condensed", Arial Narrow, sans-serif`; ctx.textAlign = 'center'
+  for (const p of d.points) { ctx.fillStyle = 'rgba(27,29,22,.82)'; const t = p.name.toUpperCase(), w = ctx.measureText(t).width + 8 * px; ctx.fillRect(p.x - w / 2, p.y - 26 * px, w, 16 * px); ctx.fillStyle = '#ebe4cf'; ctx.fillText(t, p.x, p.y - 18 * px) }
+  ctx.restore()
+}
+/** The pencil marks over the lab's map: the game's own SVG, placed to follow the view, plus handles. */
+let marksKey = ''
+function syncMarks() {
+  const host = $('marks'), on = tab === 'brief' && !watching
+  host.hidden = !on
+  if (!on) return
+  const v = rend.view
+  host.style.left = `${v.ox}px`; host.style.top = `${v.oy}px`; host.style.width = `${W() * v.sc}px`; host.style.height = `${H() * v.sc}px`
+  const L = marks(), key = JSON.stringify([L, mk, draft, Math.round(v.sc * 100)])
+  if (key === marksKey) return
+  marksKey = key
+  const px = 1 / v.sc, dot = (q: Pt, on = false) => `<circle cx="${q.x}" cy="${q.y}" r="${6 * px}" fill="${on ? '#e27a3b' : '#f4ecd6'}" stroke="#1b1d16" stroke-width="${1.6 * px}"/>`
+  let extra = ''
+  const m = mk !== null ? L[mk] : null
+  if (m) {
+    const outline = `fill="none" stroke="#e27a3b" stroke-width="${2 * px}" stroke-dasharray="${6 * px} ${4 * px}"`
+    if (m.k === 'arrow') extra += `<polyline points="${m.pts.map(q => `${q.x},${q.y}`).join(' ')}" ${outline}/>` + m.pts.map(q => dot(q)).join('')
+    else if (m.k === 'ring') extra += `<ellipse cx="${m.x}" cy="${m.y}" rx="${m.rx + 14}" ry="${m.ry + 14}" ${outline}/>`
+    else if (m.k === 'box') extra += `<rect x="${m.x - 12}" y="${m.y - 12}" width="${m.w + 24}" height="${m.h + 24}" ${outline}/>`
+    else { const b = noteBox(m, noteWidth); extra += `<rect x="${b.x - 8}" y="${b.y - 6}" width="${b.w + 16}" height="${b.h + 12}" ${outline}/>` }
+    const h = sizeHandleOf(m)
+    if (h) extra += `<rect x="${h.x - 6 * px}" y="${h.y - 6 * px}" width="${12 * px}" height="${12 * px}" fill="#e27a3b" stroke="#1b1d16" stroke-width="${1.6 * px}"/>`
+  }
+  const draftMarks: Mark[] = draft && draft.length >= 2 ? [{ k: 'arrow', side: pencil, pts: draft }] : []
+  if (draft) extra += draft.map(q => dot(q, true)).join('')
+  host.innerHTML = marksSvg([...L, ...draftMarks], W(), H()).replace('</svg>', extra + '</svg>')
+}
+function drawPreview() {
+  const host = document.getElementById('bprev')
+  if (!host || !sim) return
+  drawBriefMap(host, mission(), sim, [rend.terrain, rend.scrubLayer], marks())
+  const o = document.getElementById('bprevOrders'); if (o) o.textContent = folder().orders
+}
+function briefPane() {
+  const pane = $('pane'), B = folder(), m = mk !== null ? B.marks[mk] : null
+  const sideSel = (s: MarkSide) => `<div class="row"><label for="mside">Pencil</label><select id="mside"><option value="khaki" ${s === 'khaki' ? 'selected' : ''}>Blue: khaki</option><option value="olive" ${s === 'olive' ? 'selected' : ''}>Red: olive</option></select></div>`
+  let h = `<h3>Commander's orders</h3><textarea id="borders" rows="4" aria-label="Commander's orders">${esc(B.orders)}</textarea>`
+  h += `<p class="note">Draw only what khaki intel could guess: where olive probably sits or comes from, hunches like <b>ARTY?</b> or <b>THEY'LL HIT BACK</b>. No wave counts, timings or anything only the script knows.</p>`
+  if (m) {
+    h += `<h3>${esc(markName(m))}</h3>` + sideSel(m.side)
+    if (m.k === 'arrow') h += `<p class="note">${m.pts.length} dots, head at the last. Drag the dots on the map.</p><div class="btns">${m.pts.length < 4 ? '<button id="mbend">Add a bend</button>' : ''}${m.pts.length > 2 ? '<button id="munbend">Remove a bend</button>' : ''}<button id="mflip">Flip direction</button></div>`
+    if (m.k === 'ring') h += `<div class="row"><label for="mdash">Line</label><select id="mdash"><option value="" ${!m.dash ? 'selected' : ''}>Solid: known</option><option value="dash" ${m.dash === 'dash' ? 'selected' : ''}>Dashed: a guess</option><option value="dot" ${m.dash === 'dot' ? 'selected' : ''}>Dotted: a loose patrol</option></select></div>` + num('mrx', 'Width (half)', m.rx, { min: 16 }) + num('mry', 'Height (half)', m.ry, { min: 16 })
+    if (m.k === 'box') h += num('mw', 'Width', m.w, { min: 20 }) + num('mh', 'Height', m.h, { min: 20 })
+    if (m.k === 'note') h += `<div class="row txt"><label for="mtext">Text</label><input id="mtext" value="${esc(m.text)}" maxlength="40"></div>` + num('msize', 'Size', m.size ?? 54, { min: 24, max: 90 }) + num('mrot', 'Tilt (degrees)', m.rot ?? 0, { min: -30, max: 30 }) +
+      `<div class="row txt"><label for="malign">Writes</label><select id="malign"><option value="" ${m.align !== 'end' ? 'selected' : ''}>Rightwards from the spot</option><option value="end" ${m.align === 'end' ? 'selected' : ''}>Leftwards to the spot</option></select></div>`
+    h += `<div class="btns" style="margin-top:6px"><button id="mdel">Delete this mark</button></div>`
+  } else h += `<p class="note">Click a mark on the map to change it, or add one with the tools on the left (pick the pencil colour there).</p>`
+  h += `<h3>How the folder shows it</h3><div class="bprev"><p id="bprevOrders"></p><div class="bmap" id="bprev"></div></div>`
+  h += `<h3>Marks (${B.marks.length})</h3><div class="btns marklist">` + B.marks.map((x, i) => `<button data-mk="${i}" class="pk-${x.side}" aria-pressed="${i === mk}">${esc(markName(x))}</button>`).join('') + `</div>`
+  pane.innerHTML = h
+  drawPreview()
+  const set = (f: (m: any) => void) => { f(folderW().marks[mk!]); briefChanged(); buildPane() }
+  ;($('borders') as HTMLTextAreaElement).addEventListener('change', e => { folderW().orders = (e.target as HTMLTextAreaElement).value.trim(); briefChanged() })
+  document.getElementById('mside')?.addEventListener('change', e => set(x => { x.side = (e.target as HTMLSelectElement).value }))
+  document.getElementById('mdash')?.addEventListener('change', e => set(x => { const v = (e.target as HTMLSelectElement).value; if (v) x.dash = v; else delete x.dash }))
+  document.getElementById('malign')?.addEventListener('change', e => set(x => { const v = (e.target as HTMLSelectElement).value; if (v) x.align = v; else delete x.align }))
+  document.getElementById('mtext')?.addEventListener('change', e => set(x => { x.text = (e.target as HTMLInputElement).value.trim() || x.text }))
+  onNumB('mrx', (x, v) => { x.rx = Math.max(16, v) }); onNumB('mry', (x, v) => { x.ry = Math.max(16, v) })
+  onNumB('mw', (x, v) => { x.w = Math.max(20, v) }); onNumB('mh', (x, v) => { x.h = Math.max(20, v) })
+  onNumB('msize', (x, v) => { if (v === 54) delete x.size; else x.size = Math.max(24, Math.min(90, v)) })
+  onNumB('mrot', (x, v) => { if (!v) delete x.rot; else x.rot = Math.max(-30, Math.min(30, v)) })
+  document.getElementById('mbend')?.addEventListener('click', () => set(x => {
+    // a new dot in the middle of the longest stretch
+    let k = 1; for (let i = 2; i < x.pts.length; i++) if (Math.hypot(x.pts[i].x - x.pts[i - 1].x, x.pts[i].y - x.pts[i - 1].y) > Math.hypot(x.pts[k].x - x.pts[k - 1].x, x.pts[k].y - x.pts[k - 1].y)) k = i
+    const a = x.pts[k - 1], b = x.pts[k]; x.pts.splice(k, 0, { x: round((a.x + b.x) / 2), y: round((a.y + b.y) / 2) })
+  }))
+  document.getElementById('munbend')?.addEventListener('click', () => set(x => { x.pts.splice(Math.floor(x.pts.length / 2), 1) }))
+  document.getElementById('mflip')?.addEventListener('click', () => set(x => { x.pts.reverse() }))
+  document.getElementById('mdel')?.addEventListener('click', () => delMark(mk!))
+  pane.querySelectorAll<HTMLElement>('[data-mk]').forEach(b => b.addEventListener('click', () => {
+    mk = +b.dataset.mk!; buildPane()
+    const x = marks()[mk], c = x.k === 'arrow' ? arrowPath(x.pts)[12] ?? x.pts[0] : x.k === 'box' ? { x: x.x + x.w / 2, y: x.y + x.h / 2 } : x
+    rend.centerOn(c.x, c.y)
+  }))
+}
+function onNumB(id: string, f: (m: any, v: number) => void) {
+  const el = document.getElementById(id) as HTMLInputElement | null
+  el?.addEventListener('change', () => { const v = Number(el.value); if (!Number.isFinite(v) || mk === null) return; f(folderW().marks[mk], Math.round(v)); briefChanged(); buildPane() })
+}
+
 // ---------------- after any change ----------------
 function changed(ground: boolean) {
   save()
@@ -572,20 +770,21 @@ function changed(ground: boolean) {
 function markChanges() {
   const d = diff(), here = d[mid] ?? {}
   const names: Record<string, string> = { lines: 'roads and rivers', areas: 'marsh, lakes, town ground', crossings: 'fords and bridges', goal: 'goal', entries: 'wave entries', briefing: 'briefing', name: 'name', sub: 'name', biome: 'ground', size: 'size', id: 'new map', obstacles: 'cover', points: 'objectives', sectors: 'sector lines', anchors: 'rally spots', tape: 'start area', garrisons: 'olive squads', patrol: 'patrol', waves: 'waves', lanes: 'wave lanes', mastReveal: 'Mast reveal', medals: 'medals', powers: 'powers', standardPowers: 'standard powers', ski: 'ski waves', sappers: 'sappers', armorAt: 'olive tank', armorFrom: 'olive tank', mortarsFrom: 'mortars' }
-  const list = [...new Set(Object.keys(here).map(k => names[k] ?? k))]
-  const other = allMids().filter(m => m !== mid && d[m]).map(m => allMissions().find(x => x.id === m)!.name.replace('Operation ', ''))
+  const bd = briefDiff()
+  const list = [...new Set(Object.keys(here).map(k => names[k] ?? k)), ...(bd[mid] ? ['briefing folder'] : [])]
+  const other = allMids().filter(m => m !== mid && (d[m] || bd[m])).map(m => allMissions().find(x => x.id === m)!.name.replace('Operation ', ''))
   const gone = deleted()
   $('changed').textContent = (!DEFof() ? 'New map, not in the game yet' : list.length ? `Changed: ${list.join(', ')}` : 'No changes yet') + (other.length ? ` · also changed: ${other.join(', ')}` : '') + (gone.length ? ` · deleted: ${gone.join(', ')}` : '')
   const tabDirty: Record<string, string[]> = { olive: ['garrisons', 'patrol', 'waves', 'lanes', 'ski', 'sappers', 'armorAt', 'armorFrom', 'mortarsFrom', 'entries'], mission: ['medals', 'powers', 'standardPowers', 'mastReveal', 'sectors', 'goal', 'briefing', 'name', 'sub', 'biome'] }
-  document.querySelectorAll<HTMLElement>('#tabs button').forEach(b => { const keys = tabDirty[b.dataset.tab!]; b.querySelector('.dot')?.remove(); if (keys?.some(k => k in here)) b.insertAdjacentHTML('beforeend', '<span class="dot">•</span>') })
-  document.querySelectorAll<HTMLElement>('#missions button[data-m]').forEach(b => { const m = b.dataset.m as Mid; b.querySelector('small')!.textContent = !DEFof(m) ? 'new, only in the lab' : d[m] ? 'changed in the lab' : 'as in the game' })
+  document.querySelectorAll<HTMLElement>('#tabs button').forEach(b => { const keys = tabDirty[b.dataset.tab!]; b.querySelector('.dot')?.remove(); if (keys?.some(k => k in here) || (b.dataset.tab === 'brief' && bd[mid])) b.insertAdjacentHTML('beforeend', '<span class="dot">•</span>') })
+  document.querySelectorAll<HTMLElement>('#missions button[data-m]').forEach(b => { const m = b.dataset.m as Mid; b.querySelector('small')!.textContent = !DEFof(m) ? 'new, only in the lab' : d[m] || bd[m] ? 'changed in the lab' : 'as in the game' })
 }
 
 // ---------------- the right-hand panel ----------------
-const TABS = [{ id: 'picked', label: 'Picked' }, { id: 'olive', label: 'Olive' }, { id: 'mission', label: 'Mission' }, { id: 'report', label: 'Bot report' }]
+const TABS = [{ id: 'picked', label: 'Picked' }, { id: 'olive', label: 'Olive' }, { id: 'mission', label: 'Mission' }, { id: 'brief', label: 'Briefing' }, { id: 'report', label: 'Bot report' }]
 function buildTabs() {
   $('tabs').innerHTML = TABS.map(t => `<button type="button" role="tab" data-tab="${t.id}" aria-selected="${t.id === tab}">${t.label}</button>`).join('')
-  $('tabs').querySelectorAll<HTMLElement>('button').forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab!; save(); buildTabs(); buildPane(); markChanges() }))
+  $('tabs').querySelectorAll<HTMLElement>('button').forEach(b => b.addEventListener('click', () => { const was = tab; tab = b.dataset.tab!; save(); if ((was === 'brief') !== (tab === 'brief')) { draft = null; mk = null; buildTools() } buildTabs(); buildPane(); markChanges() }))
 }
 const num = (id: string, label: string, v: number, opts: { min?: number; max?: number; step?: number; help?: string; was?: number } = {}) =>
   `<div class="row ${opts.was !== undefined && opts.was !== v ? 'changed' : ''}"><label for="${id}">${label}${opts.help ? `<small>${opts.help}</small>` : ''}</label><input type="number" id="${id}" value="${v}" ${opts.min !== undefined ? `min="${opts.min}"` : ''} ${opts.max !== undefined ? `max="${opts.max}"` : ''} step="${opts.step ?? 1}"></div>`
@@ -597,6 +796,7 @@ function buildPane() {
   if (tab === 'picked') pickedPane()
   else if (tab === 'olive') olivePane()
   else if (tab === 'mission') missionPane()
+  else if (tab === 'brief') briefPane()
   else reportPane()
   updateTag()
 }
@@ -1036,7 +1236,8 @@ function frame(now: number) {
     roT -= dt; if (roT <= 0) { roT = 0.25; watchReadout() }
   } else rend.step(dt)
   rend.render({ squads: [], all: false }, null)
-  if (!watching) overlay()
+  if (!watching) { if (tab === 'brief') briefOverlay(); else overlay() }
+  syncMarks()
   requestAnimationFrame(frame)
 }
 
@@ -1050,7 +1251,7 @@ function buildMissions() {
 }
 function pickMap(m: Mid) {
   if (watching) stopWatch()
-  mid = m; sel = null; hover = null; drawing = null; save()
+  mid = m; sel = null; hover = null; drawing = null; mk = null; draft = null; save()
   $('missions').querySelectorAll<HTMLElement>('button[data-m]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.m === mid)))
   rend.view.init = false; buildTools(); rebuild(true); buildPane(); markChanges()
 }
@@ -1088,7 +1289,8 @@ $('play').addEventListener('click', () => { save(); window.open(`../play/?maplab
 $('reset').addEventListener('click', () => {
   if (!isCustom()) (MAPS as any)[mid] = clone(DEF[mid])
   else { const was = DEFof(); if (!was) { $('copied').textContent = 'This map is new: there is no game version to go back to. Delete it on the Mission tab.'; return } MAPS.custom[MAPS.custom.findIndex(c => c.id === mid)] = clone(was) }
-  sel = null; changed(true); buildMissions(); buildPane()
+  if (DEFB[mid]) BRIEF[mid] = clone(DEFB[mid]); else delete BRIEF[mid]
+  sel = null; mk = null; changed(true); buildMissions(); buildPane()
 })
 
 /** JSON with one array item per line for lists of objects, so pasted cover lists stay readable. */
@@ -1101,11 +1303,15 @@ function pretty(v: unknown, ind = ''): string {
   return JSON.stringify(v)
 }
 // the whole lab against the game every time: both missions in code and the list of maps made here
-wireSend('maps', 'Map lab', () => [...MIDS.flatMap(m => smallEdits('src/data/maps.ts', ['MAPS', m], (MAPS as any)[m], DEF[m])), ...smallEdits('src/data/maps.ts', ['MAPS', 'custom'], MAPS.custom, DEF.custom)])
+wireSend('maps', 'Map lab', () => [
+  ...MIDS.flatMap(m => smallEdits('src/data/maps.ts', ['MAPS', m], (MAPS as any)[m], DEF[m])), ...smallEdits('src/data/maps.ts', ['MAPS', 'custom'], MAPS.custom, DEF.custom),
+  ...smallEdits('src/data/briefings.ts', ['BRIEFINGS'], briefsNow(), DEFB),
+])
 $('copy').addEventListener('click', async () => {
   const d: Record<string, unknown> = diff(), n = Object.keys(d).length + deleted().length
   if (deleted().length) d.deletedMaps = deleted()
-  const text = n ? 'Map lab (changed sections, for src/data/maps.ts):\n' + pretty(d) : 'Map lab: no changes.'
+  const bd = briefDiff(), nb = Object.keys(bd).length
+  const text = (n ? 'Map lab (changed sections, for src/data/maps.ts):\n' + pretty(d) : '') + (nb ? (n ? '\n\n' : '') + 'Briefing folders (whole entries, for BRIEFINGS in src/data/briefings.ts):\n' + pretty(bd) : '') || 'Map lab: no changes.'
   const out = $('copied')
   try { await navigator.clipboard.writeText(text); out.textContent = 'Copied. Paste it to Claude to put it in the game.' }
   catch (_) { const ta = $('copytext') as HTMLTextAreaElement; ta.hidden = false; ta.value = text; ta.select(); out.textContent = 'Copy the text below and paste it to Claude.' }
@@ -1113,6 +1319,6 @@ $('copy').addEventListener('click', async () => {
 new ResizeObserver(() => rend.resize()).observe(cv)
 
 buildMissions(); buildTabs(); buildTools(); rebuild(true); buildPane(); markChanges()
-;(window as any).__maps = { get sim() { return sim }, MAPS, diff, rend, get watching() { return watching } }
+;(window as any).__maps = { get sim() { return sim }, MAPS, BRIEF, diff, rend, get watching() { return watching } }
 requestAnimationFrame(frame)
 guardSliders()
