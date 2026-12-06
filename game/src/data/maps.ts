@@ -189,7 +189,7 @@ export const MAPS: { sandbox: SandboxMap; frost: FrostMap; custom: CustomMap[] }
     lanes: [740, 1050, 1290],
     mastReveal: 12,
     medals: { speed: [660, 840], carnage: [1300, 1000, 700], thrift: [1, 3, 5] },
-    powers: ['uav', 'smoke', 'supply', 'arty', 'napalm', 'para', 'air'],
+    powers: ['uav', 'smoke', 'supply', 'arty', 'napalm', 'para', 'air', 'heli'],
     standardPowers: ['uav', 'arty', 'air'],
   },
   frost: {
@@ -419,7 +419,7 @@ export const MAPS: { sandbox: SandboxMap; frost: FrostMap; custom: CustomMap[] }
       goal: { type: 'destroy', survive: 600, road: 0, trucks: 3, need: 2, targets: [{ name: 'Fuel dump', x: 410, y: 235 }, { name: 'Radio truck', x: 1130, y: 255 }, { name: 'Ammo barge', x: 690, y: 95 }] },
       briefing: { pitch: 'Cross the bayou and blow up the olive fuel dump, radio truck and ammo barge.', intro: 'Olive runs this stretch of bayou from a fuel dump in the west, a radio truck in the east and an ammo barge up the road. Get over the river at the bridge or the fords and destroy all three. Hold on to the landing: if olive takes it, you lose.', tip: 'Shell the targets, or put men on them with no olive close and they set charges.' },
       medals: { speed: [360, 540], carnage: [1000, 700, 400], thrift: [1, 3, 5] },
-      powers: ['uav', 'smoke', 'supply', 'arty', 'napalm', 'air'],
+      powers: ['uav', 'smoke', 'supply', 'arty', 'napalm', 'air', 'heli'],
       standardPowers: ['uav', 'arty', 'air'],
     },
     {
@@ -526,7 +526,7 @@ export const MAPS: { sandbox: SandboxMap; frost: FrostMap; custom: CustomMap[] }
       goal: { type: 'hold', survive: 600, road: 0, trucks: 3, need: 2, targets: [] },
       briefing: { pitch: 'Take the Town Square and the Brickworks, then hold both through seven olive waves.', intro: 'Olive has fortified a canal town. Take the Town Square and the Brickworks yard, then hold them while olive counter-attacks down the streets from the north, the east, and over the canal bridges. Keep the motor pool: if olive takes it, you lose.', tip: 'Olive hides in the open buildings. Flamers and tanks burn and blast them out.' },
       medals: { speed: [720, 960], carnage: [1200, 900, 600], thrift: [1, 3, 5] },
-      powers: ['uav', 'smoke', 'supply', 'arty', 'napalm', 'para', 'air'],
+      powers: ['uav', 'smoke', 'supply', 'arty', 'napalm', 'para', 'air', 'heli'],
       standardPowers: ['uav', 'smoke', 'arty'],
     },
   ],

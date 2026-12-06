@@ -1,4 +1,4 @@
-// The powers lab: every setting for the seven support powers in one place. Numbers come from
+// The powers lab: every setting for the eight support powers in one place. Numbers come from
 // STATS.powers (plus the command-point and quartermaster rules); names, words, colours, sounds
 // and HUD icons come from data/powers.ts. The controls edit those same objects, so the test
 // field (the real sim and renderer) plays each drop exactly as the game would.
@@ -42,12 +42,17 @@ const EFFECT: Record<PowerId, Num[]> = {
   para: [{ f: 'spread', label: 'Landing ring size (px)' }, { f: 'fall', label: 'Float down for (s)' }, { f: 'planeSpeed', label: 'Plane speed (px/s)' }],
   air: [{ f: 'bombs', label: 'Bombs', int: true }, { f: 'bombGap', label: 'Gap between bombs (px)' }, { f: 'scatter', label: 'Bombs drift sideways up to (px)' }, { f: 'radius', label: 'Blast radius (px)' },
     { f: 'damage', label: 'Damage per bomb', help: 'A rifleman has ' + STATS.units.rifle.hp + ' health, a tank ' + STATS.units.tank.hp }, { f: 'planeSpeed', label: 'Plane speed (px/s)' }],
+  heli: [{ f: 'helis', label: 'Helicopters', int: true }, { f: 'radius', label: 'Shoots olive within (px)' }, { f: 'duration', label: 'Hovers and fires for (s)' }, { f: 'spread', label: 'Helis hover this far round the mark (px)' },
+    { f: 'rate', label: 'Seconds between rounds (each heli)', step: 0.01 }, { f: 'accuracy', label: 'Hit chance per round', max: 1 }, { f: 'damage', label: 'Damage per round', help: 'A rifleman has ' + STATS.units.rifle.hp + ' health' },
+    { f: 'vsArmor', label: 'Damage x vs tanks', max: 1 }, { f: 'pin', label: 'Pinning per round', max: 1 }, { f: 'speed', label: 'Flying speed (px/s)' },
+    { f: 'hp', label: 'Health of each heli' }, { f: 'aaHit', label: 'Olive MGs and bazookas hit a heli this often', max: 1 }, { f: 'bulletDamage', label: 'Heli takes x of bullet damage', max: 1, help: 'Bazooka rockets hit in full' },
+    { f: 'smokeAt', label: 'Breaks off and flies home at this share of health', max: 1 }, { f: 'fall', label: 'Spins down for (s) when shot down' }, { f: 'crashRadius', label: 'Crash blast radius (px)' }, { f: 'crashDamage', label: 'Crash damage' }],
 }
 const COST_KEYS = ['kind', 'cooldown', 'firstReady', 'cost', 'req']
 const CP_RULES: Num[] = [{ f: 'start', label: 'Command points at the start' }, { f: 'perKill', label: 'Earned per olive killed', max: 2, step: 0.05 }, { f: 'perCapture', label: 'Earned per point captured' },
   { f: 'perWave', label: 'Earned per wave beaten' }, { f: 'max', label: 'Most you can hold' }, { f: 'lockout', label: 'After a CP power, it rests for (s)' }]
-const QM_RULES: Num[] = [{ f: 'budget', label: 'Requisition budget', int: true }, { f: 'maxPowers', label: 'Most powers you can take', int: true, max: 7 }]
-const COLORS: [keyof PowerLook, string][] = [['color', 'Callout text over the map'], ['ring', 'Rings (and the UAV drone)'], ['cloud', 'Smoke cloud'], ['flame', 'Flames'], ['core', 'Flame centre'], ['canopy', 'Parachutes'], ['crate', 'Crate'], ['plane', 'Plane']]
+const QM_RULES: Num[] = [{ f: 'budget', label: 'Requisition budget', int: true }, { f: 'maxPowers', label: 'Most powers you can take', int: true, max: 8 }]
+const COLORS: [keyof PowerLook, string][] = [['color', 'Callout text over the map'], ['ring', 'Rings (and the UAV drone)'], ['cloud', 'Smoke cloud'], ['flame', 'Flames'], ['core', 'Flame centre'], ['canopy', 'Parachutes'], ['crate', 'Crate'], ['plane', 'Plane'], ['heli', 'Gunships']]
 const WORDS: [keyof PowerLook, string, string][] = [
   ['name', 'Full name', 'Briefing, quartermaster, tooltips'], ['short', 'Short label', 'Under the button when the HUD shows short words'], ['key', 'Keyboard key', ''],
   ['what', 'Quartermaster line', 'One line on its card'], ['hint', 'Hint while it’s armed', '<b>…</b> makes bold'], ['radio', 'HQ radio call', ''], ['callout', 'Word over the map', 'Where it lands'],
@@ -55,7 +60,7 @@ const WORDS: [keyof PowerLook, string, string][] = [
 ]
 /** Other sounds a power makes on its own (from the explosions and fires it causes). */
 const OTHER_SOUNDS: Record<PowerId, string> = {
-  uav: '', smoke: '', supply: '', para: '',
+  uav: '', smoke: '', supply: '', para: '', heli: 'Each round fires a Minigun rip; men hit melt (Melting); a shot-down heli lands as an Explosion.',
   arty: 'Each shell whistles (Shell whistle) then lands (Explosion).', napalm: 'Each fire catches with a Napalm whoosh; men in it melt (Melting).', air: 'Each bomb lands as an Explosion.',
 }
 

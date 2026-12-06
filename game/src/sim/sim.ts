@@ -11,7 +11,7 @@ import { clampToSector, gridFor, inSector, sectorAt, sectorCenter, sectorName, s
 import { Script } from '../missions/triggers'
 import type {
   BlastRun, ControlPoint, Crate, DeathKind, Fire, GameStats, Order, ParaDrop, Plane, PowerState, Rocket, SeenRecord,
-  Activity, RifleState, SectorGoal, Shell, Side, SimEvent, Smoke, SpecialState, Squad, Stance, Transport, Uav, Unit,
+  Activity, Heli, RifleState, SectorGoal, Shell, Side, SimEvent, Smoke, SpecialState, Squad, Stance, Transport, Uav, Unit,
 } from './types'
 
 export const DT = 1 / 60
@@ -70,6 +70,7 @@ export class Sim {
   crates: Crate[] = []
   paraFall: ParaDrop[] = []
   transports: Transport[] = []
+  helis: Heli[] = []
 
   visK = new Set<Unit>(); visO = new Set<Unit>()
   seenK = new Map<number, SeenRecord>(); seenO = new Map<number, SeenRecord>()
@@ -94,6 +95,8 @@ export class Sim {
   script = new Script()
   private blast: { x: number; y: number; run: BlastRun | null; kills: number; side?: Side } | null = null
   private burning = false
+  /** a gunship's minigun is hitting right now (from above: foxholes don't help) */
+  private strafing = false
 
   constructor(mission: MissionDef, opts: SimOptions = {}) {
     this.mission = mission
@@ -430,9 +433,18 @@ export class Sim {
       for (let i = 0; i < P.shells; i++) this.shells.push({ x: p.x + this.R(-sp, sp), y: p.y + this.R(-sp * 0.85, sp * 0.85), land: this.t + P.delay + i * P.gap, r: P.radius, dmg: P.damage, run })
     } else if (k === 'air') {
       this.planes.push({ ...this.plane('air', p, head, P.planeSpeed, line(P.bombs, P.bombGap)), run: { k: 'air', kills: 0, left: P.bombs } })
+    } else if (k === 'heli') {
+      const hq = this.hq()
+      for (let i = 0; i < P.helis; i++) {
+        const spot = heliSpot(p, i, P.helis), sx = hq.x + (i - (P.helis - 1) / 2) * 30, sy = hq.y
+        this.helis.push({ id: this.nextId++, x: sx, y: sy, hx: spot.x, hy: spot.y, c: p, home: { x: sx, y: sy }, face: Math.atan2(spot.y - sy, spot.x - sx), state: 'in', hp: P.hp, until: 0, cool: this.R(0, P.rate), downAt: 0, hurt: false, lead: i === 0 })
+      }
+      this.emit({ e: 'sfx', kind: 'rotor' })
     }
     return true
   }
+  /** Headquarters, where the gunships fly from and back to: khaki's base, else the rally point. */
+  hq(): Pt { const b = this.points.find(q => q.base); return b ? { x: b.x, y: b.y } : this.mission.anchors.rally }
   /** A plane that starts 140 px off the map and flies through `p` along `head`, dropping at each offset along its path. */
   private plane(kind: Plane['kind'], p: Pt, head: Pt, speed: number, offs: number[]): Plane {
     const back = (v: number, at: number, max: number) => v > 0 ? (at + 140) / v : v < 0 ? (max + 140 - at) / -v : Infinity
@@ -452,7 +464,7 @@ export class Sim {
     this.physics(); this.captureTick(dt)
     this.script.tick(this)
     this.mission.tick(this, dt)
-    this.planesTick(dt); this.shellsTick(); this.powersTick(dt); this.transportsTick(dt)
+    this.planesTick(dt); this.helisTick(dt); this.shellsTick(); this.powersTick(dt); this.transportsTick(dt)
     // forget dead special squads' units to keep loops short
     if (Math.floor(this.t) !== Math.floor(this.t - dt)) this.cleanup()
     if (!this.over) { const r = this.mission.checkEnd(this); if (r) this.end(r) }
@@ -485,7 +497,7 @@ export class Sim {
     const prev = new Set(this.visK); this.visK.clear(); this.visO.clear()
     const pass = (viewers: Unit[], targets: Unit[], set: Set<Unit>, map: Map<number, SeenRecord>, reveal: boolean, khakiView: boolean) => {
       for (const e of targets) {
-        let seen = reveal || (khakiView && this.uavs.some(u => (e.x - u.x) ** 2 + (e.y - u.y) ** 2 < u.r * u.r))
+        let seen = reveal || (khakiView && (this.uavs.some(u => (e.x - u.x) ** 2 + (e.y - u.y) ** 2 < u.r * u.r) || this.helis.some(h => h.state === 'hover' && (e.x - h.c.x) ** 2 + (e.y - h.c.y) ** 2 < STATS.powers.heli.radius ** 2)))
         if (!seen) {
           const cf = this.concealOf(e)
           for (const u of viewers) {
@@ -578,6 +590,8 @@ export class Sim {
     const comp = this.t < sq.compromisedUntil, d = s.target ? dist(s, s.target) : 0
     const W = STATS.weapons[s.weapon]
     let fire = !!s.target && d <= W.range
+    // olive machine guns and bazookas turn on any gunship in reach
+    const heli = s.side === 'olive' ? this.heliInReach(s) : null
     // a flamer with a target out of reach walks at it
     const chase = !!s.target && fam(s) === 'flame' && d > W.range * 0.85 && o.type !== 'fallback'
     s.holding = false
@@ -586,7 +600,7 @@ export class Sim {
     let halt = false
     if (s.path && o.type !== 'fallback') {
       if (fire && o.stance === 'cautious' && o.type !== 'flank') halt = true // flankers shoot on the move
-      if (fire && W.setup) halt = true
+      if ((fire || heli) && W.setup) halt = true
       if (s.supp > STATS.pinnedAt && o.stance !== 'aggressive' && !s.armored) halt = true
     }
     s.moving = false
@@ -605,7 +619,10 @@ export class Sim {
       }
     }
     if (s.moving) s.stillSince = this.t // walking: no longer dug in
-    if (fire) {
+    if (heli) {
+      this.turn(s, Math.atan2(heli.y - s.y, heli.x - s.x), dt * 2)
+      if (s.cool <= 0) this.shootHeli(s, heli)
+    } else if (fire) {
       const t = s.target!
       this.turn(s, Math.atan2(t.y - s.y, t.x - s.x), dt * (s.armored ? 0.8 : 2))
       // tanks fire along their facing; everyone else snaps round
@@ -740,10 +757,13 @@ export class Sim {
   private rocketsTick() {
     for (const r of this.rockets) {
       // a rocket on target follows it (it was aimed with a lead); a miss flies straight on
-      if (r.direct) { const tg = this.units.find(u => u.id === r.targetId); if (tg && tg.alive) { r.tx = tg.x; r.ty = tg.y } }
+      if (r.direct && !r.heli) { const tg = this.units.find(u => u.id === r.targetId); if (tg && tg.alive) { r.tx = tg.x; r.ty = tg.y } }
+      const hl = r.heli ? this.helis.find(h => h.id === r.targetId && h.state !== 'down') : undefined
+      if (r.direct && hl) { r.tx = hl.x; r.ty = hl.y }
       const f = clamp((this.t - r.t0) / (r.land - r.t0), 0, 1)
       r.x = r.sx + (r.tx - r.sx) * f; r.y = r.sy + (r.ty - r.sy) * f
       if (f < 1) continue
+      if (r.heli && r.direct && hl) { this.emit({ e: 'explosion', x: hl.x, y: hl.y, r: 22, small: true, air: true }); this.hurtHeli(hl, STATS.weapons.bazooka.damage); continue }
       const W = STATS.weapons.bazooka, tgt = this.units.find(u => u.id === r.targetId)
       let cx = r.tx, cy = r.ty
       if (r.direct && tgt && tgt.alive && Math.hypot(tgt.x - r.tx, tgt.y - r.ty) < (tgt.armored ? 26 : 12)) {
@@ -771,7 +791,7 @@ export class Sim {
     if (t.hp <= 0) this.kill(t, how, src)
   }
   /** Is the blast going off right now artillery or an airstrike? Digging in doesn't help against those. */
-  private fromAbove() { const k = this.blast?.run?.k; return k === 'arty' || k === 'air' }
+  private fromAbove() { const k = this.blast?.run?.k; return this.strafing || k === 'arty' || k === 'air' }
   kill(t: Unit, how: DeathKind, src: Unit | null = null) {
     if (!t.alive) return
     const khaki = t.side === 'khaki', sq = t.squad
@@ -1017,6 +1037,90 @@ export class Sim {
     }
     this.planes = this.planes.filter(pl => pl.bombs.some(b => !b.dropped) || (pl.x > -160 && pl.y > -160 && pl.x < this.W + 160 && pl.y < this.H + 160))
   }
+  /** Gunships fly out, hover over the mark raking olive men, and fly home; shot-down ones spin in and crash. */
+  private helisTick(dt: number) {
+    const P = STATS.powers.heli
+    for (const h of this.helis) {
+      if (h.state === 'down') {
+        h.face += dt * 10; h.x += Math.cos(h.face) * 18 * dt; h.y += Math.sin(h.face) * 18 * dt
+        if (this.t >= h.downAt + P.fall) { h.gone = true; this.explode(h.x, h.y, P.crashRadius, P.crashDamage, null, 0.5, 'khaki'); this.emit({ e: 'decal', k: 'scorch', x: h.x, y: h.y, r: P.crashRadius }) }
+        continue
+      }
+      if (h.state === 'in' || h.state === 'out') {
+        const to = h.state === 'in' ? { x: h.hx, y: h.hy } : h.home, dx = to.x - h.x, dy = to.y - h.y, d = Math.hypot(dx, dy), mv = P.speed * dt
+        if (d > 0.01) h.face = Math.atan2(dy, dx)
+        if (d <= mv) {
+          h.x = to.x; h.y = to.y
+          if (h.state === 'out') h.gone = true
+          else { h.state = 'hover'; h.until = this.t + P.duration; if (h.lead) this.radio('Gunship', POWERS.heli.landedRadio!) }
+        } else { h.x += (dx / d) * mv; h.y += (dy / d) * mv }
+        continue
+      }
+      if (this.t >= h.until) { h.state = 'out'; if (h.lead) this.radio('Gunship', 'Winchester. Heading home.'); continue }
+      h.cool -= dt
+      while (h.cool <= 0 && h.state === 'hover') { h.cool += P.rate; this.heliFire(h) }
+    }
+    this.helis = this.helis.filter(h => !h.gone)
+  }
+  /** One minigun round from a hovering gunship at an olive man in its circle (it sprays the ground when there's nobody). */
+  private heliFire(h: Heli) {
+    const P = STATS.powers.heli, r2 = P.radius * P.radius
+    const in_ = this.units.filter(u => u.alive && u.side === 'olive' && !isCargo(u) && (u.x - h.c.x) ** 2 + (u.y - h.c.y) ** 2 < r2)
+    if (!in_.length) {
+      if (this.rand() < 0.5) { const a = this.R(0, 6.283), d = this.R(0, P.radius); this.emit({ e: 'shot', x1: h.x, y1: h.y, x2: h.c.x + Math.cos(a) * d, y2: h.c.y + Math.sin(a) * d, side: 'khaki', weapon: 'minigun', hit: false, from: 'heli' }) }
+      return
+    }
+    const t = this.pick(in_), hit = this.rand() < P.accuracy
+    h.face = Math.atan2(t.y - h.y, t.x - h.x)
+    const ex = hit ? t.x : t.x + this.R(-14, 14), ey = hit ? t.y : t.y + this.R(-14, 14)
+    this.emit({ e: 'shot', x1: h.x, y1: h.y, x2: ex, y2: ey, side: 'khaki', weapon: 'minigun', hit, from: 'heli' })
+    t.lastShotAt = this.t; t.squad.compromisedUntil = this.t + 6
+    if (!t.armored) t.supp = Math.min(1, t.supp + P.pin)
+    if (!hit) return
+    if (t.armored) this.emit({ e: 'spark', x: t.x, y: t.y })
+    this.strafing = true
+    this.damage(t, P.damage * (t.armored ? P.vsArmor : 1) * this.R(0.8, 1.2), 'melt', null)
+    this.strafing = false
+  }
+  /** The gunship an olive machine gunner or bazooka would shoot at: the nearest one in his weapon's reach. */
+  heliInReach(s: Unit): Heli | null {
+    if (!this.helis.length) return null
+    const f = fam(s); if (f !== 'burst' && f !== 'rocket') return null
+    let best: Heli | null = null, bd = STATS.weapons[s.weapon].range
+    for (const h of this.helis) { if (h.state === 'down') continue; const d = Math.hypot(h.x - s.x, h.y - s.y); if (d <= bd) { bd = d; best = h } }
+    return best
+  }
+  private shootHeli(s: Unit, h: Heli) {
+    const W = STATS.weapons[s.weapon], P = STATS.powers.heli
+    s.lastFired = this.t
+    const hit = this.rand() < P.aaHit * (1 - STATS.suppressedAccuracy * s.supp)
+    if (fam(s) === 'rocket') {
+      const tx = hit ? h.x : h.x + this.R(-45, 45), ty = hit ? h.y : h.y + this.R(-45, 45)
+      const fl = Math.hypot(tx - s.x, ty - s.y) / STATS.rocketSpeed
+      this.rockets.push({ x: s.x, y: s.y, sx: s.x, sy: s.y, tx, ty, t0: this.t, land: this.t + fl, side: s.side, targetId: h.id, direct: hit, owner: s.id, heli: true })
+      this.emit({ e: 'rocket', x: s.x, y: s.y })
+      s.cool = W.cooldown * this.R(0.9, 1.15)
+      return
+    }
+    const ex = hit ? h.x : h.x + this.R(-18, 18), ey = hit ? h.y : h.y + this.R(-18, 18), ang = Math.atan2(ey - s.y, ex - s.x)
+    this.emit({ e: 'shot', x1: s.x + Math.cos(ang) * 9, y1: s.y + Math.sin(ang) * 9, x2: ex, y2: ey, side: s.side, weapon: s.weapon, hit, at: 'heli' })
+    if (hit) this.hurtHeli(h, W.damage * P.bulletDamage * this.R(0.8, 1.2))
+    if ((W.burst ?? 1) > 1) { if (s.burstLeft <= 0) s.burstLeft = W.burst!; s.burstLeft--; s.cool = s.burstLeft > 0 ? W.burstGap ?? 0 : W.cooldown * this.R(0.85, 1.2) }
+    else s.cool = W.cooldown * this.R(0.8, 1.25)
+  }
+  /** Damage a gunship: badly hurt, it breaks off and heads home; wrecked, it spins down. */
+  hurtHeli(h: Heli, amt: number) {
+    if (h.state === 'down') return
+    const P = STATS.powers.heli
+    h.hp -= amt
+    if (h.hp <= 0) {
+      h.state = 'down'; h.downAt = this.t
+      this.radio('Gunship', "We're hit! Going down!"); this.callout(h.x, h.y, 'GUNSHIP DOWN', '#e27a3b')
+    } else if (!h.hurt && h.hp <= P.hp * P.smokeAt) {
+      h.hurt = true
+      if (h.state !== 'out') { h.state = 'out'; this.radio('Gunship', 'Taking fire! Breaking off!') }
+    }
+  }
   private shellsTick() {
     for (const sh of this.shells) if (!sh.whistled && !sh.bomb && this.t >= sh.land - 1.1) { sh.whistled = true; this.emit({ e: 'sfx', kind: 'whistle', x: sh.x, y: sh.y }) }
     for (const sh of this.shells) if (!sh.done && this.t >= sh.land) {
@@ -1132,6 +1236,11 @@ export class Sim {
 export function artySpread(p: Pt, to?: Pt) {
   const P = STATS.powers.arty, d = to ? dist(p, to) : 0
   return d < AIM_MIN ? P.spread : clamp(d, P.minSpread, P.maxSpread)
+}
+/** Where gunship i of n hovers: in a ring `spread` px round the mark (one alone hovers right on it). */
+export function heliSpot(p: Pt, i: number, n: number): Pt {
+  const P = STATS.powers.heli, a = (i / n) * Math.PI * 2 - Math.PI / 2, r = n > 1 ? P.spread : 0
+  return { x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r }
 }
 export function centroid(list: Pt[]) {
   let x = 0, y = 0

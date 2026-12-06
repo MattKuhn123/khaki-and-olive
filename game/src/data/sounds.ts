@@ -66,6 +66,14 @@ export const SOUNDS: Record<string, Sound> = {
   plane: { name: 'Plane flyover', when: 'Airstrike, napalm, paratroopers, supply drop', volume: 1, layers: [
     { k: 'hum', dur: 1.9, f0: 170, f1: 80, slide: 1.7, glide: 'exp', wave: 'sawtooth', attack: 0.5, vol: 0.22, lowpass: 650 },
   ] },
+  rotor: { name: 'Helicopter rotors', when: 'Gunships are called', volume: 1, repeat: 12, every: 0.13, layers: [
+    { k: 'noise', dur: 0.09, freq: 260, q: 0.8, vol: 0.3, filter: 'lowpass', sweep: 120 },
+    { k: 'tone', dur: 0.07, f0: 70, f1: 45, vol: 0.18, wave: 'sine' },
+  ] },
+  minigun: { name: 'Minigun', when: 'A gunship fires (a fast buzzing rip)', volume: 1, gap: 0.03, layers: [
+    { k: 'noise', dur: 0.05, freq: 1400, jitter: 200, q: 1.2, vol: 0.2, filter: 'bandpass' },
+    { k: 'tone', dur: 0.04, f0: 180, f1: 120, vol: 0.06, wave: 'sawtooth' },
+  ] },
   whoosh: { name: 'Napalm whoosh', when: 'Napalm catches', volume: 1, layers: [
     { k: 'noise', dur: 1.0, freq: 400, q: 0.6, vol: 0.5, filter: 'lowpass', sweep: 1600 },
     { k: 'noise', at: 0.05, dur: 1.4, freq: 2500, q: 0.8, vol: 0.12, filter: 'bandpass', sweep: 900 },
@@ -93,7 +101,7 @@ export const RADIO = {
   urgent: 0.085,        // ...when the line ends in "!"
   urgentPitch: 1.18,    // urgent voices go up
   // voice pitch for each speaker, in Hz
-  voices: { HQ: 92, Alpha: 128, Bravo: 112, Para: 138, MG: 104, Bazooka: 118, Tank: 84, Flame: 96 } as Record<string, number>,
+  voices: { HQ: 92, Alpha: 128, Bravo: 112, Para: 138, Gunship: 100, MG: 104, Bazooka: 118, Tank: 84, Flame: 96 } as Record<string, number>,
   otherVoice: 120,      // anyone not listed
 }
 

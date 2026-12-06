@@ -25,6 +25,7 @@ export interface PowerLook {
   canopy?: string     // parachutes
   crate?: string      // supply crate
   plane?: string      // the plane that flies over
+  heli?: string       // the gunships
   landed?: string     // callout when it lands (supply, paras)
   landedRadio?: string
 }
@@ -85,6 +86,14 @@ export const POWERS: Record<PowerId, PowerLook> = {
     radio: 'Fighter-bomber inbound from the {from}.', callout: 'AIRSTRIKE', color: '#e27a3b', sound: 'plane',
     icon: 'M12 2l2 7 8 4v2l-8-2-1 6 3 2v1l-4-1-4 1v-1l3-2-1-6-8 2v-2l8-4z',
     plane: '#cdb47b',
+  },
+  heli: {
+    name: 'Gunships', short: 'Helis', key: 'v',
+    what: '{helis} helis hose a spot for {duration} s',
+    hint: '<b>Gunships:</b> tap the map. {helis} helicopters hover there and shoot every olive man in the circle, then fly home.',
+    radio: 'Gunships lifting off. Keep their heads down.', callout: 'GUNSHIPS', color: '#e27a3b', sound: 'rotor',
+    icon: 'M3 5h18M12 5v3M7 8h7a4 4 0 010 8H9a2 2 0 01-2-2zM14 12h7M10 16v3M7 19h8',
+    ring: '#e27a3b', heli: '#9c8650', landedRadio: 'Gunship on station. Lighting them up!',
   },
 }
 
