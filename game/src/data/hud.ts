@@ -22,7 +22,8 @@ export const HUD = {
   radio: {
     phoneLines: 2,      // lines of chatter kept on screen (0 hides the strip; where-to-tap cues still show)
     laptopLines: 10,     // the panel box grows to fill the space; the oldest lines drop off the top if it runs out
-    fontSize: 11.5,     // px
+    fontSize: 11.5,     // px, phone strip
+    laptopFontSize: 13.5, // px, the side-panel log on laptops (bigger screens sit further away)
   },
   // The squad cards.
   squads: {
