@@ -19,6 +19,7 @@ import { centroid, DT, Sim } from './sim/sim'
 import type { SectorGoal, Squad, Unit } from './sim/types'
 import { sectorCenter, sectorName, type Sector } from './sim/sectors'
 import { BRIEFINGS, CAMPAIGNS } from './data/briefings'
+import { campaignState, isWon, newlyOpened } from './sim/campaign'
 import { briefingFor, drawBriefMap } from './ui/dossier'
 import './ui/dossier.css'
 
@@ -43,6 +44,10 @@ if (labMap) try {
   if (s?.briefs && typeof s.briefs === 'object') Object.assign(BRIEFINGS, s.briefs)
 } catch (_) { /* */ }
 const MISSIONS = allMissions()
+// Playtest mode (/play/?playtest, the start page's Playtest link, and the map lab's Play this):
+// every operation open, whatever the campaign progress says. Progress itself is untouched.
+const playtest = new URLSearchParams(location.search).has('playtest') || !!labMap
+const progress = () => campaignState(CAMPAIGNS, new Set(MISSIONS.map(m => m.id)), id => isWon(bestOf(id)), playtest)
 let mission: MissionDef = MISSIONS.find(m => m.id === labMap) ?? MISSIONS[0]
 let sim: Sim | null = null
 let running = false, paused = false, speedMul = 1
@@ -259,7 +264,8 @@ function endGame(result: 'win' | 'lose') {
   $('endStamp').textContent = win ? 'Secured' : 'Failed'; $('endStamp').classList.toggle('lost', !win)
   const et = mission.endText(sim, result); $('endText').textContent = `${et.title}. ${et.text}${win ? ' Good work, troops.' : ' Regroup. We go again.'}`
   const d = reportData(sim)
-  const best = bestOf(mission.id), news: string[] = []
+  const before = progress(), best = bestOf(mission.id), news: string[] = []
+  if (win) best.won = true
   // ribbon colours for each medal, so the three read apart at a glance
   const MC: Record<string, string> = { speed: '#2f5d8a', carnage: '#b0362a', thrift: '#4a5629' }
   $('medals').innerHTML = d.medals.map(m => {
@@ -271,7 +277,12 @@ function endGame(result: 'win' | 'lose') {
   $('ribbons').innerHTML = d.ribbons.map((r, i) => { if (r.on && !best.ribbons.includes(r.id)) best.ribbons.push(r.id); const [r1, r2] = RIB[i % RIB.length]; return `<div class="drib ${r.on ? 'on' : ''}" style="--r1:${r1};--r2:${r2}"><i></i><span><b>${r.name}</b> · <small>${r.how}</small></span></div>` }).join('')
   $('ribCount').textContent = `Commendations · ${d.ribbons.filter(r => r.on).length} of ${d.ribbons.length}`
   try { localStorage.setItem(`kao2-best-${mission.id}`, JSON.stringify(best)) } catch (_) { /* */ }
-  $('bestNote').textContent = news.length ? `new best: ${news.join(', ')}!` : ''
+  // what this win opened in the campaign
+  const opened = newlyOpened(before, progress()).map(id => {
+    const ci = CAMPAIGNS.findIndex(c => c.slots.some(s => 'mission' in s && s.mission === id)), M = MISSIONS.find(m => m.id === id)!
+    return ci > 0 && before.biomes[ci] === 'locked' ? `${CAMPAIGNS[ci].tab} campaign open` : `${M.name.replace(/^Operation\s+/i, '')} open`
+  })
+  $('bestNote').textContent = [news.length ? `new best: ${news.join(', ')}!` : '', ...opened.map(o => o + '!')].filter(Boolean).join(' · ')
   setTimeout(() => { $('end').hidden = false }, 1500)
   ui()
 }
@@ -564,28 +575,30 @@ function renderMissions() {
   const loose = MISSIONS.filter(M => fileNo(M) == null)
   const tabs = [...CAMPAIGNS.map(c => c.tab), ...(loose.length ? ['Field tests'] : [])]
   if (msTab >= tabs.length) msTab = 0
-  $('msTabs').innerHTML = tabs.map((t, i) => `<button type="button" class="ctab" role="tab" data-i="${i}" aria-selected="${i === msTab}">${t}</button>`).join('')
+  const P = progress()
+  $('msTabs').innerHTML = tabs.map((t, i) => `<button type="button" class="ctab${P.biomes[i] === 'locked' ? ' locked' : ''}" role="tab" data-i="${i}" aria-selected="${i === msTab}">${t}</button>`).join('')
   $('msTabs').querySelectorAll<HTMLElement>('.ctab').forEach(b => b.addEventListener('click', () => { msTab = +b.dataset.i!; renderMissions() }))
   const row = (n: number, M: MissionDef | null, name: string, sub: string, right: string) =>
     `<button type="button" class="op" ${M ? `data-m="${M.id}"` : 'disabled'}><span>${String(n).padStart(2, '0')}</span><span><b>${name}</b><small>${sub}</small></span><span>${right}</span></button>`
   let html = '', done = 0, total = 0
   if (msTab < CAMPAIGNS.length) {
     const c = CAMPAIGNS[msTab]
-    html += `<div class="tsmall">Campaign ${['I', 'II', 'III', 'IV'][msTab]} of IV · ${c.tab}</div><h2 class="stencil camp-h">${c.title}</h2><p class="camp-line">${c.line}</p>`
+    const shut = P.biomes[msTab] === 'locked'
+    html += `<div class="tsmall">Campaign ${['I', 'II', 'III', 'IV'][msTab]} of IV · ${c.tab}</div><h2 class="stencil camp-h">${c.title}</h2><p class="camp-line">${shut ? `Clear the ${CAMPAIGNS[msTab - 1].tab.toLowerCase()} campaign first.` : c.line}</p>`
     let nextShown = false
     c.slots.forEach((s, i) => {
       const M = 'mission' in s ? MISSIONS.find(m => m.id === s.mission) ?? null : null
       if (!M) { html += row(i + 1, null, '(in planning)', 'plan' in s ? s.plan : '', '<span class="soon">soon</span>'); return }
-      const best = bestOf(M.id), won = ['speed', 'thrift'].some(k => best[k] > 0); total++; if (won) done++
-      const right = won || nextShown ? medalDots(best) : '<span class="next">next →</span>'
-      if (!won) nextShown = true
-      html += row(i + 1, M, M.name.replace(/^Operation\s+/i, ''), 'where' in s ? s.where : M.sub, right)
+      const best = bestOf(M.id), won = isWon(best), locked = P.missions[M.id] === 'locked'; total++; if (won) done++
+      const right = locked ? '<span class="soon">locked</span>' : won || nextShown ? medalDots(best) : '<span class="next">next →</span>'
+      if (!won && !locked) nextShown = true
+      html += row(i + 1, locked ? null : M, M.name.replace(/^Operation\s+/i, ''), 'where' in s ? s.where : M.sub, right)
     })
   } else {
     html += `<div class="tsmall">Unassigned</div><h2 class="stencil camp-h">Field tests</h2><p class="camp-line">Operations no campaign lists yet.</p>`
-    loose.forEach((M, i) => { total++; if (['speed', 'thrift'].some(k => bestOf(M.id)[k] > 0)) done++; html += row(i + 1, M, M.name.replace(/^Operation\s+/i, ''), M.sub, medalDots(bestOf(M.id))) })
+    loose.forEach((M, i) => { total++; if (isWon(bestOf(M.id))) done++; html += row(i + 1, M, M.name.replace(/^Operation\s+/i, ''), M.sub, medalDots(bestOf(M.id))) })
   }
-  html += `<div class="sheet-foot"><span>Tap an operation to open its orders.</span><span class="pencil-w">${done} of ${total} done</span></div>`
+  html += `<div class="sheet-foot"><span>${playtest ? '<b class="ptest">Playtest</b> · every operation open.' : 'Tap an operation to open its orders.'}</span><span class="pencil-w">${done} of ${total} done</span></div>`
   $('msSheet').innerHTML = html
   $('msSheet').querySelectorAll<HTMLElement>('.op[data-m]').forEach(b => b.addEventListener('click', () => pickMission(b.dataset.m!)))
 }

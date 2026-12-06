@@ -17,6 +17,18 @@ Regenerate with `npm run rulebook`.
 - ✓ New marks and new orders are written in; a map made in the lab gets its own folder under its quoted id
 - ✓ Deleting a map made in the lab takes its folder out of the game too
 
+## Campaign: unlocking operations in order
+
+- ✓ A fresh start opens only the first campaign, and only its first operation
+- ✓ Winning an operation opens the next one in its campaign; won ones stay open to replay
+- ✓ Winning every built operation in a campaign opens the next campaign and its first operation
+- ✓ Slots still in planning never block: two built desert operations are the whole desert for now
+- ✓ Campaigns go strictly in order: wins further on do not open anything while an earlier campaign is unfinished
+- ✓ A win reports what it just opened, so the report can say so
+- ✓ Playtest mode (/play/?playtest) opens every operation and every campaign, without touching progress
+- ✓ A win is on file once the mission saved a win (or, from older saves, any Speed medal, which only a win earns)
+- ✓ The real campaigns: a fresh start can play only the first desert operation
+
 ## Mission triggers: the building blocks every mission script is made of
 
 - ✓ After: fires once, that many seconds into the mission
