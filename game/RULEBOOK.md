@@ -248,7 +248,7 @@ Regenerate with `npm run rulebook`.
 ## Support powers
 
 - ✓ Timer powers recharge on their own (first ready / cooldown): uav 0 s / 50 s, smoke 0 s / 35 s, supply 20 s / 60 s
-- ✓ Command-point powers cost: arty 3 CP, napalm 4 CP, para 4 CP, air 5 CP; after a call, that power can't be called again for 8 s
+- ✓ Command-point powers cost: arty 3 CP, napalm 4 CP, para 4 CP, air 5 CP, heli 5 CP; after a call, that power can't be called again for 8 s
 - ✓ UAV: everything within 240 px is marked for 15 s
 - ✓ Smoke: a 78 px cloud that blocks sight for about 22 s
 - ✓ Supply drop: patches up every khaki soldier within 100 px of the crate
@@ -279,6 +279,16 @@ Regenerate with `npm run rulebook`.
 - ✓ HQ says which way the bomber comes in from
 - ✓ The plane starts off the map whichever way it flies, and is gone once it has flown out the other side
 
+## Helicopter gunships
+
+- ✓ 3 gunships (5 CP) fly out from HQ at 240 px/s and hover in a ring 40 px round the mark
+- ✓ They shoot olive men within 75 px of the mark for 7 s, then fly back to HQ
+- ✓ Each heli fires a round every 0.12 s; a round hits 50% of the time for 12 damage (x0.1 on tanks) and pins by 0.12
+- ✓ Foxholes and cover don't help against gunships: they shoot from above
+- ✓ Olive machine guns and bazookas shoot back: they hit a heli 40% of the time; bullets do x0.35, rockets hit in full; each heli has 320 health
+- ✓ A heli down to 40% health breaks off and flies home early
+- ✓ A wrecked heli spins down for 1.6 s, then crashes: 120 damage across 50 px, never to khaki
+
 ## Command points
 
 - ✓ You start with 3 and can bank at most 15
@@ -287,7 +297,7 @@ Regenerate with `npm run rulebook`.
 
 ## Quartermaster: picking powers before a mission
 
-- ✓ Each power costs requisition: uav 1, smoke 1, supply 2, arty 2, napalm 2, para 3, air 3
+- ✓ Each power costs requisition: uav 1, smoke 1, supply 2, arty 2, napalm 2, para 3, air 3, heli 3
 - ✓ You have 7 requisition and 4 power slots
 
 ## Objectives

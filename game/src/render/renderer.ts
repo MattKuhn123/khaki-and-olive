@@ -5,10 +5,13 @@ import { badgeAlarm, heatOf, tagShowsWords, type Heat, type TagStyle } from '../
 import { bodyOf, STATS } from '../data/stats'
 import { LOOK } from '../data/look'
 import { POWERS } from '../data/powers'
-import { artySpread, centroid, heading, runSpots, type Sim } from '../sim/sim'
+import { artySpread, centroid, heading, heliSpot, runSpots, type Sim } from '../sim/sim'
 import { clamp } from '../sim/geom'
 import { sectorName, sectorRect, type Sector } from '../sim/sectors'
-import type { Side, SimEvent, Squad, Unit } from '../sim/types'
+import type { Heli, Side, SimEvent, Squad, Unit } from '../sim/types'
+
+/** How high gunships fly above their shadows, in map px. */
+const HELI_ALT = 42
 import { paintTerrain, rr } from './terrain'
 import * as F from './figures'
 import type { Pal, Grime, ChunkShape, FigKind } from './figures'
@@ -156,11 +159,13 @@ export class Renderer {
     switch (ev.e) {
       case 'shot': {
         const burst = STATS.weapons[ev.weapon]?.fires === 'burst' // machine-gun bursts fire low (the gunner lies prone) and sound heavier
-        const z1 = !this.figMode ? 0 : ev.heavy ? 11 * this.TS : burst ? 5 * this.FS : 12 * this.FS, z2 = this.figMode && ev.hit ? 10 * this.FS : 0
-        this.tracers.push({ x1: ev.x1, y1: ev.y1 - z1, x2: ev.x2, y2: ev.y2 - z2, life: ev.heavy ? 0.12 : burst ? 0.12 : 0.09, side: ev.side, heavy: ev.heavy, mg: burst })
-        this.parts.push({ k: 'flash', x: ev.x1, y: ev.y1 - z1, life: 0.06, max: 0.06 })
-        if (!ev.hit) this.parts.push({ k: 'dust', x: ev.x2, y: ev.y2, life: 0.5, max: 0.5, r: 2 })
-        play(ev.heavy ? 'cannon' : burst ? 'mg' : 'rifle', ev.x1, ev.y1)
+        // gunship rounds start up in the air; rounds fired at a gunship end there
+        const z1 = ev.from === 'heli' ? HELI_ALT : !this.figMode ? 0 : ev.heavy ? 11 * this.TS : burst ? 5 * this.FS : 12 * this.FS, z2 = ev.at === 'heli' ? HELI_ALT : this.figMode && ev.hit ? 10 * this.FS : 0
+        this.tracers.push({ x1: ev.x1, y1: ev.y1 - z1, x2: ev.x2, y2: ev.y2 - z2, life: ev.heavy ? 0.12 : burst || ev.from === 'heli' ? 0.12 : 0.09, side: ev.side, heavy: ev.heavy, mg: burst || ev.from === 'heli' })
+        if (ev.from !== 'heli') this.parts.push({ k: 'flash', x: ev.x1, y: ev.y1 - z1, life: 0.06, max: 0.06 })
+        if (!ev.hit && ev.at !== 'heli') this.parts.push({ k: 'dust', x: ev.x2, y: ev.y2, life: 0.5, max: 0.5, r: 2 })
+        if (ev.at === 'heli' && ev.hit) this.parts.push({ k: 'spark', x: ev.x2, y: ev.y2 - z2, vx: R(-80, 80), vy: R(-80, 80), life: 0.2, max: 0.2 })
+        play(ev.from === 'heli' ? 'minigun' : ev.heavy ? 'cannon' : burst ? 'mg' : 'rifle', ev.x1, ev.y1)
         break
       }
       case 'spark':
@@ -171,7 +176,10 @@ export class Renderer {
         for (let i = 0; i < 7; i++) { const a = ev.a + R(-0.35, 0.35), v = R(170, 320); this.parts.push({ k: 'fire', x: ev.x + Math.cos(ev.a) * 8, y: ev.y + Math.sin(ev.a) * 8, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: R(0.25, 0.4), max: 0.4, r: R(3, 6) }) }
         play('flame', ev.x, ev.y); break
       }
-      case 'explosion': this.explodeFx(ev.x, ev.y, ev.r, ev.small); play('boom', ev.x, ev.y, ev.r); break
+      case 'explosion':
+        if (ev.air) { this.parts.push({ k: 'boom', x: ev.x, y: ev.y - HELI_ALT, life: 0.3, max: 0.3, r: ev.r }); for (let i = 0; i < 5; i++) this.parts.push({ k: 'smoke', x: ev.x, y: ev.y - HELI_ALT, vx: R(-20, 20), vy: R(-20, 10), life: R(0.8, 1.4), max: 1.4, r: R(3, 6), delay: 0, gray: 90 }) }
+        else this.explodeFx(ev.x, ev.y, ev.r, ev.small)
+        play('boom', ev.x, ev.y, ev.r); break
       case 'hurt': { const col = ev.side === 'khaki' ? PAL.khaki : PAL.olive; for (let i = 0; i < 2; i++) this.parts.push({ k: 'chip', x: ev.x, y: ev.y, vx: R(-40, 40), vy: R(-40, 40), rot: R(0, 6), vr: R(-10, 10), life: 0.5, max: 0.5, col, sz: 1.4 }); break }
       case 'death': this.death(ev, t, play); break
       case 'callout': this.callouts.push({ x: ev.x, y: ev.y, text: ev.text, col: ev.col, t0: t }); if (this.callouts.length > 30) this.callouts.shift(); break
@@ -476,7 +484,7 @@ export class Renderer {
     for (const r of sim.rockets) {
       const a = Math.atan2(r.ty - r.sy, r.tx - r.sx)
       if (Math.random() < 0.8) this.parts.push({ k: 'smoke', x: r.x - Math.cos(a) * 6, y: r.y - Math.sin(a) * 6 - (this.figMode ? 15 * this.FS : 0), vx: R(-6, 6), vy: R(-6, 6), life: R(0.5, 0.9), max: 0.9, r: R(1.5, 3), delay: 0, gray: 200 })
-      ctx.save(); ctx.translate(r.x, r.y - (this.figMode ? 15 * this.FS : 0)); ctx.rotate(a); ctx.fillStyle = '#4a4a3c'; rr(ctx, -6, -1.6, 10, 3.2, 1.5); ctx.fill(); ctx.fillStyle = 'rgba(255,200,90,.95)'; ctx.beginPath(); ctx.arc(-7, 0, 2, 0, 7); ctx.fill(); ctx.restore()
+      ctx.save(); ctx.translate(r.x, r.y - (r.heli ? HELI_ALT * clamp((sim.t - r.t0) / (r.land - r.t0), 0, 1) : this.figMode ? 15 * this.FS : 0)); ctx.rotate(a); ctx.fillStyle = '#4a4a3c'; rr(ctx, -6, -1.6, 10, 3.2, 1.5); ctx.fill(); ctx.fillStyle = 'rgba(255,200,90,.95)'; ctx.beginPath(); ctx.arc(-7, 0, 2, 0, 7); ctx.fill(); ctx.restore()
     }
     for (const pl of sim.planes) for (const sh of [true, false]) {
       ctx.save(); ctx.translate(pl.x + (sh ? 34 : 0), pl.y + (sh ? 46 : 0)); ctx.rotate(Math.atan2(pl.vx, -pl.vy)); const k = 1.6
@@ -486,6 +494,7 @@ export class Renderer {
       rr(ctx, -10 * k, 14 * k, 20 * k, 5 * k, 2); ctx.fill()
       ctx.restore()
     }
+    for (const h of sim.helis) this.drawHeli(h, sim.t)
     ctx.lineCap = 'round'
     for (const t of this.tracers) {
       const a = t.life * 9
@@ -744,6 +753,43 @@ export class Renderer {
     if (armed && at) { const p = this.w2s(at.x, at.y); ctx.strokeStyle = '#e27a3b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 14, 0, 7); ctx.moveTo(p.x - 20, p.y); ctx.lineTo(p.x + 20, p.y); ctx.moveTo(p.x, p.y - 20); ctx.lineTo(p.x, p.y + 20); ctx.stroke() }
     if ((armed === 'air' || armed === 'napalm') && at) this.drawRunAim(armed, at, this.aim?.to)
     if (armed === 'arty' && at) this.drawArtyAim(at, this.aim?.to)
+    if (armed === 'heli' && at) this.drawHeliAim(at)
+  }
+  /** Gunship aim: the circle they will rake, and where each heli hovers. */
+  private drawHeliAim(at: { x: number; y: number }) {
+    const ctx = this.ctx, sc = this.view.sc, p = this.w2s(at.x, at.y), P = STATS.powers.heli
+    ctx.save(); ctx.fillStyle = 'rgba(226,122,59,.10)'; ctx.strokeStyle = 'rgba(226,122,59,.8)'; ctx.lineWidth = 2; ctx.setLineDash([5, 4])
+    ctx.beginPath(); ctx.arc(p.x, p.y, P.radius * sc, 0, 7); ctx.fill(); ctx.stroke(); ctx.setLineDash([])
+    ctx.fillStyle = '#e27a3b'
+    for (let i = 0; i < P.helis; i++) { const q = this.w2s(heliSpot(at, i, P.helis).x, heliSpot(at, i, P.helis).y); ctx.beginPath(); ctx.arc(q.x, q.y, 3.5, 0, 7); ctx.fill() }
+    ctx.restore()
+  }
+  /** A gunship: its shadow on the ground, and the body, tail and spinning rotor up above it. */
+  private drawHeli(h: Heli, t: number) {
+    const ctx = this.ctx, P = STATS.powers.heli
+    const fall = h.state === 'down' ? clamp((t - h.downAt) / P.fall, 0, 1) : 0
+    const bob = h.state === 'hover' ? Math.sin(t * 2.3 + h.id) * 2 : 0, z = HELI_ALT * (1 - fall * fall) + bob
+    const col = POWERS.heli.heli ?? PAL.khaki, k = 1
+    // smoke from a hurt or falling heli
+    if ((h.hurt || h.state === 'down') && Math.random() < 0.6) this.parts.push({ k: 'smoke', x: h.x + R(-3, 3), y: h.y - z + R(-3, 3), vx: R(-8, 8), vy: R(-14, -4), life: R(0.8, 1.5), max: 1.5, r: R(2.5, 4.5), delay: 0, gray: h.state === 'down' ? 50 : 80 })
+    for (const sh of [true, false]) {
+      ctx.save(); ctx.translate(h.x + (sh ? 5 : 0), h.y + (sh ? 4 : -z)); ctx.rotate(h.face + Math.PI / 2)
+      ctx.fillStyle = sh ? `rgba(40,30,10,${0.25 * (0.6 + 0.4 * fall)})` : col; ctx.strokeStyle = PAL.khakiDeep; ctx.lineWidth = 1.1
+      ctx.beginPath(); ctx.ellipse(0, 0, 6 * k, 11 * k, 0, 0, 7); ctx.fill(); if (!sh) ctx.stroke() // cabin
+      rr(ctx, -1.6 * k, 8 * k, 3.2 * k, 16 * k, 1.5); ctx.fill(); if (!sh) ctx.stroke() // tail boom
+      rr(ctx, -5 * k, 22 * k, 10 * k, 2.6 * k, 1); ctx.fill() // tail fin
+      if (!sh) {
+        ctx.fillStyle = 'rgba(60,70,60,.75)'; ctx.beginPath(); ctx.ellipse(0, -5 * k, 4 * k, 4.5 * k, 0, 0, 7); ctx.fill() // canopy glass
+        ctx.fillStyle = '#3a3528'; rr(ctx, -8.5 * k, -2 * k, 2.4 * k, 7 * k, 1); ctx.fill(); rr(ctx, 6.1 * k, -2 * k, 2.4 * k, 7 * k, 1); ctx.fill() // gun pods
+        // rotor: a faint disc with two blades
+        const spin = t * 28 + h.id
+        ctx.fillStyle = 'rgba(240,235,215,.12)'; ctx.beginPath(); ctx.arc(0, 0, 17 * k, 0, 7); ctx.fill()
+        ctx.strokeStyle = 'rgba(50,45,35,.7)'; ctx.lineWidth = 1.8
+        ctx.beginPath(); for (const a of [spin, spin + Math.PI / 2]) { ctx.moveTo(Math.cos(a) * 17 * k, Math.sin(a) * 17 * k); ctx.lineTo(-Math.cos(a) * 17 * k, -Math.sin(a) * 17 * k) } ctx.stroke()
+        ctx.fillStyle = '#3a3528'; ctx.beginPath(); ctx.arc(0, 0, 1.8, 0, 7); ctx.fill()
+      }
+      ctx.restore()
+    }
   }
   /** Artillery aim: the ring the shells will land in. Drag out from the mark to grow or shrink it. */
   private drawArtyAim(from: { x: number; y: number }, to?: { x: number; y: number }) {

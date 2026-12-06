@@ -163,6 +163,14 @@ export const STATS = {
     para:   { kind: 'cp', cost: 4, req: 3, men: ['rifle', 'rifle', 'mg', 'rifle', 'rifle'], spread: 26, fall: 2.8, planeSpeed: 520 },
     // bombGap: px between bombs along the line; scatter: px a bomb may drift sideways.
     air:    { kind: 'cp', cost: 5, req: 3, bombs: 5, radius: 54, damage: 150, bombGap: 55, scatter: 14, planeSpeed: 520 },
+    // Helicopter gunships: `helis` fly out from HQ at `speed`, hover in a ring `spread` px round the
+    // mark and rake olive men within `radius` of it for `duration` s, then fly home. Each heli fires a round every
+    // `rate` s: it hits with `accuracy` for `damage` (x`vsArmor` on tanks), pins by `pin`, and ignores cover and
+    // foxholes. Olive MGs and bazookas shoot back: they hit a heli `aaHit` of the time, bullets do x`bulletDamage`.
+    // A heli with `hp` health leaves early once it's down to `smokeAt` of it; at 0 it spins down for `fall` s
+    // and crashes, blasting `crashRadius` px for `crashDamage` (it never hurts khaki).
+    heli:   { kind: 'cp', cost: 5, req: 3, helis: 3, speed: 240, spread: 40, radius: 75, duration: 7, rate: 0.12, accuracy: 0.5, damage: 12, vsArmor: 0.1, pin: 0.12,
+              hp: 320, aaHit: 0.4, bulletDamage: 0.35, smokeAt: 0.4, fall: 1.6, crashRadius: 50, crashDamage: 120 },
   },
   // ---------------- Squads calling for support ----------------
   // A khaki squad in trouble pops a red flare and radios for the power that fits its trouble.

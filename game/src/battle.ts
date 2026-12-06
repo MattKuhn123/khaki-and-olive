@@ -204,7 +204,7 @@ function frame(now: number) {
 
 // ---------------- powers: tap one, then tap the field ----------------
 // Power numbers, looks and words are tuned in the powers lab (/powers/); here you just drop them on a fight.
-const POWER_NAME: [PowerId | 'mortar', string][] = [...(['arty', 'air', 'napalm', 'smoke', 'uav', 'para', 'supply'] as PowerId[]).map(k => [k, POWERS_LOOK[k].name] as [PowerId, string]), ['mortar', 'Olive mortars']]
+const POWER_NAME: [PowerId | 'mortar', string][] = [...(['arty', 'air', 'heli', 'napalm', 'smoke', 'uav', 'para', 'supply'] as PowerId[]).map(k => [k, POWERS_LOOK[k].name] as [PowerId, string]), ['mortar', 'Olive mortars']]
 let armed: PowerId | 'mortar' | null = null
 let soundOn = true
 function sound(kind: string, x?: number, y?: number, r?: number) { if (soundOn) sfx(kind, x == null ? 1 : 0.8, r) }

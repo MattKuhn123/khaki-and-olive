@@ -1272,7 +1272,7 @@ function newMap(biome: Biome): CustomMap {
     goal: { type: 'hold', survive: 600, road: 0, trucks: 3, need: 2, targets: [] },
     briefing: { pitch: 'Take the objective and hold it.', intro: '', tip: '' },
     medals: { speed: [600, 840], carnage: [1000, 700, 400], thrift: [1, 3, 5] },
-    powers: ['uav', 'smoke', 'supply', 'arty', 'napalm', 'para', 'air'], standardPowers: ['uav', 'arty', 'air'],
+    powers: ['uav', 'smoke', 'supply', 'arty', 'napalm', 'para', 'air', 'heli'], standardPowers: ['uav', 'arty', 'air'],
   }
 }
 ;(['sectors', 'olive', 'cover'] as const).forEach(k => {
