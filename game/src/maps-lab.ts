@@ -102,8 +102,7 @@ let watching: { sim: Sim; bot: Bot; acc: number } | null = null
 function rebuild(repaint = true) {
   const keep = rend.view.init
   sim = new Sim(mission(), { seed: 7, events: false })
-  if (repaint) rend.sim = null
-  rend.setSim(sim, keep)
+  rend.setSim(sim, keep, !repaint)
 }
 
 // ---------------- what can be picked ----------------

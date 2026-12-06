@@ -299,6 +299,12 @@ Regenerate with `npm run rulebook`.
 - ✓ Taking a point earns 2 command points
 - ✓ Operation Sandbox is lost if olive overruns the khaki trucks
 
+## Playing a mission again
+
+- ✓ Starting the same mission again paints its ground fresh, so a wiped picture never shows as a black map
+- ✓ The ground is painted again when the browser says it restored a wiped canvas, mid-game too
+- ✓ Coming back to the page from another app paints the ground again
+
 ## The triangle: machine gunners beat bazookas, bazookas beat tanks, tanks beat machine gunners
 
 - ✓ An MG team beats a bazooka team most of the time, but not always
@@ -355,7 +361,7 @@ Regenerate with `npm run rulebook`.
 - ✓ The first prototype lives on, untouched, at /prototype/
 - ✓ Every lab page in the site has a place on the start page
 - ✓ Every lab shows the lab bar along its top: home, the game, then every lab
-- ✓ The game's ⋯ menu has one quiet way out to the start page and the labs
+- ✓ The game never mentions or links to the labs: they are dev tools, not part of the game
 
 ## The stats file
 
