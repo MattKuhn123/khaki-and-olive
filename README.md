@@ -6,6 +6,8 @@ A casual real-time strategy game about toy army men, played in the browser. Comm
 
 **Play:** https://mattkuhn123.github.io/khaki-and-olive/play/
 
+**Playtest (every mission open, campaign progress untouched):** https://mattkuhn123.github.io/khaki-and-olive/play/?playtest
+
 **First prototype:** https://mattkuhn123.github.io/khaki-and-olive/prototype/
 
 ## How to play
