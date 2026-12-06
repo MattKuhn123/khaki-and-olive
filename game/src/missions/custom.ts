@@ -109,7 +109,7 @@ export function customMission(id: string): MissionDef {
     }
     sim.addCp(STATS.commandPoints.perWave)
     const extras = [w.tanks ? words(w.tanks, 'tank') : '', w.mg ? 'machine guns' : '', w.bazooka ? 'bazookas' : ''].filter(Boolean)
-    sim.radio('HQ', `Wave ${n} of ${M().waves.length}: ${kinds.length + w.tanks} olive coming in at ${sectorName(sim.sectorOf(at))}${extras.length ? ', with ' + extras.join(', ') : ''}.`)
+    sim.radio('CMD', `Contact at ${sectorName(sim.sectorOf(at))}! Here they come${extras.length ? ', with ' + extras.join(', ') : ''}!`)
     if (n === 1) sim.banner('Olive is coming', `The first wave is coming in at ${sectorName(sim.sectorOf(at))}.`)
     else if (w.tanks && !M().waves.slice(0, n - 1).some(q => q.tanks)) sim.banner('Olive armor', 'Tanks are coming. Get bazookas up front.')
   }
@@ -121,7 +121,7 @@ export function customMission(id: string): MissionDef {
     sim.emit({ e: 'explosion', x: t.x, y: t.y, r: 60 })
     sim.callout(t.x, t.y, `${t.name.toUpperCase()} DESTROYED`, '#e6d39e')
     const left = targetsOf(sim).filter(q => !q.dead).length
-    sim.radio('HQ', left ? `${t.name} is gone! ${words(left, 'target')} left.` : `${t.name} is gone! That was the last one.`)
+    sim.radio('CMD', left ? `${t.name} is burning! ${words(left, 'target')} left.` : `${t.name} is burning! That was the last one!`)
   }
   function targetsTick(sim: Sim, dt: number) {
     const C = STATS.targets
@@ -131,7 +131,7 @@ export function customMission(id: string): MissionDef {
       const guard = sim.units.some(u => u.alive && u.side === 'olive' && Math.hypot(u.x - t.x, u.y - t.y) < C.guard)
       if (men && !guard) {
         t.charge += dt
-        if (!t.warned) { t.warned = true; sim.radio('HQ', `Charges going on the ${t.name}. Keep olive off them for ${C.charge} seconds.`) }
+        if (!t.warned) { t.warned = true; sim.radio('CMD', `Charges on the ${t.name}! Keep olive off them for ${C.charge} seconds!`) }
         if (t.charge >= C.charge) blowTarget(sim, t)
       } else t.charge = Math.max(0, t.charge - dt * 0.5)
       if (!men) t.warned = false
@@ -203,7 +203,7 @@ export function customMission(id: string): MissionDef {
       }
       if (g === 'destroy') ms.targets = m.goal.targets.map(t => ({ ...t, hp: STATS.targets.hp, charge: 0, dead: false, warned: false }))
       if (m.waves.length) S.every(waveGap, launch, { from: m.waves[0].at, until: () => ms.wave >= M().waves.length || (g === 'escort' && convoyOf(sim)?.why === 'arrived'), name: 'wave' })
-      sim.radio('HQ', g === 'hold' ? 'Mission start. Take the objectives and dig in.' : g === 'escort' ? 'Convoy is ready. Get a squad up the road with it.' : g === 'destroy' ? 'Mission start. Find the targets and blow them.' : `Mission start. Hold out for ${mmss(m.goal.survive)}.`)
+      sim.radio('CMD', g === 'hold' ? 'Troops, this is Command. Take the objectives and dig in. Move!' : g === 'escort' ? 'Troops, this is Command. Convoy is ready. Get a squad on that road!' : g === 'destroy' ? 'Troops, this is Command. Find the targets and blow them. Move!' : `Mission start. Hold out for ${mmss(m.goal.survive)}.`)
     },
     tick(sim, dt) {
       const cv = convoyOf(sim); if (cv) { cv.tick(dt); cv.settle() }
@@ -241,7 +241,7 @@ export function customMission(id: string): MissionDef {
     },
     onCargoLost(sim) {
       const m = M(), left = convoyOf(sim)!.alive().length
-      sim.radio('HQ', left >= m.goal.need ? `We lost a truck! ${left} left, and we need ${m.goal.need}.` : 'Another truck gone. The convoy is finished.')
+      sim.radio('CMD', left >= m.goal.need ? `Truck down! ${left} left. We need ${m.goal.need}!` : 'Another truck gone. The convoy is finished.')
     },
     sectorSpots(sim) { return targetsOf(sim).filter(t => !t.dead) },
     targets(sim) { return targetsOf(sim).map(t => ({ name: t.name, x: t.x, y: t.y, hp: t.hp, maxHp: STATS.targets.hp, charge: t.charge / STATS.targets.charge, dead: t.dead })) },

@@ -63,7 +63,7 @@ function skiWave(sim: Sim) {
   ms.waveSquads.push(sq); hunt(sim, sq)
   sim.addCp(STATS.commandPoints.perWave)
   const where = side === 0 ? 'east ridge' : side === 1 ? 'north ridge' : 'west slope'
-  sim.radio('HQ', `Ski troops coming over the ${where} in ${sectorName(sim.sectorOf(base))}: ${kinds.length} olive${kinds.includes('bazooka') ? ', with bazookas. They want the trucks' : ''}.`)
+  sim.radio('CMD', `Ski troops over the ${where} in ${sectorName(sim.sectorOf(base))}!${kinds.includes('bazooka') ? ' Bazookas! They want the trucks!' : ''}`)
   if (n === 1) sim.banner('Ambush country', 'Olive ski troops are hunting the convoy.')
   else if (w.bazooka && !M().ski.slice(0, n - 1).some(q => q.bazooka)) sim.banner('Bazookas', 'Olive bazookas are going for the trucks. MGs beat bazookas.')
 }
@@ -75,7 +75,7 @@ function bridgeTick(sim: Sim, dt: number) {
   const guard = sim.units.some(u => u.alive && u.side === 'khaki' && !isCargo(u) && Math.hypot(u.x - BRIDGE.x, u.y - BRIDGE.y) < C.guard)
   if (sap && !guard) {
     B.charge += dt
-    if (!B.warned) { B.warned = true; sim.radio('HQ', `Olive sappers on the bridge in ${sectorName(sim.sectorOf(BRIDGE))}! Get someone down there!`); sim.callout(BRIDGE.x, BRIDGE.y, 'SAPPERS', '#e27a3b') }
+    if (!B.warned) { B.warned = true; sim.radio('CMD', `Sappers on the bridge in ${sectorName(sim.sectorOf(BRIDGE))}! Get down there!`); sim.callout(BRIDGE.x, BRIDGE.y, 'SAPPERS', '#e27a3b') }
     if (B.charge >= C.charge) blowBridge(sim, 'olive')
   } else B.charge = Math.max(0, B.charge - dt * 0.5)
   if (!sap) B.warned = false
@@ -90,7 +90,7 @@ export function blowBridge(sim: Sim, by: 'khaki' | 'olive') {
   sim.world.addObstacles([-1, 0, 1].map(i => ({ k: 'gorge' as const, x: BRIDGE.x + dx * i, y: BRIDGE.y + dy * i, r: 22 })))
   // trucks still west of the gap (or caught on the deck) take the long way round by the frozen ford
   const cv = convoyOf(sim); cv.reroute(sim.ms.road, sim.ms.track, SHARED + DECK * 0.7, SHARED)
-  sim.radio('HQ', by === 'khaki' ? "Bridge is down! Olive can't cross from the east, but the convoy has to take the ford." : 'Olive blew the bridge! Convoy, take the track north to the frozen ford.')
+  sim.radio('CMD', by === 'khaki' ? "Bridge is down! Olive can't cross from the east. Convoy, take the ford!" : 'They blew the bridge! Convoy, take the track north to the frozen ford!')
   // everyone already on the move finds a new way round
   for (const sq of sim.squads) if (sq.role !== 'convoy' && sim.aliveOf(sq).length && !sq.order.initial) { const o = sq.order; sim.issue(sq, o.type, o.x, o.y, true, o.target ?? null) }
 }
@@ -149,13 +149,13 @@ export const frostbite: MissionDef = {
       const y0 = sim.R(420, 700), sq = sim.makeSquad('olive', 'olive', 'Sappers', 'X', [0, 1, 2].map(i => sim.world.openPoint(W - 20 - i * 14, y0 + i * 12)), ['rifle', 'rifle', 'rifle'], { ai: 'assault' })
       ms.sappers = [...(ms.sappers ?? []), sq]
       sim.issue(sq, 'attack', BRIDGE.x + 20, BRIDGE.y + 10, true)
-      sim.radio('HQ', `Olive sappers moving on the bridge in ${sectorName(sim.sectorOf(BRIDGE))} from the east.`)
+      sim.radio('CMD', `Sappers moving on the bridge in ${sectorName(sim.sectorOf(BRIDGE))}! From the east!`)
     }, 'sappers')
     // olive mortars walk onto the convoy every minute and a half or so
     S.every(() => sim.R(80, 110), () => {
       const l = convoyOf(sim).lead(); if (!l || convoyOf(sim).why === 'arrived') return 'stop'
       for (let i = 0; i < 4; i++) sim.shells.push({ x: l.x + sim.R(-90, 90), y: l.y + sim.R(-80, 80), land: sim.t + 4 + i * 1.6 })
-      sim.radio('HQ', 'Olive mortars ranging on the convoy!')
+      sim.radio('CMD', 'Mortars on the convoy! Keep rolling!')
     }, { from: M().mortarsFrom, name: 'mortars' })
     // late on, an olive tank comes down the outpost road
     S.when(() => convoyOf(sim).progress() >= M().armorAt, () => {
@@ -168,7 +168,7 @@ export const frostbite: MissionDef = {
       const l = convoyOf(sim).lead(); if (!l) return
       for (const sq of ms.waveSquads as Squad[]) { const al = sim.aliveOf(sq); if (!al.length) continue; const c = al[0]; if (Math.hypot(c.x - l.x, c.y - l.y) > 260) hunt(sim, sq) }
     })
-    sim.radio('HQ', 'Convoy is ready. Get a squad up the road with it, and keep olive off it.')
+    sim.radio('CMD', 'Troops, this is Command. Convoy is ready. Get a squad on that road and keep olive off it!')
   },
   tick(sim, dt) {
     const cv = convoyOf(sim)
@@ -197,11 +197,11 @@ export const frostbite: MissionDef = {
     if (d >= r + 30) return
     B.hp -= dmg * (1 - Math.min(d, r + 30) / (r + 44)) + 10
     if (B.hp <= 0) blowBridge(sim, side === 'khaki' ? 'khaki' : 'olive')
-    else if (!B.hurtSaid) { B.hurtSaid = true; sim.radio('HQ', 'The bridge is taking hits. Careful, or the convoy will have to go the long way.') }
+    else if (!B.hurtSaid) { B.hurtSaid = true; sim.radio('CMD', 'The bridge is taking hits! Lose it and the convoy goes the long way!') }
   },
   onCargoLost(sim) {
     const left = convoyOf(sim).alive().length
-    sim.radio('HQ', left >= CONVOY_NEED ? `We lost a truck! ${left} left, and we need ${CONVOY_NEED}.` : 'Another truck gone. The convoy is finished.')
+    sim.radio('CMD', left >= CONVOY_NEED ? `Truck down! ${left} left. We need ${CONVOY_NEED}!` : 'Another truck gone. The convoy is finished.')
   },
   bridge(sim) {
     const B = sim.ms.bridge; if (!B) return null

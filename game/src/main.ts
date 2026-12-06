@@ -13,11 +13,14 @@ import { HUD, type HudSettings } from './data/hud'
 import { applyHud } from './ui/hud-apply'
 import { radioHome } from './ui/map-tags'
 import { clamp, dist } from './sim/geom'
-import { fmtT, RANKS, reportData } from './sim/report'
+import { fmtT, reportData } from './sim/report'
 import { loadoutOk, reqOf } from './sim/loadout'
 import { centroid, DT, Sim } from './sim/sim'
 import type { SectorGoal, Squad, Unit } from './sim/types'
 import { sectorCenter, sectorName, type Sector } from './sim/sectors'
+import { CAMPAIGNS } from './data/briefings'
+import { briefingFor, drawBriefMap } from './ui/dossier'
+import './ui/dossier.css'
 
 const $ = (id: string) => document.getElementById(id)!
 const touchUI = window.matchMedia?.('(pointer: coarse)').matches
@@ -83,7 +86,7 @@ function uiRadio() {
   const max = phoneQ() ? hud.radio.phoneLines : hud.radio.laptopLines
   const lines = Math.max(0, max - (radioCue ? 1 : 0)), log = lines ? radioLog.slice(-lines) : []
   const el = $('radio')
-  el.innerHTML = log.map((m, i) => `<div class="${m.from === 'HQ' ? 'hq' : ''} ${i < log.length - 3 ? 'old' : ''}"><b>${m.from}:</b> ${m.text}</div>`).join('') + (radioCue ? `<div class="cue">${radioCue}</div>` : '')
+  el.innerHTML = log.map((m, i) => `<div class="${m.from === 'CMD' ? 'hq' : ''} ${i < log.length - 3 ? 'old' : ''}"><b>${m.from}:</b> ${m.text}</div>`).join('') + (radioCue ? `<div class="cue">${radioCue}</div>` : '')
   const shown = log.length + (radioCue ? 1 : 0)
   el.classList.toggle('empty', !shown); el.style.setProperty('--radio-lines', String(Math.max(max, radioCue ? 1 : 0)))
 }
@@ -237,7 +240,7 @@ function ui() {
     + (hud.top.cpChip ? chip(phone ? `CP ${Math.floor(sim.cp)}` : `CP: ${Math.floor(sim.cp)}`, 'khaki') : '')
     + (hud.top.lostChip ? chip(phone ? `Lost ${sim.stats.specialsLost}` : `Specials lost: ${sim.stats.specialsLost}`, sim.stats.specialsLost ? 'alert' : '') : '')
   const t = Math.floor(sim.t); $('clock').textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
-  $('pauseBtn').textContent = paused ? (phone ? 'Play' : 'Resume') : 'Pause'; $('ptag').hidden = !(paused && running && !sim.over)
+  $('pauseBtn').textContent = paused ? (phone ? 'Play' : 'Resume') : 'Pause'
   const sp = speedMul === 0.5 ? '½' : String(speedMul); $('speedBtn').textContent = phone ? `${sp}×` : `Speed ${sp}×`; $('soundBtn').textContent = AUD.on ? 'Sound on' : 'Sound off'
   const ml = { hi: 'loud', lo: 'quiet', off: 'off' }[MUS.level]; $('musicBtn').textContent = `Music ${ml}`; ($('musicBtn') as HTMLButtonElement).disabled = !AUD.on
   if (banner && performance.now() > banner.until) { $('banner').hidden = true; banner = null }
@@ -247,19 +250,26 @@ function ui() {
 function endGame(result: 'win' | 'lose') {
   if (!sim) return
   selected = null; allSel = false; armedPower = null; armedCall = null; musicSting(result === 'win')
+  const win = result === 'win', c = fileNo(mission)
   $('stTime').textContent = fmtT(sim.t); $('stK').textContent = String(sim.stats.specialsLost); $('stO').textContent = String(sim.stats.oLost)
-  $('endEyebrow').textContent = `${mission.name} · ${result === 'win' ? 'complete' : 'failed'}`
-  const et = mission.endText(sim, result); $('endTitle').textContent = et.title; $('endText').textContent = et.text
-  const d = reportData(sim), RC = ['', 'b', 's', 'g']
-  let best: any = {}; try { best = JSON.parse(localStorage.getItem(`kao2-best-${mission.id}`) || '{}') || {} } catch (_) { best = {} }
+  $('endEyebrow').textContent = c == null ? `${mission.biome} · Field test` : `${CAMPAIGNS[c].tab} · Campaign ${['I', 'II', 'III', 'IV'][c]}`
+  $('endOp').textContent = mission.name
+  $('endStamp').textContent = win ? 'Secured' : 'Failed'; $('endStamp').classList.toggle('lost', !win)
+  const et = mission.endText(sim, result); $('endText').textContent = `${et.title}. ${et.text}${win ? ' Good work, troops.' : ' Regroup. We go again.'}`
+  const d = reportData(sim)
+  const best = bestOf(mission.id), news: string[] = []
+  // ribbon colours for each medal, so the three read apart at a glance
+  const MC: Record<string, string> = { speed: '#2f5d8a', carnage: '#b0362a', thrift: '#4a5629' }
   $('medals').innerHTML = d.medals.map(m => {
-    const prev = best[m.id] || 0, isNew = m.rank > prev; if (isNew) best[m.id] = m.rank
-    return `<div class="mrow"><i class="medal ${RC[m.rank]}"></i><div><b>${m.name}${m.rank ? ' · ' + RANKS[m.rank] : ''}</b><span>${m.val} · ${m.goal}</span></div><em class="${isNew ? 'new' : ''}">${isNew ? 'New best' : 'Best: ' + RANKS[Math.max(prev, m.rank)]}</em></div>`
+    const prev = best[m.id] || 0, isNew = m.rank > prev; if (isNew) { best[m.id] = m.rank; news.push(m.name.toLowerCase()) }
+    return `<div class="dmedal r${m.rank}" style="--rc:${MC[m.id]}"><div class="rib"></div><div class="disc">${m.rank ? 'BSG'[m.rank - 1] : ''}</div><b>${m.name.toUpperCase()}</b><span>${m.val}<br>${m.goal}</span></div>`
   }).join('')
   best.ribbons = best.ribbons || []
-  $('ribbons').innerHTML = d.ribbons.map(r => { if (r.on && !best.ribbons.includes(r.id)) best.ribbons.push(r.id); return `<span class="rib ${r.on ? 'on' : ''}">${r.on ? '★ ' : ''}${r.name}<br><small>${r.how}</small></span>` }).join('')
+  const RIB = [['#b0362a', '#d9b44a'], ['#2a2418', '#c9c9c0'], ['#4a5629', '#d9b44a'], ['#2f5d8a', '#ece0bd'], ['#8f7a48', '#231f12'], ['#b0362a', '#2f5d8a']]
+  $('ribbons').innerHTML = d.ribbons.map((r, i) => { if (r.on && !best.ribbons.includes(r.id)) best.ribbons.push(r.id); const [r1, r2] = RIB[i % RIB.length]; return `<div class="drib ${r.on ? 'on' : ''}" style="--r1:${r1};--r2:${r2}"><i></i><span><b>${r.name}</b> · <small>${r.how}</small></span></div>` }).join('')
+  $('ribCount').textContent = `Commendations · ${d.ribbons.filter(r => r.on).length} of ${d.ribbons.length}`
   try { localStorage.setItem(`kao2-best-${mission.id}`, JSON.stringify(best)) } catch (_) { /* */ }
-  $('bestNote').textContent = `${d.medals.filter(m => m.rank === 3).length}/3 gold · ${d.ribbons.filter(r => r.on).length}/${d.ribbons.length} ribbons`
+  $('bestNote').textContent = news.length ? `new best: ${news.join(', ')}!` : ''
   setTimeout(() => { $('end').hidden = false }, 1500)
   ui()
 }
@@ -411,29 +421,29 @@ function giveSectorOrder(goal: SectorGoal) {
 }
 
 // ---------------- buttons and keys ----------------
-$('pauseBtn').addEventListener('click', () => { paused = !paused; ui() })
-$('resumeBtn').addEventListener('click', () => { paused = false; ui() })
+// Pause opens the orders folder (the ⋯ button opens it on the radio set): the marked-up map, the field manual, sound.
+$('pauseBtn').addEventListener('click', () => (paused && $('pf').hidden ? (paused = false, ui()) : openPause('orders')))
 let restartArm = 0
-$('restartBtn').addEventListener('click', () => {
-  const b = $('restartBtn')
-  if (performance.now() > restartArm) { restartArm = performance.now() + 3000; b.textContent = 'Sure?'; b.classList.add('warn'); setTimeout(() => { b.textContent = 'Restart'; b.classList.remove('warn') }, 3000); return }
-  restartArm = 0; b.textContent = 'Restart'; b.classList.remove('warn'); startGame(loadout)
-})
+// a two-tap guard on the buttons that throw the operation away
+function armed(id: string, label: string, sure: string) {
+  const b = $(id)
+  if (performance.now() > restartArm) { restartArm = performance.now() + 3000; b.textContent = sure; b.classList.add('warn'); setTimeout(() => { b.textContent = label; b.classList.remove('warn') }, 3000); return false }
+  restartArm = 0; b.textContent = label; b.classList.remove('warn'); return true
+}
+$('restartBtn').addEventListener('click', () => { if (armed('restartBtn', 'Restart operation', 'Sure? Tap again')) { $('pf').hidden = true; startGame(loadout) } })
 // normal, fast, then slow for more reaction time (Matt's ask): 1x -> 2x -> half speed -> 1x
 $('speedBtn').addEventListener('click', () => { speedMul = speedMul === 1 ? 2 : speedMul === 2 ? 0.5 : 1; ui() })
 // the ⋯ menu: sound, music, briefing
 $('moreBtn').innerHTML = icon('more', 20)
-function setMore(open: boolean) { $('moreMenu').hidden = !open; $('moreBtn').setAttribute('aria-expanded', String(open)) }
-$('moreBtn').addEventListener('click', () => setMore($('moreMenu').hidden))
-document.addEventListener('pointerdown', e => { if (!$('moreMenu').hidden && !(e.target as Element).closest?.('.more')) setMore(false) })
-$('helpBtn').addEventListener('click', () => setMore(false))
+$('moreBtn').addEventListener('click', () => openPause('radio'))
 $('soundBtn').addEventListener('click', () => { toggleSound(); ui() })
 $('musicBtn').addEventListener('click', () => { cycleMusic(); ui() })
 window.addEventListener('pointerdown', () => { if (AUD.on) audioInit() }, { capture: true })
 window.addEventListener('keydown', e => {
   if (!sim || !running || !$('brief').hidden || !$('qm').hidden || !$('ms').hidden) return
   const k = e.key.toLowerCase()
-  if (k === ' ') { e.preventDefault(); paused = !paused; ui(); return }
+  if (!$('pf').hidden) { if (k === ' ' || k === 'escape') { e.preventDefault(); closePause() } return }
+  if (k === ' ') { e.preventDefault(); if (!sim.over) openPause('orders'); return }
   if (sim.over) return
   if (k === '0') return selectAll()
   if (k >= '1' && k <= '9') return select(sim.squads.find(s => s.side === 'khaki' && s.role !== 'convoy' && s.num === +k && s.members.some(m => m.alive)) ?? null)
@@ -446,18 +456,21 @@ window.addEventListener('keydown', e => {
   if (secPop && (k === 'a' || k === 'd')) { giveSectorOrder(k === 'a' ? 'attack' : 'defend'); return }
 })
 
-// ---------------- briefing ----------------
+// ---------------- briefing: the orders folder ----------------
 let bPage = 0; const B_PAGES = document.querySelectorAll('.bpage').length
 const card = () => document.querySelector('#brief .brief-card')!
-function briefQuick() { card().classList.remove('manual-mode'); $('briefBody').scrollTop = 0; $('beginBtn').textContent = running ? 'Back to the map' : 'Begin' }
+// The briefing opens from the operations list (Move out leads on to the quartermaster), or from the
+// pause folder's Field manual tab mid-fight (then closing it goes back to the folder).
+let briefFromPause = false
+function briefQuick() { card().classList.remove('manual-mode'); $('briefBody').scrollTop = 0; $('beginBtn').textContent = 'Move out' }
 function briefShow(i: number) {
   card().classList.add('manual-mode'); bPage = clamp(i, 0, B_PAGES - 1)
   document.querySelectorAll<HTMLElement>('.bpage').forEach(el => { el.hidden = +el.dataset.p! !== bPage })
   document.querySelectorAll('.btab').forEach(el => el.setAttribute('aria-selected', String(+(el as HTMLElement).dataset.p! === bPage)))
-  $('briefBody').scrollTop = 0; $('beginBtn').textContent = bPage < B_PAGES - 1 ? 'Next ›' : running ? 'Back to the map' : 'Begin'
+  $('briefBody').scrollTop = 0; $('beginBtn').textContent = bPage < B_PAGES - 1 ? 'Next ›' : briefFromPause ? 'Back to orders' : 'Move out'
 }
 document.querySelectorAll<HTMLElement>('.btab').forEach(el => el.addEventListener('click', () => briefShow(+el.dataset.p!)))
-$('bPrev').addEventListener('click', () => (bPage ? briefShow(bPage - 1) : briefQuick()))
+$('bPrev').addEventListener('click', () => (bPage || briefFromPause ? (bPage ? briefShow(bPage - 1) : closeBrief()) : briefQuick()))
 $('bManual').addEventListener('click', () => briefShow(0))
 document.querySelectorAll('.order-word').forEach(el => { const w = touchUI ? 'hold on' : 'right-click'; el.textContent = el.classList.contains('cap') ? w[0].toUpperCase() + w.slice(1) : w })
 if (!touchUI) document.querySelectorAll('.tap-word').forEach(el => (el.textContent = el.textContent === 'tap' ? 'click' : 'Click'))
@@ -467,58 +480,121 @@ function fitVV() { try { const h = window.visualViewport ? window.visualViewport
 function placeRadio() { const r = $('radio'), onMap = radioHome(phoneQ()) === 'map', home = onMap ? $('mapwrap') : $('radioBox'); if (r.parentElement !== home) { if (onMap) home.insertBefore(r, $('banner')); else home.appendChild(r); uiRadio() } }
 placeRadio(); window.addEventListener('resize', placeRadio)
 fitVV(); window.addEventListener('resize', fitVV); window.visualViewport?.addEventListener('resize', fitVV)
-$('helpBtn').addEventListener('click', () => { paused = true; $('beginTop').textContent = running ? 'Close' : 'Begin'; $('brief').hidden = false; briefQuick(); ui() })
-const closeBrief = () => { $('brief').hidden = true; if (!running) { openQM(); return } paused = false; ui() }
+function closeBrief() {
+  $('brief').hidden = true
+  if (briefFromPause) { briefFromPause = false; openPause('orders'); return }
+  openQM()
+}
 $('beginBtn').addEventListener('click', () => { if (document.querySelector('#brief .manual-mode') && bPage < B_PAGES - 1) briefShow(bPage + 1); else closeBrief() })
-$('beginTop').addEventListener('click', closeBrief)
+const fileNo = (M: MissionDef) => { const c = CAMPAIGNS.findIndex(c => c.slots.some(s => 'mission' in s && s.mission === M.id)); return c < 0 ? null : c }
+function where(M: MissionDef) {
+  for (const c of CAMPAIGNS) for (const s of c.slots) if ('mission' in s && s.mission === M.id) return s.where
+  return M.sub
+}
 function fillBrief() {
-  $('bShort').innerHTML = mission.briefing.short; $('bTip').textContent = mission.briefing.tip ? 'Tip: ' + mission.briefing.tip : ''; $('bTip').hidden = !mission.briefing.tip
-  $('bMission').innerHTML = mission.briefing.intro; $('bRules').innerHTML = mission.briefing.rules.map(r => `<li>${r}</li>`).join('')
-  $('briefEyebrow').textContent = `Mission ${String(mission.number).padStart(2, '0')} · ${mission.biome}`
+  const B = briefingFor(mission), name = mission.name.replace(/^Operation\s+/i, '')
+  $('bWhere').textContent = `${mission.biome} · ${where(mission)}`
+  $('bName').innerHTML = `Operation<br>${name.replace(/[&<>]/g, '')}`
+  $('bOrders').textContent = B.orders
+  if (sim) drawBriefMap($('bMap'), mission, sim, [rend.terrain, rend.scrubLayer], B.marks)
+  $('bMission').innerHTML = mission.briefing.intro + (mission.briefing.tip ? `<p class="sub">Tip: ${mission.briefing.tip}</p>` : ''); $('bRules').innerHTML = mission.briefing.rules.map(r => `<li>${r}</li>`).join('')
+  const c = fileNo(mission)
+  $('briefEyebrow').textContent = c == null ? `${mission.biome} · Field test` : `Campaign ${['I', 'II', 'III', 'IV'][c]} · ${CAMPAIGNS[c].tab}`
   $('brandSub').textContent = `${mission.name} · ${mission.sub.toLowerCase()}`
   $('bPowers').innerHTML = '<tr><th>Power</th><th>Cost</th><th>What it does</th></tr>' + mission.powers.map(k => { const P = STATS.powers[k] as any; return `<tr><td>${powerText(k).name}</td><td>${P.kind === 'timer' ? P.cooldown + ' s' : P.cost + ' CP'}</td><td>${powerText(k).what}</td></tr>` }).join('')
 }
 
-// ---------------- quartermaster: powers only ----------------
+// ---------------- pause: the orders folder ----------------
+let pfTab: 'orders' | 'radio' = 'orders'
+function openPause(tab: 'orders' | 'radio' | 'manual') {
+  if (!sim || !running || sim.over) return
+  if (tab === 'manual') { $('pf').hidden = true; briefFromPause = true; $('brief').hidden = false; briefShow(0); return }
+  paused = true; pfTab = tab
+  const B = briefingFor(mission)
+  $('pfClock').textContent = `Paused · ${$('clock').textContent}`; $('pfOp').textContent = mission.biome
+  $('pfName').textContent = mission.name; $('pfOrders').textContent = B.orders
+  drawBriefMap($('pfMap'), mission, sim, [rend.terrain, rend.scrubLayer], B.marks)
+  // the objectives as a checklist: ticked once khaki holds them
+  $('pfChecks').innerHTML = mission.hud(sim).filter(c => c.own === 'khaki' || c.own === 'olive').map(c => { const name = c.text.replace(/:\s*\w+$/, ''); return `<div><i>${c.own === 'khaki' ? '✓' : ''}</i>${c.own === 'khaki' ? `${name}: ours. Hold it.` : `Take the ${name}`}</div>` }).join('')
+  document.querySelectorAll<HTMLElement>('#pf .ctab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.t === tab)))
+  document.querySelectorAll<HTMLElement>('#pf .pf-sec').forEach(s => { s.hidden = s.dataset.t !== tab })
+  $('pfSheet').scrollTop = 0; $('pf').hidden = false; ui()
+}
+function closePause() { $('pf').hidden = true; paused = false; ui() }
+document.querySelectorAll<HTMLElement>('#pf .ctab').forEach(b => b.addEventListener('click', () => openPause(b.dataset.t as 'orders' | 'radio' | 'manual')))
+$('pfBack').addEventListener('click', closePause)
+$('pfAbandon').addEventListener('click', () => { if (armed('pfAbandon', 'Abandon operation', 'Sure? Tap again')) { $('pf').hidden = true; paused = false; openMissions() } })
+
+// ---------------- quartermaster: requisition form QM-7, powers only ----------------
 let qmSel: PowerId[] = []
 function openQM() { musicStop(); loadout = loadPowers(mission); qmSel = loadout.slice(); running = false; $('qm').hidden = false; renderQM() }
 function renderQM() {
   const Q = STATS.quartermaster, left = Q.budget - reqOf(qmSel)
-  $('qmBudget').textContent = `Requisition: ${left} of ${Q.budget} left`
-  $('qmPowersH').textContent = `up to ${Q.maxPowers}`; $('qmTitle').textContent = `Quartermaster · ${mission.name.replace('Operation ', '')}`
+  $('qmBudget').textContent = `${left} of ${Q.budget}`; $('qmStamp').classList.toggle('over', left < 0)
+  $('qmPowersH').textContent = `Max ${Q.maxPowers} lines`; $('qmOp').textContent = mission.name.replace(/^Operation\s+/i, '')
   $('qmPowers').innerHTML = mission.powers.map(k => {
     const on = qmSel.includes(k), P = STATS.powers[k] as any, dis = !on && !loadoutOk([...qmSel, k])
-    return `<button type="button" class="qt" data-k="${k}" aria-pressed="${on}" ${dis ? 'disabled' : ''}><b>${powerText(k).name}</b><span>${powerText(k).what}</span><span class="kind">${P.kind === 'timer' ? `timer · ${P.cooldown}s` : `${P.cost} CP each`}</span><em>${P.req}</em></button>`
+    return `<button type="button" class="qrow" data-k="${k}" aria-pressed="${on}" ${dis ? 'disabled' : ''}><span class="tick"></span><span><b>${powerText(k).name}</b><small>${powerText(k).what}</small></span><span class="iss">${P.kind === 'timer' ? `timer ${P.cooldown}s` : `${P.cost} CP`}</span><span class="pts">${P.req}</span></button>`
   }).join('')
-  $('qmPowers').querySelectorAll<HTMLElement>('.qt').forEach(b => b.addEventListener('click', () => { const k = b.dataset.k as PowerId, i = qmSel.indexOf(k); if (i >= 0) qmSel.splice(i, 1); else qmSel.push(k); qmSel.sort((a, c) => mission.powers.indexOf(a) - mission.powers.indexOf(c)); renderQM() }))
+  $('qmPowers').querySelectorAll<HTMLElement>('.qrow').forEach(b => b.addEventListener('click', () => { const k = b.dataset.k as PowerId, i = qmSel.indexOf(k); if (i >= 0) qmSel.splice(i, 1); else qmSel.push(k); qmSel.sort((a, c) => mission.powers.indexOf(a) - mission.powers.indexOf(c)); renderQM() }))
 }
 function deploy(p: PowerId[]) {
   if (!loadoutOk(p)) return
   loadout = p.slice(); try { localStorage.setItem(`kao2-loadout-${mission.id}`, JSON.stringify(loadout)) } catch (_) { /* */ }
   startGame(loadout)
 }
-$('qmDeploy').addEventListener('click', () => deploy(qmSel)); $('qmDeploy2').addEventListener('click', () => deploy(qmSel))
+$('qmDeploy').addEventListener('click', () => deploy(qmSel))
 $('qmStd').addEventListener('click', () => deploy(mission.standardPowers))
+$('qmBack').addEventListener('click', () => { $('qm').hidden = true; $('brief').hidden = false; briefQuick() })
 
-// ---------------- mission select ----------------
+// ---------------- operations: the campaign index, one biome per tab ----------------
+let msTab = 0
+function bestOf(id: string): any { try { return JSON.parse(localStorage.getItem(`kao2-best-${id}`) || '{}') || {} } catch (_) { return {} } }
+const RC = ['', 'b', 's', 'g']
+const medalDots = (best: any) => `<span class="dmedals">${['speed', 'carnage', 'thrift'].map(k => `<i class="${RC[best[k] || 0]}" title="${k}"></i>`).join('')}</span>`
 function openMissions() {
-  musicStop(); running = false; ['brief', 'qm', 'end'].forEach(id => ($(id).hidden = true))
-  $('msList').innerHTML = MISSIONS.map(M => {
-    let best: any = {}; try { best = JSON.parse(localStorage.getItem(`kao2-best-${M.id}`) || '{}') || {} } catch (_) { /* */ }
-    const RC = ['', 'b', 's', 'g'], med = ['speed', 'carnage', 'thrift'].map(k => `<i class="medal ${RC[best[k] || 0]}" title="${k}"></i>`).join('')
-    return `<button type="button" class="mcard ${M === mission ? 'cur' : ''}" data-m="${M.id}"><span class="swatch" style="background:${({ alpine: '#cfe0ec', swamp: '#8a9466', urban: '#a29e94' } as Record<string, string>)[M.terrain.biome] ?? '#d6bf8e'}"></span><span class="bi">Mission ${String(M.number).padStart(2, '0')} · ${M.biome}</span><b>${M.name}</b><p>${M.pitch}</p><span class="best">Best ${med} ${(best.ribbons || []).length}/${M.ribbons.length} ribbons</span></button>`
-  }).join('')
-  $('msList').querySelectorAll<HTMLElement>('.mcard').forEach(b => b.addEventListener('click', () => pickMission(b.dataset.m!)))
-  $('ms').hidden = false
+  musicStop(); running = false; ['brief', 'qm', 'end', 'pf'].forEach(id => ($(id).hidden = true))
+  const c0 = fileNo(mission); if (c0 != null) msTab = c0
+  renderMissions(); $('ms').hidden = false
+}
+function renderMissions() {
+  // missions made in the map lab that no campaign lists yet get a tab of their own
+  const loose = MISSIONS.filter(M => fileNo(M) == null)
+  const tabs = [...CAMPAIGNS.map(c => c.tab), ...(loose.length ? ['Field tests'] : [])]
+  if (msTab >= tabs.length) msTab = 0
+  $('msTabs').innerHTML = tabs.map((t, i) => `<button type="button" class="ctab" role="tab" data-i="${i}" aria-selected="${i === msTab}">${t}</button>`).join('')
+  $('msTabs').querySelectorAll<HTMLElement>('.ctab').forEach(b => b.addEventListener('click', () => { msTab = +b.dataset.i!; renderMissions() }))
+  const row = (n: number, M: MissionDef | null, name: string, sub: string, right: string) =>
+    `<button type="button" class="op" ${M ? `data-m="${M.id}"` : 'disabled'}><span>${String(n).padStart(2, '0')}</span><span><b>${name}</b><small>${sub}</small></span><span>${right}</span></button>`
+  let html = '', done = 0, total = 0
+  if (msTab < CAMPAIGNS.length) {
+    const c = CAMPAIGNS[msTab]
+    html += `<div class="tsmall">Campaign ${['I', 'II', 'III', 'IV'][msTab]} of IV · ${c.tab}</div><h2 class="stencil camp-h">${c.title}</h2><p class="camp-line">${c.line}</p>`
+    let nextShown = false
+    c.slots.forEach((s, i) => {
+      const M = 'mission' in s ? MISSIONS.find(m => m.id === s.mission) ?? null : null
+      if (!M) { html += row(i + 1, null, '(in planning)', 'plan' in s ? s.plan : '', '<span class="soon">soon</span>'); return }
+      const best = bestOf(M.id), won = ['speed', 'thrift'].some(k => best[k] > 0); total++; if (won) done++
+      const right = won || nextShown ? medalDots(best) : '<span class="next">next →</span>'
+      if (!won) nextShown = true
+      html += row(i + 1, M, M.name.replace(/^Operation\s+/i, ''), 'where' in s ? s.where : M.sub, right)
+    })
+  } else {
+    html += `<div class="tsmall">From the map lab</div><h2 class="stencil camp-h">Field tests</h2><p class="camp-line">Maps made in the lab that no campaign lists yet.</p>`
+    loose.forEach((M, i) => { total++; if (['speed', 'thrift'].some(k => bestOf(M.id)[k] > 0)) done++; html += row(i + 1, M, M.name.replace(/^Operation\s+/i, ''), M.sub, medalDots(bestOf(M.id))) })
+  }
+  html += `<div class="sheet-foot"><span>Tap an operation to open its orders.</span><span class="pencil-w">${done} of ${total} done</span></div>`
+  $('msSheet').innerHTML = html
+  $('msSheet').querySelectorAll<HTMLElement>('.op[data-m]').forEach(b => b.addEventListener('click', () => pickMission(b.dataset.m!)))
 }
 function pickMission(id: string) {
   mission = MISSIONS.find(m => m.id === id)!; loadout = loadPowers(mission)
   newGame(); fillBrief(); rend.view.init = false; rend.resize()
-  $('ms').hidden = true; running = false; $('beginTop').textContent = 'Begin'; $('brief').hidden = false; briefQuick(); ui()
+  $('ms').hidden = true; running = false; briefFromPause = false; $('brief').hidden = false; briefQuick(); ui()
 }
 $('toMissions').addEventListener('click', openMissions); $('endMissions').addEventListener('click', openMissions)
 const replay = () => { $('end').hidden = true; openQM() }
-$('againBtn').addEventListener('click', replay); $('againTop').addEventListener('click', replay)
+$('againBtn').addEventListener('click', replay)
 
 // ---------------- the loop ----------------
 let last = performance.now(), acc = 0, uiT = 0

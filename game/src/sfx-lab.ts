@@ -135,7 +135,7 @@ $('mix').addEventListener('click', () => {
   at(2.4, () => sfx('rocket')); at(3.2, () => sfx('boom', 1, 22)); at(3.4, () => sfx('sizzle', 0.8))
   at(3.0, () => sfx('whistle')); at(4.05, () => sfx('boom', 1, 44)); at(4.6, () => sfx('flame')); at(4.85, () => sfx('flame'))
   at(1.5, () => { radioKey(); radioVoice('Alpha', 'Contact north! Taking fire!') })
-  at(4.0, () => radioVoice('HQ', 'Artillery on the way. Heads down.'))
+  at(4.0, () => radioVoice('CMD', 'Artillery on the way. Heads down.'))
 })
 
 // ---------------- copy / reset ----------------
