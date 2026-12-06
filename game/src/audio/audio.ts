@@ -108,7 +108,7 @@ export function radioVoice(from: string, text: string, cmd = false) {
     o.start(start); o.stop(t + 0.1)
     const tail = Math.max(t, end)
     nz(tail, 0.14, 2500, 0.7, 0.13, 'bandpass', 900, bus)
-    tn(tail + 0.02, 0.07, cmd || from === 'HQ' ? 1500 : 1100, cmd || from === 'HQ' ? 1500 : 1100, 0.06, 'square', bus)
+    tn(tail + 0.02, 0.07, cmd || from === 'CMD' ? 1500 : 1100, cmd || from === 'CMD' ? 1500 : 1100, 0.06, 'square', bus)
     AUD.radioBusy = tail + 0.18
   } catch (_) { /* best effort */ }
 }

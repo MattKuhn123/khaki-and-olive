@@ -1,0 +1,162 @@
+/* The dossier look (decided with Matt, 2026-12-06): menus are typed paper in manila folders, with
+   stencil headings, rubber stamps and grease pencil (blue = khaki, red = olive). The battle screen
+   keeps its layout and only changes dress: tape, paper tags, a typed radio strip, manila squad cards. */
+:root{
+  --paper:#ece0bd; --paper-2:#f3ecd6; --manila:#d9c79a; --manila-2:#bfae82; --pencil-k:#2f5d8a; --pencil-o:#b0362a;
+  --ink-2:#5a4c2e; --rule:#8f7a48;
+  --f-type:"Special Elite","Courier New",ui-monospace,monospace;
+  --f-pencil:"Permanent Marker","Comic Sans MS",cursive;
+}
+
+/* ---------- dossier screens ---------- */
+.modal.dossier{align-items:stretch;background:rgba(14,15,11,.86)}
+.dsr{width:100%;max-width:520px;margin:auto;max-height:100%;display:flex;flex-direction:column;gap:10px;min-height:0}
+.dsr-top{flex:none;display:flex;justify-content:space-between;align-items:center;gap:10px;font:600 14px var(--f-body);letter-spacing:.14em;text-transform:uppercase;color:var(--khaki)}
+.dsr-top a,.dlink{color:var(--khaki);background:none;border:0;padding:4px 0;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;text-decoration:none}
+.dsr-nav{flex:none;display:flex;gap:10px}
+.dsr-nav button{flex:1;min-height:46px;border-radius:4px;cursor:pointer;font:600 17px var(--f-body);letter-spacing:.04em;background:transparent;color:var(--khaki);border:1px solid var(--rule)}
+.dsr-nav .go{flex:1.5;margin:0;background:var(--khaki);color:var(--ink);border:0;font:400 21px var(--f-display);letter-spacing:.04em;text-transform:uppercase}
+.sheet{position:relative;flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:var(--paper);color:#2a2418;font-family:var(--f-type);padding:16px;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+.folder{border-radius:3px 14px 3px 3px;background:var(--manila)}
+.ftab{flex:none;width:120px;height:12px;margin:0 0 -10px 22px;background:var(--manila);border-radius:6px 6px 0 0}
+.folder-scroll{max-height:100%;overflow-y:auto}
+.stencil{font-family:var(--f-display);font-weight:400;color:#231f12;line-height:1;margin:0}
+.typed{font-family:var(--f-type);color:#2a2418}
+.tsmall{font-size:12px;letter-spacing:.06em;color:var(--ink-2);text-transform:uppercase}
+.pencil-w{font-family:var(--f-pencil);font-weight:400;color:var(--pencil-k)}
+.stamp{position:absolute;top:18px;right:14px;transform:rotate(-9deg);border:3px solid var(--pencil-o);color:var(--pencil-o);font:400 18px var(--f-display);padding:2px 8px;opacity:.85;pointer-events:none}
+.stamp.blue{border:4px double var(--pencil-k);color:var(--pencil-k)}
+.ctabs{flex:none;display:flex;gap:4px;align-items:flex-end;margin-bottom:-10px;position:relative;z-index:1}
+.ctab{flex:1;min-width:0;background:var(--manila-2);color:#231f12;border:0;border-radius:6px 6px 0 0;padding:8px 2px 6px;font:400 14px var(--f-display);cursor:pointer;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctab[aria-selected="true"]{background:var(--paper);opacity:1;padding-bottom:10px}
+.ctabs+.sheet{border-radius:0 0 3px 3px}
+
+/* mission list: one campaign per tab, three operations per campaign */
+.camp-h{margin:4px 0 6px;font-size:26px}
+.camp-line{font-size:14px;line-height:1.4;color:#3d3420;margin:0 0 8px}
+.op{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;padding:12px 0;border:0;border-bottom:1px dashed var(--rule);background:none;text-align:left;color:#2a2418;font-family:var(--f-type);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.op b{display:block;font:400 20px var(--f-display);line-height:1.05}
+.op small{display:block;font-size:12px;color:var(--ink-2);margin-top:2px}
+.op:disabled{cursor:default;color:#8a7d5c}
+.op:not(:disabled):hover b{color:var(--pencil-k)}
+.op .soon{font-size:12px;color:#8a7d5c}
+.op .next{font:400 18px var(--f-pencil);color:var(--pencil-k);transform:rotate(-4deg)}
+.dmedals{display:flex;gap:4px}
+.dmedals i{width:12px;height:12px;border-radius:50%;border:1px solid var(--ink-2)}
+.dmedals i.b{background:#b07a43}.dmedals i.s{background:#c9c9c0}.dmedals i.g{background:#d9b44a}
+.sheet-foot{display:flex;justify-content:space-between;align-items:flex-end;margin-top:14px;font-size:12px;color:var(--ink-2)}
+.sheet-foot .pencil-w{font-size:16px;transform:rotate(-6deg)}
+
+/* briefing: the folder with the marked-up map */
+.bwhere{font-size:13px;letter-spacing:.06em}
+.bname{font-size:30px;margin:6px 0 12px;padding-right:90px}
+.clipmap{position:relative;background:var(--paper-2);padding:5px;transform:rotate(-1.2deg);box-shadow:0 3px 8px rgba(0,0,0,.3);margin:4px 4px 12px}
+.clipmap::before{content:'';position:absolute;top:-12px;left:30px;width:14px;height:34px;border:3px solid #8a8f94;border-radius:8px;z-index:1}
+.bmap{position:relative;width:100%}
+.bmap canvas,.bmap svg.pencil{position:absolute;inset:0;width:100%;height:100%;display:block}
+.borders{font-size:15px;line-height:1.45;margin:0 0 10px}
+.bfoot{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--ink-2);margin-top:6px}
+.dossier .btabs{display:flex;gap:4px;padding:0 0 10px;border-bottom:1px dashed var(--rule);margin-bottom:6px}
+.dossier .btab{flex:1;background:var(--manila-2);color:#231f12;border:0;border-radius:3px;font:400 13px var(--f-display);padding:7px 2px}
+.dossier .btab[aria-selected="true"]{background:#231f12;color:var(--paper)}
+.dossier .manual{font-family:var(--f-type);color:#2a2418}
+.dossier .manual h2,.dossier .manual h3{font:400 18px var(--f-display);color:#231f12;margin:10px 0 4px}
+.dossier .manual p,.dossier .manual li,.dossier .card p{font-size:14px;line-height:1.4;color:#2a2418}
+.dossier .manual .sub{color:#3d3420}
+.dossier .manual th{color:var(--ink-2);font-family:var(--f-type)}
+.dossier .manual td{border-top:1px dashed var(--rule);font-size:13px}
+.dossier .manual td:first-child{color:#231f12}
+.dossier .manual kbd{color:#231f12;border-color:var(--rule)}
+.dossier .howto div{background:var(--paper-2);border:1px solid var(--rule);color:#231f12}
+.dossier .howto b{color:var(--pencil-k);font-family:var(--f-pencil)}
+.brief-card:not(.manual-mode) .btabs,.brief-card:not(.manual-mode) .bpage,.brief-card:not(.manual-mode) #bPrev,.brief-card.manual-mode #bQuick,.brief-card.manual-mode #bManual{display:none!important}
+
+/* quartermaster: requisition form QM-7 */
+.formhead{display:flex;justify-content:space-between;gap:8px;font-size:11px;letter-spacing:.06em;color:var(--ink-2);text-transform:uppercase}
+.form h1{font-size:24px;margin:6px 0 4px}
+.formline{display:flex;justify-content:space-between;font-size:13px;border-bottom:2px solid #2a2418;padding-bottom:6px}
+.formline .pencil-w{font-size:16px}
+.qrow{display:grid;grid-template-columns:24px minmax(0,1fr) 66px 26px;gap:8px;align-items:center;width:100%;padding:8px 0;border:0;border-bottom:1px dashed var(--rule);background:none;text-align:left;color:#2a2418;font-family:var(--f-type);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.qrow.qhead{font-size:10px;color:var(--ink-2);padding:6px 0 0;border:0;cursor:default}
+.qrow .tick{width:20px;height:20px;border:2px solid #2a2418;display:flex;align-items:center;justify-content:center;font:400 22px/1 var(--f-pencil);color:var(--pencil-k)}
+.qrow .tick::after{content:'';margin-top:-6px}
+.qrow[aria-pressed="true"] .tick::after{content:'✓'}
+.qrow b{display:block;font:400 17px var(--f-display);line-height:1.05;text-transform:uppercase}
+.qrow small{display:block;font-size:11px;color:var(--ink-2)}
+.qrow .iss{font-size:12px;color:var(--ink-2)}
+.qrow .pts{font:400 17px var(--f-display);text-align:right}
+.qrow:disabled{opacity:.45;cursor:default}
+.formfoot{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+.sig{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--ink-2)}
+.sig .pencil-w{font-size:22px;border-bottom:1px solid #2a2418;padding-right:30px;transform:rotate(-3deg)}
+.rstamp{transform:rotate(-8deg);border:3px solid var(--pencil-o);color:var(--pencil-o);padding:4px 10px;text-align:center;font-family:var(--f-display);line-height:1.1}
+.rstamp small{display:block;font-size:12px}
+.rstamp b{display:block;font-weight:400;font-size:26px}
+.rstamp.over{background:rgba(176,54,42,.12)}
+
+/* after-action report AAR-1 */
+.aar-stamp{position:absolute;top:60px;right:10px;font-size:20px!important;transform:rotate(-10deg);border:4px double var(--pencil-k);color:var(--pencil-k);padding:4px 10px;font:400 22px var(--f-display);opacity:.9;text-transform:uppercase}
+.aar-stamp.lost{border-color:var(--pencil-o);color:var(--pencil-o)}
+.aar-text{margin:6px 0 10px;font-size:15px;line-height:1.4;padding-right:128px;min-height:4.2em}
+.aarstats{display:flex;justify-content:space-between;gap:6px;font-size:13px;border-top:2px solid #2a2418;border-bottom:1px dashed var(--rule);padding:6px 0;margin-bottom:10px}
+.aarstats b{font-weight:400}
+.dossier .medals{display:flex;justify-content:space-between;gap:4px;margin:0 0 10px}
+.dmedal{display:flex;flex-direction:column;align-items:center;gap:4px;flex:1;min-width:0;text-align:center}
+.dmedal .rib{width:26px;height:30px;clip-path:polygon(0 0,100% 0,100% 70%,50% 100%,0 70%);background:repeating-linear-gradient(90deg,var(--rc) 0 6px,var(--paper) 6px 12px);opacity:.35}
+.dmedal .disc{margin-top:-8px;width:42px;height:42px;border-radius:50%;border:2px dashed var(--rule);display:flex;align-items:center;justify-content:center;font:400 13px var(--f-display);color:#2a2418}
+.dmedal.r1 .disc{background:#b07a43;border:2px solid var(--ink-2)}.dmedal.r2 .disc{background:#c9c9c0;border:2px solid var(--ink-2)}.dmedal.r3 .disc{background:#d9b44a;border:2px solid var(--ink-2)}
+.dmedal.r1 .rib,.dmedal.r2 .rib,.dmedal.r3 .rib{opacity:1}
+.dmedal b{font:400 15px var(--f-display)}
+.dmedal span{font-size:11px;color:var(--ink-2);line-height:1.3}
+.dmedal em{font:400 13px var(--f-pencil);color:var(--pencil-k);font-style:normal}
+.dossier .ribbons{display:flex;flex-direction:column;gap:7px;margin-top:8px}
+.drib{display:flex;gap:8px;align-items:center;font-size:13px;color:#8a7d5c}
+.drib i{flex:none;width:36px;height:14px;border:1px dashed var(--rule)}
+.drib.on{color:#2a2418}
+.drib.on i{border:0;background:repeating-linear-gradient(90deg,var(--r1) 0 8px,var(--r2) 8px 16px,var(--r1) 16px 24px)}
+.drib small{font-size:11px}
+.newbest{text-align:right;font-size:16px;margin-top:10px;transform:rotate(-4deg)}
+
+/* pause: the orders folder */
+.checks{display:flex;flex-direction:column;gap:6px;font-size:14px;border-top:1px dashed var(--rule);padding-top:8px}
+.checks div{display:flex;gap:8px;align-items:center}
+.checks i{width:16px;height:16px;border:2px solid #2a2418;display:flex;align-items:center;justify-content:center;font:400 16px/1 var(--f-pencil);color:var(--pencil-k);font-style:normal}
+.setlist{display:flex;flex-direction:column;gap:8px}
+.setlist button,.setlist a{display:flex;justify-content:space-between;align-items:center;min-height:44px;padding:0 12px;background:var(--paper-2);border:1px solid var(--rule);color:#231f12;font:400 16px var(--f-display);text-decoration:none;cursor:pointer;text-transform:uppercase;letter-spacing:.03em;border-radius:3px}
+.setlist button:disabled{opacity:.45}
+.setlist .warn{border-color:var(--pencil-o);color:var(--pencil-o)}
+.pf-sec[hidden]{display:none!important}
+
+@media (max-height:700px){ .bname{font-size:24px;margin-bottom:8px} .clipmap{margin-bottom:8px} .borders{font-size:14px} .dmedal .disc{width:34px;height:34px} }
+
+/* ---------- battle screen dress (layout untouched) ---------- */
+.clock{background:var(--khaki);color:var(--ink);font-family:var(--f-display)!important;padding:1px 10px;transform:rotate(-1deg);justify-self:start}
+.tbtn{font-family:var(--f-display);font-weight:400;letter-spacing:.04em;color:var(--khaki)}
+.chip{background:var(--paper);color:#2a2418;border:0;border-radius:0;font-family:var(--f-type);box-shadow:0 1px 2px rgba(0,0,0,.4)}
+.chip[data-own="khaki"]{color:var(--pencil-k);border:0}
+.chip[data-own="olive"]{color:var(--pencil-o);border:0}
+.chip[data-own="alert"]{background:#f1d3c6;color:var(--pencil-o);border:0}
+.radio div{background:var(--paper-2);color:#2a2418;font-family:var(--f-type);border-left:0}
+.radio div b{color:var(--ink-2);font-weight:400}
+.radio div.hq b{color:var(--pencil-o);font-weight:700}
+.radio div.old{opacity:.6}
+.radio div.cue{background:var(--khaki);color:var(--ink);border-left:0}
+@media (max-width:820px){ .radio{border-top:0;background:var(--paper-2);box-shadow:inset 0 -3px 0 var(--manila)} .radio div{background:none} }
+@media (min-width:821px){ .box-radio .radio div{background:var(--paper-2)} .box-radio .radio div.cue{background:var(--khaki)} }
+.banner{background:var(--paper);border:0;border-top:3px solid var(--pencil-o);color:#2a2418}
+.banner h2{color:var(--pencil-o)}
+.banner p{color:#2a2418;font-family:var(--f-type)}
+.squad{background:var(--manila);border:1px solid var(--manila);border-radius:2px 8px 2px 2px;color:#2a2418}
+.squad .sq-name,.squad.special .sq-name{color:#231f12}
+.squad .sq-order,.squad .sq-stats,.squad .sq-role{color:#3d3420}
+.squad .sq-order.pin{color:var(--pencil-o)}
+.squad .sq-order.flash{color:var(--pencil-k)}
+.squad .sq-key{color:var(--ink-2);border-color:var(--rule)}
+.squad.sel{border-color:var(--pencil-k);box-shadow:inset 0 0 0 2px var(--pencil-k)}
+.squad.dead{opacity:.4}
+.pip{background:#2a2418;box-shadow:none}
+.pip.hurt{background:linear-gradient(90deg,#2a2418 50%,var(--rule) 50%)}
+.pip.gone{border-color:var(--rule)}
+.squad.allcard{background:var(--khaki);border-color:var(--khaki)}
+.squad.allcard .sq-name{font-family:var(--f-display)}
+.cb .sub{font-family:var(--f-display);font-size:11px}

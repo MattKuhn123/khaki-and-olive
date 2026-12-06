@@ -31,6 +31,6 @@ describe('Finding your way: start page and lab bar', () => {
     for (const p of [GAME, ...LABS]) expect(music, p.name).toContain(`href="../${p.path}"`)
   })
   it("the game's ⋯ menu has one quiet way out to the start page and the labs", () => {
-    expect(read('game/index.html')).toMatch(/id="moreMenu"[^]*?id="labsLink" href="\.\.\/"/)
+    expect(read('game/index.html')).toMatch(/id="pf"[^]*?id="labsLink" href="\.\.\/"/)
   })
 })
