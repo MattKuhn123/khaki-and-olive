@@ -284,6 +284,9 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
 .cb.on .sub{color:var(--ink)}
 .cb.pw{border-color:#6b4a2e}
 .cb.pw.on{background:var(--alert);border-color:var(--alert)}
+.cb.pw.req:not(.on){border-color:#ff6a4a;box-shadow:0 0 0 2px #ff6a4a;animation:flare .5s ease-in-out infinite alternate}
+@keyframes flare{to{box-shadow:0 0 0 2px rgba(255,106,74,.25)}}
+@media (prefers-reduced-motion:reduce){.cb.pw.req:not(.on){animation:none}}
 .calls .sep{flex:none;width:1px;background:var(--line);margin:4px 1px}
 .radio div.cue{border-left-color:var(--khaki);color:var(--khaki);background:rgba(48,46,28,.92)}
 /* Laptops: the radio is a log in the side panel under Call in, so nothing covers the map. Newest line at the bottom; lines wrap. */

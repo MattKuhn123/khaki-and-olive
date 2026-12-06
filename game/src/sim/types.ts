@@ -51,6 +51,7 @@ export interface Squad {
   ai: OliveAI
   home: Pt
   lastMsg: Record<string, number>
+  size: number       // men it started with
   dead: boolean
   lastReeval: number
   compromisedUntil: number
@@ -113,5 +114,8 @@ export type SimEvent =
   | { e: 'end'; result: 'win' | 'lose' }
 
 export type PowerState = Record<PowerId, number>
+/** A squad's flare: it wants power `k` dropped at x,y. `from` is where the squad stood. */
+export type Trouble = 'armor' | 'dug' | 'losing' | 'pinned' | 'blind'
+export interface SupportRequest { k: string; x: number; y: number; from: Pt; sq: Squad; why: Trouble; t0: number; until: number }
 export interface SpecialState { left: number; readyAt: number; called: number }
 export interface RifleState { readyAt: number; called: number }

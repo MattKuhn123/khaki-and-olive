@@ -36,3 +36,13 @@ export const SPECIAL_HINT: Record<string, string> = {
   flame: '<b>Flamer:</b> burns men out of cover up close. Short-lived, use it to break a stubborn spot.',
 }
 
+
+/** A squad in trouble popping a flare for support. {s}: sector of the flare, {power}: what it wants. */
+export const REQUEST_LINES = {
+  armor: 'Tank on us in {s}! Flare is up, need {power}!',
+  dug: "They're dug in at {s}! Flare's on them, send {power}!",
+  losing: "We're getting torn up in {s}! Need {power}, now!",
+  pinned: 'Pinned in {s}! Flare is up, requesting {power}!',
+  blind: "Taking fire in {s} and we can't see them! Need {power}!",
+  gone: "Flare's out. We'll make do.",
+}

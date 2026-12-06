@@ -78,6 +78,11 @@ export const SOUNDS: Record<string, Sound> = {
     { k: 'noise', dur: 1.0, freq: 400, q: 0.6, vol: 0.5, filter: 'lowpass', sweep: 1600 },
     { k: 'noise', at: 0.05, dur: 1.4, freq: 2500, q: 0.8, vol: 0.12, filter: 'bandpass', sweep: 900 },
   ] },
+  flare: { name: 'Flare', when: 'A squad pops a flare for support', volume: 1, layers: [
+    { k: 'tone', dur: 0.08, f0: 520, f1: 180, vol: 0.18, wave: 'sine' },
+    { k: 'noise', at: 0.03, dur: 0.5, freq: 900, q: 0.7, vol: 0.12, filter: 'bandpass', sweep: 3200 },
+    { k: 'noise', at: 0.4, dur: 1.6, freq: 2600, q: 1.2, vol: 0.05, filter: 'bandpass', sweep: 2200 },
+  ] },
   pop: { name: 'Smoke canisters', when: 'Smoke is called', volume: 1, repeat: 4, every: 0.18, layers: [
     { k: 'tone', dur: 0.06, f0: 300, f1: 120, vol: 0.2, wave: 'sine' },
     { k: 'noise', at: 0.02, dur: 0.8, freq: 1800, q: 0.5, vol: 0.06, filter: 'bandpass', sweep: 600 },

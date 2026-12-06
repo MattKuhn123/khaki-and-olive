@@ -315,6 +315,19 @@ Regenerate with `npm run rulebook`.
 - ✓ The ground is painted again when the browser says it restored a wiped canvas, mid-game too
 - ✓ Coming back to the page from another app paints the ground again
 
+## Squads call for support with a flare
+
+- ✓ A squad with an olive tank within 230 px asks for air, or else arty, and the flare lands on the tank
+- ✓ Enemies farther than 230 px don't count
+- ✓ At least 2 dug-in enemies nearby: it asks for napalm, or else arty
+- ✓ Down to 50% of its men with enemies near, it asks for heli, or else smoke, or else supply
+- ✓ Half its men pinned with enemies near: it asks for arty, or else smoke
+- ✓ Shot at in the last 3 s with no enemy in sight: it asks for uav over itself
+- ✓ It only asks for a power you brought and can pay for right now
+- ✓ Two presses: the power lands on the flare and costs what it always costs (5 CP for the airstrike)
+- ✓ Ignored, the flare burns out after 12 s
+- ✓ One flare at a time, none sooner than 20 s after the last, and the same squad waits 45 s
+
 ## The triangle: machine gunners beat bazookas, bazookas beat tanks, tanks beat machine gunners
 
 - ✓ An MG team beats a bazooka team most of the time, but not always

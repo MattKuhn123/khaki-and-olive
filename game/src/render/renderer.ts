@@ -541,6 +541,7 @@ export class Renderer {
       ctx.fillStyle = canopy; ctx.strokeStyle = '#8f8670'; ctx.beginPath(); ctx.arc(0, -12, 10, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, 3.4, 0, 7); ctx.fill(); ctx.restore() }
     for (const c of sim.crates) chute(c.x, c.y, clamp((sim.t - c.t0) / (c.land - c.t0), 0, 1), POWERS.supply.crate!, POWERS.supply.canopy!)
     for (const g of sim.paraFall) for (const p of g.pts) chute(p.x, p.y, clamp((sim.t - g.t0) / (g.land - g.t0), 0, 1), PAL.khaki, POWERS.para.canopy!)
+    if (sim.request) this.drawFlare(sim.request)
     if (this.hud) this.drawOverlay(sel, armed, calling)
     if (sim.mission.snow && !reducedMotion) { // falling snow, in screen space
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = 'rgba(255,255,255,.75)'; const T = performance.now() / 1000, cw = this.view.cw, ch = this.view.ch
@@ -654,6 +655,23 @@ export class Renderer {
     const t = ACT_LABEL[a].toUpperCase()
     const col = h === 'hot' ? '#e27a3b' : h === 'busy' ? '#f3e3a6' : a === 'cover' || a === 'dugin' ? '#9fb7c9' : a === 'waiting' ? '#a29c86' : '#ebe4cf'
     return [t, col, h]
+  }
+  /** A squad's red flare: it arcs out from the squad, then burns and smokes on the spot until it's answered or burns out. */
+  private drawFlare(q: NonNullable<Sim['request']>) {
+    const ctx = this.ctx, t = this.sim!.t, age = t - q.t0, left = q.until - t, f = Math.min(1, age / 0.6), sc = this.view.sc
+    const x = q.from.x + (q.x - q.from.x) * f, y = q.from.y + (q.y - q.from.y) * f - Math.sin(f * Math.PI) * 40
+    if (f >= 1) {
+      // smoke drifting up off the flare
+      for (let i = 0; i < 6; i++) { const k = ((age * 0.7 + i / 6) % 1), r = 4 + k * 12; ctx.fillStyle = `rgba(214,120,104,${0.32 * (1 - k)})`; ctx.beginPath(); ctx.arc(q.x + Math.sin(i * 2.1 + age) * 5 + k * 10, q.y - 4 - k * 46, r, 0, 7); ctx.fill() }
+      // a pulsing ring that shrinks as the flare burns down
+      const pulse = 0.5 + 0.5 * Math.sin(t * 8)
+      ctx.strokeStyle = `rgba(255,106,74,${0.45 + 0.4 * pulse})`; ctx.lineWidth = 2 / Math.min(1, sc)
+      ctx.beginPath(); ctx.arc(q.x, q.y, 14 + 12 * Math.max(0, left / STATS.requests.expire), 0, 7); ctx.stroke()
+    }
+    const g = ctx.createRadialGradient(x, y, 0, x, y, 16)
+    const flick = 0.75 + 0.25 * Math.sin(t * 31 + Math.sin(t * 17))
+    g.addColorStop(0, `rgba(255,240,220,${flick})`); g.addColorStop(0.25, `rgba(255,90,60,${0.8 * flick})`); g.addColorStop(1, 'rgba(255,60,40,0)')
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 16, 0, 7); ctx.fill()
   }
   private drawOverlay(sel: SelState, armed: string | null, calling = false) {
     const sim = this.sim!, ctx = this.ctx, v = this.view, narrow = v.cw < 600, fs = narrow ? 11 : 12

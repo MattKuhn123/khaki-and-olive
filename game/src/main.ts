@@ -181,9 +181,21 @@ function buildCallIn() {
   if (!sim.powers.length) return
   const sep = document.createElement('span'); sep.className = 'sep'; box.appendChild(sep)
   for (const k of sim.powers) {
-    const b = callButton(k, 'pw', `${powerText(k).name}: ${powerText(k).what} (${powerText(k).key.toUpperCase()})`, () => { if (!sim || !running || sim.over || !sim.powerReady(k)) return; armedPower = armedPower === k ? null : k; armedCall = null; ui() }, powerText(k).short, powerText(k).name)
+    const b = callButton(k, 'pw', `${powerText(k).name}: ${powerText(k).what} (${powerText(k).key.toUpperCase()})`, () => pressPower(k), powerText(k).short, powerText(k).name)
     b.id = 'sup-' + k; b.querySelector('.sub')!.id = 'cd-' + k; box.appendChild(b)
   }
+}
+// A power button (or its key). When a squad has a flare up asking for this power, the first press
+// jumps the map to the flare and arms the power; the second press sends it onto the flare.
+// While it's armed you can still tap the map to aim it yourself.
+function pressPower(k: PowerId) {
+  if (!sim || !running || sim.over || !sim.powerReady(k)) return
+  const q = sim.request
+  if (q && q.k === k) {
+    if (armedPower === k) { sim.answerRequest(); armedPower = null; drainEvents(); ui(); return }
+    armedPower = k; armedCall = null; rend.centerOn(q.x, q.y); ui(); return
+  }
+  armedPower = armedPower === k ? null : k; armedCall = null; ui()
 }
 // Pressing a call-in button arms it and lights up your command posts; tapping the map then
 // brings the unit in at the post nearest the tap. With only one post it comes in right away.
@@ -233,13 +245,16 @@ function ui() {
     const b = $('sup-' + k) as HTMLButtonElement; if (!b) continue
     const P = STATS.powers[k] as any, left = Math.ceil(sim.powerReadyAt[k] - sim.t), ready = sim.powerReady(k) && running
     b.disabled = !ready; b.classList.toggle('on', armedPower === k)
+    b.classList.toggle('req', !!ready && sim.request?.k === k)
     if (left > 0) sub(b, `${left}s`, true); else sub(b, P.kind === 'cp' ? `${P.cost}CP` : '')
   }
   const sq = selected, has = !!(sq && sq.members.some(m => m.alive) && !sim.over)
   ;($('fallBtn') as HTMLButtonElement).disabled = !has
   const tap = touchUI ? 'Tap' : 'Click'
   const cue = armedCall ? `<b>${tap} a lit command post</b> for the ${armedCall === 'rifles' ? 'riflemen' : STATS.specials[armedCall].label}. ${tap} its button again to cancel.`
+    : armedPower && sim.request?.k === armedPower ? `<b>Flare up!</b> ${tap} ${powerText(armedPower).name} again to hit the flare, or ${tap.toLowerCase()} the map to aim it yourself.`
     : armedPower ? powerText(armedPower).hint
+    : sim.request && sim.powers.includes(sim.request.k as PowerId) ? `<b>${sim.request.sq.name} wants ${powerText(sim.request.k as PowerId).name}.</b> ${tap} the flashing button to see the flare.`
     : wheelHint
   if (cue !== radioCue) { radioCue = cue; uiRadio() }
   const chip = (txt: string, own: string) => `<span class="chip" data-own="${own}">${txt}</span>`
@@ -460,7 +475,7 @@ window.addEventListener('keydown', e => {
   const ck: Record<string, SpecialId> = { g: 'mg', b: 'bazooka', t: 'tank', f: 'flame' }
   if (ck[k]) return callIn(ck[k])
   if (k === 'r') return callRifles()
-  for (const pk of sim.powers) if (powerText(pk).key === k && sim.powerReady(pk)) { armedPower = armedPower === pk ? null : pk; armedCall = null; ui(); return }
+  for (const pk of sim.powers) if (powerText(pk).key === k && sim.powerReady(pk)) { pressPower(pk); return }
   if (k === 'h') { for (const q of selSquads()) fallBack(q); return }
   if (k === 'escape') { if (!armedPower && !armedCall && !secPop) return deselect(); armedPower = null; armedCall = null; closeSecPop(); ui(); return }
   if (secPop && (k === 'a' || k === 'd')) { giveSectorOrder(k === 'a' ? 'attack' : 'defend'); return }

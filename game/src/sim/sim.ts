@@ -2,7 +2,7 @@
 // mission and a seed and it plays out the same way every time. The game, the
 // tests and the balance bots all drive this same class.
 import { familyOf, rowOf, STATS, type Family, type OrderType, type PowerId, type SpecialId, type UnitKind } from '../data/stats'
-import { ORDER_ACK, SECTOR_LINES, SPECIAL_ARRIVE } from '../data/lines'
+import { ORDER_ACK, REQUEST_LINES, SECTOR_LINES, SPECIAL_ARRIVE } from '../data/lines'
 import { fill, POWERS } from '../data/powers'
 import type { MissionDef } from '../missions/types'
 import { angleDiff, clamp, dist, mulberry32, type Pt } from './geom'
@@ -11,7 +11,7 @@ import { clampToSector, gridFor, inSector, sectorAt, sectorCenter, sectorName, s
 import { Script } from '../missions/triggers'
 import type {
   BlastRun, ControlPoint, Crate, DeathKind, Fire, GameStats, Order, ParaDrop, Plane, PowerState, Rocket, SeenRecord,
-  Activity, Heli, RifleState, SectorGoal, Shell, Side, SimEvent, Smoke, SpecialState, Squad, Stance, Transport, Uav, Unit,
+  Activity, Heli, RifleState, SectorGoal, Shell, Side, SimEvent, Smoke, SpecialState, Squad, Stance, SupportRequest, Transport, Trouble, Uav, Unit,
 } from './types'
 
 export const DT = 1 / 60
@@ -79,6 +79,9 @@ export class Sim {
 
   powers: PowerId[]
   powerReadyAt: PowerState
+  /** a squad's flare waiting for your OK (one at a time) */
+  request: SupportRequest | null = null
+  private reqTimer = 0; private lastReqAt = -999
   cp: number
   specials: Record<SpecialId, SpecialState>
   /** the specials this mission lets you call in (all of them unless the mission lists its own) */
@@ -151,7 +154,7 @@ export class Sim {
     const sq: Squad = {
       id: this.nextId++, side, role, special: opts.special, name, key, num: 0, members: [],
       order: { type: 'defend', x: 0, y: 0, stance: 'cautious', at: 0, quiet: true, initial: true }, arrived: true, ai: opts.ai ?? null,
-      home: opts.home ?? spots[0], lastMsg: {}, dead: false, lastReeval: 0, compromisedUntil: 0, noRespawn: true, wp: 0, engaged: false, calledAt: this.t,
+      home: opts.home ?? spots[0], lastMsg: {}, size: spots.length, dead: false, lastReeval: 0, compromisedUntil: 0, noRespawn: true, wp: 0, engaged: false, calledAt: this.t,
     }
     spots.forEach((p, i) => sq.members.push(this.makeUnit(side, kinds[i] ?? 'rifle', p.x, p.y, sq)))
     const c = centroid(sq.members); sq.order.x = c.x; sq.order.y = c.y
@@ -443,6 +446,60 @@ export class Sim {
     }
     return true
   }
+  // ---------------- squads calling for support ----------------
+  /** What's wrong with a khaki squad, and where it would throw its flare (null: nothing it needs help with). */
+  trouble(sq: Squad): { why: Trouble; at: Pt; home: Pt } | null {
+    const R = STATS.requests, al = this.aliveOf(sq); if (!al.length) return null
+    const c = centroid(al), near = this.knownEnemies('khaki').filter(v => Math.hypot(v.x - c.x, v.y - c.y) < R.range)
+    const tank = near.find(v => v.e.armored)
+    if (tank) return { why: 'armor', at: { x: tank.x, y: tank.y }, home: c }
+    const dug = near.filter(v => this.dugIn(v.e))
+    if (dug.length >= R.dug) return { why: 'dug', at: centroid(dug), home: c }
+    if (near.length && al.length <= sq.size * R.losing) return { why: 'losing', at: centroid(near), home: c }
+    if (near.length && al.filter(m => m.supp > STATS.pinnedAt && !m.armored).length >= Math.ceil(al.length / 2)) return { why: 'pinned', at: centroid(near), home: c }
+    if (!near.length && al.some(m => this.t - m.lastShotAt < R.blind)) return { why: 'blind', at: c, home: c }
+    return null
+  }
+  private requestsTick(dt: number) {
+    const R = STATS.requests, q = this.request
+    if (q) {
+      const gone = this.t >= q.until
+      if (gone || !this.aliveOf(q.sq).length || !this.powerReady(q.k as PowerId)) {
+        this.request = null
+        if (gone && this.aliveOf(q.sq).length) this.radio(q.sq.name, REQUEST_LINES.gone)
+      }
+      return
+    }
+    this.reqTimer -= dt; if (this.reqTimer > 0) return
+    this.reqTimer = R.check
+    if (this.t - this.lastReqAt < R.gap) return
+    for (const sq of this.squads) {
+      if (sq.side !== 'khaki' || sq.role === 'convoy' || this.t - (sq.lastMsg.request ?? -999) < R.squadGap) continue
+      const tr = this.trouble(sq); if (!tr) continue
+      const k = (R.wants[tr.why] ?? []).find(w => w in STATS.powers && this.powerReady(w as PowerId)) as PowerId | undefined
+      if (!k) continue
+      // a supply crate goes where the squad is; everything else goes on the flare
+      const at = k === 'supply' ? tr.home : tr.at
+      const x = clamp(at.x, 20, this.W - 20), y = clamp(at.y, 20, this.H - 20)
+      this.request = { k, x, y, from: tr.home, sq, why: tr.why, t0: this.t, until: this.t + R.expire }
+      this.lastReqAt = this.t; sq.lastMsg.request = this.t
+      const name = POWERS[k].name, power = name === name.toUpperCase() ? 'a ' + name : name.toLowerCase()
+      this.radio(sq.name, REQUEST_LINES[tr.why].replace('{s}', sectorName(this.sectorOf({ x, y }))).replace('{power}', power))
+      this.callout(x, y, 'FLARE', '#ff6a4a'); this.emit({ e: 'sfx', kind: 'flare', x, y })
+      return
+    }
+  }
+  /** Your OK on the squad's flare: the power it asked for lands on the flare, paid for as usual.
+   *  Bombers and napalm fly in over the squad's heads toward the flare. */
+  answerRequest() {
+    const q = this.request; if (!q) return false
+    const dx = q.x - q.from.x, dy = q.y - q.from.y
+    const to = Math.hypot(dx, dy) >= AIM_MIN ? { x: q.x + dx, y: q.y + dy } : undefined
+    if (!this.callPower(q.k as PowerId, { x: q.x, y: q.y }, to)) return false
+    this.request = null
+    return true
+  }
+
   /** Headquarters, where the gunships fly from and back to: khaki's base, else the rally point. */
   hq(): Pt { const b = this.points.find(q => q.base); return b ? { x: b.x, y: b.y } : this.mission.anchors.rally }
   /** A plane that starts 140 px off the map and flies through `p` along `head`, dropping at each offset along its path. */
@@ -464,7 +521,7 @@ export class Sim {
     this.physics(); this.captureTick(dt)
     this.script.tick(this)
     this.mission.tick(this, dt)
-    this.planesTick(dt); this.helisTick(dt); this.shellsTick(); this.powersTick(dt); this.transportsTick(dt)
+    this.planesTick(dt); this.helisTick(dt); this.shellsTick(); this.powersTick(dt); this.transportsTick(dt); this.requestsTick(dt)
     // forget dead special squads' units to keep loops short
     if (Math.floor(this.t) !== Math.floor(this.t - dt)) this.cleanup()
     if (!this.over) { const r = this.mission.checkEnd(this); if (r) this.end(r) }
