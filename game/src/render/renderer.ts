@@ -1,7 +1,7 @@
 // Draws the battle. The sim says what happened (events); everything purely visual,
 // like puddles, flying plastic men, smoke and sparks, lives here and uses Math.random freely.
 import { ACT_LABEL } from '../data/lines'
-import { badgeAlarm, heatOf, tagShowsWords, type Heat, type TagStyle } from '../ui/map-tags'
+import { badgeAlarm, edgeMarks, heatOf, placeTag, tagShowsWords, type Box, type Heat, type TagStyle } from '../ui/map-tags'
 import { bodyOf, STATS } from '../data/stats'
 import { LOOK } from '../data/look'
 import { POWERS } from '../data/powers'
@@ -65,7 +65,7 @@ export class Renderer {
   pings: { x: number; y: number; t0: number }[] = []
   orderFlash: { x: number; y: number; t0: number } | null = null
   shake = 0; flash = 0
-  tagRects: { sq: Squad; x: number; y: number; w: number; h: number }[] = []
+  tagRects: { sq: Squad; x: number; y: number; w: number; h: number; edge?: boolean }[] = [] // edge: a chip for a squad off screen
   /** the sector the Attack / Defend pop-up is open on */
   pickSector: Sector | null = null
   mouse: { x: number; y: number } | null = null; armedPreview = false
@@ -743,6 +743,68 @@ export class Renderer {
       ctx.strokeStyle = 'rgba(244,232,196,.35)'; ctx.beginPath(); ctx.arc(c.x, c.y, range, 0, 7); ctx.stroke()
     }
   }
+  /** Tags over your squads (see src/ui/map-tags.ts). On screen: a tag that keeps clear of every soldier and other tag.
+   *  Off screen: only a small letter chip on the edge, notched toward the squad. */
+  private drawTags(selSet: Set<Squad>, fs: number) {
+    const sim = this.sim!, ctx = this.ctx, v = this.view, fig = this.figMode, h = 18
+    const vx = Math.max(v.ox, 0), vy = Math.max(v.oy, 0)
+    const view: Box = { x: vx, y: vy, w: Math.min(v.ox + sim.W * v.sc, v.cw) - vx, h: Math.min(v.oy + sim.H * v.sc, v.ch) - vy }
+    // every soldier and vehicle on screen, as a box a tag must not sit on
+    const men: Box[] = []
+    for (const u of sim.units) {
+      if (!u.alive) continue; const p = this.w2s(u.x, u.y)
+      if (p.x < view.x - 30 || p.y < view.y - 30 || p.x > view.x + view.w + 30 || p.y > view.y + view.h + 30) continue
+      if (u.side === 'olive' && !sim.visK.has(u)) continue
+      const r = fig ? (u.armored ? 20 * this.TS : 7 * this.FS) * v.sc : u.armored ? 13 : 8, up = fig ? (u.armored ? 22 * this.TS : 31 * this.FS) * v.sc : r
+      men.push({ x: p.x - r, y: p.y - up, w: 2 * r, h: up + (fig ? 4 : r) })
+    }
+    const squads = sim.squads.filter(sq => sq.side === 'khaki' && sq.members.some(m => m.alive))
+    const al = squads.map(sq => sq.members.filter(m => m.alive))
+    ctx.font = `400 ${fs}px "Saira Stencil One", Impact, sans-serif`
+    const chipW = Math.max(20, ...squads.map(sq => Math.max(16, Math.ceil(ctx.measureText(sq.key).width) + 6) + 4))
+    const marks = edgeMarks(al.map(a => { const c = centroid(a); return this.w2s(c.x, c.y) }), view, h, 3, chipW)
+    const lead = (x: number, y0: number, y1: number) => { ctx.strokeStyle = 'rgba(24,26,19,.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke() }
+    squads.forEach((sq, i) => {
+      const s = selSet.has(sq), [st, scol, heat] = this.squadStatus(sq), mk = marks[i]
+      // the badge holds the squad's tag (R1, G2...): its role letter and number
+      ctx.font = `400 ${fs}px "Saira Stencil One", Impact, sans-serif`; const kw = Math.max(16, Math.ceil(ctx.measureText(sq.key).width) + 6)
+      const words = !mk && tagShowsWords(this.tagStyle, s), alarm = !words && badgeAlarm(heat)
+      const badge = (x: number, y: number) => {
+        ctx.fillStyle = s ? PAL.khaki : alarm ? '#e27a3b' : sq.role === 'special' ? '#4a4a2c' : '#3a3e30'; rr(ctx, x + 2, y - h / 2 + 2, kw, h - 4, 2); ctx.fill()
+        ctx.textBaseline = 'middle'; ctx.textAlign = 'center'
+        ctx.font = `400 ${fs}px "Saira Stencil One", Impact, sans-serif`; ctx.fillStyle = s || alarm ? '#231f12' : PAL.khaki; ctx.fillText(sq.key, x + 2 + kw / 2, y + 1)
+      }
+      if (mk) {
+        // off screen: a letter chip on the edge with a notch pointing the way to the squad
+        const cw = kw + 4, x = mk.x - cw / 2, y = mk.y, ca = Math.cos(mk.ang), sa = Math.sin(mk.ang), nb = Math.abs(ca) * cw / 2 + Math.abs(sa) * h / 2 - 1, tip = nb + 7
+        ctx.fillStyle = 'rgba(24,26,19,.9)'; ctx.beginPath(); ctx.moveTo(mk.x + ca * tip, mk.y + sa * tip); ctx.lineTo(mk.x + ca * nb - sa * 5, mk.y + sa * nb + ca * 5); ctx.lineTo(mk.x + ca * nb + sa * 5, mk.y + sa * nb - ca * 5); ctx.fill()
+        rr(ctx, x, y - h / 2, cw, h, 3); ctx.fill(); if (s) { ctx.strokeStyle = PAL.khaki; ctx.lineWidth = 1.5; ctx.stroke() }
+        badge(x, y); this.tagRects.push({ sq, x, y: y - h / 2, w: cw, h, edge: true }); return
+      }
+      const a = al[i], c = centroid(a); let top = a[0], bot = a[0]; for (const m of a) { if (m.y < top.y) top = m; if (m.y > bot.y) bot = m }
+      const pt = this.w2s(c.x, top.y), pb = this.w2s(c.x, bot.y)
+      const headroom = fig ? (top.armored ? 22 * this.TS : 31 * this.FS) * v.sc + 8 : 21, foot = fig ? (bot.armored ? 14 * this.TS * v.sc : 6) + 12 : 16
+      ctx.font = `600 ${fs}px "Barlow Condensed", Arial Narrow, sans-serif`
+      const w = words ? kw + 2 + 6 + ctx.measureText(st).width + 22 : kw + 4
+      const x = clamp(pt.x - w / 2, view.x + 4, view.x + view.w - w - 4)
+      const at = (cy: number): Box => ({ x, y: clamp(cy, view.y + h / 2 + 2, view.y + view.h - h / 2 - 2) - h / 2, w, h })
+      // above the men, below them, then further up, whichever covers nobody
+      const spots = [at(pt.y - headroom), at(pb.y + foot), ...[1, 2, 3, 4].flatMap(k => [at(pt.y - headroom - k * (h + 3)), at(pb.y + foot + k * (h + 3))])]
+      const box = placeTag(spots, men, this.tagRects), y = box.y + h / 2, below = box.y > pb.y
+      ctx.fillStyle = 'rgba(24,26,19,.9)'; rr(ctx, x, box.y, w, h, 3); ctx.fill()
+      if (s) { ctx.strokeStyle = PAL.khaki; ctx.lineWidth = 1.5; ctx.stroke() }
+      badge(x, y)
+      const lx = clamp(pt.x, x + 3, x + w - 3)
+      if (below) lead(lx, box.y, pb.y + (fig ? 4 : 8)); else lead(lx, box.y + h, pt.y - (fig ? (top.armored ? 18 * this.TS : 27 * this.FS) * v.sc : 8))
+      this.tagRects.push({ sq, ...box })
+      if (!words) return
+      ctx.font = `600 ${fs}px "Barlow Condensed", Arial Narrow, sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'
+      ctx.fillStyle = scol; ctx.fillText(st, x + kw + 8, y + 1)
+      const ex = x + w - 11
+      if (a.some(m => sim.visO.has(m))) { ctx.strokeStyle = '#e27a3b'; ctx.fillStyle = '#e27a3b'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.ellipse(ex, y, 6, 3.6, 0, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(ex, y, 1.8, 0, 7); ctx.fill() }
+      else { ctx.strokeStyle = '#7f7a66'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(ex - 6, y - 1); ctx.quadraticCurveTo(ex, y + 4, ex + 6, y - 1); ctx.stroke() }
+    })
+  }
   /** The squad's map tag: what it is doing right now, coloured by how hot it is. */
   private squadStatus(sq: Squad): [string, string, Heat] {
     if (sq.status) { const h: Heat = /HALTED/.test(sq.status) ? 'hot' : 'calm'; return [sq.status, h === 'hot' ? '#e27a3b' : /WAITING/.test(sq.status) ? '#f3e3a6' : '#ebe4cf', h] }
@@ -800,35 +862,7 @@ export class Renderer {
       for (let i = 0; i < g.cols; i++) { const x0 = v.ox + g.xs[i] * v.sc, x1 = v.ox + g.xs[i + 1] * v.sc, x = clamp(x0 + 14, left + 20, x1 - 14); if (x1 - 14 > left + 20 && x < v.cw - 14) pill(String.fromCharCode(65 + i), x, top) }
       for (let j = 0; j < g.rows; j++) { const y0 = v.oy + g.ys[j] * v.sc, y1 = v.oy + g.ys[j + 1] * v.sc, y = clamp(y0 + 14, top + 20, y1 - 14); if (y1 - 14 > top + 20 && y < v.ch - 14) pill(String(j + 1), left, y) } }
     this.tagRects = []
-    for (const sq of sim.squads) {
-      if (sq.side !== 'khaki' || this.tagStyle === 'off') continue; const al = sq.members.filter(m => m.alive); if (!al.length) continue
-      const s = selSet.has(sq), c = centroid(al); let top = al[0]; for (const m of al) if (m.y < top.y) top = m
-      const p = this.w2s(c.x, top.y); let y = p.y - (!this.figMode ? 16 : (top.armored ? 22 * this.TS : 31 * this.FS) * v.sc + 8)
-      const [st, scol, heat] = this.squadStatus(sq), words = tagShowsWords(this.tagStyle, s)
-      const seen = al.some(m => sim.visO.has(m))
-      // the badge holds the squad's tag (R1, G2...): its role letter and number
-      ctx.font = `400 ${fs}px "Saira Stencil One", Impact, sans-serif`; const kw = Math.max(16, Math.ceil(ctx.measureText(sq.key).width) + 6)
-      ctx.font = `600 ${fs}px "Barlow Condensed", Arial Narrow, sans-serif`
-      const w = words ? kw + 2 + 6 + ctx.measureText(st).width + 22 : kw + 4
-      const x = clamp(p.x - w / 2, 4, v.cw - w - 4), h = 18
-      let y0 = y; for (let k = 0; k < 6; k++) { const hit = this.tagRects.find(t => x < t.x + t.w + 3 && x + w > t.x - 3 && y0 - h / 2 < t.y + t.h + 2 && y0 + h / 2 > t.y - 2); if (!hit) break; y0 = hit.y - h / 2 - 3 }
-      y = y0
-      ctx.fillStyle = 'rgba(24,26,19,.9)'; rr(ctx, x, y - h / 2, w, h, 3); ctx.fill()
-      if (s) { ctx.strokeStyle = PAL.khaki; ctx.lineWidth = 1.5; ctx.stroke() }
-      // letter-only badges glow orange while their squad is in a fight
-      const alarm = !words && badgeAlarm(heat)
-      ctx.fillStyle = s ? PAL.khaki : alarm ? '#e27a3b' : sq.role === 'special' ? '#4a4a2c' : '#3a3e30'; rr(ctx, x + 2, y - h / 2 + 2, kw, h - 4, 2); ctx.fill()
-      ctx.textBaseline = 'middle'; ctx.textAlign = 'center'
-      ctx.font = `400 ${fs}px "Saira Stencil One", Impact, sans-serif`; ctx.fillStyle = s || alarm ? '#231f12' : PAL.khaki; ctx.fillText(sq.key, x + 2 + kw / 2, y + 1)
-      if (!words) { ctx.strokeStyle = 'rgba(24,26,19,.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(p.x, y + h / 2); ctx.lineTo(p.x, p.y - (this.figMode ? (top.armored ? 18 * this.TS : 27 * this.FS) * v.sc : 8)); ctx.stroke(); this.tagRects.push({ sq, x, y: y - h / 2, w, h }); continue }
-      ctx.font = `600 ${fs}px "Barlow Condensed", Arial Narrow, sans-serif`; ctx.textAlign = 'left'
-      ctx.fillStyle = scol; ctx.fillText(st, x + kw + 8, y + 1)
-      const ex = x + w - 11
-      if (seen) { ctx.strokeStyle = '#e27a3b'; ctx.fillStyle = '#e27a3b'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.ellipse(ex, y, 6, 3.6, 0, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(ex, y, 1.8, 0, 7); ctx.fill() }
-      else { ctx.strokeStyle = '#7f7a66'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(ex - 6, y - 1); ctx.quadraticCurveTo(ex, y + 4, ex + 6, y - 1); ctx.stroke() }
-      ctx.strokeStyle = 'rgba(24,26,19,.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(p.x, y + h / 2); ctx.lineTo(p.x, p.y - (this.figMode ? (top.armored ? 18 * this.TS : 27 * this.FS) * v.sc : 8)); ctx.stroke()
-      this.tagRects.push({ sq, x, y: y - h / 2, w, h })
-    }
+    if (this.tagStyle !== 'off') this.drawTags(selSet, fs)
     ctx.font = `700 ${fs}px "Barlow Condensed", Arial Narrow, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
     for (const co of this.callouts) {
       const age = sim.t - co.t0; if (age > 2.4 || age < 0) continue

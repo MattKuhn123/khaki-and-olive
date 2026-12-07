@@ -114,6 +114,9 @@ Regenerate with `npm run rulebook`.
 - ✓ The HUD lab can switch squad tags to full words, letters only, or none
 - ✓ A letter badge glows orange while its squad is pinned, attacking or trading shots, and stays dark otherwise
 - ✓ A squad sitting quietly at the start has a dark badge
+- ✓ A squad off screen gets only a small letter chip pressed against the map edge, pointing the way to it
+- ✓ Nine squads off the same edge line up along it, never piling inward over the map or on top of each other
+- ✓ A tag never sits on soldiers if it can help it: above its men, else below them, and never on another tag
 - ✓ The radio never covers the map: a strip under it on phones, a log in the side panel on laptops (10 lines)
 
 ## Lab changes: writing them into the data files
