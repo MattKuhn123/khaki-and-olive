@@ -184,19 +184,22 @@ function buildCards() {
     b.addEventListener('click', () => { if (sq === selected && !allSel) return deselect(); select(sq); const al = sq.members.filter(m => m.alive); if (al.length && rend.view.zoom > 1.05) { const c = centroid(al); rend.centerOn(c.x, c.y - 60) } })
     box.appendChild(b); cardEls.set(sq, b)
   }
+  // the field cap as empty slots: the grid keeps its shape and you watch it fill up
+  const capped = [...cardEls.keys()].filter(q => q.role === 'rifle' || q.role === 'special').length
+  for (let i = capped; i < STATS.fieldCap; i++) {
+    const e = document.createElement('div'); e.className = 'squad slot'; e.setAttribute('aria-hidden', 'true')
+    e.innerHTML = '<span class="sq-key">0</span><span class="sq-name">&nbsp;</span><span class="sq-tag">&nbsp;</span><span class="pips"><span class="pip"></span></span><span class="sq-order">&nbsp;</span>'
+    box.appendChild(e)
+  }
   fitCards()
 }
-// Phone: every squad card stays on screen. When full-size cards don't fit in one row, they shrink to
-// their map tag (R1, G1...) and wrap onto a second row, All standing tall at the start.
+// Phone: a fixed grid of field-cap slots, All standing tall at the start: cards show their map tag (R1, G1...)
+// in two rows, so they never resize as squads come and go. (Paratroopers, outside the cap, add a column.)
 function fitCards() {
-  const box = $('squads'), n = cardEls.size
+  const box = $('squads'), n = box.querySelectorAll('.squad:not(.allcard)').length
   box.classList.remove('compact')
   if (!matchMedia('(max-width:820px)').matches || !n) return
-  const all = $('sq-all'), allW = all.offsetParent ? all.offsetWidth + 4 : 0
-  const room = box.clientWidth - allW
-  if (n * (hud.squads.cardMinWidth + 4) <= room + 4) return
-  const cols = Math.max(1, Math.floor((room + 4) / (hud.squads.compactWidth + 4))), rows = Math.ceil(n / cols)
-  box.style.setProperty('--sq-cc', String(Math.ceil(n / rows))); box.style.setProperty('--sq-rows', String(rows))
+  box.style.setProperty('--sq-cc', String(Math.max(Math.ceil(STATS.fieldCap / 2), Math.ceil(n / 2)))); box.style.setProperty('--sq-rows', '2')
   box.classList.add('compact')
 }
 new ResizeObserver(() => fitCards()).observe($('squads').parentElement!)
@@ -294,14 +297,16 @@ function ui() {
     const b = $('call-rifles') as HTMLButtonElement, full = sim.riflesOnField() >= STATS.riflemen.cap, wait = Math.ceil(sim.rifles.readyAt - sim.t)
     if (armedCall === 'rifles' && !sim.riflesReady()) armedCall = null
     b.disabled = !(sim.riflesReady() && running); b.classList.toggle('on', armedCall === 'rifles')
-    if (full) sub(b, 'full'); else if (wait > 0) sub(b, `${wait}s`, true); else sub(b, '∞')
+    if (full || sim.fieldFull()) sub(b, 'full'); else if (wait > 0) sub(b, `${wait}s`, true); else sub(b, '∞')
   }
+  $('fieldcap').textContent = `${sim.squadsOnField()}/${STATS.fieldCap} out`
+  $('fieldcap').classList.toggle('full', sim.fieldFull())
   for (const id of sim.roster) {
     const b = $('call-' + id) as HTMLButtonElement, st = sim.specials[id], ready = sim.specialReady(id) && running
     if (armedCall === id && !sim.specialReady(id)) armedCall = null
     b.disabled = !ready; b.classList.toggle('out', st.left <= 0); b.classList.toggle('on', armedCall === id)
     const wait = Math.ceil(st.readyAt - sim.t)
-    if (st.left > 0 && wait > 0) sub(b, `${wait}s`, true); else sub(b, `×${st.left}`)
+    if (st.left > 0 && sim.fieldFull()) sub(b, 'full'); else if (st.left > 0 && wait > 0) sub(b, `${wait}s`, true); else sub(b, `×${st.left}`)
   }
   for (const k of sim.powers) {
     const b = $('sup-' + k) as HTMLButtonElement; if (!b) continue

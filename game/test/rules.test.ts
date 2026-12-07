@@ -43,6 +43,19 @@ describe('Riflemen: cheap, endless grunts', () => {
     expect(n).toBe(STATS.riflemen.cap)
     expect(sim.riflesReady()).toBe(false)
   })
+  it(`at most ${STATS.fieldCap} squads can be out at once, riflemen and specials together: full means lose one or fall one back first`, () => {
+    const sim = arena({ rifles: true })
+    for (let i = 0; i < 4; i++) { sim.rifles.readyAt = 0; sim.callRifles() }
+    for (const id of ['mg', 'bazooka', 'tank', 'mg'] as const) { sim.specials[id].readyAt = 0; sim.callSpecial(id) }
+    expect(sim.squadsOnField()).toBe(STATS.fieldCap)
+    sim.specials.bazooka.readyAt = 0
+    expect(sim.specialReady('bazooka')).toBe(false)
+    expect(sim.callSpecial('bazooka')).toBeNull()
+    // a squad wiped out frees its slot
+    const rifles = sim.squads.find(q => q.role === 'rifle')!
+    for (const m of rifles.members) sim.kill(m, 'melt')
+    expect(sim.specialReady('bazooka')).toBe(true)
+  })
   it('every squad is named by its type and a number: Rifles 1, Rifles 2... tagged R1, R2... on the map, like MG 1 (G1) or Tank 1 (T1)', () => {
     const sim = arena({ rifles: true })
     const first = sim.squads.filter(q => q.role === 'rifle')

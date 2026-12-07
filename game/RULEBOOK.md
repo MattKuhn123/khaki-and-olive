@@ -272,6 +272,7 @@ Regenerate with `npm run rulebook`.
 - ✓ Riflemen never run out: a fresh squad of 6 can be called every 10 s, as often as you like
 - ✓ Fresh rifle squads arrive at the command post nearest where you want them
 - ✓ At most 4 rifle squads can be on the field at once
+- ✓ At most 6 squads can be out at once, riflemen and specials together: full means lose one or fall one back first
 - ✓ Every squad is named by its type and a number: Rifles 1, Rifles 2... tagged R1, R2... on the map, like MG 1 (G1) or Tank 1 (T1)
 - ✓ A wiped-out rifle squad is gone for good: its card disappears
 - ✓ Losing riflemen does not count against Thrift

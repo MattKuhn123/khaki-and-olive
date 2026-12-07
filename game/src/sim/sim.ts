@@ -380,7 +380,10 @@ export class Sim {
     return sq
   }
   riflesOnField() { return this.squads.filter(q => q.side === 'khaki' && q.role === 'rifle' && q.members.some(m => m.alive)).length }
-  riflesReady() { return !this.over && this.t >= this.rifles.readyAt && this.riflesOnField() < STATS.riflemen.cap }
+  /** Squads that count toward the field cap: every living rifle and special squad. */
+  squadsOnField() { return this.squads.filter(q => q.side === 'khaki' && (q.role === 'rifle' || q.role === 'special') && q.members.some(m => m.alive)).length }
+  fieldFull() { return this.squadsOnField() >= STATS.fieldCap }
+  riflesReady() { return !this.over && this.t >= this.rifles.readyAt && this.riflesOnField() < STATS.riflemen.cap && !this.fieldFull() }
   /** Call a fresh rifle squad to the command post nearest `near`. Never runs out; capped on the field. */
   callRifles(near?: Pt): Squad | null {
     if (!this.riflesReady()) return null
@@ -393,7 +396,7 @@ export class Sim {
     this.callout(cp.x, cp.y, 'RIFLEMEN ARRIVED', '#e6d39e')
     return sq
   }
-  specialReady(id: SpecialId) { const s = this.specials[id]; return !!s && !this.over && s.left > 0 && this.t >= s.readyAt }
+  specialReady(id: SpecialId) { const s = this.specials[id]; return !!s && !this.over && s.left > 0 && this.t >= s.readyAt && !this.fieldFull() }
   /** Call a special unit to the command post nearest `near`. Returns the new squad. */
   callSpecial(id: SpecialId, near?: Pt): Squad | null {
     if (!this.specialReady(id)) return null

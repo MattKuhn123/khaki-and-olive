@@ -14,22 +14,21 @@ export interface Measured {
 export const MEASURED_ON = '2026-12-07'
 export const MEASURED: Record<string, Measured> = {
   "sandbox": {
-    "tier": "medium",
+    "tier": "too hard",
     "win": {
       "grunts": 0.08333333333333333,
-      "army": 0.9166666666666666,
-      "commander": 1
-    },
-    "winTime": 562
+      "army": 0.6666666666666666,
+      "commander": 0.75
+    }
   },
   "frost": {
     "tier": "hard",
     "win": {
       "grunts": 0,
       "army": 0.3333333333333333,
-      "commander": 1
+      "commander": 0.9166666666666666
     },
-    "winTime": 393
+    "winTime": 415
   },
   "c-mudlark": {
     "tier": "medium",
@@ -38,16 +37,15 @@ export const MEASURED: Record<string, Measured> = {
       "army": 0.9166666666666666,
       "commander": 1
     },
-    "winTime": 351
+    "winTime": 412
   },
   "c-spillway": {
-    "tier": "hard",
+    "tier": "too hard",
     "win": {
       "grunts": 0,
-      "army": 0.5,
-      "commander": 1
-    },
-    "winTime": 264
+      "army": 0.5833333333333334,
+      "commander": 0.75
+    }
   },
   "c-brickyard": {
     "tier": "medium",
@@ -56,6 +54,6 @@ export const MEASURED: Record<string, Measured> = {
       "army": 1,
       "commander": 1
     },
-    "winTime": 614
+    "winTime": 609
   }
 }
