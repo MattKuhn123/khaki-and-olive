@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { applyEdit, code, readPatch } from '../scripts/lab-patch'
-import { BRIEFINGS } from '../src/data/briefings'
+import { BRIEFINGS, CAMPAIGNS, type Campaign } from '../src/data/briefings'
 import { HUD } from '../src/data/hud'
 import { LOOK } from '../src/data/look'
 import { MAPS } from '../src/data/maps'
@@ -13,7 +13,7 @@ import { POWERS } from '../src/data/powers'
 import { MASTER, RADIO, SOUNDS } from '../src/data/sounds'
 import { STATS } from '../src/data/stats'
 import { MISSIONS } from '../src/missions'
-import { issueFor, MAX_URL, MISSION_SOURCE, type Edit } from '../src/ui/lab-send'
+import { issueFor, MAX_URL, MISSION_SOURCE, listEdits, type Edit } from '../src/ui/lab-send'
 
 const FILE = 'src/data/x.ts'
 const put = (text: string, path: (string | number)[], value: unknown, wrap?: string) => applyEdit(text, { file: FILE, path, value, wrap }).text
@@ -112,6 +112,29 @@ describe('Lab changes: the real data files', () => {
       const out = applyEdit(readFileSync(file, 'utf8'), { file, path: [name, 'specials'], value: ['mg', 'tank'] }).text
       expect(out).toContain(`specials: ['mg', 'tank']`)
     }
+  })
+  it('the campaign lab can rewrite the whole campaign: new chapters, missions moved, slots taken out', async () => {
+    const file = 'src/data/briefings.ts'
+    const now: Campaign[] = JSON.parse(JSON.stringify(CAMPAIGNS))
+    const moved = now[0].slots.shift()!
+    now.push({ tab: 'Finale', title: "The odd site", line: 'One more push.', slots: [moved, { plan: '' }] })
+    now[1].title = "It's \"wet\""
+    now.splice(2, 1)
+    let text = readFileSync(file, 'utf8')
+    for (const e of listEdits(file, 'CAMPAIGNS', now, CAMPAIGNS)) text = applyEdit(text, e).text
+    // read the list back out of the rewritten file
+    const lit = text.slice(text.indexOf('export const CAMPAIGNS'))
+    const body = lit.slice(lit.indexOf('['), lit.indexOf('\n]\n') + 2)
+    expect(new Function(`return ${body}`)()).toEqual(now)
+    expect(issueFor('campaign', 'Campaign lab', listEdits(file, 'CAMPAIGNS', now, CAMPAIGNS)).onClipboard).toBe(false)
+  })
+  it('the campaign lab can also cut the campaign down to fewer chapters', () => {
+    const file = 'src/data/briefings.ts'
+    const now: Campaign[] = [{ ...CAMPAIGNS[1], slots: [...CAMPAIGNS[1].slots, ...CAMPAIGNS[0].slots] }]
+    let text = readFileSync(file, 'utf8')
+    for (const e of listEdits(file, 'CAMPAIGNS', now, CAMPAIGNS)) text = applyEdit(text, e).text
+    const lit = text.slice(text.indexOf('export const CAMPAIGNS'))
+    expect(new Function(`return ${lit.slice(lit.indexOf('['), lit.indexOf('\n]\n') + 2)}`)()).toEqual(now)
   })
   it('every lab with Copy settings also has Send to game', () => {
     const labs = readdirSync('.').filter(d => { try { return readFileSync(join(d, 'index.html'), 'utf8').includes('id="copy"') } catch { return false } })

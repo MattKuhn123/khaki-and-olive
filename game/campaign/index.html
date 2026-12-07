@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campaign Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Barlow+Condensed:wght@400;500;600;700&display=swap">
+<style>
+/* Made for a PC: every mission down the left, the chapters in the middle, the game's operations
+   screen in a phone frame on the right. Same dark table look as the other labs. */
+:root{
+  --table:#1b1d16; --panel:#24271d; --panel-2:#2d3125; --line:#41463a; --text:#ebe4cf; --muted:#a29c86;
+  --khaki:#cdb47b; --ink:#231f12; --orange:#e27a3b; --olive:#93a35a;
+  --f-display:"Saira Stencil One","Arial Black",Impact,sans-serif;
+  --f-body:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--table);color:var(--text);font:500 15px/1.25 var(--f-body);overflow:hidden}
+.app{height:100%;display:grid;grid-template-columns:260px minmax(0,1fr) auto;gap:10px;padding:10px 12px}
+.col{min-height:0;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:12px;display:flex;flex-direction:column;gap:8px}
+h1{margin:0;font:400 20px var(--f-display);letter-spacing:.05em;color:var(--khaki)}
+h2{margin:6px 0 0;font:600 13px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.note{margin:0;color:var(--muted);font-size:14px}
+button,select{font:600 13px var(--f-body);letter-spacing:.06em;text-transform:uppercase;background:var(--panel-2);color:var(--text);border:1px solid var(--line);border-radius:3px;padding:6px 10px;cursor:pointer}
+button:hover,select:hover{border-color:var(--khaki)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--khaki);outline-offset:1px}
+button.primary{background:var(--khaki);color:var(--ink);border-color:var(--khaki)}
+button.mini{padding:2px 7px;min-width:26px;font-size:13px;letter-spacing:0}
+input[type=text]{font:500 15px var(--f-body);color:var(--text);background:var(--table);border:1px solid var(--line);border-radius:3px;padding:4px 6px;width:100%;min-width:0}
+.bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+#copied{font-size:14px;color:var(--khaki);margin:0}
+#copied:empty{display:none}
+#copytext{width:100%;height:120px;background:var(--table);color:var(--text);border:1px solid var(--line);font:12px ui-monospace,monospace}
+/* the mission pool */
+.pool{display:flex;flex-direction:column;gap:4px}
+.pm{display:grid;grid-template-columns:1fr auto;gap:0 6px;align-items:center;padding:6px 8px;background:var(--panel-2);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:3px;cursor:grab}
+.pm b{font-size:16px;font-weight:600}
+.pm small{grid-column:1/-1;color:var(--muted);font-size:13px}
+.pm.used{opacity:.55}
+.pm .add{grid-row:1;grid-column:2}
+.b-desert{border-left-color:#c9a25a}.b-swamp{border-left-color:#6f8a4a}.b-alpine{border-left-color:#9fb7c9}.b-urban,.b-town{border-left-color:#9a8f80}
+.draft{color:var(--orange);font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+/* the chapters */
+#chapters{display:flex;flex-direction:column;gap:10px}
+.ch{border:1px solid var(--line);border-radius:4px;background:var(--panel-2);padding:8px 10px;display:flex;flex-direction:column;gap:6px;position:relative}
+.ch.changed{box-shadow:inset 3px 0 var(--orange)}
+.ch-head{display:grid;grid-template-columns:auto 140px minmax(0,1fr) auto;gap:6px;align-items:center}
+.ch-no{font:400 18px var(--f-display);color:var(--khaki);min-width:34px}
+.ch-line{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+.slots{display:flex;flex-direction:column;gap:3px;min-height:38px;padding:4px;border:1px dashed var(--line);border-radius:3px}
+.slots.over{border-color:var(--khaki);background:#cdb47b14}
+.slot{display:grid;grid-template-columns:28px minmax(0,1fr) 200px auto;gap:6px;align-items:center;padding:4px 6px;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:3px;cursor:grab}
+.slot.drop-before{box-shadow:0 -3px 0 var(--khaki)}
+.slot .n{font:400 15px var(--f-display);color:var(--muted);text-align:right}
+.slot b{font-size:16px;font-weight:600}
+.slot small{color:var(--muted);font-size:13px;margin-left:6px}
+.slot.plan{border-left-style:dashed}
+.slot.plan b{color:var(--muted);font-style:italic}
+.empty{color:var(--muted);font-size:14px;padding:6px}
+.dragging{opacity:.4}
+/* the phone frame */
+.stage{display:flex;flex-direction:column;gap:6px;align-items:center;min-height:0}
+.screen{position:relative;overflow:hidden;border:6px solid #0d0e0a;border-radius:14px;background:#000;box-shadow:0 8px 26px rgba(0,0,0,.5)}
+.screen iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;background:var(--table)}
+.cap{font:600 12px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+label.chk{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--muted)}
+@media (max-width:1100px){body{overflow:auto}.app{grid-template-columns:minmax(0,1fr);height:auto}.col{overflow:visible}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="col">
+    <h1>Campaign Lab</h1>
+    <p class="note">Put missions in the order players meet them. Drag a mission onto a chapter, or press +. Missions open one at a time down the list; a chapter opens once the one before is cleared.</p>
+    <div class="bar"><button type="button" id="send" class="primary" title="Opens a GitHub issue with your campaign; it gets a pull request link">Send to game</button><button type="button" id="copy">Copy settings</button><button type="button" id="reset">Reset all</button></div>
+    <p id="copied"></p>
+    <textarea id="copytext" hidden readonly aria-label="Settings to copy"></textarea>
+    <h2>Missions</h2>
+    <p class="note" id="poolNote"></p>
+    <div class="pool" id="pool"></div>
+  </aside>
+  <main class="col">
+    <div class="bar"><h2 style="margin:0;flex:1">Chapters <span id="changed" class="draft"></span></h2><button type="button" id="addCh">+ Chapter</button></div>
+    <div id="chapters"></div>
+  </main>
+  <div class="stage">
+    <span class="cap" id="cap">In the game</span>
+    <div class="screen" id="screen"><iframe id="phone" title="The game's operations screen on a phone"></iframe></div>
+    <label class="chk"><input type="checkbox" id="openAll"> Show every operation open</label>
+    <p class="note" style="max-width:300px;text-align:center">Locks follow your own saved wins on this computer. Tap an operation to try it.</p>
+  </div>
+</div>
+<script type="module" src="../src/campaign-lab.ts"></script>
+</body>
+</html>

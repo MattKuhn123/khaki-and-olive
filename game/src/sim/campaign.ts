@@ -8,29 +8,30 @@ export const isWon = (best: any): boolean => !!best && (best.won === true || bes
 
 export type Lock = 'open' | 'locked'
 export interface CampaignState {
-  /** each campaign (biome) tab: open, or locked until the one before is cleared */
-  biomes: Lock[]
+  /** each chapter (a tab on the operations screen): open, or locked until the one before is cleared */
+  chapters: Lock[]
   /** every built campaign mission: open (playable) or locked */
   missions: Record<string, Lock>
-  /** every built mission in that campaign is won */
+  /** every built mission in that chapter is won */
   cleared: boolean[]
 }
 
 /**
- * The unlock rules:
- * - The first campaign is open from the start.
- * - Inside an open campaign, built operations open one at a time, in list order: each one opens
+ * The unlock rules (the campaign is a list of chapters, set in the campaign lab; any number of
+ * chapters, any number of operations in each, biomes mixed freely):
+ * - The first chapter is open from the start.
+ * - Inside an open chapter, built operations open one at a time, in list order: each one opens
  *   when every built operation above it is won. Won ones stay open to replay.
- * - A campaign opens when every built operation in the campaign before it is won.
- * - Slots still "in planning" (no mission built) never block anything.
+ * - A chapter opens when every built operation in the chapter before it is won.
+ * - Slots still "in planning" (no mission built) never block anything; nor does an empty chapter.
  * - Playtest mode opens everything.
  */
 export function campaignState(campaigns: Campaign[], built: Set<string>, won: (id: string) => boolean, playtest = false): CampaignState {
-  const biomes: Lock[] = [], missions: Record<string, Lock> = {}, cleared: boolean[] = []
+  const chapters: Lock[] = [], missions: Record<string, Lock> = {}, cleared: boolean[] = []
   let prevCleared: boolean = true
   for (const c of campaigns) {
     const open: boolean = playtest || prevCleared
-    biomes.push(open ? 'open' : 'locked')
+    chapters.push(open ? 'open' : 'locked')
     let allWon = true
     for (const s of c.slots) {
       if (!('mission' in s) || !built.has(s.mission)) continue
@@ -40,7 +41,7 @@ export function campaignState(campaigns: Campaign[], built: Set<string>, won: (i
     cleared.push(allWon)
     prevCleared = open && allWon
   }
-  return { biomes, missions, cleared }
+  return { chapters, missions, cleared }
 }
 
 /** Missions that a win just opened: open now, locked before. */

@@ -44,10 +44,21 @@ if (labMap) try {
   // the lab's briefing folders (commander's orders and pencil marks)
   if (s?.briefs && typeof s.briefs === 'object') Object.assign(BRIEFINGS, s.briefs)
 } catch (_) { /* */ }
+// From the campaign lab (/play/?campaignlab, shown in its phone frame): the lab's chapters stand in
+// for the game's, and the map lab's drafts count as built so they can be tried in place.
+const campLab = new URLSearchParams(location.search).has('campaignlab')
+if (campLab) try {
+  const m = JSON.parse(localStorage.getItem('kao2-maplab') || 'null')
+  if (Array.isArray(m?.custom)) MAPS.custom = m.custom
+  const c = JSON.parse(localStorage.getItem('kao2-campaignlab') || 'null')
+  if (Array.isArray(c?.chapters)) CAMPAIGNS.splice(0, CAMPAIGNS.length, ...c.chapters)
+} catch (_) { /* */ }
 const MISSIONS = allMissions()
+/** Chapter numbers: I, II, III, IV, V... */
+const roman = (n: number) => [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']].reduce((o, [v, r]) => { while (n >= (v as number)) { o += r; n -= v as number } return o }, '')
 // Playtest mode (/play/?playtest, the start page's Playtest link, and the map lab's Play this):
 // every operation open, whatever the campaign progress says. Progress itself is untouched.
-const playtest = new URLSearchParams(location.search).has('playtest') || !!labMap
+const playtest = new URLSearchParams(location.search).has('playtest') || !!labMap || (campLab && new URLSearchParams(location.search).has('open'))
 const progress = () => campaignState(CAMPAIGNS, new Set(MISSIONS.map(m => m.id)), id => isWon(bestOf(id)), playtest)
 // Boot camp (the tutorial) sits above the campaigns, outside every campaign and the Field tests list.
 const missionById = (id: string) => (id === bootcamp.id ? bootcamp : MISSIONS.find(m => m.id === id))
@@ -286,7 +297,7 @@ function endGame(result: 'win' | 'lose') {
   selected = null; allSel = false; armedPower = null; armedCall = null; musicSting(result === 'win')
   const win = result === 'win', c = fileNo(mission)
   $('stTime').textContent = fmtT(sim.t); $('stK').textContent = String(sim.stats.specialsLost); $('stO').textContent = String(sim.stats.oLost)
-  $('endEyebrow').textContent = mission.coach ? 'Training' : c == null ? `${mission.biome} · Field test` : `${CAMPAIGNS[c].tab} · Campaign ${['I', 'II', 'III', 'IV'][c]}`
+  $('endEyebrow').textContent = mission.coach ? 'Training' : c == null ? `${mission.biome} · Field test` : `${CAMPAIGNS[c].tab} · Chapter ${roman(c + 1)}`
   $('endOp').textContent = mission.name
   $('endStamp').textContent = win ? 'Secured' : 'Failed'; $('endStamp').classList.toggle('lost', !win)
   const et = mission.endText(sim, result); $('endText').textContent = `${et.title}. ${et.text}`
@@ -307,7 +318,7 @@ function endGame(result: 'win' | 'lose') {
   // what this win opened in the campaign
   const opened = newlyOpened(before, progress()).map(id => {
     const ci = CAMPAIGNS.findIndex(c => c.slots.some(s => 'mission' in s && s.mission === id)), M = MISSIONS.find(m => m.id === id)!
-    return ci > 0 && before.biomes[ci] === 'locked' ? `${CAMPAIGNS[ci].tab} campaign open` : `${M.name.replace(/^Operation\s+/i, '')} open`
+    return ci > 0 && before.chapters[ci] === 'locked' ? `Chapter ${roman(ci + 1)}, ${CAMPAIGNS[ci].tab}, open` : `${M.name.replace(/^Operation\s+/i, '')} open`
   })
   if (mission.coach) { $('medals').innerHTML = ''; $('ribbons').innerHTML = ''; $('ribCount').textContent = '' }
   $('bestNote').textContent = [news.length ? `new best: ${news.join(', ')}!` : '', ...opened.map(o => o + '!')].filter(Boolean).join(' · ')
@@ -537,7 +548,7 @@ function fillBrief() {
   if (sim) drawBriefMap($('bMap'), mission, sim, [rend.terrain, rend.scrubLayer], B.marks)
   $('bMission').innerHTML = mission.briefing.intro + (mission.briefing.tip ? `<p class="sub">Tip: ${mission.briefing.tip}</p>` : ''); $('bRules').innerHTML = mission.briefing.rules.map(r => `<li>${r}</li>`).join('')
   const c = fileNo(mission)
-  $('briefEyebrow').textContent = mission.coach ? 'Training · Boot camp' : c == null ? `${mission.biome} · Field test` : `Campaign ${['I', 'II', 'III', 'IV'][c]} · ${CAMPAIGNS[c].tab}`
+  $('briefEyebrow').textContent = mission.coach ? 'Training · Boot camp' : c == null ? `${mission.biome} · Field test` : `Chapter ${roman(c + 1)} · ${CAMPAIGNS[c].tab}`
   $('brandSub').textContent = `${mission.name} · ${mission.sub.toLowerCase()}`
   $('bPowers').innerHTML = '<tr><th>Power</th><th>Cost</th><th>What it does</th></tr>' + mission.powers.map(k => { const P = STATS.powers[k] as any; return `<tr><td>${powerText(k).name}</td><td>${P.kind === 'timer' ? P.cooldown + ' s' : P.cost + ' CP'}</td><td>${powerText(k).what}</td></tr>` }).join('')
 }
@@ -587,7 +598,7 @@ $('qmDeploy').addEventListener('click', () => deploy(qmSel))
 $('qmStd').addEventListener('click', () => deploy(mission.standardPowers))
 $('qmBack').addEventListener('click', () => { $('qm').hidden = true; $('brief').hidden = false; briefQuick() })
 
-// ---------------- operations: the campaign index, one biome per tab ----------------
+// ---------------- operations: the campaign index, one chapter per tab ----------------
 let msTab = 0
 function bestOf(id: string): any { try { return JSON.parse(localStorage.getItem(`kao2-best-${id}`) || '{}') || {} } catch (_) { return {} } }
 const RC = ['', 'b', 's', 'g']
@@ -603,19 +614,21 @@ function renderMissions() {
   const tabs = [...CAMPAIGNS.map(c => c.tab), ...(loose.length ? ['Field tests'] : [])]
   if (msTab >= tabs.length) msTab = 0
   const P = progress()
-  $('msTabs').innerHTML = tabs.map((t, i) => `<button type="button" class="ctab${P.biomes[i] === 'locked' ? ' locked' : ''}" role="tab" data-i="${i}" aria-selected="${i === msTab}">${t}</button>`).join('')
+  $('msTabs').innerHTML = tabs.map((t, i) => `<button type="button" class="ctab${P.chapters[i] === 'locked' ? ' locked' : ''}" role="tab" data-i="${i}" aria-selected="${i === msTab}">${t}</button>`).join('')
   $('msTabs').querySelectorAll<HTMLElement>('.ctab').forEach(b => b.addEventListener('click', () => { msTab = +b.dataset.i!; renderMissions() }))
+  // many chapters: the tabs scroll sideways; keep the open one in view
+  requestAnimationFrame(() => { const t = $('msTabs'), sel = t.querySelector<HTMLElement>('[aria-selected="true"]'); if (sel) t.scrollLeft = Math.max(0, Math.min(t.scrollLeft, sel.offsetLeft - 8), sel.offsetLeft + sel.offsetWidth - t.clientWidth + 8) })
   const row = (n: number, M: MissionDef | null, name: string, sub: string, right: string) =>
     `<button type="button" class="op" ${M ? `data-m="${M.id}"` : 'disabled'}><span>${String(n).padStart(2, '0')}</span><span><b>${name}</b><small>${sub}</small></span><span>${right}</span></button>`
   let html = '', done = 0, total = 0
   if (msTab < CAMPAIGNS.length) {
     const c = CAMPAIGNS[msTab]
-    const shut = P.biomes[msTab] === 'locked'
-    html += `<div class="tsmall">Campaign ${['I', 'II', 'III', 'IV'][msTab]} of IV · ${c.tab}</div><h2 class="stencil camp-h">${c.title}</h2><p class="camp-line">${shut ? `Clear the ${CAMPAIGNS[msTab - 1].tab.toLowerCase()} campaign first.` : c.line}</p>`
+    const shut = P.chapters[msTab] === 'locked'
+    html += `<div class="tsmall">Chapter ${roman(msTab + 1)} of ${roman(CAMPAIGNS.length)} · ${c.tab}</div><h2 class="stencil camp-h">${c.title}</h2><p class="camp-line">${shut ? `Clear chapter ${roman(msTab)}, ${CAMPAIGNS[msTab - 1].tab}, first.` : c.line}</p>`
     let nextShown = false
     c.slots.forEach((s, i) => {
       const M = 'mission' in s ? MISSIONS.find(m => m.id === s.mission) ?? null : null
-      if (!M) { html += row(i + 1, null, '(in planning)', 'plan' in s ? s.plan : '', '<span class="soon">soon</span>'); return }
+      if (!M) { html += row(i + 1, null, '(in planning)', 'plan' in s ? s.plan : s.where, '<span class="soon">soon</span>'); return }
       const best = bestOf(M.id), won = isWon(best), locked = P.missions[M.id] === 'locked'; total++; if (won) done++
       const right = locked ? '<span class="soon">locked</span>' : won || nextShown ? medalDots(best) : '<span class="next">next →</span>'
       if (!won && !locked) nextShown = true
