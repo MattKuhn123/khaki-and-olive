@@ -421,7 +421,8 @@ function tapAt(e: PointerEvent) {
   if (armedCall) { landCall(sim.nearestCp(p)); return }
   if (armedPower) { sim.callPower(armedPower, p); armedPower = null; drainEvents(); ui(); return }
   const tag = rend.tagRects.find(t => l.x >= t.x - 4 && l.x <= t.x + t.w + 4 && l.y >= t.y - 6 && l.y <= t.y + t.h + 6)
-  if (tag) { select(tag.sq); return }
+  // a chip on the map edge stands for a squad off screen: tapping it also brings the map round to that squad
+  if (tag) { select(tag.sq); if (tag.edge) { const c = centroid(tag.sq.members.filter(m => m.alive)); rend.centerOn(c.x, c.y) } return }
   let best: Squad | null = null, bd = Math.max(16, 26 / rend.view.sc)
   for (const u of sim.units) if (u.alive && u.side === 'khaki' && u.squad.role !== 'convoy') { const d = dist(u, p) - (u.armored ? 12 : 0); if (d < bd) { bd = d; best = u.squad } }
   if (best) { select(best); return }
