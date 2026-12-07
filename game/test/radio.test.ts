@@ -1,0 +1,73 @@
+// The radio sorts what it hears so the lines that need you can't get buried in chatter.
+// Three tiers: red lines that need you now, Command's news, and squad chatter (folded and thinned).
+import { describe, expect, it } from 'vitest'
+import { HUD } from '../src/data/hud'
+import { CHAT_MERGED, SECTOR_LINES } from '../src/data/lines'
+import { RadioFeed } from '../src/ui/radio-feed'
+import { arena, place, run } from './helpers'
+
+const K = { actHold: HUD.radio.actHold, chatGap: HUD.radio.chatGap, chatMerge: HUD.radio.chatMerge }
+const feed = () => new RadioFeed(() => K)
+
+describe('Radio: what matters stays on screen', () => {
+  it(`a red line (a threat, a flare, an objective slipping) sticks on top for ${K.actHold} s, however much chatter follows`, () => {
+    const f = feed()
+    f.hear({ from: 'CMD', text: 'Armor in D2! Bazookas up front!', tier: 'act', key: 'armor' }, 0)
+    for (let t = 1; t < K.actHold; t++) f.hear({ from: 'CMD', text: `News ${t}`, tier: 'news' }, t)
+    expect(f.view(HUD.radio.phoneLines, HUD.radio.pinPhone).pinned[0].text).toBe('Armor in D2! Bazookas up front!')
+    f.tick(K.actHold + 0.1)
+    expect(f.view(HUD.radio.phoneLines, HUD.radio.pinPhone).pinned).toHaveLength(0)
+  })
+
+  it(`red lines stick: ${HUD.radio.pinPhone} on the phone strip, ${HUD.radio.pinLaptop} on the laptop log, newest first to show`, () => {
+    const f = feed()
+    for (const k of ['armor', 'obj', 'wave']) f.hear({ from: 'CMD', text: k, tier: 'act', key: k }, 0)
+    expect(f.view(HUD.radio.phoneLines, HUD.radio.pinPhone).pinned.map(l => l.text)).toEqual(['wave'].slice(-HUD.radio.pinPhone))
+    expect(f.view(HUD.radio.laptopLines, HUD.radio.pinLaptop).pinned).toHaveLength(HUD.radio.pinLaptop)
+  })
+
+  it('a flare request stays up until it is answered or burns out, not just for a while', () => {
+    const f = feed()
+    f.hear({ from: 'Alpha', text: 'Pinned in C3! Flare is up, requesting artillery!', tier: 'act', key: 'request', sticky: true }, 0)
+    f.tick(999)
+    expect(f.pinned).toHaveLength(1)
+    f.done('request')
+    expect(f.pinned).toHaveLength(0)
+  })
+
+  it('a newer red line of the same kind replaces the old one up top', () => {
+    const f = feed()
+    f.hear({ from: 'CMD', text: 'Armor in D2!', tier: 'act', key: 'armor' }, 0)
+    f.hear({ from: 'CMD', text: 'Armor in E4!', tier: 'act', key: 'armor' }, 1)
+    expect(f.pinned.map(l => l.text)).toEqual(['Armor in E4!'])
+  })
+
+  it(`the same kind of chatter within ${K.chatMerge} s folds into one line that names every sector`, () => {
+    const f = feed()
+    expect(f.hear({ from: 'Alpha', text: SECTOR_LINES.contact.replace('{s}', 'C3'), key: 'contact', s: 'C3' }, 0)).toBe('chat')
+    expect(f.hear({ from: 'Bravo', text: SECTOR_LINES.contact.replace('{s}', 'D4'), key: 'contact', s: 'D4' }, 1)).toBe('merged')
+    const l = f.log[f.log.length - 1]
+    expect(l.text).toBe(CHAT_MERGED.contact.replace('{s}', 'C3, D4'))
+    expect(l.from).toBe('Alpha & Bravo')
+  })
+
+  it(`other chatter sooner than ${K.chatGap} s after the last chatter line is skipped; Command and your own orders never are`, () => {
+    const f = feed()
+    f.hear({ from: 'Alpha', text: 'Contact, C3!', key: 'contact', s: 'C3' }, 0)
+    expect(f.hear({ from: 'Bravo', text: 'Man down. 3 left.', key: 'down' }, K.chatGap / 2)).toBe('skipped')
+    expect(f.hear({ from: 'CMD', text: 'Well is ours! Hold it!' }, K.chatGap / 2)).toBe('news')
+    expect(f.hear({ from: 'Bravo', text: 'Moving on C3!', cmd: true }, K.chatGap / 2)).toBe('chat')
+    expect(f.hear({ from: 'Bravo', text: 'Man down. 3 left.', key: 'down' }, K.chatGap + 0.1)).toBe('chat')
+  })
+
+  it('squads tag their chatter with its kind and sector, so it can fold', () => {
+    const sim = arena()
+    place(sim, 'khaki', ['rifle', 'rifle'], 520, 330)
+    place(sim, 'olive', ['rifle'], 520, 180)
+    run(sim, 1.5)
+    const radio = sim.drainEvents().filter(e => e.e === 'radio') as { text: string; tier?: string; key?: string; s?: string }[]
+    const contact = radio.find(e => e.key === 'contact')
+    expect(contact?.tier).toBe('chat')
+    expect(contact?.s).toBe('C1')
+  })
+})

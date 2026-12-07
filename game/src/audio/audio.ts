@@ -76,7 +76,7 @@ function hum(t0: number, L: HumLayer, v: number) {
 }
 
 // Garbled radio voice: a buzzy "throat" through a jumping vowel filter, one blob per syllable. No real words.
-export function radioVoice(from: string, text: string, cmd = false) {
+export function radioVoice(from: string, text: string, cmd = false, vol = 1) {
   if (!ok() || !AUD.rbus) return
   try {
     const c = AUD.ctx!, bus = AUD.rbus, now = c.currentTime
@@ -85,11 +85,11 @@ export function radioVoice(from: string, text: string, cmd = false) {
     const urgent = /!/.test(text), words = text.split(/\s+/).length
     const base = (RADIO.voices[from.split(' ')[0]] || RADIO.otherVoice) * (urgent ? RADIO.urgentPitch : 1) * (0.96 + Math.random() * 0.08)
     const syl = Math.min(16, Math.max(4, Math.round(words * 1.6))), rate = urgent ? RADIO.urgent : RADIO.syllable
-    tn(t0, 0.012, 2400, 2400, 0.12, 'square', bus); nz(t0 + 0.01, 0.09, 2200, 0.8, 0.16, 'bandpass', 1200, bus)
+    tn(t0, 0.012, 2400, 2400, 0.12 * vol, 'square', bus); nz(t0 + 0.01, 0.09, 2200, 0.8, 0.16 * vol, 'bandpass', 1200, bus)
     const start = t0 + 0.09, end = start + syl * rate + 0.05
-    nz(start, end - start + 0.08, 1700, 0.6, 0.035, 'bandpass', 1500, bus)
+    nz(start, end - start + 0.08, 1700, 0.6, 0.035 * vol, 'bandpass', 1500, bus)
     const pops = Math.round((end - start) * 9)
-    for (let i = 0; i < pops; i++) nz(start + Math.random() * (end - start), 0.015, 3000, 1, 0.08 + Math.random() * 0.08, 'bandpass', null, bus)
+    for (let i = 0; i < pops; i++) nz(start + Math.random() * (end - start), 0.015, 3000, 1, (0.08 + Math.random() * 0.08) * vol, 'bandpass', null, bus)
     const o = c.createOscillator(), f1 = c.createBiquadFilter(), f2 = c.createBiquadFilter(), g = c.createGain()
     o.type = 'sawtooth'; f1.type = 'bandpass'; f1.Q.value = 5; f2.type = 'bandpass'; f2.Q.value = 7
     o.connect(f1); o.connect(f2); f1.connect(g); f2.connect(g); g.connect(bus)
@@ -101,15 +101,24 @@ export function radioVoice(from: string, text: string, cmd = false) {
       const pitch = base * (last ? (urgent ? 1.15 : 0.85) : 0.9 + Math.random() * 0.25)
       o.frequency.setValueAtTime(pitch, t); o.frequency.linearRampToValueAtTime(pitch * (0.93 + Math.random() * 0.1), t + d)
       f1.frequency.setValueAtTime(v[0], t); f2.frequency.setValueAtTime(v[1], t)
-      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(urgent ? 0.95 : 0.75, t + d * 0.25)
-      g.gain.linearRampToValueAtTime(0.55, t + d * 0.7); g.gain.linearRampToValueAtTime(0.0001, t + d * (Math.random() < 0.25 ? 1.35 : 0.98))
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime((urgent ? 0.95 : 0.75) * vol, t + d * 0.25)
+      g.gain.linearRampToValueAtTime(0.55 * vol, t + d * 0.7); g.gain.linearRampToValueAtTime(0.0001, t + d * (Math.random() < 0.25 ? 1.35 : 0.98))
       t += d * (Math.random() < 0.2 ? 1.45 : 1)
     }
     o.start(start); o.stop(t + 0.1)
     const tail = Math.max(t, end)
-    nz(tail, 0.14, 2500, 0.7, 0.13, 'bandpass', 900, bus)
-    tn(tail + 0.02, 0.07, cmd || from === 'CMD' ? 1500 : 1100, cmd || from === 'CMD' ? 1500 : 1100, 0.06, 'square', bus)
+    nz(tail, 0.14, 2500, 0.7, 0.13 * vol, 'bandpass', 900, bus)
+    tn(tail + 0.02, 0.07, cmd || from === 'CMD' ? 1500 : 1100, cmd || from === 'CMD' ? 1500 : 1100, 0.06 * vol, 'square', bus)
     AUD.radioBusy = tail + 0.18
+  } catch (_) { /* best effort */ }
+}
+/** Two quick high-low beeps before a red line: a flare, armor, an objective slipping. */
+export function radioAlarm() {
+  if (!ok() || !AUD.rbus) return
+  try {
+    const c = AUD.ctx!, now = c.currentTime, t0 = Math.max(now, Math.min(AUD.radioBusy, now + 0.3)), f = RADIO.alarm, v = RADIO.alarmVolume
+    for (let i = 0; i < 2; i++) { tn(t0 + i * 0.2, 0.08, f * 1.25, f * 1.25, v, 'square', AUD.master!); tn(t0 + i * 0.2 + 0.09, 0.08, f, f, v, 'square', AUD.master!) }
+    AUD.radioBusy = Math.max(AUD.radioBusy, t0 + 0.42)
   } catch (_) { /* best effort */ }
 }
 /** The commander keys the handset: a short chirp before the squad answers. */

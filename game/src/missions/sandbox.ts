@@ -32,7 +32,7 @@ function launchWave(sim: Sim) {
   sim.addCp(STATS.commandPoints.perWave)
   if (w.banner) sim.banner(w.banner[0], w.banner[1])
   const extras = [w.tanks ? `${w.tanks} tank${w.tanks > 1 ? 's' : ''}` : '', w.mg ? 'machine guns' : '', w.bazooka ? 'bazookas' : '', w.mortars ? 'mortars' : ''].filter(Boolean)
-  sim.radio('CMD', `Contact north! Here they come${extras.length ? ', with ' + extras.join(', ') : ''}!`)
+  sim.alert('CMD', `Contact north! Here they come${extras.length ? ', with ' + extras.join(', ') : ''}!`, 'wave')
   if (w.mortars) { const tp = sim.waveTarget(); for (let j = 0; j < 5; j++) sim.shells.push({ x: tp.x + sim.R(-80, 80), y: tp.y + sim.R(-70, 70), land: sim.t + 5 + j * 1.6 }) }
 }
 
@@ -88,7 +88,7 @@ export const sandbox: MissionDef = {
     S.onCapture('mast', 'khaki', () => { sim.revealUntil = sim.t + D.mastReveal; sim.radio('CMD', `We're in their net! Olive marked for ${D.mastReveal} seconds. Make it count!`) }, 'mast bonus')
     // taking the Well brings olive mortars down on it four seconds later
     S.onCapture('well', 'khaki', () => {
-      sim.banner('Mortars on the Well', 'Olive artillery is zeroing in. Spread out.'); sim.radio('CMD', 'Mortars on the Well! Spread out!')
+      sim.banner('Mortars on the Well', 'Olive artillery is zeroing in. Spread out.'); sim.alert('CMD', 'Mortars on the Well! Spread out!', 'mortars')
       S.after(sim.t + 4, () => { const w = sim.point('well'); for (let i = 0; i < 5; i++) sim.shells.push({ x: w.x + sim.R(-90, 90), y: w.y + sim.R(-80, 80), land: sim.t + 1.6 + i * 1.8 }) }, 'well mortars')
     }, 'well captured')
     sim.radio('CMD', 'Troops, this is Command. Mast and Well. Take them. Move!')

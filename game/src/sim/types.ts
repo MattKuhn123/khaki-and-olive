@@ -105,7 +105,9 @@ export type SimEvent =
   | { e: 'explosion'; x: number; y: number; r: number; small?: boolean; air?: boolean }
   | { e: 'death'; x: number; y: number; face: number; side: Side; kind: UnitKind; how: DeathKind; bx: number; by: number }
   | { e: 'hurt'; x: number; y: number; side: Side }
-  | { e: 'radio'; from: string; text: string; cmd?: boolean }
+  | { e: 'radio'; from: string; text: string; cmd?: boolean } & RadioTags
+  /** A sticky radio line is over (the flare was answered or burned out, the drill was done). */
+  | { e: 'radioDone'; key: string }
   | { e: 'callout'; x: number; y: number; text: string; col: string }
   | { e: 'sfx'; kind: string; x?: number; y?: number } // a sound id from data/sounds.ts
   | { e: 'banner'; t: string; p: string }
@@ -141,3 +143,10 @@ export interface Job {
   /** when it was done */
   doneAt?: number
 }
+
+/** How much a radio line matters. act: needs you now (sticks on top in red). news: Command's word.
+ *  chat: squads talking, merged and thinned so it can't bury the rest. */
+export type RadioTier = 'act' | 'news' | 'chat'
+/** key: what kind of line, so repeats merge and sticky lines can be cleared. s: the sector it names.
+ *  sticky: an act line that stays until a radioDone with its key (not just for a while). */
+export interface RadioTags { tier?: RadioTier; key?: string; s?: string; sticky?: boolean }

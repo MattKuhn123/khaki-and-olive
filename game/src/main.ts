@@ -1,5 +1,5 @@
 // The browser game: wires the simulation to the screen, the controls and the sound.
-import { AUD, audioInit, cycleMusic, MUS, musicSting, musicStop, musicTheme, musicTick, radioKey, radioVoice, sfx, toggleSound } from './audio/audio'
+import { AUD, audioInit, cycleMusic, MUS, musicSting, musicStop, musicTheme, musicTick, radioAlarm, radioKey, radioVoice, sfx, toggleSound } from './audio/audio'
 import { ACT_LABEL, SPECIAL_HINT } from './data/lines'
 import { hasEngineers, jobAt } from './sim/jobs'
 import { powerText } from './data/powers'
@@ -14,6 +14,8 @@ import { unitIconCanvas } from './ui/unit-icon'
 import { HUD, type HudSettings } from './data/hud'
 import { applyHud } from './ui/hud-apply'
 import { radioHome } from './ui/map-tags'
+import { RadioFeed } from './ui/radio-feed'
+import { RADIO } from './data/sounds'
 import { clamp, dist } from './sim/geom'
 import { fmtT, reportData } from './sim/report'
 import { loadoutOk, reqOf } from './sim/loadout'
@@ -69,7 +71,7 @@ let running = false, paused = false, speedMul = 1
 let selected: Squad | null = null, allSel = false, armedPower: PowerId | null = null
 // a call-in waiting for the player to tap the command post it should arrive at
 let armedCall: SpecialId | 'rifles' | null = null
-const radioLog: { from: string; text: string }[] = []
+const radio = new RadioFeed(() => hud.radio)
 let banner: { until: number; tip?: string } | null = null
 
 function loadPowers(M: MissionDef): PowerId[] {
@@ -82,7 +84,7 @@ let loadout: PowerId[] = loadPowers(mission)
 function newGame(powers = loadout) {
   sim = new Sim(mission, { seed: (Math.random() * 1e9) | 0, powers })
   rend.setSim(sim, true)
-  selected = null; allSel = false; armedPower = null; armedCall = null; radioLog.length = 0; tipQ = []; closeSecPop()
+  selected = null; allSel = false; armedPower = null; armedCall = null; radio.clear(); tipQ = []; closeSecPop()
   buildCards(); buildCallIn(); drainEvents(); ui()
 }
 function startGame(powers: PowerId[]) {
@@ -95,7 +97,14 @@ function play(kind: string, x?: number, y?: number, r?: number) { sfx(kind, x ==
 function drainEvents() {
   if (!sim) return
   for (const ev of sim.drainEvents()) {
-    if (ev.e === 'radio') { if (ev.cmd) radioKey(); radioVoice(ev.from, ev.text, ev.cmd); radioLog.push({ from: ev.from, text: ev.text }); if (radioLog.length > 12) radioLog.shift(); uiRadio() }
+    if (ev.e === 'radio') {
+      const heard = radio.hear(ev, sim.t)
+      if (ev.cmd) radioKey()
+      if (heard === 'act') radioAlarm()
+      if (heard === 'act' || heard === 'news' || heard === 'chat') radioVoice(ev.from, ev.text, ev.cmd, heard === 'chat' && !ev.cmd ? RADIO.chatVolume : 1)
+      uiRadio()
+    }
+    else if (ev.e === 'radioDone') { radio.done(ev.key); uiRadio() }
     else if (ev.e === 'banner') showBanner(ev.t, ev.p)
     else if (ev.e === 'end') endGame(ev.result)
     else { if (ev.e === 'death' && ev.side === 'khaki' && ev.kind === 'rifle') queueTip('respawn'); rend.apply(ev, play) }
@@ -106,11 +115,12 @@ function showBanner(t: string, p: string, dur = 5) { $('bannerT').textContent = 
 let radioCue = ''
 function uiRadio() {
   const max = phoneQ() ? hud.radio.phoneLines : hud.radio.laptopLines
-  const lines = Math.max(0, max - (radioCue ? 1 : 0)), log = lines ? radioLog.slice(-lines) : []
+  const lines = Math.max(0, max - (radioCue ? 1 : 0)), { pinned, log } = radio.view(lines, phoneQ() ? hud.radio.pinPhone : hud.radio.pinLaptop)
   const el = $('radio')
-  el.innerHTML = log.map((m, i) => `<div class="${m.from === 'CMD' ? 'hq' : ''} ${i < log.length - 3 ? 'old' : ''}"><b>${m.from}:</b> ${m.text}</div>`).join('') + (radioCue ? `<div class="cue">${radioCue}</div>` : '')
-  const shown = log.length + (radioCue ? 1 : 0)
-  el.classList.toggle('empty', !shown); el.style.setProperty('--radio-lines', String(Math.max(max, radioCue ? 1 : 0)))
+  el.innerHTML = pinned.map((m, i) => `<div class="act${i === pinned.length - 1 ? ' lastact' : ''}${sim && sim.t - m.t < 0.7 ? ' fresh' : ''}"><b>${m.from}:</b> ${m.text}</div>`).join('')
+    + log.map((m, i) => `<div class="${m.from === 'CMD' ? 'hq' : ''} ${i < log.length - 3 ? 'old' : ''}"><b>${m.from}:</b> ${m.text}</div>`).join('') + (radioCue ? `<div class="cue">${radioCue}</div>` : '')
+  const shown = pinned.length + log.length + (radioCue ? 1 : 0)
+  el.classList.toggle('empty', !shown); el.classList.toggle('hasact', pinned.length > 0); el.classList.toggle('hascue', !!radioCue); el.style.setProperty('--radio-lines', String(Math.max(max, radioCue ? 1 : 0)))
 }
 
 // ---------------- tips (each shows once ever) ----------------
@@ -670,7 +680,7 @@ function frame(now: number) {
     acc += dt * speedMul; let n = 0
     while (acc >= DT && n < 10) { sim.tick(DT); acc -= DT; n++ }
     if (n >= 10) acc = 0
-    drainEvents()
+    drainEvents(); if (radio.tick(sim.t)) uiRadio()
     rend.step(dt * speedMul)
   } else if (sim?.over) { drainEvents(); rend.step(dt) }
   if (secPop && (!sim || sim.over || !running)) closeSecPop()

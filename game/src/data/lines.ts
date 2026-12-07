@@ -48,3 +48,17 @@ export const REQUEST_LINES = {
   blind: "Taking fire in {s} and we can't see them! Need {power}!",
   gone: "Flare's out. We'll make do.",
 }
+
+/** When several squads say the same thing at once the radio folds them into one line.
+ *  {s} becomes every sector named, like "C3, D4". A kind not listed here never folds. */
+export const CHAT_MERGED: Record<string, string> = {
+  contact: 'Contact, {s}!',
+  pinned: 'Pinned down in {s}!',
+  dugin: 'Dug in at {s}.',
+  clear: '{s} clear. Digging in!',
+  inAttack: 'In {s}. Clearing it!',
+  inDefend: 'In {s}. Eyes open.',
+  down: 'Taking casualties!',
+  fresh: 'Fresh squads, reporting in.',
+  arrive: 'Reinforcements on station.',
+}

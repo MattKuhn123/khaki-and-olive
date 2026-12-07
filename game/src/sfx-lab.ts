@@ -1,7 +1,7 @@
 // The sound lab: hear every sound effect and the radio voice, and tune their recipes with
 // sliders. It plays through the game's own audio code (audio/audio.ts) and edits the same
 // SOUNDS / RADIO / MASTER objects (data/sounds.ts) the game reads, so what you hear ships.
-import { applyRadio, audioInit, AUD, radioKey, radioVoice, sfx } from './audio/audio'
+import { applyRadio, audioInit, AUD, radioAlarm, radioKey, radioVoice, sfx } from './audio/audio'
 import { guardSliders } from './lab-touch'
 import { MASTER, RADIO, SOUNDS, type Layer } from './data/sounds'
 import { mountLabNav } from './ui/lab-nav'
@@ -42,16 +42,18 @@ const LABEL: Record<string, string> = {
   f0: 'Start pitch', f1: 'End pitch', slide: 'Slide time (s)', attack: 'Swell time (s)', lowpass: 'Muffle above', volume: 'Volume',
   gap: 'Shortest gap between two (s)', repeat: 'Times played', every: 'Time between (s)',
   low: 'Cut below', high: 'Cut above', ring: 'Ring', crunch: 'Crunch', syllable: 'Syllable length (s)', urgent: 'Urgent syllable length (s)',
-  urgentPitch: 'Urgent pitch x', otherVoice: 'Anyone else', wave: 'Wave shape', filter: 'Filter', glide: 'Slide shape',
+  urgentPitch: 'Urgent pitch x', otherVoice: 'Anyone else', chatVolume: 'Squad chatter loudness x', alarm: 'Red-line alarm pitch', alarmVolume: 'Red-line alarm loudness', wave: 'Wave shape', filter: 'Filter', glide: 'Slide shape',
 }
 const CHOICES: Record<string, string[]> = { wave: ['sine', 'triangle', 'square', 'sawtooth'], filter: ['lowpass', 'bandpass', 'highpass'], glide: ['linear', 'exp'] }
 // pitch sliders are logarithmic: 20 Hz to 12 kHz
+const PITCH_ALARM = 'alarm'
 const toHz = (x: number) => Math.round(20 * Math.pow(600, x / 1000)), fromHz = (hz: number) => Math.round((1000 * Math.log(Math.max(20, hz) / 20)) / Math.log(600))
 function spec(key: string, v: number) {
   if (key === 'jitter') return { min: 0, max: Math.max(2000, v * 3), step: 10 }
   if (key === 'q' || key === 'ring' || key === 'crunch') return { min: 0.1, max: 10, step: 0.1 }
   if (key === 'repeat') return { min: 1, max: 10, step: 1 }
   if (key === 'urgentPitch') return { min: 0.5, max: 2, step: 0.01 }
+  if (key === 'chatVolume') return { min: 0, max: 1, step: 0.01 }
   if (key === 'vol' || key === 'volume') return { min: 0, max: Math.max(1, +(v * 3).toFixed(2)), step: 0.01 }
   return { min: 0, max: Math.max(0.5, +(v * 3).toFixed(2)), step: 0.005 }
 }
@@ -67,7 +69,7 @@ function row(path: string[], label: string, onChange?: () => void) {
     const s = el.querySelector('select')!; s.addEventListener('change', () => { set(path, s.value); mark(s.value) })
     return el
   }
-  const hz = PITCH.has(key) || path[1] === 'voices' || key === 'otherVoice', R = hz ? { min: 0, max: 1000, step: 1 } : spec(key, def)
+  const hz = PITCH.has(key) || path[1] === 'voices' || key === 'otherVoice' || key === PITCH_ALARM, R = hz ? { min: 0, max: 1000, step: 1 } : spec(key, def)
   el.innerHTML = `<span class="sl">${label}</span><span class="sv">${show(v, R.step, hz)}</span><input type="range" id="${id}" min="${R.min}" max="${R.max}" step="${R.step}" value="${hz ? fromHz(v) : v}">`
   const inp = el.querySelector('input')!, out = el.querySelector('.sv')!
   inp.addEventListener('input', () => { const n = hz ? toHz(Number(inp.value)) : Number(inp.value); set(path, n); out.textContent = show(n, R.step, hz); mark(n) })
@@ -108,13 +110,13 @@ function buildCards() {
   const plays = card.querySelector('.plays')!
   const who = document.createElement('select'); who.setAttribute('aria-label', 'Who is talking')
   who.innerHTML = Object.keys(RADIO.voices).map(k => `<option>${k}</option>`).join('')
-  const lines: [string, string][] = [['▶ Line', 'Moving out, holding the ridge.'], ['Urgent', "We're pinned down!"]]
+  const lines: [string, string][] = [['▶ Line', 'Moving out, holding the ridge.'], ['Urgent', "We're pinned down!"], ['Chatter', 'Contact, C3!'], ['Red line', 'Armor in D2! Bazookas up front!']]
   plays.appendChild(who)
-  for (const [l, t] of lines) { const b = document.createElement('button'); if (l.startsWith('▶')) b.className = 'primary'; b.textContent = l; b.addEventListener('click', () => { unlock(); radioKey(); setTimeout(() => radioVoice(who.value, t), 60) }); plays.appendChild(b) }
+  for (const [l, t] of lines) { const b = document.createElement('button'); if (l.startsWith('▶')) b.className = 'primary'; b.textContent = l; b.addEventListener('click', () => { unlock(); if (l === 'Red line') radioAlarm(); else radioKey(); setTimeout(() => radioVoice(who.value, t, false, l === 'Chatter' ? RADIO.chatVolume : 1), 60) }); plays.appendChild(b) }
   const d = document.createElement('details'); d.innerHTML = '<summary>Tune<span class="dot" hidden>changed</span></summary>'
   const body = document.createElement('div'); body.className = 'rows'; d.appendChild(body)
   const mark = () => { applyRadio(); (d.querySelector('.dot') as HTMLElement).hidden = !Object.keys(diff()).some(k => k.startsWith('radio.')) }
-  for (const k of ['volume', 'low', 'high', 'ring', 'crunch', 'syllable', 'urgent', 'urgentPitch'] as const) body.appendChild(row(['radio', k], LABEL[k] ?? k, mark))
+  for (const k of ['volume', 'low', 'high', 'ring', 'crunch', 'syllable', 'urgent', 'urgentPitch', 'chatVolume', 'alarm', 'alarmVolume'] as const) body.appendChild(row(['radio', k], LABEL[k] ?? k, mark))
   const h = document.createElement('div'); h.className = 'lh'; h.textContent = 'Voice pitch'; body.appendChild(h)
   for (const k of Object.keys(RADIO.voices)) body.appendChild(row(['radio', 'voices', k], k, mark))
   body.appendChild(row(['radio', 'otherVoice'], LABEL.otherVoice, mark))

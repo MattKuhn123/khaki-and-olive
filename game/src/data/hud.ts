@@ -24,6 +24,13 @@ export const HUD = {
     laptopLines: 10,     // the panel box grows to fill the space; the oldest lines drop off the top if it runs out
     fontSize: 11.5,     // px, phone strip
     laptopFontSize: 13.5, // px, the side-panel log on laptops (bigger screens sit further away)
+    // What matters stays readable: lines that need you (flares, armor, objectives slipping) stick on top in red;
+    // squad chatter folds repeats together and is thinned out.
+    pinPhone: 1,        // red lines that stick at the top of the phone strip
+    pinLaptop: 2,       // ...and of the laptop log
+    actHold: 10,        // seconds a red line sticks (flares and drills stay until dealt with)
+    chatGap: 3,         // seconds: a new chatter line after a shorter wait than this is skipped
+    chatMerge: 6,       // seconds: the same kind of chatter this soon folds into the last line ("Contact, C3, D4!")
   },
   // The squad cards.
   squads: {

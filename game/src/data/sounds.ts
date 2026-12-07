@@ -108,6 +108,9 @@ export const RADIO = {
   // voice pitch for each speaker, in Hz
   voices: { HQ: 92, Alpha: 128, Bravo: 112, Para: 138, Gunship: 100, MG: 104, Bazooka: 118, Tank: 84, Flame: 96 } as Record<string, number>,
   otherVoice: 120,      // anyone not listed
+  chatVolume: 0.55,     // squad chatter is quieter than Command and the red lines that need you
+  alarm: 1250,          // pitch of the two-tone alarm before a red line (a flare, armor, an objective slipping)
+  alarmVolume: 0.14,
 }
 
 /** Loudness of all sound effects together. */

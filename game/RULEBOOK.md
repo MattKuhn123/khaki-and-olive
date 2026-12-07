@@ -345,6 +345,16 @@ Regenerate with `npm run rulebook`.
 - ✓ Taking a point earns 2 command points
 - ✓ Operation Sandbox is lost if olive overruns the khaki trucks
 
+## Radio: what matters stays on screen
+
+- ✓ A red line (a threat, a flare, an objective slipping) sticks on top for 10 s, however much chatter follows
+- ✓ Red lines stick: 1 on the phone strip, 2 on the laptop log, newest first to show
+- ✓ A flare request stays up until it is answered or burns out, not just for a while
+- ✓ A newer red line of the same kind replaces the old one up top
+- ✓ The same kind of chatter within 6 s folds into one line that names every sector
+- ✓ Other chatter sooner than 3 s after the last chatter line is skipped; Command and your own orders never are
+- ✓ Squads tag their chatter with its kind and sector, so it can fold
+
 ## Playing a mission again
 
 - ✓ Starting the same mission again paints its ground fresh, so a wiped picture never shows as a black map
