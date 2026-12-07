@@ -3,7 +3,7 @@
 import type { PowerId, UnitKind } from '../data/stats'
 import type { Pt } from '../sim/geom'
 import type { Sim } from '../sim/sim'
-import type { Side, Unit } from '../sim/types'
+import type { Side, Squad, Unit } from '../sim/types'
 import type { GridSpec } from '../sim/sectors'
 
 export type ObstacleSpec =
@@ -40,6 +40,10 @@ export interface TerrainSpec {
   /** Dashed tape around the khaki start area. */
   tape: { x: number; y: number; w: number; h: number; label: string }
 }
+
+/** A tutorial's pointer at the next thing to press: a line for the radio strip, the id of a
+ *  button to light up, and a map spot to ring. {Tap} and {Hold} become the right words for the device. */
+export interface Coach { text: string; el?: string; at?: Pt }
 
 export interface Chip { text: string; short: string; own: '' | 'khaki' | 'olive' | 'alert' }
 
@@ -93,6 +97,8 @@ export interface MissionDef {
   onCargoLost?(sim: Sim, truck: Unit): void
   /** Extra things to draw on the map that the mission owns (a bridge). */
   bridge?(sim: Sim): { x1: number; y1: number; x2: number; y2: number; hp: number; maxHp: number; blown: boolean; charge: number } | null
+  /** A tutorial (boot camp) says what to press next. `picked` is the squad the player has picked, `armed` the armed power. */
+  coach?(sim: Sim, ui: { picked: Squad | null; armed: string | null }): Coach | null
   /** Commendations only this mission has. */
   missionRibbons?(sim: Sim, win: boolean): { id: string; name: string; on: boolean; how: string }[]
 }

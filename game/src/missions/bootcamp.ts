@@ -1,0 +1,193 @@
+// Boot camp: the tutorial. A short live fight on the Sandbox ground where Command walks you
+// through every mechanic, one step at a time. Each step waits until you've done it, and the
+// mission's coach() tells the screen which button or map spot to light up meanwhile.
+// It is its own entry above the campaigns (not in CAMPAIGNS), it can't be lost, and it has no medals.
+import { MAPS } from '../data/maps'
+import { STATS, type UnitKind } from '../data/stats'
+import type { Pt } from '../sim/geom'
+import { centroid, type Sim } from '../sim/sim'
+import { sameSector, sectorCenter, sectorName, type Sector } from '../sim/sectors'
+import type { Squad } from '../sim/types'
+import { sandbox } from './sandbox'
+import type { Chip, Coach, MissionDef } from './types'
+
+const M = () => MAPS.sandbox
+
+/** The steps, in order. Each one starts with a line from Command and ends when its done() is true. */
+export const BOOT_STEPS = ['attack', 'rifles', 'tank', 'nest', 'flare', 'air', 'defend', 'fallback'] as const
+export type BootStep = (typeof BOOT_STEPS)[number] | 'done'
+
+/** Where each step's olive troops stand (Sandbox ground: B3 is just north of the trucks). */
+export const BOOT_SPOTS = {
+  attack: [{ x: 730, y: 660 }, { x: 760, y: 672 }, { x: 790, y: 660 }],
+  tank: { x: 1110, y: 690 },
+  nest: [{ x: 300, y: 670 }, { x: 325, y: 660 }, { x: 350, y: 672 }],
+  flare: [{ x: 720, y: 470 }, { x: 745, y: 480 }, { x: 770, y: 470 }, { x: 745, y: 455 }],
+  air: [{ x: 1040, y: 470 }, { x: 1068, y: 470 }, { x: 1096, y: 470 }, { x: 1124, y: 470 }, { x: 1152, y: 470 }, { x: 1180, y: 470 }],
+}
+/** Seconds between one step ending and the next starting. */
+export const BOOT_GAP = 2.5
+
+const khakiSquads = (sim: Sim) => sim.squads.filter(q => q.side === 'khaki' && q.role !== 'convoy' && sim.aliveOf(q).length)
+const olive = (sim: Sim, at: Pt[], kinds: UnitKind[], name: string) =>
+  sim.makeSquad('olive', 'olive', name, 'X', at.map(p => sim.world.openPoint(p.x, p.y)), kinds, { ai: 'garrison' })
+const wiped = (sim: Sim, sq?: Squad) => !sq || !sim.aliveOf(sq).length
+const where = (sim: Sim, sq: Squad): Pt => { const al = sim.aliveOf(sq); return al.length ? centroid(al) : sq.home }
+const ordered = (sim: Sim, s: Sector, goal: 'attack' | 'defend') => khakiSquads(sim).some(q => sameSector(q.order.sector, s) && q.order.goal === goal)
+
+const START: Record<Exclude<BootStep, 'done'>, (sim: Sim) => void> = {
+  attack(sim) {
+    sim.ms.foe = olive(sim, BOOT_SPOTS.attack, ['rifle', 'rifle', 'rifle'], 'Olive scouts')
+    sim.radio('CMD', `Welcome to boot camp, troops. Olive scouts in ${sectorName(sim.sectorOf(BOOT_SPOTS.attack[1]))}. Pick Alpha and attack that sector!`)
+  },
+  rifles(sim) { sim.radio('CMD', 'Riflemen never run out. The dead stay dead, but you can always call a fresh squad. Call one now!') },
+  tank(sim) {
+    sim.ms.foe = sim.makeSquad('olive', 'olive', 'Olive tank', 'X', [sim.world.openPoint(BOOT_SPOTS.tank.x, BOOT_SPOTS.tank.y)], ['tank'], { ai: 'garrison' })
+    sim.radio('CMD', `Olive tank in ${sectorName(sim.sectorOf(BOOT_SPOTS.tank))}! Bullets bounce off it. Call in bazookas and send them at it!`)
+  },
+  nest(sim) {
+    const sq = olive(sim, BOOT_SPOTS.nest, ['rifle', 'mg', 'rifle'], 'Olive nest')
+    for (const u of sq.members) u.stillSince = sim.t - 60 // they've been sitting there a while: already dug in
+    sim.ms.foe = sq; sim.cp = Math.max(sim.cp, 4)
+    sim.radio('CMD', `MG nest in ${sectorName(sim.sectorOf(BOOT_SPOTS.nest[1]))}, dug in deep. Foxholes stop bullets, not fire. Napalm it!`)
+  },
+  flare(sim) {
+    const sq = olive(sim, BOOT_SPOTS.flare, ['rifle', 'rifle', 'rifle', 'rifle'], 'Olive patrol')
+    sim.ms.foe = sq; sim.cp = Math.max(sim.cp, 3)
+    const at = centroid(BOOT_SPOTS.flare), mine = khakiSquads(sim).sort((a, b) => Math.hypot(where(sim, a).x - at.x, where(sim, a).y - at.y) - Math.hypot(where(sim, b).x - at.x, where(sim, b).y - at.y))[0]
+    if (!mine) return
+    // the squad's flare asks for artillery on the patrol, and stays up until you answer it
+    sim.request = { k: 'arty', x: at.x, y: at.y, from: where(sim, mine), sq: mine, why: 'pinned', t0: sim.t, until: sim.t + 9999 }
+    sim.radio(mine.name, `Flare up! Olive patrol in ${sectorName(sim.sectorOf(at))}, we need artillery!`)
+    sim.callout(at.x, at.y, 'FLARE', '#ff6a4a'); sim.emit({ e: 'sfx', kind: 'flare', x: at.x, y: at.y })
+  },
+  air(sim) {
+    sim.ms.foe = olive(sim, BOOT_SPOTS.air, ['rifle', 'rifle', 'rifle', 'rifle', 'rifle', 'rifle'], 'Olive column')
+    sim.cp = Math.max(sim.cp, 5); sim.ms.airAt = 0
+    sim.radio('CMD', `Olive column lined up in ${sectorName(sim.sectorOf(BOOT_SPOTS.air[2]))}. Bomber's yours: drag along their line so every bomb counts!`)
+  },
+  defend(sim) { sim.radio('CMD', 'Now hold ground. Pick a squad and Defend a sector. Men who sit still dig in: harder to kill, harder to pin.') },
+  fallback(sim) { sim.radio('CMD', 'Last drill. When a squad is in over its head, Fall back sends it running home. Try it!') },
+}
+
+const DONE: Record<Exclude<BootStep, 'done'>, (sim: Sim) => boolean> = {
+  attack: sim => wiped(sim, sim.ms.foe),
+  rifles: sim => khakiSquads(sim).some(q => q.role === 'rifle' && q.calledAt > sim.ms.t0),
+  tank: sim => wiped(sim, sim.ms.foe),
+  nest: sim => wiped(sim, sim.ms.foe),
+  flare: sim => !sim.request,
+  air(sim) {
+    if (!sim.ms.airAt && sim.planes.some(p => p.kind === 'air')) sim.ms.airAt = sim.t
+    return wiped(sim, sim.ms.foe) || (!!sim.ms.airAt && sim.t - sim.ms.airAt > 10)
+  },
+  defend: sim => khakiSquads(sim).some(q => q.order.goal === 'defend' && sim.squadDugIn(q)),
+  fallback: sim => khakiSquads(sim).some(q => q.order.type === 'fallback'),
+}
+const AFTER: Partial<Record<BootStep, string>> = {
+  attack: 'Sector clear. They hold it now. Attack hunts, then holds.',
+  tank: 'Tank brewed up! Machine guns beat bazookas, bazookas beat tanks, tanks beat machine guns.',
+  nest: 'Burned out! Remember: fire, artillery and bombs ignore foxholes.',
+  flare: 'On target! Squads in trouble pop flares. Two taps answers them.',
+  air: 'Good run! Big booms cost command points. Kills, captures and waves earn them.',
+  defend: 'Dug in. That squad will hold that sector and never leave it.',
+}
+
+/** Move the drill on: start the next step once the gap after the last one has passed. */
+function advance(sim: Sim) {
+  const ms = sim.ms
+  if (ms.step === 'done') return
+  if (ms.wait != null) {
+    if (sim.t < ms.wait) return
+    ms.wait = null
+    const i = ms.step == null ? 0 : BOOT_STEPS.indexOf(ms.step) + 1
+    if (i >= BOOT_STEPS.length) { ms.step = 'done'; ms.doneAt = sim.t; sim.radio('CMD', "That's boot camp, troops. You're ready for the real thing. Dismissed!"); sim.banner('Boot camp complete', 'The campaigns are waiting.'); return }
+    ms.step = BOOT_STEPS[i]; ms.t0 = sim.t; ms.foe = null
+    START[ms.step as Exclude<BootStep, 'done'>](sim)
+    return
+  }
+  if (DONE[ms.step as Exclude<BootStep, 'done'>](sim)) {
+    const line = AFTER[ms.step as BootStep]; if (line) sim.radio('CMD', line)
+    ms.wait = sim.t + BOOT_GAP
+  }
+}
+
+const card = (sq?: Squad | null) => (sq ? `sq-${sq.num}` : undefined)
+const alpha = (sim: Sim) => khakiSquads(sim).find(q => q.role === 'rifle') ?? null
+
+export const bootcamp: MissionDef = {
+  id: 'bootcamp', number: 0, name: 'Boot camp', sub: 'Learn the ropes', biome: 'Desert',
+  pitch: 'A live-fire drill. Command walks you through every order, call-in and power, one at a time.',
+  size: sandbox.size, mapSeed: sandbox.mapSeed,
+  get sectors() { return M().sectors },
+  get obstacles() { return M().obstacles },
+  get points() { return M().points.filter(p => p.base) },
+  get anchors() { return M().anchors },
+  terrain: sandbox.terrain,
+  music: 'theme1', phoneCamera: { x: 600, y: 700 },
+  powers: ['arty', 'napalm', 'air'],
+  standardPowers: ['arty', 'napalm', 'air'],
+  medals: { speed: [300, 600], carnage: [999, 999, 999], thrift: [0, 0, 0] },
+  ribbons: [],
+  briefing: {
+    short: '<h2>Boot camp</h2><p>A short live-fire drill. Command talks you through it on the radio, one step at a time. The lit-up button or map spot is your next move.</p>',
+    tip: 'You cannot lose boot camp. Take your time.',
+    intro: '<h2>Boot camp</h2><p>A short live-fire drill. Command talks you through orders, call-ins, support powers and flares. Each step waits until you have done it.</p>',
+    rules: ['Follow the radio. The glowing button or map ring shows where to press next.', 'You cannot lose here.'],
+  },
+  setup(sim) {
+    sim.ms.step = null; sim.ms.wait = 1.5
+    sim.radio('CMD', 'Listen up, troops. This is boot camp. Do what I say, when I say it.')
+  },
+  tick(sim) {
+    // no surprise flares in boot camp: the only one is the drill's own
+    if (sim.ms.step !== 'flare') (sim as any).lastReqAt = sim.t
+    advance(sim)
+  },
+  checkEnd(sim) { return sim.ms.step === 'done' && sim.t - sim.ms.doneAt > 4 ? 'win' : null },
+  hud(sim): Chip[] {
+    const s = sim.ms.step as BootStep | null, i = s == null ? 0 : s === 'done' ? BOOT_STEPS.length : BOOT_STEPS.indexOf(s) + 1
+    return [{ text: `Drill ${i} of ${BOOT_STEPS.length}`, short: `Drill ${i}/${BOOT_STEPS.length}`, own: s === 'done' ? 'khaki' : '' }]
+  },
+  endText() { return { title: 'Boot camp complete', text: "You know the drill. The campaigns are waiting." } },
+  coach(sim, ui): Coach | null {
+    const ms = sim.ms, s = ms.step as BootStep | null
+    if (s == null || ms.wait != null || s === 'done') return null
+    const foe = ms.foe as Squad | null, foeAt = foe && sim.aliveOf(foe).length ? where(sim, foe) : undefined
+    const sel = ui.picked
+    switch (s) {
+      case 'attack': {
+        const sec = sim.sectorOf(BOOT_SPOTS.attack[1]), name = sectorName(sec)
+        if (ordered(sim, sec, 'attack')) return { text: `Alpha is on its way. Clear ${name}.`, at: foeAt }
+        if (!sel) return { text: '{Tap} Alpha to pick it.', el: card(alpha(sim)) }
+        return { text: `{Hold} sector ${name}, then Attack.`, at: sectorCenter(sim.grid, sec) }
+      }
+      case 'rifles': return { text: '{Tap} the rifle button for a fresh squad.', el: 'call-rifles' }
+      case 'tank': {
+        const baz = khakiSquads(sim).find(q => q.special === 'bazooka')
+        if (!baz) return { text: '{Tap} Bazookas to call them in.', el: 'call-bazooka', at: foeAt }
+        if (khakiSquads(sim).some(q => q.special === 'bazooka' && q.order.goal === 'attack' && sameSector(q.order.sector, sim.sectorOf(BOOT_SPOTS.tank)))) return { text: 'Bazookas going in. Kill that tank!', at: foeAt }
+        if (sel !== baz) return { text: '{Tap} the bazooka card to pick it.', el: card(baz) }
+        return { text: '{Hold} the tank, then Attack.', at: foeAt }
+      }
+      case 'nest':
+        if (ui.armed === 'napalm') return { text: 'Press by the nest, drag the way the plane flies.', at: foeAt }
+        return { text: '{Tap} Napalm, then aim at the nest.', el: 'sup-napalm', at: foeAt }
+      case 'flare':
+        if (ui.armed === 'arty') return { text: '{Tap} Artillery again to hit the flare.', el: 'sup-arty' }
+        return { text: '{Tap} the flashing button twice.', el: 'sup-arty' }
+      case 'air':
+        if (ms.airAt) return { text: 'Bombs away!', at: foeAt }
+        if (ui.armed === 'air') return { text: 'Press one end of the column, drag along it.', at: foeAt }
+        return { text: '{Tap} Airstrike, then drag along the column.', el: 'sup-air', at: foeAt }
+      case 'defend': {
+        const def = khakiSquads(sim).find(q => q.order.goal === 'defend')
+        if (def) return { text: `${def.name} digging in: ${Math.max(0, Math.ceil(STATS.digIn.time - (sim.t - Math.max(...sim.aliveOf(def).map(m => m.stillSince)))))} s.` }
+        if (!sel) return { text: '{Tap} a squad to pick it.', el: card(alpha(sim)) }
+        return { text: '{Hold} any sector, then Defend.' }
+      }
+      case 'fallback':
+        if (!sel) return { text: '{Tap} a squad to pick it.', el: card(alpha(sim)) }
+        return { text: '{Tap} ↩ Fall back to send it home.', el: 'fallBtn' }
+    }
+  },
+}

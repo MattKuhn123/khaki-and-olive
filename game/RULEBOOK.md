@@ -4,6 +4,14 @@ How the game works under the hood. Each line is an automated test that checks th
 
 Regenerate with `npm run rulebook`.
 
+## Boot camp: the tutorial
+
+- ✓ Each drill waits for the player: nothing happens until the order is given
+- ✓ A player who does as Command says gets through all 8 drills in order (attack, rifles, tank, nest, flare, air, defend, fallback) and wins
+- ✓ The coach points at the right button: Alpha first, then the sector to attack
+- ✓ No surprise flares: the only flare is the drill's own
+- ✓ It cannot be lost, and it has no quartermaster: the powers it teaches are issued
+
 ## Briefing marks: drawing them in the Map lab
 
 - ✓ Every mission has a briefing folder with orders, and its marks sit on or just off its map

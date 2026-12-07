@@ -4,6 +4,7 @@ import { ACT_LABEL, SPECIAL_HINT } from './data/lines'
 import { powerText } from './data/powers'
 import { STATS, type PowerId, type SpecialId } from './data/stats'
 import { allMissions } from './missions'
+import { bootcamp } from './missions/bootcamp'
 import { MAPS } from './data/maps'
 import type { MissionDef } from './missions/types'
 import { Renderer } from './render/renderer'
@@ -48,6 +49,8 @@ const MISSIONS = allMissions()
 // every operation open, whatever the campaign progress says. Progress itself is untouched.
 const playtest = new URLSearchParams(location.search).has('playtest') || !!labMap
 const progress = () => campaignState(CAMPAIGNS, new Set(MISSIONS.map(m => m.id)), id => isWon(bestOf(id)), playtest)
+// Boot camp (the tutorial) sits above the campaigns, outside every campaign and the Field tests list.
+const missionById = (id: string) => (id === bootcamp.id ? bootcamp : MISSIONS.find(m => m.id === id))
 let mission: MissionDef = MISSIONS.find(m => m.id === labMap) ?? MISSIONS[0]
 let sim: Sim | null = null
 let running = false, paused = false, speedMul = 1
@@ -108,7 +111,7 @@ const TIPS: Record<string, () => [string, string]> = {
 }
 let tipsSeen: Record<string, number> = {}; try { tipsSeen = JSON.parse(localStorage.getItem('kao2-tips') || '{}') || {} } catch (_) { /* */ }
 let tipQ: string[] = []
-function queueTip(id: string) { if (tipsSeen[id]) return; tipsSeen[id] = 1; try { localStorage.setItem('kao2-tips', JSON.stringify(tipsSeen)) } catch (_) { /* */ } tipQ.push(id) }
+function queueTip(id: string) { if (mission.coach || tipsSeen[id]) return; tipsSeen[id] = 1; try { localStorage.setItem('kao2-tips', JSON.stringify(tipsSeen)) } catch (_) { /* */ } tipQ.push(id) }
 function pumpTips() {
   if (!sim || banner || sim.over || !tipQ.length) return
   const id = tipQ.shift()!; if (id === 'select' && selected) return
@@ -134,6 +137,7 @@ function buildCards() {
   for (const sq of sim.squads.filter(s => s.side === 'khaki' && s.role !== 'convoy' && s.members.some(m => m.alive))) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'squad' + (sq.role !== 'rifle' ? ' special' : '')
     const role = sq.role === 'rifle' ? 'Riflemen' : sq.role === 'para' ? 'Paratroopers' : STATS.specials[sq.special!].label
+    b.id = 'sq-' + sq.num
     b.innerHTML = `<span class="sq-key">${sq.num}</span><span class="sq-name">${sq.name}</span><span class="sq-role">${role}</span><span class="pips"></span><span class="sq-order"></span>`
     b.addEventListener('click', () => { if (sq === selected && !allSel) return deselect(); select(sq); const al = sq.members.filter(m => m.alive); if (al.length && rend.view.zoom > 1.05) { const c = centroid(al); rend.centerOn(c.x, c.y - 60) } })
     box.appendChild(b); cardEls.set(sq, b)
@@ -222,6 +226,7 @@ function callRifles() { armCall('rifles') }
 function callIn(id: SpecialId) { armCall(id) }
 // ---------------- the HUD ----------------
 let wheelHint = ''
+let coachEl: HTMLElement | null = null
 function ui() {
   if (!sim) return
   const phone = phoneQ()
@@ -251,8 +256,15 @@ function ui() {
   const sq = selected, has = !!(sq && sq.members.some(m => m.alive) && !sim.over)
   ;($('fallBtn') as HTMLButtonElement).disabled = !has
   const tap = touchUI ? 'Tap' : 'Click'
+  // a tutorial's pointer: its line on the radio strip, a glow on the button, a ring on the map
+  const co = mission.coach?.(sim, { picked: allSel ? null : selected, armed: armedPower }) ?? null
+  const coEl = co?.el ? document.getElementById(co.el) : null
+  if (coEl !== coachEl) { coachEl?.classList.remove('coach'); coEl?.classList.add('coach'); coachEl = coEl }
+  rend.coach = co?.at ?? null
+  const coText = co ? co.text.replace(/\{Tap\}/g, tap).replace(/\{tap\}/g, tap.toLowerCase()).replace(/\{Hold\}/g, touchUI ? 'Hold on' : 'Right-click').replace(/\{hold\}/g, touchUI ? 'hold on' : 'right-click') : ''
   const cue = armedCall ? `<b>${tap} a lit command post</b> for the ${armedCall === 'rifles' ? 'riflemen' : STATS.specials[armedCall].label}. ${tap} its button again to cancel.`
     : armedPower && sim.request?.k === armedPower ? `<b>Flare up!</b> ${tap} ${powerText(armedPower).name} again to hit the flare, or ${tap.toLowerCase()} the map to aim it yourself.`
+    : coText ? `<b>Drill:</b> ${coText}`
     : armedPower ? powerText(armedPower).hint
     : sim.request && sim.powers.includes(sim.request.k as PowerId) ? `<b>${sim.request.sq.name} wants ${powerText(sim.request.k as PowerId).name}.</b> ${tap} the flashing button to see the flare.`
     : wheelHint
@@ -274,11 +286,11 @@ function endGame(result: 'win' | 'lose') {
   selected = null; allSel = false; armedPower = null; armedCall = null; musicSting(result === 'win')
   const win = result === 'win', c = fileNo(mission)
   $('stTime').textContent = fmtT(sim.t); $('stK').textContent = String(sim.stats.specialsLost); $('stO').textContent = String(sim.stats.oLost)
-  $('endEyebrow').textContent = c == null ? `${mission.biome} · Field test` : `${CAMPAIGNS[c].tab} · Campaign ${['I', 'II', 'III', 'IV'][c]}`
+  $('endEyebrow').textContent = mission.coach ? 'Training' : c == null ? `${mission.biome} · Field test` : `${CAMPAIGNS[c].tab} · Campaign ${['I', 'II', 'III', 'IV'][c]}`
   $('endOp').textContent = mission.name
   $('endStamp').textContent = win ? 'Secured' : 'Failed'; $('endStamp').classList.toggle('lost', !win)
   const et = mission.endText(sim, result); $('endText').textContent = `${et.title}. ${et.text}`
-  const d = reportData(sim)
+  const d = mission.coach ? { medals: [], ribbons: [], score: 0 } as unknown as ReturnType<typeof reportData> : reportData(sim)
   const before = progress(), best = bestOf(mission.id), news: string[] = []
   if (win) best.won = true
   // ribbon colours for each medal, so the three read apart at a glance
@@ -297,6 +309,7 @@ function endGame(result: 'win' | 'lose') {
     const ci = CAMPAIGNS.findIndex(c => c.slots.some(s => 'mission' in s && s.mission === id)), M = MISSIONS.find(m => m.id === id)!
     return ci > 0 && before.biomes[ci] === 'locked' ? `${CAMPAIGNS[ci].tab} campaign open` : `${M.name.replace(/^Operation\s+/i, '')} open`
   })
+  if (mission.coach) { $('medals').innerHTML = ''; $('ribbons').innerHTML = ''; $('ribCount').textContent = '' }
   $('bestNote').textContent = [news.length ? `new best: ${news.join(', ')}!` : '', ...opened.map(o => o + '!')].filter(Boolean).join(' · ')
   setTimeout(() => { $('end').hidden = false }, 1500)
   ui()
@@ -519,12 +532,12 @@ function where(M: MissionDef) {
 function fillBrief() {
   const B = briefingFor(mission), name = mission.name.replace(/^Operation\s+/i, '')
   $('bWhere').textContent = `${mission.biome} · ${where(mission)}`
-  $('bName').innerHTML = `Operation<br>${name.replace(/[&<>]/g, '')}`
+  $('bName').innerHTML = /^Operation\s/i.test(mission.name) ? `Operation<br>${name.replace(/[&<>]/g, '')}` : name.replace(/[&<>]/g, '')
   $('bOrders').textContent = B.orders
   if (sim) drawBriefMap($('bMap'), mission, sim, [rend.terrain, rend.scrubLayer], B.marks)
   $('bMission').innerHTML = mission.briefing.intro + (mission.briefing.tip ? `<p class="sub">Tip: ${mission.briefing.tip}</p>` : ''); $('bRules').innerHTML = mission.briefing.rules.map(r => `<li>${r}</li>`).join('')
   const c = fileNo(mission)
-  $('briefEyebrow').textContent = c == null ? `${mission.biome} · Field test` : `Campaign ${['I', 'II', 'III', 'IV'][c]} · ${CAMPAIGNS[c].tab}`
+  $('briefEyebrow').textContent = mission.coach ? 'Training · Boot camp' : c == null ? `${mission.biome} · Field test` : `Campaign ${['I', 'II', 'III', 'IV'][c]} · ${CAMPAIGNS[c].tab}`
   $('brandSub').textContent = `${mission.name} · ${mission.sub.toLowerCase()}`
   $('bPowers').innerHTML = '<tr><th>Power</th><th>Cost</th><th>What it does</th></tr>' + mission.powers.map(k => { const P = STATS.powers[k] as any; return `<tr><td>${powerText(k).name}</td><td>${P.kind === 'timer' ? P.cooldown + ' s' : P.cost + ' CP'}</td><td>${powerText(k).what}</td></tr>` }).join('')
 }
@@ -552,7 +565,9 @@ $('pfAbandon').addEventListener('click', () => { if (armed('pfAbandon', 'Abandon
 
 // ---------------- quartermaster: requisition form QM-7, powers only ----------------
 let qmSel: PowerId[] = []
-function openQM() { musicStop(); loadout = loadPowers(mission); qmSel = loadout.slice(); running = false; $('qm').hidden = false; renderQM() }
+function openQM() {
+  if (mission.coach) { $('qm').hidden = true; startGame(mission.standardPowers); return } // boot camp: no requisition form
+  musicStop(); loadout = loadPowers(mission); qmSel = loadout.slice(); running = false; $('qm').hidden = false; renderQM() }
 function renderQM() {
   const Q = STATS.quartermaster, left = Q.budget - reqOf(qmSel)
   $('qmBudget').textContent = `${left} of ${Q.budget}`; $('qmStamp').classList.toggle('over', left < 0)
@@ -612,10 +627,14 @@ function renderMissions() {
   }
   html += `<div class="sheet-foot"><span>${playtest ? '<b class="ptest">Playtest</b> · every operation open.' : 'Tap an operation to open its orders.'}</span><span class="pencil-w">${done} of ${total} done</span></div>`
   $('msSheet').innerHTML = html
+  // boot camp: its own slip above the campaign tabs, marked "start here" until it's been done once
+  const bootDone = isWon(bestOf(bootcamp.id))
+  $('msBoot').innerHTML = `<button type="button" class="op" data-m="${bootcamp.id}"><span>00</span><span><b>Boot camp</b><small>${bootcamp.sub}</small></span><span>${bootDone ? '<span class="soon">done ✓</span>' : '<span class="next">start here →</span>'}</span></button>`
+  $('msBoot').querySelector<HTMLElement>('.op')!.addEventListener('click', () => pickMission(bootcamp.id))
   $('msSheet').querySelectorAll<HTMLElement>('.op[data-m]').forEach(b => b.addEventListener('click', () => pickMission(b.dataset.m!)))
 }
 function pickMission(id: string) {
-  mission = MISSIONS.find(m => m.id === id)!; loadout = loadPowers(mission)
+  mission = missionById(id)!; loadout = loadPowers(mission)
   newGame(); fillBrief(); rend.view.init = false; rend.resize()
   $('ms').hidden = true; running = false; briefFromPause = false; $('brief').hidden = false; briefQuick(); ui()
 }
