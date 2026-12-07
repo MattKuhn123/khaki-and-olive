@@ -1,0 +1,194 @@
+// The campaign lab: Matt sets the campaign himself. Chapters (any number, any name) hold operations
+// (any number, any biome) in the order players meet them; slots "in planning" hold a place for a
+// mission not made yet. The phone frame shows the game's real operations screen with this campaign.
+// Send to game writes CAMPAIGNS in src/data/briefings.ts; the unlock rules are in src/sim/campaign.ts.
+import { CAMPAIGNS, type Campaign, type CampaignSlot } from './data/briefings'
+import { MAPS, type CustomMap } from './data/maps'
+import { allMissions } from './missions'
+import { mountLabNav } from './ui/lab-nav'
+import { listEdits, wireSend } from './ui/lab-send'
+mountLabNav('campaign')
+
+const $ = (id: string) => document.getElementById(id)!
+const SAVE = 'kao2-campaignlab'
+const FILE = 'src/data/briefings.ts'
+const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v))
+const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
+const roman = (n: number) => [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']].reduce((o, [v, r]) => { while (n >= (v as number)) { o += r; n -= v as number } return o }, '')
+
+/** The game's campaign as it is now: what changes are measured against. */
+const DEF: Campaign[] = clone(CAMPAIGNS)
+let C: Campaign[] = clone(DEF)
+try { const s = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (Array.isArray(s?.chapters)) C = s.chapters } catch (_) { /* */ }
+
+// ---------------- every mission there is ----------------
+interface PoolMission { id: string; name: string; sub: string; biome: string; draft: boolean }
+const short = (n: string) => n.replace(/^Operation\s+/i, '')
+function pool(): PoolMission[] {
+  const game: PoolMission[] = allMissions().map(m => ({ id: m.id, name: short(m.name), sub: m.sub, biome: m.biome.toLowerCase(), draft: false }))
+  // maps made in the map lab on this computer and not sent to the game yet
+  let drafts: CustomMap[] = []
+  try { drafts = JSON.parse(localStorage.getItem('kao2-maplab') || 'null')?.custom ?? [] } catch (_) { /* */ }
+  const known = new Set(MAPS.custom.map(c => c.id))
+  return [...game, ...drafts.filter(d => d && !known.has(d.id)).map(d => ({ id: d.id, name: short(d.name), sub: d.sub, biome: d.biome, draft: true }))]
+}
+let POOL = pool()
+const info = (id: string) => POOL.find(p => p.id === id)
+const BIOME_CLASS = (b: string) => `b-${/desert|swamp|alpine|urban|town/.exec(b)?.[0] ?? 'none'}`
+/** Where a mission sits now: chapter and slot, or null. */
+function whereIs(id: string): [number, number] | null {
+  for (let c = 0; c < C.length; c++) { const i = C[c].slots.findIndex(s => 'mission' in s && s.mission === id); if (i >= 0) return [c, i] }
+  return null
+}
+
+// ---------------- drawing ----------------
+function render() {
+  POOL = pool()
+  const used = (id: string) => whereIs(id)
+  $('pool').innerHTML = POOL.map(p => {
+    const w = used(p.id)
+    return `<div class="pm ${BIOME_CLASS(p.biome)}${w ? ' used' : ''}" draggable="true" data-pool="${esc(p.id)}">
+      <b>${esc(p.name)}</b><button type="button" class="mini add" data-add="${esc(p.id)}" title="Add to the last chapter">+</button>
+      <small>${esc(p.biome)} · ${w ? `chapter ${roman(w[0] + 1)}, no. ${w[1] + 1}` : 'not in the campaign'}${p.draft ? ' · <span class="draft">map lab draft</span>' : ''}</small></div>`
+  }).join('')
+  const loose = POOL.filter(p => !p.draft && !used(p.id)).length, drafts = POOL.filter(p => p.draft && used(p.id)).length
+  $('poolNote').textContent = [
+    loose ? `${loose} not in the campaign: the game lists ${loose === 1 ? 'it' : 'them'} under Field tests.` : 'Every mission in the game has a place.',
+    drafts ? `Send the map lab draft${drafts === 1 ? '' : 's'} from the Map lab too, or the game shows ${drafts === 1 ? 'it' : 'them'} as in planning.` : '',
+  ].filter(Boolean).join(' ')
+
+  $('chapters').innerHTML = C.map((ch, c) => {
+    const slots = ch.slots.map((s, i) => {
+      const isM = 'mission' in s, p = isM ? info(s.mission) : null
+      const name = isM ? (p ? esc(p.name) : `${esc(s.mission)} <small>(no such mission)</small>`) : '(in planning)'
+      const sub = isM && p ? `<small>${esc(p.biome)}${p.draft ? ' · <span class="draft">draft</span>' : ''}</small>` : ''
+      const field = isM
+        ? `<input type="text" data-where="${c}.${i}" value="${esc(s.where)}" placeholder="Where (shown under the name)" title="Where it's fought, shown under the name">`
+        : `<input type="text" data-plan="${c}.${i}" value="${esc(s.plan)}" placeholder="Working name" title="Shown under (in planning)">`
+      return `<div class="slot ${isM ? (p ? BIOME_CLASS(p.biome) : '') : 'plan'}" draggable="true" data-slot="${c}.${i}">
+        <span class="n">${String(i + 1).padStart(2, '0')}</span><span><b>${name}</b>${sub}</span>${field}
+        <span class="bar"><button type="button" class="mini" data-act="sup" data-at="${c}.${i}" title="Earlier">↑</button><button type="button" class="mini" data-act="sdown" data-at="${c}.${i}" title="Later">↓</button><button type="button" class="mini" data-act="sdel" data-at="${c}.${i}" title="Take out">×</button></span></div>`
+    }).join('')
+    const changed = JSON.stringify(ch) !== JSON.stringify(DEF[c])
+    return `<section class="ch${changed ? ' changed' : ''}" data-ch="${c}">
+      <div class="ch-head"><span class="ch-no">${roman(c + 1)}</span>
+        <input type="text" data-tab="${c}" value="${esc(ch.tab)}" placeholder="Tab" title="The chapter's tab (keep it short)">
+        <input type="text" data-title="${c}" value="${esc(ch.title)}" placeholder="Title" title="The chapter's title">
+        <span class="bar"><button type="button" class="mini" data-act="cup" data-at="${c}" title="Earlier">↑</button><button type="button" class="mini" data-act="cdown" data-at="${c}" title="Later">↓</button><button type="button" class="mini" data-act="cdel" data-at="${c}" title="Delete chapter (its missions go back to the list)">×</button></span></div>
+      <div class="ch-line"><input type="text" data-line="${c}" value="${esc(ch.line)}" placeholder="The commander's one line for this chapter"></div>
+      <div class="slots" data-drop="${c}">${slots || '<div class="empty">Drag missions here.</div>'}</div>
+      <div class="bar"><button type="button" class="mini" data-act="plan" data-at="${c}" style="padding:2px 9px">+ In planning</button></div>
+    </section>`
+  }).join('')
+  const n = JSON.stringify(C) === JSON.stringify(DEF) ? '' : '· changed from the game'
+  $('changed').textContent = n
+}
+
+// ---------------- changes ----------------
+let reloadT = 0
+function changed(redraw = true) {
+  if (redraw) render()
+  else { $('changed').textContent = JSON.stringify(C) === JSON.stringify(DEF) ? '' : '· changed from the game'; document.querySelectorAll<HTMLElement>('.ch').forEach(el => { const c = +el.dataset.ch!; el.classList.toggle('changed', JSON.stringify(C[c]) !== JSON.stringify(DEF[c])) }) }
+  $('copied').textContent = ''
+  try { localStorage.setItem(SAVE, JSON.stringify({ chapters: C })) } catch (_) { /* */ }
+  clearTimeout(reloadT); reloadT = window.setTimeout(loadFrame, redraw ? 150 : 700)
+}
+const at = (s: string) => s.split('.').map(Number)
+const take = (c: number, i: number): CampaignSlot => C[c].slots.splice(i, 1)[0]
+/** Put a mission in a chapter at position i (end if missing); a mission already placed moves. */
+function place(id: string, c: number, i?: number) {
+  const p = info(id), was = whereIs(id)
+  let slot: CampaignSlot = { mission: id, where: p?.sub ?? '' }
+  if (was) { if (was[0] === c && i !== undefined && was[1] < i) i--; slot = take(was[0], was[1]) }
+  C[c].slots.splice(i ?? C[c].slots.length, 0, slot)
+}
+function moveSlot(fc: number, fi: number, c: number, i?: number) {
+  if (fc === c && i !== undefined && fi < i) i--
+  const s = take(fc, fi); C[c].slots.splice(i ?? C[c].slots.length, 0, s)
+}
+
+document.addEventListener('input', e => {
+  const t = e.target as HTMLInputElement, d = t.dataset
+  if (d.tab) C[+d.tab].tab = t.value
+  else if (d.title) C[+d.title].title = t.value
+  else if (d.line) C[+d.line].line = t.value
+  else if (d.where) { const [c, i] = at(d.where); (C[c].slots[i] as any).where = t.value }
+  else if (d.plan) { const [c, i] = at(d.plan); (C[c].slots[i] as any).plan = t.value }
+  else return
+  changed(false)
+})
+document.addEventListener('click', e => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!b) return
+  if (b.dataset.add) { if (!C.length) C.push({ tab: 'New', title: 'New chapter', line: '', slots: [] }); place(b.dataset.add, C.length - 1); changed(); return }
+  const act = b.dataset.act; if (!act) return
+  const [c, i] = at(b.dataset.at!)
+  const swap = <T>(list: T[], a: number, z: number) => { if (z < 0 || z >= list.length) return; [list[a], list[z]] = [list[z], list[a]] }
+  if (act === 'cup') swap(C, c, c - 1)
+  else if (act === 'cdown') swap(C, c, c + 1)
+  else if (act === 'cdel') C.splice(c, 1)
+  else if (act === 'plan') C[c].slots.push({ plan: '' })
+  else if (act === 'sup') { if (i > 0) swap(C[c].slots, i, i - 1); else if (c > 0) moveSlot(c, i, c - 1) }
+  else if (act === 'sdown') { if (i < C[c].slots.length - 1) swap(C[c].slots, i, i + 1); else if (c < C.length - 1) moveSlot(c, i, c + 1, 0) }
+  else if (act === 'sdel') take(c, i)
+  changed()
+})
+$('addCh').addEventListener('click', () => { C.push({ tab: `Ch. ${roman(C.length + 1)}`, title: 'New chapter', line: '', slots: [] }); changed() })
+
+// ---------------- drag and drop ----------------
+let drag: { pool: string } | { slot: [number, number] } | null = null
+document.addEventListener('dragstart', e => {
+  const el = (e.target as HTMLElement).closest<HTMLElement>('[data-pool],[data-slot]'); if (!el) return
+  if ((e.target as HTMLElement).tagName === 'INPUT') { e.preventDefault(); return }
+  drag = el.dataset.pool ? { pool: el.dataset.pool } : { slot: at(el.dataset.slot!) as [number, number] }
+  e.dataTransfer?.setData('text/plain', el.dataset.pool ?? el.dataset.slot!)
+  el.classList.add('dragging')
+})
+const clearMarks = () => document.querySelectorAll('.over,.drop-before,.dragging').forEach(x => x.classList.remove('over', 'drop-before', 'dragging'))
+document.addEventListener('dragend', () => { drag = null; clearMarks() })
+document.addEventListener('dragover', e => {
+  if (!drag) return
+  const zone = (e.target as HTMLElement).closest<HTMLElement>('[data-drop]'); if (!zone) return
+  e.preventDefault()
+  document.querySelectorAll('.over,.drop-before').forEach(x => x.classList.remove('over', 'drop-before'))
+  zone.classList.add('over')
+  ;(e.target as HTMLElement).closest('.slot')?.classList.add('drop-before')
+})
+document.addEventListener('drop', e => {
+  if (!drag) return
+  const zone = (e.target as HTMLElement).closest<HTMLElement>('[data-drop]'); if (!zone) return
+  e.preventDefault()
+  const c = +zone.dataset.drop!, before = (e.target as HTMLElement).closest<HTMLElement>('.slot')
+  const i = before ? at(before.dataset.slot!)[1] : undefined
+  if ('pool' in drag) place(drag.pool, c, i)
+  else moveSlot(drag.slot[0], drag.slot[1], c, i)
+  drag = null; clearMarks(); changed()
+})
+
+// ---------------- the phone frame ----------------
+const phone = $('phone') as HTMLIFrameElement
+const PW = 390, PH = 844
+function loadFrame() { phone.src = `../play/index.html?campaignlab${($('openAll') as HTMLInputElement).checked ? '&open' : ''}&t=${Date.now()}` }
+function layout() {
+  const availH = window.innerHeight - 33 - 20 - 80, s = Math.max(0.4, Math.min(1, availH / PH))
+  phone.style.width = PW + 'px'; phone.style.height = PH + 'px'; phone.style.transform = `scale(${s})`
+  $('screen').style.width = Math.round(PW * s) + 12 + 'px'; $('screen').style.height = Math.round(PH * s) + 12 + 'px'
+  $('cap').textContent = `In the game · phone ${Math.round(s * 100)}%`
+}
+window.addEventListener('resize', layout)
+$('openAll').addEventListener('change', loadFrame)
+// map lab drafts can change in another tab
+window.addEventListener('storage', e => { if (e.key === 'kao2-maplab') { render(); loadFrame() } })
+
+// ---------------- send / copy / reset ----------------
+wireSend('campaign', 'Campaign lab', () => listEdits(FILE, 'CAMPAIGNS', C, DEF))
+$('copy').addEventListener('click', async () => {
+  const same = JSON.stringify(C) === JSON.stringify(DEF)
+  const text = same ? 'Campaign lab: no changes.' : 'Campaign lab (the whole campaign, CAMPAIGNS in src/data/briefings.ts):\n' + JSON.stringify(C, null, 1)
+  const out = $('copied')
+  try { await navigator.clipboard.writeText(text); out.textContent = 'Copied. Paste it to Claude to put it in the game.' }
+  catch (_) { const ta = $('copytext') as HTMLTextAreaElement; ta.hidden = false; ta.value = text; ta.select(); out.textContent = 'Copy the text below and paste it to Claude.' }
+})
+$('reset').addEventListener('click', () => { C = clone(DEF); changed() })
+
+render(); layout(); try { localStorage.setItem(SAVE, JSON.stringify({ chapters: C })) } catch (_) { /* */ } loadFrame()
+;(window as any).__camp = { get C() { return C }, DEF }

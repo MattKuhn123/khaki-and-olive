@@ -9,6 +9,7 @@ export const LABS: SitePage[] = [
   { id: 'units', path: 'units/', name: 'Units', what: 'Every unit as a recipe: numbers, weapon, kit and look. Watch it fight.' },
   { id: 'battle', path: 'battle/', name: 'Battle', what: 'Pit two armies against each other and tune every fight number.' },
   { id: 'maps', path: 'maps/', name: 'Maps', what: 'Move objectives, cover and olive squads, edit waves, run bot reports.' },
+  { id: 'campaign', path: 'campaign/', name: 'Campaign', what: 'Put the missions in order: chapters, their names, and slots still in planning.' },
   { id: 'powers', path: 'powers/', name: 'Powers', what: 'All eight support powers: timings, costs, words, sounds and icons.' },
   { id: 'hud', path: 'hud/', name: 'HUD', what: 'The buttons and panels around the map, on a phone and a laptop.' },
   { id: 'sfx', path: 'sfx/', name: 'Sound', what: 'Every sound effect and the radio voice, with sliders.' },

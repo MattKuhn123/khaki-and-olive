@@ -24,7 +24,7 @@ Music playback uses the [BeepBox](https://github.com/johnnesky/beepbox) synth by
 
 ## The rebuild (`game/`)
 
-The rebuild is a TypeScript project in `game/`. Its build writes one self-contained page to `play/index.html`, plus one page per lab (`units/`, `battle/`, `maps/`, `powers/`, `hud/`, `sfx/`). The list of pages lives in [`game/src/data/pages.ts`](game/src/data/pages.ts): it feeds the bar along the top of every lab, and a test checks the start page (`index.html` at the root) links them all.
+The rebuild is a TypeScript project in `game/`. Its build writes one self-contained page to `play/index.html`, plus one page per lab (`units/`, `battle/`, `maps/`, `campaign/`, `powers/`, `hud/`, `sfx/`). The list of pages lives in [`game/src/data/pages.ts`](game/src/data/pages.ts): it feeds the bar along the top of every lab, and a test checks the start page (`index.html` at the root) links them all.
 
 - **Balance numbers:** every damage, health, speed, cooldown and cost lives in [`game/src/data/stats.ts`](game/src/data/stats.ts).
 - **Rulebook:** [`game/RULEBOOK.md`](game/RULEBOOK.md) lists how the game works, one tested rule per line. Regenerate with `npm run rulebook`.
