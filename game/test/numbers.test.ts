@@ -359,7 +359,8 @@ describe('Special units: called in from a command post', () => {
   const IDS = Object.keys(STATS.specials) as SpecialId[]
   it(`pool, cooldown and first call: ${table(IDS, id => `${STATS.specials[id as SpecialId].pool} / ${STATS.specials[id as SpecialId].cooldown} s / ${STATS.specials[id as SpecialId].firstReady} s`)}`, () => {
     for (const id of IDS) {
-      const sim = arena(), sp = STATS.specials[id]
+      // (a gate in the corner gives the engineers a job, so they can be called)
+      const sim = arena({ obstacles: [{ k: 'gate', x: 10, y: 10, w: 40, h: 8 }] }), sp = STATS.specials[id]
       run(sim, sp.firstReady - 0.5); expect(sim.specialReady(id), id).toBe(false === sp.firstReady > 0 ? true : false)
       run(sim, 0.6); expect(sim.specialReady(id)).toBe(true)
       for (let i = 0; i < sp.pool; i++) {

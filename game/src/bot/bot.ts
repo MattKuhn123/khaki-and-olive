@@ -3,6 +3,7 @@
 import { familyOf, type PowerId, type SpecialId } from '../data/stats'
 import { centroid, Sim } from '../sim/sim'
 import type { Squad } from '../sim/types'
+import { hasEngineers } from '../sim/jobs'
 import { sectorName } from '../sim/sectors'
 import type { MissionDef } from '../missions/types'
 import { polyAt, polyLen, type Convoy } from '../missions/convoy'
@@ -48,9 +49,10 @@ export class Bot {
   private thinkCustom() {
     const s = this.sim, base = s.points.find(p => p.base) ?? { ...s.mission.anchors.rally, base: true, owner: 'khaki', k: 0, o: 0 }
     const squads = s.khakiSquads().filter(q => s.aliveOf(q).length)
-    const rifles = squads.filter(q => q.role === 'rifle' || q.role === 'para'), specials = squads.filter(q => q.role === 'special')
+    const rifles = squads.filter(q => q.role === 'rifle' || q.role === 'para'), specials = squads.filter(q => q.role === 'special' && !hasEngineers(q))
     const known = s.knownEnemies('khaki')
     const threatAt = (p: { x: number; y: number }, r = 260) => known.filter(e => Math.hypot(e.x - p.x, e.y - p.y) < r).length
+    this.engineers(squads.filter(q => q.role === 'special' && hasEngineers(q)), base)
     const cv: Convoy | null = s.ms.convoy ?? null, lead = cv?.lead() ?? null
     const objs = s.points.filter(p => !p.base)
     const targets = (s.mission.targets?.(s) ?? []).filter(t => !t.dead)
@@ -151,6 +153,18 @@ export class Bot {
     const near = goal ?? (threatAt(mast) > threatAt(well) ? mast : well)
     this.answer(known, specials, near, !!goal && !goal.base && goal.k > 0 && goal.o > 2 && s.t > 120)
     this.usePowers(known, near)
+  }
+  /** Engineers open the way: gates, broken bridges and minefields, nearest first (blowing things up is left to
+   *  players). With nothing left to open they wait at the base. */
+  private engineers(crews: Squad[], base: { x: number; y: number }) {
+    const s = this.sim, open = s.jobs.filter(j => !j.done && !j.k.startsWith('blow'))
+    if (open.length && !crews.length && s.specialReady('engineer')) s.callSpecial('engineer', base)
+    for (const q of crews) {
+      const cur = s.jobs.find(j => j.id === q.order.job && !j.done)
+      if (cur) continue
+      const c = centroid(s.aliveOf(q)), next = open.slice().sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0]
+      if (next) { s.orderJob(q, next, true); this.lastOrder.delete(q) } else this.order(q, 'defend', base.x, base.y - 40)
+    }
   }
   /** Answer what olive brings: the triangle. stuck: burn a dug-in point out. */
   private answer(known: ReturnType<Sim['knownEnemies']>, specials: Squad[], near: { x: number; y: number }, stuck: boolean) {

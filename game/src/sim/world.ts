@@ -5,7 +5,7 @@ import { clamp, mulberry32, segPointDist, segRect, type Pt } from './geom'
 import type { ObstacleSpec } from '../missions/types'
 import { STATS } from '../data/stats'
 
-export type ObstacleKind = 'rock' | 'bld' | 'bags' | 'scrub' | 'post' | 'gorge' | 'water'
+export type ObstacleKind = 'rock' | 'bld' | 'bags' | 'scrub' | 'post' | 'gorge' | 'water' | 'gate' | 'mines'
 export interface Obstacle {
   k: ObstacleKind
   post?: string        // for k === 'post': which landmark (mast, well)
@@ -16,6 +16,8 @@ export interface Obstacle {
   cover: 'hard' | 'soft' | null
   /** a building men can go inside (tanks can't): walk-through, hides and protects whoever is in it */
   enter?: boolean
+  /** engineers can blow it up (a building) */
+  blow?: boolean
   poly?: [number, number][]           // rock outline (visual)
   blobs?: [number, number, number][]  // scrub bushes (visual)
 }
@@ -36,6 +38,8 @@ export class World {
   marshG: Uint8Array
   /** Cells only men can use: inside and round buildings that can be entered. Tanks path round them. */
   heavyG: Uint8Array
+  /** Minefield cells: men pick routes round them where they can (STATS.mines.pathCost). */
+  mineG: Uint8Array
   enterOb: Obstacle[] = []
   // pathfinding scratch
   private hIdx: Int32Array; private hF: Float32Array; private hN = 0
@@ -44,7 +48,7 @@ export class World {
   constructor(w: number, h: number, specs: ObstacleSpec[], seed: number) {
     this.W = w; this.H = h; this.GW = Math.ceil(w / CELL); this.GH = Math.ceil(h / CELL); this.N = this.GW * this.GH
     const N = this.N
-    this.roadG = new Uint8Array(N); this.marshG = new Uint8Array(N); this.heavyG = new Uint8Array(N)
+    this.roadG = new Uint8Array(N); this.marshG = new Uint8Array(N); this.heavyG = new Uint8Array(N); this.mineG = new Uint8Array(N)
     this.blocked = new Uint8Array(N); this.scrubG = new Uint8Array(N); this.coverG = new Uint8Array(N); this.danger = new Float32Array(N)
     this.hIdx = new Int32Array(N * 8); this.hF = new Float32Array(N * 8)
     this.gS = new Float32Array(N); this.came = new Int32Array(N); this.seen = new Int32Array(N); this.done = new Int32Array(N)
@@ -67,15 +71,16 @@ export class World {
     const gy0 = clamp(Math.floor(y0 / CELL) - 2, 0, GH - 1), gy1 = clamp(Math.ceil(y1 / CELL) + 2, 0, GH - 1)
     for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++) {
       const i = gy * GW + gx, p = { x: gx * CELL + CELL / 2, y: gy * CELL + CELL / 2 }
-      let b = p.x > W - 4 || p.y > H - 4 ? 1 : 0, sc = 0, cv = 0, hv = 0
+      let b = p.x > W - 4 || p.y > H - 4 ? 1 : 0, sc = 0, cv = 0, hv = 0, mn = 0
       for (const o of this.ob) {
         const d = edgeDist(p, o)
+        if (o.k === 'mines') { if (d < 6) mn = 1; continue }
         if (o.block && d < 7) b = 1
         if (o.enter && d < 9) hv = 1
         if (o.k === 'scrub' && d < -2) sc = 1
         if (o.cover === 'hard' && d < 20) cv = 1
       }
-      this.blocked[i] = b; this.scrubG[i] = sc; this.coverG[i] = cv; this.heavyG[i] = hv
+      this.blocked[i] = b; this.scrubG[i] = sc; this.coverG[i] = cv; this.heavyG[i] = hv; this.mineG[i] = mn
     }
   }
 
@@ -105,6 +110,15 @@ export class World {
       const r = o.c ? o.r : Math.max(o.w, o.h)
       this.rebuildRegion(o.x - r, o.y - r, o.x + r + (o.c ? 0 : o.w), o.y + r + (o.c ? 0 : o.h))
     }
+  }
+
+  /** Take obstacles away during play (an opened gate, a blown building, a cleared minefield, a rebuilt bridge's water). */
+  removeObstacles(list: Obstacle[]) {
+    if (!list.length) return
+    const gone = new Set(list)
+    for (let i = this.ob.length - 1; i >= 0; i--) if (gone.has(this.ob[i])) this.ob.splice(i, 1)
+    this.index()
+    for (const o of list) { const r = o.c ? o.r : 0; this.rebuildRegion(o.x - r, o.y - r, o.x + r + o.w, o.y + r + o.h) }
   }
 
   cellOf(x: number, y: number) { return clamp(Math.floor(y / CELL), 0, this.GH - 1) * this.GW + clamp(Math.floor(x / CELL), 0, this.GW - 1) }
@@ -165,7 +179,7 @@ export class World {
 
   // ---------------- Pathfinding ----------------
   cellCost(i: number, st: StanceCost, heavy = false) {
-    const bog = this.marshG[i] ? (heavy ? STATS.marsh.tankPathCost : STATS.marsh.pathCost) : 1
+    const bog = (this.marshG[i] ? (heavy ? STATS.marsh.tankPathCost : STATS.marsh.pathCost) : 1) * (this.mineG[i] ? STATS.mines.pathCost : 1)
     if (st === 'fallback') return (this.roadG[i] ? 1 : this.offRoadCost) * bog
     let c = (this.roadG[i] ? 1 : this.offRoadCost) * bog; const sc = this.scrubG[i], cv = this.coverG[i]
     if (st === 'cautious') { if (cv) c *= 0.8; else if (sc) c *= 0.9 }
@@ -344,7 +358,9 @@ function makeObstacle(s: ObstacleSpec, rng: () => number): Obstacle {
       for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + rng() * 0.3, rr = s.r * (0.85 + rng() * 0.25); poly.push([Math.cos(a) * rr, Math.sin(a) * rr]) }
       return { ...base, k: 'rock', c: true, r: s.r, block: true, los: true, cover: 'hard', poly }
     }
-    case 'bld': return s.enter ? { ...base, k: 'bld', c: false, w: s.w, h: s.h, block: false, los: true, cover: 'hard', enter: true } : { ...base, k: 'bld', c: false, w: s.w, h: s.h, block: true, los: true, cover: 'hard' }
+    case 'bld': { const b: Obstacle = s.enter ? { ...base, k: 'bld', c: false, w: s.w, h: s.h, block: false, los: true, cover: 'hard', enter: true } : { ...base, k: 'bld', c: false, w: s.w, h: s.h, block: true, los: true, cover: 'hard' }; if (s.blow) b.blow = true; return b }
+    case 'gate': return { ...base, k: 'gate', c: false, w: s.w, h: s.h, block: true, los: false, cover: 'hard' }
+    case 'mines': return { ...base, k: 'mines', c: true, r: s.r, block: false, los: false, cover: null }
     case 'bags': return { ...base, k: 'bags', c: false, w: s.w, h: s.h, block: true, los: false, cover: 'hard' }
     case 'scrub': {
       const blobs: [number, number, number][] = [], n = 5 + Math.floor(s.r / 4)

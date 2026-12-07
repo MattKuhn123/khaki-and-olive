@@ -37,7 +37,7 @@ let GRIME: Grime | null = null
 const BLANK: Kit = { own: {}, parts: {}, hat: 'pot', pack: 'none', canteen: false, pouches: false, bandolier: false, crossbelts: false, radio: false, plates: false, kneepads: false, gun: '', gunLength: 1, gunThick: 1, bayonet: false, lean: 0, stride: 1 }
 let K: Kit = BLANK
 // a unit's own kit, or (for a unit with none yet) the kit of the body it uses
-export function kitOf(kind: string): Kit | undefined { const k = kind === 'rifleAim' ? 'rifle' : kind, kits = LOOK.kits as Record<string, Kit>; return kits[k] ?? kits[bodyOf(k)] }
+export function kitOf(kind: string): Kit | undefined { const k = kind === 'rifleAim' ? 'rifle' : kind === 'engineerWork' ? 'engineer' : kind, kits = LOOK.kits as Record<string, Kit>; return kits[k] ?? kits[bodyOf(k)] }
 // a look number for one soldier type: its own value if it has one, else the All soldiers value
 export function lk(kind: string, key: Shared): number { return kitOf(kind)?.own[key] ?? LOOK[key] }
 const lv = (key: Shared) => K.own[key] ?? LOOK[key]
@@ -461,7 +461,7 @@ function grime(dx: number) {
 }
 function shine(x1: number, y1: number, x2: number, y2: number) { ctx.strokeStyle = shineCol(0.77); ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke() }
 
-export type FigKind = 'rifle' | 'rifleAim' | 'mg' | 'bazooka' | 'flame'
+export type FigKind = 'rifle' | 'rifleAim' | 'mg' | 'bazooka' | 'flame' | 'engineer' | 'engineerWork'
 export type View = 'side' | 'front' | 'back'
 
 // The whole figure. kind picks the sculpt, view the side we see, prone lays the gunner down,
@@ -472,8 +472,9 @@ export function figure(kind: FigKind, view: View, prone: boolean, P: Pal, stump 
 }
 function figureBody(kind: FigKind, view: View, prone: boolean, P: Pal, stump: boolean, lit: boolean, grimeList: Grime | null) {
   GRIME = grimeList
-  POSE = `${prone || kind === 'rifleAim' ? 'fire' : 'walk'}.${view}`
+  POSE = `${prone || kind === 'rifleAim' || kind === 'engineerWork' ? 'fire' : 'walk'}.${view}`
   const { col, deep, ink } = P, T = K.gunThick, GL = K.gunLength, sd = K.stride
+  if (kind === 'engineer' || kind === 'engineerWork') { engineerBody(kind === 'engineerWork', view, P, stump); return }
   if (prone) {
     if (view === 'side') {
       baseDisc(-3, 12, 3.2, P); ctx.translate(0, -1.6)
@@ -613,6 +614,93 @@ function figureBody(kind: FigKind, view: View, prone: boolean, P: Pal, stump: bo
       const R = (K.gun === 'flared' ? 4.2 : K.gun === 'atgm' ? 3.8 : K.gun === 'disposable' ? 2.6 : 3.3) * T; ball(3.8, -17.6, R, deep, ink, 0.8); ball(3.8, -17.6, 1.9 * T, '#111')
     })
   }
+}
+// The engineer: shovel over the shoulder on the march; kneeling, digging with it, at a job (`work`).
+// His pistol stays in its holster: he only fights when he has to.
+function engineerBody(work: boolean, view: View, P: Pal, stump: boolean) {
+  const { col, deep, ink } = P, sd = K.stride
+  baseDisc(0, 7, 3, P); ctx.translate(0, -1.6)
+  if (view === 'side') {
+    if (work) {
+      leg(2, [[-1, -4.6], [-2.6, -0.9], [-7.8, -0.7]], [3, 2.6], deep, ink)
+      leg(1, [[0, -4.6], [5.2, -6], [5.4, 0]], [3, 3], col, ink)
+      dirtLegs([[-7.8, -0.7, -4.5, -0.8], [5.4, 0, 5.3, -2.4]])
+      gearSide(0, -4.6, 0.7, P, true)
+      limb(0, -4.6, 4, -9.6, 5.4, col, ink); shine(-1, -5.2, 2, -9)
+      holster(-1.2, -5.6, P)
+      strapsTorso(0, -4.6, 4, -9.6, 5.4, P)
+      if (stump) return
+      part('arm2', 3, -9.6, () => arm(3, -9.6, 5.4, -6.4, 2.1, col, ink))
+      part('weapon', 3.6, -9.4, () => shovel(3.6, -9.4, 12.6, 0.4, P))
+      part('arm1', 4, -9.4, () => arm(4, -9.4, 8.4, -5.2, 2.1, col, ink))
+      part('head', 5.6, -9.7, () => headSide(5.6, -12, P))
+      return
+    }
+    leg(2, [[-0.5, -10], [-4.5 * sd, 0]], [3], deep, ink); leg(1, [[0.5, -10], [4 * sd, 0]], [3], col, ink); dirtLegs([[-4.5 * sd, 0, -3.7 * sd, -2.8], [4 * sd, 0, 3.4 * sd, -2.8]])
+    packSide(-10, P)
+    limb(0, -10, 1, -16.5, 5.4, col, ink); shine(-1.4, -10.5, -0.6, -15.5); ctx.save(); ctx.translate(0.5, 0); grime(0.9); ctx.restore()
+    holster(-1.4, -11, P)
+    strapsSide(-10, -16.5, P)
+    if (stump) return
+    part('arm2', -2.7, -16.2, () => ball(-2.7, -16.2, 1.8, col, ink, 0.7))
+    part('head', 1.6, -16.9, () => headSide(1.6, -19.2, P))
+    part('weapon', 4.8, -13.2, () => shovel(4.8, -13.2, -5.4, -21.4, P))
+    part('arm1', 1, -15.2, () => arm(1, -15.2, 4.8, -13.4, 2.1, col, ink))
+    return
+  }
+  const front = view === 'front'
+  if (work) {
+    leg(1, [[-2, -4], [-3.4, 0]], [3], front ? deep : col, ink); leg(2, [[2, -4.2], [3.6, -3], [3.4, 0]], [3, 3], front ? col : deep, ink)
+    dirtLegs([[-3.4, 0, -3, -2.4], [3.4, 0, 3.4, -2.2]])
+    if (!front) part('weapon', 0.6, -8.6, () => shovel(0.6, -8.6, 0.8, 1.4, P))
+    limb(0, -4.4, 0, -9.4, 6.4, col, ink); ctx.save(); ctx.translate(0, 3.6); grime(1.4); ctx.restore()
+    strapsFront(6.6, P, !front)
+    if (stump) return
+    if (front) {
+      part('head', 0.6, -9.5, () => headFront(0.6, -12, P))
+      part('weapon', 0.6, -7.6, () => shovel(0.6, -7.6, 0.8, 1.4, P))
+      part('arm1', -2.8, -8.8, () => arm(-2.8, -8.8, 0, -6.4, 2.1, col, ink)); part('arm2', 2.8, -9.2, () => arm(2.8, -9.2, 1.2, -4.6, 2.1, col, ink))
+    } else {
+      packBack(7.2, P)
+      part('arm1', 2.6, -9.2, () => arm(2.6, -9.2, 1, -6, 2.1, col, ink))
+      part('head', 0.3, -9.4, () => headBack(0.3, -11.8, P))
+    }
+    return
+  }
+  leg(1, [[-1.2, -10], [-3 * sd, 0]], [3], front ? deep : col, ink); leg(2, [[1.2, -10], [3 * sd, 0]], [3], front ? col : deep, ink); dirtLegs([[-3 * sd, 0, -2.6 * sd, -3], [3 * sd, 0, 2.6 * sd, -3]])
+  if (!front) part('weapon', -2.6, -12, () => shovel(-2.2, -12.4, 3.4, -22.6, P))
+  limb(0, -10.5, 0, -16.5, 6.2, col, ink); shine(-2.2, -11, -2.2, -15.6); grime(1.4)
+  strapsFront(0, P, !front)
+  if (!front) packBack(0, P)
+  if (stump) return
+  if (front) {
+    part('head', 0, -16.8, () => headFront(0, -19.3, P))
+    part('weapon', 3.4, -11.6, () => shovel(3.2, -12, -2.4, -22.4, P))
+    part('arm1', -2.8, -16, () => arm(-2.8, -16, -3.4, -13.4, 2.1, col, ink)); part('arm2', 2.8, -16, () => arm(2.8, -16, 3.4, -12.6, 2.1, col, ink))
+  } else part('head', 0, -16.8, () => headBack(0, -19.3, P))
+}
+// a holstered pistol on the hip, side-on
+function holster(x: number, y: number, P: Pal) { ctx.fillStyle = P.deep; ctx.strokeStyle = P.ink; ctx.lineWidth = 0.5; rr(x - 1.2, y, 2.4, 3.4, 0.6); ctx.fill(); ctx.stroke() }
+// the engineer's tool: a shaft from the grip (x1, y1) to the head (x2, y2). shovel: a D-grip and a pointed
+// blade; spade: a long shaft with a square blade; pick: a curved double head across the end.
+function shovel(x1: number, y1: number, x2: number, y2: number, P: Pal) {
+  const L = K.gunLength, T = K.gunThick, ex = x1 + (x2 - x1) * L, ey = y1 + (y2 - y1) * L
+  const len = Math.hypot(ex - x1, ey - y1) || 1, ux = (ex - x1) / len, uy = (ey - y1) / len, nx = -uy, ny = ux
+  limb(x1, y1, ex, ey, 1 * T, P.deep, P.ink)
+  if (K.gun === 'pick') {
+    ctx.fillStyle = P.deep; ctx.strokeStyle = P.ink; ctx.lineWidth = 0.6; ctx.beginPath()
+    ctx.moveTo(ex - nx * 5 * T - ux * 1.6, ey - ny * 5 * T - uy * 1.6); ctx.quadraticCurveTo(ex + ux * 1.4, ey + uy * 1.4, ex + nx * 5 * T - ux * 1.6, ey + ny * 5 * T - uy * 1.6)
+    ctx.lineTo(ex + nx * 3 * T, ey + ny * 3 * T); ctx.quadraticCurveTo(ex - ux * 0.4, ey - uy * 0.4, ex - nx * 3 * T, ey - ny * 3 * T); ctx.closePath(); ctx.fill(); ctx.stroke()
+    return
+  }
+  const long = K.gun === 'spade', bw = (long ? 2.3 : 2) * T, bl = (long ? 4.2 : 4.6) * T
+  if (!long) { ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(x1 - nx * 1.3, y1 - ny * 1.3); ctx.lineTo(x1 - ux * 1.6, y1 - uy * 1.6); ctx.lineTo(x1 + nx * 1.3, y1 + ny * 1.3); ctx.stroke() }
+  ctx.fillStyle = P.col; ctx.strokeStyle = P.ink; ctx.lineWidth = 0.6; ctx.beginPath()
+  ctx.moveTo(ex - nx * bw, ey - ny * bw); ctx.lineTo(ex + nx * bw, ey + ny * bw)
+  if (long) { ctx.lineTo(ex + nx * bw + ux * bl, ey + ny * bw + uy * bl); ctx.lineTo(ex - nx * bw + ux * bl, ey - ny * bw + uy * bl) }
+  else { ctx.lineTo(ex + nx * bw * 0.8 + ux * bl * 0.75, ey + ny * bw * 0.8 + uy * bl * 0.75); ctx.lineTo(ex + ux * bl, ey + uy * bl); ctx.lineTo(ex - nx * bw * 0.8 + ux * bl * 0.75, ey - ny * bw * 0.8 + uy * bl * 0.75) }
+  ctx.closePath(); ctx.fill(); ctx.stroke()
+  ctx.strokeStyle = shineCol(0.9); ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(ex - nx * bw * 0.5 + ux * 0.8, ey - ny * bw * 0.5 + uy * 0.8); ctx.lineTo(ex - nx * bw * 0.4 + ux * bl * 0.6, ey - ny * bw * 0.4 + uy * bl * 0.6); ctx.stroke()
 }
 // the bazooka tube, side-on: (x1, y1) is the back end; flared adds a blast cone, rocket shows the warhead
 function tube(x1: number, y1: number, x2: number, y2: number, P: Pal) {
@@ -768,7 +856,7 @@ export function tankArrow(hull: number, P: Pal) {
 }
 
 // ---------- zoomed-out map icons: the shape says the role, the notch says the heading ----------
-const BODY_ICON: Record<string, [IconShape, IconMark]> = { rifle: ['circle', 'rifle'], mg: ['square', 'mgun'], bazooka: ['triangle', 'bazooka'], flame: ['diamond', 'flamer'], tank: ['pill', 'tank'] }
+const BODY_ICON: Record<string, [IconShape, IconMark]> = { rifle: ['circle', 'rifle'], mg: ['square', 'mgun'], bazooka: ['triangle', 'bazooka'], flame: ['diamond', 'flamer'], tank: ['pill', 'tank'], engineer: ['hexagon', 'shovel'] }
 // the icon a unit gets from its body alone
 export function bodyIcon(kind: string): UnitIcon {
   const [shape, mark] = BODY_ICON[bodyOf(kind)] ?? ['circle', 'rifle']
@@ -780,7 +868,7 @@ export function iconOf(kind: string): UnitIcon {
 }
 // Weapon and vehicle silhouettes: flat stencil shapes in ink, side view, muzzle or nose to the right,
 // hard-edged like the figures. Points are in s (half the icon size); holes are cut in the icon's fill.
-type Silhouette = 'rifle' | 'rifles' | 'mgun' | 'bazooka' | 'rocket' | 'flamer' | 'tank' | 'truck' | 'mortar' | 'grenade' | 'helmet'
+type Silhouette = 'rifle' | 'rifles' | 'mgun' | 'bazooka' | 'rocket' | 'flamer' | 'tank' | 'truck' | 'mortar' | 'grenade' | 'helmet' | 'shovel'
 type Pen = (c: CanvasRenderingContext2D, s: number, lw: number, fill: string) => void
 const sShape = (c: CanvasRenderingContext2D, s: number, pts: number[][]) => { c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x * s, y * s) : c.moveTo(x * s, y * s))); c.closePath(); c.fill() }
 const sBox = (c: CanvasRenderingContext2D, s: number, x: number, y: number, w: number, h: number) => c.fillRect(x * s, y * s, w * s, h * s)
@@ -866,6 +954,14 @@ const SILHOUETTE: Record<Silhouette, Pen> = {
     c.beginPath(); c.arc(0, 0.3 * s, 0.95 * s, Math.PI, TAU); c.fill() // steel pot
     sShape(c, s, [[-1.35, 0.25], [1.35, 0.25], [1.2, 0.45], [-1.2, 0.45]]) // brim
     c.strokeStyle = fill; sLine(c, s, lw * 0.8, [[-0.75, 0.05], [0.75, 0.05]]); c.strokeStyle = c.fillStyle as string // rim band
+  },
+  // the engineer's shovel, standing on a slant: D-grip up top, pointed blade down
+  shovel: (c, s, lw) => {
+    c.save(); c.rotate(0.6)
+    sBox(c, s, -0.09, -1.0, 0.18, 1.15) // shaft
+    c.lineWidth = lw * 1.2; c.beginPath(); c.moveTo(-0.32 * s, -0.9 * s); c.lineTo(0, -1.22 * s); c.lineTo(0.32 * s, -0.9 * s); c.closePath(); c.stroke() // D-grip
+    sShape(c, s, [[-0.42, 0.1], [0.42, 0.1], [0.38, 0.72], [0, 1.08], [-0.38, 0.72]]) // blade
+    c.restore()
   },
 }
 // the mark inside an icon, drawn around (0, y0) in ink; r is the icon's size

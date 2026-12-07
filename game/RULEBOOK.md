@@ -31,6 +31,29 @@ Regenerate with `npm run rulebook`.
 - ✓ The real campaign: every mission it names sits in one slot only
 - ✓ The real campaigns: a fresh start can play only the first desert operation
 
+## Engineers
+
+- ✓ Are a special called from a command post, but only on maps that have engineer jobs (STATS.units[k].engineer)
+- ✓ Only carry pistols: short range, weak shots
+- ✓ Hold on a job and they walk over and work on it: 8 s of work finishes it
+- ✓ A second engineer speeds the work up by 50%
+- ✓ An engineer works only within 34 px of the job, standing still and not pinned
+- ✓ Men without engineers can't take a job; pressing a job finds it
+
+## Engineer jobs
+
+- ✓ A gate blocks the road until engineers open it
+- ✓ Blowing a building wrecks it and everyone in it: 30 px past its walls, 220 damage at the middle
+- ✓ A minefield holds 2.2 mines per 10,000 square px (at least 4)
+- ✓ Anyone who comes within 9 px of a mine sets it off: 30 px blast, 160 damage, either side
+- ✓ Men route round a minefield where they can (a step inside counts x12)
+- ✓ Cleared mines are gone for good
+
+## Engineer jobs: bridges
+
+- ✓ A bridge marked "blow" stands until engineers blow it: everyone on it goes down, and the river closes
+- ✓ A bridge marked "broken" starts down; engineers rebuild it and the river can be crossed there
+
 ## Mission triggers: the building blocks every mission script is made of
 
 - ✓ After: fires once, that many seconds into the mission
@@ -146,6 +169,7 @@ Regenerate with `npm run rulebook`.
 
 - ✓ Are listed as missions 3 on, after the missions written in code
 - ✓ The commander bot can win Operation Mudlark (swamp, destroy)
+- ✓ The commander bot can win Operation Spillway (swamp, destroy)
 - ✓ The commander bot can win Operation Brickyard (urban, hold)
 
 ## Sending a new map to the game
@@ -167,28 +191,28 @@ Regenerate with `npm run rulebook`.
 
 ## Soldiers and vehicles
 
-- ✓ Health: rifle 100, mg 110, bazooka 100, flame 130, tank 520
-- ✓ Speed in px per second (men walk x0.9 of it on a Move): rifle 26, mg 22, bazooka 25, flame 27, tank 30
-- ✓ Sight: an enemy standing still is spotted at x0.9 of it: rifle 200, mg 220, bazooka 210, flame 180, tank 230
-- ✓ Profile: how easy each one is to hit (machine gunners lie prone): rifle 1, mg 0.6, bazooka 1, flame 1.1, tank 1
-- ✓ Size: nobody stands closer than their two sizes added up (rifle 5, mg 5, bazooka 5, flame 5, tank 16)
+- ✓ Health: rifle 100, mg 110, bazooka 100, flame 130, tank 520, engineer 90
+- ✓ Speed in px per second (men walk x0.9 of it on a Move): rifle 26, mg 22, bazooka 25, flame 27, tank 30, engineer 26
+- ✓ Sight: an enemy standing still is spotted at x0.9 of it: rifle 200, mg 220, bazooka 210, flame 180, tank 230, engineer 190
+- ✓ Profile: how easy each one is to hit (machine gunners lie prone): rifle 1, mg 0.6, bazooka 1, flame 1.1, tank 1, engineer 1
+- ✓ Size: nobody stands closer than their two sizes added up (rifle 5, mg 5, bazooka 5, flame 5, tank 16, engineer 5)
 
 ## Weapons
 
-- ✓ Range: each weapon fires at an enemy just inside it, not just outside (rifle 210, mg 250, bazooka 245, cannon 245, flame 90)
-- ✓ Cooldown: seconds between shots, give or take a little (rifle 1.9, mg 2.4, bazooka 3.8, cannon 3, flame 0.25)
+- ✓ Range: each weapon fires at an enemy just inside it, not just outside (rifle 210, mg 250, bazooka 245, cannon 245, flame 90, pistol 110)
+- ✓ Cooldown: seconds between shots, give or take a little (rifle 1.9, mg 2.4, bazooka 3.8, cannon 3, flame 0.25, pistol 1.6)
 - ✓ A machine gun fires bursts of 6 rounds, 0.08 s apart
-- ✓ Accuracy and falloff: the hit chance is accuracy up close and drops by falloff at max range (rifle 0.5 / 0.6, mg 0.3 / 0.5, bazooka 0.85 / 0.25, cannon 0.55 / 0.4)
+- ✓ Accuracy and falloff: the hit chance is accuracy up close and drops by falloff at max range (rifle 0.5 / 0.6, mg 0.3 / 0.5, bazooka 0.85 / 0.25, cannon 0.55 / 0.4, pistol 0.4 / 0.6)
 - ✓ The flamethrower never misses: everything in its cone burns
 - ✓ A bullet or flame hit does its damage to a man, and x vsArmor to a tank (rifle 38 / x0.04, mg 30 / x0.5, flame 11 / x0.3)
 - ✓ A bazooka rocket that hits does 190 damage (x1 to a tank), and its blast hurts everyone within 22 px (up to 55 more)
 - ✓ A bazooka rocket flies at 230 px per second
 - ✓ A tank shell bursts where it lands: up to 50 damage within 28 px. A direct hit on another tank adds 40 x0.45
-- ✓ Suppress: how much one hit pins the target (rifle 0.18, mg 0.34, flame 0.35)
+- ✓ Suppress: how much one hit pins the target (rifle 0.18, mg 0.34, flame 0.35, pistol 0.08)
 - ✓ Setup: mg and bazooka stop to fire, even on Attack; the others shoot on the move
 - ✓ The flame cone is 0.42 radians either side of where the flamer aims
 - ✓ Riflemen near a tank lob a grenade every 7 s or so; 55.00000000000001% land on it
-- ✓ Only units with grenades throw them: rifle yes, mg no, bazooka no, flame no, tank no
+- ✓ Only units with grenades throw them: rifle yes, mg no, bazooka no, flame no, tank no, engineer no
 - ✓ Bullets barely scratch a tank: rifles do 4% damage to armor
 - ✓ A bazooka rocket is a real projectile that takes time to fly
 - ✓ A rocket aimed at a man mostly overshoots him: accuracy against men is x0.3
@@ -242,7 +266,7 @@ Regenerate with `npm run rulebook`.
 
 ## Special units: called in from a command post
 
-- ✓ Pool, cooldown and first call: mg 3 / 25 s / 0 s, bazooka 3 / 25 s / 0 s, tank 2 / 60 s / 20 s, flame 2 / 70 s / 40 s
+- ✓ Pool, cooldown and first call: mg 3 / 25 s / 0 s, bazooka 3 / 25 s / 0 s, tank 2 / 60 s / 20 s, flame 2 / 70 s / 40 s, engineer 2 / 45 s / 0 s
 - ✓ Each special comes from a small pool; once it is empty, no more can be called
 - ✓ After a call, that special is on cooldown
 - ✓ Specials arrive at the command post nearest where you need them
