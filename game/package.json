@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && vite build -c vite.battle.config.ts && vite build -c vite.sfx.config.ts && vite build -c vite.units.config.ts && vite build -c vite.hud.config.ts && vite build -c vite.powers.config.ts && vite build -c vite.maps.config.ts",
+    "build": "vite build && vite build -c vite.battle.config.ts && vite build -c vite.sfx.config.ts && vite build -c vite.units.config.ts && vite build -c vite.hud.config.ts && vite build -c vite.powers.config.ts && vite build -c vite.maps.config.ts && vite build -c vite.campaign.config.ts",
     "lab": "vite lab",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

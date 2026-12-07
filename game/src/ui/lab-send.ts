@@ -54,6 +54,16 @@ export function smallEdits(file: string, path: (string | number)[], now: unknown
   return [{ file, path, value: now }]
 }
 
+/** Edits for a whole exported list (a path of just its name, which the writer can't replace in one
+ *  go): item by item, then items added at the end or taken off it. */
+export function listEdits(file: string, name: string, now: unknown[], was: unknown[]): Edit[] {
+  const out: Edit[] = []
+  for (let i = 0; i < Math.min(now.length, was.length); i++) out.push(...smallEdits(file, [name, i], now[i], was[i]))
+  for (let i = was.length; i < now.length; i++) out.push({ file, path: [name, i], value: now[i] })
+  for (let i = was.length - 1; i >= now.length; i--) out.push({ file, path: [name, i], value: null })
+  return out
+}
+
 /** The issue for these edits: its title, body and the link that opens it pre-filled. */
 export function issueFor(lab: string, labName: string, edits: Edit[]) {
   const n = edits.length

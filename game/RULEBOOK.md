@@ -27,6 +27,8 @@ Regenerate with `npm run rulebook`.
 - ✓ A win reports what it just opened, so the report can say so
 - ✓ Playtest mode (/play/?playtest) opens every operation and every campaign, without touching progress
 - ✓ A win is on file once the mission saved a win (or, from older saves, any Speed medal, which only a win earns)
+- ✓ Chapters can hold any number of operations, from any biome, and an empty chapter never blocks
+- ✓ The real campaign: every mission it names sits in one slot only
 - ✓ The real campaigns: a fresh start can play only the first desert operation
 
 ## Mission triggers: the building blocks every mission script is made of
@@ -100,6 +102,8 @@ Regenerate with `npm run rulebook`.
 
 - ✓ Every setting a lab can send is written out plainly in its data file, so Send to game can find it
 - ✓ The unit lab can set which specials each mission calls in, in the mission's own file
+- ✓ The campaign lab can rewrite the whole campaign: new chapters, missions moved, slots taken out
+- ✓ The campaign lab can also cut the campaign down to fewer chapters
 - ✓ Every lab with Copy settings also has Send to game
 - ✓ The issue link carries the changes when they fit (7500 characters); bigger sends go by clipboard
 

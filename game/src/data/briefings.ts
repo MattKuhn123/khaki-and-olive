@@ -92,15 +92,18 @@ export const BRIEFINGS: Record<string, Briefing> = {
   },
 }
 
-/** Each biome is a campaign of three missions. A slot is a mission id, or a name still in planning. */
-export interface Campaign { biome: 'desert' | 'swamp' | 'alpine' | 'capital'; tab: string; title: string; line: string; slots: ({ mission: string; where: string } | { plan: string })[] }
+/** The campaign, in play order: chapters (any number), each a list of operations (any number, any biome).
+ *  A slot is a mission id with the place it's fought, or a name still in planning. Set in the campaign
+ *  lab (/campaign/), which sends this whole list. A mission sits in at most one slot. */
+export type CampaignSlot = { mission: string; where: string } | { plan: string }
+export interface Campaign { tab: string; title: string; line: string; slots: CampaignSlot[] }
 export const CAMPAIGNS: Campaign[] = [
-  { biome: 'desert', tab: 'Desert', title: 'The dry country', line: 'The junta holds every road out of the desert. We break out, we regroup, we push north.',
+  { tab: 'Desert', title: 'The dry country', line: 'The junta holds every road out of the desert. We break out, we regroup, we push north.',
     slots: [{ mission: 'sandbox', where: 'Wadi crossing' }, { plan: 'Oil fields' }, { plan: 'Desert airfield' }] },
-  { biome: 'swamp', tab: 'Swamp', title: 'The bayou', line: 'They think the swamp will slow us down. It will not.',
+  { tab: 'Swamp', title: 'The bayou', line: 'They think the swamp will slow us down. It will not.',
     slots: [{ mission: 'c-mudlark', where: 'Bayou depots' }, { plan: 'Stilt village' }, { plan: 'River barges' }] },
-  { biome: 'alpine', tab: 'Alpine', title: 'The high pass', line: 'The mountain road is the only way north. We take it, ridge by ridge.',
+  { tab: 'Alpine', title: 'The high pass', line: 'The mountain road is the only way north. We take it, ridge by ridge.',
     slots: [{ mission: 'frost', where: 'Convoy over the pass' }, { plan: 'Cable car line' }, { plan: 'Pine ridge' }] },
-  { biome: 'capital', tab: 'Capital', title: 'The capital', line: 'This is where it ends. We take back the capital, street by street.',
+  { tab: 'Capital', title: 'The capital', line: 'This is where it ends. We take back the capital, street by street.',
     slots: [{ mission: 'c-brickyard', where: 'Canal town' }, { plan: 'Government quarter' }, { plan: 'The plaza' }] },
 ]

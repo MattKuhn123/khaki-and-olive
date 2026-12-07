@@ -1,14 +1,15 @@
-// Campaign progress: operations open one at a time, and clearing a biome opens the next.
+// Campaign progress: operations open one at a time, and clearing a chapter opens the next.
+// Matt sets the chapters and their order in the campaign lab (/campaign/).
 import { describe, expect, it } from 'vitest'
 import { CAMPAIGNS, type Campaign } from '../src/data/briefings'
 import { allMissions } from '../src/missions'
 import { campaignState, isWon, newlyOpened } from '../src/sim/campaign'
 
-// a made-up campaign list: two biomes of three, one slot still in planning
+// a made-up campaign list: three chapters, some slots still in planning
 const C: Campaign[] = [
-  { biome: 'desert', tab: 'Desert', title: '', line: '', slots: [{ mission: 'd1', where: '' }, { mission: 'd2', where: '' }, { plan: 'later' }] },
-  { biome: 'swamp', tab: 'Swamp', title: '', line: '', slots: [{ mission: 's1', where: '' }, { mission: 's2', where: '' }, { mission: 's3', where: '' }] },
-  { biome: 'alpine', tab: 'Alpine', title: '', line: '', slots: [{ mission: 'a1', where: '' }, { plan: 'later' }, { plan: 'later' }] },
+  { tab: 'Desert', title: '', line: '', slots: [{ mission: 'd1', where: '' }, { mission: 'd2', where: '' }, { plan: 'later' }] },
+  { tab: 'Swamp', title: '', line: '', slots: [{ mission: 's1', where: '' }, { mission: 's2', where: '' }, { mission: 's3', where: '' }] },
+  { tab: 'Alpine', title: '', line: '', slots: [{ mission: 'a1', where: '' }, { plan: 'later' }, { plan: 'later' }] },
 ]
 const built = new Set(['d1', 'd2', 's1', 's2', 's3', 'a1'])
 const st = (wins: string[], playtest = false) => campaignState(C, built, id => wins.includes(id), playtest)
@@ -16,25 +17,25 @@ const st = (wins: string[], playtest = false) => campaignState(C, built, id => w
 describe('Campaign: unlocking operations in order', () => {
   it('a fresh start opens only the first campaign, and only its first operation', () => {
     const s = st([])
-    expect(s.biomes).toEqual(['open', 'locked', 'locked'])
+    expect(s.chapters).toEqual(['open', 'locked', 'locked'])
     expect(s.missions).toEqual({ d1: 'open', d2: 'locked', s1: 'locked', s2: 'locked', s3: 'locked', a1: 'locked' })
   })
   it('winning an operation opens the next one in its campaign; won ones stay open to replay', () => {
     const s = st(['d1'])
-    expect(s.missions.d1).toBe('open'); expect(s.missions.d2).toBe('open'); expect(s.biomes[1]).toBe('locked')
+    expect(s.missions.d1).toBe('open'); expect(s.missions.d2).toBe('open'); expect(s.chapters[1]).toBe('locked')
   })
   it('winning every built operation in a campaign opens the next campaign and its first operation', () => {
     const s = st(['d1', 'd2'])
     expect(s.cleared[0]).toBe(true)
-    expect(s.biomes).toEqual(['open', 'open', 'locked'])
+    expect(s.chapters).toEqual(['open', 'open', 'locked'])
     expect(s.missions.s1).toBe('open'); expect(s.missions.s2).toBe('locked')
   })
   it('slots still in planning never block: two built desert operations are the whole desert for now', () => {
-    expect(st(['d1', 'd2']).biomes[1]).toBe('open')
+    expect(st(['d1', 'd2']).chapters[1]).toBe('open')
   })
   it('campaigns go strictly in order: wins further on do not open anything while an earlier campaign is unfinished', () => {
     const s = st(['s1', 's2', 's3'])
-    expect(s.biomes).toEqual(['open', 'locked', 'locked'])
+    expect(s.chapters).toEqual(['open', 'locked', 'locked'])
     expect(s.missions.a1).toBe('locked')
   })
   it('a win reports what it just opened, so the report can say so', () => {
@@ -43,7 +44,7 @@ describe('Campaign: unlocking operations in order', () => {
   })
   it('playtest mode (/play/?playtest) opens every operation and every campaign, without touching progress', () => {
     const s = st([], true)
-    expect(s.biomes.every(b => b === 'open')).toBe(true)
+    expect(s.chapters.every(b => b === 'open')).toBe(true)
     expect(Object.values(s.missions).every(m => m === 'open')).toBe(true)
     expect(s.cleared).toEqual([false, false, false])
   })
@@ -52,6 +53,20 @@ describe('Campaign: unlocking operations in order', () => {
     expect(isWon({ speed: 1 })).toBe(true)
     expect(isWon({ carnage: 3 })).toBe(false)
     expect(isWon({})).toBe(false)
+  })
+  it('chapters can hold any number of operations, from any biome, and an empty chapter never blocks', () => {
+    const free: Campaign[] = [
+      { tab: 'One', title: '', line: '', slots: [{ mission: 'd1', where: '' }, { mission: 's1', where: '' }, { mission: 'a1', where: '' }, { mission: 'd2', where: '' }] },
+      { tab: 'Empty', title: '', line: '', slots: [] },
+      { tab: 'Two', title: '', line: '', slots: [{ mission: 's2', where: '' }] },
+    ]
+    const s = campaignState(free, built, id => ['d1', 's1', 'a1', 'd2'].includes(id))
+    expect(s.chapters).toEqual(['open', 'open', 'open'])
+    expect(s.missions.s2).toBe('open')
+  })
+  it('the real campaign: every mission it names sits in one slot only', () => {
+    const ids = CAMPAIGNS.flatMap(c => c.slots.flatMap(x => 'mission' in x ? [x.mission] : []))
+    expect(new Set(ids).size).toBe(ids.length)
   })
   it('the real campaigns: a fresh start can play only the first desert operation', () => {
     const ids = new Set(allMissions().map(m => m.id))
