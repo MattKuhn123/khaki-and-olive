@@ -110,6 +110,15 @@ function drainEvents() {
     else { if (ev.e === 'death' && ev.side === 'khaki' && ev.kind === 'rifle') queueTip('respawn'); rend.apply(ev, play) }
   }
 }
+// Laptop log: lines keep their full height (no squashing), so when the box is short the oldest whole lines
+// drop out until the rest fit. Red lines go last, the where-to-tap cue never does.
+function fitRadioLog(el: HTMLElement) {
+  if (el.parentElement?.id !== 'radioBox' || !el.clientHeight) return
+  // lines sit at the bottom, so extra spills off the top where scrollHeight can't see it: compare the stack's span instead
+  const fits = () => { const a = el.firstElementChild, z = el.lastElementChild; return !a || !z || z.getBoundingClientRect().bottom - a.getBoundingClientRect().top <= el.clientHeight + 1 }
+  const drop = (sel: string) => { for (const d of [...el.querySelectorAll<HTMLElement>(sel)]) { if (fits()) return; d.remove() } }
+  drop(':scope > div:not(.act):not(.cue)'); drop(':scope > div.act:not(.lastact)'); drop(':scope > div.act')
+}
 function showBanner(t: string, p: string, dur = 5) { $('bannerT').textContent = t; $('bannerP').textContent = p; $('banner').hidden = false; banner = { until: performance.now() + dur * 1000 } }
 // The radio strip also carries the one thing to do next (where to tap after arming a call-in or a power).
 let radioCue = ''
@@ -119,7 +128,8 @@ function uiRadio() {
   const el = $('radio')
   el.innerHTML = pinned.map((m, i) => `<div class="act${i === pinned.length - 1 ? ' lastact' : ''}${sim && sim.t - m.t < 0.7 ? ' fresh' : ''}"><b>${m.from}:</b> ${m.text}</div>`).join('')
     + log.map((m, i) => `<div class="${m.from === 'CMD' ? 'hq' : ''} ${i < log.length - 3 ? 'old' : ''}"><b>${m.from}:</b> ${m.text}</div>`).join('') + (radioCue ? `<div class="cue">${radioCue}</div>` : '')
-  const shown = pinned.length + log.length + (radioCue ? 1 : 0)
+  fitRadioLog(el)
+  const shown = el.children.length
   el.classList.toggle('empty', !shown); el.classList.toggle('hasact', pinned.length > 0); el.classList.toggle('hascue', !!radioCue); el.style.setProperty('--radio-lines', String(Math.max(max, radioCue ? 1 : 0)))
 }
 
@@ -160,11 +170,26 @@ function buildCards() {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'squad' + (sq.role !== 'rifle' ? ' special' : '')
     const role = sq.role === 'rifle' ? 'Riflemen' : sq.role === 'para' ? 'Paratroopers' : STATS.specials[sq.special!].label
     b.id = 'sq-' + sq.num
-    b.innerHTML = `<span class="sq-key">${sq.num}</span><span class="sq-name">${sq.name}</span><span class="sq-role">${role}</span><span class="pips"></span><span class="sq-order"></span>`
+    b.innerHTML = `<span class="sq-key">${sq.num}</span><span class="sq-name">${sq.name}</span><span class="sq-tag">${sq.key}</span><span class="sq-role">${role}</span><span class="pips"></span><span class="sq-order"></span>`
     b.addEventListener('click', () => { if (sq === selected && !allSel) return deselect(); select(sq); const al = sq.members.filter(m => m.alive); if (al.length && rend.view.zoom > 1.05) { const c = centroid(al); rend.centerOn(c.x, c.y - 60) } })
     box.appendChild(b); cardEls.set(sq, b)
   }
+  fitCards()
 }
+// Phone: every squad card stays on screen. When full-size cards don't fit in one row, they shrink to
+// their map tag (R1, G1...) and wrap onto a second row, All standing tall at the start.
+function fitCards() {
+  const box = $('squads'), n = cardEls.size
+  box.classList.remove('compact')
+  if (!matchMedia('(max-width:820px)').matches || !n) return
+  const all = $('sq-all'), allW = all.offsetParent ? all.offsetWidth + 4 : 0
+  const room = box.clientWidth - allW
+  if (n * (hud.squads.cardMinWidth + 4) <= room + 4) return
+  const cols = Math.max(1, Math.floor((room + 4) / (hud.squads.compactWidth + 4))), rows = Math.ceil(n / cols)
+  box.style.setProperty('--sq-cc', String(Math.ceil(n / rows))); box.style.setProperty('--sq-rows', String(rows))
+  box.classList.add('compact')
+}
+new ResizeObserver(() => fitCards()).observe($('squads').parentElement!)
 $('fallBtn').innerHTML = icon('fallback', 22)
 $('fallBtn').addEventListener('click', () => { if (selected) for (const q of allSel ? liveSquads() : [selected]) fallBack(q) })
 function fallBack(sq: Squad) {
@@ -550,7 +575,7 @@ document.querySelectorAll<HTMLElement>('[data-stat]').forEach(el => { el.textCon
 function fitVV() { try { const h = window.visualViewport ? window.visualViewport.height : window.innerHeight; document.documentElement.style.setProperty('--vvh', Math.round(Math.min(h, window.innerHeight)) + 'px') } catch (_) { /* */ } }
 // Phones keep the radio as a strip under the map; laptops move it into the side panel under Call in.
 function placeRadio() { const r = $('radio'), onMap = radioHome(phoneQ()) === 'map', home = onMap ? $('mapwrap') : $('radioBox'); if (r.parentElement !== home) { if (onMap) home.insertBefore(r, $('banner')); else home.appendChild(r); uiRadio() } }
-placeRadio(); window.addEventListener('resize', placeRadio)
+placeRadio(); window.addEventListener('resize', () => { placeRadio(); uiRadio() })
 fitVV(); window.addEventListener('resize', fitVV); window.visualViewport?.addEventListener('resize', fitVV)
 function closeBrief() {
   $('brief').hidden = true
