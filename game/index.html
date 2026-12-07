@@ -59,7 +59,7 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
 .squad.sel{border-color:var(--khaki);box-shadow:inset 0 0 0 1px var(--khaki)}
 .squad.dead{opacity:.45;cursor:default}
 .sq-key{font:500 11px var(--f-mono);color:var(--muted);border:1px solid var(--line);border-radius:2px;padding:0 4px;grid-row:span 3;align-self:start;margin-top:3px}
-.sq-name{font:400 17px var(--f-display);color:var(--khaki);letter-spacing:.03em}
+.sq-name{font:400 17px var(--f-display);color:var(--khaki);letter-spacing:.03em;white-space:nowrap}
 .sq-role{font-size:13px;color:var(--muted);justify-self:end}
 .pips{display:flex;gap:3px;grid-column:2/4}
 .pip{width:10px;height:10px;border-radius:50%;background:var(--khaki);box-shadow:inset 0 -2px 0 rgba(0,0,0,.25)}
@@ -377,7 +377,7 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
       <section class="bpage manual" data-p="0"><div id="bMission"></div><ul id="bRules"></ul></section>
     <section class="bpage manual" data-p="1" hidden><h3>Units</h3><div class="tablewrap"><table>
       <tr><th>Unit</th><th>Beats</th><th>How it works</th></tr>
-      <tr><td>Riflemen</td><td>Nobody in particular</td><td>Alpha and Bravo to start. The dead stay dead, but you can call a fresh squad (the rifle icon under the squads) as often as you like, up to 4 on the field. Close to a tank they lob grenades.</td></tr>
+      <tr><td>Riflemen</td><td>Nobody in particular</td><td>Rifles 1 and Rifles 2 to start. The dead stay dead, but you can call a fresh squad (the rifle icon under the squads) as often as you like, up to 4 on the field. Close to a tank they lob grenades.</td></tr>
       <tr><td>MG team</td><td>Bazookas</td><td>Two machine gunners lying prone. Long tracer bursts shred and pin infantry. Bullets just spark off tanks.</td></tr>
       <tr><td>Bazookas</td><td>Tanks</td><td>Two rocket men. A slow rocket wrecks armor, but it overshoots small men.</td></tr>
       <tr><td>Tank</td><td>MG teams</td><td>Bullets bounce off. The cannon bursts where it lands. Bazookas kill it.</td></tr>

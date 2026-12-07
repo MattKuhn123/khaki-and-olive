@@ -28,7 +28,7 @@ describe('Radio: what matters stays on screen', () => {
 
   it('a flare request stays up until it is answered or burns out, not just for a while', () => {
     const f = feed()
-    f.hear({ from: 'Alpha', text: 'Pinned in C3! Flare is up, requesting artillery!', tier: 'act', key: 'request', sticky: true }, 0)
+    f.hear({ from: 'Rifles 1', text: 'Pinned in C3! Flare is up, requesting artillery!', tier: 'act', key: 'request', sticky: true }, 0)
     f.tick(999)
     expect(f.pinned).toHaveLength(1)
     f.done('request')
@@ -44,20 +44,20 @@ describe('Radio: what matters stays on screen', () => {
 
   it(`the same kind of chatter within ${K.chatMerge} s folds into one line that names every sector`, () => {
     const f = feed()
-    expect(f.hear({ from: 'Alpha', text: SECTOR_LINES.contact.replace('{s}', 'C3'), key: 'contact', s: 'C3' }, 0)).toBe('chat')
-    expect(f.hear({ from: 'Bravo', text: SECTOR_LINES.contact.replace('{s}', 'D4'), key: 'contact', s: 'D4' }, 1)).toBe('merged')
+    expect(f.hear({ from: 'Rifles 1', text: SECTOR_LINES.contact.replace('{s}', 'C3'), key: 'contact', s: 'C3' }, 0)).toBe('chat')
+    expect(f.hear({ from: 'Rifles 2', text: SECTOR_LINES.contact.replace('{s}', 'D4'), key: 'contact', s: 'D4' }, 1)).toBe('merged')
     const l = f.log[f.log.length - 1]
     expect(l.text).toBe(CHAT_MERGED.contact.replace('{s}', 'C3, D4'))
-    expect(l.from).toBe('Alpha & Bravo')
+    expect(l.from).toBe('Rifles 1 & Rifles 2')
   })
 
   it(`other chatter sooner than ${K.chatGap} s after the last chatter line is skipped; Command and your own orders never are`, () => {
     const f = feed()
-    f.hear({ from: 'Alpha', text: 'Contact, C3!', key: 'contact', s: 'C3' }, 0)
-    expect(f.hear({ from: 'Bravo', text: 'Man down. 3 left.', key: 'down' }, K.chatGap / 2)).toBe('skipped')
+    f.hear({ from: 'Rifles 1', text: 'Contact, C3!', key: 'contact', s: 'C3' }, 0)
+    expect(f.hear({ from: 'Rifles 2', text: 'Man down. 3 left.', key: 'down' }, K.chatGap / 2)).toBe('skipped')
     expect(f.hear({ from: 'CMD', text: 'Well is ours! Hold it!' }, K.chatGap / 2)).toBe('news')
-    expect(f.hear({ from: 'Bravo', text: 'Moving on C3!', cmd: true }, K.chatGap / 2)).toBe('chat')
-    expect(f.hear({ from: 'Bravo', text: 'Man down. 3 left.', key: 'down' }, K.chatGap + 0.1)).toBe('chat')
+    expect(f.hear({ from: 'Rifles 2', text: 'Moving on C3!', cmd: true }, K.chatGap / 2)).toBe('chat')
+    expect(f.hear({ from: 'Rifles 2', text: 'Man down. 3 left.', key: 'down' }, K.chatGap + 0.1)).toBe('chat')
   })
 
   it('squads tag their chatter with its kind and sector, so it can fold', () => {
