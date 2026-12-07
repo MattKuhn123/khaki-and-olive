@@ -342,7 +342,7 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
     <div class="mapctl"><button type="button" id="zin" aria-label="Zoom all the way in">+</button><button type="button" id="zout" aria-label="Zoom out">−</button><button type="button" id="zfit">Fit</button></div>
   </div>
   <aside>
-    <div class="box box-squads"><h3>Squads</h3><div class="sqrow"><div class="squads" id="squads"></div><button type="button" class="fallbtn" id="fallBtn" title="Fall back to the trucks (H)" aria-label="Fall back"></button></div></div>
+    <div class="box box-squads"><h3>Squads</h3><div class="sqrow"><div class="squads" id="squads"></div><button type="button" class="fallbtn" id="fallBtn" title="Fall back (H)" aria-label="Fall back"></button></div></div>
     <div class="box box-callin"><h3>Call in</h3><div class="calls" id="callin"></div></div>
     <div class="box box-radio" id="radioBox"><h3>Radio</h3></div>
   </aside>
@@ -351,6 +351,7 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
 <div class="modal dossier" id="ms" hidden>
   <div class="dsr" role="dialog" aria-label="Operations">
     <div class="dsr-top"><span></span><span>Khaki Command · Operations</span></div>
+    <div class="sheet bootslip" id="msBoot"></div>
     <div class="ctabs" id="msTabs" role="tablist"></div>
     <div class="sheet" id="msSheet"></div>
   </div>
@@ -384,8 +385,8 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
       <tr><td>Attack</td><td>Runs in, shooting on the move, and hunts down every enemy inside the sector: machine gunners pin, riflemen sneak round enemies behind cover, the rest charge. Storms any objective in it. Once it's clear, they hold it. The sector shows red, then blue.</td></tr>
       <tr><td>Defend</td><td>Goes in carefully, stopping to shoot back, takes the best cover inside the sector and fights anything that comes in. Never leaves it. The sector shows blue.</td></tr>
       <tr><td>Your tank or truck</td><td>Hold on it (right-click on a laptop) to escort it: the squad sticks close and shoots anything that comes near.</td></tr>
-    </table></div><p class="sub">On the way, an order never changes: only being pinned down stops a squad, and the radio says where. <b>Digging in:</b> anyone (olive too) who sits still for <span data-stat="digIn.time">20</span> s digs in. Dug-in men take less damage and are harder to pin until they move again. Flames, artillery and airstrikes ignore it. <b>Fall back</b> is the ↩ button at the end of the squad cards (or H): the squad sprints back to the trucks. A squad sitting quietly in cover lies low and is harder to spot. A missed bullet keeps flying and can hit the next olive behind the target.</p></section>
-    <section class="bpage manual" data-p="3" hidden><h3>Support powers</h3><p class="sub">Tap a power, then tap the map. Timer powers recharge. Big booms cost command points (CP), earned by killing, capturing and surviving waves. They only hurt olive.</p><div class="tablewrap"><table id="bPowers"></table></div></section>
+    </table></div><p class="sub">On the way, an order never changes: only being pinned down stops a squad, and the radio says where. <b>Digging in:</b> anyone (olive too) who sits still for <span data-stat="digIn.time">20</span> s digs in. Dug-in men take less damage and are harder to pin until they move again. Flames, artillery and airstrikes ignore it. <b>Fall back</b> is the ↩ button at the end of the squad cards (or H): the squad sprints back to where it came in. A squad sitting quietly in cover lies low and is harder to spot. A missed bullet keeps flying and can hit the next olive behind the target.</p></section>
+    <section class="bpage manual" data-p="3" hidden><h3>Support powers</h3><p class="sub"><span class="tap-word">Tap</span> a power, then <span class="tap-word">tap</span> the map. Timer powers recharge. Big booms cost command points (CP), earned by killing, capturing and surviving waves. They only hurt olive.</p><p class="sub"><b>Aiming:</b> for an airstrike or napalm, press and drag the way the plane should fly. For artillery, press and drag outward to spread the shells wider.</p><p class="sub"><b>Flares:</b> a squad in trouble pops a red flare and asks for a power, and that power's button flashes. <span class="tap-word">Tap</span> it once to see the flare, and again to drop the power on it.</p><div class="tablewrap"><table id="bPowers"></table></div></section>
     </div>
     <div class="dsr-nav"><button id="bPrev" type="button">‹ Back</button><button id="bManual" type="button">Field manual</button><button class="go" id="beginBtn" type="button">Move out</button></div>
   </div>

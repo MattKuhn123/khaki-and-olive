@@ -3,7 +3,7 @@
 import type { OrderType } from './stats'
 
 export const ORDER_ACK: Record<OrderType, string> = {
-  move: 'Moving out.', attack: 'Going in.', defend: 'Digging in.', fallback: 'Falling back to the trucks.',
+  move: 'Moving out.', attack: 'Going in.', defend: 'Digging in.', fallback: 'Falling back!',
   suppress: 'Pinning them down.', flank: "They're dug in. Going around.", escort: 'Sticking close.',
 }
 /** Map tag and squad card text for what a squad is doing. */

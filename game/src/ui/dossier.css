@@ -169,3 +169,10 @@
 .squad.allcard{background:var(--khaki);border-color:var(--khaki)}
 .squad.allcard .sq-name{font-family:var(--f-display)}
 .cb .sub{font-family:var(--f-display);font-size:11px}
+
+/* Boot camp: a short slip above the campaign tabs */
+.bootslip{flex:none;padding:0 16px;margin-bottom:12px}
+.bootslip .op{border-bottom:0;padding:8px 0}
+/* Boot camp's pointer at the next button to press */
+.coach{position:relative;z-index:2;outline:3px solid #f2d27a!important;outline-offset:-3px;animation:coachGlow .7s ease-in-out infinite alternate}
+@keyframes coachGlow{to{outline-color:rgba(242,210,122,.25)}}

@@ -434,7 +434,7 @@ describe('Orders: pick a squad, pick a sector, Attack or Defend', () => {
     run(sim, 1.5)
     expect(sim.drainEvents().some(v => v.e === 'radio' && v.from === sq.name && v.text === SECTOR_LINES.contact.replace('{s}', 'C1'))).toBe(true)
   })
-  it('Fall back (the ↩ next to the squad cards) sends the squad running home to the trucks', () => {
+  it('Fall back (the ↩ next to the squad cards) sends the squad running back to where it came in', () => {
     const sim = arena()
     const sq = place(sim, 'khaki', ['rifle', 'rifle'], 450, 200)
     sim.sectorOrder(sq, 'attack', C2)
