@@ -127,12 +127,12 @@ export const STATS = {
 
   // ---------------- Riflemen: cheap, endless grunts ----------------
   riflemen: {
-    squads: 2,               // Alpha and Bravo
+    squads: 2,               // Rifles 1 and Rifles 2
     squadSize: 6,
     // Nobody respawns. Instead you call fresh rifle squads from a command post, as many as you like:
     cooldown: 10,            // wait between calls
     firstReady: 10,          // first call available this far in
-    cap: 4,                  // most rifle squads on the field at once (Alpha and Bravo count)
+    cap: 4,                  // most rifle squads on the field at once (the starting two count)
   },
 
   // ---------------- Special units: the triangle ----------------

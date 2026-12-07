@@ -8,7 +8,7 @@ Regenerate with `npm run rulebook`.
 
 - ✓ Each drill waits for the player: nothing happens until the order is given
 - ✓ A player who does as Command says gets through all 9 drills in order (attack, rifles, tank, engineer, nest, flare, air, defend, fallback) and wins
-- ✓ The coach points at the right button: Alpha first, then the sector to attack
+- ✓ The coach points at the right button: Rifles 1 first, then the sector to attack
 - ✓ No surprise flares: the only flare is the drill's own
 - ✓ It cannot be lost, and it has no quartermaster: the powers it teaches are issued
 
@@ -269,6 +269,7 @@ Regenerate with `npm run rulebook`.
 - ✓ Riflemen never run out: a fresh squad of 6 can be called every 10 s, as often as you like
 - ✓ Fresh rifle squads arrive at the command post nearest where you want them
 - ✓ At most 4 rifle squads can be on the field at once
+- ✓ Every squad is named by its type and a number: Rifles 1, Rifles 2... tagged R1, R2... on the map, like MG 1 (G1) or Tank 1 (T1)
 - ✓ A wiped-out rifle squad is gone for good: its card disappears
 - ✓ Losing riflemen does not count against Thrift
 - ✓ Riflemen lob grenades at a tank that gets close: grunts can kill armor, slowly

@@ -698,7 +698,7 @@ function frame(now: number) {
 }
 newGame(); fillBrief()
 // Inside the HUD lab (/hud/ loads this page with ?hudlab): skip the menus, start Sandbox quietly
-// with Alpha picked, and take new HUD settings from the lab as they change.
+// with Rifles 1 picked, and take new HUD settings from the lab as they change.
 const hudLab = new URLSearchParams(location.search).has('hudlab')
 if (hudLab) {
   AUD.on = false; tipsSeen = Object.fromEntries(Object.keys(TIPS).map(k => [k, 1]))

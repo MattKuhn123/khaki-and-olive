@@ -760,28 +760,32 @@ export class Renderer {
     }
     const squads = sim.squads.filter(sq => sq.side === 'khaki' && sq.members.some(m => m.alive))
     const al = squads.map(sq => sq.members.filter(m => m.alive))
-    const marks = edgeMarks(al.map(a => { const c = centroid(a); return this.w2s(c.x, c.y) }), view, h)
+    ctx.font = `400 ${fs}px "Saira Stencil One", Impact, sans-serif`
+    const chipW = Math.max(20, ...squads.map(sq => Math.max(16, Math.ceil(ctx.measureText(sq.key).width) + 6) + 4))
+    const marks = edgeMarks(al.map(a => { const c = centroid(a); return this.w2s(c.x, c.y) }), view, h, 3, chipW)
     const lead = (x: number, y0: number, y1: number) => { ctx.strokeStyle = 'rgba(24,26,19,.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke() }
     squads.forEach((sq, i) => {
       const s = selSet.has(sq), [st, scol, heat] = this.squadStatus(sq), mk = marks[i]
+      // the badge holds the squad's tag (R1, G2...): its role letter and number
+      ctx.font = `400 ${fs}px "Saira Stencil One", Impact, sans-serif`; const kw = Math.max(16, Math.ceil(ctx.measureText(sq.key).width) + 6)
       const words = !mk && tagShowsWords(this.tagStyle, s), alarm = !words && badgeAlarm(heat)
       const badge = (x: number, y: number) => {
-        ctx.fillStyle = s ? PAL.khaki : alarm ? '#e27a3b' : sq.role === 'special' ? '#4a4a2c' : '#3a3e30'; rr(ctx, x + 2, y - h / 2 + 2, 16, h - 4, 2); ctx.fill()
+        ctx.fillStyle = s ? PAL.khaki : alarm ? '#e27a3b' : sq.role === 'special' ? '#4a4a2c' : '#3a3e30'; rr(ctx, x + 2, y - h / 2 + 2, kw, h - 4, 2); ctx.fill()
         ctx.textBaseline = 'middle'; ctx.textAlign = 'center'
-        ctx.font = `400 ${fs}px "Saira Stencil One", Impact, sans-serif`; ctx.fillStyle = s || alarm ? '#231f12' : PAL.khaki; ctx.fillText(sq.key, x + 10, y + 1)
+        ctx.font = `400 ${fs}px "Saira Stencil One", Impact, sans-serif`; ctx.fillStyle = s || alarm ? '#231f12' : PAL.khaki; ctx.fillText(sq.key, x + 2 + kw / 2, y + 1)
       }
       if (mk) {
         // off screen: a letter chip on the edge with a notch pointing the way to the squad
-        const x = mk.x - 10, y = mk.y, ca = Math.cos(mk.ang), sa = Math.sin(mk.ang), tip = 16
-        ctx.fillStyle = 'rgba(24,26,19,.9)'; ctx.beginPath(); ctx.moveTo(mk.x + ca * tip, mk.y + sa * tip); ctx.lineTo(mk.x + ca * 9 - sa * 5, mk.y + sa * 9 + ca * 5); ctx.lineTo(mk.x + ca * 9 + sa * 5, mk.y + sa * 9 - ca * 5); ctx.fill()
-        rr(ctx, x, y - h / 2, 20, h, 3); ctx.fill(); if (s) { ctx.strokeStyle = PAL.khaki; ctx.lineWidth = 1.5; ctx.stroke() }
-        badge(x, y); this.tagRects.push({ sq, x, y: y - h / 2, w: 20, h, edge: true }); return
+        const cw = kw + 4, x = mk.x - cw / 2, y = mk.y, ca = Math.cos(mk.ang), sa = Math.sin(mk.ang), nb = Math.abs(ca) * cw / 2 + Math.abs(sa) * h / 2 - 1, tip = nb + 7
+        ctx.fillStyle = 'rgba(24,26,19,.9)'; ctx.beginPath(); ctx.moveTo(mk.x + ca * tip, mk.y + sa * tip); ctx.lineTo(mk.x + ca * nb - sa * 5, mk.y + sa * nb + ca * 5); ctx.lineTo(mk.x + ca * nb + sa * 5, mk.y + sa * nb - ca * 5); ctx.fill()
+        rr(ctx, x, y - h / 2, cw, h, 3); ctx.fill(); if (s) { ctx.strokeStyle = PAL.khaki; ctx.lineWidth = 1.5; ctx.stroke() }
+        badge(x, y); this.tagRects.push({ sq, x, y: y - h / 2, w: cw, h, edge: true }); return
       }
       const a = al[i], c = centroid(a); let top = a[0], bot = a[0]; for (const m of a) { if (m.y < top.y) top = m; if (m.y > bot.y) bot = m }
       const pt = this.w2s(c.x, top.y), pb = this.w2s(c.x, bot.y)
       const headroom = fig ? (top.armored ? 22 * this.TS : 31 * this.FS) * v.sc + 8 : 21, foot = fig ? (bot.armored ? 14 * this.TS * v.sc : 6) + 12 : 16
       ctx.font = `600 ${fs}px "Barlow Condensed", Arial Narrow, sans-serif`
-      const w = words ? 18 + 6 + ctx.measureText(st).width + 22 : 20
+      const w = words ? kw + 2 + 6 + ctx.measureText(st).width + 22 : kw + 4
       const x = clamp(pt.x - w / 2, view.x + 4, view.x + view.w - w - 4)
       const at = (cy: number): Box => ({ x, y: clamp(cy, view.y + h / 2 + 2, view.y + view.h - h / 2 - 2) - h / 2, w, h })
       // above the men, below them, then further up, whichever covers nobody
@@ -795,7 +799,7 @@ export class Renderer {
       this.tagRects.push({ sq, ...box })
       if (!words) return
       ctx.font = `600 ${fs}px "Barlow Condensed", Arial Narrow, sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'
-      ctx.fillStyle = scol; ctx.fillText(st, x + 24, y + 1)
+      ctx.fillStyle = scol; ctx.fillText(st, x + kw + 8, y + 1)
       const ex = x + w - 11
       if (a.some(m => sim.visO.has(m))) { ctx.strokeStyle = '#e27a3b'; ctx.fillStyle = '#e27a3b'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.ellipse(ex, y, 6, 3.6, 0, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(ex, y, 1.8, 0, 7); ctx.fill() }
       else { ctx.strokeStyle = '#7f7a66'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(ex - 6, y - 1); ctx.quadraticCurveTo(ex, y + 4, ex + 6, y - 1); ctx.stroke() }

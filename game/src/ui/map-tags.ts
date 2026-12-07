@@ -28,8 +28,9 @@ const hits = (a: Box, b: Box, pad = 2) => a.x < b.x + b.w + pad && a.x + a.w + p
  *  Chips on the same edge slide along that edge to make room, so they never stack inward over the map.
  *  Returns null for a squad that is on screen. `view` is the part of the map you can see. */
 export type EdgeMark = { x: number; y: number; edge: 'left' | 'right' | 'top' | 'bottom'; ang: number }
-export function edgeMarks(pts: { x: number; y: number }[], view: Box, size: number, gap = 3): (EdgeMark | null)[] {
-  const m = size / 2 + 8, L = view.x + m, R = view.x + view.w - m, T = view.y + m, B = view.y + view.h - m
+export function edgeMarks(pts: { x: number; y: number }[], view: Box, size: number, gap = 3, wide = size): (EdgeMark | null)[] {
+  // chips are `size` tall and up to `wide` across; keep room for the notch between chip and edge
+  const mx = wide / 2 + 8, my = size / 2 + 8, L = view.x + mx, R = view.x + view.w - mx, T = view.y + my, B = view.y + view.h - my
   const cx = view.x + view.w / 2, cy = view.y + view.h / 2
   const out = pts.map((p): EdgeMark | null => {
     if (p.x >= view.x && p.x <= view.x + view.w && p.y >= view.y && p.y <= view.y + view.h) return null
@@ -41,10 +42,10 @@ export function edgeMarks(pts: { x: number; y: number }[], view: Box, size: numb
   })
   // spread each edge's chips out along it: a sweep forward, then pulled back inside if the last ran off the end
   for (const edge of ['left', 'right', 'top', 'bottom'] as const) {
-    const vert = edge === 'left' || edge === 'right', k = vert ? 'y' : 'x', lo = vert ? T : L, hi = vert ? B : R
+    const vert = edge === 'left' || edge === 'right', k = vert ? 'y' : 'x', lo = vert ? T : L, hi = vert ? B : R, step = vert ? size : wide
     const row = out.filter((e): e is EdgeMark => !!e && e.edge === edge).sort((a, b) => a[k] - b[k])
-    for (let i = 1; i < row.length; i++) row[i][k] = Math.max(row[i][k], row[i - 1][k] + size + gap)
-    if (row.length && row[row.length - 1][k] > hi) { row[row.length - 1][k] = hi; for (let i = row.length - 2; i >= 0; i--) row[i][k] = Math.min(row[i][k], row[i + 1][k] - size - gap) }
+    for (let i = 1; i < row.length; i++) row[i][k] = Math.max(row[i][k], row[i - 1][k] + step + gap)
+    if (row.length && row[row.length - 1][k] > hi) { row[row.length - 1][k] = hi; for (let i = row.length - 2; i >= 0; i--) row[i][k] = Math.min(row[i][k], row[i + 1][k] - step - gap) }
     for (const e of row) e[k] = Math.max(lo, e[k])
   }
   return out

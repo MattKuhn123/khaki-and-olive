@@ -43,12 +43,26 @@ describe('Riflemen: cheap, endless grunts', () => {
     expect(n).toBe(STATS.riflemen.cap)
     expect(sim.riflesReady()).toBe(false)
   })
+  it('every squad is named by its type and a number: Rifles 1, Rifles 2... tagged R1, R2... on the map, like MG 1 (G1) or Tank 1 (T1)', () => {
+    const sim = arena({ rifles: true })
+    const first = sim.squads.filter(q => q.role === 'rifle')
+    expect(first.map(q => q.name)).toEqual(['Rifles 1', 'Rifles 2'].slice(0, first.length))
+    for (const q of first) for (const m of q.members) sim.kill(m, 'melt')
+    sim.rifles.readyAt = 0
+    const fresh = sim.callRifles()!
+    expect(fresh.name).toBe(`Rifles ${first.length + 1}`)
+    expect(fresh.key).toBe(`R${first.length + 1}`)
+    sim.specials.mg.readyAt = 0
+    const mg = sim.callSpecial('mg')!
+    expect(mg.name).toBe(`${STATS.specials.mg.short} 1`)
+    expect(mg.key).toBe('G1')
+  })
   it('a wiped-out rifle squad is gone for good: its card disappears', () => {
     const sim = arena({ rifles: true })
-    const alpha = sim.squads[0]
-    for (const m of alpha.members) sim.kill(m, 'melt')
+    const first = sim.squads[0]
+    for (const m of first.members) sim.kill(m, 'melt')
     run(sim, 5)
-    expect(sim.squads.includes(alpha)).toBe(false)
+    expect(sim.squads.includes(first)).toBe(false)
   })
   it('losing riflemen does not count against Thrift', () => {
     const sim = arena({ rifles: true })

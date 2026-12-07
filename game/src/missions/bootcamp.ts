@@ -43,7 +43,7 @@ const specialSquad = (sim: Sim) => khakiSquads(sim).find(q => q.role === 'specia
 const START: Record<Exclude<BootStep, 'done'>, (sim: Sim) => void> = {
   attack(sim) {
     sim.ms.foe = olive(sim, BOOT_SPOTS.attack, ['rifle', 'rifle', 'rifle'], 'Olive scouts')
-    sim.alert('CMD', `Welcome to boot camp, troops. Olive scouts in ${sectorName(sim.sectorOf(BOOT_SPOTS.attack[1]))}. Pick Alpha and attack that sector!`, 'drill', true)
+    sim.alert('CMD', `Welcome to boot camp, troops. Olive scouts in ${sectorName(sim.sectorOf(BOOT_SPOTS.attack[1]))}. Pick Rifles 1 and attack that sector!`, 'drill', true)
   },
   rifles(sim) { sim.alert('CMD', 'Riflemen never run out. The dead stay dead, but you can always call a fresh squad. Call one now!', 'drill', true) },
   tank(sim) {
@@ -173,8 +173,8 @@ export const bootcamp: MissionDef = {
     switch (s) {
       case 'attack': {
         const sec = sim.sectorOf(BOOT_SPOTS.attack[1]), name = sectorName(sec)
-        if (ordered(sim, sec, 'attack')) return { text: `Alpha is on its way. Clear ${name}.`, at: foeAt }
-        if (!sel) return { text: '{Tap} Alpha to pick it.', el: card(alpha(sim)) }
+        if (ordered(sim, sec, 'attack')) return { text: `Rifles 1 is on its way. Clear ${name}.`, at: foeAt }
+        if (!sel) return { text: '{Tap} Rifles 1 to pick it.', el: card(alpha(sim)) }
         return { text: `{Hold} sector ${name}, then Attack.`, at: sectorCenter(sim.grid, sec) }
       }
       case 'rifles': return { text: '{Tap} the rifle button for a fresh squad.', el: 'call-rifles' }
