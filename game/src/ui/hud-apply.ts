@@ -8,6 +8,7 @@ export function applyHud(h: HudSettings, root: HTMLElement = document.body) {
   v('--radio-fs-lap', h.radio.laptopFontSize + 'px')
   v('--sq-name', h.squads.nameSize + 'px')
   v('--sq-minw', h.squads.cardMinWidth + 'px')
+  v('--sq-ch', h.squads.compactHeight + 'px')
   v('--cb-h', h.calls.buttonHeight + 'px')
   v('--cb-gap', h.calls.gap + 'px')
   v('--ico', h.calls.iconSize + 'px')
