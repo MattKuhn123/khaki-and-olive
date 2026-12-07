@@ -11,7 +11,8 @@ export function unitIconCanvas(kind: string, size: number): HTMLCanvasElement {
   const { shape, mark } = iconOf(kind)
   // how far the icon reaches from its centre, in icon radii: the tank's gun line reaches furthest
   const gun = shape === 'pill' || mark === 'gun', up = gun ? 1.9 : shape === 'star' ? 1.2 : 1.1, side = shape === 'pill' ? 1.4 : shape === 'star' ? 1.2 : 1.05
-  const r = (size * 0.94) / Math.max(up + 1.0, side * 2), cy = size / 2 + (gun ? (up - 1.0) * r / 2 : 0)
+  // a plain circle (every default icon) fills the button: its radius is 0.85 icon radii
+  const r = shape === 'circle' && !gun ? (size * 0.94) / 1.7 : (size * 0.94) / Math.max(up + 1.0, side * 2), cy = size / 2 + (gun ? (up - 1.0) * r / 2 : 0)
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.translate(size / 2, cy)
   setCtx(ctx)
   glyph(kind, -Math.PI / 2, -Math.PI / 2, BASE_PAL.khaki, 'khaki', r, Math.max(0.8, size / 22), false)

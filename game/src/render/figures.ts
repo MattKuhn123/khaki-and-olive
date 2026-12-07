@@ -856,7 +856,9 @@ export function tankArrow(hull: number, P: Pal) {
 }
 
 // ---------- zoomed-out map icons: the shape says the role, the notch says the heading ----------
-const BODY_ICON: Record<string, [IconShape, IconMark]> = { rifle: ['circle', 'rifle'], mg: ['square', 'mgun'], bazooka: ['triangle', 'bazooka'], flame: ['diamond', 'flamer'], tank: ['pill', 'tank'], engineer: ['hexagon', 'shovel'] }
+// every unit is a circle with its weapon inside (Matt 2026-12-07: one shape keeps the map and call-in row calm,
+// and the weapon gets the most room); the unit lab can still give a unit another shape
+const BODY_ICON: Record<string, [IconShape, IconMark]> = { rifle: ['circle', 'rifle'], mg: ['circle', 'mgun'], bazooka: ['circle', 'bazooka'], flame: ['circle', 'flamer'], tank: ['circle', 'tank'], engineer: ['circle', 'shovel'] }
 // the icon a unit gets from its body alone
 export function bodyIcon(kind: string): UnitIcon {
   const [shape, mark] = BODY_ICON[bodyOf(kind)] ?? ['circle', 'rifle']
@@ -874,35 +876,26 @@ const sShape = (c: CanvasRenderingContext2D, s: number, pts: number[][]) => { c.
 const sBox = (c: CanvasRenderingContext2D, s: number, x: number, y: number, w: number, h: number) => c.fillRect(x * s, y * s, w * s, h * s)
 const sDot = (c: CanvasRenderingContext2D, s: number, x: number, y: number, rad: number) => { c.beginPath(); c.arc(x * s, y * s, rad * s, 0, TAU); c.fill() }
 const sLine = (c: CanvasRenderingContext2D, s: number, w: number, pts: number[][]) => { c.lineWidth = w; c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x * s, y * s) : c.moveTo(x * s, y * s))); c.stroke() }
+// Silhouettes are drawn bold and simple (Matt 2026-12-07: they must read at 10px on a phone): one
+// fat shape per weapon, no sights, holes or belts. The rifle is a short, chunky carbine.
 const sRifle: Pen = (c, s) => {
-  sShape(c, s, [[-1.4, -0.05], [-0.6, -0.22], [-0.6, 0.12], [-1.4, 0.38]]) // stock
-  sBox(c, s, -0.6, -0.22, 1.0, 0.3) // receiver and fore-end
-  sBox(c, s, 0.4, -0.18, 1.0, 0.13) // barrel
-  sShape(c, s, [[-0.35, 0.08], [-0.1, 0.08], [-0.18, 0.4], [-0.4, 0.4]]) // magazine
+  sShape(c, s, [[-1.16, -0.07], [-0.51, -0.29], [-0.51, 0.2], [-1.16, 0.58]]) // stock
+  sShape(c, s, [[-0.52, -0.29], [0.36, -0.29], [0.36, 0.17], [-0.52, 0.17]]) // receiver
+  sShape(c, s, [[0.35, -0.23], [1.16, -0.23], [1.16, -0.03], [0.35, -0.03]]) // barrel
 }
 // how big a silhouette sits in each outer shape (they are wide, so roomy shapes take them larger)
-const SIL_FIT: Partial<Record<IconShape, number>> = { circle: 1.12, square: 1.15, hexagon: 1.1, triangle: 0.88, diamond: 0.9, pill: 1.35, star: 0.75, cross: 0.8 }
+const SIL_FIT: Partial<Record<IconShape, number>> = { circle: 1.0, square: 1.15, hexagon: 1.1, triangle: 0.88, diamond: 0.9, pill: 1.35, star: 0.75, cross: 0.8 }
 const SILHOUETTE: Record<Silhouette, Pen> = {
   rifle: sRifle,
   rifles: (c, s, lw, fill) => { for (const a of [-0.75, 0.75]) { c.save(); c.rotate(a); if (a > 0) c.scale(-1, 1); c.scale(0.85, 0.85); sRifle(c, s, lw, fill); c.restore() } },
-  mgun: (c, s, lw, fill) => {
-    sShape(c, s, [[-1.45, -0.15], [-0.85, -0.3], [-0.85, 0.1], [-1.45, 0.25]]) // stock
-    sBox(c, s, -0.85, -0.38, 0.62, 0.5) // receiver
-    sBox(c, s, -0.25, -0.32, 1.15, 0.36) // cooling jacket
-    sBox(c, s, 0.88, -0.22, 0.52, 0.16) // muzzle
-    sBox(c, s, -0.72, 0.1, 0.38, 0.36) // ammo box
-    c.fillStyle = fill; for (const x of [0.02, 0.32, 0.62]) sDot(c, s, x, -0.14, 0.075); c.fillStyle = c.strokeStyle
-    c.lineCap = 'butt'; sLine(c, s, lw * 1.3, [[0.5, 0.75], [0.72, 0.02], [1.0, 0.75]]) // bipod
+  mgun: (c, s, lw) => {
+    sShape(c, s, [[-1.45, -0.43], [-0.07, -0.43], [-0.07, -0.55], [1.45, -0.55], [1.45, 0.12], [-0.07, 0.12], [-0.07, 0.32], [-0.51, 0.32], [-0.51, 0.9], [-1.16, 0.9], [-1.16, 0.32], [-1.45, 0.32]]) // stock, receiver, fat jacket and ammo box in one block
+    c.lineCap = 'butt'; sLine(c, s, s * 0.25, [[0.51, 0.0], [0.14, 1.13]]) // bipod legs
+    sLine(c, s, s * 0.25, [[0.51, 0.0], [0.99, 1.13]])
+    void lw
   },
   // the bazooka man's own tube: long and plain, blast cone at the back, open muzzle (no warhead)
-  bazooka: (c, s, lw, fill) => {
-    sBox(c, s, -1.05, -0.2, 2.45, 0.38) // tube
-    sShape(c, s, [[-0.95, -0.2], [-1.45, -0.42], [-1.45, 0.4], [-0.95, 0.18]]) // blast cone
-    sBox(c, s, 1.18, -0.26, 0.22, 0.5) // muzzle collar
-    c.fillStyle = fill; sBox(c, s, 1.32, -0.1, 0.08, 0.18); c.fillStyle = c.strokeStyle // open muzzle
-    sBox(c, s, 0.2, -0.36, 0.1, 0.2) // sight
-    sBox(c, s, -0.4, 0.13, 0.14, 0.36); sBox(c, s, 0.1, 0.13, 0.14, 0.28) // grips
-  },
+  bazooka: (c, s) => sShape(c, s, [[-1.45, -0.87], [-0.72, -0.32], [1.45, -0.32], [1.45, 0.32], [-0.72, 0.32], [-1.45, 0.87]]), // big blast cone + long fat tube
   // a rocket launcher with the warhead showing (the lab's 'rocket' gun style)
   rocket: (c, s) => {
     sBox(c, s, -1.25, -0.2, 1.95, 0.36) // tube
@@ -911,21 +904,15 @@ const SILHOUETTE: Record<Silhouette, Pen> = {
     sBox(c, s, 0.05, -0.38, 0.1, 0.18) // sight
     sBox(c, s, -0.4, 0.16, 0.14, 0.36); sBox(c, s, 0.1, 0.16, 0.14, 0.28) // grips
   },
-  flamer: (c, s, lw, fill) => {
-    for (const x of [-1.38, -0.92]) { sBox(c, s, x, -0.4, 0.4, 0.95); sDot(c, s, x + 0.2, -0.4, 0.2) } // fuel tanks
-    c.lineCap = 'round'; c.lineWidth = lw * 1.3; c.beginPath(); c.moveTo(-0.7 * s, 0.5 * s); c.quadraticCurveTo(-0.3 * s, 0.6 * s, -0.15 * s, 0.1 * s); c.stroke() // hose
-    sBox(c, s, -0.3, -0.12, 1.3, 0.2) // wand
-    sBox(c, s, 0.9, -0.2, 0.18, 0.36) // nozzle
-    sBox(c, s, -0.12, 0.08, 0.14, 0.3) // grip
-    c.fillStyle = '#e27a3b'; sShape(c, s, [[1.1, -0.18], [1.5, -0.02], [1.1, 0.16], [1.22, -0.01]]); c.fillStyle = c.strokeStyle // flame tongue
-    void fill
+  flamer: (c, s) => {
+    sShape(c, s, [[-1.45, -0.61], [-0.75, -0.61], [-0.75, 0.72], [-1.45, 0.72]]) // fuel tank
+    sShape(c, s, [[-0.65, -0.12], [0.65, -0.12], [0.65, 0.17], [-0.65, 0.17]]) // wand
+    c.fillStyle = '#e27a3b'; sShape(c, s, [[0.61, -0.52], [1.45, 0.03], [0.61, 0.58], [0.81, 0.03]]); c.fillStyle = c.strokeStyle // flame tongue
   },
-  tank: (c, s, lw, fill) => {
-    sBox(c, s, -1.2, 0.15, 2.4, 0.55); sDot(c, s, -1.2, 0.425, 0.275); sDot(c, s, 1.2, 0.425, 0.275) // treads
-    sShape(c, s, [[-1.3, 0.18], [-1.15, -0.2], [1.1, -0.2], [1.38, 0.18]]) // hull
-    sShape(c, s, [[-0.65, -0.18], [-0.5, -0.62], [0.35, -0.62], [0.55, -0.18]]) // turret
-    sBox(c, s, 0.4, -0.5, 1.05, 0.14) // barrel
-    c.fillStyle = fill; for (const x of [-1.0, -0.5, 0, 0.5, 1.0]) sDot(c, s, x, 0.45, 0.12); c.fillStyle = c.strokeStyle // road wheels
+  tank: (c, s) => {
+    sShape(c, s, [[-1.45, 0.07], [-1.23, -0.29], [1.16, -0.29], [1.45, 0.07], [1.28, 0.65], [-1.28, 0.65]]) // hull and tracks
+    sShape(c, s, [[-0.72, -0.29], [-0.55, -0.8], [0.36, -0.8], [0.55, -0.29]]) // turret
+    sShape(c, s, [[0.43, -0.68], [1.52, -0.68], [1.52, -0.48], [0.43, -0.48]]) // barrel
   },
   truck: (c, s, lw, fill) => {
     sShape(c, s, [[-1.45, 0.22], [-1.45, -0.35], [-1.25, -0.55], [0.12, -0.55], [0.12, 0.22]]) // canvas-topped cargo bed

@@ -33,9 +33,8 @@ export interface Kit {
   stride: number // how far apart the feet stand (1 = normal)
 }
 // A unit's map icon: its outer shape and the mark inside it (a picture, or up to 2 letters when
-// mark is 'letter'). Units not listed in LOOK.icons use their body's icon: rifle circle + rifle,
-// mg square + machine gun, bazooka triangle + bazooka, flame diamond + flamethrower, tank pill + tank
-// (the marks are solid stencil silhouettes).
+// mark is 'letter'). Units not listed in LOOK.icons use their body's icon: a circle with the body's
+// weapon inside (rifle, machine gun, bazooka, flamethrower, tank, shovel), drawn as bold solid shapes.
 export type IconShape = 'circle' | 'square' | 'triangle' | 'diamond' | 'pill' | 'hexagon' | 'star' | 'cross'
 export type IconMark = 'none' | 'rifle' | 'rifles' | 'mgun' | 'bazooka' | 'rocket' | 'flamer' | 'tank' | 'truck' | 'mortar' | 'grenade' | 'helmet' | 'shovel' | 'dot' | 'dots' | 'ring' | 'bar' | 'flame' | 'gun' | 'star' | 'knife' | 'plus' | 'chevron' | 'bolt' | 'crosshair' | 'skull' | 'letter'
 export interface UnitIcon { shape: IconShape; mark: IconMark; letter: string }
@@ -77,7 +76,7 @@ export const LOOK = {
   // each soldier type's gear, weapon and pose (the unit lab's Look tab for each unit; a new unit can get its own entry)
   kits: {
     rifle: kit({
-      pack: 'bedroll', gun: 'rifle', crossbelts: true, bayonet: true, lean: -1, stride: 0.7, // Matt's pick 2026-12-04
+      pack: 'bedroll', gun: 'rifle', gunLength: 0.8, crossbelts: true, bayonet: true, lean: -1, stride: 0.7, // Matt's pick 2026-12-04; stubbier rifle 2026-12-07 to match its icon
       parts: {
         'walk.side.weapon': { x: 0, y: 0, r: -19 },
         'walk.side.arm1': { x: -2.3, y: -0.2, r: -15, len: 2.3 },
