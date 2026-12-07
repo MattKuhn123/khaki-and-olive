@@ -160,11 +160,26 @@ function buildCards() {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'squad' + (sq.role !== 'rifle' ? ' special' : '')
     const role = sq.role === 'rifle' ? 'Riflemen' : sq.role === 'para' ? 'Paratroopers' : STATS.specials[sq.special!].label
     b.id = 'sq-' + sq.num
-    b.innerHTML = `<span class="sq-key">${sq.num}</span><span class="sq-name">${sq.name}</span><span class="sq-role">${role}</span><span class="pips"></span><span class="sq-order"></span>`
+    b.innerHTML = `<span class="sq-key">${sq.num}</span><span class="sq-name">${sq.name}</span><span class="sq-tag">${sq.key}</span><span class="sq-role">${role}</span><span class="pips"></span><span class="sq-order"></span>`
     b.addEventListener('click', () => { if (sq === selected && !allSel) return deselect(); select(sq); const al = sq.members.filter(m => m.alive); if (al.length && rend.view.zoom > 1.05) { const c = centroid(al); rend.centerOn(c.x, c.y - 60) } })
     box.appendChild(b); cardEls.set(sq, b)
   }
+  fitCards()
 }
+// Phone: every squad card stays on screen. When full-size cards don't fit in one row, they shrink to
+// their map tag (R1, G1...) and wrap onto a second row, All standing tall at the start.
+function fitCards() {
+  const box = $('squads'), n = cardEls.size
+  box.classList.remove('compact')
+  if (!matchMedia('(max-width:820px)').matches || !n) return
+  const all = $('sq-all'), allW = all.offsetParent ? all.offsetWidth + 4 : 0
+  const room = box.clientWidth - allW
+  if (n * (hud.squads.cardMinWidth + 4) <= room + 4) return
+  const cols = Math.max(1, Math.floor((room + 4) / (hud.squads.compactWidth + 4))), rows = Math.ceil(n / cols)
+  box.style.setProperty('--sq-cc', String(Math.ceil(n / rows))); box.style.setProperty('--sq-rows', String(rows))
+  box.classList.add('compact')
+}
+new ResizeObserver(() => fitCards()).observe($('squads').parentElement!)
 $('fallBtn').innerHTML = icon('fallback', 22)
 $('fallBtn').addEventListener('click', () => { if (selected) for (const q of allSel ? liveSquads() : [selected]) fallBack(q) })
 function fallBack(sq: Squad) {
