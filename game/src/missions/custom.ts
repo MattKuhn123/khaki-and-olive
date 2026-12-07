@@ -36,9 +36,11 @@ export const goalOf = (m: CustomMap) => (m.goal.type === 'escort' && !escortRoad
 
 /** Deep water as a chain of water pieces: along every river, and filling every lake, with gaps at
  *  the fords and bridges. */
-export function waterPieces(m: CustomMap): ObstacleSpec[] {
+export function waterPieces(m: CustomMap, only?: number): ObstacleSpec[] {
   const out: ObstacleSpec[] = []
-  const open = (x: number, y: number, r: number) => m.crossings.some(c => Math.hypot(x - c.x, y - c.y) < c.r + r * 0.5)
+  // a broken bridge leaves the river closed until engineers rebuild it
+  const gap = (c: CustomMap['crossings'][number], x: number, y: number, r: number) => Math.hypot(x - c.x, y - c.y) < c.r + r * 0.5
+  const open = (x: number, y: number, r: number) => only !== undefined ? !gap(m.crossings[only], x, y, r) : m.crossings.some(c => !c.broken && gap(c, x, y, r))
   const add = (x: number, y: number, r: number) => { if (!open(x, y, r)) out.push({ k: 'water', x: Math.round(x), y: Math.round(y), r: Math.round(r) }) }
   for (const L of m.lines) {
     if (L.k !== 'river') continue
@@ -147,6 +149,8 @@ export function customMission(id: string): MissionDef {
     get size() { return M().size }, get mapSeed() { return 3000 + this.number },
     get sectors() { return M().sectors },
     get obstacles() { return [...waterPieces(M()), ...M().obstacles] },
+    /** the river under a bridge, once engineers blow it */
+    crossingWater(i) { return waterPieces(M(), i) },
     get points() { return M().points },
     get anchors() { return M().anchors },
     get terrain() {
@@ -179,6 +183,10 @@ export function customMission(id: string): MissionDef {
         out.push('Your riflemen never run out. Specials come from a small pool and never come back.')
         if (m.lines.some(l => l.k === 'river') || m.areas.some(a => a.k === 'water')) out.push('Deep water stops everyone. Cross at the fords and bridges. Wading a ford is slow.')
         if (m.areas.some(a => a.k === 'marsh')) out.push('Marsh bogs men down and nearly stops tanks. Roads across it are fine.')
+        const blows = m.crossings.some(c => c.k === 'bridge' && c.blow) || m.obstacles.some(o => o.k === 'bld' && o.blow)
+        const fixes = m.crossings.some(c => c.k === 'bridge' && c.broken) || m.obstacles.some(o => o.k === 'gate')
+        if (blows || fixes || m.obstacles.some(o => o.k === 'mines')) out.push(`Engineers can ${[blows ? 'blow up marked bridges and buildings' : '', m.obstacles.some(o => o.k === 'gate') ? 'open gates' : '', m.crossings.some(c => c.k === 'bridge' && c.broken) ? 'rebuild broken bridges' : '', m.obstacles.some(o => o.k === 'mines') ? 'clear minefields' : ''].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1')}: pick them, then hold on it (right-click on a laptop). They only carry pistols.`)
+        if (m.obstacles.some(o => o.k === 'mines')) out.push('Minefields blow up anyone who walks in, either side.')
         if (m.obstacles.some(o => o.k === 'bld' && o.enter)) out.push('Some buildings can be entered: men inside are hard to hit and shoot out of the windows. Flamers and tank shells clear them out.')
         if (m.biome === 'alpine') out.push('Deep snow slows everyone off the roads.')
         return out

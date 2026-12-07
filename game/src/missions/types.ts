@@ -9,11 +9,15 @@ import type { GridSpec } from '../sim/sectors'
 export type ObstacleSpec =
   | { k: 'rock'; x: number; y: number; r: number }
   | { k: 'scrub'; x: number; y: number; r: number }
-  | { k: 'bld'; x: number; y: number; w: number; h: number; enter?: boolean }
+  | { k: 'bld'; x: number; y: number; w: number; h: number; enter?: boolean; blow?: boolean }
   | { k: 'bags'; x: number; y: number; w: number; h: number }
   | { k: 'post'; post: string; x: number; y: number; r: number }
   | { k: 'gorge'; x: number; y: number; r: number }
   | { k: 'water'; x: number; y: number; r: number }
+  // a gate or roadblock across a road: nobody gets past until engineers open it (low: see and shoot over it)
+  | { k: 'gate'; x: number; y: number; w: number; h: number }
+  // a minefield: hidden mines that blow up whoever walks in, until engineers clear it
+  | { k: 'mines'; x: number; y: number; r: number }
 
 export interface PointSpec { id: string; name: string; x: number; y: number; r: number; owner: 'khaki' | 'olive'; base?: boolean }
 
@@ -35,7 +39,7 @@ export interface TerrainSpec {
   paint?: {
     lines: { k: 'road' | 'river'; w: number; pts: Pt[] }[]
     areas: { k: 'marsh' | 'water' | 'paved'; pts: Pt[] }[]
-    crossings: { k: 'ford' | 'bridge'; x: number; y: number; r: number; a: number }[]
+    crossings: { k: 'ford' | 'bridge'; x: number; y: number; r: number; a: number; blow?: boolean; broken?: boolean }[]
   }
   /** Dashed tape around the khaki start area. */
   tape: { x: number; y: number; w: number; h: number; label: string }
@@ -99,6 +103,8 @@ export interface MissionDef {
   bridge?(sim: Sim): { x1: number; y1: number; x2: number; y2: number; hp: number; maxHp: number; blown: boolean; charge: number } | null
   /** A tutorial (boot camp) says what to press next. `picked` is the squad the player has picked, `armed` the armed power. */
   coach?(sim: Sim, ui: { picked: Squad | null; armed: string | null }): Coach | null
+  /** Deep water that fills crossing number i (of terrain.paint.crossings) once it's gone: a blown bridge. */
+  crossingWater?(i: number): ObstacleSpec[]
   /** Commendations only this mission has. */
   missionRibbons?(sim: Sim, win: boolean): { id: string; name: string; on: boolean; how: string }[]
 }

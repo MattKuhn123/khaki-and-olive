@@ -9,7 +9,7 @@ export const ORDER_ACK: Record<OrderType, string> = {
 /** Map tag and squad card text for what a squad is doing. */
 export const ACT_LABEL: Record<import('../sim/types').Activity, string> = {
   regroup: 'Regrouping', pinned: 'Pinned!', fallback: 'Falling back', escort: 'Escorting', flank: 'Flanking', pin: 'Pinning',
-  attack: 'Attacking', capture: 'Capturing', moving: 'Moving', fighting: 'Fighting', cover: 'In cover', waiting: 'Waiting', dugin: 'Dug in',
+  attack: 'Attacking', capture: 'Capturing', moving: 'Moving', fighting: 'Fighting', cover: 'In cover', waiting: 'Waiting', dugin: 'Dug in', working: 'Working',
 }
 /** What a squad says about its sector orders. {s} is the sector's name, like C3. */
 export const SECTOR_LINES = {
@@ -27,6 +27,7 @@ export const SPECIAL_ARRIVE: Record<string, string> = {
   bazooka: 'Bazookas ready. Show us some armor.',
   tank: 'Tank rolling. Bullets just bounce off us.',
   flame: 'Flamer here. Where do you want it hot?',
+  engineer: 'Engineers up. Show us the job.',
 }
 
 export const SPECIAL_HINT: Record<string, string> = {
@@ -34,6 +35,7 @@ export const SPECIAL_HINT: Record<string, string> = {
   bazooka: '<b>Bazookas:</b> kill tanks. Rockets overshoot men, so keep them away from MGs.',
   tank: '<b>Tank:</b> bullets bounce off it, so it rolls over MG nests. Fears bazookas.',
   flame: '<b>Flamer:</b> burns men out of cover up close. Short-lived, use it to break a stubborn spot.',
+  engineer: '<b>Engineers:</b> hold on a bridge, gate, building or minefield to blow it, open it, fix it or clear it. Pistols only: keep riflemen round them.',
 }
 
 

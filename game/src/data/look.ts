@@ -25,7 +25,7 @@ export interface Kit {
   radio: boolean // field radio with an aerial on the back
   plates: boolean // modern plate carrier vest with magazine pouches
   kneepads: boolean // modern knee pads
-  gun: string // weapon style: rifle (rifle | musket | assault | carbine), mg (heavy | light | lmg), bazooka (tube | flared | rocket | atgm | disposable), flame (twin | single | triple | modern)
+  gun: string // weapon style: rifle (rifle | musket | assault | carbine), mg (heavy | light | lmg), bazooka (tube | flared | rocket | atgm | disposable), flame (twin | single | triple | modern), engineer (shovel | spade | pick)
   gunLength: number // weapon length (1 = normal)
   gunThick: number // weapon thickness (1 = normal)
   bayonet: boolean // blade on the muzzle (rifles only)
@@ -37,7 +37,7 @@ export interface Kit {
 // mg square + machine gun, bazooka triangle + bazooka, flame diamond + flamethrower, tank pill + tank
 // (the marks are solid stencil silhouettes).
 export type IconShape = 'circle' | 'square' | 'triangle' | 'diamond' | 'pill' | 'hexagon' | 'star' | 'cross'
-export type IconMark = 'none' | 'rifle' | 'rifles' | 'mgun' | 'bazooka' | 'rocket' | 'flamer' | 'tank' | 'truck' | 'mortar' | 'grenade' | 'helmet' | 'dot' | 'dots' | 'ring' | 'bar' | 'flame' | 'gun' | 'star' | 'knife' | 'plus' | 'chevron' | 'bolt' | 'crosshair' | 'skull' | 'letter'
+export type IconMark = 'none' | 'rifle' | 'rifles' | 'mgun' | 'bazooka' | 'rocket' | 'flamer' | 'tank' | 'truck' | 'mortar' | 'grenade' | 'helmet' | 'shovel' | 'dot' | 'dots' | 'ring' | 'bar' | 'flame' | 'gun' | 'star' | 'knife' | 'plus' | 'chevron' | 'bolt' | 'crosshair' | 'skull' | 'letter'
 export interface UnitIcon { shape: IconShape; mark: IconMark; letter: string }
 export interface TankLook {
   turret: 'round' | 'box' | 'wedge' // turret shape (wedge = modern angled armor)
@@ -89,6 +89,7 @@ export const LOOK = {
     mg: kit({ pack: 'ammo', gun: 'heavy' }),
     bazooka: kit({ pack: 'field', gun: 'flared', pouches: true, crossbelts: true, gunLength: 0.85, gunThick: 0.65, stride: 1.1, hat: 'ballistic', plates: true }), // Matt's pick 2026-12-04
     flame: kit({ pack: 'none', gun: 'twin' }),
+    engineer: kit({ pack: 'field', gun: 'shovel', pouches: true, canteen: true }),
   },
   // each unit's own map icon, by unit id (the unit lab's Look tab, Map icon)
   icons: {} as Record<string, UnitIcon>,

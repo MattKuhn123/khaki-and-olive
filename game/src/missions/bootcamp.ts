@@ -14,13 +14,15 @@ import type { Chip, Coach, MissionDef } from './types'
 const M = () => MAPS.sandbox
 
 /** The steps, in order. Each one starts with a line from Command and ends when its done() is true. */
-export const BOOT_STEPS = ['attack', 'rifles', 'tank', 'nest', 'flare', 'air', 'defend', 'fallback'] as const
+export const BOOT_STEPS = ['attack', 'rifles', 'tank', 'engineer', 'nest', 'flare', 'air', 'defend', 'fallback'] as const
 export type BootStep = (typeof BOOT_STEPS)[number] | 'done'
 
 /** Where each step's olive troops stand (Sandbox ground: B3 is just north of the trucks). */
 export const BOOT_SPOTS = {
   attack: [{ x: 730, y: 660 }, { x: 760, y: 672 }, { x: 790, y: 660 }],
   tank: { x: 1110, y: 690 },
+  /** A roadblock across the east track for the engineers to open */
+  gate: { x: 872, y: 680, w: 16, h: 52 },
   nest: [{ x: 300, y: 670 }, { x: 325, y: 660 }, { x: 350, y: 672 }],
   flare: [{ x: 720, y: 470 }, { x: 745, y: 480 }, { x: 770, y: 470 }, { x: 745, y: 455 }],
   air: [{ x: 1040, y: 470 }, { x: 1068, y: 470 }, { x: 1096, y: 470 }, { x: 1124, y: 470 }, { x: 1152, y: 470 }, { x: 1180, y: 470 }],
@@ -45,6 +47,7 @@ const START: Record<Exclude<BootStep, 'done'>, (sim: Sim) => void> = {
     sim.ms.foe = sim.makeSquad('olive', 'olive', 'Olive tank', 'X', [sim.world.openPoint(BOOT_SPOTS.tank.x, BOOT_SPOTS.tank.y)], ['tank'], { ai: 'garrison' })
     sim.radio('CMD', `Olive tank in ${sectorName(sim.sectorOf(BOOT_SPOTS.tank))}! Bullets bounce off it. Call in bazookas and send them at it!`)
   },
+  engineer(sim) { sim.radio('CMD', `Roadblock on the track in ${sectorName(sim.sectorOf(gateMid()))}. That's a job for engineers. Call them in and send them at the gate!`) },
   nest(sim) {
     const sq = olive(sim, BOOT_SPOTS.nest, ['rifle', 'mg', 'rifle'], 'Olive nest')
     for (const u of sq.members) u.stillSince = sim.t - 60 // they've been sitting there a while: already dug in
@@ -74,6 +77,7 @@ const DONE: Record<Exclude<BootStep, 'done'>, (sim: Sim) => boolean> = {
   attack: sim => wiped(sim, sim.ms.foe),
   rifles: sim => khakiSquads(sim).some(q => q.role === 'rifle' && q.calledAt > sim.ms.t0),
   tank: sim => wiped(sim, sim.ms.foe),
+  engineer: sim => !!gateJob(sim)?.done,
   nest: sim => wiped(sim, sim.ms.foe),
   flare: sim => !sim.request,
   air(sim) {
@@ -86,6 +90,7 @@ const DONE: Record<Exclude<BootStep, 'done'>, (sim: Sim) => boolean> = {
 const AFTER: Partial<Record<BootStep, string>> = {
   attack: 'Sector clear. They hold it now. Attack hunts, then holds.',
   tank: 'Tank brewed up! Machine guns beat bazookas, bazookas beat tanks, tanks beat machine guns.',
+  engineer: 'Gate open! Engineers also blow bridges, rig buildings, fix bridges and clear minefields.',
   nest: 'Burned out! Remember: fire, artillery and bombs ignore foxholes.',
   flare: 'On target! Squads in trouble pop flares. Two taps answers them.',
   air: 'Good run! Big booms cost command points. Kills, captures and waves earn them.',
@@ -111,6 +116,8 @@ function advance(sim: Sim) {
   }
 }
 
+const gateMid = () => ({ x: BOOT_SPOTS.gate.x + BOOT_SPOTS.gate.w / 2, y: BOOT_SPOTS.gate.y + BOOT_SPOTS.gate.h / 2 })
+const gateJob = (sim: Sim) => sim.jobs.find(j => j.k === 'gate')
 const card = (sq?: Squad | null) => (sq ? `sq-${sq.num}` : undefined)
 const alpha = (sim: Sim) => khakiSquads(sim).find(q => q.role === 'rifle') ?? null
 
@@ -119,7 +126,7 @@ export const bootcamp: MissionDef = {
   pitch: 'A live-fire drill. Command walks you through every order, call-in and power, one at a time.',
   size: sandbox.size, mapSeed: sandbox.mapSeed,
   get sectors() { return M().sectors },
-  get obstacles() { return M().obstacles },
+  get obstacles() { return [...M().obstacles, { k: 'gate' as const, ...BOOT_SPOTS.gate }] },
   get points() { return M().points.filter(p => p.base) },
   get anchors() { return M().anchors },
   terrain: sandbox.terrain,
@@ -168,6 +175,13 @@ export const bootcamp: MissionDef = {
         if (khakiSquads(sim).some(q => q.special === 'bazooka' && q.order.goal === 'attack' && sameSector(q.order.sector, sim.sectorOf(BOOT_SPOTS.tank)))) return { text: 'Bazookas going in. Kill that tank!', at: foeAt }
         if (sel !== baz) return { text: '{Tap} the bazooka card to pick it.', el: card(baz) }
         return { text: '{Hold} the tank, then Attack.', at: foeAt }
+      }
+      case 'engineer': {
+        const eng = khakiSquads(sim).find(q => q.special === 'engineer'), job = gateJob(sim)
+        if (!eng) return { text: '{Tap} Engineers to call them in.', el: 'call-engineer', at: gateMid() }
+        if (job && job.work > 0) return { text: 'Engineers at work. Cover them!', at: gateMid() }
+        if (sel !== eng) return { text: '{Tap} the engineer card to pick it.', el: card(eng) }
+        return { text: '{Hold} the gate to send them to work.', at: gateMid() }
       }
       case 'nest':
         if (ui.armed === 'napalm') return { text: 'Press by the nest, drag the way the plane flies.', at: foeAt }

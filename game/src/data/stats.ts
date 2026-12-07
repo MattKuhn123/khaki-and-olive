@@ -17,12 +17,14 @@
 /** bullet: aimed single shots. burst: machine-gun bursts that pin. rocket: a flying rocket that blasts.
  *  flame: a short cone that never misses. shell: a tank shell that blasts where it lands. */
 export type Family = 'bullet' | 'burst' | 'rocket' | 'flame' | 'shell'
-/** rifle: kneels to fire. mg: lies prone to fire. bazooka: kneels with a tube. flame: tanks on the back. tank: a tank. */
-export type Body = 'rifle' | 'mg' | 'bazooka' | 'flame' | 'tank'
+/** rifle: kneels to fire. mg: lies prone to fire. bazooka: kneels with a tube. flame: tanks on the back. tank: a tank.
+ *  engineer: shovel over the shoulder, kneels to dig and hammer on a job. */
+export type Body = 'rifle' | 'mg' | 'bazooka' | 'flame' | 'tank' | 'engineer'
 export interface UnitRow {
   name: string; hp: number; speed: number; sight: number; weapon: string; armor: 'soft' | 'armor'; size: number; profile: number
   body: Body
   grenades?: boolean // lobs grenades at tanks that come close (STATS.grenade)
+  engineer?: boolean // does engineer jobs on the map: blow bridges and buildings, open gates, rebuild bridges, clear mines (STATS.engineers)
 }
 export interface SpecialRow { label: string; short: string; beats: string; men: string[]; pool: number; cooldown: number; firstReady: number }
 /** A weapon row. Only the fields that apply to a weapon appear on it. */
@@ -45,6 +47,8 @@ export const STATS = {
     bazooka: { name: 'Bazooka',      hp: 100, speed: 25, sight: 210, weapon: 'bazooka', armor: 'soft',  size: 5, profile: 1, body: 'bazooka' },
     flame:   { name: 'Flamethrower', hp: 130, speed: 27, sight: 180, weapon: 'flame',   armor: 'soft',  size: 5, profile: 1.1, body: 'flame' },
     tank:    { name: 'Tank',         hp: 520, speed: 30, sight: 230, weapon: 'cannon',  armor: 'armor', size: 16, profile: 1, body: 'tank' },
+    // Engineers only fight with pistols: they need riflemen round them to get to the job.
+    engineer: { name: 'Engineer',    hp: 90,  speed: 26, sight: 190, weapon: 'pistol',  armor: 'soft',  size: 5, profile: 1, body: 'engineer', engineer: true },
   } as Record<string, UnitRow>,
 
   // ---------------- Weapons ----------------
@@ -67,6 +71,7 @@ export const STATS = {
     cannon:  { fires: 'shell', range: 245, cooldown: 3.0, damage: 40, vsArmor: 0.45, accuracy: 0.55, falloff: 0.4, splash: 28, splashDamage: 50 } as Weapon,
     // The flamethrower sprays a cone every `cooldown` seconds. It never misses and ignores cover.
     flame:   { fires: 'flame', range: 90, cooldown: 0.25, damage: 11, vsArmor: 0.3, suppress: 0.35 } as Weapon,
+    pistol:  { fires: 'bullet', range: 110, cooldown: 1.6, damage: 22, vsArmor: 0.01, accuracy: 0.4, falloff: 0.6, suppress: 0.08 } as Weapon,
   } as Record<string, Weapon>,
   flameCone: 0.42,           // half-angle of the flame cone, in radians
   rocketSpeed: 230,          // bazooka rocket flight speed
@@ -141,6 +146,8 @@ export const STATS = {
     tank:    { label: 'Tank',     short: 'Tank',    beats: 'beats MGs',      men: ['tank'],               pool: 2, cooldown: 60, firstReady: 20 },
     // The flamethrower: a panic button that burns out dug-in defenders.
     flame:   { label: 'Flamer',   short: 'Flame',   beats: 'burns cover',    men: ['flame'],              pool: 2, cooldown: 70, firstReady: 40 },
+    // Engineers: only on maps with engineer jobs (a special whose men are all engineers is left out everywhere else).
+    engineer: { label: 'Engineers', short: 'Eng',   beats: 'map jobs',       men: ['engineer', 'engineer'], pool: 2, cooldown: 45, firstReady: 0 },
   } as Record<string, SpecialRow>,
 
   // ---------------- Support powers ----------------
@@ -226,6 +233,18 @@ export const STATS = {
   // Targets to destroy: blasts chip at them; khaki men standing at one with no olive within
   // `guard` set a charge that blows after `charge` seconds. `reach`: how close the men must be.
   targets: { hp: 2000, reach: 60, guard: 140, charge: 30 },
+
+  // ---------------- Engineer jobs ----------------
+  // Pick engineers and hold on a job the map maker marked: blow up a bridge or a building, open a gate,
+  // rebuild a broken bridge, clear a minefield. They walk over and kneel to it. An engineer within
+  // `reach` px of the job's edge, standing still and not pinned, works on it; `work` seconds of work
+  // finish it (a second engineer adds `helper` more speed). Blowing a building blasts `blast` px past its walls for
+  // `blastDamage`; blowing a bridge wrecks everyone and everything on it.
+  engineers: { reach: 34, work: 8, helper: 0.5, blast: 30, blastDamage: 220 },
+  // Minefields: `per` mines for every 10,000 square px (at least `min`). Anyone (either side, tanks too) who
+  // comes within `trigger` px of a mine sets it off: a blast `radius` px wide doing `damage`. Men pick
+  // routes round a minefield where they can (a step inside counts x`pathCost`), but go through if they must.
+  mines: { per: 2.2, min: 4, trigger: 9, radius: 30, damage: 160, pathCost: 12 },
 
   // ---------------- Objectives ----------------
   capture: { ratePerMan: 3.5, maxMen: 3, baseMult: 0.5 },  // progress points per second (100 to capture); the khaki trucks fall at half speed

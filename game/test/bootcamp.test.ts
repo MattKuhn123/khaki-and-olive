@@ -30,7 +30,12 @@ function playThrough(sim: Sim) {
   expect(until(sim, 'tank', 10)).toBe('tank')
   const baz = sim.callSpecial('bazooka')!
   sim.sectorOrder(baz, 'attack', sec(sim, BOOT_SPOTS.tank))
-  expect(until(sim, 'nest', 150, () => { if (sim.t % 20 < DT) allAttack(sim, BOOT_SPOTS.tank) })).toBe('nest')
+  expect(until(sim, 'engineer', 150, () => { if (sim.t % 20 < DT) allAttack(sim, BOOT_SPOTS.tank) })).toBe('engineer')
+  for (let i = 0; i < 2000 && !sim.specialReady('engineer'); i++) sim.tick(DT)
+  const eng = sim.callSpecial('engineer')!
+  sim.orderJob(eng, sim.jobs.find(j => j.k === 'gate')!)
+  expect(until(sim, 'nest', 90)).toBe('nest')
+  expect(sim.jobs.find(j => j.k === 'gate')!.done).toBe(true)
   const n = centroid(BOOT_SPOTS.nest)
   expect(sim.callPower('napalm', { x: n.x - 40, y: n.y }, { x: n.x + 60, y: n.y })).toBe(true)
   expect(until(sim, 'flare', 150, () => { if (sim.t % 20 < DT) allAttack(sim, n) })).toBe('flare')

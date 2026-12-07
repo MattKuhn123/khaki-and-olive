@@ -73,6 +73,21 @@ export const BRIEFINGS: Record<string, Briefing> = {
       { k: 'note', side: 'khaki', x: 900, y: 900, text: 'hold the landing!', size: 48, rot: -4 },
     ],
   },
+  'c-spillway': {
+    orders: 'Troops. The junta blew the road bridge and walled in its barges behind a gate. Engineers go with you. Fix the bridge, open the gate, burn the barges. And watch the ford: it is mined.',
+    marks: [
+      { k: 'arrow', side: 'khaki', pts: [{ x: 760, y: 820 }, { x: 765, y: 600 }, { x: 760, y: 330 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 700, y: 820 }, { x: 420, y: 620 }, { x: 300, y: 470 }] },
+      { k: 'ring', side: 'olive', x: 760, y: 150, rx: 190, ry: 130 },
+      { k: 'ring', side: 'olive', x: 300, y: 378, rx: 80, ry: 70, dash: 'dash' },
+      { k: 'ring', side: 'olive', x: 588, y: 352, rx: 60, ry: 45 },
+      { k: 'box', side: 'khaki', x: 610, y: 800, w: 300, h: 140 },
+      { k: 'note', side: 'olive', x: 980, y: 90, text: 'BARGES' },
+      { k: 'note', side: 'olive', x: 150, y: 330, text: 'MINES', rot: -4 },
+      { k: 'note', side: 'khaki', x: 900, y: 520, text: 'fix it!', size: 46, rot: -6 },
+      { k: 'note', side: 'khaki', x: 1280, y: 540, text: 'blow it?', size: 44, rot: 4 },
+    ],
+  },
   'c-brickyard': {
     orders: 'Troops. The junta has dug into a canal town on the road to the capital. Take the Square. Take the Brickworks. Then hold, because they will come at us from every side.',
     marks: [
@@ -101,7 +116,7 @@ export const CAMPAIGNS: Campaign[] = [
   { tab: 'Desert', title: 'The dry country', line: 'The junta holds every road out of the desert. We break out, we regroup, we push north.',
     slots: [{ mission: 'sandbox', where: 'Wadi crossing' }, { plan: 'Oil fields' }, { plan: 'Desert airfield' }] },
   { tab: 'Swamp', title: 'The bayou', line: 'They think the swamp will slow us down. It will not.',
-    slots: [{ mission: 'c-mudlark', where: 'Bayou depots' }, { plan: 'Stilt village' }, { plan: 'River barges' }] },
+    slots: [{ mission: 'c-mudlark', where: 'Bayou depots' }, { plan: 'Stilt village' }, { mission: 'c-spillway', where: 'River barges' }] },
   { tab: 'Alpine', title: 'The high pass', line: 'The mountain road is the only way north. We take it, ridge by ridge.',
     slots: [{ mission: 'frost', where: 'Convoy over the pass' }, { plan: 'Cable car line' }, { plan: 'Pine ridge' }] },
   { tab: 'Capital', title: 'The capital', line: 'This is where it ends. We take back the capital, street by street.',

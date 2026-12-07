@@ -8,11 +8,12 @@ import { POWERS } from '../data/powers'
 import { artySpread, centroid, heading, heliSpot, runSpots, type Sim } from '../sim/sim'
 import { clamp } from '../sim/geom'
 import { sectorName, sectorRect, type Sector } from '../sim/sectors'
-import type { Heli, Side, SimEvent, Squad, Unit } from '../sim/types'
+import type { Heli, Job, Side, SimEvent, Squad, Unit } from '../sim/types'
 
 /** How high gunships fly above their shadows, in map px. */
 const HELI_ALT = 42
-import { paintTerrain, rr } from './terrain'
+import { drawBuilding, drawCrossing, paintTerrain, rr } from './terrain'
+import { hasEngineers } from '../sim/jobs'
 import * as F from './figures'
 import type { Pal, Grime, ChunkShape, FigKind } from './figures'
 
@@ -315,7 +316,8 @@ export class Renderer {
     const c = Math.cos(s.face), sn = Math.sin(s.face), kb = (bodyOf(s.kind) === 'bazooka' ? 4 : 1.4) * F.lk(s.kind, 'recoil')
     ctx.translate(-c * v.kick * kb, -sn * v.kick * kb * 0.5)
     const body = bodyOf(s.kind), vw = F.viewFor(s.face), prone = body === 'mg' && v.setup > 0.5
-    const fk: FigKind = body === 'rifle' && v.aim > 0.5 ? 'rifleAim' : (body as FigKind)
+    const working = body === 'engineer' && s.workAt !== undefined && this.sim!.t - s.workAt < 0.4
+    const fk: FigKind = body === 'rifle' && v.aim > 0.5 ? 'rifleAim' : working ? 'engineerWork' : (body as FigKind)
     ctx.scale(F.lk(s.kind, 'bodyWidth') * (vw.flip ? -1 : 1), F.lk(s.kind, 'bodyHeight'))
     if (body === 'bazooka' && v.kick > 0 && vw.view === 'side') ctx.rotate(-v.kick * 0.18)
     F.figure(fk, vw.view, prone, P, false, this.sim!.t - s.flaming < 0.3, v.grime, s.kind)
@@ -437,6 +439,7 @@ export class Renderer {
     for (const pt of sim.points) this.drawPoint(pt)
     const br = sim.mission.bridge?.(sim); if (br) this.drawBridge(br)
     for (const t of sim.mission.targets?.(sim) ?? []) this.drawTarget(t)
+    if (sim.jobs.length) this.drawJobs(sel)
     // napalm fires
     for (const f of sim.fires) {
       const life = clamp((f.until - sim.t) / 2, 0, 1)
@@ -574,6 +577,74 @@ export class Renderer {
       const f = Math.max(0, B.hp / B.maxHp); ctx.fillStyle = 'rgba(20,20,20,.6)'; ctx.fillRect(cx - 22, cy - 30, 44, 5); ctx.fillStyle = f > 0.5 ? '#cdb47b' : '#e27a3b'; ctx.fillRect(cx - 22, cy - 30, 44 * f, 5)
       if (B.charge > 0) { ctx.strokeStyle = '#e27a3b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, 26, -Math.PI / 2, -Math.PI / 2 + B.charge * Math.PI * 2); ctx.stroke() }
     }
+  }
+  /** Engineer jobs: gates, buildings and bridges marked for engineers, minefields with their warning signs.
+   *  While engineers are picked, every job left gets a dashed ring; one being worked on shows its progress. */
+  private drawJobs(sel: SelState) {
+    const sim = this.sim!, ctx = this.ctx, biome = sim.mission.terrain.biome, t = sim.t
+    const eng = sel.squads.some(q => hasEngineers(q))
+    for (const j of sim.jobs) {
+      if (j.k === 'gate') this.drawGate(j)
+      else if (j.k === 'blowBld') { if (!j.done) drawBuilding(ctx, { ...j.box!, enter: sim.world.ob.some(o => o.k === 'bld' && o.enter && o.x === j.box!.x && o.y === j.box!.y) }, biome); else this.drawRubble(j) }
+      else if (j.k === 'mines') this.drawMinefield(j)
+      else {
+        const c = { k: 'bridge' as const, x: j.x, y: j.y, r: j.r, a: j.a }
+        const up = j.k === 'blowBridge' ? !j.done : j.done
+        if (up) drawCrossing(ctx, c, biome); else this.drawBrokenBridge(j)
+      }
+      if (j.done) continue
+      const big = j.box ? Math.hypot(j.box.w, j.box.h) / 2 + 10 : j.k === 'mines' ? j.r + 10 : Math.max(j.r, 30) + 16
+      if (eng) { ctx.strokeStyle = `rgba(226,122,59,${0.55 + 0.3 * Math.sin(t * 4)})`; ctx.lineWidth = 2 / this.view.sc; ctx.setLineDash([6 / this.view.sc, 4 / this.view.sc]); ctx.beginPath(); ctx.arc(j.x, j.y, big, 0, 7); ctx.stroke(); ctx.setLineDash([]) }
+      if (j.work > 0) { ctx.strokeStyle = 'rgba(20,20,20,.5)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(j.x, j.y, big, 0, 7); ctx.stroke(); ctx.strokeStyle = '#e6d39e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(j.x, j.y, big, -Math.PI / 2, -Math.PI / 2 + Math.min(1, j.work / STATS.engineers.work) * Math.PI * 2); ctx.stroke() }
+      // a small badge on every job: a red charge to blow it, a shovel to fix or clear it
+      const bx = j.x + big * 0.7, by = j.y - big * 0.7, r = Math.max(6, 7 / Math.sqrt(this.view.sc))
+      ctx.fillStyle = 'rgba(27,29,22,.85)'; ctx.beginPath(); ctx.arc(bx, by, r, 0, 7); ctx.fill()
+      if (j.k.startsWith('blow')) { ctx.fillStyle = '#c0453a'; for (const dx of [-0.45, 0, 0.45]) ctx.fillRect(bx + dx * r - r * 0.18, by - r * 0.5, r * 0.36, r); ctx.strokeStyle = '#e6d39e'; ctx.lineWidth = r * 0.12; ctx.beginPath(); ctx.moveTo(bx, by - r * 0.5); ctx.quadraticCurveTo(bx + r * 0.3, by - r * 0.9, bx + r * 0.6, by - r * 0.75); ctx.stroke() }
+      else { ctx.save(); ctx.translate(bx, by); ctx.rotate(0.6); ctx.fillStyle = '#e6d39e'; ctx.fillRect(-r * 0.08, -r * 0.7, r * 0.16, r * 0.8); ctx.beginPath(); ctx.moveTo(-r * 0.3, 0.05 * r); ctx.lineTo(r * 0.3, 0.05 * r); ctx.lineTo(0, r * 0.7); ctx.closePath(); ctx.fill(); ctx.restore() }
+    }
+  }
+  /** A gate across a road: a striped steel bar between two posts; swung open once engineers clear it. */
+  private drawGate(j: Job) {
+    const ctx = this.ctx, b = j.box!, along = b.w >= b.h, L = along ? b.w : b.h, T = Math.max(6, along ? b.h : b.w)
+    ctx.save(); ctx.translate(b.x + b.w / 2, b.y + b.h / 2); if (!along) ctx.rotate(Math.PI / 2)
+    ctx.fillStyle = '#4c4a42'; ctx.fillRect(-L / 2 - 4, -T / 2 - 2, 7, T + 4); ctx.fillRect(L / 2 - 3, -T / 2 - 2, 7, T + 4)
+    if (!j.done) {
+      ctx.fillStyle = 'rgba(30,26,20,.3)'; ctx.fillRect(-L / 2 + 6, -T / 2 + 4, L - 6, T)
+      ctx.fillStyle = '#6b6656'; ctx.fillRect(-L / 2 + 3, -T / 2, L - 6, T)
+      ctx.save(); ctx.beginPath(); ctx.rect(-L / 2 + 3, -T / 2, L - 6, T); ctx.clip(); ctx.fillStyle = '#c9b27a'
+      for (let x = -L / 2; x < L / 2 + T; x += 12) { ctx.beginPath(); ctx.moveTo(x, -T / 2); ctx.lineTo(x + 6, -T / 2); ctx.lineTo(x + 6 - T, T / 2); ctx.lineTo(x - T, T / 2); ctx.closePath(); ctx.fill() }
+      ctx.restore(); ctx.strokeStyle = 'rgba(30,28,22,.8)'; ctx.lineWidth = 1; ctx.strokeRect(-L / 2 + 3, -T / 2, L - 6, T)
+    } else { ctx.fillStyle = '#6b6656'; ctx.save(); ctx.translate(-L / 2, 0); ctx.rotate(-1.3); ctx.fillRect(0, -T / 4, L * 0.5, T / 2); ctx.restore(); ctx.save(); ctx.translate(L / 2, 0); ctx.rotate(Math.PI + 1.3); ctx.fillRect(0, -T / 4, L * 0.5, T / 2); ctx.restore() }
+    ctx.restore()
+  }
+  /** What's left of a blown building: a heap of broken walls. */
+  private drawRubble(j: Job) {
+    const ctx = this.ctx, b = j.box!
+    ctx.fillStyle = 'rgba(40,34,26,.45)'; ctx.fillRect(b.x + 2, b.y + 2, b.w - 4, b.h - 4)
+    for (let i = 0; i < 14; i++) { const x = b.x + ((i * 37) % 100) / 100 * b.w, y = b.y + ((i * 61) % 100) / 100 * b.h; ctx.save(); ctx.translate(x, y); ctx.rotate(i * 1.7); ctx.fillStyle = i % 3 ? '#7d6f58' : '#5c5244'; ctx.fillRect(-5, -3, 10 - (i % 4), 6 - (i % 3)); ctx.restore() }
+  }
+  /** A minefield: little warning signs on posts round its edge (the mines themselves are hidden). */
+  private drawMinefield(j: Job) {
+    if (j.done) return
+    const ctx = this.ctx, n = Math.max(6, Math.round((j.r * Math.PI * 2) / 46))
+    ctx.strokeStyle = 'rgba(192,69,58,.35)'; ctx.lineWidth = 1; ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.arc(j.x, j.y, j.r, 0, 7); ctx.stroke(); ctx.setLineDash([])
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, x = j.x + Math.cos(a) * j.r, y = j.y + Math.sin(a) * j.r
+      ctx.fillStyle = '#4c4232'; ctx.fillRect(x - 0.8, y - 9, 1.6, 9)
+      ctx.fillStyle = '#c0453a'; ctx.beginPath(); ctx.moveTo(x, y - 15); ctx.lineTo(x + 4.5, y - 8); ctx.lineTo(x - 4.5, y - 8); ctx.closePath(); ctx.fill()
+      ctx.fillStyle = '#efe6cc'; ctx.fillRect(x - 0.6, y - 13, 1.2, 3); ctx.fillRect(x - 0.6, y - 9.6, 1.2, 1)
+    }
+  }
+  /** A bridge that's down: stumps on both banks, wreckage in the water between. */
+  private drawBrokenBridge(j: Job) {
+    const ctx = this.ctx, town = this.sim!.mission.terrain.biome === 'urban', len = 78
+    ctx.save(); ctx.translate(j.x, j.y); ctx.rotate(j.a)
+    ctx.fillStyle = town ? '#6b6964' : '#5a4430'
+    ctx.fillRect(-j.r, -len / 2, j.r * 2, 13); ctx.fillRect(-j.r, len / 2 - 13, j.r * 2, 13)
+    ctx.fillStyle = town ? '#8d8a84' : '#7a5e3e'
+    for (let i = 0; i < 5; i++) { ctx.save(); ctx.translate(-j.r + 8 + i * (j.r * 2 - 16) / 4, -len / 2 + 15 + (i % 2) * 4); ctx.rotate(0.4 - i * 0.2); ctx.fillRect(-2, 0, 4, 9 + (i % 3) * 3); ctx.restore() }
+    for (let i = 0; i < 4; i++) { ctx.save(); ctx.translate(-j.r + 12 + i * (j.r * 2 - 24) / 3, len / 2 - 22 - (i % 2) * 3); ctx.rotate(-0.3 + i * 0.25); ctx.fillRect(-2, 0, 4, 8 + (i % 2) * 3); ctx.restore() }
+    ctx.restore()
   }
   /** A target to blow up (map lab missions): a stack of olive fuel drums and crates, with its damage
    *  bar and the khaki charge fuse; a black heap once it's gone. */

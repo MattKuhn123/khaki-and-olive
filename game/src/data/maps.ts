@@ -62,8 +62,9 @@ export interface PaintLine { k: 'road' | 'river'; w: number; pts: Pt[] }
 /** A painted outline: marsh (bogs everyone down, tanks nearly stop), water (deep: blocks like a
  *  river) or paved (town ground, looks only). */
 export interface PaintArea { k: 'marsh' | 'water' | 'paved'; pts: Pt[] }
-/** A way over a river or water: a ford (wade across, slow like marsh) or a bridge. r: its half width. */
-export interface Crossing { k: 'ford' | 'bridge'; x: number; y: number; r: number }
+/** A way over a river or water: a ford (wade across, slow like marsh) or a bridge. r: its half width.
+ *  A bridge can be marked for engineers: blow (they can blow it up) or broken (it starts down, and they rebuild it). */
+export interface Crossing { k: 'ford' | 'bridge'; x: number; y: number; r: number; blow?: boolean; broken?: boolean }
 /** Something khaki has to blow up (the destroy goal). */
 export interface TargetSpec { name: string; x: number; y: number }
 /** How the map is won.
@@ -421,6 +422,88 @@ export const MAPS: { sandbox: SandboxMap; frost: FrostMap; custom: CustomMap[] }
       medals: { speed: [360, 540], carnage: [1000, 700, 400], thrift: [1, 3, 5] },
       powers: ['uav', 'smoke', 'supply', 'arty', 'napalm', 'air', 'heli'],
       standardPowers: ['uav', 'arty', 'air'],
+    },
+    {
+      id: 'c-spillway',
+      name: 'Operation Spillway',
+      sub: 'River barges',
+      biome: 'swamp',
+      size: { w: 1500, h: 950 },
+      sectors: { xs: [300, 600, 920, 1200], ys: [300, 470, 700] },
+      lines: [
+        { k: 'river', w: 44, pts: [{ x: -10, y: 480 }, { x: 300, y: 452 }, { x: 620, y: 490 }, { x: 900, y: 462 }, { x: 1200, y: 492 }, { x: 1510, y: 468 }] },
+        { k: 'road', w: 18, pts: [{ x: 760, y: 960 }, { x: 765, y: 760 }, { x: 760, y: 600 }, { x: 760, y: 476 }, { x: 760, y: 330 }, { x: 760, y: 150 }] },
+        { k: 'road', w: 16, pts: [{ x: 1510, y: 700 }, { x: 1330, y: 640 }, { x: 1200, y: 560 }, { x: 1200, y: 492 }, { x: 1190, y: 380 }, { x: 1000, y: 300 }, { x: 800, y: 300 }] },
+      ],
+      areas: [
+        { k: 'marsh', pts: [{ x: 60, y: 560 }, { x: 380, y: 545 }, { x: 470, y: 640 }, { x: 400, y: 790 }, { x: 150, y: 810 }, { x: 40, y: 700 }] },
+        { k: 'marsh', pts: [{ x: 1250, y: 110 }, { x: 1470, y: 100 }, { x: 1480, y: 330 }, { x: 1300, y: 360 }, { x: 1220, y: 250 }] },
+        { k: 'marsh', pts: [{ x: 950, y: 600 }, { x: 1120, y: 590 }, { x: 1150, y: 720 }, { x: 1000, y: 780 }, { x: 930, y: 700 }] },
+        { k: 'water', pts: [{ x: 60, y: 110 }, { x: 230, y: 90 }, { x: 280, y: 200 }, { x: 180, y: 260 }, { x: 70, y: 220 }] },
+      ],
+      crossings: [{ k: 'ford', x: 300, y: 452, r: 40 }, { k: 'bridge', x: 760, y: 477, r: 34, broken: true }, { k: 'bridge', x: 1200, y: 492, r: 34, blow: true }],
+      obstacles: [
+        // the depot compound: sandbag walls all round, one gate on the road
+        { k: 'bags', x: 600, y: 30, w: 320, h: 12 },
+        { k: 'bags', x: 600, y: 30, w: 12, h: 250 },
+        { k: 'bags', x: 908, y: 30, w: 12, h: 250 },
+        { k: 'bags', x: 600, y: 268, w: 130, h: 12 },
+        { k: 'bags', x: 790, y: 268, w: 130, h: 12 },
+        { k: 'gate', x: 730, y: 267, w: 60, h: 14 },
+        { k: 'bld', x: 640, y: 60, w: 60, h: 40 },
+        { k: 'bld', x: 830, y: 190, w: 56, h: 44, enter: true },
+        // the pillbox watching the broken bridge
+        { k: 'bld', x: 560, y: 330, w: 56, h: 44, enter: true, blow: true },
+        // mines on the far bank of the west ford
+        { k: 'mines', x: 300, y: 378, r: 62 },
+        { k: 'bags', x: 700, y: 560, w: 44, h: 10 },
+        { k: 'bags', x: 800, y: 560, w: 44, h: 10 },
+        { k: 'bags', x: 1150, y: 560, w: 40, h: 10 },
+        { k: 'rock', x: 600, y: 620, r: 22 },
+        { k: 'rock', x: 900, y: 650, r: 20 },
+        { k: 'rock', x: 470, y: 400, r: 18 },
+        { k: 'rock', x: 1000, y: 400, r: 22 },
+        { k: 'rock', x: 1350, y: 780, r: 24 },
+        { k: 'rock', x: 120, y: 420, r: 18 },
+        { k: 'scrub', x: 300, y: 600, r: 24 },
+        { k: 'scrub', x: 520, y: 700, r: 24 },
+        { k: 'scrub', x: 1050, y: 840, r: 22 },
+        { k: 'scrub', x: 450, y: 250, r: 24 },
+        { k: 'scrub', x: 1080, y: 200, r: 24 },
+        { k: 'scrub', x: 1400, y: 420, r: 22 },
+        { k: 'scrub', x: 640, y: 420, r: 22 },
+        { k: 'scrub', x: 880, y: 400, r: 22 },
+        { k: 'scrub', x: 1300, y: 600, r: 24 },
+        { k: 'scrub', x: 200, y: 860, r: 22 },
+        { k: 'scrub', x: 980, y: 520, r: 20 },
+        { k: 'scrub', x: 560, y: 520, r: 20 },
+      ],
+      points: [
+        { id: 'start', name: 'Landing', x: 760, y: 860, r: 60, owner: 'khaki', base: true },
+      ],
+      garrisons: [
+        { name: 'Pillbox crew', key: 'P', men: [{ k: 'mg', x: 580, y: 345 }, { k: 'rifle', x: 600, y: 355 }, { k: 'rifle', x: 575, y: 362 }] },
+        { name: 'Gate guard', key: 'G', men: [{ k: 'rifle', x: 730, y: 235 }, { k: 'mg', x: 760, y: 230 }, { k: 'rifle', x: 790, y: 235 }, { k: 'rifle', x: 760, y: 200 }] },
+        { name: 'Depot crew', key: 'D', men: [{ k: 'rifle', x: 690, y: 160 }, { k: 'bazooka', x: 720, y: 130 }, { k: 'rifle', x: 850, y: 130 }, { k: 'rifle', x: 855, y: 210 }, { k: 'mg', x: 870, y: 220 }] },
+        { name: 'Ford watch', key: 'F', men: [{ k: 'rifle', x: 270, y: 290 }, { k: 'rifle', x: 300, y: 285 }, { k: 'mg', x: 330, y: 292 }] },
+        { name: 'East bridge post', key: 'E', men: [{ k: 'rifle', x: 1170, y: 420 }, { k: 'rifle', x: 1200, y: 415 }, { k: 'rifle', x: 1230, y: 420 }] },
+      ],
+      waves: [
+        { at: 60, rifles: 5, mg: 1, bazooka: 0, tanks: 0, from: 0 },
+        { at: 130, rifles: 5, mg: 0, bazooka: 1, tanks: 0, from: 1 },
+        { at: 200, rifles: 5, mg: 1, bazooka: 0, tanks: 1, from: 2 },
+        { at: 270, rifles: 6, mg: 1, bazooka: 1, tanks: 0, from: 0 },
+        { at: 340, rifles: 6, mg: 1, bazooka: 0, tanks: 1, from: 2 },
+        { at: 410, rifles: 7, mg: 1, bazooka: 1, tanks: 0, from: 1 },
+      ],
+      anchors: { rally: { x: 760, y: 880 }, rifles1: { x: 680, y: 870 }, rifles2: { x: 840, y: 870 } },
+      tape: { x: 610, y: 800, w: 300, h: 140 },
+      entries: [{ x: 400, y: 15 }, { x: 1485, y: 250 }, { x: 1485, y: 700 }],
+      goal: { type: 'destroy', survive: 600, road: 0, trucks: 3, need: 2, targets: [{ name: 'Fuel barge', x: 680, y: 160 }, { name: 'Ammo barge', x: 840, y: 120 }] },
+      briefing: { pitch: 'Get engineers over the river and blow the olive fuel and ammo barges in their walled depot.', intro: 'Olive has blown the road bridge and walled in its barge depot behind a gate. The west ford is mined, and the east bridge is the only way olive armor gets at you from the south-east. Bring engineers: rebuild the road bridge, clear the mines, open the gate, or blow the east bridge out from under them. Keep the landing: if olive takes it, you lose.', tip: 'Pick the engineers and hold on a bridge, gate or minefield. Keep riflemen round them: they only have pistols.' },
+      medals: { speed: [480, 720], carnage: [900, 600, 350], thrift: [1, 3, 5] },
+      powers: ['uav', 'smoke', 'supply', 'arty', 'napalm', 'air', 'heli'],
+      standardPowers: ['uav', 'smoke', 'arty'],
     },
     {
       id: 'c-brickyard',

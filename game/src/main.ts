@@ -1,6 +1,7 @@
 // The browser game: wires the simulation to the screen, the controls and the sound.
 import { AUD, audioInit, cycleMusic, MUS, musicSting, musicStop, musicTheme, musicTick, radioKey, radioVoice, sfx, toggleSound } from './audio/audio'
 import { ACT_LABEL, SPECIAL_HINT } from './data/lines'
+import { hasEngineers, jobAt } from './sim/jobs'
 import { powerText } from './data/powers'
 import { STATS, type PowerId, type SpecialId } from './data/stats'
 import { allMissions } from './missions'
@@ -433,6 +434,12 @@ function pressOrder(cx: number, cy: number) {
   armedPower = null; armedCall = null
   if (!(selected && selected.members.some(m => m.alive))) { selectAll(); if (!selected) return }
   const squads = allSel ? liveSquads() : [selected!]
+  // engineers picked and the press is on a bridge, gate, building or minefield marked for them: do the job
+  const crews = squads.filter(hasEngineers), job = crews.length ? jobAt(sim, p, Math.max(10, 18 / rend.view.sc)) : null
+  if (job) {
+    crews.forEach((q, i) => sim!.orderJob(q, job, i > 0))
+    closeSecPop(); wheelHint = ''; drainEvents(); ui(); return
+  }
   const ctx = pressContext(p, new Set(squads))
   if (ctx.kind === 'friend') {
     for (const q of squads) if (q !== ctx.u.squad) sim.command(q, ctx.u.x, ctx.u.y, ctx.u)
@@ -496,8 +503,8 @@ window.addEventListener('keydown', e => {
   if (sim.over) return
   if (k === '0') return selectAll()
   if (k >= '1' && k <= '9') return select(sim.squads.find(s => s.side === 'khaki' && s.role !== 'convoy' && s.num === +k && s.members.some(m => m.alive)) ?? null)
-  const ck: Record<string, SpecialId> = { g: 'mg', b: 'bazooka', t: 'tank', f: 'flame' }
-  if (ck[k]) return callIn(ck[k])
+  const ck: Record<string, SpecialId> = { g: 'mg', b: 'bazooka', t: 'tank', f: 'flame', e: 'engineer' }
+  if (ck[k] && sim.roster.includes(ck[k])) return callIn(ck[k])
   if (k === 'r') return callRifles()
   for (const pk of sim.powers) if (powerText(pk).key === k && sim.powerReady(pk)) { pressPower(pk); return }
   if (k === 'h') { for (const q of selSquads()) fallBack(q); return }
