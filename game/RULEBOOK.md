@@ -363,7 +363,7 @@ Regenerate with `npm run rulebook`.
 - ✓ Hold on one of your tanks: the squad escorts it, following and staying close
 - ✓ A squad whose men are mostly pinned shows as Pinned, and says which sector it is stuck in
 - ✓ The radio speaks in sectors: first contact names the sector the enemy is in
-- ✓ Fall back (the ↩ next to the squad cards) sends the squad running home to the trucks
+- ✓ Fall back (the ↩ next to the squad cards) sends the squad running back to where it came in
 
 ## Digging in: sit still 20 s and you get tougher
 
