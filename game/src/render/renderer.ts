@@ -806,8 +806,10 @@ export class Renderer {
       const p = this.w2s(c.x, top.y); let y = p.y - (!this.figMode ? 16 : (top.armored ? 22 * this.TS : 31 * this.FS) * v.sc + 8)
       const [st, scol, heat] = this.squadStatus(sq), words = tagShowsWords(this.tagStyle, s)
       const seen = al.some(m => sim.visO.has(m))
+      // the badge holds the squad's tag (R1, G2...): its role letter and number
+      ctx.font = `400 ${fs}px "Saira Stencil One", Impact, sans-serif`; const kw = Math.max(16, Math.ceil(ctx.measureText(sq.key).width) + 6)
       ctx.font = `600 ${fs}px "Barlow Condensed", Arial Narrow, sans-serif`
-      const w = words ? 18 + 6 + ctx.measureText(st).width + 22 : 20
+      const w = words ? kw + 2 + 6 + ctx.measureText(st).width + 22 : kw + 4
       const x = clamp(p.x - w / 2, 4, v.cw - w - 4), h = 18
       let y0 = y; for (let k = 0; k < 6; k++) { const hit = this.tagRects.find(t => x < t.x + t.w + 3 && x + w > t.x - 3 && y0 - h / 2 < t.y + t.h + 2 && y0 + h / 2 > t.y - 2); if (!hit) break; y0 = hit.y - h / 2 - 3 }
       y = y0
@@ -815,12 +817,12 @@ export class Renderer {
       if (s) { ctx.strokeStyle = PAL.khaki; ctx.lineWidth = 1.5; ctx.stroke() }
       // letter-only badges glow orange while their squad is in a fight
       const alarm = !words && badgeAlarm(heat)
-      ctx.fillStyle = s ? PAL.khaki : alarm ? '#e27a3b' : sq.role === 'special' ? '#4a4a2c' : '#3a3e30'; rr(ctx, x + 2, y - h / 2 + 2, 16, h - 4, 2); ctx.fill()
+      ctx.fillStyle = s ? PAL.khaki : alarm ? '#e27a3b' : sq.role === 'special' ? '#4a4a2c' : '#3a3e30'; rr(ctx, x + 2, y - h / 2 + 2, kw, h - 4, 2); ctx.fill()
       ctx.textBaseline = 'middle'; ctx.textAlign = 'center'
-      ctx.font = `400 ${fs}px "Saira Stencil One", Impact, sans-serif`; ctx.fillStyle = s || alarm ? '#231f12' : PAL.khaki; ctx.fillText(sq.key, x + 10, y + 1)
+      ctx.font = `400 ${fs}px "Saira Stencil One", Impact, sans-serif`; ctx.fillStyle = s || alarm ? '#231f12' : PAL.khaki; ctx.fillText(sq.key, x + 2 + kw / 2, y + 1)
       if (!words) { ctx.strokeStyle = 'rgba(24,26,19,.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(p.x, y + h / 2); ctx.lineTo(p.x, p.y - (this.figMode ? (top.armored ? 18 * this.TS : 27 * this.FS) * v.sc : 8)); ctx.stroke(); this.tagRects.push({ sq, x, y: y - h / 2, w, h }); continue }
       ctx.font = `600 ${fs}px "Barlow Condensed", Arial Narrow, sans-serif`; ctx.textAlign = 'left'
-      ctx.fillStyle = scol; ctx.fillText(st, x + 24, y + 1)
+      ctx.fillStyle = scol; ctx.fillText(st, x + kw + 8, y + 1)
       const ex = x + w - 11
       if (seen) { ctx.strokeStyle = '#e27a3b'; ctx.fillStyle = '#e27a3b'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.ellipse(ex, y, 6, 3.6, 0, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(ex, y, 1.8, 0, 7); ctx.fill() }
       else { ctx.strokeStyle = '#7f7a66'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(ex - 6, y - 1); ctx.quadraticCurveTo(ex, y + 4, ex + 6, y - 1); ctx.stroke() }

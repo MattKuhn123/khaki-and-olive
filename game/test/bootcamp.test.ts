@@ -67,7 +67,7 @@ describe('Boot camp: the tutorial', () => {
     for (let t = 0; t < 10 && !sim.over; t += DT) sim.tick(DT)
     expect(sim.over?.result).toBe('win')
   })
-  it('the coach points at the right button: Alpha first, then the sector to attack', () => {
+  it('the coach points at the right button: Rifles 1 first, then the sector to attack', () => {
     const sim = boot(); until(sim, 'attack', 5)
     const alpha = mine(sim)[0] as Squad
     expect(bootcamp.coach!(sim, { picked: null, armed: null })?.el).toBe(`sq-${alpha.num}`)

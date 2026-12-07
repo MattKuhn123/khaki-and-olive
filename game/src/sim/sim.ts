@@ -45,8 +45,6 @@ export function compass(x: number, y: number): string {
 const fam = (u: Unit): Family | 'none' => familyOf(u.kind)
 /** Convoy trucks: driven by the mission script, unarmed, never selected. */
 export const isCargo = (u: Unit) => u.squad.role === 'convoy'
-// rifle squad names skip the letters the specials use on the map
-const RIFLE_NAMES = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Hotel', 'India', 'Juliet', 'Kilo', 'Lima', 'Mike', 'November', 'Oscar', 'Papa', 'Quebec', 'Romeo', 'Sierra', 'Uniform', 'Victor', 'Whiskey', 'X-ray', 'Yankee']
 
 export interface SimOptions { seed?: number; powers?: PowerId[]; events?: boolean; noRifles?: boolean }
 
@@ -373,12 +371,12 @@ export class Sim {
     return cps
   }
   nearestCp(p: Pt) { let best = this.commandPosts()[0], bd = 1e9; for (const c of this.commandPosts()) { const d = Math.hypot(c.x - p.x, c.y - p.y); if (d < bd) { bd = d; best = c } } return best }
-  /** A fresh rifle squad of STATS.riflemen.squadSize, formed up at `at`. Names run Alpha, Bravo, Charlie... */
+  /** A fresh rifle squad of STATS.riflemen.squadSize, formed up at `at`. Named like every squad: type and number (Rifles 1, Rifles 2...), map tag R1, R2... */
   private makeRifleSquad(at: Pt, home: Pt) {
-    const i = this.rifles.called++, nm = RIFLE_NAMES[i % RIFLE_NAMES.length] + (i >= RIFLE_NAMES.length ? ` ${Math.floor(i / RIFLE_NAMES.length) + 1}` : '')
+    const n = ++this.rifles.called, nm = `Rifles ${n}`
     const spots: Pt[] = []
     for (let j = 0; j < STATS.riflemen.squadSize; j++) spots.push(this.world.openPoint(at.x - 30 + (j % 4) * 20, at.y - 10 + Math.floor(j / 4) * 20))
-    const sq = this.makeSquad('khaki', 'rifle', nm, nm[0], spots, spots.map(() => 'rifle'), { home })
+    const sq = this.makeSquad('khaki', 'rifle', nm, `R${n}`, spots, spots.map(() => 'rifle'), { home })
     return sq
   }
   riflesOnField() { return this.squads.filter(q => q.side === 'khaki' && q.role === 'rifle' && q.members.some(m => m.alive)).length }
@@ -404,7 +402,7 @@ export class Sim {
     const cp = this.nearestCp(near ?? this.mission.anchors.rally)
     const men = S.men as UnitKind[]
     const spots = men.map((_, i) => this.world.openPoint(cp.x - 10 + i * 20 + this.R(-4, 4), cp.y + this.R(-6, 6)))
-    const sq = this.makeSquad('khaki', 'special', `${S.short} ${st.called}`, SPECIAL_KEY[id] ?? S.short[0].toUpperCase(), spots, men, { special: id, home: this.mission.anchors.rally })
+    const sq = this.makeSquad('khaki', 'special', `${S.short} ${st.called}`, (SPECIAL_KEY[id] ?? S.short[0].toUpperCase()) + st.called, spots, men, { special: id, home: this.mission.anchors.rally })
     sq.calledAt = this.t
     this.renumber()
     this.radio(sq.name, SPECIAL_ARRIVE[id] ?? `${S.label} on station.`, { key: 'arrive' })
