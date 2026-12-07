@@ -150,6 +150,9 @@ export const STATS = {
     // Engineers: only on maps with engineer jobs (a special whose men are all engineers is left out everywhere else).
     engineer: { label: 'Engineers', short: 'Eng',   beats: 'map jobs',       men: ['engineer', 'engineer'], pool: 2, cooldown: 45, firstReady: 0 },
   } as Record<string, SpecialRow>,
+  // Field cap: the most squads you can have out at once, riflemen and specials together
+  // (paratroopers and convoys don't count). Full means: lose a squad or fall one back to call another.
+  fieldCap: 6,
   // A special squad that falls back and reaches home alive goes back into its pool: call it again later, at full strength.
   fallBackRefund: true,
   // When khaki first spots an olive tank, MG, bazooka or flamer, command calls it out and names the counter:
