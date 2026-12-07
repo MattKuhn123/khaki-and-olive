@@ -47,8 +47,11 @@ function playThrough(sim: Sim) {
   expect(until(sim, 'defend', 30)).toBe('defend')
   const q = mine(sim)[0]; sim.sectorOrder(q, 'defend', sec(sim, centroid(sim.aliveOf(q))))
   expect(until(sim, 'fallback', 90)).toBe('fallback')
-  sim.issue(mine(sim)[0], 'fallback', 0, 0)
-  expect(until(sim, 'done', 10)).toBe('done')
+  // the last drill: fall back a special; it's done once they make it home and back into reserve
+  const sp = mine(sim).find(q => q.role === 'special')!, left = sim.specials[sp.special!].left
+  sim.issue(sp, 'fallback', 0, 0)
+  expect(until(sim, 'done', 90)).toBe('done')
+  expect(sim.specials[sp.special!].left).toBe(left + 1)
 }
 
 describe('Boot camp: the tutorial', () => {

@@ -5,6 +5,7 @@
 import type { PowerId, UnitKind } from './stats'
 import type { Pt } from '../sim/geom'
 import type { ObstacleSpec, PointSpec } from '../missions/types'
+import type { Tier } from '../sim/difficulty'
 
 /** One soldier in a starting olive squad (dropped on the nearest open ground). */
 export interface ManSpec { k: UnitKind; x: number; y: number }
@@ -28,6 +29,8 @@ export interface MapBase {
   /** powers the quartermaster offers, and the ones picked by Standard issue (and the bots) */
   powers: PowerId[]
   standardPowers: PowerId[]
+  /** how hard it's meant to be (see src/sim/difficulty.ts); the bots measure what it really is */
+  tier?: Tier
 }
 
 /** A Sandbox wave: trucks bring the men down the north road lanes (5 a truck), tanks drive in. */

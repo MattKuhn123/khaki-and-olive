@@ -60,6 +60,7 @@ export const sandbox: MissionDef = {
   get powers() { return M().powers },
   get standardPowers() { return M().standardPowers },
   get medals() { return M().medals },
+  get tier() { return M().tier },
   ribbons: ['buster', 'bombs', 'rain', 'biggun', 'road', 'iron'],
   briefing: {
     get short() { return `<h2>Operation Sandbox</h2><p>Grab the <b>Radio Mast</b> and the <b>Well</b>, then hold them through ${wavesWord()}. Riflemen are endless. Call in <b>specials</b> to break tough spots.</p>` },
@@ -67,7 +68,7 @@ export const sandbox: MissionDef = {
     get intro() { return `<h2>Operation Sandbox</h2><p>Olive holds a dry wadi crossing. Take the <b>Radio Mast</b> on the western ridge and the <b>Well</b> in the village, then hold both through ${wavesWord()}. If olive takes your trucks, you lose.</p>` },
     get rules() { return [
       'Your riflemen never run out: call a fresh squad whenever one is wiped out. Losing them costs nothing.',
-      'Specials come from a small pool and never come back. Losing them is what costs you medals.',
+      'Specials come from a small pool. Fall back brings them home and back into reserve; losing them is what costs you medals.',
       'Machine gunners shred bazookas. Bazookas kill tanks. Tanks roll over machine guns. Riflemen can swarm a tank with grenades, slowly and bloodily.',
       'The flamethrower burns men out of cover up close. Use it when a spot will not crack.',
       'Waves go for the points you hold, or your trucks if you hold none. Some bring tanks, MGs and bazookas.',

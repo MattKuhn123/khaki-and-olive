@@ -168,6 +168,7 @@ export function customMission(id: string): MissionDef {
     get powers() { return M().powers },
     get standardPowers() { return M().standardPowers },
     get medals() { return M().medals },
+  get tier() { return M().tier },
     ribbons: ['buster', 'rain', 'biggun', 'iron'],
     briefing: {
       get short() { const m = M(); return `<h2>${esc(m.name)}</h2><p>${esc(m.briefing.pitch)}</p>` },
@@ -180,7 +181,7 @@ export function customMission(id: string): MissionDef {
         if (g === 'destroy') out.push(`Blow up ${words(m.goal.targets.length, 'target')}: shell them, or get men onto one with no olive close by and they set a charge (${STATS.targets.charge} seconds).`)
         if (g === 'survive') out.push(`Hold out for ${mmss(m.goal.survive)}.`)
         if (m.points.some(p => p.base)) out.push('If olive takes your start area, you lose.')
-        out.push('Your riflemen never run out. Specials come from a small pool and never come back.')
+        out.push('Your riflemen never run out. Specials come from a small pool: fall back to save them for later.')
         if (m.lines.some(l => l.k === 'river') || m.areas.some(a => a.k === 'water')) out.push('Deep water stops everyone. Cross at the fords and bridges. Wading a ford is slow.')
         if (m.areas.some(a => a.k === 'marsh')) out.push('Marsh bogs men down and nearly stops tanks. Roads across it are fine.')
         const blows = m.crossings.some(c => c.k === 'bridge' && c.blow) || m.obstacles.some(o => o.k === 'bld' && o.blow)

@@ -63,10 +63,10 @@ export const STATS = {
   // at the centre. setup: the gunner stops to fire, even on Attack.
   // fires: the weapon's family (see Family above).
   weapons: {
-    rifle:   { fires: 'bullet', range: 210, cooldown: 1.9, damage: 38, vsArmor: 0.04, accuracy: 0.50, falloff: 0.6, suppress: 0.18 } as Weapon,
-    mg:      { fires: 'burst', range: 250, cooldown: 2.4, damage: 30, vsArmor: 0.5, accuracy: 0.30, falloff: 0.5, suppress: 0.34, burst: 6, burstGap: 0.08, setup: true } as Weapon,
+    rifle:   { fires: 'bullet', range: 210, cooldown: 1.9, damage: 38, vsArmor: 0, accuracy: 0.50, falloff: 0.6, suppress: 0.18 } as Weapon,
+    mg:      { fires: 'burst', range: 250, cooldown: 2.4, damage: 30, vsArmor: 0.02, accuracy: 0.30, falloff: 0.5, suppress: 0.34, burst: 6, burstGap: 0.08, setup: true } as Weapon,
     // A rocket that hits does `damage` to its target, then blasts everything around it.
-    bazooka: { fires: 'rocket', range: 245, cooldown: 3.8, damage: 190, vsArmor: 1.0, accuracy: 0.85, falloff: 0.25, vsSoftAccuracy: 0.3, splash: 22, splashDamage: 55, setup: true } as Weapon,
+    bazooka: { fires: 'rocket', range: 245, cooldown: 3.8, damage: 190, vsArmor: 1.4, accuracy: 0.85, falloff: 0.25, vsSoftAccuracy: 0.2, splash: 22, splashDamage: 55, setup: true } as Weapon,
     // A tank shell blasts whatever it lands on; `damage` is the extra a direct hit does to another tank.
     cannon:  { fires: 'shell', range: 245, cooldown: 3.0, damage: 40, vsArmor: 0.45, accuracy: 0.55, falloff: 0.4, splash: 28, splashDamage: 50 } as Weapon,
     // The flamethrower sprays a cone every `cooldown` seconds. It never misses and ignores cover.
@@ -76,7 +76,7 @@ export const STATS = {
   flameCone: 0.42,           // half-angle of the flame cone, in radians
   rocketSpeed: 230,          // bazooka rocket flight speed
   // Riflemen who get close to a tank lob a grenade: how grunts can (slowly, bloodily) kill armor.
-  grenade: { range: 50, cooldown: 7, damage: 70, chance: 0.55 },
+  grenade: { range: 60, cooldown: 7, damage: 85, chance: 0.55 },
 
   // ---------------- Combat rules ----------------
   coverHard: 0.35,           // hit chance multiplier behind rocks, walls and sandbags
@@ -85,6 +85,7 @@ export const STATS = {
   movingTarget: 0.85,        // hit chance multiplier against a moving target
   suppressedAccuracy: 0.55,  // at full suppression, hit chance drops by this share
   pinnedAt: 0.75,            // suppression level that pins a soldier in place
+  pinnedHeavyHoldFire: true, // a pinned machine gunner or bazooka can't set up to fire (heavy weapons need a steady moment)
   suppressionRecovery: 0.3,  // suppression lost per second
   blastPush: 14,             // how far a blast shoves survivors
   // Spotting: an enemy is seen when he is within the viewer's sight x these multipliers.
@@ -141,14 +142,25 @@ export const STATS = {
   // available. Losing specials is what costs you; riflemen never run out.
   // beats: the hint on the call-in button.
   specials: {
-    mg:      { label: 'MG team',  short: 'MG',      beats: 'beats bazookas', men: ['mg', 'mg'],           pool: 3, cooldown: 25, firstReady: 0 },
-    bazooka: { label: 'Bazookas', short: 'Bazooka', beats: 'beats tanks',    men: ['bazooka', 'bazooka'], pool: 3, cooldown: 25, firstReady: 0 },
-    tank:    { label: 'Tank',     short: 'Tank',    beats: 'beats MGs',      men: ['tank'],               pool: 2, cooldown: 60, firstReady: 20 },
+    mg:      { label: 'MG team',  short: 'MG',      beats: 'beats bazookas', men: ['mg', 'mg'],           pool: 5, cooldown: 15, firstReady: 0 },
+    bazooka: { label: 'Bazookas', short: 'Bazooka', beats: 'beats tanks',    men: ['bazooka', 'bazooka'], pool: 5, cooldown: 15, firstReady: 0 },
+    tank:    { label: 'Tank',     short: 'Tank',    beats: 'beats MGs',      men: ['tank'],               pool: 3, cooldown: 40, firstReady: 20 },
     // The flamethrower: a panic button that burns out dug-in defenders.
     flame:   { label: 'Flamer',   short: 'Flame',   beats: 'burns cover',    men: ['flame'],              pool: 2, cooldown: 70, firstReady: 40 },
     // Engineers: only on maps with engineer jobs (a special whose men are all engineers is left out everywhere else).
     engineer: { label: 'Engineers', short: 'Eng',   beats: 'map jobs',       men: ['engineer', 'engineer'], pool: 2, cooldown: 45, firstReady: 0 },
   } as Record<string, SpecialRow>,
+  // A special squad that falls back and reaches home alive goes back into its pool: call it again later, at full strength.
+  fallBackRefund: true,
+  // When khaki first spots an olive tank, MG, bazooka or flamer, command calls it out and names the counter:
+  // at most once per `sameKind` seconds for each kind, and `anyKind` seconds apart for any kind.
+  threatCall: { sameKind: 20, anyKind: 6 },
+
+  // ---------------- Mission difficulty (for Matt and Claude, never shown to players) ----------------
+  // A mission is Easy if the riflemen-only bot wins it, Medium if it takes the all-units bot,
+  // Hard if it takes the all-units-and-powers bot. "Wins" = at least `winBar` of its games.
+  // winTime: how long a win should take, in seconds (5 to 10 minutes).
+  difficulty: { winBar: 0.8, winTime: [300, 600] as [number, number] },
 
   // ---------------- Support powers ----------------
   // timer powers recharge on `cooldown`; cp powers cost command points.

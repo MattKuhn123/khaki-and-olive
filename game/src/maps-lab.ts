@@ -4,7 +4,8 @@
 // MAPS in src/data/maps.ts, which the real missions read. "Copy settings" gives the changed
 // sections to paste to Claude; nothing is saved to the game from here.
 import { audioInit, sfx } from './audio/audio'
-import { Bot } from './bot/bot'
+import { Bot, type BotStyle } from './bot/bot'
+import { inTargetLength, measuredTier, TIER_LABEL, TIERS, TOOLKIT, type Tier } from './sim/difficulty'
 import type { LabGame } from './bot/lab-games'
 import { BRIEFINGS, type Briefing, type Mark, type MarkSide } from './data/briefings'
 import { MAPS, type Biome, type CustomMap, type FrostMap, type GarrisonSpec, type MapBase, type SandboxMap } from './data/maps'
@@ -772,13 +773,13 @@ function changed(ground: boolean) {
 }
 function markChanges() {
   const d = diff(), here = d[mid] ?? {}
-  const names: Record<string, string> = { lines: 'roads and rivers', areas: 'marsh, lakes, town ground', crossings: 'fords and bridges', goal: 'goal', entries: 'wave entries', briefing: 'briefing', name: 'name', sub: 'name', biome: 'ground', size: 'size', id: 'new map', obstacles: 'cover', points: 'objectives', sectors: 'sector lines', anchors: 'rally spots', tape: 'start area', garrisons: 'olive squads', patrol: 'patrol', waves: 'waves', lanes: 'wave lanes', mastReveal: 'Mast reveal', medals: 'medals', powers: 'powers', standardPowers: 'standard powers', ski: 'ski waves', sappers: 'sappers', armorAt: 'olive tank', armorFrom: 'olive tank', mortarsFrom: 'mortars' }
+  const names: Record<string, string> = { lines: 'roads and rivers', areas: 'marsh, lakes, town ground', crossings: 'fords and bridges', goal: 'goal', entries: 'wave entries', briefing: 'briefing', name: 'name', sub: 'name', biome: 'ground', size: 'size', id: 'new map', obstacles: 'cover', points: 'objectives', sectors: 'sector lines', anchors: 'rally spots', tape: 'start area', garrisons: 'olive squads', patrol: 'patrol', waves: 'waves', lanes: 'wave lanes', mastReveal: 'Mast reveal', medals: 'medals', tier: 'difficulty', powers: 'powers', standardPowers: 'standard powers', ski: 'ski waves', sappers: 'sappers', armorAt: 'olive tank', armorFrom: 'olive tank', mortarsFrom: 'mortars' }
   const bd = briefDiff()
   const list = [...new Set(Object.keys(here).map(k => names[k] ?? k)), ...(bd[mid] ? ['briefing folder'] : [])]
   const other = allMids().filter(m => m !== mid && (d[m] || bd[m])).map(m => allMissions().find(x => x.id === m)!.name.replace('Operation ', ''))
   const gone = deleted()
   $('changed').textContent = (!DEFof() ? 'New map, not in the game yet' : list.length ? `Changed: ${list.join(', ')}` : 'No changes yet') + (other.length ? ` · also changed: ${other.join(', ')}` : '') + (gone.length ? ` · deleted: ${gone.join(', ')}` : '')
-  const tabDirty: Record<string, string[]> = { olive: ['garrisons', 'patrol', 'waves', 'lanes', 'ski', 'sappers', 'armorAt', 'armorFrom', 'mortarsFrom', 'entries'], mission: ['medals', 'powers', 'standardPowers', 'mastReveal', 'sectors', 'goal', 'briefing', 'name', 'sub', 'biome'] }
+  const tabDirty: Record<string, string[]> = { olive: ['garrisons', 'patrol', 'waves', 'lanes', 'ski', 'sappers', 'armorAt', 'armorFrom', 'mortarsFrom', 'entries'], mission: ['tier', 'medals', 'powers', 'standardPowers', 'mastReveal', 'sectors', 'goal', 'briefing', 'name', 'sub', 'biome'] }
   document.querySelectorAll<HTMLElement>('#tabs button').forEach(b => { const keys = tabDirty[b.dataset.tab!]; b.querySelector('.dot')?.remove(); if (keys?.some(k => k in here) || (b.dataset.tab === 'brief' && bd[mid])) b.insertAdjacentHTML('beforeend', '<span class="dot">•</span>') })
   document.querySelectorAll<HTMLElement>('#missions button[data-m]').forEach(b => { const m = b.dataset.m as Mid; b.querySelector('small')!.textContent = !DEFof(m) ? 'new, only in the lab' : d[m] || bd[m] ? 'changed in the lab' : 'as in the game' })
 }
@@ -1029,6 +1030,8 @@ function garrisonList() {
 function missionPane() {
   const d = D(), was = (DEFof() ?? D()) as MapBase, pane = $('pane'), M = d.medals
   let h = isCustom() ? customMission() : ''
+  h += `<h3>Difficulty</h3><p class="note">Just for us, players never see it. Easy: riflemen alone can win, no powers. Medium: needs every unit type, no powers. Hard: needs units and powers. The Bot report checks it.</p>`
+  h += `<div class="row txt"><label for="mtier">Meant to be</label><select id="mtier"><option value="">not set</option>${TIERS.map(t => `<option value="${t}" ${d.tier === t ? 'selected' : ''}>${TIER_LABEL[t]}</option>`).join('')}</select></div>`
   h += `<h3>Sector lines</h3><p class="note">${d.sectors.xs.length + 1} columns, ${d.sectors.ys.length + 1} rows. Drag the dashed lines on the map.</p>`
   h += `<div class="btns"><button id="addCol">Add a column line</button><button id="addRow">Add a row line</button></div>`
   h += `<h3>Medals</h3>`
@@ -1040,6 +1043,7 @@ function missionPane() {
   h += POWER_IDS.map(k => `<span>${esc(POWERS[k].name)}</span><input type="checkbox" data-pw="${k}" ${d.powers.includes(k) ? 'checked' : ''} aria-label="${esc(POWERS[k].name)} offered"><input type="checkbox" data-std="${k}" ${d.standardPowers.includes(k) ? 'checked' : ''} ${d.powers.includes(k) ? '' : 'disabled'} aria-label="${esc(POWERS[k].name)} standard">`).join('') + `</div>`
   pane.innerHTML = h
   if (isCustom()) wireCustomMission()
+  ;($('mtier') as HTMLSelectElement).addEventListener('change', e => { const v = (e.target as HTMLSelectElement).value as Tier | ''; if (v) d.tier = v; else delete d.tier; changed(false) })
   const widest = (arr: number[], size: number) => { const e = [0, ...arr, size]; let bi = 0; for (let i = 1; i < e.length - 1; i++) if (e[i + 1] - e[i] > e[bi + 1] - e[bi]) bi = i; return round((e[bi] + e[bi + 1]) / 2) }
   $('addCol').addEventListener('click', () => { d.sectors.xs.push(widest(d.sectors.xs, W())); d.sectors.xs.sort((a, b) => a - b); changed(false); buildPane() })
   $('addRow').addEventListener('click', () => { d.sectors.ys.push(widest(d.sectors.ys, H())); d.sectors.ys.sort((a, b) => a - b); changed(false); buildPane() })
@@ -1109,7 +1113,7 @@ interface Rep { games: LabGame[]; want: number }
 let rep: { mid: Mid; n: number; grunts: boolean; yours: Record<string, Rep>; game: Record<string, Rep>; running: boolean; t0: number } | null = null
 const gameCache = new Map<string, LabGame[]>()
 let repN = 10, repGrunts = false
-function play(map: unknown, seeds: number[], style: 'commander' | 'grunts', onGame: (g: LabGame) => void) {
+function play(map: unknown, seeds: number[], style: BotStyle, onGame: (g: LabGame) => void) {
   const id = ++part
   while (workers.length < POOL) workers.push(new ReportWorker())
   const parts: number[][] = workers.map(() => [])
@@ -1127,7 +1131,7 @@ function play(map: unknown, seeds: number[], style: 'commander' | 'grunts', onGa
 function runReport() {
   for (const w of workers) w.terminate()
   workers.length = 0
-  const id = ++job, n = repN, styles: ('commander' | 'grunts')[] = repGrunts ? ['commander', 'grunts'] : ['commander']
+  const id = ++job, n = repN, styles: BotStyle[] = repGrunts ? ['commander', 'army', 'grunts'] : ['commander']
   const seeds = Array.from({ length: n }, (_, i) => 1000 + i)
   rep = { mid, n, grunts: repGrunts, yours: {}, game: {}, running: true, t0: performance.now() }
   const R = rep
@@ -1153,16 +1157,17 @@ function progress() {
 function reportPane() {
   const pane = $('pane')
   let h = `<p class="note">The bots play your version of ${esc(mission().name)} many times in the background, next to the game’s own version, and compare. The commander bot plays like a decent player: the triangle and the standard powers.</p>`
-  h += `<div class="btns"><label class="inl">Games <select id="repN">${[6, 10, 20].map(v => `<option ${v === repN ? 'selected' : ''}>${v}</option>`).join('')}</select></label><label class="inl"><input type="checkbox" id="repG" ${repGrunts ? 'checked' : ''}> Also the riflemen-only bot</label></div>`
+  h += `<div class="btns"><label class="inl">Games <select id="repN">${[6, 10, 20].map(v => `<option ${v === repN ? 'selected' : ''}>${v}</option>`).join('')}</select></label><label class="inl"><input type="checkbox" id="repG" ${repGrunts ? 'checked' : ''}> Measure difficulty (also the all-units and riflemen-only bots)</label></div>`
   h += `<div class="btns" style="margin-top:6px"><button class="primary" id="repRun">${rep?.running ? 'Running…' : 'Run the report'}</button></div>`
   if (rep && rep.mid === mid) {
     const all = [...Object.values(rep.yours), ...Object.values(rep.game)]
     const done = all.reduce((a, r) => a + r.games.length, 0), want = all.reduce((a, r) => a + r.want, 0)
     if (rep.running) h += `<div class="bar" style="margin-top:8px"><i style="width:${(100 * done) / Math.max(1, want)}%"></i></div><p class="note">${done} of ${want} games played</p>`
-    for (const st of Object.keys(rep.yours)) {
+    if (rep.grunts) h += difficultyLine(rep.yours)
+    for (const st of Object.keys(rep.yours) as BotStyle[]) {
       const Y = rep.yours[st].games, G = rep.game[st].games
       if (!Y.length) continue
-      h += `<h3>${st === 'commander' ? 'Commander bot' : 'Riflemen-only bot'}</h3>` + compare(Y, G)
+      h += `<h3>${BOT_NAME[st]}</h3>` + compare(Y, G)
       if (st === 'commander') h += hotspots(Y)
     }
   } else if (rep && rep.mid !== mid) h += `<p class="note">The last report was for the other mission.</p>`
@@ -1170,6 +1175,19 @@ function reportPane() {
   ;($('repN') as HTMLSelectElement).addEventListener('change', e => { repN = Number((e.target as HTMLSelectElement).value) })
   ;($('repG') as HTMLInputElement).addEventListener('change', e => { repGrunts = (e.target as HTMLInputElement).checked })
   $('repRun').addEventListener('click', () => { runReport() })
+}
+const BOT_NAME: Record<BotStyle, string> = { commander: 'Commander bot (units and powers)', army: 'All-units bot (no powers)', grunts: 'Riflemen-only bot' }
+/** Which tier your version plays like, once all three bots are done, next to the tier it's meant to be. */
+function difficultyLine(Y: Record<string, Rep>) {
+  const done = (Object.keys(TOOLKIT) as Tier[]).every(t => Y[TOOLKIT[t]] && Y[TOOLKIT[t]].games.length >= Y[TOOLKIT[t]].want)
+  if (!done) return `<p class="note">Difficulty: waiting for all three bots…</p>`
+  const win: Partial<Record<BotStyle, number>> = {}
+  for (const st of Object.keys(Y) as BotStyle[]) { const g = Y[st].games; win[st] = g.filter(r => r.result === 'win').length / g.length }
+  const got = measuredTier(win), meant = D().tier
+  const wins = got === 'too hard' ? [] : Y[TOOLKIT[got]].games.filter(r => r.result === 'win'), t = wins.length ? wins.reduce((a, r) => a + r.time, 0) / wins.length : NaN
+  const verdict = !meant ? 'Set the tier it’s meant to be on the Mission tab.' : got === meant ? 'Matches what it’s meant to be.' : `Meant to be ${TIER_LABEL[meant]}.`
+  const len = Number.isFinite(t) ? ` Wins with that toolkit take ${mmss(t)}${inTargetLength(t) ? '' : ' (target: 5 to 10 min)'}.` : ''
+  return `<p class="tierline ${!meant ? '' : got === meant ? 'ok' : 'off'}"><b>Plays like: ${TIER_LABEL[got]}</b> · ${verdict}${len}</p>`
 }
 function stats(rs: LabGame[]) {
   const avg = (f: (r: LabGame) => number, of = rs) => of.length ? of.reduce((a, r) => a + f(r), 0) / of.length : NaN

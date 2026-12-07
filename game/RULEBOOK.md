@@ -212,8 +212,8 @@ Regenerate with `npm run rulebook`.
 - ✓ A machine gun fires bursts of 6 rounds, 0.08 s apart
 - ✓ Accuracy and falloff: the hit chance is accuracy up close and drops by falloff at max range (rifle 0.5 / 0.6, mg 0.3 / 0.5, bazooka 0.85 / 0.25, cannon 0.55 / 0.4, pistol 0.4 / 0.6)
 - ✓ The flamethrower never misses: everything in its cone burns
-- ✓ A bullet or flame hit does its damage to a man, and x vsArmor to a tank (rifle 38 / x0.04, mg 30 / x0.5, flame 11 / x0.3)
-- ✓ A bazooka rocket that hits does 190 damage (x1 to a tank), and its blast hurts everyone within 22 px (up to 55 more)
+- ✓ A bullet or flame hit does its damage to a man, and x vsArmor to a tank (rifle 38 / x0, mg 30 / x0.02, flame 11 / x0.3)
+- ✓ A bazooka rocket that hits does 190 damage (x1.4 to a tank), and its blast hurts everyone within 22 px (up to 55 more)
 - ✓ A bazooka rocket flies at 230 px per second
 - ✓ A tank shell bursts where it lands: up to 50 damage within 28 px. A direct hit on another tank adds 40 x0.45
 - ✓ Suppress: how much one hit pins the target (rifle 0.18, mg 0.34, flame 0.35, pistol 0.08)
@@ -221,9 +221,9 @@ Regenerate with `npm run rulebook`.
 - ✓ The flame cone is 0.42 radians either side of where the flamer aims
 - ✓ Riflemen near a tank lob a grenade every 7 s or so; 55.00000000000001% land on it
 - ✓ Only units with grenades throw them: rifle yes, mg no, bazooka no, flame no, tank no, engineer no
-- ✓ Bullets barely scratch a tank: rifles do 4% damage to armor
+- ✓ Bullets barely scratch a tank: rifles do 0% damage to armor
 - ✓ A bazooka rocket is a real projectile that takes time to fly
-- ✓ A rocket aimed at a man mostly overshoots him: accuracy against men is x0.3
+- ✓ A rocket aimed at a man mostly overshoots him: accuracy against men is x0.2
 - ✓ The flamethrower ignores cover and only burns what is in front of it
 - ✓ Hard cover between shooter and target cuts the hit chance to 35%
 
@@ -235,6 +235,7 @@ Regenerate with `npm run rulebook`.
 - ✓ Suppression wears off at 0.3 per second
 - ✓ A blast shoves men near it up to 14 px away
 - ✓ A missed round flies on up to x1.3 the weapon's range, hitting a man it passes 40% of the time
+- ✓ A pinned machine gunner or bazooka holds fire (pinned heavy weapons can't fire: true); once the pinning wears off he shoots
 
 ## Spotting: who sees whom
 
@@ -274,7 +275,9 @@ Regenerate with `npm run rulebook`.
 
 ## Special units: called in from a command post
 
-- ✓ Pool, cooldown and first call: mg 3 / 25 s / 0 s, bazooka 3 / 25 s / 0 s, tank 2 / 60 s / 20 s, flame 2 / 70 s / 40 s, engineer 2 / 45 s / 0 s
+- ✓ Pool, cooldown and first call: mg 5 / 15 s / 0 s, bazooka 5 / 15 s / 0 s, tank 3 / 40 s / 20 s, flame 2 / 70 s / 40 s, engineer 2 / 45 s / 0 s
+- ✓ A special that falls back and makes it home alive goes back into its pool (fall back saves specials: true)
+- ✓ Command calls out the first olive tank, MG, bazooka or flamer it sees and what beats it: the same kind at most every 20 s, any kind 6 s apart
 - ✓ Each special comes from a small pool; once it is empty, no more can be called
 - ✓ After a call, that special is on cooldown
 - ✓ Specials arrive at the command post nearest where you need them
@@ -344,6 +347,11 @@ Regenerate with `npm run rulebook`.
 - ✓ No capture while any enemy is inside the circle
 - ✓ Taking a point earns 2 command points
 - ✓ Operation Sandbox is lost if olive overruns the khaki trucks
+
+## Mission difficulty (for Matt and Claude, never shown to players)
+
+- ✓ A mission is Easy if the riflemen-only bot wins 80% of games, Medium if it takes the all-units bot, Hard if it takes units and powers
+- ✓ A win should take 5 to 10 minutes
 
 ## Radio: what matters stays on screen
 

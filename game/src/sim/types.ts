@@ -89,7 +89,7 @@ export interface Transport { id: number; x: number; y: number; ty: number; state
 export interface SeenRecord { x: number; y: number; t: number; e: Unit }
 
 export interface GameStats {
-  kLost: number; riflesLost: number; specialsLost: number; oLost: number
+  kLost: number; riflesLost: number; specialsLost: number; specialsSaved: number; oLost: number
   specialsCalled: number; respawns: number
   multi: number; multiBonus: number; bestBlast: number
   trucks: number; tanksKilled: number; bazookaTankKills: number
