@@ -139,7 +139,7 @@ export class Renderer {
   resize() {
     const r = this.cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1), v = this.view
     const W = this.sim?.W ?? 1500, H = this.sim?.H ?? 950
-    this.cv.width = Math.max(1, Math.round(r.width * dpr)); this.cv.height = Math.max(1, Math.round(r.height * dpr))
+    this.cv.width = Math.max(1, Math.round(r.width * dpr)); this.cv.height = Math.max(1, Math.round(r.height * dpr)); this.screenDrawn = false
     v.dpr = dpr; v.cw = r.width; v.ch = r.height; v.sc0 = Math.min(r.width / W, r.height / H) || 1
     if (!v.init && r.width > 0 && this.sim) {
       v.init = true; v.zoom = 1; v.camX = W / 2; v.camY = H / 2
@@ -428,14 +428,28 @@ export class Renderer {
     const wiped = Renderer.blank(this.terrain, this.terrain!.width / 2, this.terrain!.height / 2)
       || (!!L && L.key !== '' && Renderer.blank(L.cv, L.cv.width / 2, L.cv.height / 2))
     if (wiped) this.repaintGround()
+    // the screen itself: every frame starts with a solid fill, so a see-through middle means the browser
+    // dropped the screen canvas's memory. Ask for it again and rebuild the screen-sized copies.
+    if (this.cv.width > 1 && this.screenDrawn && ((this.ctx as any).isContextLost?.() || Renderer.blank(this.cv, this.cv.width / 2, this.cv.height / 2))) {
+      this.screenLost++
+      for (const L of this.layers.values()) { L.cv.width = 0; L.cv.height = 0; L.key = '' }
+      this.layers.clear()
+      const w = this.cv.width, h = this.cv.height; this.cv.width = 0; this.cv.width = w; this.cv.height = h
+      this.ctx = this.cv.getContext('2d') ?? this.ctx; this.layerGen++
+    }
     return wiped
   }
+  /** a frame has been drawn since the last resize (a resize clears the screen until the next frame) */
+  screenDrawn = false
+  /** how many times the screen canvas had to be brought back (the game reports it) */
+  screenLost = 0
   render(sel: SelState, armed: string | null, calling = false) {
     const { sc, ox, oy, dpr } = this.view, sim = this.sim
     let ctx = this.ctx
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#141510'; ctx.fillRect(0, 0, this.view.cw, this.view.ch)
     if (!sim || !this.terrain) return
     this.checkGround()
+    this.screenDrawn = true
     this.scales()
     const W = sim.W, H = sim.H
     const sx = this.shake > 0.3 ? R(-this.shake, this.shake) : 0, sy = this.shake > 0.3 ? R(-this.shake, this.shake) : 0

@@ -1,10 +1,12 @@
 // Playing a mission again. Matt won Sandbox, went back to the operations list, started it again,
 // and got a black map: the ground was painted once per mission and reused, and if the browser had
 // wiped that picture in the meantime (phones do, to save memory) nothing ever painted it again.
+import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { sandbox } from '../src/missions/sandbox'
 import { bootcamp } from '../src/missions/bootcamp'
 import { Sim } from '../src/sim/sim'
+import { makeGuard } from '../src/ui/glitch'
 
 // Node has no canvas: a stand-in that remembers its listeners and swallows every drawing call.
 type FakeCanvas = { width: number; height: number; wiped?: boolean; refuse?: boolean; listeners: Record<string, (() => void)[]>; addEventListener(t: string, f: () => void): void; fire(t: string): void; getContext(): any; getBoundingClientRect(): any }
@@ -87,5 +89,38 @@ describe('Playing a mission again', () => {
     rend.setSim(game(), true)
     expect(rend.terrain!.width).toBe(sandbox.size.w)
     expect((rend.terrain as any as FakeCanvas).refuse).toBeUndefined()
+  })
+  it('if the phone drops the screen canvas itself, the map asks for it again instead of staying black', () => {
+    const cv = fakeCanvas(), rend = new Renderer(cv as any)
+    rend.setSim(game(), true); rend.screenDrawn = true // a frame has been drawn
+    cv.wiped = true // ...but the screen reads back see-through
+    rend.checkGround(1e6)
+    expect(rend.screenLost).toBe(1)
+  })
+  it('a screen that is blank only because it was just resized is left alone', () => {
+    const cv = fakeCanvas(), rend = new Renderer(cv as any)
+    rend.setSim(game(), true) // resize clears the screen until the next frame
+    cv.wiped = true
+    rend.checkGround(1e6)
+    expect(rend.screenLost).toBe(0)
+  })
+})
+
+describe('Keeping the game running', () => {
+  it('one part of a frame failing (music on a phone, say) never stops the others: it shows once as a note', () => {
+    const said: string[] = [], ran: string[] = []
+    const { part } = makeGuard(m => said.push(m))
+    const quiet = console.error; console.error = () => {}
+    for (let i = 0; i < 3; i++) {
+      part('music', () => { throw new Error('audio went away') })
+      part('map', () => ran.push('map'))
+    }
+    console.error = quiet
+    expect(ran).toEqual(['map', 'map', 'map'])
+    expect(said).toEqual(['music: audio went away'])
+  })
+  it('the game asks for its next frame before drawing this one, so no error can end the loop', () => {
+    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8')
+    expect(main).toMatch(/function frame\(now: number\) \{\s*requestAnimationFrame\(frame\)/)
   })
 })
