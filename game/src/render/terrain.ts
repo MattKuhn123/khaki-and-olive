@@ -8,12 +8,16 @@ export function rr(g: CanvasRenderingContext2D, x: number, y: number, w: number,
   g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath()
 }
 
-export function paintTerrain(m: MissionDef, world: World) {
+/** res: canvas pixels per map pixel. A phone short on canvas memory may refuse the full-size
+ *  picture (getContext gives null); then the ground is painted at half the detail instead of not at all. */
+export function paintTerrain(m: MissionDef, world: World, res = TS): { terrain: HTMLCanvasElement; scrubLayer: HTMLCanvasElement } {
   const W = m.size.w, H = m.size.h
-  const terrain = document.createElement('canvas'); terrain.width = W * TS; terrain.height = H * TS
-  const scrubLayer = document.createElement('canvas'); scrubLayer.width = W * TS; scrubLayer.height = H * TS
-  const g = terrain.getContext('2d')!, r = mulberry32(m.terrain.seed); g.setTransform(TS, 0, 0, TS, 0, 0)
-  const sgc = scrubLayer.getContext('2d')!; sgc.setTransform(TS, 0, 0, TS, 0, 0)
+  const terrain = document.createElement('canvas'); terrain.width = W * res; terrain.height = H * res
+  const scrubLayer = document.createElement('canvas'); scrubLayer.width = W * res; scrubLayer.height = H * res
+  const g0 = terrain.getContext('2d'), s0 = scrubLayer.getContext('2d')
+  if (!g0 || !s0) { terrain.width = terrain.height = scrubLayer.width = scrubLayer.height = 0; if (res > 1) return paintTerrain(m, world, 1); throw new Error('no canvas memory for the ground') }
+  const g = g0, r = mulberry32(m.terrain.seed); g.setTransform(res, 0, 0, res, 0, 0)
+  const sgc = s0; sgc.setTransform(res, 0, 0, res, 0, 0)
   const T = m.terrain, snow = T.biome === 'alpine', swamp = T.biome === 'swamp', town = T.biome === 'urban'
   if (snow) paintSnow(g, r, T, W, H)
   else if (swamp || town) paintGround(g, r, W, H, swamp)
