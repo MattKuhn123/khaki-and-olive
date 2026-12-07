@@ -180,10 +180,10 @@ function describe(s: Sel | null): string {
   if (!s) return ''
   const d = D()
   switch (s.t) {
-    case 'ob': { const o = d.obstacles[s.i]; return o ? (o.k === 'bld' && o.enter ? 'Building (can be entered)' : ({ rock: 'Rock', scrub: 'Scrub', bld: 'Building', bags: 'Sandbags', post: 'Landmark', gorge: 'Gorge' } as any)[o.k]) : '' }
+    case 'ob': { const o = d.obstacles[s.i]; return o ? (o.k === 'bld' && o.enter ? 'Building (can be entered)' : ({ rock: 'Rock', scrub: 'Scrub', bld: 'Building', bags: 'Sandbags', post: 'Landmark', gorge: 'Gorge', gate: 'Gate (engineers open it)', mines: 'Minefield (engineers clear it)' } as any)[o.k]) + (o.k === 'bld' && o.blow ? ', engineers can blow it up' : '') : '' }
     case 'line': { const L = C().lines[s.i]; return L ? `${L.k === 'river' ? 'River' : C().biome === 'urban' ? 'Street' : 'Road'}${s.p !== undefined ? `, dot ${s.p + 1}` : ''}` : '' }
     case 'area': { const A = C().areas[s.i]; return A ? `${AREA_NAME[A.k]}${s.p !== undefined ? `, dot ${s.p + 1}` : ''}` : '' }
-    case 'cross': return C().crossings[s.i]?.k === 'ford' ? 'Ford' : 'Bridge'
+    case 'cross': { const q = C().crossings[s.i]; return q?.k === 'ford' ? 'Ford' : q?.broken ? 'Broken bridge (engineers rebuild it)' : q?.blow ? 'Bridge (engineers can blow it up)' : 'Bridge' }
     case 'target': return `Target: ${C().goal.targets[s.i]?.name ?? ''}`
     case 'entry': return `Olive wave entry ${s.i + 1}`
     case 'pt': return d.points[s.i]?.base ? `${d.points[s.i].name} (khaki base)` : `${d.points[s.i]?.name} (objective)`
@@ -293,7 +293,7 @@ function endDrag() {
 }
 
 // ---------------- adding and removing ----------------
-type Tool = 'select' | 'arrow' | 'ring' | 'box' | 'note' | 'rock' | 'scrub' | 'bld' | 'house' | 'bags' | 'squad' | 'road' | 'river' | 'marsh' | 'water' | 'paved' | 'ford' | 'bridge' | 'objective' | 'target' | 'entry'
+type Tool = 'select' | 'arrow' | 'ring' | 'box' | 'note' | 'rock' | 'scrub' | 'bld' | 'house' | 'bags' | 'squad' | 'road' | 'river' | 'marsh' | 'water' | 'paved' | 'ford' | 'bridge' | 'objective' | 'target' | 'entry' | 'gate' | 'mines'
 let tool: Tool = 'select'
 /** A line or outline being drawn, dot by dot. */
 let drawing: { kind: 'road' | 'river' | 'marsh' | 'water' | 'paved'; pts: Pt[] } | null = null
@@ -308,7 +308,9 @@ const CUSTOM_TOOLS: { id: Tool; label: string; help: string }[] = [
   { id: 'water', label: '+ Lake', help: 'Outline deep water: blocks everyone, like a river.' + FINISH },
   { id: 'paved', label: '+ Town ground', help: 'Outline paved town ground. Looks only.' + FINISH },
   { id: 'ford', label: '+ Ford', help: 'Click on a river to make a ford: wade across, slow like marsh.' },
-  { id: 'bridge', label: '+ Bridge', help: 'Click on a river to put a bridge over it.' },
+  { id: 'bridge', label: '+ Bridge', help: 'Click on a river to put a bridge over it. Pick it to let engineers blow it up, or to have it start broken for them to rebuild.' },
+  { id: 'gate', label: '+ Gate', help: 'Click the map to drop a gate or roadblock: nobody gets past until engineers open it. Low: men see and shoot over it.' },
+  { id: 'mines', label: '+ Minefield', help: 'Click the map to drop a minefield: hidden mines blow up anyone who walks in, either side, until engineers clear it. Men go round it if they can.' },
   { id: 'objective', label: '+ Objective', help: 'Click the map to add an objective olive holds (take & hold; the convoy drives to the one at the end of its road).' },
   { id: 'target', label: '+ Target', help: 'Click the map to add a target to blow up (the destroy goal).' },
   { id: 'entry', label: '+ Wave entry', help: 'Click near the map edge to add a spot where olive waves come in.' },
@@ -339,6 +341,8 @@ function place(p: Pt) {
       let n = c.points.length + 1; while (c.points.some(q => q.id === `obj${n}`)) n++
       c.points.push({ id: `obj${n}`, name: `Objective ${n}`, x, y, r: 55, owner: 'olive' }); sel = { t: 'pt', i: c.points.length - 1 }; done(false); return
     }
+    if (tool === 'gate') { d.obstacles.push({ k: 'gate', x: x - 40, y: y - 6, w: 80, h: 12 }); sel = { t: 'ob', i: d.obstacles.length - 1 }; done(true); return }
+    if (tool === 'mines') { d.obstacles.push({ k: 'mines', x, y, r: 60 }); sel = { t: 'ob', i: d.obstacles.length - 1 }; done(true); return }
     if (tool === 'house') { d.obstacles.push({ k: 'bld', x: x - 35, y: y - 25, w: 70, h: 50, enter: true }); sel = { t: 'ob', i: d.obstacles.length - 1 }; done(true); return }
   }
   if (tool === 'squad') {
@@ -812,10 +816,15 @@ function pickedPane() {
     if ('w' in o) h += num('fw', 'Width', o.w, { min: 6 }) + num('fh', 'Height', o.h, { min: 6 })
     else h += num('fr', 'Radius', o.r, { min: 4 })
     if (o.k === 'bld') h += `<div class="row"><label for="fenter">Can be entered<small>Men go in, shoot out of the windows and are hard to hit. Tanks can't go in. Flamers and shells hurt them more.</small></label><input type="checkbox" id="fenter" ${o.enter ? 'checked' : ''}></div>`
+    if (o.k === 'bld') h += `<div class="row"><label for="fblow">Engineers can blow it up<small>Pick engineers and hold on it: it goes up with everyone inside, and leaves rubble.</small></label><input type="checkbox" id="fblow" ${o.blow ? 'checked' : ''}></div>`
+    if (o.k === 'gate') h += `<p class="note">Nobody gets past until engineers open it (pick them, hold on it). Put it across a road between buildings or rocks so there's no way round.</p>`
+    if (o.k === 'mines') h += `<p class="note">About ${Math.max(STATS.mines.min, Math.round((Math.PI * o.r * o.r / 10000) * STATS.mines.per))} hidden mines. They blow up anyone who walks in, either side. Engineers clear them.</p>`
     h += del('Delete it')
     pane.innerHTML = h
     const fe = document.getElementById('fenter') as HTMLInputElement | null
     fe?.addEventListener('change', () => { if (fe.checked) (o as any).enter = true; else delete (o as any).enter; changed(true); buildPane() })
+    const fb = document.getElementById('fblow') as HTMLInputElement | null
+    fb?.addEventListener('change', () => { if (fb.checked) (o as any).blow = true; else delete (o as any).blow; changed(true); buildPane() })
     onNum('fx', v => { o.x = v }, true); onNum('fy', v => { o.y = v }, true)
     onNum('fw', v => { (o as any).w = Math.max(6, v) }, true); onNum('fh', v => { (o as any).h = Math.max(6, v) }, true); onNum('fr', v => { (o as any).r = Math.max(4, v) }, true)
   } else if (s.t === 'pt') {
@@ -913,10 +922,12 @@ function customPicked(s: Sel, h: string, del: (t: string) => string) {
   } else if (s.t === 'cross') {
     const q = c.crossings[s.i]
     h += `<div class="row"><label for="fkind">Kind</label><select id="fkind"><option value="ford" ${q.k === 'ford' ? 'selected' : ''}>Ford (wade, slow)</option><option value="bridge" ${q.k === 'bridge' ? 'selected' : ''}>Bridge</option></select></div>`
+    if (q.k === 'bridge') h += `<div class="row"><label for="feng">Engineers<small>Pick engineers and hold on the bridge to do the job.</small></label><select id="feng"><option value="" ${!q.blow && !q.broken ? 'selected' : ''}>Nothing to do</option><option value="blow" ${q.blow ? 'selected' : ''}>Can blow it up</option><option value="broken" ${q.broken ? 'selected' : ''}>Starts broken: they rebuild it</option></select></div>`
     h += num('fr', 'Half width', q.r, { min: 20, help: 'How wide a gap it opens in the river' })
     h += `<p class="note">Put it on a river or the edge of a lake. Drag the small square to make it wider.</p>` + del('Delete it')
     pane.innerHTML = h
-    ;($('fkind') as HTMLSelectElement).addEventListener('change', e => { q.k = (e.target as HTMLSelectElement).value as any; changed(true); buildPane() })
+    ;($('fkind') as HTMLSelectElement).addEventListener('change', e => { q.k = (e.target as HTMLSelectElement).value as any; if (q.k === 'ford') { delete q.blow; delete q.broken } changed(true); buildPane() })
+    document.getElementById('feng')?.addEventListener('change', e => { const v = (e.target as HTMLSelectElement).value; delete q.blow; delete q.broken; if (v === 'blow') q.blow = true; if (v === 'broken') q.broken = true; changed(true); buildPane() })
     onNum('fr', v => { q.r = Math.max(20, v) }, true)
   } else if (s.t === 'target') {
     const t = c.goal.targets[s.i]

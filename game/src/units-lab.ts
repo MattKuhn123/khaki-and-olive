@@ -25,7 +25,7 @@ const rosterOf = (m: MissionDef) => m.specials ?? Object.keys(T.specials)
 const isNew = (id: string) => !(id in DEFAULT.units)
 
 // ---------------- the building blocks ----------------
-const BODIES: [Body, string][] = [['rifle', 'Rifleman (kneels to fire)'], ['mg', 'Machine gunner (lies down to fire)'], ['bazooka', 'Bazooka man (kneels with a tube)'], ['flame', 'Flamer (tanks on the back)'], ['tank', 'Tank']]
+const BODIES: [Body, string][] = [['rifle', 'Rifleman (kneels to fire)'], ['mg', 'Machine gunner (lies down to fire)'], ['bazooka', 'Bazooka man (kneels with a tube)'], ['flame', 'Flamer (tanks on the back)'], ['engineer', 'Engineer (shovel; kneels to work)'], ['tank', 'Tank']]
 const FAMILIES: [Family, string][] = [['bullet', 'Aimed shots'], ['burst', 'Machine-gun bursts (pin men down)'], ['rocket', 'Rockets (blast, great vs tanks)'], ['flame', 'Flame cone (never misses, ignores cover)'], ['shell', 'Tank shells (blast where they land)']]
 const GAME_WEAPON: Record<string, string> = { rifle: 'Rifle', mg: 'Machine gun', bazooka: 'Bazooka rocket', cannon: 'Tank cannon', flame: 'Flamethrower' }
 // a starting weapon for each family: the game's own weapon of that family
@@ -212,6 +212,7 @@ function buildRecipe(box: HTMLElement) {
   })
   for (const [f, label, min, max, step] of UFIELDS) slider(box, label, () => u[f] as number, v => { (u as Obj)[f] = v }, min, max, step, du?.[f] as number | undefined)
   check(box, 'Throws grenades at tanks that come close', () => !!u.grenades, v => { if (v) u.grenades = true; else delete u.grenades })
+  check(box, 'Engineer: does map jobs (blow bridges and buildings, open gates, rebuild bridges, clear mines)', () => !!u.engineer, v => { if (v) u.engineer = true; else delete u.engineer })
 
   // --- weapon
   const W = T.weapons[u.weapon], shared = carriers(u.weapon).filter(k => k !== id)

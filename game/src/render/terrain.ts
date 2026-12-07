@@ -54,38 +54,8 @@ export function paintTerrain(m: MissionDef, world: World) {
       g.strokeStyle = 'rgba(70,55,35,.35)'; g.beginPath(); g.moveTo(-o.r * 0.3, -o.r * 0.1); g.lineTo(o.r * 0.1, o.r * 0.25); g.lineTo(o.r * 0.35, o.r * 0.15); g.stroke()
       if (snow) { g.fillStyle = 'rgba(250,252,255,.85)'; g.beginPath(); g.ellipse(-o.r * 0.2, -o.r * 0.35, o.r * 0.55, o.r * 0.3, -0.3, 0, 7); g.fill() }
       g.restore()
-    } else if (o.k === 'bld' && o.enter) {
-      // a building men can go into: roofless walls round a floor, with a doorway on each long side
-      const wall = town ? '#8e8679' : snow ? '#7a6550' : swamp ? '#7c6a4c' : '#b8976a', t = 4
-      g.fillStyle = 'rgba(80,60,30,.3)'; g.fillRect(o.x + 5, o.y + 6, o.w, o.h)
-      g.fillStyle = town ? '#9d978a' : swamp ? '#8a7d5e' : snow ? '#c9c2b6' : '#cdb48a'; g.fillRect(o.x, o.y, o.w, o.h)
-      g.strokeStyle = 'rgba(90,70,40,.25)'; g.lineWidth = 1
-      for (let xx = o.x + 8; xx < o.x + o.w - 4; xx += 8) { g.beginPath(); g.moveTo(xx, o.y + t); g.lineTo(xx, o.y + o.h - t); g.stroke() }
-      g.fillStyle = wall
-      const door = Math.min(14, o.w * 0.3), dx = o.x + o.w / 2 - door / 2
-      g.fillRect(o.x, o.y, dx - o.x, t); g.fillRect(dx + door, o.y, o.x + o.w - dx - door, t)
-      g.fillRect(o.x, o.y + o.h - t, dx - o.x, t); g.fillRect(dx + door, o.y + o.h - t, o.x + o.w - dx - door, t)
-      g.fillRect(o.x, o.y, t, o.h); g.fillRect(o.x + o.w - t, o.y, t, o.h)
-      // windows: gaps of light in the side walls
-      g.fillStyle = 'rgba(240,230,200,.55)'; for (let yy = o.y + 10; yy < o.y + o.h - 10; yy += 14) { g.fillRect(o.x + 1, yy, 2, 6); g.fillRect(o.x + o.w - 3, yy, 2, 6) }
-      g.strokeStyle = 'rgba(60,46,30,.6)'; g.lineWidth = 1; g.strokeRect(o.x + 0.5, o.y + 0.5, o.w - 1, o.h - 1)
     } else if (o.k === 'bld') {
-      g.fillStyle = 'rgba(80,60,30,.3)'; g.fillRect(o.x + 6, o.y + 7, o.w, o.h)
-      if (town || swamp) {
-        // a solid roof: town houses in brick and slate, swamp huts in old planks
-        const roof = swamp ? '#6e5d42' : ['#8c5a44', '#6f6a66', '#9a6a4c', '#5f6670'][Math.floor(Math.abs(o.x * 7 + o.y * 3)) % 4]
-        g.fillStyle = roof; g.fillRect(o.x, o.y, o.w, o.h)
-        g.strokeStyle = 'rgba(0,0,0,.22)'; g.lineWidth = 1
-        const along = o.w >= o.h
-        for (let k = 6; k < (along ? o.h : o.w) - 2; k += 6) { g.beginPath(); if (along) { g.moveTo(o.x + 2, o.y + k); g.lineTo(o.x + o.w - 2, o.y + k) } else { g.moveTo(o.x + k, o.y + 2); g.lineTo(o.x + k, o.y + o.h - 2) } g.stroke() }
-        g.strokeStyle = 'rgba(255,240,220,.25)'; g.beginPath(); if (along) { g.moveTo(o.x, o.y + o.h / 2); g.lineTo(o.x + o.w, o.y + o.h / 2) } else { g.moveTo(o.x + o.w / 2, o.y); g.lineTo(o.x + o.w / 2, o.y + o.h) } g.stroke()
-        g.strokeStyle = 'rgba(40,30,20,.6)'; g.strokeRect(o.x + 0.5, o.y + 0.5, o.w - 1, o.h - 1)
-        continue
-      }
-      g.fillStyle = snow ? '#7a6550' : '#b8976a'; g.fillRect(o.x, o.y, o.w, o.h); g.fillStyle = snow ? '#f1f4f7' : '#c9a97a'; g.fillRect(o.x + 5, o.y + 5, o.w - 10, o.h - 10)
-      g.strokeStyle = 'rgba(90,66,36,.55)'; g.lineWidth = 1.2; g.strokeRect(o.x + 0.5, o.y + 0.5, o.w - 1, o.h - 1)
-      g.strokeStyle = 'rgba(120,92,56,.3)'; g.lineWidth = 1; for (let yy = o.y + 12; yy < o.y + o.h - 6; yy += 9) { g.beginPath(); g.moveTo(o.x + 6, yy); g.lineTo(o.x + o.w - 6, yy); g.stroke() }
-      g.fillStyle = '#5a4128'; g.fillRect(o.x + o.w / 2 - 5, o.y + o.h - 3, 10, 3)
+      if (!o.blow) drawBuilding(g, o, T.biome)
     } else if (o.k === 'bags') {
       g.fillStyle = 'rgba(80,60,30,.25)'; g.fillRect(o.x + 3, o.y + 4, o.w, o.h)
       const horiz = o.w >= o.h, len = horiz ? o.w : o.h, n = Math.max(1, Math.round(len / 13))
@@ -135,6 +105,44 @@ export function paintTerrain(m: MissionDef, world: World) {
     }
   }
   return { terrain, scrubLayer }
+}
+
+/** A building, painted from above: an open one (men can go in) as walls round a floor, a solid one with its roof. */
+export function drawBuilding(g: CanvasRenderingContext2D, o: { x: number; y: number; w: number; h: number; enter?: boolean }, biome: string) {
+  const snow = biome === 'alpine', swamp = biome === 'swamp', town = biome === 'urban'
+  if (o.enter) {
+    // a building men can go into: roofless walls round a floor, with a doorway on each long side
+    const wall = town ? '#8e8679' : snow ? '#7a6550' : swamp ? '#7c6a4c' : '#b8976a', t = 4
+    g.fillStyle = 'rgba(80,60,30,.3)'; g.fillRect(o.x + 5, o.y + 6, o.w, o.h)
+    g.fillStyle = town ? '#9d978a' : swamp ? '#8a7d5e' : snow ? '#c9c2b6' : '#cdb48a'; g.fillRect(o.x, o.y, o.w, o.h)
+    g.strokeStyle = 'rgba(90,70,40,.25)'; g.lineWidth = 1
+    for (let xx = o.x + 8; xx < o.x + o.w - 4; xx += 8) { g.beginPath(); g.moveTo(xx, o.y + t); g.lineTo(xx, o.y + o.h - t); g.stroke() }
+    g.fillStyle = wall
+    const door = Math.min(14, o.w * 0.3), dx = o.x + o.w / 2 - door / 2
+    g.fillRect(o.x, o.y, dx - o.x, t); g.fillRect(dx + door, o.y, o.x + o.w - dx - door, t)
+    g.fillRect(o.x, o.y + o.h - t, dx - o.x, t); g.fillRect(dx + door, o.y + o.h - t, o.x + o.w - dx - door, t)
+    g.fillRect(o.x, o.y, t, o.h); g.fillRect(o.x + o.w - t, o.y, t, o.h)
+    // windows: gaps of light in the side walls
+    g.fillStyle = 'rgba(240,230,200,.55)'; for (let yy = o.y + 10; yy < o.y + o.h - 10; yy += 14) { g.fillRect(o.x + 1, yy, 2, 6); g.fillRect(o.x + o.w - 3, yy, 2, 6) }
+    g.strokeStyle = 'rgba(60,46,30,.6)'; g.lineWidth = 1; g.strokeRect(o.x + 0.5, o.y + 0.5, o.w - 1, o.h - 1)
+  } else {
+    g.fillStyle = 'rgba(80,60,30,.3)'; g.fillRect(o.x + 6, o.y + 7, o.w, o.h)
+    if (town || swamp) {
+      // a solid roof: town houses in brick and slate, swamp huts in old planks
+      const roof = swamp ? '#6e5d42' : ['#8c5a44', '#6f6a66', '#9a6a4c', '#5f6670'][Math.floor(Math.abs(o.x * 7 + o.y * 3)) % 4]
+      g.fillStyle = roof; g.fillRect(o.x, o.y, o.w, o.h)
+      g.strokeStyle = 'rgba(0,0,0,.22)'; g.lineWidth = 1
+      const along = o.w >= o.h
+      for (let k = 6; k < (along ? o.h : o.w) - 2; k += 6) { g.beginPath(); if (along) { g.moveTo(o.x + 2, o.y + k); g.lineTo(o.x + o.w - 2, o.y + k) } else { g.moveTo(o.x + k, o.y + 2); g.lineTo(o.x + k, o.y + o.h - 2) } g.stroke() }
+      g.strokeStyle = 'rgba(255,240,220,.25)'; g.beginPath(); if (along) { g.moveTo(o.x, o.y + o.h / 2); g.lineTo(o.x + o.w, o.y + o.h / 2) } else { g.moveTo(o.x + o.w / 2, o.y); g.lineTo(o.x + o.w / 2, o.y + o.h) } g.stroke()
+      g.strokeStyle = 'rgba(40,30,20,.6)'; g.strokeRect(o.x + 0.5, o.y + 0.5, o.w - 1, o.h - 1)
+      return
+    }
+    g.fillStyle = snow ? '#7a6550' : '#b8976a'; g.fillRect(o.x, o.y, o.w, o.h); g.fillStyle = snow ? '#f1f4f7' : '#c9a97a'; g.fillRect(o.x + 5, o.y + 5, o.w - 10, o.h - 10)
+    g.strokeStyle = 'rgba(90,66,36,.55)'; g.lineWidth = 1.2; g.strokeRect(o.x + 0.5, o.y + 0.5, o.w - 1, o.h - 1)
+    g.strokeStyle = 'rgba(120,92,56,.3)'; g.lineWidth = 1; for (let yy = o.y + 12; yy < o.y + o.h - 6; yy += 9) { g.beginPath(); g.moveTo(o.x + 6, yy); g.lineTo(o.x + o.w - 6, yy); g.stroke() }
+    g.fillStyle = '#5a4128'; g.fillRect(o.x + o.w / 2 - 5, o.y + o.h - 3, 10, 3)
+  }
 }
 
 /** Snowfield, the ravine with its icy stream, the frozen ford and the slushy roads. */
@@ -217,21 +225,24 @@ function paintMap(g: CanvasRenderingContext2D, r: () => number, P: Paint, biome:
     else if (swamp) { line(L.pts, L.w + 8, 'rgba(90,80,52,.45)'); line(L.pts, L.w, '#9b8c62'); g.setLineDash([4, 5]); line(L.pts.map(p => ({ x: p.x - 4, y: p.y })), 1.5, 'rgba(100,84,56,.5)'); g.setLineDash([]) }
     else { line(L.pts, L.w + 6, 'rgba(170,140,94,.3)'); line(L.pts, L.w, 'rgba(170,140,94,.5)') }
   }
-  for (const c of P.crossings) {
-    g.save(); g.translate(c.x, c.y); g.rotate(c.a)
-    // along the river is x; the way across is y
-    const across = 44
-    if (c.k === 'ford') {
-      g.fillStyle = snow ? 'rgba(220,236,246,.95)' : 'rgba(150,160,130,.9)'; g.beginPath(); g.ellipse(0, 0, c.r + 4, across * 0.7, 0, 0, 7); g.fill()
-      g.fillStyle = snow ? 'rgba(140,160,180,.8)' : 'rgba(110,104,84,.9)'
-      for (let k = -2; k <= 2; k++) for (const sx of [-c.r * 0.4, c.r * 0.4]) { g.beginPath(); g.ellipse(sx + (k % 2) * 4, k * 9, 3.5, 2.5, 0, 0, 7); g.fill() }
-    } else {
-      const len = across + 34
-      g.fillStyle = 'rgba(30,34,40,.35)'; g.fillRect(-c.r + 4, -len / 2 + 4, c.r * 2, len)
-      g.fillStyle = town ? '#8d8a84' : '#7a5e3e'; g.fillRect(-c.r, -len / 2, c.r * 2, len)
-      g.strokeStyle = town ? 'rgba(60,60,60,.4)' : 'rgba(60,44,28,.7)'; g.lineWidth = 1; for (let y = -len / 2 + 5; y < len / 2; y += 7) { g.beginPath(); g.moveTo(-c.r, y); g.lineTo(c.r, y); g.stroke() }
-      g.fillStyle = town ? '#6b6964' : '#5a4430'; g.fillRect(-c.r - 2, -len / 2, 3, len); g.fillRect(c.r - 1, -len / 2, 3, len)
-    }
-    g.restore()
+  for (const c of P.crossings) if (!c.blow && !c.broken) drawCrossing(g, c, biome)
+}
+/** A ford or a bridge across a river (x along the river at angle c.a). */
+export function drawCrossing(g: CanvasRenderingContext2D, c: { k: 'ford' | 'bridge'; x: number; y: number; r: number; a: number }, biome: string) {
+  const snow = biome === 'alpine', town = biome === 'urban'
+  g.save(); g.translate(c.x, c.y); g.rotate(c.a)
+  // along the river is x; the way across is y
+  const across = 44
+  if (c.k === 'ford') {
+    g.fillStyle = snow ? 'rgba(220,236,246,.95)' : 'rgba(150,160,130,.9)'; g.beginPath(); g.ellipse(0, 0, c.r + 4, across * 0.7, 0, 0, 7); g.fill()
+    g.fillStyle = snow ? 'rgba(140,160,180,.8)' : 'rgba(110,104,84,.9)'
+    for (let k = -2; k <= 2; k++) for (const sx of [-c.r * 0.4, c.r * 0.4]) { g.beginPath(); g.ellipse(sx + (k % 2) * 4, k * 9, 3.5, 2.5, 0, 0, 7); g.fill() }
+  } else {
+    const len = across + 34
+    g.fillStyle = 'rgba(30,34,40,.35)'; g.fillRect(-c.r + 4, -len / 2 + 4, c.r * 2, len)
+    g.fillStyle = town ? '#8d8a84' : '#7a5e3e'; g.fillRect(-c.r, -len / 2, c.r * 2, len)
+    g.strokeStyle = town ? 'rgba(60,60,60,.4)' : 'rgba(60,44,28,.7)'; g.lineWidth = 1; for (let y = -len / 2 + 5; y < len / 2; y += 7) { g.beginPath(); g.moveTo(-c.r, y); g.lineTo(c.r, y); g.stroke() }
+    g.fillStyle = town ? '#6b6964' : '#5a4430'; g.fillRect(-c.r - 2, -len / 2, 3, len); g.fillRect(c.r - 1, -len / 2, 3, len)
   }
+  g.restore()
 }

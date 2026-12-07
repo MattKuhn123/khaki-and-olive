@@ -7,7 +7,7 @@ export type Stance = 'aggressive' | 'cautious'
 export type DeathKind = 'melt' | 'burst' | 'burn'
 
 /** sector + goal: the player's order ("Attack C3", "Defend A2") that this order is part of. */
-export interface Order { type: OrderType; x: number; y: number; stance: Stance; at: number; quiet: boolean; initial?: boolean; target?: Unit | null; sector?: Sector | null; goal?: SectorGoal; loud?: boolean }
+export interface Order { type: OrderType; x: number; y: number; stance: Stance; at: number; quiet: boolean; initial?: boolean; target?: Unit | null; sector?: Sector | null; goal?: SectorGoal; loud?: boolean; job?: number }
 export type SectorGoal = 'attack' | 'defend'
 
 export interface Unit {
@@ -30,10 +30,12 @@ export interface Unit {
   squad: Squad
   attacker: Unit | null
   respawnAt: number | null
+  /** when he last worked on an engineer job (he kneels and digs while it's recent) */
+  workAt?: number
 }
 
 /** What a squad is doing right now, shown on its map tag and card. */
-export type Activity = 'regroup' | 'pinned' | 'fallback' | 'escort' | 'flank' | 'pin' | 'attack' | 'capture' | 'moving' | 'fighting' | 'cover' | 'waiting' | 'dugin'
+export type Activity = 'regroup' | 'pinned' | 'fallback' | 'escort' | 'flank' | 'pin' | 'attack' | 'capture' | 'moving' | 'fighting' | 'cover' | 'waiting' | 'dugin' | 'working'
 export type SquadRole = 'rifle' | 'special' | 'para' | 'olive' | 'convoy'
 export type OliveAI = 'garrison' | 'patrol' | 'assault' | null
 
@@ -119,3 +121,23 @@ export type Trouble = 'armor' | 'dug' | 'losing' | 'pinned' | 'blind'
 export interface SupportRequest { k: string; x: number; y: number; from: Pt; sq: Squad; why: Trouble; t0: number; until: number }
 export interface SpecialState { left: number; readyAt: number; called: number }
 export interface RifleState { readyAt: number; called: number }
+
+/** Engineer jobs, marked on the map in the map maker. blowBridge / blowBld: blow it up. gate: open it.
+ *  rebuild: put a broken bridge back. mines: clear a minefield. (x, y) is the middle; r is about how
+ *  big it is (for pressing on it); a crossing runs along a river at angle a. */
+export type JobKind = 'blowBridge' | 'blowBld' | 'gate' | 'rebuild' | 'mines'
+export interface Job {
+  id: number; k: JobKind; name: string
+  x: number; y: number; r: number; a: number
+  /** the building, gate or minefield it is (rectangle x, y, w, h or circle r) */
+  box?: { x: number; y: number; w: number; h: number }
+  /** which of the map's crossings (a bridge) */
+  cross?: number
+  /** a minefield's mines, until they go off or are cleared */
+  mines?: Pt[]
+  /** seconds of work done so far (STATS.engineers.work finishes it) */
+  work: number
+  done: boolean
+  /** when it was done */
+  doneAt?: number
+}

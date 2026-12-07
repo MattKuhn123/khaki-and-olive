@@ -108,12 +108,13 @@ const GUNS: Record<Soldier, [string, string][]> = {
   mg: [['heavy', 'Heavy, water-cooled (WWII)'], ['light', 'Light, belt-fed (Vietnam)'], ['lmg', 'Light machine gun with optic (modern)']],
   bazooka: [['tube', 'Bazooka tube'], ['flared', 'Tube with blast cone'], ['rocket', 'Rocket launcher with warhead'], ['atgm', 'Guided missile launcher (modern)'], ['disposable', 'Disposable launcher (modern)']],
   flame: [['twin', 'Twin tanks'], ['single', 'One big tank'], ['triple', 'Three tanks'], ['modern', 'Framed tank with gauge (modern)']],
+  engineer: [['shovel', 'Entrenching shovel'], ['spade', 'Long spade'], ['pick', 'Pickaxe']],
 }
-const BODY_NAME: Record<Body, string> = { rifle: 'Rifleman', mg: 'Machine gunner', bazooka: 'Bazooka', flame: 'Flamer', tank: 'Tank' }
+const BODY_NAME: Record<Body, string> = { rifle: 'Rifleman', mg: 'Machine gunner', bazooka: 'Bazooka', flame: 'Flamer', tank: 'Tank', engineer: 'Engineer' }
 const COLORS: [keyof TeamColors, string][] = [['col', 'Body'], ['deep', 'Shade'], ['light', 'Light'], ['ink', 'Outline'], ['tread', 'Treads']]
 
 const MARKS: [IconMark, string][] = [['none', 'Nothing'], ['rifle', 'Rifle'], ['rifles', 'Crossed rifles'], ['mgun', 'Machine gun'], ['bazooka', 'Bazooka'], ['rocket', 'Rocket launcher'], ['flamer', 'Flamethrower'],
-  ['tank', 'Tank'], ['truck', 'Truck'], ['mortar', 'Mortar'], ['grenade', 'Grenade'], ['helmet', 'Helmet'], ['dot', 'Dot'], ['dots', 'Three dots'], ['ring', 'Ring'], ['bar', 'Bar'], ['flame', 'Flame'], ['gun', 'Gun hub'], ['star', 'Star'],
+  ['tank', 'Tank'], ['truck', 'Truck'], ['mortar', 'Mortar'], ['grenade', 'Grenade'], ['helmet', 'Helmet'], ['shovel', 'Shovel'], ['dot', 'Dot'], ['dots', 'Three dots'], ['ring', 'Ring'], ['bar', 'Bar'], ['flame', 'Flame'], ['gun', 'Gun hub'], ['star', 'Star'],
   ['knife', 'Knife'], ['plus', 'Plus'], ['chevron', 'Chevrons'], ['bolt', 'Lightning bolt'], ['crosshair', 'Crosshair'], ['skull', 'Skull'], ['letter', 'Letters…']]
 const SHAPES: [IconShape, string][] = [['circle', 'Circle'], ['square', 'Square'], ['triangle', 'Triangle'], ['diamond', 'Diamond'], ['pill', 'Pill (tank)'], ['hexagon', 'Hexagon'], ['star', 'Star'], ['cross', 'Cross']]
 const ICON_CTLS: Ctl[] = [{ t: 'h', label: 'Map icon', note: 'How this unit shows on the map when zoomed out.' }, { t: 'icon' }]
@@ -305,12 +306,14 @@ const ARMY_ROWS: { kind: RowKind; label: string }[] = [
   { kind: 'rifle', label: 'Rifleman' }, { kind: 'rifleAim', label: 'Rifle firing' },
   { kind: 'mg', label: 'Gunner' }, { kind: 'mgProne', label: 'Gunner firing' },
   { kind: 'bazooka', label: 'Bazooka' }, { kind: 'flame', label: 'Flamer' },
+  { kind: 'engineer', label: 'Engineer' }, { kind: 'engineerWork', label: 'Engineer working' },
   { kind: 'tank', label: 'Tank' }, { kind: 'death', label: 'Falling, melting' }, { kind: 'icon', label: 'Map icons' },
 ]
 const BODY_ROWS: Record<Body, { kind: RowKind; label: string }[]> = {
   rifle: [{ kind: 'rifle', label: 'Walking' }, { kind: 'rifleAim', label: 'Firing' }],
   mg: [{ kind: 'mg', label: 'Walking' }, { kind: 'mgProne', label: 'Firing' }],
   bazooka: [{ kind: 'bazooka', label: 'Walking' }], flame: [{ kind: 'flame', label: 'Walking' }], tank: [{ kind: 'tank', label: 'Driving' }],
+  engineer: [{ kind: 'engineer', label: 'Walking' }, { kind: 'engineerWork', label: 'Working' }],
 }
 const FACES = [0, Math.PI, Math.PI / 2, -Math.PI / 2] // right, left, toward you, away
 
@@ -318,10 +321,10 @@ const FACES = [0, Math.PI, Math.PI / 2, -Math.PI / 2] // right, left, toward you
 type Pose = 'walk' | 'fire'
 export const posing = { on: false, pose: 'walk' as Pose, view: 'side' as View, part: 'weapon' as PartName }
 // the bodies with a separate firing pose (the others fire as they stand)
-export const hasFirePose = (id: string) => ['rifle', 'mg'].includes(bodyOf(id))
+export const hasFirePose = (id: string) => ['rifle', 'mg', 'engineer'].includes(bodyOf(id))
 function poseKind(id: string): { kind: FigKind; prone: boolean } {
   const b = bodyOf(id) as Soldier, fire = posing.pose === 'fire' && hasFirePose(id)
-  return { kind: fire && b === 'rifle' ? 'rifleAim' : b, prone: fire && b === 'mg' }
+  return { kind: fire && b === 'rifle' ? 'rifleAim' : fire && b === 'engineer' ? 'engineerWork' : b, prone: fire && b === 'mg' }
 }
 type Handle = { key: string; m: DOMMatrix; px: number; py: number }
 let hero: { id: string; parts: Handle[] } | null = null

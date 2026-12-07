@@ -9,14 +9,15 @@ import { angleDiff, clamp, dist, mulberry32, type Pt } from './geom'
 import { World } from './world'
 import { clampToSector, gridFor, inSector, sectorAt, sectorCenter, sectorName, sectorRect, type Grid, type Sector } from './sectors'
 import { Script } from '../missions/triggers'
+import { buildJobs, jobsTick, orderJob } from './jobs'
 import type {
   BlastRun, ControlPoint, Crate, DeathKind, Fire, GameStats, Order, ParaDrop, Plane, PowerState, Rocket, SeenRecord,
-  Activity, Heli, RifleState, SectorGoal, Shell, Side, SimEvent, Smoke, SpecialState, Squad, Stance, SupportRequest, Transport, Trouble, Uav, Unit,
+  Activity, Heli, Job, RifleState, SectorGoal, Shell, Side, SimEvent, Smoke, SpecialState, Squad, Stance, SupportRequest, Transport, Trouble, Uav, Unit,
 } from './types'
 
 export const DT = 1 / 60
 const ORDER_STANCE: Record<OrderType, Stance> = { move: 'cautious', attack: 'aggressive', defend: 'cautious', fallback: 'aggressive', suppress: 'cautious', flank: 'cautious', escort: 'cautious' }
-const SPECIAL_KEY: Record<SpecialId, string> = { mg: 'G', bazooka: 'Z', tank: 'T', flame: 'F' }
+const SPECIAL_KEY: Record<SpecialId, string> = { mg: 'G', bazooka: 'Z', tank: 'T', flame: 'F', engineer: 'E' }
 // how each unit's weapon fires (a unit's behavior follows its weapon family, not its name)
 /** n offsets `gap` apart, centred on 0: where bombs or fire land along a plane's line. */
 const line = (n: number, gap: number) => Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * gap)
@@ -71,6 +72,8 @@ export class Sim {
   paraFall: ParaDrop[] = []
   transports: Transport[] = []
   helis: Heli[] = []
+  /** engineer jobs on the map (src/sim/jobs.ts) */
+  jobs: Job[] = []
 
   visK = new Set<Unit>(); visO = new Set<Unit>()
   seenK = new Map<number, SeenRecord>(); seenO = new Map<number, SeenRecord>()
@@ -111,7 +114,9 @@ export class Sim {
     this.powers = (opts.powers ?? mission.standardPowers).filter(p => mission.powers.includes(p))
     this.powerReadyAt = Object.fromEntries(Object.keys(STATS.powers).map(k => [k, (STATS.powers as any)[k].firstReady ?? 0])) as PowerState
     this.cp = STATS.commandPoints.start
-    this.roster = (mission.specials ?? Object.keys(STATS.specials)).filter(k => STATS.specials[k])
+    this.jobs = buildJobs(this)
+    // engineers only come on maps with engineer jobs
+    this.roster = (mission.specials ?? Object.keys(STATS.specials).filter(k => this.jobs.length || !STATS.specials[k].men.every(m => STATS.units[m]?.engineer))).filter(k => STATS.specials[k])
     this.specials = Object.fromEntries(this.roster.map(k => { const s = STATS.specials[k]; return [k, { left: s.pool, readyAt: s.firstReady, called: 0 }] })) as Record<SpecialId, SpecialState>
     this.points = mission.points.map(p => ({ ...p, base: !!p.base, prog: p.owner === 'khaki' ? 100 : -100, k: 0, o: 0 }))
     // Khaki rifle squads: cheap, endless grunts.
@@ -206,6 +211,8 @@ export class Sim {
   sectorOf(p: Pt) { return sectorAt(this.grid, p) }
   /** Enemies of `side` it knows are inside sector s. */
   enemiesIn(side: Side, s: Sector) { return this.knownEnemies(side).filter(e => inSector(this.grid, s, e)) }
+  /** Send a squad's engineers to an engineer job (see sim/jobs.ts). */
+  orderJob(sq: Squad, job: Job, quiet = false) { return orderJob(this, sq, job, quiet) }
   /** Escort a friendly tank or truck: follow it and stay close. */
   command(sq: Squad, x: number, y: number, target: Unit | null = null) {
     if (target && target.side === sq.side && (target.armored || isCargo(target)) && target.squad !== sq) this.issue(sq, 'escort', x, y, false, target)
@@ -232,6 +239,7 @@ export class Sim {
     if (al.filter(m => m.supp > STATS.pinnedAt && !m.armored).length >= Math.ceil(al.length / 2)) return 'pinned'
     if (!moving && (o.initial || o.type === 'defend' || o.type === 'move') && this.squadDugIn(sq)) return 'dugin'
     if (o.initial) return 'waiting'
+    if (o.job && al.some(m => m.workAt !== undefined && this.t - m.workAt < 0.5)) return 'working'
     if (o.type === 'escort') return 'escort'
     if (o.type === 'flank') return 'flank'
     if (o.type === 'suppress') return 'pin'
@@ -517,6 +525,7 @@ export class Sim {
     this.visTimer -= dt; if (this.visTimer <= 0) { this.visTimer = 0.2; this.computeVis() }
     this.sqTimer -= dt; if (this.sqTimer <= 0) { this.sqTimer = 0.5; for (const sq of this.squads) this.squadThink(sq) }
     for (const u of this.units) if (u.alive && !isCargo(u)) this.unitTick(u, dt)
+    jobsTick(this, dt)
     this.rocketsTick()
     this.physics(); this.captureTick(dt)
     this.script.tick(this)
@@ -656,7 +665,7 @@ export class Sim {
     if (fire && o.type === 'flank' && s.path && !comp && d > 60) { fire = false; s.holding = true }
     let halt = false
     if (s.path && o.type !== 'fallback') {
-      if (fire && o.stance === 'cautious' && o.type !== 'flank') halt = true // flankers shoot on the move
+      if (fire && o.stance === 'cautious' && o.type !== 'flank' && !o.job) halt = true // flankers and engineers on their way to a job shoot on the move
       if ((fire || heli) && W.setup) halt = true
       if (s.supp > STATS.pinnedAt && o.stance !== 'aggressive' && !s.armored) halt = true
     }
