@@ -62,7 +62,7 @@ export const sandbox: MissionDef = {
   get standardPowers() { return M().standardPowers },
   get medals() { return M().medals },
   get tier() { return M().tier },
-  ribbons: ['buster', 'bombs', 'rain', 'biggun', 'road', 'iron'],
+  ribbons: ['buster', 'bombs', 'rain', 'biggun', 'road', 'grunt'],
   briefing: {
     get short() { return `<h2>Operation Sandbox</h2><p>Grab the <b>Radio Mast</b> and the <b>Well</b>, then hold them through ${wavesWord()}. Riflemen are endless. Call in <b>specials</b> to break tough spots.</p>` },
     tip: 'MGs beat bazookas, bazookas beat tanks, tanks beat MGs.',

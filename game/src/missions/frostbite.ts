@@ -119,7 +119,7 @@ export const frostbite: MissionDef = {
   get standardPowers() { return M().standardPowers },
   get medals() { return M().medals },
   get tier() { return M().tier },
-  ribbons: ['convoy', 'bridge', 'rain', 'biggun', 'buster', 'iron'],
+  ribbons: ['convoy', 'bridge', 'rain', 'biggun', 'buster', 'grunt'],
   briefing: {
     short: '<h2>Operation Frostbite</h2><p>Get at least <b>two of the four trucks</b> up the snowy pass to the outpost in <b>E1</b>. They only roll with a squad beside them and no olive in sight. Hold your finger on a truck to escort it.</p>',
     tip: 'Attack the ridge sectors ahead of the trucks, and Defend the bridge in C2.',

@@ -437,6 +437,7 @@ Regenerate with `npm run rulebook`.
 ## Report card
 
 - ✓ Thrift counts only special units lost
+- ✓ Grunt work: winning with riflemen only, never calling a special, earns its own commendation
 
 ## Finding your way: start page and lab bar
 

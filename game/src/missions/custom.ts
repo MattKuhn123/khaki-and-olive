@@ -171,7 +171,7 @@ export function customMission(id: string): MissionDef {
     get standardPowers() { return M().standardPowers },
     get medals() { return M().medals },
   get tier() { return M().tier },
-    get ribbons() { return ['buster', 'rain', ...(M().points.some(p => !p.base) ? ['biggun'] : []), 'iron'] },
+    get ribbons() { return ['buster', 'rain', ...(M().points.some(p => !p.base) ? ['biggun'] : []), 'grunt'] },
     briefing: {
       get short() { const m = M(); return `<h2>${esc(m.name)}</h2><p>${esc(m.briefing.pitch)}</p>` },
       get tip() { return M().briefing.tip },
