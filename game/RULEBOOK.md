@@ -360,6 +360,10 @@ Regenerate with `npm run rulebook`.
 - ✓ Starting the same mission again paints its ground fresh, so a wiped picture never shows as a black map
 - ✓ The ground is painted again when the browser says it restored a wiped canvas, mid-game too
 - ✓ Coming back to the page from another app paints the ground again
+- ✓ Abandoning one mission and starting another (Boot camp too) paints the new ground fresh
+- ✓ The map checks its ground about once a second and paints it again if the browser quietly wiped it
+- ✓ It also notices when the screen-sized copy of the ground was wiped, not just the full map picture
+- ✓ A phone short on canvas memory gets the ground at half detail instead of a black map
 
 ## Squads call for support with a flare
 

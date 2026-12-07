@@ -413,11 +413,29 @@ export class Renderer {
     else if (d.k === 'shard') { ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot!); ctx.fillStyle = d.col!; ctx.beginPath(); ctx.moveTo(-d.sz!, -d.sz! * 0.5); ctx.lineTo(d.sz!, 0); ctx.lineTo(-d.sz! * 0.4, d.sz! * 0.7); ctx.closePath(); ctx.fill(); ctx.restore() }
   }
 
+  private groundCheckAt = 0
+  /** Is a picture that should be solid ground actually there? A wiped canvas reads back see-through. */
+  private static blank(cv: HTMLCanvasElement | null, x: number, y: number) {
+    if (!cv || cv.width < 1 || cv.height < 1) return true
+    try { const d = cv.getContext('2d')?.getImageData(Math.min(cv.width - 1, Math.max(0, x | 0)), Math.min(cv.height - 1, Math.max(0, y | 0)), 1, 1).data; return !!d && d[3] === 0 } catch (_) { return false }
+  }
+  /** About once a second, look at the ground: if the browser wiped it (phones do, quietly, to save memory)
+   *  paint it again, so the map can't stay black. The middle of the screen is always on the map. */
+  checkGround(now = performance.now()) {
+    if (!this.sim || now < this.groundCheckAt) return false
+    this.groundCheckAt = now + 1000
+    const L = this.layers.get('ground')
+    const wiped = Renderer.blank(this.terrain, this.terrain!.width / 2, this.terrain!.height / 2)
+      || (!!L && L.key !== '' && Renderer.blank(L.cv, L.cv.width / 2, L.cv.height / 2))
+    if (wiped) this.repaintGround()
+    return wiped
+  }
   render(sel: SelState, armed: string | null, calling = false) {
     const { sc, ox, oy, dpr } = this.view, sim = this.sim
     let ctx = this.ctx
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#141510'; ctx.fillRect(0, 0, this.view.cw, this.view.ch)
     if (!sim || !this.terrain) return
+    this.checkGround()
     this.scales()
     const W = sim.W, H = sim.H
     const sx = this.shake > 0.3 ? R(-this.shake, this.shake) : 0, sy = this.shake > 0.3 ? R(-this.shake, this.shake) : 0
