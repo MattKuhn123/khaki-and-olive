@@ -40,6 +40,7 @@ export const HUD = {
     nameSize: 13,       // px, phone
     cardMinWidth: 62,   // px, phone: narrower cards fit more squads in one row
     compactWidth: 42,   // px, phone: when they don't fit, cards shrink to their map tag (R1) at least this wide and wrap to more rows
+    compactHeight: 40,  // px, phone: height of those tag cards (thumb target; taller costs map)
     fallBack: 'end' as 'end' | 'start' | 'off', // where the fall back button sits in the row
   },
   // The call-in row: rifles and specials, then your powers.
