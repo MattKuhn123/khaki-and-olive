@@ -114,6 +114,9 @@ Regenerate with `npm run rulebook`.
 - ✓ The HUD lab can switch squad tags to full words, letters only, or none
 - ✓ A letter badge glows orange while its squad is pinned, attacking or trading shots, and stays dark otherwise
 - ✓ A squad sitting quietly at the start has a dark badge
+- ✓ A squad off screen gets only a small letter chip pressed against the map edge, pointing the way to it
+- ✓ Nine squads off the same edge line up along it, never piling inward over the map or on top of each other
+- ✓ A tag never sits on soldiers if it can help it: above its men, else below them, and never on another tag
 - ✓ The radio never covers the map: a strip under it on phones, a log in the side panel on laptops (10 lines)
 
 ## Lab changes: writing them into the data files
@@ -412,6 +415,7 @@ Regenerate with `npm run rulebook`.
 - ✓ Attack: the squad runs in, shooting on the move, and goes after an enemy inside the sector
 - ✓ Attack on a sector with an enemy objective in it: the men fight their way in and capture it
 - ✓ Once an attacked sector is clear, the squad holds it: the Attack turns into a Defend ("C2 clear. Digging in!")
+- ✓ A tank never digs in, so after clearing a sector it says "C2 clear. Holding here." instead
 - ✓ On the way, the order never changes: an Attack shot at from outside its sector shoots back on the run and keeps going
 - ✓ Defend goes carefully instead: shot at on the way, the men stop to shoot back
 - ✓ Attack: riflemen facing an enemy dug in behind cover sneak round to a side where it has none
@@ -436,6 +440,7 @@ Regenerate with `npm run rulebook`.
 ## Report card
 
 - ✓ Thrift counts only special units lost
+- ✓ Grunt work: winning with riflemen only, never calling a special, earns its own commendation
 
 ## Finding your way: start page and lab bar
 

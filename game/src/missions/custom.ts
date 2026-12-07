@@ -15,6 +15,7 @@ import type { Squad } from '../sim/types'
 import { Convoy, polyLen, route } from './convoy'
 import { garrisons } from './garrisons'
 import type { Chip, MissionDef, ObstacleSpec } from './types'
+import { pointShort } from './types'
 
 const GOAL_NAMES = { hold: 'Take & hold', escort: 'Escort the convoy', destroy: 'Destroy the targets', survive: 'Survive' }
 export const goalName = (t: CustomMap['goal']['type']) => GOAL_NAMES[t]
@@ -22,6 +23,7 @@ const BIOMES = { desert: 'Desert', alpine: 'Alpine', swamp: 'Swamp', urban: 'Tow
 const esc = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 const NUMS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve']
 const words = (n: number, one: string, many = one + 's') => `${NUMS[n] ?? n} ${n === 1 ? one : many}`
+const cap = (t: string) => t[0].toUpperCase() + t.slice(1)
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
 /** The road the convoy drives, if the goal is escort and the road exists. */
@@ -123,7 +125,7 @@ export function customMission(id: string): MissionDef {
     sim.emit({ e: 'explosion', x: t.x, y: t.y, r: 60 })
     sim.callout(t.x, t.y, `${t.name.toUpperCase()} DESTROYED`, '#e6d39e')
     const left = targetsOf(sim).filter(q => !q.dead).length
-    sim.radio('CMD', left ? `${t.name} is burning! ${words(left, 'target')} left.` : `${t.name} is burning! That was the last one!`)
+    sim.radio('CMD', left ? `${t.name} is burning! ${cap(words(left, 'target'))} left.` : `${t.name} is burning! That was the last one!`)
   }
   function targetsTick(sim: Sim, dt: number) {
     const C = STATS.targets
@@ -169,7 +171,7 @@ export function customMission(id: string): MissionDef {
     get standardPowers() { return M().standardPowers },
     get medals() { return M().medals },
   get tier() { return M().tier },
-    ribbons: ['buster', 'rain', 'biggun', 'iron'],
+    get ribbons() { return ['buster', 'rain', ...(M().points.some(p => !p.base) ? ['biggun'] : []), 'grunt'] },
     briefing: {
       get short() { const m = M(); return `<h2>${esc(m.name)}</h2><p>${esc(m.briefing.pitch)}</p>` },
       get tip() { return M().briefing.tip },
@@ -259,17 +261,17 @@ export function customMission(id: string): MissionDef {
       for (const p of sim.points) {
         const contested = p.k > 0 && p.o > 0
         if (p.base && !contested && p.owner === 'khaki') continue
-        chips.push({ text: `${p.name}: ${contested ? 'contested' : p.owner}`, short: `${p.name.length <= 10 ? p.name : p.name.split(' ').at(-1)}${contested ? '!' : ''}`, own: contested || (p.base && p.owner !== 'khaki') ? 'alert' : p.owner === 'neutral' ? '' : p.owner })
+        chips.push({ text: `${p.name}: ${contested ? 'contested' : p.owner}`, short: pointShort(p.name.length <= 10 ? p.name : p.name.split(' ').at(-1)!, p.owner, contested), own: contested || (p.base && p.owner !== 'khaki') ? 'alert' : p.owner === 'neutral' ? '' : p.owner })
       }
       if (g === 'escort') {
         const cv = convoyOf(sim)!, al = cv.alive().length, ar = cv.arrived()
-        chips.push({ text: `Trucks: ${al}/${m.goal.trucks}${ar ? ` · ${ar} in` : ''}`, short: `Trucks ${al}${ar ? `·${ar}in` : ''}`, own: al <= m.goal.need ? 'alert' : 'khaki' })
+        chips.push({ text: `Trucks: ${al}/${m.goal.trucks}${ar ? ` · ${ar} in` : ''}`, short: `Trucks ${al}${ar ? ` (${ar} in)` : ''}`, own: al <= m.goal.need ? 'alert' : 'khaki' })
       }
       if (g === 'destroy') { const T = targetsOf(sim), left = T.filter(t => !t.dead).length; chips.push({ text: `Targets left: ${left}/${T.length}`, short: `Targets ${left}`, own: left ? 'olive' : 'khaki' }) }
-      if (g === 'survive') { const left = Math.max(0, m.goal.survive - sim.t); chips.push({ text: `Hold out: ${mmss(left)}`, short: mmss(left), own: left < 30 ? 'khaki' : '' }) }
+      if (g === 'survive') { const left = Math.max(0, m.goal.survive - sim.t); chips.push({ text: `Hold out: ${mmss(left)}`, short: `Hold ${mmss(left)}`, own: left < 30 ? 'khaki' : '' }) }
       if (m.waves.length && g !== 'survive') {
         if (sim.ms.wave >= m.waves.length) chips.push({ text: 'All waves in', short: 'Waves in', own: '' })
-        else { const nx = Math.max(0, Math.ceil(sim.script.nextAt('wave') - sim.t)); chips.push({ text: `Wave ${sim.ms.wave}/${m.waves.length} · next in ${nx}s`, short: `W${sim.ms.wave}/${m.waves.length} · ${nx}s`, own: nx <= 10 ? 'alert' : '' }) }
+        else { const nx = Math.max(0, Math.ceil(sim.script.nextAt('wave') - sim.t)); chips.push({ text: `Wave ${sim.ms.wave + 1} of ${m.waves.length} in ${nx}s`, short: `Wave ${sim.ms.wave + 1} in ${nx}s`, own: nx <= 10 ? 'alert' : '' }) }
       }
       return chips
     },

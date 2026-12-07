@@ -349,6 +349,18 @@ describe('Orders: pick a squad, pick a sector, Attack or Defend', () => {
     expect(sq.order.goal).toBe('defend'); expect(sq.order.type).toBe('defend')
     expect(lines).toContain(SECTOR_LINES.clear.replace('{s}', 'C2'))
   })
+  it('a tank never digs in, so after clearing a sector it says "C2 clear. Holding here." instead', () => {
+    const sim = arena(); sim.revealUntil = 1e9
+    const sq = place(sim, 'khaki', ['tank'], 420, 560)
+    const e = place(sim, 'olive', ['rifle'], 620, 230).members[0]
+    run(sim, 0.5); sim.sectorOrder(sq, 'attack', C2); run(sim, 3)
+    sim.damage(e, 1e9, 'melt', null)
+    let lines: string[] = []
+    for (let i = 0; i < 40 && sq.order.goal === 'attack'; i++) { run(sim, 1); lines = lines.concat(sim.drainEvents().flatMap(v => (v.e === 'radio' ? [v.text] : []))) }
+    expect(sq.order.goal).toBe('defend')
+    expect(lines).toContain(SECTOR_LINES.clearArmor.replace('{s}', 'C2'))
+    expect(lines).not.toContain(SECTOR_LINES.clear.replace('{s}', 'C2'))
+  })
   it('on the way, the order never changes: an Attack shot at from outside its sector shoots back on the run and keeps going', () => {
     const sim = arena(); sim.revealUntil = 1e9
     const sq = place(sim, 'khaki', ['rifle', 'rifle', 'rifle'], 120, 560)
@@ -627,6 +639,11 @@ describe('Report card', () => {
     for (let i = 0; i < 6; i++) { sim2.specials.mg.readyAt = 0; sim2.specials.mg.left = 9; const q = sim2.callSpecial('mg')!; for (const m of q.members) sim2.kill(m, 'melt') }
     sim2.end('win')
     expect(reportData(sim2).medals.find(m => m.id === 'thrift')!.rank).toBe(0)
+  })
+  it('Grunt work: winning with riflemen only, never calling a special, earns its own commendation', () => {
+    const grunt = (sim: ReturnType<typeof arena>) => { sim.mission.ribbons = ['grunt']; return reportData(sim).ribbons[0].on }
+    const a = arena({ rifles: true }); a.end('win'); expect(grunt(a)).toBe(true)
+    const b = arena(); b.specials.mg.readyAt = 0; b.callSpecial('mg'); b.end('win'); expect(grunt(b)).toBe(false)
   })
 })
 
