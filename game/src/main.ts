@@ -26,6 +26,7 @@ import { BRIEFINGS, CAMPAIGNS } from './data/briefings'
 import { campaignState, isWon, newlyOpened } from './sim/campaign'
 import { briefingFor, drawBriefMap } from './ui/dossier'
 import './ui/dossier.css'
+import { makeGuard } from './ui/glitch'
 
 const $ = (id: string) => document.getElementById(id)!
 const touchUI = window.matchMedia?.('(pointer: coarse)').matches
@@ -715,21 +716,31 @@ $('againBtn').addEventListener('click', replay)
 
 // ---------------- the loop ----------------
 let last = performance.now(), acc = 0, uiT = 0
+// One error in a frame must never stop the loop (src/ui/glitch.ts): it shows as a small note instead.
+const { part, report: glitch } = makeGuard(msg => {
+  const el = $('glitch'); el.textContent = `Glitch (${msg}). Tell Claude.`; el.hidden = false
+  clearTimeout(glitchT); glitchT = setTimeout(() => (el.hidden = true), 12000)
+})
+let glitchT: ReturnType<typeof setTimeout> | undefined
+let lostSeen = 0
 function frame(now: number) {
+  requestAnimationFrame(frame)
   const dt = Math.min(0.1, (now - last) / 1000); last = now
   if (sim && running && !paused && !sim.over) {
-    acc += dt * speedMul; let n = 0
-    while (acc >= DT && n < 10) { sim.tick(DT); acc -= DT; n++ }
-    if (n >= 10) acc = 0
-    drainEvents(); if (radio.tick(sim.t)) uiRadio()
-    rend.step(dt * speedMul)
-  } else if (sim?.over) { drainEvents(); rend.step(dt) }
+    part('battle', () => {
+      acc += dt * speedMul; let n = 0
+      while (acc >= DT && n < 10) { sim!.tick(DT); acc -= DT; n++ }
+      if (n >= 10) acc = 0
+      drainEvents(); if (radio.tick(sim!.t)) uiRadio()
+    })
+    part('effects', () => rend.step(dt * speedMul))
+  } else if (sim?.over) part('effects', () => { drainEvents(); rend.step(dt) })
   if (secPop && (!sim || sim.over || !running)) closeSecPop()
-  rend.render({ squads: selSquads(), all: allSel }, armedPower, !!armedCall)
-  placeSecPop()
-  if (sim) { let hot = false; for (const s of sim.units) if (s.alive && ((s.side === 'olive' && sim.visK.has(s)) || sim.t - s.lastFired < 3)) { hot = true; break } musicTick(hot, sim.t, running && !paused && !sim.over) }
-  uiT -= dt; if (uiT <= 0) { uiT = 0.25; ui() }
-  requestAnimationFrame(frame)
+  part('map', () => rend.render({ squads: selSquads(), all: allSel }, armedPower, !!armedCall))
+  if (rend.screenLost > lostSeen) { lostSeen = rend.screenLost; glitch('map', 'the browser dropped the map picture; redrawn') }
+  part('map', placeSecPop)
+  if (sim) part('music', () => { let hot = false; for (const s of sim!.units) if (s.alive && ((s.side === 'olive' && sim!.visK.has(s)) || sim!.t - s.lastFired < 3)) { hot = true; break } musicTick(hot, sim!.t, running && !paused && !sim!.over) })
+  uiT -= dt; if (uiT <= 0) { uiT = 0.25; part('screen', ui) }
 }
 newGame(); fillBrief()
 // Inside the HUD lab (/hud/ loads this page with ?hudlab): skip the menus, start Sandbox quietly
