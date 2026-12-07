@@ -117,6 +117,7 @@ export const frostbite: MissionDef = {
   get powers() { return M().powers },
   get standardPowers() { return M().standardPowers },
   get medals() { return M().medals },
+  get tier() { return M().tier },
   ribbons: ['convoy', 'bridge', 'rain', 'biggun', 'buster', 'iron'],
   briefing: {
     short: '<h2>Operation Frostbite</h2><p>Get at least <b>two of the four trucks</b> up the snowy pass to the outpost in <b>E1</b>. They only roll with a squad beside them and no olive in sight. Hold your finger on a truck to escort it.</p>',
@@ -126,7 +127,7 @@ export const frostbite: MissionDef = {
       'The trucks drive themselves. They stop when olive is in sight of them, when no khaki squad is near the lead truck, or at the end of the road while the outpost is still olive.',
       'Hold your finger on a truck (right-click on a computer) to escort it. The lead truck is also a command post: fresh squads can join the convoy on the road.',
       'Olive waits on the ridges above the road: B3, D2, D3 and E2. Attack each sector before the trucks reach it, then take the outpost in E1.',
-      'Riflemen never run out. Specials come from a small pool and never come back.',
+      'Riflemen never run out. Specials come from a small pool: fall back to save them for later.',
       'Olive sappers will try to blow the bridge in C2. Defend C2, or the convoy takes the long, slow track by the frozen ford in D1. Your own artillery can bring the bridge down too.',
       'Ski troops hunt the convoy from three sides. Some bring bazookas, and later a tank comes down the outpost road.',
       'Deep snow slows everyone off the road.',

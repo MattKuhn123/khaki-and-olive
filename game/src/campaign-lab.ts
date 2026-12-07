@@ -6,6 +6,8 @@ import { CAMPAIGNS, type Campaign, type CampaignSlot } from './data/briefings'
 import { MAPS, type CustomMap } from './data/maps'
 import { allMissions } from './missions'
 import { mountLabNav } from './ui/lab-nav'
+import { MEASURED, MEASURED_ON } from './data/measured'
+import { inTargetLength, TIER_LABEL, type Tier } from './sim/difficulty'
 import { listEdits, wireSend } from './ui/lab-send'
 mountLabNav('campaign')
 
@@ -22,15 +24,15 @@ let C: Campaign[] = clone(DEF)
 try { const s = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (Array.isArray(s?.chapters)) C = s.chapters } catch (_) { /* */ }
 
 // ---------------- every mission there is ----------------
-interface PoolMission { id: string; name: string; sub: string; biome: string; draft: boolean }
+interface PoolMission { id: string; name: string; sub: string; biome: string; draft: boolean; tier?: Tier }
 const short = (n: string) => n.replace(/^Operation\s+/i, '')
 function pool(): PoolMission[] {
-  const game: PoolMission[] = allMissions().map(m => ({ id: m.id, name: short(m.name), sub: m.sub, biome: m.biome.toLowerCase(), draft: false }))
+  const game: PoolMission[] = allMissions().map(m => ({ id: m.id, name: short(m.name), sub: m.sub, biome: m.biome.toLowerCase(), draft: false, tier: m.tier }))
   // maps made in the map lab on this computer and not sent to the game yet
   let drafts: CustomMap[] = []
   try { drafts = JSON.parse(localStorage.getItem('kao2-maplab') || 'null')?.custom ?? [] } catch (_) { /* */ }
   const known = new Set(MAPS.custom.map(c => c.id))
-  return [...game, ...drafts.filter(d => d && !known.has(d.id)).map(d => ({ id: d.id, name: short(d.name), sub: d.sub, biome: d.biome, draft: true }))]
+  return [...game, ...drafts.filter(d => d && !known.has(d.id)).map(d => ({ id: d.id, name: short(d.name), sub: d.sub, biome: d.biome, draft: true, tier: d.tier }))]
 }
 let POOL = pool()
 const info = (id: string) => POOL.find(p => p.id === id)
@@ -41,6 +43,25 @@ function whereIs(id: string): [number, number] | null {
   return null
 }
 
+// ---------------- difficulty badges ----------------
+// Each mission shows the tier it's meant to be (set in the map lab) and whether the bots agree
+// (npm run balance writes what they measured to src/data/measured.ts).
+const pct = (v: number) => `${Math.round(v * 100)}%`
+const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, '0')}`
+function tierBadge(p: PoolMission) {
+  const m = p.draft ? undefined : MEASURED[p.id], meant = p.tier
+  const label = meant ? TIER_LABEL[meant] : m ? TIER_LABEL[m.tier] : '?'
+  const cls = !m || !meant ? 'unk' : m.tier === meant ? 'ok' : 'off'
+  const tip = [
+    `Meant to be: ${meant ? TIER_LABEL[meant] : 'not set (set it in the map lab, Mission tab)'}`,
+    m ? `Bots say: ${TIER_LABEL[m.tier]} (riflemen only ${pct(m.win.grunts)}, all units ${pct(m.win.army)}, units + powers ${pct(m.win.commander)})` : p.draft ? 'Bots say: run the map lab report' : 'Bots say: not measured yet',
+    m?.winTime ? `Win length with its toolkit: ${mmss(m.winTime)}${inTargetLength(m.winTime) ? '' : ' (outside 5 to 10 min)'}` : '',
+  ].filter(Boolean).join('\n')
+  const off = m && meant && m.tier !== meant ? ` → ${TIER_LABEL[m.tier]}` : ''
+  const slow = m?.winTime && !inTargetLength(m.winTime) ? ' ⏱' : ''
+  return `<span class="tier ${cls}" title="${esc(tip)}">${label}${off}${slow}</span>`
+}
+
 // ---------------- drawing ----------------
 function render() {
   POOL = pool()
@@ -48,7 +69,7 @@ function render() {
   $('pool').innerHTML = POOL.map(p => {
     const w = used(p.id)
     return `<div class="pm ${BIOME_CLASS(p.biome)}${w ? ' used' : ''}" draggable="true" data-pool="${esc(p.id)}">
-      <b>${esc(p.name)}</b><button type="button" class="mini add" data-add="${esc(p.id)}" title="Add to the last chapter">+</button>
+      <b>${esc(p.name)}${tierBadge(p)}</b><button type="button" class="mini add" data-add="${esc(p.id)}" title="Add to the last chapter">+</button>
       <small>${esc(p.biome)} · ${w ? `chapter ${roman(w[0] + 1)}, no. ${w[1] + 1}` : 'not in the campaign'}${p.draft ? ' · <span class="draft">map lab draft</span>' : ''}</small></div>`
   }).join('')
   const loose = POOL.filter(p => !p.draft && !used(p.id)).length, drafts = POOL.filter(p => p.draft && used(p.id)).length
@@ -61,7 +82,7 @@ function render() {
     const slots = ch.slots.map((s, i) => {
       const isM = 'mission' in s, p = isM ? info(s.mission) : null
       const name = isM ? (p ? esc(p.name) : `${esc(s.mission)} <small>(no such mission)</small>`) : '(in planning)'
-      const sub = isM && p ? `<small>${esc(p.biome)}${p.draft ? ' · <span class="draft">draft</span>' : ''}</small>` : ''
+      const sub = isM && p ? `${tierBadge(p)}<small>${esc(p.biome)}${p.draft ? ' · <span class="draft">draft</span>' : ''}</small>` : ''
       const field = isM
         ? `<input type="text" data-where="${c}.${i}" value="${esc(s.where)}" placeholder="Where (shown under the name)" title="Where it's fought, shown under the name">`
         : `<input type="text" data-plan="${c}.${i}" value="${esc(s.plan)}" placeholder="Working name" title="Shown under (in planning)">`
@@ -82,6 +103,7 @@ function render() {
   }).join('')
   const n = JSON.stringify(C) === JSON.stringify(DEF) ? '' : '· changed from the game'
   $('changed').textContent = n
+  $('tierNote').textContent = MEASURED_ON ? `Difficulty badges: the tier each mission is meant to be; green when the bots agree (measured ${MEASURED_ON}), red with an arrow when they don't, ⏱ when wins fall outside 5 to 10 minutes. Hover for win rates.` : 'Difficulty badges: no bot measurement yet (npm run balance).'
 }
 
 // ---------------- changes ----------------

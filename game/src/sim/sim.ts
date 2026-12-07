@@ -2,7 +2,7 @@
 // mission and a seed and it plays out the same way every time. The game, the
 // tests and the balance bots all drive this same class.
 import { familyOf, rowOf, STATS, type Family, type OrderType, type PowerId, type SpecialId, type UnitKind } from '../data/stats'
-import { ORDER_ACK, REQUEST_LINES, SECTOR_LINES, SPECIAL_ARRIVE } from '../data/lines'
+import { ORDER_ACK, REQUEST_LINES, SECTOR_LINES, SPECIAL_ARRIVE, THREAT_LINES } from '../data/lines'
 import { fill, POWERS } from '../data/powers'
 import type { MissionDef } from '../missions/types'
 import { angleDiff, clamp, dist, mulberry32, type Pt } from './geom'
@@ -92,7 +92,7 @@ export class Sim {
   roster: SpecialId[]
   rifles: RifleState = { readyAt: STATS.riflemen.firstReady, called: 0 }
   stats: GameStats = {
-    kLost: 0, riflesLost: 0, specialsLost: 0, oLost: 0, specialsCalled: 0, respawns: 0, multi: 0, multiBonus: 0, bestBlast: 0,
+    kLost: 0, riflesLost: 0, specialsLost: 0, specialsSaved: 0, oLost: 0, specialsCalled: 0, respawns: 0, multi: 0, multiBonus: 0, bestBlast: 0,
     trucks: 0, tanksKilled: 0, bazookaTankKills: 0, ff: 0, squadsWiped: 0, airBest: 0, artyBest: 0, tankCap: false, oliveTanksSeen: 0,
   }
   over: { result: 'win' | 'lose'; t: number } | null = null
@@ -413,6 +413,19 @@ export class Sim {
     return sq
   }
 
+  /** A special squad that fell back home alive leaves the field and goes back into its pool. */
+  returnToPool(sq: Squad, alive: Unit[]) {
+    const st = this.specials[sq.special!]; if (st) st.left++
+    for (const m of alive) m.alive = false
+    const out = new Set(sq.members)
+    this.units = this.units.filter(u => !out.has(u))
+    this.squads = this.squads.filter(q => q !== sq)
+    this.stats.specialsSaved++
+    const c = centroid(alive)
+    this.radio(sq.name, 'Made it back. Ready to go again.', { key: 'saved' })
+    this.callout(c.x, c.y, 'BACK IN RESERVE', '#e6d39e')
+  }
+
   // ---------------- powers ----------------
   powerReady(k: PowerId) {
     const P = STATS.powers[k] as any
@@ -578,7 +591,7 @@ export class Sim {
         if (seen) {
           if (khakiView && !prev.has(e)) {
             const old = map.get(e.id)
-            if (!old || this.t - old.t > 4) { this.emit({ e: 'ping', x: e.x, y: e.y }); if (e.armored && !old) this.spotArmor(e) }
+            if (!old || this.t - old.t > 4) { this.emit({ e: 'ping', x: e.x, y: e.y }); if (!old) this.spotThreat(e) }
           }
           set.add(e); map.set(e.id, { x: e.x, y: e.y, t: this.t, e })
         }
@@ -587,9 +600,17 @@ export class Sim {
     pass(ks, os, this.visK, this.seenK, this.t < this.revealUntil, true)
     pass(os, ks, this.visO, this.seenO, false, false)
   }
-  private spotArmor(e: Unit) {
-    this.stats.oliveTanksSeen++
-    if (this.t - (this.ms.armorSaid ?? -99) > 20) { this.ms.armorSaid = this.t; this.alert('CMD', `Armor in ${sectorName(this.sectorOf(e))}! Bazookas up front!`, 'armor'); this.callout(e.x, e.y, 'ENEMY ARMOR', '#e27a3b') }
+  /** First sight of an olive tank, machine gun, bazooka or flamer: command names it, says where, and what beats it. */
+  private spotThreat(e: Unit) {
+    const f = fam(e), kind = e.armored ? 'armor' : f === 'burst' ? 'mg' : f === 'rocket' ? 'bazooka' : f === 'flame' ? 'flame' : null
+    if (!kind) return
+    if (kind === 'armor') this.stats.oliveTanksSeen++
+    const T = STATS.threatCall, said = this.ms.threatSaid ?? (this.ms.threatSaid = {})
+    if (this.t - (said[kind] ?? -99) < T.sameKind || this.t - (this.ms.threatAny ?? -99) < T.anyKind) return
+    said[kind] = this.t; this.ms.threatAny = this.t
+    const L = THREAT_LINES[kind]
+    this.alert('CMD', L.radio.replace('{s}', sectorName(this.sectorOf(e))), kind)
+    this.callout(e.x, e.y, L.callout, '#e27a3b')
   }
   los(a: Pt, b: Pt) { if (this.smokes.length && this.smokeBlocks(a, b)) return false; return this.world.los(a, b) }
   inSmoke(p: Pt) { return this.smokes.some(m => this.t > m.t0 && (p.x - m.x) ** 2 + (p.y - m.y) ** 2 < (m.R * 0.85) ** 2) }
@@ -660,6 +681,8 @@ export class Sim {
     const comp = this.t < sq.compromisedUntil, d = s.target ? dist(s, s.target) : 0
     const W = STATS.weapons[s.weapon]
     let fire = !!s.target && d <= W.range
+    // pinned heavy weapons (machine guns, bazookas) keep their heads down instead of firing
+    if (fire && W.setup && STATS.pinnedHeavyHoldFire && !s.armored && s.supp > STATS.pinnedAt) fire = false
     // olive machine guns and bazookas turn on any gunship in reach
     const heli = s.side === 'olive' ? this.heliInReach(s) : null
     // a flamer with a target out of reach walks at it
@@ -940,6 +963,7 @@ export class Sim {
     const o = sq.order, arrived = alive.every(m => !m.path)
     if (arrived && !sq.arrived) {
       sq.arrived = true
+      if (o.type === 'fallback' && sq.side === 'khaki' && sq.special && STATS.fallBackRefund) { this.returnToPool(sq, alive); return }
       if (sq.side === 'khaki' && !o.quiet) this.radio(sq.name, o.type === 'fallback' ? 'Back at the trucks.' : o.type === 'move' || o.type === 'defend' ? 'In cover, eyes open.' : 'In position.')
       else if (sq.side === 'khaki' && o.sector && o.loud) this.radio(sq.name, SECTOR_LINES[o.goal === 'attack' ? 'arriveAttack' : 'arriveDefend'].replace('{s}', sectorName(o.sector)), { key: o.goal === 'attack' ? 'inAttack' : 'inDefend', s: sectorName(o.sector) })
     }

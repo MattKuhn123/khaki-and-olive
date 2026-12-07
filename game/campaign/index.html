@@ -60,6 +60,9 @@ input[type=text]{font:500 15px var(--f-body);color:var(--text);background:var(--
 .slot b{font-size:16px;font-weight:600}
 .slot small{color:var(--muted);font-size:13px;margin-left:6px}
 .slot.plan{border-left-style:dashed}
+.tier{display:inline-block;margin-left:6px;padding:0 6px;border-radius:3px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--line);color:var(--muted);vertical-align:1px}
+.tier.ok{color:#cfe39a;border-color:#6f8a3a;background:#2c3a1c}
+.tier.off{color:#ffb38a;border-color:var(--orange);background:#3d2417}
 .slot.plan b{color:var(--muted);font-style:italic}
 .empty{color:var(--muted);font-size:14px;padding:6px}
 .dragging{opacity:.4}
@@ -86,6 +89,7 @@ label.chk{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--mut
   </aside>
   <main class="col">
     <div class="bar"><h2 style="margin:0;flex:1">Chapters <span id="changed" class="draft"></span></h2><button type="button" id="addCh">+ Chapter</button></div>
+    <p class="note" id="tierNote"></p>
     <div id="chapters"></div>
   </main>
   <div class="stage">

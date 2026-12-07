@@ -37,6 +37,9 @@ const wiped = (sim: Sim, sq?: Squad) => !sq || !sim.aliveOf(sq).length
 const where = (sim: Sim, sq: Squad): Pt => { const al = sim.aliveOf(sq); return al.length ? centroid(al) : sq.home }
 const ordered = (sim: Sim, s: Sector, goal: 'attack' | 'defend') => khakiSquads(sim).some(q => sameSector(q.order.sector, s) && q.order.goal === goal)
 
+/** A living special squad (the bazookas from the tank drill, say), if any. */
+const specialSquad = (sim: Sim) => khakiSquads(sim).find(q => q.role === 'special' && sim.aliveOf(q).length)
+
 const START: Record<Exclude<BootStep, 'done'>, (sim: Sim) => void> = {
   attack(sim) {
     sim.ms.foe = olive(sim, BOOT_SPOTS.attack, ['rifle', 'rifle', 'rifle'], 'Olive scouts')
@@ -70,7 +73,11 @@ const START: Record<Exclude<BootStep, 'done'>, (sim: Sim) => void> = {
     sim.alert('CMD', `Olive column lined up in ${sectorName(sim.sectorOf(BOOT_SPOTS.air[2]))}. Bomber's yours: drag along their line so every bomb counts!`, 'drill', true)
   },
   defend(sim) { sim.alert('CMD', 'Now hold ground. Pick a squad and Defend a sector. Men who sit still dig in: harder to kill, harder to pin.', 'drill', true) },
-  fallback(sim) { sim.alert('CMD', 'Last drill. When a squad is in over its head, Fall back sends it running home. Try it!', 'drill', true) },
+  fallback(sim) {
+    sim.ms.saved0 = sim.stats.specialsSaved
+    const sp = specialSquad(sim)
+    sim.alert('CMD', sp ? `Last drill. Fall back sends a squad running home, and specials that make it back go back in reserve, ready to call again. Fall back ${sp.name}!` : 'Last drill. When a squad is in over its head, Fall back sends it running home. Try it!', 'drill', true)
+  },
 }
 
 const DONE: Record<Exclude<BootStep, 'done'>, (sim: Sim) => boolean> = {
@@ -85,7 +92,8 @@ const DONE: Record<Exclude<BootStep, 'done'>, (sim: Sim) => boolean> = {
     return wiped(sim, sim.ms.foe) || (!!sim.ms.airAt && sim.t - sim.ms.airAt > 10)
   },
   defend: sim => khakiSquads(sim).some(q => q.order.goal === 'defend' && sim.squadDugIn(q)),
-  fallback: sim => khakiSquads(sim).some(q => q.order.type === 'fallback'),
+  // with a special on the field, the drill ends when it makes it home and back into reserve
+  fallback: sim => sim.stats.specialsSaved > (sim.ms.saved0 ?? 0) || (!specialSquad(sim) && khakiSquads(sim).some(q => q.order.type === 'fallback')),
 }
 const AFTER: Partial<Record<BootStep, string>> = {
   attack: 'Sector clear. They hold it now. Attack hunts, then holds.',
@@ -200,9 +208,12 @@ export const bootcamp: MissionDef = {
         if (!sel) return { text: '{Tap} a squad to pick it.', el: card(alpha(sim)) }
         return { text: '{Hold} any sector, then Defend.' }
       }
-      case 'fallback':
-        if (!sel) return { text: '{Tap} a squad to pick it.', el: card(alpha(sim)) }
+      case 'fallback': {
+        const sp = specialSquad(sim)
+        if (sp?.order.type === 'fallback') return { text: `${sp.name} heading home. Back in reserve when they arrive.` }
+        if (!sel) return { text: '{Tap} a squad to pick it.', el: card(sp ?? alpha(sim)) }
         return { text: '{Tap} ↩ Fall back to send it home.', el: 'fallBtn' }
+      }
     }
   },
 }

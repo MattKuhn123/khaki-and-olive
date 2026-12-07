@@ -553,7 +553,7 @@ describe('Support powers', () => {
   })
   it(`a supply drop gets every special ready ${STATS.powers.supply.specialCooldownCut} s sooner`, () => {
     const sim = arena()
-    sim.callSpecial('mg'); const before = sim.specials.mg.readyAt
+    sim.callSpecial('mg'); sim.specials.mg.readyAt = 60; const before = sim.specials.mg.readyAt // a long wait, so the cut shows in full
     sim.powerReadyAt.supply = 0
     sim.callPower('supply', { x: 450, y: 300 }); run(sim, 3)
     expect(sim.specials.mg.readyAt).toBeCloseTo(before - STATS.powers.supply.specialCooldownCut, 5)

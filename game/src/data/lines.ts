@@ -39,6 +39,14 @@ export const SPECIAL_HINT: Record<string, string> = {
 }
 
 
+/** Command calls out a newly spotted olive threat and what beats it. {s}: its sector. */
+export const THREAT_LINES: Record<string, { radio: string; callout: string }> = {
+  armor: { radio: 'Armor in {s}! Bazookas up front!', callout: 'ENEMY ARMOR' },
+  mg: { radio: 'Machine gun in {s}! Send a tank at it!', callout: 'ENEMY MG' },
+  bazooka: { radio: 'Bazookas in {s}! Keep tanks back, MGs on them!', callout: 'ENEMY BAZOOKAS' },
+  flame: { radio: 'Flamer in {s}! Shoot him before he closes!', callout: 'ENEMY FLAMER' },
+}
+
 /** A squad in trouble popping a flare for support. {s}: sector of the flare, {power}: what it wants. */
 export const REQUEST_LINES = {
   armor: 'Tank on us in {s}! Flare is up, need {power}!',

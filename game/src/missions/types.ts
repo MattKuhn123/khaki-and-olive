@@ -1,5 +1,6 @@
 // A mission is data plus a few hooks. The simulation only ever calls into
 // this interface, so new missions never need edits inside the sim.
+import type { Tier } from '../sim/difficulty'
 import type { PowerId, UnitKind } from '../data/stats'
 import type { Pt } from '../sim/geom'
 import type { Sim } from '../sim/sim'
@@ -83,6 +84,8 @@ export interface MissionDef {
   phoneCamera: Pt
   powers: PowerId[]
   standardPowers: PowerId[]
+  /** how hard it's meant to be (from its map data) */
+  tier?: Tier
   medals: { speed: [number, number]; carnage: [number, number, number]; thrift: [number, number, number] }
   ribbons: string[]
   briefing: { short: string; tip: string; intro: string; rules: string[] }

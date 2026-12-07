@@ -8,6 +8,9 @@ import { AIM_MIN, Sim } from '../src/sim/sim'
 import { dist } from '../src/sim/geom'
 import type { Unit } from '../src/sim/types'
 import { arena, place, run } from './helpers'
+import { THREAT_LINES } from '../src/data/lines'
+import { inTargetLength, measuredTier } from '../src/sim/difficulty'
+import { sectorName } from '../src/sim/sectors'
 
 const KINDS = Object.keys(STATS.units) as UnitKind[]
 const WEAPONS = Object.keys(STATS.weapons) as WeaponId[]
@@ -244,6 +247,16 @@ describe('Combat rules', () => {
     behind.y = 560 - reach - 12
     for (let i = 0; i < 100; i++) expect(sim.strayRound(shooter, target, 450, 390)).toBeNull()
   })
+  it(`a pinned machine gunner or bazooka holds fire (pinned heavy weapons can't fire: ${STATS.pinnedHeavyHoldFire}); once the pinning wears off he shoots`, () => {
+    const sim = arena()
+    const b = place(sim, 'khaki', ['bazooka'], 450, 450).members[0]; place(sim, 'olive', ['rifle'], 450, 300)
+    sim.units = sim.units.filter(u => u.side === 'khaki' || u.kind === 'rifle')
+    let fired = 0
+    for (let i = 0; i < 120; i++) { b.supp = 1; sim.tick(); fired += sim.rockets.length }
+    expect(fired).toBe(0)
+    for (let i = 0; i < 180 && !fired; i++) { b.supp = 0; sim.tick(); fired += sim.rockets.length }
+    expect(fired).toBeGreaterThan(0)
+  })
 })
 
 describe('Spotting: who sees whom', () => {
@@ -370,6 +383,28 @@ describe('Special units: called in from a command post', () => {
       }
       expect(sim.specialReady(id)).toBe(false)
     }
+  })
+  it(`a special that falls back and makes it home alive goes back into its pool (fall back saves specials: ${STATS.fallBackRefund})`, () => {
+    const sim = arena()
+    const sq = sim.callSpecial('mg')!
+    expect(sim.specials.mg.left).toBe(STATS.specials.mg.pool - 1)
+    sim.issue(sq, 'fallback', 0, 0)
+    for (let i = 0; i < 60 && sim.squads.includes(sq); i++) run(sim, 1)
+    expect(sim.squads.includes(sq)).toBe(false)
+    expect(sim.specials.mg.left).toBe(STATS.specials.mg.pool)
+    expect(sim.stats.specialsSaved).toBe(1); expect(sim.stats.specialsLost).toBe(0)
+  })
+  it(`command calls out the first olive tank, MG, bazooka or flamer it sees and what beats it: the same kind at most every ${STATS.threatCall.sameKind} s, any kind ${STATS.threatCall.anyKind} s apart`, () => {
+    const sim = arena()
+    big(place(sim, 'khaki', ['rifle'], 450, 450).members[0])
+    const said = () => sim.drainEvents().flatMap(v => (v.e === 'radio' && v.from === 'CMD' ? [v.text] : []))
+    place(sim, 'olive', ['tank'], 450, 330); run(sim, 0.5)
+    expect(said()).toEqual([THREAT_LINES.armor.radio.replace('{s}', sectorName(sim.sectorOf({ x: 450, y: 330 })))])
+    place(sim, 'olive', ['mg'], 400, 330); run(sim, 0.5)
+    expect(said()).toEqual([]) // too soon after the armor call
+    run(sim, STATS.threatCall.anyKind)
+    place(sim, 'olive', ['mg'], 500, 330); run(sim, 0.5)
+    expect(said()).toEqual([THREAT_LINES.mg.radio.replace('{s}', sectorName(sim.sectorOf({ x: 500, y: 330 })))])
   })
 })
 
@@ -699,5 +734,20 @@ describe('Objectives', () => {
     const sim = arena({ points: [{ id: 'base', name: 'Trucks', x: 450, y: 300, r: 70, owner: 'khaki', base: true }] })
     place(sim, 'olive', ['rifle', 'rifle'], 430, 300); run(sim, 2)
     expect(100 - sim.point('base').prog).toBeCloseTo(2 * 2 * STATS.capture.ratePerMan * STATS.capture.baseMult, 0)
+  })
+})
+
+describe('Mission difficulty (for Matt and Claude, never shown to players)', () => {
+  const bar = STATS.difficulty.winBar
+  it(`a mission is Easy if the riflemen-only bot wins ${bar * 100}% of games, Medium if it takes the all-units bot, Hard if it takes units and powers`, () => {
+    expect(measuredTier({ grunts: bar, army: 1, commander: 1 })).toBe('easy')
+    expect(measuredTier({ grunts: bar - 0.01, army: bar, commander: 1 })).toBe('medium')
+    expect(measuredTier({ grunts: 0, army: bar - 0.01, commander: bar })).toBe('hard')
+    expect(measuredTier({ grunts: 0, army: 0, commander: bar - 0.01 })).toBe('too hard')
+  })
+  it(`a win should take ${STATS.difficulty.winTime[0] / 60} to ${STATS.difficulty.winTime[1] / 60} minutes`, () => {
+    const [lo, hi] = STATS.difficulty.winTime
+    expect(inTargetLength(lo)).toBe(true); expect(inTargetLength(hi)).toBe(true)
+    expect(inTargetLength(lo - 1)).toBe(false); expect(inTargetLength(hi + 1)).toBe(false)
   })
 })
