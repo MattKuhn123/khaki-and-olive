@@ -11,6 +11,7 @@ import { clampToSector, gridFor, inSector, sectorAt, sectorCenter, sectorName, s
 import { Script } from '../missions/triggers'
 import { buildJobs, jobsTick, orderJob } from './jobs'
 import type {
+  RadioTags,
   BlastRun, ControlPoint, Crate, DeathKind, Fire, GameStats, Order, ParaDrop, Plane, PowerState, Rocket, SeenRecord,
   Activity, Heli, Job, RifleState, SectorGoal, Shell, Side, SimEvent, Smoke, SpecialState, Squad, Stance, SupportRequest, Transport, Trouble, Uav, Unit,
 } from './types'
@@ -136,12 +137,15 @@ export class Sim {
   // ---------------- events ----------------
   emit(ev: SimEvent) { if (this.keepEvents) this.events.push(ev) }
   drainEvents() { const e = this.events; this.events = []; return e }
-  radio(from: string, text: string) { this.emit({ e: 'radio', from, text }) }
+  /** A line on the radio. Command speaks news, squads chat, unless tags say otherwise. */
+  radio(from: string, text: string, tags: RadioTags = {}) { this.emit({ e: 'radio', from, text, tier: tags.tier ?? (from === 'CMD' ? 'news' : 'chat'), ...tags }) }
+  /** A line that needs the player now: a threat, an objective slipping, a squad asking for help. */
+  alert(from: string, text: string, key: string, sticky = false) { this.radio(from, text, { tier: 'act', key, sticky }) }
   callout(x: number, y: number, text: string, col: string) { this.emit({ e: 'callout', x, y, text, col }) }
   banner(t: string, p: string) { this.emit({ e: 'banner', t, p }) }
-  say(sq: Squad, key: string, text: string, gap: number) {
+  say(sq: Squad, key: string, text: string, gap: number, s?: string) {
     if (this.t - (sq.lastMsg[key] ?? -999) < gap) return false
-    sq.lastMsg[key] = this.t; this.radio(sq.name, text); return true
+    sq.lastMsg[key] = this.t; this.radio(sq.name, text, { key, s }); return true
   }
 
   // ---------------- units and squads ----------------
@@ -387,7 +391,7 @@ export class Sim {
     const sq = this.makeRifleSquad({ x: cp.x, y: cp.y + 10 }, this.mission.anchors.rally)
     sq.calledAt = this.t
     this.renumber()
-    this.radio(sq.name, 'Fresh squad, reporting in.')
+    this.radio(sq.name, 'Fresh squad, reporting in.', { key: 'fresh' })
     this.callout(cp.x, cp.y, 'RIFLEMEN ARRIVED', '#e6d39e')
     return sq
   }
@@ -403,7 +407,7 @@ export class Sim {
     const sq = this.makeSquad('khaki', 'special', `${S.short} ${st.called}`, SPECIAL_KEY[id] ?? S.short[0].toUpperCase(), spots, men, { special: id, home: this.mission.anchors.rally })
     sq.calledAt = this.t
     this.renumber()
-    this.radio(sq.name, SPECIAL_ARRIVE[id] ?? `${S.label} on station.`)
+    this.radio(sq.name, SPECIAL_ARRIVE[id] ?? `${S.label} on station.`, { key: 'arrive' })
     this.callout(cp.x, cp.y, `${S.label.toUpperCase()} ARRIVED`, '#e6d39e')
     if (men.some(k => STATS.units[k].armor === 'armor')) this.emit({ e: 'sfx', kind: 'engine', x: cp.x, y: cp.y })
     return sq
@@ -473,7 +477,7 @@ export class Sim {
     if (q) {
       const gone = this.t >= q.until
       if (gone || !this.aliveOf(q.sq).length || !this.powerReady(q.k as PowerId)) {
-        this.request = null
+        this.request = null; this.emit({ e: 'radioDone', key: 'request' })
         if (gone && this.aliveOf(q.sq).length) this.radio(q.sq.name, REQUEST_LINES.gone)
       }
       return
@@ -492,7 +496,7 @@ export class Sim {
       this.request = { k, x, y, from: tr.home, sq, why: tr.why, t0: this.t, until: this.t + R.expire }
       this.lastReqAt = this.t; sq.lastMsg.request = this.t
       const name = POWERS[k].name, power = name === name.toUpperCase() ? 'a ' + name : name.toLowerCase()
-      this.radio(sq.name, REQUEST_LINES[tr.why].replace('{s}', sectorName(this.sectorOf({ x, y }))).replace('{power}', power))
+      this.alert(sq.name, REQUEST_LINES[tr.why].replace('{s}', sectorName(this.sectorOf({ x, y }))).replace('{power}', power), 'request', true)
       this.callout(x, y, 'FLARE', '#ff6a4a'); this.emit({ e: 'sfx', kind: 'flare', x, y })
       return
     }
@@ -504,7 +508,7 @@ export class Sim {
     const dx = q.x - q.from.x, dy = q.y - q.from.y
     const to = Math.hypot(dx, dy) >= AIM_MIN ? { x: q.x + dx, y: q.y + dy } : undefined
     if (!this.callPower(q.k as PowerId, { x: q.x, y: q.y }, to)) return false
-    this.request = null
+    this.request = null; this.emit({ e: 'radioDone', key: 'request' })
     return true
   }
 
@@ -585,7 +589,7 @@ export class Sim {
   }
   private spotArmor(e: Unit) {
     this.stats.oliveTanksSeen++
-    if (this.t - (this.ms.armorSaid ?? -99) > 20) { this.ms.armorSaid = this.t; this.radio('CMD', `Armor in ${sectorName(this.sectorOf(e))}! Bazookas up front!`); this.callout(e.x, e.y, 'ENEMY ARMOR', '#e27a3b') }
+    if (this.t - (this.ms.armorSaid ?? -99) > 20) { this.ms.armorSaid = this.t; this.alert('CMD', `Armor in ${sectorName(this.sectorOf(e))}! Bazookas up front!`, 'armor'); this.callout(e.x, e.y, 'ENEMY ARMOR', '#e27a3b') }
   }
   los(a: Pt, b: Pt) { if (this.smokes.length && this.smokeBlocks(a, b)) return false; return this.world.los(a, b) }
   inSmoke(p: Pt) { return this.smokes.some(m => this.t > m.t0 && (p.x - m.x) ** 2 + (p.y - m.y) ** 2 < (m.R * 0.85) ** 2) }
@@ -649,7 +653,7 @@ export class Sim {
     if (this.t >= s.nextScan) {
       s.nextScan = this.t + 0.25 + this.rand() * 0.1
       const prev = s.target; s.target = this.pickTarget(s)
-      if (s.target && !prev && s.side === 'khaki' && this.say(sq, 'contact', SECTOR_LINES.contact.replace('{s}', sectorName(this.sectorOf(s.target))), 20)) this.callout(s.x, s.y, 'CONTACT', '#f3e3a6')
+      if (s.target && !prev && s.side === 'khaki' && this.say(sq, 'contact', SECTOR_LINES.contact.replace('{s}', sectorName(this.sectorOf(s.target))), 20, sectorName(this.sectorOf(s.target)))) this.callout(s.x, s.y, 'CONTACT', '#f3e3a6')
     }
     if (s.target && !s.target.alive) s.target = null
     if (s.target) s.lastTargetAt = this.t
@@ -937,13 +941,13 @@ export class Sim {
     if (arrived && !sq.arrived) {
       sq.arrived = true
       if (sq.side === 'khaki' && !o.quiet) this.radio(sq.name, o.type === 'fallback' ? 'Back at the trucks.' : o.type === 'move' || o.type === 'defend' ? 'In cover, eyes open.' : 'In position.')
-      else if (sq.side === 'khaki' && o.sector && o.loud) this.radio(sq.name, SECTOR_LINES[o.goal === 'attack' ? 'arriveAttack' : 'arriveDefend'].replace('{s}', sectorName(o.sector)))
+      else if (sq.side === 'khaki' && o.sector && o.loud) this.radio(sq.name, SECTOR_LINES[o.goal === 'attack' ? 'arriveAttack' : 'arriveDefend'].replace('{s}', sectorName(o.sector)), { key: o.goal === 'attack' ? 'inAttack' : 'inDefend', s: sectorName(o.sector) })
     }
     if (sq.side === 'khaki') {
       const pinned = alive.filter(m => m.supp > STATS.pinnedAt && !m.armored).length
       const act = this.activity(sq)
-      if (act !== sq.act) { sq.act = act; if (act === 'dugin' && !o.initial) this.say(sq, 'dugin', SECTOR_LINES.dugIn.replace('{s}', sectorName(this.sectorOf(centroid(alive)))), 45); if (act === 'capture') { const pt = this.objectiveAt(o.x, o.y); if (pt) this.say(sq, 'capture', `In the ${pt.name}. Taking it!`, 20) } }
-      if (pinned >= Math.ceil(alive.length / 2) && o.type !== 'fallback' && this.say(sq, 'pinned', SECTOR_LINES.pinned.replace('{s}', sectorName(this.sectorOf(centroid(alive)))), 25)) { const c = centroid(alive); this.callout(c.x, c.y, 'PINNED', '#e27a3b') }
+      if (act !== sq.act) { sq.act = act; if (act === 'dugin' && !o.initial) { const s = sectorName(this.sectorOf(centroid(alive))); this.say(sq, 'dugin', SECTOR_LINES.dugIn.replace('{s}', s), 45, s) }; if (act === 'capture') { const pt = this.objectiveAt(o.x, o.y); if (pt) this.say(sq, 'capture', `In the ${pt.name}. Taking it!`, 20) } }
+      if (pinned >= Math.ceil(alive.length / 2) && o.type !== 'fallback' && this.say(sq, 'pinned', SECTOR_LINES.pinned.replace('{s}', sectorName(this.sectorOf(centroid(alive)))), 25, sectorName(this.sectorOf(centroid(alive))))) { const c = centroid(alive); this.callout(c.x, c.y, 'PINNED', '#e27a3b') }
     }
     if (sq.ai === 'patrol') {
       const wps: Pt[] = this.ms.patrol ?? []
@@ -1003,7 +1007,7 @@ export class Sim {
       // nobody left to fight: get into the sector, then it's ours
       if (!inSector(g, s, c)) { if (arrived) this.sectorOrder(sq, 'attack', s, true); return }
       if (arrived) {
-        if (sq.side === 'khaki') this.radio(sq.name, SECTOR_LINES.clear.replace('{s}', sectorName(s)))
+        if (sq.side === 'khaki') this.radio(sq.name, SECTOR_LINES.clear.replace('{s}', sectorName(s)), { key: 'clear', s: sectorName(s) })
         this.sectorOrder(sq, 'defend', s, true)
       }
       return
@@ -1078,8 +1082,8 @@ export class Sim {
         if (this.units.every(u => !u.alive || u.side !== 'khaki' || u.armored || Math.hypot(u.x - pt.x, u.y - pt.y) >= pt.r)) this.stats.tankCap = true
         if (!pt.base) { this.addCp(STATS.commandPoints.perCapture); this.callout(pt.x, pt.y + 18, `+${STATS.commandPoints.perCapture} CP`, '#e6d39e') }
         this.radio('CMD', `${pt.name} is ours! Hold it!`); this.callout(pt.x, pt.y, 'CAPTURED', '#e6d39e')
-      } else if (pt.owner === 'olive') this.radio('CMD', pt.base ? 'They overran the trucks!' : `They took back the ${pt.name}! Take it again!`)
-      else if (before === 'khaki') this.radio('CMD', pt.base ? 'Olive at the trucks! Get back there!' : `We're losing the ${pt.name}! Hold on!`)
+      } else if (pt.owner === 'olive') this.alert('CMD', pt.base ? 'They overran the trucks!' : `They took back the ${pt.name}! Take it again!`, 'obj')
+      else if (before === 'khaki') this.alert('CMD', pt.base ? 'Olive at the trucks! Get back there!' : `We're losing the ${pt.name}! Hold on!`, 'obj')
       this.ms.onCapture?.(pt, before)
       this.script.captured(this, pt)
     }

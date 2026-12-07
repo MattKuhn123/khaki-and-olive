@@ -40,19 +40,19 @@ const ordered = (sim: Sim, s: Sector, goal: 'attack' | 'defend') => khakiSquads(
 const START: Record<Exclude<BootStep, 'done'>, (sim: Sim) => void> = {
   attack(sim) {
     sim.ms.foe = olive(sim, BOOT_SPOTS.attack, ['rifle', 'rifle', 'rifle'], 'Olive scouts')
-    sim.radio('CMD', `Welcome to boot camp, troops. Olive scouts in ${sectorName(sim.sectorOf(BOOT_SPOTS.attack[1]))}. Pick Alpha and attack that sector!`)
+    sim.alert('CMD', `Welcome to boot camp, troops. Olive scouts in ${sectorName(sim.sectorOf(BOOT_SPOTS.attack[1]))}. Pick Alpha and attack that sector!`, 'drill', true)
   },
-  rifles(sim) { sim.radio('CMD', 'Riflemen never run out. The dead stay dead, but you can always call a fresh squad. Call one now!') },
+  rifles(sim) { sim.alert('CMD', 'Riflemen never run out. The dead stay dead, but you can always call a fresh squad. Call one now!', 'drill', true) },
   tank(sim) {
     sim.ms.foe = sim.makeSquad('olive', 'olive', 'Olive tank', 'X', [sim.world.openPoint(BOOT_SPOTS.tank.x, BOOT_SPOTS.tank.y)], ['tank'], { ai: 'garrison' })
-    sim.radio('CMD', `Olive tank in ${sectorName(sim.sectorOf(BOOT_SPOTS.tank))}! Bullets bounce off it. Call in bazookas and send them at it!`)
+    sim.alert('CMD', `Olive tank in ${sectorName(sim.sectorOf(BOOT_SPOTS.tank))}! Bullets bounce off it. Call in bazookas and send them at it!`, 'drill', true)
   },
-  engineer(sim) { sim.radio('CMD', `Roadblock on the track in ${sectorName(sim.sectorOf(gateMid()))}. That's a job for engineers. Call them in and send them at the gate!`) },
+  engineer(sim) { sim.alert('CMD', `Roadblock on the track in ${sectorName(sim.sectorOf(gateMid()))}. That's a job for engineers. Call them in and send them at the gate!`, 'drill', true) },
   nest(sim) {
     const sq = olive(sim, BOOT_SPOTS.nest, ['rifle', 'mg', 'rifle'], 'Olive nest')
     for (const u of sq.members) u.stillSince = sim.t - 60 // they've been sitting there a while: already dug in
     sim.ms.foe = sq; sim.cp = Math.max(sim.cp, 4)
-    sim.radio('CMD', `MG nest in ${sectorName(sim.sectorOf(BOOT_SPOTS.nest[1]))}, dug in deep. Foxholes stop bullets, not fire. Napalm it!`)
+    sim.alert('CMD', `MG nest in ${sectorName(sim.sectorOf(BOOT_SPOTS.nest[1]))}, dug in deep. Foxholes stop bullets, not fire. Napalm it!`, 'drill', true)
   },
   flare(sim) {
     const sq = olive(sim, BOOT_SPOTS.flare, ['rifle', 'rifle', 'rifle', 'rifle'], 'Olive patrol')
@@ -61,16 +61,16 @@ const START: Record<Exclude<BootStep, 'done'>, (sim: Sim) => void> = {
     if (!mine) return
     // the squad's flare asks for artillery on the patrol, and stays up until you answer it
     sim.request = { k: 'arty', x: at.x, y: at.y, from: where(sim, mine), sq: mine, why: 'pinned', t0: sim.t, until: sim.t + 9999 }
-    sim.radio(mine.name, `Flare up! Olive patrol in ${sectorName(sim.sectorOf(at))}, we need artillery!`)
+    sim.alert(mine.name, `Flare up! Olive patrol in ${sectorName(sim.sectorOf(at))}, we need artillery!`, 'request', true)
     sim.callout(at.x, at.y, 'FLARE', '#ff6a4a'); sim.emit({ e: 'sfx', kind: 'flare', x: at.x, y: at.y })
   },
   air(sim) {
     sim.ms.foe = olive(sim, BOOT_SPOTS.air, ['rifle', 'rifle', 'rifle', 'rifle', 'rifle', 'rifle'], 'Olive column')
     sim.cp = Math.max(sim.cp, 5); sim.ms.airAt = 0
-    sim.radio('CMD', `Olive column lined up in ${sectorName(sim.sectorOf(BOOT_SPOTS.air[2]))}. Bomber's yours: drag along their line so every bomb counts!`)
+    sim.alert('CMD', `Olive column lined up in ${sectorName(sim.sectorOf(BOOT_SPOTS.air[2]))}. Bomber's yours: drag along their line so every bomb counts!`, 'drill', true)
   },
-  defend(sim) { sim.radio('CMD', 'Now hold ground. Pick a squad and Defend a sector. Men who sit still dig in: harder to kill, harder to pin.') },
-  fallback(sim) { sim.radio('CMD', 'Last drill. When a squad is in over its head, Fall back sends it running home. Try it!') },
+  defend(sim) { sim.alert('CMD', 'Now hold ground. Pick a squad and Defend a sector. Men who sit still dig in: harder to kill, harder to pin.', 'drill', true) },
+  fallback(sim) { sim.alert('CMD', 'Last drill. When a squad is in over its head, Fall back sends it running home. Try it!', 'drill', true) },
 }
 
 const DONE: Record<Exclude<BootStep, 'done'>, (sim: Sim) => boolean> = {
@@ -111,6 +111,7 @@ function advance(sim: Sim) {
     return
   }
   if (DONE[ms.step as Exclude<BootStep, 'done'>](sim)) {
+    sim.emit({ e: 'radioDone', key: 'drill' })
     const line = AFTER[ms.step as BootStep]; if (line) sim.radio('CMD', line)
     ms.wait = sim.t + BOOT_GAP
   }

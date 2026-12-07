@@ -145,12 +145,23 @@
 .radio div.hq b{color:var(--pencil-o);font-weight:400}
 .radio div.old{opacity:1;background:var(--manila);color:#3a3020}
 .radio div.cue{background:var(--khaki);color:var(--ink);border-left:0}
+/* Red lines: the ones that need you now (a flare, armor, an objective slipping). They stick on top until dealt with. */
+.radio div.act,.box-radio .radio div.act{background:var(--pencil-o);color:#fff6e6}
+.radio div.act.fresh{animation:radio-act .35s ease-out 2}
+.radio div.act b{color:#ffe0c8}
+@keyframes radio-act{50%{background:#e0563f}}
+@media (prefers-reduced-motion:reduce){.radio div.act.fresh{animation:none}}
+/* Phone strip: a red line wraps so its sector and ask are never cut off; chatter below it gets clipped instead.
+   A where-to-tap cue wins: then the red line keeps to one line so the cue still shows. */
+@media (max-width:820px){ .radio.hasact{justify-content:flex-start} .radio div.act{white-space:normal;flex:none} .radio.hascue div.act{white-space:nowrap} }
 @media (max-width:820px){ .radio{border-top:0;background:var(--paper-2);box-shadow:inset 0 -3px 0 var(--manila)} .radio div,.radio div.old{background:none} }
 @media (min-width:821px){
   .box-radio .radio{font-size:var(--radio-fs-lap,13.5px);gap:3px}
   .box-radio .radio div{background:var(--paper-2);padding:3px 8px}
   .box-radio .radio div.old{background:var(--manila)}
   .box-radio .radio div.cue{background:var(--khaki)}
+  .box-radio .radio div.act{white-space:normal}
+  .box-radio .radio div.lastact{margin-bottom:auto}
 }
 .banner{background:var(--paper);border:0;border-top:3px solid var(--pencil-o);color:#2a2418}
 .banner h2{color:var(--pencil-o)}

@@ -111,7 +111,7 @@ export function customMission(id: string): MissionDef {
     }
     sim.addCp(STATS.commandPoints.perWave)
     const extras = [w.tanks ? words(w.tanks, 'tank') : '', w.mg ? 'machine guns' : '', w.bazooka ? 'bazookas' : ''].filter(Boolean)
-    sim.radio('CMD', `Contact at ${sectorName(sim.sectorOf(at))}! Here they come${extras.length ? ', with ' + extras.join(', ') : ''}!`)
+    sim.alert('CMD', `Contact at ${sectorName(sim.sectorOf(at))}! Here they come${extras.length ? ', with ' + extras.join(', ') : ''}!`, 'wave')
     if (n === 1) sim.banner('Olive is coming', `The first wave is coming in at ${sectorName(sim.sectorOf(at))}.`)
     else if (w.tanks && !M().waves.slice(0, n - 1).some(q => q.tanks)) sim.banner('Olive armor', 'Tanks are coming. Get bazookas up front.')
   }
@@ -133,7 +133,7 @@ export function customMission(id: string): MissionDef {
       const guard = sim.units.some(u => u.alive && u.side === 'olive' && Math.hypot(u.x - t.x, u.y - t.y) < C.guard)
       if (men && !guard) {
         t.charge += dt
-        if (!t.warned) { t.warned = true; sim.radio('CMD', `Charges on the ${t.name}! Keep olive off them for ${C.charge} seconds!`) }
+        if (!t.warned) { t.warned = true; sim.alert('CMD', `Charges on the ${t.name}! Keep olive off them for ${C.charge} seconds!`, 'charges') }
         if (t.charge >= C.charge) blowTarget(sim, t)
       } else t.charge = Math.max(0, t.charge - dt * 0.5)
       if (!men) t.warned = false
