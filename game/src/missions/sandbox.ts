@@ -5,6 +5,7 @@ import type { Sim } from '../sim/sim'
 import { MAPS, type SandboxWave } from '../data/maps'
 import { garrisons } from './garrisons'
 import type { Chip, MissionDef } from './types'
+import { pointShort } from './types'
 
 const M = () => MAPS.sandbox
 /** How many waves Sandbox has (from src/data/maps.ts). */
@@ -110,15 +111,15 @@ export const sandbox: MissionDef = {
       const contested = p.k > 0 && p.o > 0
       const word = contested ? 'contested' : p.owner
       if (p.base && !contested && p.owner === 'khaki') continue
-      chips.push({ text: `${p.name}: ${word}`, short: `${p.name.replace('Radio ', '')}${contested ? '!' : ''}`, own: contested || (p.base && p.owner !== 'khaki') ? 'alert' : p.owner === 'neutral' ? '' : p.owner })
+      chips.push({ text: `${p.name}: ${word}`, short: pointShort(p.name.replace('Radio ', ''), p.owner, contested), own: contested || (p.base && p.owner !== 'khaki') ? 'alert' : p.owner === 'neutral' ? '' : p.owner })
     }
     const ms = sim.ms
     if (ms.wave >= waveCount()) {
       const left = (ms.waveSquads as any[]).reduce((n, q) => n + sim.aliveOf(q).length, 0) + sim.transports.reduce((n, t) => n + t.men.length, 0)
-      chips.push(left ? { text: `Final wave: ${left} left`, short: `Last: ${left}`, own: 'alert' } : { text: 'Waves beaten', short: 'Waves done', own: 'khaki' })
+      chips.push(left ? { text: `Final wave: ${left} left`, short: `${left} olive left`, own: 'alert' } : { text: 'Waves beaten', short: 'Waves done', own: 'khaki' })
     } else {
       const nx = Math.max(0, Math.ceil(sim.script.nextAt('wave') - sim.t))
-      chips.push({ text: `Wave ${ms.wave}/${waveCount()} · next in ${nx}s`, short: `W${ms.wave}/${waveCount()} · ${nx}s`, own: nx <= 10 ? 'alert' : '' })
+      chips.push({ text: `Wave ${ms.wave + 1} of ${waveCount()} in ${nx}s`, short: `Wave ${ms.wave + 1} in ${nx}s`, own: nx <= 10 ? 'alert' : '' })
     }
     return chips
   },

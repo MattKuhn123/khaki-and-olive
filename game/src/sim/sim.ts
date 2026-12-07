@@ -2,7 +2,7 @@
 // mission and a seed and it plays out the same way every time. The game, the
 // tests and the balance bots all drive this same class.
 import { familyOf, rowOf, STATS, type Family, type OrderType, type PowerId, type SpecialId, type UnitKind } from '../data/stats'
-import { ORDER_ACK, REQUEST_LINES, SECTOR_LINES, SPECIAL_ARRIVE, THREAT_LINES } from '../data/lines'
+import { ORDER_ACK, ORDER_ACK_ARMOR, REQUEST_LINES, SECTOR_LINES, SPECIAL_ARRIVE, THREAT_LINES } from '../data/lines'
 import { fill, POWERS } from '../data/powers'
 import type { MissionDef } from '../missions/types'
 import { angleDiff, clamp, dist, mulberry32, type Pt } from './geom'
@@ -291,7 +291,7 @@ export class Sim {
     W.buildDanger(this.knownEnemies(sq.side), type === 'fallback' ? 'fallback' : stance)
     const a = assign(alive, spots)
     for (const m of alive) { const sp = a.get(m)!; m.path = W.findPath(m.x, m.y, sp.x, sp.y, type === 'fallback' ? 'fallback' : stance, m.armored); m.pi = 0; m.spot = sp; m.post = sp }
-    if (sq.side === 'khaki' && !quiet) { this.emit({ e: 'radio', from: sq.name, text: ORDER_ACK[type], cmd: true }); this.emit({ e: 'orderFlash', x, y }) }
+    if (sq.side === 'khaki' && !quiet) { this.emit({ e: 'radio', from: sq.name, text: type === 'defend' && alive.every(m => m.armored) ? ORDER_ACK_ARMOR.defend : ORDER_ACK[type], cmd: true }); this.emit({ e: 'orderFlash', x, y }) }
   }
   private visible(side: Side, u: Unit) { return (side === 'khaki' ? this.visK : this.visO).has(u) }
   private ring(x: number, y: number, n: number, r: number) { const out: Pt[] = []; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + 0.4; out.push(this.world.openPoint(x + Math.cos(a) * r, y + Math.sin(a) * r)) } return out }
@@ -962,7 +962,7 @@ export class Sim {
     if (arrived && !sq.arrived) {
       sq.arrived = true
       if (o.type === 'fallback' && sq.side === 'khaki' && sq.special && STATS.fallBackRefund) { this.returnToPool(sq, alive); return }
-      if (sq.side === 'khaki' && !o.quiet) this.radio(sq.name, o.type === 'fallback' ? 'Back at the trucks.' : o.type === 'move' || o.type === 'defend' ? 'In cover, eyes open.' : 'In position.')
+      if (sq.side === 'khaki' && !o.quiet) this.radio(sq.name, o.type === 'fallback' ? 'Back at the command post.' : o.type === 'move' || o.type === 'defend' ? 'In cover, eyes open.' : 'In position.')
       else if (sq.side === 'khaki' && o.sector && o.loud) this.radio(sq.name, SECTOR_LINES[o.goal === 'attack' ? 'arriveAttack' : 'arriveDefend'].replace('{s}', sectorName(o.sector)), { key: o.goal === 'attack' ? 'inAttack' : 'inDefend', s: sectorName(o.sector) })
     }
     if (sq.side === 'khaki') {
@@ -1029,7 +1029,7 @@ export class Sim {
       // nobody left to fight: get into the sector, then it's ours
       if (!inSector(g, s, c)) { if (arrived) this.sectorOrder(sq, 'attack', s, true); return }
       if (arrived) {
-        if (sq.side === 'khaki') this.radio(sq.name, SECTOR_LINES.clear.replace('{s}', sectorName(s)), { key: 'clear', s: sectorName(s) })
+        if (sq.side === 'khaki') { const armor = alive.every(m => m.armored); this.radio(sq.name, SECTOR_LINES[armor ? 'clearArmor' : 'clear'].replace('{s}', sectorName(s)), { key: armor ? 'clearArmor' : 'clear', s: sectorName(s) }) }
         this.sectorOrder(sq, 'defend', s, true)
       }
       return

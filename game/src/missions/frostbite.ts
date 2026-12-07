@@ -10,6 +10,7 @@ import { sectorName } from '../sim/sectors'
 import { MAPS } from '../data/maps'
 import { garrisons } from './garrisons'
 import type { Chip, MissionDef, ObstacleSpec } from './types'
+import { pointShort } from './types'
 
 const W = 1500, H = 950
 // The ravine runs NNE across the map. One bridge on the main road, a frozen ford far to the north.
@@ -218,11 +219,11 @@ export const frostbite: MissionDef = {
   hud(sim): Chip[] {
     const cv = convoyOf(sim), al = cv.alive().length, ar = cv.arrived(), pc = Math.round(100 * cv.progress())
     const chips: Chip[] = []
-    chips.push({ text: `Trucks: ${al}/${CONVOY_N}${ar ? ` · ${ar} in` : ''}`, short: `Trucks ${al}${ar ? `·${ar}in` : ''}`, own: al - CONVOY_NEED <= 0 ? 'alert' : 'khaki' })
-    chips.push({ text: `Convoy: ${cv.why === 'arrived' ? 'delivered' : cv.why ? 'halted' : 'moving'} · ${pc}%`, short: `${pc}%${cv.why && cv.why !== 'arrived' ? ' ■' : ''}`, own: cv.why === 'contact' ? 'alert' : '' })
+    chips.push({ text: `Trucks: ${al}/${CONVOY_N}${ar ? ` · ${ar} in` : ''}`, short: `Trucks ${al}${ar ? ` (${ar} in)` : ''}`, own: al - CONVOY_NEED <= 0 ? 'alert' : 'khaki' })
+    chips.push({ text: `Convoy: ${cv.why === 'arrived' ? 'delivered' : cv.why ? 'halted' : 'moving'} · ${pc}%`, short: cv.why === 'arrived' ? 'Convoy in' : cv.why ? 'Convoy stopped' : `Convoy ${pc}%`, own: cv.why === 'contact' ? 'alert' : '' })
     const op = sim.point('outpost'), contested = op.k > 0 && op.o > 0
-    chips.push({ text: `Outpost: ${contested ? 'contested' : op.owner}`, short: `Outpost${contested ? '!' : ''}`, own: contested ? 'alert' : op.owner === 'neutral' ? '' : op.owner })
-    if (sim.ms.bridge.blown) chips.push({ text: 'Bridge: blown', short: 'Bridge ✕', own: 'alert' })
+    chips.push({ text: `Outpost: ${contested ? 'contested' : op.owner}`, short: pointShort('Outpost', op.owner, contested), own: contested ? 'alert' : op.owner === 'neutral' ? '' : op.owner })
+    if (sim.ms.bridge.blown) chips.push({ text: 'Bridge: blown', short: 'Bridge blown', own: 'alert' })
     return chips
   },
   endText(sim, result) {

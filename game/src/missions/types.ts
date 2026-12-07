@@ -51,6 +51,8 @@ export interface TerrainSpec {
 export interface Coach { text: string; el?: string; at?: Pt }
 
 export interface Chip { text: string; short: string; own: '' | 'khaki' | 'olive' | 'alert' }
+/** A point's phone chip in plain words: "Well ✓" when ours, "Fight at Well" when both sides stand in it. */
+export const pointShort = (name: string, owner: string, contested: boolean) => contested ? `Fight at ${name}` : owner === 'khaki' ? `${name} ✓` : name
 
 export interface MissionDef {
   id: string

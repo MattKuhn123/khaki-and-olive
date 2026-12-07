@@ -412,6 +412,7 @@ Regenerate with `npm run rulebook`.
 - ✓ Attack: the squad runs in, shooting on the move, and goes after an enemy inside the sector
 - ✓ Attack on a sector with an enemy objective in it: the men fight their way in and capture it
 - ✓ Once an attacked sector is clear, the squad holds it: the Attack turns into a Defend ("C2 clear. Digging in!")
+- ✓ A tank never digs in, so after clearing a sector it says "C2 clear. Holding here." instead
 - ✓ On the way, the order never changes: an Attack shot at from outside its sector shoots back on the run and keeps going
 - ✓ Defend goes carefully instead: shot at on the way, the men stop to shoot back
 - ✓ Attack: riflemen facing an enemy dug in behind cover sneak round to a side where it has none

@@ -6,6 +6,8 @@ export const ORDER_ACK: Record<OrderType, string> = {
   move: 'Moving out.', attack: 'Going in.', defend: 'Digging in.', fallback: 'Falling back!',
   suppress: 'Pinning them down.', flank: "They're dug in. Going around.", escort: 'Sticking close.',
 }
+/** Tanks never dig in, so they say something else when told to hold. */
+export const ORDER_ACK_ARMOR = { defend: 'Holding here.' }
 /** Map tag and squad card text for what a squad is doing. */
 export const ACT_LABEL: Record<import('../sim/types').Activity, string> = {
   regroup: 'Regrouping', pinned: 'Pinned!', fallback: 'Falling back', escort: 'Escorting', flank: 'Flanking', pin: 'Pinning',
@@ -18,6 +20,7 @@ export const SECTOR_LINES = {
   arriveAttack: 'In {s}. Clearing it!',
   arriveDefend: 'In {s}. Eyes open.',
   clear: '{s} clear. Digging in!',
+  clearArmor: '{s} clear. Holding here.',
   dugIn: 'Dug in at {s}.',
   contact: 'Contact, {s}!',
   pinned: 'Pinned down in {s}!',
@@ -64,6 +67,7 @@ export const CHAT_MERGED: Record<string, string> = {
   pinned: 'Pinned down in {s}!',
   dugin: 'Dug in at {s}.',
   clear: '{s} clear. Digging in!',
+  clearArmor: '{s} clear. Holding here.',
   inAttack: 'In {s}. Clearing it!',
   inDefend: 'In {s}. Eyes open.',
   down: 'Taking casualties!',

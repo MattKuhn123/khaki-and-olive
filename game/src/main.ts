@@ -140,6 +140,15 @@ function pumpTips() {
   const [t, p] = TIPS[id](); showBanner(t, p, id === 'select' || id === 'order' ? 12 : 7); banner!.tip = id
 }
 function doneTip(id: string) { if (banner?.tip === id) banner.until = 0 }
+/** The "X wants Y, tap the flashing button" line teaches flares once: it shows for the first flare only, ever. */
+let flareTaught: unknown = null
+function flareCue() {
+  if (!sim || tipsSeen.flare) return false
+  const r = sim.request && sim.powers.includes(sim.request.k as PowerId) ? sim.request : null
+  if (flareTaught && r !== flareTaught) { tipsSeen.flare = 1; try { localStorage.setItem('kao2-tips', JSON.stringify(tipsSeen)) } catch (_) { /* */ } return false }
+  if (r) flareTaught = r
+  return !!r
+}
 
 // ---------------- selection ----------------
 const liveSquads = () => sim ? sim.squads.filter(q => q.side === 'khaki' && q.role !== 'convoy' && q.members.some(m => m.alive)) : []
@@ -288,7 +297,7 @@ function ui() {
     : armedPower && sim.request?.k === armedPower ? `<b>Flare up!</b> ${tap} ${powerText(armedPower).name} again to hit the flare, or ${tap.toLowerCase()} the map to aim it yourself.`
     : coText ? `<b>Drill:</b> ${coText}`
     : armedPower ? powerText(armedPower).hint
-    : sim.request && sim.powers.includes(sim.request.k as PowerId) ? `<b>${sim.request.sq.name} wants ${powerText(sim.request.k as PowerId).name}.</b> ${tap} the flashing button to see the flare.`
+    : flareCue() ? `<b>${sim.request!.sq.name} wants ${powerText(sim.request!.k as PowerId).name}.</b> ${tap} the flashing button to see the flare.`
     : wheelHint
   if (cue !== radioCue) { radioCue = cue; uiRadio() }
   const chip = (txt: string, own: string) => `<span class="chip" data-own="${own}">${txt}</span>`
@@ -586,7 +595,8 @@ function openPause(tab: 'orders' | 'radio' | 'manual') {
   $('pfName').textContent = mission.name; $('pfOrders').textContent = B.orders
   drawBriefMap($('pfMap'), mission, sim, [rend.terrain, rend.scrubLayer], B.marks)
   // the objectives as a checklist: ticked once khaki holds them
-  $('pfChecks').innerHTML = mission.hud(sim).filter(c => c.own === 'khaki' || c.own === 'olive').map(c => { const name = c.text.replace(/:\s*\w+$/, ''); return `<div><i>${c.own === 'khaki' ? '✓' : ''}</i>${c.own === 'khaki' ? `${name}: ours. Hold it.` : `Take the ${name}`}</div>` }).join('')
+  // the checklist lists the points to take: chips like "Well: khaki", "Radio Mast: contested"
+  $('pfChecks').innerHTML = mission.hud(sim).map(c => /^(.+): (khaki|olive|contested|neutral)$/.exec(c.text)).filter(Boolean).map(m => { const ours = m![2] === 'khaki'; return `<div><i>${ours ? '✓' : ''}</i>${ours ? 'Hold' : 'Take'} the ${m![1]}</div>` }).join('')
   document.querySelectorAll<HTMLElement>('#pf .ctab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.t === tab)))
   document.querySelectorAll<HTMLElement>('#pf .pf-sec').forEach(s => { s.hidden = s.dataset.t !== tab })
   $('pfSheet').scrollTop = 0; $('pf').hidden = false; ui()

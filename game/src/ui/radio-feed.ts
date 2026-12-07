@@ -59,6 +59,6 @@ function fold(l: RadioLine, m: RadioIn, t: number) {
   if (!l.names.includes(m.from)) l.names.push(m.from)
   if (m.s && !l.secs.includes(m.s)) l.secs.push(m.s)
   l.n++; l.t = t
-  l.from = l.names.length <= 2 ? l.names.join(' & ') : `${l.names[0]} +${l.names.length - 1}`
+  l.from = l.names.length <= 2 ? l.names.join(' & ') : `${l.names[0]} and ${l.names.length - 1} more`
   l.text = CHAT_MERGED[m.key!].replace('{s}', l.secs.join(', '))
 }
