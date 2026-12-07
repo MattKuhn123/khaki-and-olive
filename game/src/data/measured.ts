@@ -11,5 +11,51 @@ export interface Measured {
   winTime?: number
 }
 
-export const MEASURED_ON = ''
-export const MEASURED: Record<string, Measured> = {}
+export const MEASURED_ON = '2026-12-07'
+export const MEASURED: Record<string, Measured> = {
+  "sandbox": {
+    "tier": "medium",
+    "win": {
+      "grunts": 0.08333333333333333,
+      "army": 0.9166666666666666,
+      "commander": 1
+    },
+    "winTime": 562
+  },
+  "frost": {
+    "tier": "hard",
+    "win": {
+      "grunts": 0,
+      "army": 0.3333333333333333,
+      "commander": 1
+    },
+    "winTime": 393
+  },
+  "c-mudlark": {
+    "tier": "medium",
+    "win": {
+      "grunts": 0,
+      "army": 0.9166666666666666,
+      "commander": 1
+    },
+    "winTime": 351
+  },
+  "c-spillway": {
+    "tier": "hard",
+    "win": {
+      "grunts": 0,
+      "army": 0.5,
+      "commander": 1
+    },
+    "winTime": 264
+  },
+  "c-brickyard": {
+    "tier": "medium",
+    "win": {
+      "grunts": 0.08333333333333333,
+      "army": 1,
+      "commander": 1
+    },
+    "winTime": 614
+  }
+}
