@@ -5,7 +5,7 @@ import { clamp, mulberry32, segPointDist, segRect, type Pt } from './geom'
 import type { ObstacleSpec } from '../missions/types'
 import { STATS } from '../data/stats'
 
-export type ObstacleKind = 'rock' | 'bld' | 'bags' | 'scrub' | 'post' | 'gorge' | 'water' | 'gate' | 'mines'
+export type ObstacleKind = 'rock' | 'bld' | 'bags' | 'scrub' | 'post' | 'gorge' | 'water' | 'cliff' | 'gate' | 'mines'
 export interface Obstacle {
   k: ObstacleKind
   post?: string        // for k === 'post': which landmark (mast, well)
@@ -375,6 +375,8 @@ function makeObstacle(s: ObstacleSpec, rng: () => number): Obstacle {
     }
     // a ravine: nobody crosses it, but you can see and shoot across
     case 'gorge': return { ...base, k: 'gorge', c: true, r: s.r, block: true, los: false, cover: null }
+    // a cliff face: nobody climbs it, anywhere, but you can see and shoot across
+    case 'cliff': return { ...base, k: 'cliff', c: true, r: s.r, block: true, los: false, cover: null }
     // deep water (a river, a lake): nobody crosses it except at a ford or a bridge; it doesn't block sight
     case 'water': return { ...base, k: 'water', c: true, r: s.r, block: true, los: false, cover: null }
     case 'post': return { ...base, k: 'post', post: s.post, c: true, r: s.r, block: true, los: false, cover: 'hard' }

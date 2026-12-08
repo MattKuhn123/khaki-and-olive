@@ -42,8 +42,9 @@ export interface MapBase {
 export type Biome = 'desert' | 'alpine' | 'swamp' | 'urban'
 /** A painted line through its points: a road (a street in town; convoys drive them), a deep river,
  *  a ravine (a rocky cut: blocks everyone like a river, crossed at fords and bridges the same way)
- *  or a wadi (a dry wash: looks only). w: width in px. */
-export interface PaintLine { k: 'road' | 'river' | 'ravine' | 'wadi'; w: number; pts: Pt[] }
+ *  a wadi (a dry wash: looks only) or a cliff (a rock face: nobody crosses it anywhere, but men see and
+ *  shoot across; the high side is on the left going from the first dot to the last). w: width in px. */
+export interface PaintLine { k: 'road' | 'river' | 'ravine' | 'wadi' | 'cliff'; w: number; pts: Pt[] }
 /** A painted outline: marsh (bogs everyone down, tanks nearly stop), water (deep: blocks like a
  *  river) or paved (town ground, looks only). */
 export interface PaintArea { k: 'marsh' | 'water' | 'paved'; pts: Pt[] }

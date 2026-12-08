@@ -19,6 +19,8 @@ export type ObstacleSpec =
   | { k: 'post'; post: string; x: number; y: number; r: number }
   | { k: 'gorge'; x: number; y: number; r: number }
   | { k: 'water'; x: number; y: number; r: number }
+  // a piece of a cliff face: nobody climbs it, but men see and shoot across
+  | { k: 'cliff'; x: number; y: number; r: number }
   // a gate or roadblock across a road: nobody gets past until engineers open it (low: see and shoot over it)
   | { k: 'gate'; x: number; y: number; w: number; h: number }
   // a minefield: hidden mines that blow up whoever walks in, until engineers clear it
@@ -39,7 +41,7 @@ export interface TerrainSpec {
   /** Painted from the map lab: rivers, ravines, dry washes, streets, marsh, lakes, town ground, fords and bridges.
    *  A crossing with `live` set is drawn by the renderer as it stands (a bridge sappers can blow). */
   paint?: {
-    lines: { k: 'road' | 'river' | 'ravine' | 'wadi'; w: number; pts: Pt[]; track?: boolean }[]
+    lines: { k: 'road' | 'river' | 'ravine' | 'wadi' | 'cliff'; w: number; pts: Pt[]; track?: boolean }[]
     areas: { k: 'marsh' | 'water' | 'paved'; pts: Pt[] }[]
     crossings: { k: 'ford' | 'bridge'; x: number; y: number; r: number; a: number; blow?: boolean; broken?: boolean; live?: boolean }[]
   }

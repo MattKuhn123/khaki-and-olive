@@ -296,6 +296,44 @@ describe('Ravines and dry washes', () => {
   })
 })
 
+/** A cliff across the test map at y = 300 from x 150 to x 750, high side to the north. A ford and a bridge
+ *  dropped on it, to show they don't open it. */
+const CLIFF = { lines: [{ k: 'cliff' as const, w: 18, pts: P([[750, 300], [150, 300]]) }], crossings: [{ k: 'ford' as const, x: 300, y: 300, r: 40 }, { k: 'bridge' as const, x: 600, y: 300, r: 36 }] }
+
+describe('Cliffs', () => {
+  it('nobody climbs a cliff anywhere along it, not even where a ford or a bridge is dropped on it', () => {
+    const W = sim(CLIFF).world
+    for (let x = 160; x <= 740; x += 10) expect(W.pointBlocked(x, 300)).toBe(true)
+    expect(W.ob.filter(o => o.k === 'cliff').length).toBeGreaterThan(10)
+    expect(W.ob.some(o => o.k === 'water' || o.k === 'gorge')).toBe(false)
+  })
+  it('so men and tanks sent across it walk round one of its ends', () => {
+    const W = sim(CLIFF).world
+    const round = (path: { x: number; y: number }[]) => path.some(p => Math.abs(p.y - 300) < 30 && (p.x < 150 || p.x > 750))
+    expect(round(W.findPath(450, 450, 450, 150, 'aggressive'))).toBe(true)
+    expect(round(W.findPath(450, 450, 450, 150, 'aggressive', true))).toBe(true)
+  })
+  it('a squad ordered up onto the high ground gets there round the end, never through the face', () => {
+    const s = sim({ ...CLIFF, waves: LATER })
+    const sq = place(s, 'khaki', ['rifle', 'rifle'], 450, 380)
+    s.sectorOrder(sq, 'defend', { i: 1, j: 0 }, true)
+    let through = false
+    for (let t = 0; t < 90 * 4 && !sq.members.every(m => m.y < 280); t++) { run(s, 0.25); if (sq.members.some(m => m.x > 160 && m.x < 740 && Math.abs(m.y - 300) < 6)) through = true }
+    expect(through).toBe(false)
+    expect(sq.members.every(m => m.y < 280)).toBe(true)
+  })
+  it('but you can see and shoot across it', () => {
+    expect(sim(CLIFF).world.los({ x: 450, y: 250 }, { x: 450, y: 350 })).toBe(true)
+  })
+  it('a thin cliff still has no gaps a man can slip through', () => {
+    const W = sim({ lines: [{ k: 'cliff', w: 6, pts: P([[700, 120], [200, 480]]) }] }).world
+    for (let k = 0; k <= 50; k++) expect(W.pointBlocked(700 - 10 * k, 120 + 7.2 * k)).toBe(true)
+  })
+  it('the briefing says so', () => {
+    expect(sim(CLIFF).mission.briefing.rules.some((l: string) => /cliff/i.test(l))).toBe(true)
+  })
+})
+
 describe('Olive patrols', () => {
   it('an olive squad with a route sets off for its second stop and walks the stops round; one without digs in', () => {
     const s = sim({ waves: LATER, garrisons: [

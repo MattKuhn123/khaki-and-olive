@@ -229,6 +229,7 @@ function paintMap(g: CanvasRenderingContext2D, r: () => number, P: Paint, biome:
     if (L.pts.length < 2) continue
     line(L.pts, L.w * 1.6, cut[0]); line(L.pts, L.w * 1.2, cut[1]); line(L.pts, L.w * 0.85, cut[2]); line(L.pts, Math.max(3, L.w * 0.2), cut[3])
   }
+  for (const L of P.lines.filter(l => l.k === 'cliff')) if (L.pts.length >= 2) drawCliff(g, r, L.pts, L.w, biome)
   for (const L of P.lines.filter(l => l.k === 'road')) {
     if (L.pts.length < 2) continue
     if (town) { line(L.pts, L.w + 6, '#8a857a'); line(L.pts, L.w, '#5e5d59'); g.setLineDash([8, 9]); line(L.pts, 1.4, 'rgba(230,220,180,.6)'); g.setLineDash([]) }
@@ -238,6 +239,59 @@ function paintMap(g: CanvasRenderingContext2D, r: () => number, P: Paint, biome:
     else { line(L.pts, L.w + 6, 'rgba(170,140,94,.3)'); line(L.pts, L.w, 'rgba(170,140,94,.5)') }
   }
   for (const c of P.crossings) if (!c.blow && !c.broken && !c.live) drawCrossing(g, c, biome)
+}
+/** A cliff face from above: the high ground on the left going from the first dot to the last (lit, with a
+ *  crisp lip), the face itself as broken angular rock slabs, a shadow and fallen scree at the foot. */
+function drawCliff(g: CanvasRenderingContext2D, r: () => number, pts: { x: number; y: number }[], w: number, biome: string) {
+  const snow = biome === 'alpine', swamp = biome === 'swamp', town = biome === 'urban'
+  // [top ground, lip, light slab, dark slab, crack, shadow, scree]
+  const c = snow ? ['rgba(240,246,250,.55)', '#f4f8fb', '#9aa3ae', '#6c7480', '#3e444c', 'rgba(50,62,80,.3)', '#8a929c']
+    : swamp ? ['rgba(150,150,110,.3)', '#a8a07a', '#7d775c', '#5c5842', '#34311f', 'rgba(30,34,20,.32)', '#6e6a50']
+    : town ? ['rgba(200,196,186,.3)', '#c9c3b5', '#948e82', '#6e695f', '#3f3c36', 'rgba(30,30,30,.3)', '#857f74']
+    : ['rgba(236,214,170,.22)', '#e2cc9e', '#b39068', '#8a6a48', '#4e3a26', 'rgba(70,46,24,.3)', '#a3825c']
+  // the line as short segments, each with its left normal (toward the high side)
+  const seg: { x: number; y: number; nx: number; ny: number; dx: number; dy: number; l: number }[] = []
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], l = Math.hypot(b.x - a.x, b.y - a.y) || 1
+    seg.push({ x: a.x, y: a.y, dx: (b.x - a.x) / l, dy: (b.y - a.y) / l, nx: (b.y - a.y) / l, ny: -(b.x - a.x) / l, l })
+  }
+  const off = (d: number) => {
+    const out: { x: number; y: number }[] = []
+    pts.forEach((p, i) => {
+      const A = seg[Math.max(0, i - 1)], B = seg[Math.min(seg.length - 1, i)]
+      let nx = A.nx + B.nx, ny = A.ny + B.ny; const n = Math.hypot(nx, ny) || 1; nx /= n; ny /= n
+      const k = 1 / Math.max(0.5, nx * B.nx + ny * B.ny) // keep the width at bends
+      out.push({ x: p.x + nx * d * k, y: p.y + ny * d * k })
+    })
+    return out
+  }
+  const stroke = (q: { x: number; y: number }[], lw: number, col: string) => { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); q.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.stroke() }
+  const h = w / 2
+  g.save(); g.lineCap = 'butt'; g.lineJoin = 'round'
+  stroke(off(-h - w * 0.5), w * 1.2, c[5]) // shadow cast on the low ground
+  stroke(off(h + w * 0.35), w * 0.7, c[0]) // sunlit ground along the top
+  stroke(pts, w, c[3]) // the face
+  // broken rock along the face: big dark buttresses reaching to the foot, then lit facets on their upper part
+  for (const S of seg) {
+    const P = (x: number, y: number, u: number, v: number) => [x + S.dx * u + S.nx * v, y + S.dy * u + S.ny * v] as const
+    for (let t = -4; t < S.l; t += 7 + r() * 9) {
+      const x = S.x + S.dx * t, y = S.y + S.dy * t, sw = 8 + r() * 10, bot = -h * (0.6 + r() * 0.7)
+      g.fillStyle = r() < 0.5 ? c[3] : c[4]
+      g.beginPath(); g.moveTo(...P(x, y, 0, h)); g.lineTo(...P(x, y, sw, h)); g.lineTo(...P(x, y, sw * (0.7 + r() * 0.4), bot)); g.lineTo(...P(x, y, sw * (0.2 + r() * 0.3), bot - r() * 4)); g.lineTo(...P(x, y, -r() * 3, bot * 0.6)); g.closePath(); g.fill()
+      const mid = h * (r() * 0.6 - 0.4)
+      g.fillStyle = r() < 0.6 ? c[2] : c[6]
+      g.beginPath(); g.moveTo(...P(x, y, sw * 0.1, h)); g.lineTo(...P(x, y, sw * 0.85, h)); g.lineTo(...P(x, y, sw * (0.5 + r() * 0.4), mid)); g.lineTo(...P(x, y, sw * 0.15, mid + r() * 4)); g.closePath(); g.fill()
+      g.strokeStyle = c[4]; g.lineWidth = 0.9; g.beginPath(); g.moveTo(...P(x, y, sw, h)); g.lineTo(...P(x, y, sw * (0.7 + r() * 0.3), bot)); g.stroke()
+    }
+  }
+  stroke(off(h), Math.max(1.4, w * 0.08), c[1]) // the crisp lip
+  stroke(off(-h), 1.2, c[4])
+  // fallen scree at the foot
+  for (const S of seg) for (let t = 0; t < S.l; t += 4 + r() * 8) {
+    const v = -h * 0.7 - r() * w * 0.9, x = S.x + S.dx * t + S.nx * v, y = S.y + S.dy * t + S.ny * v, s = 1 + r() * 2.6
+    g.fillStyle = r() < 0.5 ? c[6] : c[3]; g.beginPath(); g.moveTo(x - s, y); g.lineTo(x, y - s * 0.8); g.lineTo(x + s, y + s * 0.2); g.lineTo(x - s * 0.2, y + s); g.closePath(); g.fill()
+  }
+  g.restore()
 }
 /** A ford or a bridge across a river (x along the river at angle c.a). */
 export function drawCrossing(g: CanvasRenderingContext2D, c: { k: 'ford' | 'bridge'; x: number; y: number; r: number; a: number }, biome: string) {
