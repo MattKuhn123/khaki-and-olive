@@ -118,7 +118,7 @@ export class Sim {
     this.cp = STATS.commandPoints.start
     this.jobs = buildJobs(this)
     // engineers only come on maps with engineer jobs
-    this.roster = (mission.specials ?? Object.keys(STATS.specials).filter(k => this.jobs.length || !STATS.specials[k].men.every(m => STATS.units[m]?.engineer))).filter(k => STATS.specials[k])
+    this.roster = (mission.specials ?? Object.keys(STATS.specials)).filter(k => STATS.specials[k] && (this.jobs.length || !STATS.specials[k].men.every(m => STATS.units[m]?.engineer)))
     this.specials = Object.fromEntries(this.roster.map(k => { const s = STATS.specials[k]; return [k, { left: s.pool, readyAt: s.firstReady, called: 0 }] })) as Record<SpecialId, SpecialState>
     this.flaks = manEmplacements(this)
     this.points = mission.points.map(p => ({ ...p, base: !!p.base, prog: p.owner === 'khaki' ? 100 : -100, k: 0, o: 0 }))

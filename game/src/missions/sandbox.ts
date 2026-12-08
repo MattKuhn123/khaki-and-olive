@@ -9,8 +9,8 @@ import { pointShort } from './types'
 
 /** Operation Sandbox's rules, played on a ground plan. The game plays them on MAPS.sandbox, which the
  *  map lab edits; the rulebook tests play them on a frozen copy (test/test-range.ts), so moving things
- *  around in the lab never breaks a rule. `over` sets plain fields such as the unit lab's specials. */
-export function sandboxOn(M: () => SandboxMap, over: Partial<MissionDef> = {}): MissionDef {
+ *  around in the lab never breaks a rule. */
+export function sandboxOn(M: () => SandboxMap): MissionDef {
   /** How many waves Sandbox has (from its ground plan). */
   const waveCount = () => M().waves.length
   /** When the first wave comes, in seconds. */
@@ -63,6 +63,7 @@ export function sandboxOn(M: () => SandboxMap, over: Partial<MissionDef> = {}): 
     music: 'theme1', phoneCamera: { x: 520, y: 620 },
     get powers() { return M().powers },
     get standardPowers() { return M().standardPowers },
+    get specials() { return M().specials },
     get medals() { return M().medals },
     get tier() { return M().tier },
     ribbons: ['buster', 'bombs', 'rain', 'biggun', 'road', 'grunt'],
@@ -131,8 +132,8 @@ export function sandboxOn(M: () => SandboxMap, over: Partial<MissionDef> = {}): 
       return { title: 'Trucks overrun', text: 'Olive reached the khaki trucks. Keep a squad home when the waves come, and save bazookas for their tanks.' }
     },
   }
-  return Object.defineProperties(def, Object.getOwnPropertyDescriptors(over))
+  return def
 }
 
-/** Operation Sandbox as the game plays it. The unit lab writes `specials` into the braces. */
-export const sandbox: MissionDef = sandboxOn(() => MAPS.sandbox, {})
+/** Operation Sandbox as the game plays it, on its plan in src/data/maps.ts. */
+export const sandbox: MissionDef = sandboxOn(() => MAPS.sandbox)

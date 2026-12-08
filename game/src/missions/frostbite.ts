@@ -96,8 +96,8 @@ export function blowBridge(sim: Sim, by: 'khaki' | 'olive') {
 
 /** Operation Frostbite's rules, played on a ground plan. The game plays them on MAPS.frost, which the
  *  map lab edits; the rulebook tests play them on a frozen copy (test/test-range.ts), so moving things
- *  around in the lab never breaks a rule. `over` sets plain fields such as the unit lab's specials. */
-export function frostbiteOn(M: Plan, over: Partial<MissionDef> = {}): MissionDef {
+ *  around in the lab never breaks a rule. */
+export function frostbiteOn(M: Plan): MissionDef {
   const def: MissionDef = {
     id: 'frost', number: 2, name: 'Operation Frostbite', sub: 'Alpine pass', biome: 'Alpine',
     pitch: 'Escort four supply trucks up a snowy pass to the hilltop outpost. At least two must make it.',
@@ -119,6 +119,7 @@ export function frostbiteOn(M: Plan, over: Partial<MissionDef> = {}): MissionDef
     music: 'theme2', snow: true, phoneCamera: { x: 380, y: 760 },
     get powers() { return M().powers },
     get standardPowers() { return M().standardPowers },
+    get specials() { return M().specials },
     get medals() { return M().medals },
     get tier() { return M().tier },
     ribbons: ['convoy', 'bridge', 'rain', 'biggun', 'buster', 'grunt'],
@@ -235,8 +236,8 @@ export function frostbiteOn(M: Plan, over: Partial<MissionDef> = {}): MissionDef
       return { title: 'Mission failed', text: 'The convoy never made it to the outpost.' }
     },
   }
-  return Object.defineProperties(def, Object.getOwnPropertyDescriptors(over))
+  return def
 }
 
-/** Operation Frostbite as the game plays it. The unit lab writes `specials` into the braces. */
-export const frostbite: MissionDef = frostbiteOn(() => MAPS.frost, {})
+/** Operation Frostbite as the game plays it, on its plan in src/data/maps.ts. */
+export const frostbite: MissionDef = frostbiteOn(() => MAPS.frost)

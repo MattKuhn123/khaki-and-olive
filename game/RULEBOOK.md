@@ -12,6 +12,18 @@ Regenerate with `npm run rulebook`.
 - ✓ No surprise flares: the only flare is the drill's own
 - ✓ It cannot be lost, and it has no quartermaster: the powers it teaches are issued
 
+## Boot camp is made of data the map lab edits
+
+- ✓ The drills run in the order the data lists them: put Defend first and it comes first
+- ✓ A drill taken out of the list is skipped, and the drill counter counts what is left
+- ✓ Command says the drill's own lines, with {sector} filled in where its olive stand
+- ✓ The radio strip's hints are the drill's own tips, with {Tap} and {Hold} left for the screen to fill in
+- ✓ A drill marked dug in starts with its olive already in their foxholes
+- ✓ "Play from this drill" starts boot camp at that drill
+- ✓ The engineer drill needs a gate on the map; with none it is skipped
+- ✓ Every drill has a hint for each moment the lab names, and no others
+- ✓ Boot camp has its own copy of the ground: moving Sandbox's rocks leaves boot camp alone
+
 ## Briefing marks: drawing them in the Map lab
 
 - ✓ Every mission has a briefing folder with orders, and its marks sit on or just off its map
@@ -157,7 +169,7 @@ Regenerate with `npm run rulebook`.
 ## Lab changes: the real data files
 
 - ✓ Every setting a lab can send is written out plainly in its data file, so Send to game can find it
-- ✓ The unit lab can set which specials each mission calls in, in the mission's own file
+- ✓ The map lab can set which specials a map's command post offers, and take the list out again
 - ✓ The campaign lab can rewrite the whole campaign: new chapters, missions moved, slots taken out
 - ✓ The campaign lab can also cut the campaign down to fewer chapters
 - ✓ Every lab with Copy settings also has Send to game
@@ -229,6 +241,7 @@ Regenerate with `npm run rulebook`.
 
 - ✓ The map lab sends only what changed: moving a rock and editing a wave fits in the Send to game link
 - ✓ Adding cover or taking a man out of a squad sends just that item, not the whole list
+- ✓ Boot camp's drills go back to the game too: a reworded line, two drills swapped, a man moved
 
 ## The game's own maps (whatever the map lab makes of them) › Operation Sandbox
 
@@ -348,6 +361,7 @@ Regenerate with `npm run rulebook`.
 - ✓ Pool, cooldown and first call: mg 5 / 15 s / 0 s, bazooka 5 / 15 s / 0 s, tank 3 / 40 s / 20 s, flame 2 / 70 s / 40 s, engineer 2 / 45 s / 0 s
 - ✓ A special that falls back and makes it home alive goes back into its pool (fall back saves specials: true)
 - ✓ Command calls out the first olive tank, MG, bazooka or flamer it sees and what beats it: the same kind at most every 20 s, any kind 6 s apart
+- ✓ Each map picks which specials its command post offers (map lab Mission tab); a map that picks none offers them all
 - ✓ Each special comes from a small pool; once it is empty, no more can be called
 - ✓ After a call, that special is on cooldown
 - ✓ Specials arrive at the command post nearest where you need them

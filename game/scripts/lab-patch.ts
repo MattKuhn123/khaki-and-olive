@@ -56,12 +56,11 @@ export function code(v: unknown, indent = '', room = 100): string {
 }
 
 // ---------------- finding a value in the file ----------------
-/** Look through `as X`, `satisfies X`, brackets and a wrapping call like kit({ ... }) or
- *  sandboxOn(plan, { ... }) to the literal inside (a call's last argument). */
+/** Look through `as X`, `satisfies X`, brackets and a wrapping call like kit({ ... }) to the literal inside. */
 function literal(n: ts.Expression): ts.Expression {
   for (;;) {
     if (ts.isAsExpression(n) || ts.isSatisfiesExpression(n) || ts.isParenthesizedExpression(n) || ts.isTypeAssertionExpression(n)) n = n.expression
-    else if (ts.isCallExpression(n) && n.arguments.length && ts.isObjectLiteralExpression(n.arguments[n.arguments.length - 1])) n = n.arguments[n.arguments.length - 1]
+    else if (ts.isCallExpression(n) && n.arguments.length === 1 && ts.isObjectLiteralExpression(n.arguments[0])) n = n.arguments[0]
     else return n
   }
 }

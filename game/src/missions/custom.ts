@@ -170,6 +170,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     get phoneCamera() { const m = M(); return m.anchors.rally ?? { x: m.size.w / 2, y: m.size.h / 2 } },
     get powers() { return M().powers },
     get standardPowers() { return M().standardPowers },
+    get specials() { return M().specials },
     get medals() { return M().medals },
   get tier() { return M().tier },
     get ribbons() { return ['buster', 'rain', ...(M().points.some(p => !p.base) ? ['biggun'] : []), 'grunt'] },

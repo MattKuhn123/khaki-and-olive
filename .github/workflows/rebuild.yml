@@ -26,7 +26,4 @@ jobs:
         run: npm test
       - name: Build the playable page
         run: npm run build
-      - name: Short balance run (3 games per bot style)
-        run: npm run balance -- 3
-      - name: Balance report on the run summary
-        run: cat balance-report.md >> "$GITHUB_STEP_SUMMARY"
+      # Balance runs only on lab settings sends (lab-settings.yml): they take ~10 min.

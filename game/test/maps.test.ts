@@ -11,11 +11,14 @@ import { Sim } from '../src/sim/sim'
 import { readFileSync } from 'node:fs'
 import { applyEdit } from '../scripts/lab-patch'
 import { issueFor, smallEdits } from '../src/ui/lab-send'
+import ts from 'typescript'
 import { RANGE, rangeFrostbite as frostbite, rangeSandbox as sandbox } from './test-range'
 
 const RANGE_FILE = 'test/test-range.ts'
+/** The RANGE a test-range.ts file's text holds, read the way the game would read its MAPS. */
+const rangeIn = (text: string) => { const js = ts.transpileModule(text, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText; const exports: any = {}; new Function('exports', 'require', js)(exports, () => new Proxy({}, { get: () => () => ({}) })); return exports.RANGE }
 const keep = JSON.parse(JSON.stringify(RANGE))
-afterEach(() => { RANGE.sandbox = JSON.parse(JSON.stringify(keep.sandbox)); RANGE.frost = JSON.parse(JSON.stringify(keep.frost)) })
+afterEach(() => { for (const k of Object.keys(keep)) (RANGE as any)[k] = JSON.parse(JSON.stringify(keep[k])) })
 const oliveMen = (sim: Sim) => sim.units.filter(u => u.alive && u.side === 'olive')
 const runTo = (sim: Sim, t: number) => { while (sim.t < t) sim.tick() }
 
@@ -101,6 +104,17 @@ describe('Sending map changes to the game (tried on a copy of the test range fil
     for (const e of edits) text = applyEdit(text, e).text
     expect(text).toMatch(/\},\n      \{ k: 'rock', x: 700, y: 700, r: 20 \},\n    \],/) // added at the end of the cover list
     expect(text).not.toContain(`{ k: 'rifle', x: 1075, y: 515 }`)
+  })
+  it("boot camp's drills go back to the game too: a reworded line, two drills swapped, a man moved", () => {
+    const was = JSON.parse(JSON.stringify(RANGE.bootcamp)), now = JSON.parse(JSON.stringify(RANGE.bootcamp))
+    now.drills[0].tips.pick = "{Tap} Rifles 1, it's the card on the left."
+    ;[now.drills[2], now.drills[3]] = [now.drills[3], now.drills[2]]
+    now.drills[0].men[1].x = 777; now.gap = 4
+    const edits = smallEdits(RANGE_FILE, ['RANGE', 'bootcamp'], now, was)
+    expect(issueFor('maps', 'Map lab', edits).onClipboard).toBe(false)
+    let text = readFileSync(RANGE_FILE, 'utf8')
+    for (const e of edits) text = applyEdit(text, e).text
+    expect(rangeIn(text).bootcamp).toEqual(now)
   })
 })
 
