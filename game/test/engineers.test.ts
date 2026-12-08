@@ -27,6 +27,8 @@ describe('Engineers', () => {
     expect(ids).toEqual(['engineer'])
     expect(arena().roster).not.toContain('engineer')
     expect(arena({ obstacles: [{ k: 'gate', x: 300, y: 300, w: 60, h: 10 }] }).roster).toContain('engineer')
+    // even a map that lists them gets none without a job for them
+    expect(arena({ specials: ['mg', 'engineer'] }).roster).toEqual(['mg'])
   })
   it('only carry pistols: short range, weak shots', () => {
     const W = STATS.weapons[STATS.units.engineer.weapon]

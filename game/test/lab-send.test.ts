@@ -12,8 +12,7 @@ import { MAPS } from '../src/data/maps'
 import { POWERS } from '../src/data/powers'
 import { MASTER, RADIO, SOUNDS } from '../src/data/sounds'
 import { STATS } from '../src/data/stats'
-import { MISSIONS } from '../src/missions'
-import { issueFor, MAX_URL, MISSION_SOURCE, listEdits, type Edit } from '../src/ui/lab-send'
+import { issueFor, MAX_URL, listEdits, type Edit } from '../src/ui/lab-send'
 
 const FILE = 'src/data/x.ts'
 const put = (text: string, path: (string | number)[], value: unknown, wrap?: string) => applyEdit(text, { file: FILE, path, value, wrap }).text
@@ -105,12 +104,12 @@ describe('Lab changes: the real data files', () => {
     }
     expect(lost).toEqual([])
   })
-  it('the unit lab can set which specials each mission calls in, in the mission\'s own file', () => {
-    expect(Object.keys(MISSION_SOURCE).sort()).toEqual(MISSIONS.map(m => m.id).sort())
-    for (const m of MISSIONS) {
-      const { file, name } = MISSION_SOURCE[m.id]
-      const out = applyEdit(readFileSync(file, 'utf8'), { file, path: [name, 'specials'], value: ['mg', 'tank'] }).text
+  it('the map lab can set which specials a map\'s command post offers, and take the list out again', () => {
+    const file = 'src/data/maps.ts', text = readFileSync(file, 'utf8')
+    for (const m of ['sandbox', 'frost']) {
+      const out = applyEdit(text, { file, path: ['MAPS', m, 'specials'], value: ['mg', 'tank'] }).text
       expect(out).toContain(`specials: ['mg', 'tank']`)
+      expect(applyEdit(out, { file, path: ['MAPS', m, 'specials'], value: null }).text).toBe(text)
     }
   })
   it('the campaign lab can rewrite the whole campaign: new chapters, missions moved, slots taken out', async () => {

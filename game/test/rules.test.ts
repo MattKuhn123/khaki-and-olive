@@ -93,6 +93,11 @@ describe('Riflemen: cheap, endless grunts', () => {
 })
 
 describe('Special units: called in from a command post', () => {
+  it('each map picks which specials its command post offers (map lab Mission tab); a map that picks none offers them all', () => {
+    expect(arena({ specials: ['mg', 'tank'] }).roster).toEqual(['mg', 'tank'])
+    expect(arena({ specials: ['mg', 'tank'] }).callSpecial('bazooka')).toBeNull()
+    expect(arena().roster).toEqual(Object.keys(STATS.specials).filter(k => k !== 'engineer'))
+  })
   it('each special comes from a small pool; once it is empty, no more can be called', () => {
     const sim = arena()
     const pool = STATS.specials.mg.pool

@@ -44,7 +44,7 @@ if (labMap) try {
   const s = JSON.parse(localStorage.getItem('kao2-maplab') || 'null')
   // maps made in the lab: the lab's whole list stands in for the game's
   if (Array.isArray(s?.custom)) MAPS.custom = s.custom
-  for (const [k, v] of Object.entries(s?.changes?.[labMap] ?? {})) if (k in ((MAPS as any)[labMap] ?? {})) (MAPS as any)[labMap][k] = v
+  for (const [k, v] of Object.entries(s?.changes?.[labMap] ?? {})) if (k in ((MAPS as any)[labMap] ?? {}) || k === 'tier' || k === 'specials') (MAPS as any)[labMap][k] = v
   // the lab's briefing folders (commander's orders and pencil marks)
   if (s?.briefs && typeof s.briefs === 'object') Object.assign(BRIEFINGS, s.briefs)
 } catch (_) { /* */ }

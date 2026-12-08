@@ -60,6 +60,7 @@ export const sandbox: MissionDef = {
   music: 'theme1', phoneCamera: { x: 520, y: 620 },
   get powers() { return M().powers },
   get standardPowers() { return M().standardPowers },
+  get specials() { return M().specials },
   get medals() { return M().medals },
   get tier() { return M().tier },
   ribbons: ['buster', 'bombs', 'rain', 'biggun', 'road', 'grunt'],

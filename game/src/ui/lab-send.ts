@@ -15,12 +15,6 @@ export const SEND_TITLE = 'Lab settings'
 /** Past this, GitHub may cut the link short, so the changes go on the clipboard instead. */
 export const MAX_URL = 7500
 
-/** Where each mission's own settings sit: its file and the name of the object it exports. */
-export const MISSION_SOURCE: Record<string, { file: string; name: string }> = {
-  sandbox: { file: 'src/missions/sandbox.ts', name: 'sandbox' },
-  frost: { file: 'src/missions/frostbite.ts', name: 'frostbite' },
-}
-
 /** A dotted lab key such as 'sounds.rifle.layers.0.freq' as a path under `root`; list positions become numbers. */
 export const keyPath = (root: string, dotted: string): (string | number)[] =>
   [root, ...dotted.split('.').map(k => /^\d+$/.test(k) ? Number(k) : k)]

@@ -4,14 +4,14 @@ import type { MissionDef, ObstacleSpec, PointSpec } from '../src/missions/types'
 import { Sim } from '../src/sim/sim'
 import type { Side } from '../src/sim/types'
 
-export function arena(opts: { obstacles?: ObstacleSpec[]; points?: PointSpec[]; rifles?: boolean; seed?: number } = {}) {
+export function arena(opts: { obstacles?: ObstacleSpec[]; points?: PointSpec[]; rifles?: boolean; seed?: number; specials?: string[] } = {}) {
   const m: MissionDef = {
     id: 'test', number: 0, name: 'Test', sub: '', biome: 'Desert', pitch: '', size: { w: 900, h: 600 }, mapSeed: 1,
     obstacles: opts.obstacles ?? [], points: opts.points ?? [], anchors: { rally: { x: 450, y: 560 }, rifles1: { x: 300, y: 540 }, rifles2: { x: 600, y: 540 } },
     terrain: { biome: 'desert', seed: 1, wadis: [], tracks: [], tape: { x: 0, y: 0, w: 0, h: 0, label: '' } }, music: 'theme1', phoneCamera: { x: 0, y: 0 },
     powers: ['uav', 'smoke', 'supply', 'arty', 'napalm', 'para', 'air', 'heli'], standardPowers: ['uav', 'arty', 'air'],
     medals: { speed: [600, 800], carnage: [1000, 500, 100], thrift: [1, 3, 5] }, ribbons: [], briefing: { short: '', tip: '', intro: '', rules: [] },
-    setup() {}, tick() {}, checkEnd: () => null, hud: () => [], endText: () => ({ title: '', text: '' }),
+    specials: opts.specials, setup() {}, tick() {}, checkEnd: () => null, hud: () => [], endText: () => ({ title: '', text: '' }),
   }
   return new Sim(m, { seed: opts.seed ?? 7, noRifles: !opts.rifles, powers: m.powers })
 }
