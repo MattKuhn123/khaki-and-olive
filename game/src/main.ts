@@ -578,18 +578,21 @@ window.addEventListener('keydown', e => {
 // ---------------- briefing: the orders folder ----------------
 let bPage = 0; const B_PAGES = document.querySelectorAll('.bpage').length
 const card = () => document.querySelector('#brief .brief-card')!
-// The briefing opens from the operations list (Move out leads on to the quartermaster), or from the
-// pause folder's Field manual tab mid-fight (then closing it goes back to the folder).
-let briefFromPause = false
-function briefQuick() { card().classList.remove('manual-mode'); $('briefBody').scrollTop = 0; $('beginBtn').textContent = 'Move out' }
-function briefShow(i: number) {
-  card().classList.add('manual-mode'); bPage = clamp(i, 0, B_PAGES - 1)
+// The field manual's index tabs and pages live in the briefing folder, and move into the pause
+// folder's Field manual tab mid-fight, so pausing never leaves the folder.
+function manualTo(host: HTMLElement) { if ($('bTabs').parentElement !== host) host.append($('bTabs'), ...document.querySelectorAll('.bpage')) }
+function manualPage(i: number) {
+  bPage = clamp(i, 0, B_PAGES - 1)
   document.querySelectorAll<HTMLElement>('.bpage').forEach(el => { el.hidden = +el.dataset.p! !== bPage })
   document.querySelectorAll('.btab').forEach(el => el.setAttribute('aria-selected', String(+(el as HTMLElement).dataset.p! === bPage)))
-  $('briefBody').scrollTop = 0; $('beginBtn').textContent = bPage < B_PAGES - 1 ? 'Next ›' : briefFromPause ? 'Back to orders' : 'Move out'
 }
-document.querySelectorAll<HTMLElement>('.btab').forEach(el => el.addEventListener('click', () => briefShow(+el.dataset.p!)))
-$('bPrev').addEventListener('click', () => (bPage || briefFromPause ? (bPage ? briefShow(bPage - 1) : closeBrief()) : briefQuick()))
+function briefQuick() { manualTo($('briefBody')); card().classList.remove('manual-mode'); $('briefBody').scrollTop = 0; $('beginBtn').textContent = 'Move out' }
+function briefShow(i: number) {
+  manualTo($('briefBody')); card().classList.add('manual-mode'); manualPage(i)
+  $('briefBody').scrollTop = 0; $('beginBtn').textContent = bPage < B_PAGES - 1 ? 'Next ›' : 'Move out'
+}
+document.querySelectorAll<HTMLElement>('.btab').forEach(el => el.addEventListener('click', () => { if ($('pf').hidden) briefShow(+el.dataset.p!); else { manualPage(+el.dataset.p!); $('pfSheet').scrollTop = 0 } }))
+$('bPrev').addEventListener('click', () => (bPage ? briefShow(bPage - 1) : briefQuick()))
 $('bManual').addEventListener('click', () => briefShow(0))
 document.querySelectorAll('.order-word').forEach(el => { const w = touchUI ? 'hold on' : 'right-click'; el.textContent = el.classList.contains('cap') ? w[0].toUpperCase() + w.slice(1) : w })
 if (!touchUI) document.querySelectorAll('.tap-word').forEach(el => (el.textContent = el.textContent === 'tap' ? 'click' : 'Click'))
@@ -601,7 +604,6 @@ placeRadio(); window.addEventListener('resize', () => { placeRadio(); uiRadio() 
 fitVV(); window.addEventListener('resize', fitVV); window.visualViewport?.addEventListener('resize', fitVV)
 function closeBrief() {
   $('brief').hidden = true
-  if (briefFromPause) { briefFromPause = false; openPause('orders'); return }
   openQM()
 }
 $('beginBtn').addEventListener('click', () => { if (document.querySelector('#brief .manual-mode') && bPage < B_PAGES - 1) briefShow(bPage + 1); else closeBrief() })
@@ -624,11 +626,11 @@ function fillBrief() {
 }
 
 // ---------------- pause: the orders folder ----------------
-let pfTab: 'orders' | 'radio' = 'orders'
+let pfTab: 'orders' | 'manual' | 'radio' = 'orders'
 function openPause(tab: 'orders' | 'radio' | 'manual') {
   if (!sim || !running || sim.over) return
-  if (tab === 'manual') { $('pf').hidden = true; briefFromPause = true; $('brief').hidden = false; briefShow(0); return }
-  paused = true; pfTab = tab
+  paused = true; if (tab === 'manual' && (pfTab !== 'manual' || $('bTabs').parentElement !== $('pfManual'))) { manualTo($('pfManual')); manualPage(0) }
+  pfTab = tab
   const B = briefingFor(mission)
   $('pfClock').textContent = `Paused · ${$('clock').textContent}`; $('pfOp').textContent = mission.biome
   $('pfName').textContent = mission.name; $('pfOrders').textContent = B.orders
@@ -750,7 +752,7 @@ function renderMissions() {
 function pickMission(id: string) {
   mission = missionById(id)!; loadout = loadPowers(mission)
   newGame(); fillBrief(); rend.view.init = false; rend.resize()
-  $('ms').hidden = true; running = false; briefFromPause = false; $('brief').hidden = false; briefQuick(); ui()
+  $('ms').hidden = true; running = false; $('brief').hidden = false; briefQuick(); ui()
 }
 $('toMissions').addEventListener('click', openMissions); $('endMissions').addEventListener('click', openMissions)
 const replay = () => { $('end').hidden = true; openQM() }

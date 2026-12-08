@@ -388,7 +388,7 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
         <p class="typed borders" id="bOrders"></p>
         <div class="typed bfoot"><span>MG › Bazooka › Tank › MG</span></div>
       </section>
-      <div class="btabs" role="tablist"><button class="btab" type="button" role="tab" data-p="0" aria-selected="true">Mission</button><button class="btab" type="button" role="tab" data-p="1" aria-selected="false">Units</button><button class="btab" type="button" role="tab" data-p="2" aria-selected="false">Orders</button><button class="btab" type="button" role="tab" data-p="3" aria-selected="false">Support</button></div>
+      <div class="btabs" id="bTabs" role="tablist"><button class="btab" type="button" role="tab" data-p="0" aria-selected="true">Mission</button><button class="btab" type="button" role="tab" data-p="1" aria-selected="false">Units</button><button class="btab" type="button" role="tab" data-p="2" aria-selected="false">Orders</button><button class="btab" type="button" role="tab" data-p="3" aria-selected="false">Support</button></div>
       <section class="bpage manual" data-p="0"><div id="bMission"></div><ul id="bRules"></ul></section>
     <section class="bpage manual" data-p="1" hidden><h3>Units</h3><div class="tablewrap"><table>
       <tr><th>Unit</th><th>Beats</th><th>How it works</th></tr>
@@ -455,6 +455,7 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
         <p class="typed borders" id="pfOrders"></p>
         <div class="checks typed" id="pfChecks"></div>
       </section>
+      <section class="pf-sec" id="pfManual" data-t="manual" hidden></section>
       <section class="pf-sec setlist" data-t="radio" hidden>
         <button id="soundBtn" type="button">Sound on</button>
         <button id="musicBtn" type="button">Music</button>
