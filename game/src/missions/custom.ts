@@ -389,7 +389,6 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
           sim.alert('CMD', `Sappers moving on the bridge in ${sectorName(sim.sectorOf(s))}!`, 'bridge')
         }, 'sappers')
       }
-      sim.radio('CMD', g === 'hold' ? 'Troops, this is Command. Take the objectives and dig in. Move!' : g === 'escort' ? 'Troops, this is Command. Convoy is ready. Get a squad on that road!' : g === 'destroy' ? 'Troops, this is Command. Find the targets and blow them. Move!' : `Mission start. Hold out for ${mmss(m.goal.survive)}.`)
     },
     tick(sim, dt) {
       const cv = convoyOf(sim); if (cv) { cv.tick(dt); cv.settle() }
