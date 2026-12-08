@@ -1,5 +1,6 @@
-// Scripted players for headless test games. They play roughly like a person
-// would: take the Mast, then the Well, then hold both and answer what olive sends.
+// Scripted players for headless test games. They play roughly like a person would, on any map:
+// take the objectives one by one, or ride with the convoy and clear the road ahead, or go for the
+// targets, then hold and answer what olive sends.
 import { familyOf, type PowerId, type SpecialId } from '../data/stats'
 import { flakOver } from '../sim/emplacements'
 import { centroid, Sim } from '../sim/sim'
@@ -8,7 +9,6 @@ import { hasEngineers } from '../sim/jobs'
 import { sectorName } from '../sim/sectors'
 import type { MissionDef } from '../missions/types'
 import { polyAt, polyLen, type Convoy } from '../missions/convoy'
-import { BRIDGE, ROAD } from '../missions/frostbite'
 
 /** grunts: riflemen only, no powers. army: every unit, no powers. commander: every unit and the standard powers. */
 export type BotStyle = 'commander' | 'army' | 'grunts'
@@ -43,11 +43,12 @@ export class Bot {
     this.sim.sectorOrder(sq, goal, sec, true)
   }
 
-  think() { const id = this.sim.mission.id; if (id === 'frost') this.thinkFrost(); else if (id.startsWith('c-')) this.thinkCustom(); else this.thinkSandbox() }
+  think() { this.thinkCustom() }
 
-  /** Maps made in the map lab, any goal: escort rides with the trucks and clears the road ahead;
-   *  destroy goes for the nearest target; hold takes the objectives one by one, then splits to hold
-   *  them; survive digs in round the base. Everyone comes home when the base is threatened. */
+  /** Any map, any goal: escort rides with the trucks, guards a bridge olive sappers want until the
+   *  convoy is over it, and clears the road ahead (near the end, the objective there); destroy goes for
+   *  the nearest target; hold takes the objectives one by one, then splits to hold them; survive digs in
+   *  round the base. Everyone comes home when the base is threatened. */
   private thinkCustom() {
     const s = this.sim, base = s.points.find(p => p.base) ?? { ...s.mission.anchors.rally, base: true, owner: 'khaki', k: 0, o: 0 }
     const squads = s.khakiSquads().filter(q => s.aliveOf(q).length)
@@ -65,10 +66,14 @@ export class Bot {
       const R: { x: number; y: number }[] = cv!.main.pts
       const ahead = polyAt(R, Math.min(polyLen(R), cv!.progress() * polyLen(R) + 260))
       const close = known.filter(e => Math.hypot(e.x - lead.x, e.y - lead.y) < 380)
-      const dest = cv!.why === 'outpost' ? objs.find(p => p.owner !== 'khaki') : undefined
+      const end = R[R.length - 1], late = cv!.why === 'outpost' || cv!.progress() > 0.7
+      const dest = late ? near(end, objs.filter(p => p.owner !== 'khaki')) : undefined
       goal = near(lead, close) ?? dest ?? ahead
+      // a bridge olive sappers want, still up and still ahead of the trucks
+      const span = (s.mission.bridges?.(s) ?? []).map(b => ({ x: (b.x1 + b.x2) / 2, y: (b.y1 + b.y2) / 2, blown: b.blown })).find(b => !b.blown && !cv!.reached(b, 1) && cv!.progress() < 0.5)
       rifles.forEach((q, i) => {
         if (i === 0) { if (q.order.type !== 'escort' || q.order.target !== lead) s.issue(q, 'escort', lead.x, lead.y, true, lead); this.lastOrder.delete(q); return }
+        if (i === 1 && span && rifles.length >= 3) { this.order(q, 'defend', span.x - 30, span.y + 10); return }
         this.order(q, 'attack', goal!.x, goal!.y)
       })
       specials.forEach(q => this.order(q, 'attack', goal!.x, goal!.y))
@@ -90,72 +95,12 @@ export class Bot {
       }
     }
     if (this.style === 'grunts') return
-    const at = goal ?? base
+    // with a convoy rolling, specials and powers go where the trucks are
+    const at = lead && cv!.why !== 'arrived' ? lead : goal ?? base
     this.answer(known, specials, at, s.t > 120 && !!goal && threatAt(goal, 120) > 2)
     this.usePowers(known, at)
   }
 
-  /** Frostbite: one rifle squad rides with the lead truck, one guards the bridge until the
-   *  convoy is past it, the rest clear the road ahead and finally take the outpost. */
-  private thinkFrost() {
-    const s = this.sim, cv: Convoy = s.ms.convoy, lead = cv.lead(), op = s.point('outpost')
-    if (!lead) return
-    if (s.riflesReady()) s.callRifles(lead)
-    const squads = s.khakiSquads().filter(q => s.aliveOf(q).length)
-    const rifles = squads.filter(q => q.role === 'rifle' || q.role === 'para'), specials = squads.filter(q => q.role === 'special')
-    const known = s.knownEnemies('khaki')
-    const ahead = polyAt(ROAD, Math.min(polyLen(ROAD), cv.progress() * polyLen(ROAD) + 260))
-    const near = known.filter(e => Math.hypot(e.x - lead.x, e.y - lead.y) < 380).sort((a, b) => Math.hypot(a.x - lead.x, a.y - lead.y) - Math.hypot(b.x - lead.x, b.y - lead.y))[0]
-    // threats to the trucks first; then the road ahead; near the end, the outpost (then back to the trucks)
-    const late = cv.progress() > 0.7 || cv.why === 'outpost'
-    const goal: { x: number; y: number } = near ?? (late ? (op.owner !== 'khaki' ? op : lead) : ahead)
-    const bridgeDone = s.ms.bridge.blown || cv.progress() > 0.5
-    rifles.forEach((q, i) => {
-      if (i === 0) { if (q.order.type !== 'escort' || q.order.target !== lead) s.issue(q, 'escort', lead.x, lead.y, true, lead); this.lastOrder.delete(q); return }
-      if (i === 1 && !bridgeDone && rifles.length >= 3) { this.order(q, 'defend', BRIDGE.x - 30, BRIDGE.y + 10); return }
-      this.order(q, 'attack', goal.x, goal.y)
-    })
-    specials.forEach(q => this.order(q, 'attack', goal.x, goal.y))
-    if (this.style === 'grunts') return
-    this.answer(known, specials, lead, goal === (op as object) && op.o > 2)
-    this.usePowers(known, lead)
-  }
-
-  private thinkSandbox() {
-    const s = this.sim, mast = s.point('mast'), well = s.point('well'), base = s.points.find(p => p.base)!
-    // riflemen never run out: keep the field topped up with fresh squads
-    if (s.riflesReady()) s.callRifles(mast.owner === 'khaki' ? mast : base)
-    const squads = s.khakiSquads().filter(q => s.aliveOf(q).length)
-    const rifles = squads.filter(q => q.role === 'rifle' || q.role === 'para'), specials = squads.filter(q => q.role === 'special')
-    const known = s.knownEnemies('khaki')
-    const threatAt = (p: { x: number; y: number }, r = 260) => known.filter(e => Math.hypot(e.x - p.x, e.y - p.y) < r).length
-    const baseThreat = threatAt(base, 300)
-
-    // Where should everyone be?
-    let goal = mast.owner !== 'khaki' ? mast : well.owner !== 'khaki' ? well : null
-    if (baseThreat >= 3) goal = base
-    const heldAny = mast.owner === 'khaki' || well.owner === 'khaki'
-    if (goal) {
-      const all = [...rifles, ...specials]
-      // waves come for the trucks: with three rifle squads up, the newest guards home;
-      // with nothing held and waves started, the second one does
-      const guard = rifles.length >= 3 ? rifles[rifles.length - 1] : !heldAny && (s.ms.wave ?? 0) >= 1 ? rifles[1] : null
-      all.forEach(q => {
-        if (goal !== base && q === guard) this.order(q, 'defend', base.x, base.y - 40)
-        else this.order(q, 'attack', goal!.x, goal!.y)
-      })
-    } else {
-      // hold: split the squads between the two points, by threat
-      const tm = threatAt(mast), tw = threatAt(well)
-      rifles.forEach((q, i) => { const p = i % 2 === 0 ? mast : well; this.order(q, 'defend', p.x, p.y) })
-      specials.forEach(q => { const p = tm > tw ? mast : well; const enemy = known.some(e => Math.hypot(e.x - p.x, e.y - p.y) < 200); this.order(q, enemy ? 'attack' : 'defend', p.x, p.y) })
-    }
-    if (this.style === 'grunts') return
-
-    const near = goal ?? (threatAt(mast) > threatAt(well) ? mast : well)
-    this.answer(known, specials, near, !!goal && !goal.base && goal.k > 0 && goal.o > 2 && s.t > 120)
-    this.usePowers(known, near)
-  }
   /** Engineers open the way: gates, broken bridges and minefields, nearest first (blowing things up is left to
    *  players). With nothing left to open they wait at the base. */
   private engineers(crews: Squad[], base: { x: number; y: number }) {

@@ -26,7 +26,7 @@ describe('Mission ground plans: the missions do what the plan says (on the test 
   it('every mission starts with exactly the olive garrisons its plan lists, each man near his spot', () => {
     for (const [M, D] of [[sandbox, RANGE.sandbox], [frostbite, RANGE.frost]] as const) {
       const sim = new Sim(M, { seed: 1, noRifles: true })
-      const planned = D.garrisons.flatMap(g => g.men).concat(M === sandbox ? RANGE.sandbox.patrol.men : [])
+      const planned = D.garrisons.flatMap(g => g.men)
       // pillboxes and flak guns on the plan come with their own crews too
       const crews = (D.obstacles as any[]).reduce((n, o) => n + (o.k === 'pill' ? STATS.pillbox.crew : o.k === 'flak' ? STATS.flak.crew : 0), 0)
       expect(oliveMen(sim).length).toBe(planned.length + crews)
@@ -41,9 +41,9 @@ describe('Mission ground plans: the missions do what the plan says (on the test 
     expect(sim.grid.cols).toBe(3)
     expect(sim.world.ob.some(o => o.k === 'rock' && o.x === 700 && o.y === 700 && o.r === 25)).toBe(true)
   })
-  it('Sandbox waves come at the times in the wave table, with the men it lists, down the wave lanes', () => {
-    RANGE.sandbox.waves = [{ at: 20, rifles: 2, mg: 1, bazooka: 0, tanks: 0, mortars: false }, { at: 30, rifles: 1, mg: 0, bazooka: 1, tanks: 0, mortars: false }]
-    RANGE.sandbox.lanes = [300]
+  it('Sandbox waves come at the times in the wave table, with the men it lists, by truck down from their entry', () => {
+    RANGE.sandbox.waves = [{ at: 20, rifles: 2, mg: 1, bazooka: 0, tanks: 0, from: 0, truck: true }, { at: 30, rifles: 1, mg: 0, bazooka: 1, tanks: 0, from: 0, truck: true }]
+    RANGE.sandbox.entries = [{ x: 300, y: 15 }]
     const sim = new Sim(sandbox, { seed: 2, noRifles: true })
     runTo(sim, 19.9); expect(sim.ms.wave).toBe(0)
     runTo(sim, 20.1); expect(sim.ms.wave).toBe(1)
@@ -52,18 +52,18 @@ describe('Mission ground plans: the missions do what the plan says (on the test 
     runTo(sim, 29.9); expect(sim.ms.wave).toBe(1)
     runTo(sim, 30.1); expect(sim.ms.wave).toBe(2)
   })
-  it('the Sandbox briefing counts the waves in the table', () => {
-    RANGE.sandbox.waves = [{ at: 10, rifles: 1, mg: 0, bazooka: 0, tanks: 0, mortars: false }]
-    expect(sandbox.briefing.short).toContain('one olive wave')
+  it('the Sandbox briefing rules count the waves in the table', () => {
+    RANGE.sandbox.waves = [{ at: 10, rifles: 1, mg: 0, bazooka: 0, tanks: 0, from: 0 }]
+    expect(sandbox.briefing.rules.join(' ')).toContain('one olive wave is beaten')
   })
   it('taking the Radio Mast shows every olive soldier for the seconds in the plan', () => {
-    RANGE.sandbox.mastReveal = 30
+    RANGE.sandbox.points.find(p => p.id === 'mast')!.reveal = 30
     const sim = new Sim(sandbox, { seed: 1, noRifles: true })
     sim.script.captured(sim, Object.assign(sim.point('mast'), { owner: 'khaki' as const }))
     expect(sim.revealUntil - sim.t).toBe(30)
   })
-  it('Frostbite ski waves come at the times in the ski table, from the side it names, with the men it lists', () => {
-    RANGE.frost.ski = [{ at: 15, rifles: 2, mg: 1, bazooka: 2, from: 'west' }]
+  it('Frostbite waves come at the times in the wave table, from the entry it names, with the men it lists', () => {
+    RANGE.frost.waves = [{ at: 15, rifles: 2, mg: 1, bazooka: 2, tanks: 0, from: 2 }] // entry 3: the west slope
     const sim = new Sim(frostbite, { seed: 3, noRifles: true })
     const before = oliveMen(sim).length
     runTo(sim, 14.9); expect(sim.ms.wave).toBe(0)
@@ -85,14 +85,14 @@ describe('Sending map changes to the game (tried on a copy of the test range fil
   it('the map lab sends only what changed: moving a rock and editing a wave fits in the Send to game link', () => {
     const was = JSON.parse(JSON.stringify(RANGE.frost)), now = JSON.parse(JSON.stringify(RANGE.frost))
     const i = now.obstacles.findIndex((o: any) => o.k === 'rock')
-    now.obstacles[i].x += 40; now.ski[0].rifles = 9; now.sectors.xs[0] = 300
+    now.obstacles[i].x += 40; now.waves[0].rifles = 9; now.sectors.xs[0] = 300
     const edits = smallEdits(RANGE_FILE, ['RANGE', 'frost'], now, was)
-    expect(edits.map(e => e.path.slice(2).join('.')).sort()).toEqual([`obstacles.${i}.x`, 'sectors.xs.0', 'ski.0.rifles'])
+    expect(edits.map(e => e.path.slice(2).join('.')).sort()).toEqual([`obstacles.${i}.x`, 'sectors.xs.0', 'waves.0.rifles'])
     expect(issueFor('maps', 'Map lab', edits).onClipboard).toBe(false)
     let text = readFileSync(RANGE_FILE, 'utf8')
     for (const e of edits) text = applyEdit(text, e).text
     expect(text).toContain(`{ k: 'rock', x: ${now.obstacles[i].x}, y: ${now.obstacles[i].y}, r: ${now.obstacles[i].r} }`)
-    expect(text).toContain(`{ at: 55, rifles: 9, mg: 0, bazooka: 0, from: 'north' }`)
+    expect(text).toContain(`{ at: 55, rifles: 9, mg: 0, bazooka: 0, tanks: 0, from: 0 }`)
   })
   it('adding cover or taking a man out of a squad sends just that item, not the whole list', () => {
     const was = JSON.parse(JSON.stringify(RANGE.sandbox)), now = JSON.parse(JSON.stringify(RANGE.sandbox))
@@ -121,7 +121,7 @@ describe('Sending map changes to the game (tried on a copy of the test range fil
 // The maps Matt makes and changes in the map lab. Only what any good map needs: nothing here
 // depends on where things are or how many olive there are.
 describe("The game's own maps (whatever the map lab makes of them)", () => {
-  const plans = () => [['sandbox', MAPS.sandbox], ['frost', MAPS.frost], ...MAPS.custom.map(c => [c.id, c] as const)] as const
+  const plans = () => MAPS.custom.map(c => [c.id, c] as const)
   for (const m of allMissions()) describe(m.name, () => {
     it('loads and plays: nobody has won or lost at the start, and it runs a minute without a hitch', () => {
       const sim = new Sim(m, { seed: 1, noRifles: true, events: false })
@@ -131,7 +131,7 @@ describe("The game's own maps (whatever the map lab makes of them)", () => {
     })
     it('has a goal: an objective to take or a job to do, and a khaki start', () => {
       const plan = plans().find(([id]) => id === m.id)![1] as any
-      const win = plan.goal ? goalOf(plan) : 'hold'
+      const win = goalOf(plan)
       if (win === 'hold') expect(m.points.some(p => !p.base)).toBe(true)
       if (win === 'destroy') expect(plan.goal.targets.length).toBeGreaterThan(0)
       if (win === 'survive') expect(plan.goal.survive).toBeGreaterThan(0)
@@ -141,7 +141,7 @@ describe("The game's own maps (whatever the map lab makes of them)", () => {
       const plan = plans().find(([id]) => id === m.id)![1] as any
       const on = (p: { x: number; y: number }) => p.x >= 0 && p.x <= m.size.w && p.y >= 0 && p.y <= m.size.h
       for (const p of [...plan.points, ...plan.garrisons.flatMap((g: any) => g.men), ...Object.values(plan.anchors) as any[]]) expect(on(p), `${p.id ?? p.k ?? ''} at ${p.x}, ${p.y}`).toBe(true)
-      const waves = plan.waves ?? plan.ski ?? []
+      const waves = plan.waves
       for (let i = 1; i < waves.length; i++) expect(waves[i].at).toBeGreaterThanOrEqual(waves[i - 1].at)
     })
     it('Standard issue only picks powers the quartermaster offers', () => {

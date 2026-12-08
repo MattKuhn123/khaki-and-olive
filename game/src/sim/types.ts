@@ -61,6 +61,8 @@ export interface Squad {
   compromisedUntil: number
   noRespawn: boolean
   wp: number
+  /** a patrol's stops (olive squads with ai 'patrol'): it walks them in turn, round and round */
+  route?: Pt[]
   engaged: boolean
   calledAt: number
   act?: Activity

@@ -8,8 +8,8 @@ import type { BotStyle } from './bot/bot'
 interface Job { job: number; mission: string; map: unknown; seeds: number[]; style: BotStyle }
 self.onmessage = (e: MessageEvent<Job>) => {
   const { job, mission, map, seeds, style } = e.data
-  // a map made in the lab replaces (or joins) its entry in the list; the others swap their whole map
-  if (mission.startsWith('c-')) { const i = MAPS.custom.findIndex(c => c.id === mission); if (i >= 0) MAPS.custom[i] = map as any; else MAPS.custom.push(map as any) } else (MAPS as any)[mission] = map
+  // the map replaces (or joins) its entry in the list
+  const i = MAPS.custom.findIndex(c => c.id === mission); if (i >= 0) MAPS.custom[i] = map as any; else MAPS.custom.push(map as any)
   const M = allMissions().find(m => m.id === mission)!
   for (const seed of seeds) (self as any).postMessage({ job, game: runLabGame(M, seed, style) })
   ;(self as any).postMessage({ job, done: true })

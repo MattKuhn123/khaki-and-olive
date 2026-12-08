@@ -1,11 +1,14 @@
-// Maps made in the map lab: painted ground (rivers, fords, bridges, marsh, lakes, streets), buildings
-// men can go into, and the four goals any such map can have. Each map is plain data in MAPS.custom.
+// Maps made in the map lab: painted ground (rivers, ravines, fords, bridges, marsh, lakes, streets),
+// buildings men can go into, the four goals any such map can have, and the extras Sandbox and Frostbite
+// brought along (patrols, truck waves, mortars, objectives that matter, sapper bridges, a convoy's
+// detour and late tank). Each map is plain data in MAPS.custom.
 import { afterEach, describe, expect, it } from 'vitest'
 import { STATS } from '../src/data/stats'
 import { MAPS, type CustomMap } from '../src/data/maps'
 import { legalSize, MAP_SIZE, overRecommended, resizeMap, resizeMarks } from '../src/data/map-size'
 import { CANVAS_PX, resFor, TS } from '../src/render/terrain'
 import { customMission, goalOf, waterPieces } from '../src/missions/custom'
+import { finishJob } from '../src/sim/jobs'
 import { allMissions } from '../src/missions'
 import { runBotGame } from '../src/bot/bot'
 import { Script } from '../src/missions/triggers'
@@ -194,10 +197,11 @@ describe('Olive waves', () => {
 })
 
 describe('The maps that come with the game', () => {
-  it('are listed as missions 3 on, after the missions written in code', () => {
+  it('every mission is a map in the list, Sandbox and Frostbite first, numbered in list order from 1', () => {
     const all = allMissions()
+    expect(all.map(m => m.id)).toEqual(MAPS.custom.map(c => c.id))
     expect(all.slice(0, 2).map(m => m.id)).toEqual(['sandbox', 'frost'])
-    MAPS.custom.forEach((c, i) => expect(all[2 + i].number).toBe(3 + i))
+    all.forEach((m, i) => expect(m.number).toBe(1 + i))
   })
   // Whether each real map is easy or hard to win is balance: the map lab's badges and the balance
   // report measure it. Here the bot only shows a lab map plays through, on the blank test map.
@@ -260,5 +264,113 @@ describe('Map size', () => {
     const marks = resizeMarks([{ k: 'ring', side: 'olive', x: 450, y: 300, rx: 60, ry: 40 }, { k: 'arrow', side: 'khaki', pts: [{ x: 450, y: 620 }, { x: 450, y: 300 }] }], { w: 900, h: 600 }, { w: 1800, h: 1200 })
     expect(marks[0]).toMatchObject({ x: 900, y: 600, rx: 60, ry: 40 })
     expect(marks[1]).toMatchObject({ pts: [{ x: 900, y: 1240 }, { x: 900, y: 600 }] })
+  })
+})
+
+/** A ravine straight across the test map at y = 300, with a ford at x 200 and a bridge at x 700. */
+const RAVINE = { lines: [{ k: 'ravine' as const, w: 52, pts: P([[-10, 300], [910, 300]]) }], crossings: [{ k: 'ford' as const, x: 200, y: 300, r: 40 }, { k: 'bridge' as const, x: 700, y: 300, r: 36 }] }
+/** A convoy road over the ravine's bridge, and a detour that shares its start and goes round by the ford. */
+const ROADS = [
+  { k: 'road' as const, w: 17, pts: P([[700, 590], [700, 450], [700, 150], [700, 40]]) },
+  { k: 'road' as const, w: 13, pts: P([[700, 590], [700, 450], [200, 420], [200, 150], [700, 40]]) },
+]
+const ESCORT = { goal: { type: 'escort' as const, survive: 600, road: 0, trucks: 2, need: 1, targets: [], detour: 1 } }
+/** One olive wave far in the future, so a hold map isn't won before anything happens. */
+const LATER = [{ at: 9999, rifles: 1, mg: 0, bazooka: 0, tanks: 0, from: 0 }]
+
+describe('Ravines and dry washes', () => {
+  it('a ravine stops everyone like a river: the only ways over are its fords and bridges', () => {
+    const s = sim(RAVINE), W = s.world
+    expect(W.pointBlocked(450, 300)).toBe(true)
+    expect(W.pointBlocked(200, 300)).toBe(false)
+    expect(W.pointBlocked(700, 300)).toBe(false)
+    expect(W.ob.filter(o => o.k === 'gorge').length).toBeGreaterThan(10)
+  })
+  it('a ford over a ravine is a rough track down and up, no slower; a ford over a river is waded, slowly', () => {
+    expect(sim(RAVINE).mission.marsh!.fords.length).toBe(0)
+    expect(sim(RIVER).mission.marsh!.fords.length).toBe(1)
+  })
+  it('a dry wash is only painted: nothing stops you', () => {
+    const s = sim({ lines: [{ k: 'wadi', w: 70, pts: P([[-10, 300], [910, 300]]) }] })
+    expect(s.world.ob.length).toBe(0)
+  })
+})
+
+describe('Olive patrols', () => {
+  it('an olive squad with a route sets off for its second stop and walks the stops round; one without digs in', () => {
+    const s = sim({ waves: LATER, garrisons: [
+      { name: 'Patrol', key: 'P', men: [{ k: 'rifle', x: 150, y: 150 }, { k: 'rifle', x: 170, y: 150 }], route: P([[150, 150], [750, 150], [450, 250]]) },
+      { name: 'Post', key: 'X', men: [{ k: 'rifle', x: 450, y: 100 }] },
+    ] })
+    const [patrol, post] = s.squads.filter(q => q.side === 'olive')
+    expect(patrol.ai).toBe('patrol'); expect(post.ai).toBe('garrison')
+    expect(patrol.order.x).toBeCloseTo(750, -1)
+    run(s, 15)
+    expect(s.aliveOf(patrol)[0].x).toBeGreaterThan(300)
+    expect(Math.hypot(s.aliveOf(post)[0].x - 450, s.aliveOf(post)[0].y - 100)).toBeLessThan(25)
+  })
+})
+
+describe('Olive waves: trucks and mortars', () => {
+  it('a wave marked Truck rides in from a north-edge entry, five men a truck; from a side entry it walks', () => {
+    const north = sim({ waves: [{ at: 5, rifles: 6, mg: 1, bazooka: 0, tanks: 0, from: 0, truck: true }] }); run(north, 5.1)
+    expect(north.transports.map(t => t.men.length)).toEqual([5, 2])
+    const side = sim({ entries: [{ x: 15, y: 200 }], waves: [{ at: 5, rifles: 6, mg: 1, bazooka: 0, tanks: 0, from: 0, truck: true }] }); run(side, 5.1)
+    expect(side.transports.length).toBe(0); expect(side.ms.waveSquads.length).toBeGreaterThan(0)
+  })
+  it('a wave marked Mortar brings five shells down on what it is going for', () => {
+    const s = sim({ waves: [{ at: 5, rifles: 2, mg: 0, bazooka: 0, tanks: 0, from: 0, mortars: true }] }); run(s, 5.1)
+    expect(s.shells.length).toBe(5)
+  })
+  it('a mortar barrage starts at its time and comes back every 80 to 110 seconds, on what khaki holds', () => {
+    const s = sim({ waves: LATER, barrage: 20, points: [...testMap().points, { id: 'hill', name: 'Hill', x: 450, y: 200, r: 60, owner: 'khaki' }] })
+    run(s, 19.9); expect(s.shells.length).toBe(0)
+    run(s, 0.2); expect(s.shells.length).toBe(4)
+    expect(s.script.nextAt('mortars') - s.t).toBeGreaterThanOrEqual(79)
+    expect(s.script.nextAt('mortars') - s.t).toBeLessThanOrEqual(110)
+  })
+})
+
+describe('Objectives that matter when you take them', () => {
+  const pts = (over: object) => [...testMap().points, { id: 'hill', name: 'Hill', x: 450, y: 200, r: 60, owner: 'olive' as const, ...over }]
+  it('reveal: taking it reads the olive radio net, every olive soldier shows for that many seconds', () => {
+    const s = sim({ points: pts({ reveal: 25 }) })
+    s.script.captured(s, Object.assign(s.point('hill'), { owner: 'khaki' as const }))
+    expect(s.revealUntil - s.t).toBe(25)
+  })
+  it('shelled: olive mortars come down on it a few seconds after khaki takes it', () => {
+    const s = sim({ points: pts({ shelled: true }) })
+    s.script.captured(s, Object.assign(s.point('hill'), { owner: 'khaki' as const }))
+    run(s, 3.9); expect(s.shells.length).toBe(0)
+    run(s, 0.3); expect(s.shells.length).toBe(5)
+    for (const sh of s.shells) expect(Math.hypot(sh.x - 450, sh.y - 200)).toBeLessThan(130)
+  })
+})
+
+describe("A convoy's detour and late tank", () => {
+  it('engineers blowing the bridge on the convoy road send the trucks short of it round by the detour road', () => {
+    const s = sim({ ...RAVINE, crossings: [RAVINE.crossings[0], { ...RAVINE.crossings[1], blow: true }], lines: [...RAVINE.lines, ...ROADS], ...ESCORT })
+    const job = s.jobs.find(j => j.k === 'blowBridge')!
+    finishJob(s, job)
+    for (const t of s.ms.convoy.trucks) expect(t.route).toBe(s.ms.detour)
+    expect(s.ms.detour.slow).toBe(STATS.convoy.trackSpeed)
+  })
+  it('with no detour road the trucks stay on theirs', () => {
+    const s = sim({ ...RAVINE, crossings: [RAVINE.crossings[0], { ...RAVINE.crossings[1], blow: true }], lines: [...RAVINE.lines, ...ROADS], goal: { ...ESCORT.goal, detour: undefined } })
+    const main = s.ms.convoy.main
+    finishJob(s, s.jobs.find(j => j.k === 'blowBridge')!)
+    for (const t of s.ms.convoy.trucks) expect(t.route).toBe(main)
+  })
+  it('a late tank comes in at its entry once the lead truck is far enough along', () => {
+    const s = sim({ ...RAVINE, lines: [...RAVINE.lines, ...ROADS], entries: [{ x: 450, y: 15 }, { x: 885, y: 100 }], goal: { ...ESCORT.goal, tankAt: 0, tankFrom: 1 } })
+    run(s, 0.1)
+    const tank = s.units.find(u => u.side === 'olive' && u.kind === 'tank')!
+    expect(Math.hypot(tank.x - 885, tank.y - 100)).toBeLessThan(60)
+  })
+  it('with no khaki base, the rally point stays a command post until every objective is khaki', () => {
+    const s = sim({ ...RAVINE, lines: [...RAVINE.lines, ...ROADS], ...ESCORT, points: [{ id: 'end', name: 'End', x: 700, y: 60, r: 50, owner: 'olive' }] })
+    expect(s.commandPosts().some(c => c.id === 'rally')).toBe(true)
+    s.point('end').owner = 'khaki'
+    expect(s.commandPosts().some(c => c.id === 'rally')).toBe(false)
   })
 })

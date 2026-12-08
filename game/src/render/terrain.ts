@@ -25,7 +25,7 @@ export function paintTerrain(m: MissionDef, world: World, res = resFor(m.size.w,
   const g = g0, r = mulberry32(m.terrain.seed); g.setTransform(res, 0, 0, res, 0, 0)
   const sgc = s0; sgc.setTransform(res, 0, 0, res, 0, 0)
   const T = m.terrain, snow = T.biome === 'alpine', swamp = T.biome === 'swamp', town = T.biome === 'urban'
-  if (snow) paintSnow(g, r, T, W, H)
+  if (snow) paintSnow(g, r, W, H)
   else if (swamp || town) paintGround(g, r, W, H, swamp)
   else {
   g.fillStyle = '#d6bf8e'; g.fillRect(0, 0, W, H)
@@ -158,26 +158,13 @@ export function drawBuilding(g: CanvasRenderingContext2D, o: { x: number; y: num
   }
 }
 
-/** Snowfield, the ravine with its icy stream, the frozen ford and the slushy roads. */
-function paintSnow(g: CanvasRenderingContext2D, r: () => number, T: MissionDef['terrain'], W: number, H: number) {
+/** Snowfield to paint the rest on. */
+function paintSnow(g: CanvasRenderingContext2D, r: () => number, W: number, H: number) {
   g.fillStyle = '#e9eef2'; g.fillRect(0, 0, W, H)
   for (let i = 0; i < 70; i++) { const x = r() * W, y = r() * H, rad = 60 + r() * 200, light = r() < 0.55; const gr = g.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, light ? 'rgba(255,255,255,.6)' : 'rgba(170,186,204,.28)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - rad, y - rad, rad * 2, rad * 2) }
   g.strokeStyle = 'rgba(160,178,198,.25)'; g.lineWidth = 1.4
   for (let i = 0; i < 420; i++) { const x = r() * W, y = r() * H, l = 14 + r() * 26; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + l / 2, y - 4, x + l, y + 1); g.stroke() }
   for (let i = 0; i < 7000; i++) { g.fillStyle = r() < 0.5 ? 'rgba(150,168,190,.25)' : 'rgba(255,255,255,.8)'; g.fillRect(r() * W, r() * H, 1.2, 1.2) }
-  g.lineCap = 'round'; g.lineJoin = 'round'
-  const line = (P: { x: number; y: number }[], w: number, col: string) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); P.forEach((q, i) => (i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y))); g.stroke() }
-  if (T.ravine) { line(T.ravine, 84, 'rgba(120,132,150,.45)'); line(T.ravine, 62, '#5d6470'); line(T.ravine, 44, '#40464f'); line(T.ravine, 10, 'rgba(170,205,225,.8)') }
-  if (T.ford) {
-    const F = T.ford
-    g.fillStyle = 'rgba(205,228,240,.95)'; g.beginPath(); g.ellipse(F.x, F.y, 62, 34, -0.4, 0, 7); g.fill()
-    g.strokeStyle = 'rgba(140,175,200,.7)'; g.lineWidth = 1; for (let k = 0; k < 6; k++) { g.beginPath(); g.moveTo(F.x - 40 + k * 14, F.y - 20 + (k % 2) * 6); g.lineTo(F.x - 30 + k * 14, F.y + 18); g.stroke() }
-  }
-  for (const rd of T.roads ?? []) {
-    if (rd.track) { line(rd.pts, rd.w * 2, 'rgba(176,186,198,.55)'); line(rd.pts, rd.w, 'rgba(200,208,216,.6)'); continue }
-    line(rd.pts, rd.w * 2, 'rgba(150,140,126,.55)'); line(rd.pts, rd.w * 1.3, 'rgba(176,164,146,.7)')
-    g.setLineDash([5, 6]); line(rd.pts, 1.4, 'rgba(110,98,84,.5)'); g.setLineDash([])
-  }
 }
 
 /** Swamp mud or town dirt to paint the rest on. */
@@ -202,6 +189,11 @@ function paintMap(g: CanvasRenderingContext2D, r: () => number, P: Paint, biome:
   const box = (pts: { x: number; y: number }[]) => { const xs = pts.map(p => p.x), ys = pts.map(p => p.y); return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) } }
   g.lineCap = 'round'; g.lineJoin = 'round'
   const water = snow ? ['rgba(120,140,160,.5)', '#8fb4c8', 'rgba(220,238,248,.55)'] : swamp ? ['rgba(70,64,40,.55)', '#4e6260', 'rgba(170,190,180,.35)'] : ['rgba(110,96,70,.5)', '#55727a', 'rgba(190,215,220,.4)']
+  // a dry wash: a wide pale band, looks only
+  for (const L of P.lines.filter(l => l.k === 'wadi')) {
+    if (L.pts.length < 2) continue
+    line(L.pts, L.w, snow ? 'rgba(170,186,204,.3)' : 'rgba(160,130,86,.28)'); line(L.pts, L.w * 0.37, snow ? 'rgba(230,238,244,.5)' : 'rgba(196,170,120,.35)')
+  }
   for (const A of P.areas.filter(a => a.k === 'paved')) {
     if (A.pts.length < 3) continue
     g.save(); path(A.pts, true); g.fillStyle = snow ? 'rgba(200,204,210,.8)' : '#a7a297'; g.fill(); g.clip()
@@ -231,14 +223,21 @@ function paintMap(g: CanvasRenderingContext2D, r: () => number, P: Paint, biome:
     if (L.pts.length < 2) continue
     line(L.pts, L.w + 16, water[0]); line(L.pts, L.w, water[1]); line(L.pts, L.w * 0.3, water[2])
   }
+  // a ravine: a rocky cut with a thin stream at the bottom
+  const cut = snow ? ['rgba(120,132,150,.45)', '#5d6470', '#40464f', 'rgba(170,205,225,.8)'] : swamp ? ['rgba(60,56,36,.45)', '#5a5640', '#3e3b2a', 'rgba(120,150,140,.6)'] : town ? ['rgba(90,86,78,.45)', '#6a665c', '#47443d', 'rgba(150,170,175,.6)'] : ['rgba(120,96,60,.45)', '#8a7254', '#5e4c36', 'rgba(150,175,180,.55)']
+  for (const L of P.lines.filter(l => l.k === 'ravine')) {
+    if (L.pts.length < 2) continue
+    line(L.pts, L.w * 1.6, cut[0]); line(L.pts, L.w * 1.2, cut[1]); line(L.pts, L.w * 0.85, cut[2]); line(L.pts, Math.max(3, L.w * 0.2), cut[3])
+  }
   for (const L of P.lines.filter(l => l.k === 'road')) {
     if (L.pts.length < 2) continue
     if (town) { line(L.pts, L.w + 6, '#8a857a'); line(L.pts, L.w, '#5e5d59'); g.setLineDash([8, 9]); line(L.pts, 1.4, 'rgba(230,220,180,.6)'); g.setLineDash([]) }
+    else if (L.track) { line(L.pts, L.w * 2, snow ? 'rgba(176,186,198,.55)' : 'rgba(170,140,94,.25)'); line(L.pts, L.w, snow ? 'rgba(200,208,216,.6)' : 'rgba(170,140,94,.4)') }
     else if (snow) { line(L.pts, L.w * 2, 'rgba(150,140,126,.55)'); line(L.pts, L.w * 1.3, 'rgba(176,164,146,.7)'); g.setLineDash([5, 6]); line(L.pts, 1.4, 'rgba(110,98,84,.5)'); g.setLineDash([]) }
     else if (swamp) { line(L.pts, L.w + 8, 'rgba(90,80,52,.45)'); line(L.pts, L.w, '#9b8c62'); g.setLineDash([4, 5]); line(L.pts.map(p => ({ x: p.x - 4, y: p.y })), 1.5, 'rgba(100,84,56,.5)'); g.setLineDash([]) }
     else { line(L.pts, L.w + 6, 'rgba(170,140,94,.3)'); line(L.pts, L.w, 'rgba(170,140,94,.5)') }
   }
-  for (const c of P.crossings) if (!c.blow && !c.broken) drawCrossing(g, c, biome)
+  for (const c of P.crossings) if (!c.blow && !c.broken && !c.live) drawCrossing(g, c, biome)
 }
 /** A ford or a bridge across a river (x along the river at angle c.a). */
 export function drawCrossing(g: CanvasRenderingContext2D, c: { k: 'ford' | 'bridge'; x: number; y: number; r: number; a: number }, biome: string) {

@@ -1,25 +1,40 @@
 // The test range: a frozen copy of the Sandbox, Frostbite and Boot camp plans, kept only for the
-// rulebook tests. It is not in the game, the campaign or any lab, and no lab writes here, so
-// changing a map or a drill in the map lab can never break a rule. The game's own maps get only
+// rulebook tests (Sandbox and Frostbite as lab maps since 2026-12-08). It is not in the game, the
+// campaign or any lab, and no lab writes here, so changing a map or a drill in the map lab can never
+// break a rule. The game's own maps get only
 // the checks any good map passes (test/maps.test.ts: it loads, it has a goal, everything is on the map).
 // Copied from src/data/maps.ts on 2026-12-08. Change it only when a new rule needs something here.
-import type { BootMap, FrostMap, SandboxMap } from '../src/data/maps'
+import type { BootMap, CustomMap } from '../src/data/maps'
 import { bootcampOn } from '../src/missions/bootcamp'
-import { frostbiteOn } from '../src/missions/frostbite'
-import { sandboxOn } from '../src/missions/sandbox'
+import { customMission } from '../src/missions/custom'
 
-/** Operation Sandbox's rules on the frozen Sandbox ground. */
-export const rangeSandbox = sandboxOn(() => RANGE.sandbox)
-/** Operation Frostbite's rules on the frozen Frostbite ground. */
-export const rangeFrostbite = frostbiteOn(() => RANGE.frost)
+/** The map rules (src/missions/custom.ts) on the frozen Sandbox ground: take & hold, truck waves, a patrol,
+ *  the Mast's radio net and mortars on the Well. */
+export const rangeSandbox = customMission('sandbox', () => [RANGE.sandbox, RANGE.frost])
+/** The map rules on the frozen Frostbite ground: a convoy, a ravine with a bridge sappers come for and a
+ *  ford on the detour road, a mortar barrage and a late tank. */
+export const rangeFrostbite = customMission('frost', () => [RANGE.sandbox, RANGE.frost])
 /** Boot camp's rules on the frozen drills. */
 export const rangeBootcamp = bootcampOn(() => RANGE.bootcamp)
 
-export const RANGE: { sandbox: SandboxMap; frost: FrostMap; bootcamp: BootMap } = {
+export const RANGE: { sandbox: CustomMap; frost: CustomMap; bootcamp: BootMap } = {
   sandbox: {
+    id: 'sandbox',
+    name: 'Operation Sandbox',
+    sub: 'Dry wadi crossing',
+    biome: 'desert',
+    size: { w: 1500, h: 950 },
     sectors: { xs: [495, 985, 1280], ys: [360, 610, 800] },
+    lines: [
+      { k: 'wadi', w: 70, pts: [{ x: 120, y: 690 }, { x: 210, y: 659 }, { x: 298, y: 624 }, { x: 387, y: 586 }, { x: 477, y: 544 }, { x: 568, y: 498 }, { x: 660, y: 445 }, { x: 755, y: 387 }, { x: 853, y: 322 }, { x: 954, y: 250 }, { x: 1060, y: 170 }] },
+      { k: 'road', w: 16, pts: [{ x: 580, y: 960 }, { x: 631, y: 871 }, { x: 716, y: 800 }, { x: 820, y: 743 }, { x: 931, y: 693 }, { x: 1036, y: 648 }, { x: 1120, y: 600 }] },
+      { k: 'road', w: 16, pts: [{ x: 1122, y: 380 }, { x: 1123, y: 315 }, { x: 1128, y: 250 }, { x: 1135, y: 185 }, { x: 1142, y: 120 }, { x: 1148, y: 55 }, { x: 1150, y: -10 }] },
+      { k: 'road', w: 16, pts: [{ x: 1290, y: -10 }, { x: 1287, y: 59 }, { x: 1277, y: 133 }, { x: 1263, y: 211 }, { x: 1243, y: 290 }, { x: 1218, y: 367 }, { x: 1190, y: 440 }] },
+      { k: 'road', w: 9, pts: [{ x: 366, y: 312 }, { x: 380, y: 383 }, { x: 408, y: 459 }, { x: 450, y: 538 }, { x: 504, y: 618 }, { x: 571, y: 699 }, { x: 650, y: 780 }] },
+    ],
+    areas: [],
+    crossings: [],
     obstacles: [
-      // Radio Mast ridge (west)
       { k: 'rock', x: 250, y: 300, r: 30 },
       { k: 'rock', x: 300, y: 200, r: 22 },
       { k: 'rock', x: 475, y: 300, r: 26 },
@@ -31,7 +46,6 @@ export const RANGE: { sandbox: SandboxMap; frost: FrostMap; bootcamp: BootMap } 
       { k: 'bags', x: 376, y: 300, w: 52, h: 10 },
       { k: 'bags', x: 296, y: 252, w: 10, h: 58 },
       { k: 'bags', x: 428, y: 252, w: 10, h: 58 },
-      // Well village (east)
       { k: 'bld', x: 1015, y: 385, w: 70, h: 55 },
       { k: 'bld', x: 1165, y: 375, w: 80, h: 50 },
       { k: 'bld', x: 1005, y: 520, w: 62, h: 70 },
@@ -39,7 +53,6 @@ export const RANGE: { sandbox: SandboxMap; frost: FrostMap; bootcamp: BootMap } 
       { k: 'post', post: 'well', x: 1122, y: 470, r: 11 },
       { k: 'bags', x: 1088, y: 568, w: 64, h: 10 },
       { k: 'bags', x: 1242, y: 445, w: 10, h: 50 },
-      // scrub along the dry wadi, plus brush
       { k: 'scrub', x: 170, y: 660, r: 26 },
       { k: 'scrub', x: 268, y: 630, r: 24 },
       { k: 'scrub', x: 340, y: 594, r: 28 },
@@ -91,55 +104,52 @@ export const RANGE: { sandbox: SandboxMap; frost: FrostMap; bootcamp: BootMap } 
       { k: 'pill', x: 1165, y: 76, w: 42, h: 32, crew: 'mg' },
     ],
     points: [
-      { id: 'mast', name: 'Radio Mast', x: 366, y: 272, r: 75, owner: 'olive' },
-      { id: 'well', name: 'Well', x: 1122, y: 478, r: 80, owner: 'olive' },
+      { id: 'mast', name: 'Radio Mast', x: 366, y: 272, r: 75, owner: 'olive', reveal: 12 },
+      { id: 'well', name: 'Well', x: 1122, y: 478, r: 80, owner: 'olive', shelled: true },
       { id: 'rally', name: 'Trucks', x: 580, y: 885, r: 70, owner: 'khaki', base: true },
     ],
-    anchors: { rally: { x: 580, y: 880 }, rifles1: { x: 470, y: 890 }, rifles2: { x: 690, y: 890 } },
-    tape: { x: 240, y: 840, w: 680, h: 100 },
     garrisons: [
       { name: 'Mast garrison', key: 'M', men: [{ k: 'rifle', x: 322, y: 289 }, { k: 'rifle', x: 345, y: 289 }, { k: 'mg', x: 392, y: 289 }, { k: 'rifle', x: 415, y: 289 }, { k: 'rifle', x: 316, y: 268 }, { k: 'mg', x: 366, y: 262 }, { k: 'rifle', x: 347, y: 308 }] },
       { name: 'Well garrison', key: 'W', men: [{ k: 'rifle', x: 1092, y: 447 }, { k: 'rifle', x: 1158, y: 440 }, { k: 'rifle', x: 1075, y: 515 }, { k: 'rifle', x: 1172, y: 512 }, { k: 'mg', x: 1105, y: 557 }, { k: 'rifle', x: 1135, y: 557 }, { k: 'bazooka', x: 1150, y: 490 }] },
+      { name: 'Patrol', key: 'P', men: [{ k: 'rifle', x: 640, y: 470 }, { k: 'rifle', x: 625, y: 480 }, { k: 'rifle', x: 655, y: 482 }, { k: 'mg', x: 661, y: 494 }, { k: 'rifle', x: 608, y: 478 }, { k: 'rifle', x: 673, y: 467 }], route: [{ x: 640, y: 470 }, { x: 900, y: 430 }, { x: 860, y: 580 }] },
     ],
-    patrol: { men: [
-      { k: 'rifle', x: 640, y: 470 },
-      { k: 'rifle', x: 625, y: 480 },
-      { k: 'rifle', x: 655, y: 482 },
-      { k: 'mg', x: 661, y: 494 },
-      { k: 'rifle', x: 608, y: 478 },
-      { k: 'rifle', x: 673, y: 467 },
-    ], route: [{ x: 640, y: 470 }, { x: 900, y: 430 }, { x: 860, y: 580 }] },
     waves: [
-      {
-        at: 75,
-        rifles: 6,
-        mg: 2,
-        bazooka: 0,
-        tanks: 0,
-        mortars: false,
-        banner: ['Olive counterattack', 'Trucks on the north road, and more behind them.'],
-      },
-      { at: 142, rifles: 6, mg: 2, bazooka: 0, tanks: 0, mortars: true },
-      {
-        at: 206,
-        rifles: 6,
-        mg: 0,
-        bazooka: 0,
-        tanks: 1,
-        mortars: false,
-        banner: ['Olive armor', 'A tank is coming. Call in bazookas.'],
-      },
+      { at: 75, rifles: 6, mg: 2, bazooka: 0, tanks: 0, from: 1, truck: true, banner: ['Olive counterattack', 'Trucks on the north road, and more behind them.'] },
+      { at: 142, rifles: 6, mg: 2, bazooka: 0, tanks: 0, from: 2, truck: true, mortars: true },
+      { at: 206, rifles: 6, mg: 0, bazooka: 0, tanks: 1, from: 0, truck: true, banner: ['Olive armor', 'A tank is coming. Call in bazookas.'] },
     ],
-    lanes: [740, 1050, 1290],
-    mastReveal: 12,
+    anchors: { rally: { x: 580, y: 880 }, rifles1: { x: 470, y: 890 }, rifles2: { x: 690, y: 890 } },
+    tape: { x: 240, y: 840, w: 680, h: 100 },
+    entries: [{ x: 740, y: 15 }, { x: 1050, y: 15 }, { x: 1290, y: 15 }],
+    goal: { type: 'hold', survive: 600, road: 0, trucks: 3, need: 2, targets: [] },
+    briefing: {
+      pitch: 'Take the Radio Mast and the Well, then hold both through three olive waves.',
+      intro: 'Olive holds a dry wadi crossing. Take the Radio Mast on the western ridge and the Well in the village, then hold both through three olive waves. If olive takes your trucks, you lose.',
+      tip: 'MGs beat bazookas, bazookas beat tanks, tanks beat MGs.',
+    },
     medals: { speed: [660, 840], carnage: [1300, 1000, 700], thrift: [1, 3, 5] },
     powers: ['uav', 'smoke', 'supply', 'arty', 'napalm', 'para', 'air', 'heli'],
     standardPowers: ['uav', 'arty', 'air'],
     tier: 'easy',
+    seeds: { map: 1977, ground: 42 },
   },
   frost: {
+    id: 'frost',
+    name: 'Operation Frostbite',
+    sub: 'Alpine pass',
+    biome: 'alpine',
+    size: { w: 1500, h: 950 },
     sectors: { xs: [270, 540, 815, 1140], ys: [260, 570, 780] },
-    // the ravine, the bridge and the road are drawn from code in src/missions/frostbite.ts
+    lines: [
+      { k: 'road', w: 17, pts: [{ x: 70, y: 940 }, { x: 200, y: 890 }, { x: 330, y: 840 }, { x: 450, y: 770 }, { x: 540, y: 690 }, { x: 610, y: 600 }, { x: 660, y: 535 }, { x: 698, y: 507 }, { x: 788, y: 553 }, { x: 870, y: 540 }, { x: 960, y: 480 }, { x: 1050, y: 410 }, { x: 1140, y: 330 }, { x: 1230, y: 250 }, { x: 1290, y: 190 }, { x: 1322, y: 160 }] },
+      { k: 'road', w: 13, pts: [{ x: 70, y: 940 }, { x: 200, y: 890 }, { x: 330, y: 840 }, { x: 450, y: 770 }, { x: 540, y: 690 }, { x: 610, y: 600 }, { x: 660, y: 535 }, { x: 698, y: 507 }, { x: 660, y: 430 }, { x: 700, y: 330 }, { x: 790, y: 250 }, { x: 880, y: 190 }, { x: 940, y: 160 }, { x: 1015, y: 150 }, { x: 1100, y: 170 }, { x: 1200, y: 175 }, { x: 1270, y: 165 }, { x: 1322, y: 160 }] },
+      { k: 'ravine', w: 52, pts: [{ x: 1039, y: -20 }, { x: 1024, y: 30 }, { x: 1007, y: 80 }, { x: 988, y: 130 }, { x: 964, y: 180 }, { x: 936, y: 230 }, { x: 904, y: 280 }, { x: 869, y: 330 }, { x: 834, y: 380 }, { x: 800, y: 430 }, { x: 770, y: 480 }, { x: 743, y: 530 }, { x: 721, y: 580 }, { x: 703, y: 630 }, { x: 687, y: 680 }, { x: 672, y: 730 }, { x: 655, y: 780 }, { x: 635, y: 830 }, { x: 610, y: 880 }, { x: 581, y: 930 }, { x: 549, y: 980 }] },
+    ],
+    areas: [],
+    crossings: [
+      { k: 'bridge', x: 743, y: 530, r: 27, sappers: { at: [120, 340], from: 1 } },
+      { k: 'ford', x: 979, y: 150, r: 39 },
+    ],
     obstacles: [
       { k: 'bld', x: 1262, y: 72, w: 52, h: 38 },
       { k: 'bld', x: 1368, y: 88, w: 46, h: 42 },
@@ -241,11 +251,10 @@ export const RANGE: { sandbox: SandboxMap; frost: FrostMap; bootcamp: BootMap } 
       { k: 'rock', x: 162, y: 366, r: 21 },
       { k: 'rock', x: 1239, y: 459, r: 17 },
       { k: 'rock', x: 780, y: 793, r: 20 },
-
     ],
-    points: [{ id: 'outpost', name: 'Outpost', x: 1330, y: 140, r: 82, owner: 'olive' }],
-    anchors: { rally: { x: 330, y: 880 }, rifles1: { x: 230, y: 900 }, rifles2: { x: 450, y: 880 } },
-    tape: { x: 30, y: 830, w: 700, h: 105 },
+    points: [
+      { id: 'outpost', name: 'Outpost', x: 1330, y: 140, r: 82, owner: 'olive' },
+    ],
     garrisons: [
       { name: 'Outpost garrison', key: 'O', men: [{ k: 'rifle', x: 1300, y: 120 }, { k: 'rifle', x: 1350, y: 112 }, { k: 'mg', x: 1312, y: 176 }, { k: 'rifle', x: 1360, y: 170 }, { k: 'rifle', x: 1330, y: 150 }, { k: 'mg', x: 1285, y: 150 }] },
       { name: 'Ridge ambush 1', key: 'X', men: [{ k: 'rifle', x: 372, y: 690 }, { k: 'rifle', x: 398, y: 692 }, { k: 'rifle', x: 420, y: 684 }, { k: 'rifle', x: 388, y: 660 }] },
@@ -254,27 +263,35 @@ export const RANGE: { sandbox: SandboxMap; frost: FrostMap; bootcamp: BootMap } 
       { name: 'Ridge ambush 3', key: 'X', men: [{ k: 'rifle', x: 1170, y: 412 }, { k: 'rifle', x: 1196, y: 418 }, { k: 'rifle', x: 1210, y: 380 }, { k: 'rifle', x: 1180, y: 384 }] },
       { name: 'Track ambush', key: 'X', men: [{ k: 'rifle', x: 690, y: 420 }, { k: 'mg', x: 714, y: 424 }, { k: 'rifle', x: 728, y: 394 }] },
     ],
-    ski: [
-      { at: 55, rifles: 4, mg: 0, bazooka: 0, from: 'north' },
-      { at: 115, rifles: 4, mg: 1, bazooka: 0, from: 'west' },
-      { at: 173, rifles: 5, mg: 1, bazooka: 2, from: 'east' },
-      { at: 229, rifles: 6, mg: 1, bazooka: 0, from: 'north' },
-      { at: 283, rifles: 7, mg: 1, bazooka: 0, from: 'west' },
-      { at: 335, rifles: 8, mg: 1, bazooka: 2, from: 'east' },
-      { at: 385, rifles: 8, mg: 1, bazooka: 0, from: 'north' },
-      { at: 433, rifles: 8, mg: 1, bazooka: 0, from: 'west' },
-      { at: 479, rifles: 8, mg: 1, bazooka: 2, from: 'east' },
-      { at: 523, rifles: 8, mg: 1, bazooka: 0, from: 'north' },
-      { at: 565, rifles: 8, mg: 1, bazooka: 0, from: 'west' },
-      { at: 607, rifles: 8, mg: 1, bazooka: 2, from: 'east' },
+    waves: [
+      { at: 55, rifles: 4, mg: 0, bazooka: 0, tanks: 0, from: 0 },
+      { at: 115, rifles: 4, mg: 1, bazooka: 0, tanks: 0, from: 2 },
+      { at: 173, rifles: 5, mg: 1, bazooka: 2, tanks: 0, from: 1 },
+      { at: 229, rifles: 6, mg: 1, bazooka: 0, tanks: 0, from: 0 },
+      { at: 283, rifles: 7, mg: 1, bazooka: 0, tanks: 0, from: 2 },
+      { at: 335, rifles: 8, mg: 1, bazooka: 2, tanks: 0, from: 1 },
+      { at: 385, rifles: 8, mg: 1, bazooka: 0, tanks: 0, from: 0 },
+      { at: 433, rifles: 8, mg: 1, bazooka: 0, tanks: 0, from: 2 },
+      { at: 479, rifles: 8, mg: 1, bazooka: 2, tanks: 0, from: 1 },
+      { at: 523, rifles: 8, mg: 1, bazooka: 0, tanks: 0, from: 0 },
+      { at: 565, rifles: 8, mg: 1, bazooka: 0, tanks: 0, from: 2 },
+      { at: 607, rifles: 8, mg: 1, bazooka: 2, tanks: 0, from: 1 },
     ],
-    sappers: [120, 340],
-    armorAt: 0.62,
-    armorFrom: { x: 1460, y: 30 },
-    mortarsFrom: 150,
+    anchors: { rally: { x: 330, y: 880 }, rifles1: { x: 230, y: 900 }, rifles2: { x: 450, y: 880 } },
+    tape: { x: 30, y: 830, w: 700, h: 105 },
+    entries: [{ x: 750, y: 15 }, { x: 1485, y: 500 }, { x: 15, y: 450 }, { x: 1460, y: 30 }],
+    goal: { type: 'escort', survive: 600, road: 0, trucks: 4, need: 2, targets: [], detour: 1, tankAt: 0.62, tankFrom: 3 },
+    barrage: 150,
+    waveSquad: 12,
+    briefing: {
+      pitch: 'Escort four supply trucks up a snowy pass to the hilltop outpost. At least two must make it.',
+      intro: 'Four supply trucks have to get up an alpine pass to the hilltop outpost, which olive holds. Olive has dug in along the ridges above the road, and sappers will try to blow the bridge. At least two trucks must arrive, and the outpost must be khaki when they do.',
+      tip: 'Attack the ridge sectors ahead of the trucks, and Defend the bridge in C2.',
+    },
     medals: { speed: [540, 720], carnage: [1200, 900, 600], thrift: [1, 3, 5] },
     powers: ['uav', 'smoke', 'supply', 'arty', 'para'],
     standardPowers: ['smoke', 'arty', 'supply'],
+    seeds: { map: 2024, ground: 2024 },
   },
   // Maps made in the map lab (/maps/): Mission 3 on.
   // Boot camp: a copy of the Sandbox ground (the gate on the east track is the engineers' drill),

@@ -508,7 +508,7 @@ export class Renderer {
     this.blit(ground, sx, sy)
     for (const d of this.decals) this.drawDecal(d)
     for (const pt of sim.points) this.drawPoint(pt)
-    const br = sim.mission.bridge?.(sim); if (br) this.drawBridge(br)
+    for (const br of sim.mission.bridges?.(sim) ?? []) this.drawBridge(br)
     for (const t of sim.mission.targets?.(sim) ?? []) this.drawTarget(t)
     if (sim.jobs.length) this.drawJobs(sel)
     for (const f of sim.flaks) drawFlakGun(ctx, f.x, f.y, f.aim, f.dead)
@@ -653,8 +653,8 @@ export class Renderer {
     }
     if (this.flash > 0.02) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = `rgba(255,246,220,${this.flash})`; ctx.fillRect(0, 0, this.view.cw, this.view.ch) }
   }
-  /** The bridge on the pass: planks while it stands (with a damage bar and a sapper's fuse), stumps once it's blown. */
-  private drawBridge(B: NonNullable<ReturnType<NonNullable<Sim['mission']['bridge']>>>) {
+  /** A bridge olive sappers come for: planks while it stands (with a damage bar and a sapper's fuse), stumps once it's blown. */
+  private drawBridge(B: ReturnType<NonNullable<Sim['mission']['bridges']>>[number]) {
     const ctx = this.ctx, a = Math.atan2(B.y2 - B.y1, B.x2 - B.x1), L = Math.hypot(B.x2 - B.x1, B.y2 - B.y1) + 16, cx = (B.x1 + B.x2) / 2, cy = (B.y1 + B.y2) / 2
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(a)
     if (!B.blown) {

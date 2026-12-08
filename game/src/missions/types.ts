@@ -24,27 +24,24 @@ export type ObstacleSpec =
   // a minefield: hidden mines that blow up whoever walks in, until engineers clear it
   | { k: 'mines'; x: number; y: number; r: number }
 
-export interface PointSpec { id: string; name: string; x: number; y: number; r: number; owner: 'khaki' | 'olive'; base?: boolean }
+/** An objective (or the khaki base). reveal: taking it reads the olive radio net, so every olive soldier
+ *  shows for this many seconds. shelled: olive mortars come down on it just after khaki takes it. */
+export interface PointSpec { id: string; name: string; x: number; y: number; r: number; owner: 'khaki' | 'olive'; base?: boolean; reveal?: number; shelled?: boolean }
 
 /** Painted ground features, drawn once into the terrain layer. */
 export interface TerrainSpec {
   biome: 'desert' | 'alpine' | 'swamp' | 'urban'
   seed: number
-  /** Alpine: the ravine's centre line, painted as a dark cut. */
-  ravine?: Pt[]
-  /** Alpine: a frozen ford across the ravine. */
-  ford?: Pt
-  /** Roads as polylines (painted, and snow is slower off them). */
-  roads?: { pts: Pt[]; w: number; track?: boolean }[]
-  /** Wide pale bands (dry river beds). Cubic bezier: start, c1, c2, end. */
+  /** Wide pale bands (dry river beds), boot camp's. Cubic bezier: start, c1, c2, end. */
   wadis: [Pt, Pt, Pt, Pt][]
-  /** Dirt tracks. Width in px. */
+  /** Dirt tracks, boot camp's. Width in px. */
   tracks: { pts: [Pt, Pt, Pt, Pt]; w: number; ruts?: boolean }[]
-  /** Painted from the map lab: rivers, streets, marsh, lakes, town ground, fords and bridges. */
+  /** Painted from the map lab: rivers, ravines, dry washes, streets, marsh, lakes, town ground, fords and bridges.
+   *  A crossing with `live` set is drawn by the renderer as it stands (a bridge sappers can blow). */
   paint?: {
-    lines: { k: 'road' | 'river'; w: number; pts: Pt[] }[]
+    lines: { k: 'road' | 'river' | 'ravine' | 'wadi'; w: number; pts: Pt[]; track?: boolean }[]
     areas: { k: 'marsh' | 'water' | 'paved'; pts: Pt[] }[]
-    crossings: { k: 'ford' | 'bridge'; x: number; y: number; r: number; a: number; blow?: boolean; broken?: boolean }[]
+    crossings: { k: 'ford' | 'bridge'; x: number; y: number; r: number; a: number; blow?: boolean; broken?: boolean; live?: boolean }[]
   }
   /** Dashed tape around the khaki start area. */
   tape: { x: number; y: number; w: number; h: number; label: string }
@@ -108,12 +105,14 @@ export interface MissionDef {
   onBlast?(sim: Sim, x: number, y: number, r: number, dmg: number, side?: Side): void
   /** A convoy truck was destroyed. */
   onCargoLost?(sim: Sim, truck: Unit): void
-  /** Extra things to draw on the map that the mission owns (a bridge). */
-  bridge?(sim: Sim): { x1: number; y1: number; x2: number; y2: number; hp: number; maxHp: number; blown: boolean; charge: number } | null
+  /** Bridges olive sappers come for, drawn live: their two ends, damage, the sappers' fuse, blown or not. */
+  bridges?(sim: Sim): { x1: number; y1: number; x2: number; y2: number; hp: number; maxHp: number; blown: boolean; charge: number }[]
   /** A tutorial (boot camp) says what to press next. `picked` is the squad the player has picked, `armed` the armed power. */
   coach?(sim: Sim, ui: { picked: Squad | null; armed: string | null }): Coach | null
-  /** Deep water that fills crossing number i (of terrain.paint.crossings) once it's gone: a blown bridge. */
+  /** Deep water (or the ravine) that fills crossing number i (of terrain.paint.crossings) once it's gone: a blown bridge. */
   crossingWater?(i: number): ObstacleSpec[]
+  /** Crossing number i just went down (engineers blew the bridge): a convoy may need another road. */
+  onCrossingDown?(sim: Sim, i: number): void
   /** Commendations only this mission has. */
   missionRibbons?(sim: Sim, win: boolean): { id: string; name: string; on: boolean; how: string }[]
 }
