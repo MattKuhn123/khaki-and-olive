@@ -10,7 +10,7 @@
 //   read the olive radio net or are zeroed for olive mortars when taken, a mortar barrage, bridges olive
 //   sappers come to blow, a detour road for the convoy if its bridge goes, and a late olive tank.
 import { STATS, type UnitKind } from '../data/stats'
-import { MAPS, type CustomMap, type CustomWave } from '../data/maps'
+import { CLIFF_DROP, MAPS, type CustomMap, type CustomWave } from '../data/maps'
 import { inPoly } from '../sim/world'
 import { segPointDist, type Pt } from '../sim/geom'
 import { isCargo, type Sim } from '../sim/sim'
@@ -72,15 +72,16 @@ export function waterPieces(m: CustomMap, only?: number): ObstacleSpec[] {
   return out
 }
 
-/** Cliff faces as chains of pieces along every cliff line: no gaps, fords and bridges don't open them. */
+/** Cliff faces as chains of pieces along every cliff line, covering the rock face that hangs down the
+ *  screen below it (CLIFF_DROP): no gaps, and fords and bridges don't open them. */
 export function cliffPieces(m: CustomMap): ObstacleSpec[] {
   const out: ObstacleSpec[] = []
   for (const L of m.lines) {
     if (L.k !== 'cliff') continue
-    const R = Math.max(6, L.w / 2), step = Math.max(4, R * 0.7)
+    const R = Math.max(6, L.w / 2), step = Math.max(4, R * 0.7), drop = L.w * CLIFF_DROP, rows = Math.max(1, Math.ceil(drop / R) - 1)
     for (let i = 1; i < L.pts.length; i++) {
       const a = L.pts[i - 1], b = L.pts[i], d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.max(1, Math.ceil(d / step))
-      for (let j = i === 1 ? 0 : 1; j <= n; j++) out.push({ k: 'cliff', x: Math.round(a.x + ((b.x - a.x) * j) / n), y: Math.round(a.y + ((b.y - a.y) * j) / n), r: Math.round(R) })
+      for (let j = i === 1 ? 0 : 1; j <= n; j++) for (let k = 0; k <= rows; k++) out.push({ k: 'cliff', x: Math.round(a.x + ((b.x - a.x) * j) / n), y: Math.round(a.y + ((b.y - a.y) * j) / n + (drop * k) / rows), r: Math.round(R) })
     }
   }
   return out

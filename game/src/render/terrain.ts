@@ -2,6 +2,7 @@
 import type { MissionDef } from '../missions/types'
 import { mulberry32 } from '../sim/geom'
 import { STATS } from '../data/stats'
+import { CLIFF_DROP } from '../data/maps'
 import type { World } from '../sim/world'
 
 export const TS = 2
@@ -229,7 +230,6 @@ function paintMap(g: CanvasRenderingContext2D, r: () => number, P: Paint, biome:
     if (L.pts.length < 2) continue
     line(L.pts, L.w * 1.6, cut[0]); line(L.pts, L.w * 1.2, cut[1]); line(L.pts, L.w * 0.85, cut[2]); line(L.pts, Math.max(3, L.w * 0.2), cut[3])
   }
-  for (const L of P.lines.filter(l => l.k === 'cliff')) if (L.pts.length >= 2) drawCliff(g, r, L.pts, L.w, biome)
   for (const L of P.lines.filter(l => l.k === 'road')) {
     if (L.pts.length < 2) continue
     if (town) { line(L.pts, L.w + 6, '#8a857a'); line(L.pts, L.w, '#5e5d59'); g.setLineDash([8, 9]); line(L.pts, 1.4, 'rgba(230,220,180,.6)'); g.setLineDash([]) }
@@ -238,58 +238,73 @@ function paintMap(g: CanvasRenderingContext2D, r: () => number, P: Paint, biome:
     else if (swamp) { line(L.pts, L.w + 8, 'rgba(90,80,52,.45)'); line(L.pts, L.w, '#9b8c62'); g.setLineDash([4, 5]); line(L.pts.map(p => ({ x: p.x - 4, y: p.y })), 1.5, 'rgba(100,84,56,.5)'); g.setLineDash([]) }
     else { line(L.pts, L.w + 6, 'rgba(170,140,94,.3)'); line(L.pts, L.w, 'rgba(170,140,94,.5)') }
   }
+  // cliffs over roads: a road drawn into a cliff stops at it
+  for (const L of P.lines.filter(l => l.k === 'cliff')) if (L.pts.length >= 2) drawCliff(g, r, L.pts, L.w, biome)
   for (const c of P.crossings) if (!c.blow && !c.broken && !c.live) drawCrossing(g, c, biome)
 }
-/** A cliff face from above: the high ground on the left going from the first dot to the last (lit, with a
- *  crisp lip), the face itself as broken angular rock slabs, a shadow and fallen scree at the foot. */
+/** A cliff: the high ground is a raised shelf, seen at the table's tilt like the upright soldiers, so its
+ *  rock face hangs down the screen from a crisp lip, with ledges and cracks, a shadow and fallen boulders
+ *  at the foot. The high side is on the left going from the first dot to the last. Each ground type has
+ *  its own rock and its own touch: snow on the lip, moss in the swamp, broken brick in town, drifted sand. */
 function drawCliff(g: CanvasRenderingContext2D, r: () => number, pts: { x: number; y: number }[], w: number, biome: string) {
   const snow = biome === 'alpine', swamp = biome === 'swamp', town = biome === 'urban'
-  // [top ground, lip, light slab, dark slab, crack, shadow, scree]
-  const c = snow ? ['rgba(240,246,250,.55)', '#f4f8fb', '#9aa3ae', '#6c7480', '#3e444c', 'rgba(50,62,80,.3)', '#8a929c']
-    : swamp ? ['rgba(150,150,110,.3)', '#a8a07a', '#7d775c', '#5c5842', '#34311f', 'rgba(30,34,20,.32)', '#6e6a50']
-    : town ? ['rgba(200,196,186,.3)', '#c9c3b5', '#948e82', '#6e695f', '#3f3c36', 'rgba(30,30,30,.3)', '#857f74']
-    : ['rgba(236,214,170,.22)', '#e2cc9e', '#b39068', '#8a6a48', '#4e3a26', 'rgba(70,46,24,.3)', '#a3825c']
-  // the line as short segments, each with its left normal (toward the high side)
+  // [lip, light ledge, face, crack, shadow, boulder]
+  const c = snow ? ['#f4f8fb', '#a9b1bb', '#6c7480', '#3a4048', 'rgba(50,62,80,.32)', '#8f98a3']
+    : swamp ? ['#a8a07a', '#857f62', '#5c5842', '#2f2c1c', 'rgba(30,34,20,.35)', '#76715a']
+    : town ? ['#cfc9bb', '#9b958a', '#6e695f', '#3a3732', 'rgba(30,30,30,.32)', '#8b857a']
+    : ['#e2cc9e', '#b39068', '#8a6a48', '#4a3622', 'rgba(70,46,24,.32)', '#a3825c']
   const seg: { x: number; y: number; nx: number; ny: number; dx: number; dy: number; l: number }[] = []
   for (let i = 1; i < pts.length; i++) {
     const a = pts[i - 1], b = pts[i], l = Math.hypot(b.x - a.x, b.y - a.y) || 1
     seg.push({ x: a.x, y: a.y, dx: (b.x - a.x) / l, dy: (b.y - a.y) / l, nx: (b.y - a.y) / l, ny: -(b.x - a.x) / l, l })
   }
-  const off = (d: number) => {
-    const out: { x: number; y: number }[] = []
-    pts.forEach((p, i) => {
-      const A = seg[Math.max(0, i - 1)], B = seg[Math.min(seg.length - 1, i)]
-      let nx = A.nx + B.nx, ny = A.ny + B.ny; const n = Math.hypot(nx, ny) || 1; nx /= n; ny /= n
-      const k = 1 / Math.max(0.5, nx * B.nx + ny * B.ny) // keep the width at bends
-      out.push({ x: p.x + nx * d * k, y: p.y + ny * d * k })
-    })
-    return out
+  // the line pushed d px toward the high side
+  const off = (d: number) => pts.map((p, i) => {
+    const A = seg[Math.max(0, i - 1)], B = seg[Math.min(seg.length - 1, i)]
+    let nx = A.nx + B.nx, ny = A.ny + B.ny; const n = Math.hypot(nx, ny) || 1; nx /= n; ny /= n
+    const k = 1 / Math.max(0.5, nx * B.nx + ny * B.ny)
+    return { x: p.x + nx * d * k, y: p.y + ny * d * k }
+  })
+  const line = (q: { x: number; y: number }[]) => { g.beginPath(); q.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))) }
+  const stroke = (q: { x: number; y: number }[], lw: number, col: string) => { g.strokeStyle = col; g.lineWidth = lw; line(q); g.stroke() }
+  const strip = (top: { x: number; y: number }[], bot: { x: number; y: number }[], col: string) => { g.fillStyle = col; line(top); for (let i = bot.length - 1; i >= 0; i--) g.lineTo(bot[i].x, bot[i].y); g.closePath(); g.fill() }
+  const jag = (q: { x: number; y: number }[], amt: number, step: number) => { const out: { x: number; y: number }[] = []; for (let i = 1; i < q.length; i++) { const a = q[i - 1], b = q[i], n = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / step)); for (let k = i === 1 ? 0 : 1; k <= n; k++) { const t = k / n; out.push({ x: a.x + (b.x - a.x) * t + (r() - 0.5) * amt, y: a.y + (b.y - a.y) * t + (r() - 0.5) * amt }) } } return out }
+  const blob = (x: number, y: number, rx: number, ry: number, col: string) => { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fill() }
+  const boulder = (cx: number, cy: number, R: number) => {
+    const n = 6 + Math.floor(r() * 3), a0 = r() * 6, poly: [number, number][] = []
+    for (let i = 0; i < n; i++) { const a = a0 + (i / n) * Math.PI * 2, rr = R * (0.75 + r() * 0.3); poly.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * 0.85]) }
+    const path = (dx = 0, dy = 0) => { g.beginPath(); poly.forEach(([x, y], i) => (i ? g.lineTo(x + dx, y + dy) : g.moveTo(x + dx, y + dy))); g.closePath() }
+    g.fillStyle = c[4]; path(2.5, 3.5); g.fill()
+    g.fillStyle = r() < 0.5 ? c[1] : c[5]; path(); g.fill()
+    g.fillStyle = c[0]; g.globalAlpha = 0.5; g.beginPath(); g.moveTo(cx, cy); for (const [x, y] of poly) if (y < cy + R * 0.2) g.lineTo(x, y); g.closePath(); g.fill(); g.globalAlpha = 1
+    g.strokeStyle = c[3]; g.lineWidth = 0.9; path(); g.stroke()
+    if (snow) blob(cx - R * 0.1, cy - R * 0.45, R * 0.55, R * 0.25, 'rgba(244,248,251,.95)')
+    if (swamp && r() < 0.5) blob(cx + R * 0.2, cy - R * 0.4, R * 0.4, R * 0.2, 'rgba(84,104,52,.8)')
   }
-  const stroke = (q: { x: number; y: number }[], lw: number, col: string) => { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); q.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.stroke() }
-  const h = w / 2
-  g.save(); g.lineCap = 'butt'; g.lineJoin = 'round'
-  stroke(off(-h - w * 0.5), w * 1.2, c[5]) // shadow cast on the low ground
-  stroke(off(h + w * 0.35), w * 0.7, c[0]) // sunlit ground along the top
-  stroke(pts, w, c[3]) // the face
-  // broken rock along the face: big dark buttresses reaching to the foot, then lit facets on their upper part
-  for (const S of seg) {
-    const P = (x: number, y: number, u: number, v: number) => [x + S.dx * u + S.nx * v, y + S.dy * u + S.ny * v] as const
-    for (let t = -4; t < S.l; t += 7 + r() * 9) {
-      const x = S.x + S.dx * t, y = S.y + S.dy * t, sw = 8 + r() * 10, bot = -h * (0.6 + r() * 0.7)
-      g.fillStyle = r() < 0.5 ? c[3] : c[4]
-      g.beginPath(); g.moveTo(...P(x, y, 0, h)); g.lineTo(...P(x, y, sw, h)); g.lineTo(...P(x, y, sw * (0.7 + r() * 0.4), bot)); g.lineTo(...P(x, y, sw * (0.2 + r() * 0.3), bot - r() * 4)); g.lineTo(...P(x, y, -r() * 3, bot * 0.6)); g.closePath(); g.fill()
-      const mid = h * (r() * 0.6 - 0.4)
-      g.fillStyle = r() < 0.6 ? c[2] : c[6]
-      g.beginPath(); g.moveTo(...P(x, y, sw * 0.1, h)); g.lineTo(...P(x, y, sw * 0.85, h)); g.lineTo(...P(x, y, sw * (0.5 + r() * 0.4), mid)); g.lineTo(...P(x, y, sw * 0.15, mid + r() * 4)); g.closePath(); g.fill()
-      g.strokeStyle = c[4]; g.lineWidth = 0.9; g.beginPath(); g.moveTo(...P(x, y, sw, h)); g.lineTo(...P(x, y, sw * (0.7 + r() * 0.3), bot)); g.stroke()
-    }
+  const h = w / 2, drop = w * CLIFF_DROP
+  g.save(); g.lineCap = 'round'; g.lineJoin = 'round'
+  const lip = jag(off(h * 0.2), 2.5, 5), foot = lip.map(p => ({ x: p.x + (r() - 0.5) * 4, y: p.y + drop + (r() - 0.5) * 5 }))
+  const down = (q: { x: number; y: number }[], k: number) => q.map(p => ({ x: p.x, y: p.y + k }))
+  strip(down(off(h * 0.2), drop), down(off(-w * 0.9), drop + 10), c[4]) // shadow on the low ground
+  if (!snow && !swamp && !town) strip(down(off(h * 0.2), drop + 2), down(off(-w * 0.5), drop + 6), 'rgba(214,190,140,.35)') // drifted sand at the foot
+  if (swamp) strip(down(off(h * 0.2), drop + 1), down(off(-w * 0.3), drop + 4), 'rgba(48,58,40,.45)') // a wet, dark foot
+  strip(lip, foot, c[2]) // the face
+  // ledges across the face, lit on top, and cracks running down it
+  for (const f of [0.35, 0.65]) { const L = lip.map((p, i) => ({ x: p.x, y: p.y + (foot[i].y - p.y) * f + (r() - 0.5) * 3 })); stroke(L, 2, c[1]); stroke(down(L, 1.6), 1, c[3]) }
+  for (let i = 0; i < lip.length; i++) {
+    const p = lip[i]; if (r() < 0.5) continue
+    const len = (foot[i].y - p.y) * (0.4 + r() * 0.6)
+    g.strokeStyle = r() < 0.6 ? c[3] : c[1]; g.lineWidth = 0.9 + r() * 1.4; g.beginPath(); g.moveTo(p.x, p.y + 1); g.lineTo(p.x + (r() - 0.5) * 3, p.y + len); g.stroke()
   }
-  stroke(off(h), Math.max(1.4, w * 0.08), c[1]) // the crisp lip
-  stroke(off(-h), 1.2, c[4])
-  // fallen scree at the foot
-  for (const S of seg) for (let t = 0; t < S.l; t += 4 + r() * 8) {
-    const v = -h * 0.7 - r() * w * 0.9, x = S.x + S.dx * t + S.nx * v, y = S.y + S.dy * t + S.ny * v, s = 1 + r() * 2.6
-    g.fillStyle = r() < 0.5 ? c[6] : c[3]; g.beginPath(); g.moveTo(x - s, y); g.lineTo(x, y - s * 0.8); g.lineTo(x + s, y + s * 0.2); g.lineTo(x - s * 0.2, y + s); g.closePath(); g.fill()
+  if (swamp) for (const p of lip) if (r() < 0.35) { const len = 4 + r() * drop * 0.5; g.strokeStyle = 'rgba(70,92,44,.85)'; g.lineWidth = 1.6 + r() * 1.5; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x + (r() - 0.5) * 2, p.y + len); g.stroke() } // moss hanging down
+  stroke(lip, Math.max(1.8, w * 0.1), c[0]) // the crisp lip
+  if (snow) { stroke(down(jag(lip, 1.5, 4), -1.5), Math.max(3, w * 0.2), 'rgba(246,250,252,.95)'); for (const p of lip) if (r() < 0.3) blob(p.x, p.y + 3 + r() * drop * 0.3, 1.5 + r() * 2, 2 + r() * 3, 'rgba(240,246,250,.85)') } // snow on the lip, dripping down
+  if (swamp) for (const p of lip) if (r() < 0.25) blob(p.x, p.y - 1, 2.5 + r() * 3, 1.6 + r() * 1.5, 'rgba(84,104,52,.85)') // moss on top
+  // fallen boulders at the foot (and broken brick in town)
+  for (const S of seg) for (let t = 0; t < S.l; t += w * (0.4 + r() * 0.5)) {
+    const x = S.x + S.dx * t, y = S.y + S.dy * t + drop + 3 + r() * 6
+    boulder(x, y, w * (0.15 + r() * 0.2))
+    if (town && r() < 0.6) { g.save(); g.translate(x + (r() - 0.5) * w, y + r() * 6); g.rotate(r() * 3); g.fillStyle = r() < 0.5 ? '#8e5a44' : '#7a4c3a'; g.fillRect(-3, -1.6, 6, 3.2); g.restore() }
   }
   g.restore()
 }
