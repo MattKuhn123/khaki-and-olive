@@ -1088,7 +1088,7 @@ export class Sim {
     for (let a = 0; a < 16; a++) for (const rr of [minD, (minD + maxD) / 2, maxD]) {
       const ang = (a / 16) * Math.PI * 2, x = e.x + Math.cos(ang) * rr, y = e.y + Math.sin(ang) * rr
       if (x < 12 || y < 12 || x > this.W - 12 || y > this.H - 12) continue
-      if (Wd.blocked[Wd.cellOf(x, y)] || Wd.pointBlocked(x, y)) continue
+      if (Wd.shut(Wd.cellOf(x, y), m.armored) || Wd.pointBlocked(x, y, m.armored)) continue
       const p = { x, y }; if ((ok && !ok(p)) || !this.world.los(p, e)) continue
       let sc = Math.hypot(x - m.x, y - m.y) - (Wd.hasCover(p) ? 30 : 0) - (Wd.inScrub(p) ? 12 : 0)
       if (taken.some(t => Math.hypot(t.x - x, t.y - y) < 16)) sc += 60

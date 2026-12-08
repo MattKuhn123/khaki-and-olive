@@ -5,18 +5,21 @@
 //   gate        a gate or roadblock: it opens, and the road behind it with it
 //   rebuild     a bridge that starts broken: it goes back up, and the river can be crossed there
 //   mines       a minefield: the mines are lifted, and the ground is safe again
+//   cut         a stretch of barbed wire: cut, it leaves a gap men can get through (tanks and trucks
+//               flatten a stretch just by driving over it, see wireTick)
 // Minefields are deadly until then: anyone, either side, who walks onto a mine sets it off.
 import { rowOf, STATS } from '../data/stats'
-import { mulberry32, type Pt } from './geom'
+import { mulberry32, segPointDist, type Pt } from './geom'
 import type { Sim } from './sim'
 import type { Job, JobKind, Squad, Unit } from './types'
 import type { Obstacle } from './world'
 import { wreckFlak } from './emplacements'
+import { wireStretches } from './wire'
 
 /** A bridge's two ends: this far from its middle, across the river. */
 export const BRIDGE_END = 47
-const NAMES: Record<JobKind, string> = { blowBridge: 'bridge', blowBld: 'building', gate: 'gate', rebuild: 'broken bridge', mines: 'minefield' }
-const obOf = new WeakMap<Job, Obstacle>()
+const NAMES: Record<JobKind, string> = { blowBridge: 'bridge', blowBld: 'building', gate: 'gate', rebuild: 'broken bridge', mines: 'minefield', cut: 'wire' }
+const obOf = new WeakMap<Job, Obstacle | Obstacle[]>()
 
 export const isEngineer = (u: Unit) => !!rowOf(u.kind).engineer
 export const hasEngineers = (sq: Squad) => sq.members.some(m => m.alive && isEngineer(m))
@@ -25,12 +28,18 @@ const mid = (l: Pt[]) => ({ x: l.reduce((a, p) => a + p.x, 0) / l.length, y: l.r
 /** Every job on the map: from its obstacles (gates, minefields, buildings marked to blow) and its bridges. */
 export function buildJobs(sim: Sim): Job[] {
   const jobs: Job[] = []
-  const add = (j: Omit<Job, 'id' | 'name' | 'work' | 'done'>, o?: Obstacle) => { const job: Job = { ...j, id: jobs.length + 1, name: NAMES[j.k], work: 0, done: false }; if (o) obOf.set(job, o); jobs.push(job) }
+  const add = (j: Omit<Job, 'id' | 'name' | 'work' | 'done'>, o?: Obstacle | Obstacle[]) => { const job: Job = { ...j, id: jobs.length + 1, name: NAMES[j.k], work: 0, done: false }; if (o) obOf.set(job, o); jobs.push(job) }
   for (const o of sim.world.ob) {
     if (o.k === 'gate' || (o.k === 'bld' && o.blow)) add({ k: o.k === 'gate' ? 'gate' : 'blowBld', x: o.x + o.w / 2, y: o.y + o.h / 2, r: Math.max(o.w, o.h) / 2, a: 0, box: { x: o.x, y: o.y, w: o.w, h: o.h } }, o)
     else if (o.k === 'post' && o.post === 'aa') { add({ k: 'blowBld', x: o.x, y: o.y, r: o.r, a: 0, box: { x: o.x - o.r, y: o.y - o.r, w: o.r * 2, h: o.r * 2 }, flak: true }, o); jobs[jobs.length - 1].name = 'flak gun' }
     else if (o.k === 'mines') add({ k: 'mines', x: o.x, y: o.y, r: o.r, a: 0, mines: layMines(o) }, o)
   }
+  // barbed wire: one job for every stretch
+  const wire = sim.world.wireOb
+  if (wire.length) wireStretches(sim.mission.terrain.paint?.lines ?? []).forEach((st, ch) => {
+    const mx = (st.a.x + st.b.x) / 2, my = (st.a.y + st.b.y) / 2
+    add({ k: 'cut', x: mx, y: my, r: Math.hypot(st.b.x - st.a.x, st.b.y - st.a.y) / 2, a: Math.atan2(st.b.y - st.a.y, st.b.x - st.a.x), seg: st }, wire.filter(o => o.ch === ch))
+  })
   ;(sim.mission.terrain.paint?.crossings ?? []).forEach((c, i) => {
     if (c.k === 'bridge' && (c.blow || c.broken)) add({ k: c.broken ? 'rebuild' : 'blowBridge', x: c.x, y: c.y, r: c.r, a: c.a, cross: i })
   })
@@ -44,6 +53,7 @@ function layMines(o: Obstacle): Pt[] {
 
 /** How far p is from where an engineer can work on the job (0 = right at it). */
 export function jobDist(job: Job, p: Pt) {
+  if (job.seg) { const g = job.seg; return Math.max(0, segPointDist(g.a.x, g.a.y, g.b.x, g.b.y, p.x, p.y) - g.w / 2) }
   if (job.box) { const b = job.box; return Math.hypot(Math.max(b.x - p.x, 0, p.x - b.x - b.w), Math.max(b.y - p.y, 0, p.y - b.y - b.h)) }
   const d = Math.hypot(p.x - job.x, p.y - job.y)
   return job.k === 'mines' ? Math.max(0, d - job.r) : Math.max(0, d - BRIDGE_END)
@@ -53,7 +63,7 @@ export function jobAt(sim: Sim, p: Pt, pad = 16): Job | null {
   let best: Job | null = null, bd = pad
   for (const j of sim.jobs) {
     if (j.done) continue
-    const d = j.box || j.k === 'mines' ? jobDist(j, p) : Math.max(0, Math.hypot(p.x - j.x, p.y - j.y) - Math.max(j.r, 30))
+    const d = j.box || j.seg || j.k === 'mines' ? jobDist(j, p) : Math.max(0, Math.hypot(p.x - j.x, p.y - j.y) - Math.max(j.r, 30))
     if (d <= bd) { bd = d; best = j }
   }
   return best
@@ -61,7 +71,11 @@ export function jobAt(sim: Sim, p: Pt, pad = 16): Job | null {
 /** Where the crew goes to work: the open spot by the job nearest to them (the near bank, the near side of a gate). */
 export function jobSpot(sim: Sim, job: Job, from: Pt): Pt {
   const cands: Pt[] = []
-  if (job.box) {
+  if (job.seg) {
+    // either side of the wire, by the middle of the stretch
+    const g = job.seg, nx = -Math.sin(job.a), ny = Math.cos(job.a), o = g.w / 2 + 12
+    for (const s of [-1, 1]) for (const t of [0.5, 0.25, 0.75]) cands.push({ x: g.a.x + (g.b.x - g.a.x) * t + nx * o * s, y: g.a.y + (g.b.y - g.a.y) * t + ny * o * s })
+  } else if (job.box) {
     const b = job.box, o = 13
     for (const t of [0.25, 0.5, 0.75]) cands.push({ x: b.x + b.w * t, y: b.y - o }, { x: b.x + b.w * t, y: b.y + b.h + o }, { x: b.x - o, y: b.y + b.h * t }, { x: b.x + b.w + o, y: b.y + b.h * t })
   } else if (job.k === 'mines') {
@@ -78,15 +92,16 @@ export function jobSpot(sim: Sim, job: Job, from: Pt): Pt {
 
 const ORDER_LINE: Record<JobKind, string> = {
   blowBridge: 'Moving to wire the bridge!', blowBld: 'Moving to rig that building!', gate: 'On our way to the gate!',
-  rebuild: 'Moving to fix the bridge!', mines: 'Moving to sweep the minefield!',
+  rebuild: 'Moving to fix the bridge!', mines: 'Moving to sweep the minefield!', cut: 'Moving up to cut the wire!',
 }
 const START_LINE: Record<JobKind, string> = {
   blowBridge: 'Charges going on the bridge. Keep them off us!', blowBld: 'Rigging the building. Cover us!', gate: 'Working the gate. Cover us!',
-  rebuild: 'Hammering the bridge back together. Cover us!', mines: 'Sweeping for mines. Nobody walk in here!',
+  rebuild: 'Hammering the bridge back together. Cover us!', mines: 'Sweeping for mines. Nobody walk in here!', cut: 'Cutting the wire. Cover us!',
 }
 const DONE_LINE: Record<JobKind, [string, string]> = {
   blowBridge: ['BRIDGE BLOWN', 'Fire in the hole! The bridge is gone.'], blowBld: ['BUILDING DOWN', 'Fire in the hole! That building is rubble.'],
   gate: ['GATE OPEN', 'Gate is open. Road is clear!'], rebuild: ['BRIDGE UP', 'Bridge is up. You can cross!'], mines: ['MINES CLEARED', 'Minefield is clear. Safe to walk!'],
+  cut: ['WIRE CUT', 'Wire is cut. Go, go, go!'],
 }
 
 /** Send a squad's engineers to a job. Everyone in the squad goes; only the engineers work. */
@@ -108,6 +123,7 @@ export function orderJob(sim: Sim, sq: Squad, job: Job, quiet = false): boolean 
 /** Every tick: mines go off under whoever steps on them; engineers at their job work on it. */
 export function jobsTick(sim: Sim, dt: number) {
   const E = STATS.engineers
+  if (sim.world.wireOb.length) wireTick(sim)
   for (const job of sim.jobs) {
     if (job.done) continue
     if (job.mines) { minesTick(sim, job); if (job.done) continue }
@@ -141,8 +157,8 @@ function minesTick(sim: Sim, job: Job) {
 export function finishJob(sim: Sim, job: Job, quiet = false) {
   if (job.done) return
   job.done = true; job.doneAt = sim.t
-  const W = sim.world, E = STATS.engineers, ob = obOf.get(job)
-  if (job.k === 'gate' || job.k === 'mines') { if (ob) W.removeObstacles([ob]); if (job.mines) job.mines = [] }
+  const W = sim.world, E = STATS.engineers, got = obOf.get(job), obs = !got ? [] : Array.isArray(got) ? got : [got], ob = obs[0]
+  if (job.k === 'gate' || job.k === 'mines' || job.k === 'cut') { W.removeObstacles(obs); if (job.mines) job.mines = [] }
   if (job.k === 'blowBld') {
     const b = job.box!
     if (ob) W.removeObstacles([ob])
@@ -167,12 +183,27 @@ export function finishJob(sim: Sim, job: Job, quiet = false) {
     W.removeObstacles(wet)
   }
   // anyone whose route ran through here picks a new one
-  for (const u of sim.units) if (u.alive && u.path && u.spot && u.path.some(p => Math.hypot(p.x - job.x, p.y - job.y) < job.r + 90)) { u.path = W.findPath(u.x, u.y, u.spot.x, u.spot.y, u.squad.order.stance, u.armored); u.pi = 0 }
-  if (!quiet && !job.flak) { const [c, line] = DONE_LINE[job.k]; sim.callout(job.x, job.y - job.r - 10, c, '#e6d39e'); if (!job.k.startsWith('blow')) sim.emit({ e: 'sfx', kind: 'grenade', x: job.x, y: job.y })
+  // (a gap in the wire: every man still on his way looks again, since men held up at the wire had no way through)
+  for (const u of sim.units) if (u.alive && u.path && u.spot && ((job.k === 'cut' && !u.armored) || u.path.some(p => Math.hypot(p.x - job.x, p.y - job.y) < job.r + 90))) { u.path = W.findPath(u.x, u.y, u.spot.x, u.spot.y, u.squad.order.stance, u.armored); u.pi = 0 }
+  if (!quiet && !job.flak) { const [c, line] = DONE_LINE[job.k]; sim.callout(job.x, job.y - job.r - 10, c, '#e6d39e'); if (!job.k.startsWith('blow')) sim.emit({ e: 'sfx', kind: job.k === 'cut' ? 'spark' : 'grenade', x: job.x, y: job.y })
     const crew = sim.squads.find(q => q.order.job === job.id && sim.aliveOf(q).length)
     sim.radio(crew?.name ?? 'Engineers', line) }
   // the crew takes cover where it stands
   for (const sq of sim.squads) if (sq.order.job === job.id && sim.aliveOf(sq).length) { const c = mid(sim.aliveOf(sq)); sim.issue(sq, 'defend', c.x, c.y, true, null, { sector: null }) }
+}
+/** Tanks and trucks flatten the barbed wire they drive over: that stretch is gone, a gap men can follow through. */
+function wireTick(sim: Sim) {
+  const pad = STATS.wire.crush
+  for (const u of sim.units) {
+    if (!u.alive || !(u.armored || u.squad.role === 'convoy')) continue
+    for (const job of sim.jobs) {
+      if (job.done || !job.seg || Math.abs(u.x - job.x) > job.r + 40 || Math.abs(u.y - job.y) > job.r + 40) continue
+      if (jobDist(job, u) > 12 + pad) continue
+      finishJob(sim, job, true)
+      sim.emit({ e: 'sfx', kind: 'spark', x: job.x, y: job.y })
+      if (u.side === 'khaki') sim.callout(job.x, job.y - 16, 'WIRE DOWN', '#e6d39e')
+    }
+  }
 }
 /** Mines still in the ground, for the renderer and tests. */
 export const minesLeft = (job: Job) => job.mines?.length ?? 0

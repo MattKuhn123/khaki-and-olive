@@ -275,6 +275,11 @@ export const STATS = {
   // comes within `trigger` px of a mine sets it off: a blast `radius` px wide doing `damage`. Men pick
   // routes round a minefield where they can (a step inside counts x`pathCost`), but go through if they must.
   mines: { per: 2.2, min: 4, trigger: 9, radius: 30, damage: 160, pathCost: 12 },
+  // Barbed wire (drawn in the map lab): men can't get through it anywhere. Tanks and trucks drive over it and
+  // flatten the stretch they touch (`crush` px past the wire's edge counts as touching). Engineers cut the
+  // stretch they're sent to (STATS.engineers.work seconds). A wire line is made of stretches `gap` px long,
+  // so a gap is always about that wide.
+  wire: { gap: 44, crush: 6 },
 
   // ---------------- Objectives ----------------
   capture: { ratePerMan: 3.5, maxMen: 3, baseMult: 0.5 },  // progress points per second (100 to capture); the khaki trucks fall at half speed

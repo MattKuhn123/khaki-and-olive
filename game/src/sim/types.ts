@@ -131,7 +131,7 @@ export interface RifleState { readyAt: number; called: number }
 /** Engineer jobs, marked on the map in the map maker. blowBridge / blowBld: blow it up. gate: open it.
  *  rebuild: put a broken bridge back. mines: clear a minefield. (x, y) is the middle; r is about how
  *  big it is (for pressing on it); a crossing runs along a river at angle a. */
-export type JobKind = 'blowBridge' | 'blowBld' | 'gate' | 'rebuild' | 'mines'
+export type JobKind = 'blowBridge' | 'blowBld' | 'gate' | 'rebuild' | 'mines' | 'cut'
 export interface Job {
   id: number; k: JobKind; name: string
   x: number; y: number; r: number; a: number
@@ -141,6 +141,8 @@ export interface Job {
   cross?: number
   /** a minefield's mines, until they go off or are cleared */
   mines?: Pt[]
+  /** a stretch of barbed wire (cut): its two ends and how thick it is */
+  seg?: { a: Pt; b: Pt; w: number }
   /** a flak gun, not a building (blowBld) */
   flak?: boolean
   /** seconds of work done so far (STATS.engineers.work finishes it) */
