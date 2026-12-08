@@ -22,21 +22,35 @@ export interface Briefing {
 
 export const BRIEFINGS: Record<string, Briefing> = {
   sandbox: {
-    orders: 'Troops. The junta holds the wadi crossing. Take the Mast first: it taps their radio. Then the Well. Then we hold. Expect them to hit back hard from the north.',
+    orders: 'Lieutenant, the enemy holds the wadi crossing. Take control of the control points in sectors A1 and C2. Expect heavy resistance from the north. HQ out.',
     marks: [
-      { k: 'arrow', side: 'olive', pts: [{ x: 1160, y: -20 }, { x: 1160, y: 200 }, { x: 1135, y: 395 }] },
-      { k: 'arrow', side: 'olive', pts: [{ x: 1330, y: -20 }, { x: 1300, y: 250 }, { x: 1185, y: 420 }] },
+      {
+        k: 'arrow',
+        side: 'olive',
+        pts: [{ x: 1160, y: -20 }, { x: 1160, y: 200 }, { x: 1135, y: 395 }],
+      },
+      {
+        k: 'arrow',
+        side: 'olive',
+        pts: [{ x: 1330, y: -20 }, { x: 1300, y: 250 }, { x: 1185, y: 420 }],
+      },
       { k: 'arrow', side: 'khaki', pts: [{ x: 560, y: 840 }, { x: 420, y: 560 }, { x: 385, y: 330 }] },
       { k: 'arrow', side: 'khaki', pts: [{ x: 650, y: 845 }, { x: 900, y: 640 }, { x: 1060, y: 530 }] },
       { k: 'ring', side: 'olive', x: 1122, y: 478, rx: 150, ry: 125, dash: 'dash' },
       { k: 'ring', side: 'olive', x: 760, y: 500, rx: 160, ry: 75, dash: 'dot' },
       { k: 'box', side: 'khaki', x: 470, y: 830, w: 220, h: 110 },
-      { k: 'note', side: 'olive', x: 1490, y: 210, text: "THEY'LL HIT BACK", size: 50, rot: -6, align: 'end' },
-      { k: 'note', side: 'olive', x: 1290, y: 650, text: 'ARTY?', rot: -4 },
-      { k: 'note', side: 'olive', x: 610, y: 610, text: 'patrol', size: 46 },
-      { k: 'note', side: 'khaki', x: 120, y: 450, text: '1. TAKE', rot: -5 },
-      { k: 'note', side: 'khaki', x: 830, y: 780, text: '2. TAKE', rot: -8 },
-      { k: 'note', side: 'khaki', x: 720, y: 925, text: 'guard these!', size: 50 },
+      {
+        k: 'note',
+        side: 'olive',
+        x: 1114,
+        y: 94,
+        text: 'Reinforcements',
+        size: 50,
+        rot: -6,
+        align: 'end',
+      },
+      { k: 'note', side: 'olive', x: 1012, y: 666, text: 'Artillery?', rot: -4, size: 46 },
+      { k: 'note', side: 'olive', x: 687, y: 518, text: 'patrol', size: 46 },
     ],
   },
   frost: {
