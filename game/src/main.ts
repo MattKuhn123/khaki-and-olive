@@ -26,7 +26,7 @@ import { sectorCenter, sectorName, type Sector } from './sim/sectors'
 import { BRIEFINGS, CAMPAIGNS } from './data/briefings'
 import { campaignState, isWon, newlyOpened } from './sim/campaign'
 import { briefingFor, drawBriefMap } from './ui/dossier'
-import { paintTitleScene } from './ui/title'
+import { paintTitleScene, stopTitleScene } from './ui/title'
 import './ui/dossier.css'
 import { makeGuard } from './ui/glitch'
 
@@ -681,7 +681,7 @@ let titleAwake = false
 function openTitle() {
   titleAwake = false; const t = $('title'); t.hidden = false; t.classList.remove('awake', 'leaving')
   $('titleStart').hidden = true; $('titlePress').hidden = false
-  requestAnimationFrame(() => paintTitleScene($('titleCv') as HTMLCanvasElement))
+  requestAnimationFrame(() => paintTitleScene($('titleCv')))
 }
 function wakeTitle() {
   if (titleAwake) return; titleAwake = true
@@ -692,7 +692,7 @@ function wakeTitle() {
 function leaveTitle() {
   if (!titleAwake || $('title').classList.contains('leaving')) return
   musicOutro(...TITLE_OUTRO); openMissions()
-  $('title').classList.add('leaving'); setTimeout(() => { $('title').hidden = true }, 450)
+  $('title').classList.add('leaving'); setTimeout(() => { $('title').hidden = true; stopTitleScene() }, 450)
 }
 // wake on click (a finger lift), not pointerdown: phones only allow sound to start on the lift
 $('title').addEventListener('click', () => { if (!titleAwake) wakeTitle() })
@@ -702,7 +702,9 @@ window.addEventListener('keydown', e => {
   e.stopImmediatePropagation()
   if (!titleAwake) { wakeTitle(); e.preventDefault() } else if (e.key === 'Enter' || e.key === ' ') { leaveTitle(); e.preventDefault() }
 }, true)
-window.addEventListener('resize', () => { if (!$('title').hidden) paintTitleScene($('titleCv') as HTMLCanvasElement) })
+// repaint the layers after a resize settles (each repaint restarts the pan)
+let titleResize = 0
+window.addEventListener('resize', () => { if ($('title').hidden) return; clearTimeout(titleResize); titleResize = window.setTimeout(() => { if (!$('title').hidden) paintTitleScene($('titleCv')) }, 150) })
 
 // ---------------- operations: the campaign index, one chapter per tab ----------------
 let msTab = 0
