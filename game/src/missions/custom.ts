@@ -78,8 +78,9 @@ function waveKinds(w: CustomWave): UnitKind[] {
   return [...Array(Math.min(1, w.rifles)).fill('rifle'), ...Array(w.mg).fill('mg'), ...Array(Math.max(0, w.rifles - 1)).fill('rifle'), ...Array(w.bazooka).fill('bazooka')]
 }
 
-export function customMission(id: string): MissionDef {
-  const M = () => MAPS.custom.find(c => c.id === id)!
+/** The mission for one map of a list: the game's list is MAPS.custom; the tests pass a frozen one. */
+export function customMission(id: string, list: () => CustomMap[] = () => MAPS.custom): MissionDef {
+  const M = () => list().find(c => c.id === id)!
   const base = (sim: Sim) => sim.points.find(p => p.base) ?? null
   const objectives = (sim: Sim) => sim.points.filter(p => !p.base)
   const waveGap = (n: number) => { const W = M().waves; return n < W.length ? Math.max(1, W[n].at - W[n - 1].at) : 1e9 }
@@ -145,7 +146,7 @@ export function customMission(id: string): MissionDef {
   return {
     id,
     /** Mission 3 on, in the order of the list in src/data/maps.ts. */
-    get number() { return 3 + MAPS.custom.findIndex(c => c.id === id) },
+    get number() { return 3 + list().findIndex(c => c.id === id) },
     get name() { return M().name }, get sub() { return M().sub }, get biome() { return BIOMES[M().biome] },
     get pitch() { return esc(M().briefing.pitch) },
     get size() { return M().size }, get mapSeed() { return 3000 + this.number },
@@ -158,7 +159,7 @@ export function customMission(id: string): MissionDef {
     get terrain() {
       const m = M()
       return {
-        biome: m.biome, seed: 3000 + MAPS.custom.indexOf(m), wadis: [], tracks: [],
+        biome: m.biome, seed: 3000 + list().indexOf(m), wadis: [], tracks: [],
         tape: { ...m.tape, label: goalOf(m) === 'escort' ? 'KHAKI START · CONVOY' : 'KHAKI START · COMMAND POST' },
         paint: { lines: m.lines, areas: m.areas, crossings: m.crossings.map(c => ({ ...c, a: crossingAngle(m, c) })) },
       }

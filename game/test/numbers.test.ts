@@ -2,7 +2,7 @@
 // (STATS.units[k].hp and the like) check every row of the table at once.
 import { describe, expect, it } from 'vitest'
 import { STATS, type OrderType, type PowerId, type SpecialId, type UnitKind, type WeaponId } from '../src/data/stats'
-import { sandbox, waveStart } from '../src/missions/sandbox'
+import { RANGE, rangeSandbox as sandbox } from './test-range'
 import { loadoutOk, reqOf } from '../src/sim/loadout'
 import { AIM_MIN, Sim } from '../src/sim/sim'
 import { dist } from '../src/sim/geom'
@@ -101,8 +101,9 @@ describe('Weapons', () => {
     for (const w of WEAPONS) {
       if (STATS.weapons[w].accuracy === undefined) continue
       const s = place(sim, 'khaki', [CARRIER[w]], 450, 450).members[0]
-      expect(S(sim).hitChance(s, tank, 0)).toBeCloseTo(STATS.weapons[w].accuracy!, 6)
-      expect(S(sim).hitChance(s, tank, STATS.weapons[w].range)).toBeCloseTo(STATS.weapons[w].accuracy! * (1 - STATS.weapons[w].falloff!), 6)
+      const size = STATS.units.tank.profile // how easy the tank is to hit scales both alike
+      expect(S(sim).hitChance(s, tank, 0)).toBeCloseTo(STATS.weapons[w].accuracy! * size, 6)
+      expect(S(sim).hitChance(s, tank, STATS.weapons[w].range)).toBeCloseTo(STATS.weapons[w].accuracy! * (1 - STATS.weapons[w].falloff!) * size, 6)
     }
   })
   it('the flamethrower never misses: everything in its cone burns', () => {
@@ -129,7 +130,7 @@ describe('Weapons', () => {
     const far = big(place(sim, 'olive', ['rifle'], 450 - STATS.weapons.bazooka.splash! - 6, 300).members[0])
     dice(sim, [0]); S(sim).shoot(s, t)
     s.cool = 99; t.cool = 99
-    for (let i = 0; i < 120 && sim.rockets.length; i++) { near.x = 450 + STATS.weapons.bazooka.splash! - 6; near.y = 300; sim.tick() }
+    for (let i = 0; i < 120 && sim.rockets.length; i++) { near.x = 450 + STATS.weapons.bazooka.splash! - 6; near.y = 300; t.x = 450; t.y = 300; sim.tick() } // both held still, however hard they shove
     const direct = STATS.weapons.bazooka.damage * STATS.weapons.bazooka.vsArmor
     expect(lost(t)).toBeGreaterThanOrEqual(direct); expect(lost(t)).toBeLessThan(direct + STATS.weapons.bazooka.splashDamage!)
     expect(lost(near)).toBeGreaterThan(0); expect(lost(far)).toBe(0)
@@ -346,7 +347,8 @@ describe('Crowds', () => {
     const man = place(sim, 'khaki', ['rifle'], 360, 300).members[0]
     place(sim, 'khaki', ['tank'], 400, 300)
     run(sim, 0.5)
-    man.path = [{ x: 400, y: 300 }, { x: 600, y: 300 }]; man.pi = 0; man.spot = { x: 600, y: 300 }
+    const wp = { x: man.x + STATS.jam.near - 3, y: 300 } // just inside the distance, behind the tank
+    man.path = [wp, { x: 600, y: 300 }]; man.pi = 0; man.spot = { x: 600, y: 300 }
     run(sim, 1 + STATS.jam.skip + 0.5)
     expect(man.pi).toBe(1); expect(man.path).not.toBeNull()
   })
@@ -484,8 +486,9 @@ describe('Support powers', () => {
     expect(sim.fires.length).toBe(STATS.powers.napalm.fires)
     for (const f of sim.fires) expect(f.r).toBe(STATS.powers.napalm.radius)
     const f = sim.fires[2], man = big(place(sim, 'olive', ['rifle'], f.x, f.y).members[0])
+    const over = sim.fires.filter(g => Math.hypot(g.x - f.x, g.y - f.y) < g.r).length // fires wider than their gap overlap
     run(sim, 1)
-    expect(lost(man) / STATS.powers.napalm.damage).toBeGreaterThanOrEqual(3); expect(lost(man) / STATS.powers.napalm.damage).toBeLessThanOrEqual(5)
+    expect(lost(man) / STATS.powers.napalm.damage / over).toBeGreaterThanOrEqual(3); expect(lost(man) / STATS.powers.napalm.damage / over).toBeLessThanOrEqual(5)
     expect(f.until - sim.t).toBeLessThan(STATS.powers.napalm.burn)
     run(sim, STATS.powers.napalm.burn)
     expect(sim.fires.length).toBe(0)
@@ -528,11 +531,17 @@ describe('Support powers', () => {
     sim.callPower('napalm', { x: 450, y: 300 }); run(sim, 4)
     const ys = sim.fires.map(f => f.y).sort((a, b) => a - b)
     for (let i = 1; i < ys.length; i++) expect(ys[i] - ys[i - 1]).toBeCloseTo(P.fireGap, 5)
-    const f = sim.fires[0], tank = big(place(sim, 'olive', ['tank'], f.x, f.y).members[0]), man = big(place(sim, 'olive', ['rifle'], f.x, f.y).members[0])
-    man.supp = 0; run(sim, 0.26)
+    // the same napalm run twice: once on a tank, once on a man, each alone in the first fire
+    const burn = (k: 'tank' | 'rifle') => {
+      const sim = arena(); sim.cp = 10; sim.callPower('napalm', { x: 450, y: 300 }); run(sim, 4)
+      const f = sim.fires[0], u = big(place(sim, 'olive', [k], f.x, f.y).members[0]); u.supp = 0
+      run(sim, 0.26)
+      return { u, over: sim.fires.filter(g => Math.hypot(g.x - u.x, g.y - u.y) < g.r).length }
+    }
+    const tank = burn('tank').u, { u: man, over } = burn('rifle')
     expect(lost(tank)).toBeCloseTo(lost(man) * P.vsArmor, 5)
     expect(man.supp).toBeGreaterThan(0)
-    expect(man.supp).toBeLessThanOrEqual(P.pin + 0.001)
+    expect(man.supp).toBeLessThanOrEqual(P.pin * over + 0.001)
   })
   it(`planes fly at ${table(['napalm', 'para', 'air'], k => `${(STATS.powers as any)[k].planeSpeed} px/s`)}`, () => {
     for (const k of ['napalm', 'para', 'air'] as const) {
@@ -697,7 +706,7 @@ describe('Command points', () => {
   })
   it(`each olive wave that comes in earns ${STATS.commandPoints.perWave}`, () => {
     const sim = new Sim(sandbox, { seed: 3, events: false, noRifles: true })
-    while (sim.t < waveStart() - 0.05) sim.tick()
+    while (sim.t < RANGE.sandbox.waves[0].at - 0.05) sim.tick()
     const c0 = sim.cp
     while (!sim.ms.wave) sim.tick()
     expect(sim.ms.wave).toBe(1); expect(sim.cp - c0).toBeCloseTo(STATS.commandPoints.perWave, 6)

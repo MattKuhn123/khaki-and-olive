@@ -21,9 +21,11 @@ describe('Radio: what matters stays on screen', () => {
 
   it(`red lines stick: ${HUD.radio.pinPhone} on the phone strip, ${HUD.radio.pinLaptop} on the laptop log, newest first to show`, () => {
     const f = feed()
-    for (const k of ['armor', 'obj', 'wave']) f.hear({ from: 'CMD', text: k, tier: 'act', key: k }, 0)
-    expect(f.view(HUD.radio.phoneLines, HUD.radio.pinPhone).pinned.map(l => l.text)).toEqual(['wave'].slice(-HUD.radio.pinPhone))
-    expect(f.view(HUD.radio.laptopLines, HUD.radio.pinLaptop).pinned).toHaveLength(HUD.radio.pinLaptop)
+    // one more red line than either place keeps
+    const keys = Array.from({ length: Math.max(HUD.radio.pinPhone, HUD.radio.pinLaptop) + 1 }, (_, i) => `red ${i + 1}`)
+    for (const k of keys) f.hear({ from: 'CMD', text: k, tier: 'act', key: k }, 0)
+    expect(f.view(HUD.radio.phoneLines, HUD.radio.pinPhone).pinned.map(l => l.text)).toEqual(keys.slice(-HUD.radio.pinPhone))
+    expect(f.view(HUD.radio.laptopLines, HUD.radio.pinLaptop).pinned.map(l => l.text)).toEqual(keys.slice(-HUD.radio.pinLaptop))
   })
 
   it('a flare request stays up until it is answered or burns out, not just for a while', () => {

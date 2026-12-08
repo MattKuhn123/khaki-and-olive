@@ -5,7 +5,7 @@
 // Everything you see or read (the ground, the drill order, each drill's olive, every radio line and
 // hint) is data in MAPS.bootcamp (src/data/maps.ts), edited in the map lab. This file holds the rules:
 // what each kind of drill sets up, when it's done, and which hint shows when.
-import { MAPS, type BootDrill, type BootKind } from '../data/maps'
+import { MAPS, type BootDrill, type BootKind, type BootMap } from '../data/maps'
 import { STATS } from '../data/stats'
 import type { Pt } from '../sim/geom'
 import { centroid, type Sim } from '../sim/sim'
@@ -13,8 +13,6 @@ import { sameSector, sectorCenter, sectorName, type Sector } from '../sim/sector
 import type { Squad } from '../sim/types'
 import { sandbox } from './sandbox'
 import type { Chip, Coach, MissionDef } from './types'
-
-const M = () => MAPS.bootcamp
 
 /** Every kind of drill, in the game's own order. */
 export const BOOT_STEPS: BootKind[] = ['attack', 'rifles', 'tank', 'engineer', 'nest', 'flare', 'air', 'defend', 'fallback']
@@ -43,13 +41,8 @@ const where = (sim: Sim, sq: Squad): Pt => { const al = sim.aliveOf(sq); return 
 const ordered = (sim: Sim, s: Sector, goal: 'attack' | 'defend') => khakiSquads(sim).some(q => sameSector(q.order.sector, s) && q.order.goal === goal)
 /** A living special squad (the bazookas from the tank drill, say), if any. */
 const specialSquad = (sim: Sim) => khakiSquads(sim).find(q => q.role === 'special' && sim.aliveOf(q).length)
-/** The drill running now. */
-const drill = (sim: Sim): BootDrill | undefined => M().drills[sim.ms.di]
 /** The middle of a drill's olive. */
 const spot = (d: BootDrill): Pt => centroid(d.men.length ? d.men : [{ x: 0, y: 0 }])
-/** The gate the engineer drill opens: the first one on the map. */
-const gate = () => M().obstacles.find(o => o.k === 'gate') as { x: number; y: number; w: number; h: number } | undefined
-const gateMid = (): Pt => { const g = gate(); return g ? { x: g.x + g.w / 2, y: g.y + g.h / 2 } : { x: 0, y: 0 } }
 const gateJob = (sim: Sim) => sim.jobs.find(j => j.k === 'gate')
 /** Fill in a line's {sector}, {squad} and {secs}. */
 const fill = (s: string, v: { sector?: string; squad?: string; secs?: number }) =>
@@ -63,161 +56,178 @@ export function placeDrillOlive(sim: Sim, d: BootDrill): Squad | null {
   return sq
 }
 
-function start(sim: Sim, d: BootDrill) {
-  const ms = sim.ms
-  ms.foe = placeDrillOlive(sim, d)
-  if (d.cp) sim.cp = Math.max(sim.cp, d.cp)
-  const sector = d.k === 'engineer' ? sectorName(sim.sectorOf(gateMid())) : d.men.length ? sectorName(sim.sectorOf(spot(d))) : ''
-  if (d.k === 'flare') {
-    const at = spot(d), mine = khakiSquads(sim).sort((a, b) => Math.hypot(where(sim, a).x - at.x, where(sim, a).y - at.y) - Math.hypot(where(sim, b).x - at.x, where(sim, b).y - at.y))[0]
-    if (!mine) return
-    // the squad's flare asks for artillery on the olive, and stays up until you answer it
-    sim.request = { k: 'arty', x: at.x, y: at.y, from: where(sim, mine), sq: mine, why: 'pinned', t0: sim.t, until: sim.t + 9999 }
-    sim.alert(mine.name, fill(d.say, { sector, squad: mine.name }), 'request', true)
-    sim.callout(at.x, at.y, 'FLARE', '#ff6a4a'); sim.emit({ e: 'sfx', kind: 'flare', x: at.x, y: at.y })
-    return
-  }
-  if (d.k === 'air') ms.airAt = 0
-  if (d.k === 'fallback') {
-    ms.saved0 = sim.stats.specialsSaved
-    const sp = specialSquad(sim)
-    sim.alert('CMD', sp ? fill(d.say, { sector, squad: sp.name }) : fill(d.tips.alone ?? d.say, { sector }), 'drill', true)
-    return
-  }
-  sim.alert('CMD', fill(d.say, { sector }), 'drill', true)
-}
+/** Boot camp's rules, played on a plan. The game plays them on MAPS.bootcamp, which the map lab
+ *  edits; the rulebook tests play them on a frozen copy (test/test-range.ts), so changing a drill
+ *  in the lab never breaks a rule. */
+export function bootcampOn(M: () => BootMap): MissionDef {
+  /** The drill running now. */
+  const drill = (sim: Sim): BootDrill | undefined => M().drills[sim.ms.di]
+  /** The gate the engineer drill opens: the first one on the map. */
+  const gate = () => M().obstacles.find(o => o.k === 'gate') as { x: number; y: number; w: number; h: number } | undefined
+  const gateMid = (): Pt => { const g = gate(); return g ? { x: g.x + g.w / 2, y: g.y + g.h / 2 } : { x: 0, y: 0 } }
 
-const DONE: Record<BootKind, (sim: Sim) => boolean> = {
-  attack: sim => wiped(sim, sim.ms.foe),
-  rifles: sim => khakiSquads(sim).some(q => q.role === 'rifle' && q.calledAt > sim.ms.t0),
-  tank: sim => wiped(sim, sim.ms.foe),
-  engineer: sim => !gateJob(sim) || !!gateJob(sim)?.done,
-  nest: sim => wiped(sim, sim.ms.foe),
-  flare: sim => !sim.request,
-  air(sim) {
-    if (!sim.ms.airAt && sim.planes.some(p => p.kind === 'air')) sim.ms.airAt = sim.t
-    return wiped(sim, sim.ms.foe) || (!!sim.ms.airAt && sim.t - sim.ms.airAt > 10)
-  },
-  defend: sim => khakiSquads(sim).some(q => q.order.goal === 'defend' && sim.squadDugIn(q)),
-  // with a special on the field, the drill ends when it makes it home and back into reserve
-  fallback: sim => sim.stats.specialsSaved > (sim.ms.saved0 ?? 0) || (!specialSquad(sim) && khakiSquads(sim).some(q => q.order.type === 'fallback')),
-}
-
-/** Move the drill on: start the next one once the gap after the last has passed. */
-function advance(sim: Sim) {
-  const ms = sim.ms, D = M().drills
-  if (ms.step === 'done') return
-  if (ms.wait != null) {
-    if (sim.t < ms.wait) return
-    ms.wait = null
-    const i = ms.step == null ? Math.min(bootFrom.drill, D.length) : ms.di + 1
-    if (i >= D.length) { ms.step = 'done'; ms.doneAt = sim.t; sim.radio('CMD', M().bye); sim.banner(M().banner[0], M().banner[1]); return }
-    ms.di = i; ms.step = D[i].k; ms.t0 = sim.t; ms.foe = null
-    start(sim, D[i])
-    return
-  }
-  const d = drill(sim)
-  if (d && DONE[d.k](sim)) {
-    sim.emit({ e: 'radioDone', key: 'drill' })
-    if (d.after) sim.radio('CMD', d.after)
-    ms.wait = sim.t + M().gap
-  }
-}
-
-const card = (sq?: Squad | null) => (sq ? `sq-${sq.num}` : undefined)
-const alpha = (sim: Sim) => khakiSquads(sim).find(q => q.role === 'rifle') ?? null
-const para = (s: string) => s.split(/\n\s*\n/).map(p => `<p>${p.trim()}</p>`).join('')
-
-export const bootcamp: MissionDef = {
-  id: 'bootcamp', number: 0, name: 'Boot camp', get sub() { return M().sub }, biome: 'Desert',
-  get pitch() { return M().briefing.pitch },
-  size: sandbox.size, mapSeed: sandbox.mapSeed,
-  get sectors() { return M().sectors },
-  get obstacles() { return M().obstacles },
-  get points() { return M().points },
-  get anchors() { return M().anchors },
-  terrain: {
-    biome: 'desert', seed: sandbox.terrain.seed, wadis: sandbox.terrain.wadis, tracks: sandbox.terrain.tracks,
-    get tape() { return { ...M().tape, label: 'KHAKI TRUCKS · COMMAND POST' } },
-  },
-  music: 'theme1', phoneCamera: { x: 600, y: 700 },
-  get powers() { return M().powers },
-  get standardPowers() { return M().standardPowers },
-  get specials() { return M().specials },
-  get medals() { return M().medals },
-  ribbons: [],
-  briefing: {
-    get short() { return '<h2>Boot camp</h2>' + para(M().briefing.short) },
-    get tip() { return M().briefing.tip },
-    get intro() { return '<h2>Boot camp</h2>' + para(M().briefing.intro) },
-    get rules() { return M().briefing.rules },
-  },
-  setup(sim) {
-    sim.ms.step = null; sim.ms.di = -1; sim.ms.wait = M().first
-    sim.radio('CMD', M().hello)
-  },
-  tick(sim) {
-    // no surprise flares in boot camp: the only one is the drill's own
-    if (sim.ms.step !== 'flare') (sim as any).lastReqAt = sim.t
-    advance(sim)
-  },
-  checkEnd(sim) { return sim.ms.step === 'done' && sim.t - sim.ms.doneAt > 4 ? 'win' : null },
-  hud(sim): Chip[] {
-    const n = M().drills.length, s = sim.ms.step as BootStep | null, i = s == null ? 0 : s === 'done' ? n : sim.ms.di + 1
-    return [{ text: `Drill ${i} of ${n}`, short: `Drill ${i}/${n}`, own: s === 'done' ? 'khaki' : '' }]
-  },
-  endText() { return { title: M().end[0], text: M().end[1] } },
-  coach(sim, ui): Coach | null {
-    const ms = sim.ms, d = drill(sim)
-    if (ms.step == null || ms.wait != null || ms.step === 'done' || !d) return null
-    const T = d.tips, foe = ms.foe as Squad | null, foeAt = foe && sim.aliveOf(foe).length ? where(sim, foe) : undefined
-    const sel = ui.picked, here = d.men.length ? sim.sectorOf(spot(d)) : null, sector = here ? sectorName(here) : ''
-    const tip = (key: string, v: { squad?: string; secs?: number } = {}) => fill(T[key] ?? '', { sector, ...v })
-    switch (d.k) {
-      case 'attack': {
-        if (here && ordered(sim, here, 'attack')) return { text: tip('going'), at: foeAt }
-        if (!sel) return { text: tip('pick'), el: card(alpha(sim)) }
-        return { text: tip('order'), at: here ? sectorCenter(sim.grid, here) : foeAt }
-      }
-      case 'rifles': return { text: tip('call'), el: 'call-rifles' }
-      case 'tank': {
-        const baz = khakiSquads(sim).find(q => q.special === 'bazooka')
-        if (!baz) return { text: tip('call'), el: 'call-bazooka', at: foeAt }
-        if (here && khakiSquads(sim).some(q => q.special === 'bazooka' && q.order.goal === 'attack' && sameSector(q.order.sector, here))) return { text: tip('going'), at: foeAt }
-        if (sel !== baz) return { text: tip('pick'), el: card(baz) }
-        return { text: tip('order'), at: foeAt }
-      }
-      case 'engineer': {
-        const eng = khakiSquads(sim).find(q => q.special === 'engineer'), job = gateJob(sim), sector = sectorName(sim.sectorOf(gateMid()))
-        const t = (key: string) => fill(T[key] ?? '', { sector })
-        if (!eng) return { text: t('call'), el: 'call-engineer', at: gateMid() }
-        if (job && job.work > 0) return { text: t('working'), at: gateMid() }
-        if (sel !== eng) return { text: t('pick'), el: card(eng) }
-        return { text: t('order'), at: gateMid() }
-      }
-      case 'nest':
-        if (ui.armed === 'napalm') return { text: tip('aim'), at: foeAt }
-        return { text: tip('arm'), el: 'sup-napalm', at: foeAt }
-      case 'flare':
-        if (ui.armed === 'arty') return { text: tip('aim'), el: 'sup-arty' }
-        return { text: tip('arm'), el: 'sup-arty' }
-      case 'air':
-        if (ms.airAt) return { text: tip('gone'), at: foeAt }
-        if (ui.armed === 'air') return { text: tip('aim'), at: foeAt }
-        return { text: tip('arm'), el: 'sup-air', at: foeAt }
-      case 'defend': {
-        const def = khakiSquads(sim).find(q => q.order.goal === 'defend')
-        if (def) return { text: tip('digging', { squad: def.name, secs: Math.max(0, Math.ceil(STATS.digIn.time - (sim.t - Math.max(...sim.aliveOf(def).map(m => m.stillSince))))) }) }
-        if (!sel) return { text: tip('pick'), el: card(alpha(sim)) }
-        return { text: tip('order') }
-      }
-      case 'fallback': {
-        const sp = specialSquad(sim)
-        if (sp?.order.type === 'fallback') return { text: tip('going', { squad: sp.name }) }
-        if (!sel) return { text: tip('pick'), el: card(sp ?? alpha(sim)) }
-        return { text: tip('order'), el: 'fallBtn' }
-      }
+  function start(sim: Sim, d: BootDrill) {
+    const ms = sim.ms
+    ms.foe = placeDrillOlive(sim, d)
+    // at least what the drill's power costs, so tuning a power's price can't leave a drill stuck
+    const power = ({ nest: 'napalm', flare: 'arty', air: 'air' } as const)[d.k as 'nest' | 'flare' | 'air']
+    sim.cp = Math.max(sim.cp, d.cp ?? 0, power ? STATS.powers[power].cost : 0)
+    const sector = d.k === 'engineer' ? sectorName(sim.sectorOf(gateMid())) : d.men.length ? sectorName(sim.sectorOf(spot(d))) : ''
+    if (d.k === 'flare') {
+      const at = spot(d), mine = khakiSquads(sim).sort((a, b) => Math.hypot(where(sim, a).x - at.x, where(sim, a).y - at.y) - Math.hypot(where(sim, b).x - at.x, where(sim, b).y - at.y))[0]
+      if (!mine) return
+      // the squad's flare asks for artillery on the olive, and stays up until you answer it
+      sim.request = { k: 'arty', x: at.x, y: at.y, from: where(sim, mine), sq: mine, why: 'pinned', t0: sim.t, until: sim.t + 9999 }
+      sim.alert(mine.name, fill(d.say, { sector, squad: mine.name }), 'request', true)
+      sim.callout(at.x, at.y, 'FLARE', '#ff6a4a'); sim.emit({ e: 'sfx', kind: 'flare', x: at.x, y: at.y })
+      return
     }
-    return null
-  },
+    if (d.k === 'air') ms.airAt = 0
+    if (d.k === 'fallback') {
+      ms.saved0 = sim.stats.specialsSaved
+      const sp = specialSquad(sim)
+      sim.alert('CMD', sp ? fill(d.say, { sector, squad: sp.name }) : fill(d.tips.alone ?? d.say, { sector }), 'drill', true)
+      return
+    }
+    sim.alert('CMD', fill(d.say, { sector }), 'drill', true)
+  }
+
+  const DONE: Record<BootKind, (sim: Sim) => boolean> = {
+    attack: sim => wiped(sim, sim.ms.foe),
+    rifles: sim => khakiSquads(sim).some(q => q.role === 'rifle' && q.calledAt > sim.ms.t0),
+    tank: sim => wiped(sim, sim.ms.foe),
+    engineer: sim => !gateJob(sim) || !!gateJob(sim)?.done,
+    nest: sim => wiped(sim, sim.ms.foe),
+    flare: sim => !sim.request,
+    air(sim) {
+      if (!sim.ms.airAt && sim.planes.some(p => p.kind === 'air')) sim.ms.airAt = sim.t
+      return wiped(sim, sim.ms.foe) || (!!sim.ms.airAt && sim.t - sim.ms.airAt > 10)
+    },
+    defend: sim => khakiSquads(sim).some(q => q.order.goal === 'defend' && sim.squadDugIn(q)),
+    // with a special on the field, the drill ends when it makes it home and back into reserve
+    fallback: sim => sim.stats.specialsSaved > (sim.ms.saved0 ?? 0) || (!specialSquad(sim) && khakiSquads(sim).some(q => q.order.type === 'fallback')),
+  }
+
+  /** Move the drill on: start the next one once the gap after the last has passed. */
+  function advance(sim: Sim) {
+    const ms = sim.ms, D = M().drills
+    if (ms.step === 'done') return
+    if (ms.wait != null) {
+      if (sim.t < ms.wait) return
+      ms.wait = null
+      const i = ms.step == null ? Math.min(bootFrom.drill, D.length) : ms.di + 1
+      if (i >= D.length) { ms.step = 'done'; ms.doneAt = sim.t; sim.radio('CMD', M().bye); sim.banner(M().banner[0], M().banner[1]); return }
+      ms.di = i; ms.step = D[i].k; ms.t0 = sim.t; ms.foe = null
+      start(sim, D[i])
+      return
+    }
+    const d = drill(sim)
+    if (d && DONE[d.k](sim)) {
+      sim.emit({ e: 'radioDone', key: 'drill' })
+      if (d.after) sim.radio('CMD', d.after)
+      ms.wait = sim.t + M().gap
+    }
+  }
+
+  const card = (sq?: Squad | null) => (sq ? `sq-${sq.num}` : undefined)
+  const alpha = (sim: Sim) => khakiSquads(sim).find(q => q.role === 'rifle') ?? null
+  const para = (s: string) => s.split(/\n\s*\n/).map(p => `<p>${p.trim()}</p>`).join('')
+
+  const def: MissionDef = {
+    id: 'bootcamp', number: 0, name: 'Boot camp', get sub() { return M().sub }, biome: 'Desert',
+    get pitch() { return M().briefing.pitch },
+    size: sandbox.size, mapSeed: sandbox.mapSeed,
+    get sectors() { return M().sectors },
+    get obstacles() { return M().obstacles },
+    get points() { return M().points },
+    get anchors() { return M().anchors },
+    terrain: {
+      biome: 'desert', seed: sandbox.terrain.seed, wadis: sandbox.terrain.wadis, tracks: sandbox.terrain.tracks,
+      get tape() { return { ...M().tape, label: 'KHAKI TRUCKS · COMMAND POST' } },
+    },
+    music: 'theme1', phoneCamera: { x: 600, y: 700 },
+    get powers() { return M().powers },
+    get standardPowers() { return M().standardPowers },
+    get specials() { return M().specials },
+    get medals() { return M().medals },
+    ribbons: [],
+    briefing: {
+      get short() { return '<h2>Boot camp</h2>' + para(M().briefing.short) },
+      get tip() { return M().briefing.tip },
+      get intro() { return '<h2>Boot camp</h2>' + para(M().briefing.intro) },
+      get rules() { return M().briefing.rules },
+    },
+    setup(sim) {
+      sim.ms.step = null; sim.ms.di = -1; sim.ms.wait = M().first
+      sim.radio('CMD', M().hello)
+    },
+    tick(sim) {
+      // no surprise flares in boot camp: the only one is the drill's own
+      if (sim.ms.step !== 'flare') (sim as any).lastReqAt = sim.t
+      advance(sim)
+    },
+    checkEnd(sim) { return sim.ms.step === 'done' && sim.t - sim.ms.doneAt > 4 ? 'win' : null },
+    hud(sim): Chip[] {
+      const n = M().drills.length, s = sim.ms.step as BootStep | null, i = s == null ? 0 : s === 'done' ? n : sim.ms.di + 1
+      return [{ text: `Drill ${i} of ${n}`, short: `Drill ${i}/${n}`, own: s === 'done' ? 'khaki' : '' }]
+    },
+    endText() { return { title: M().end[0], text: M().end[1] } },
+    coach(sim, ui): Coach | null {
+      const ms = sim.ms, d = drill(sim)
+      if (ms.step == null || ms.wait != null || ms.step === 'done' || !d) return null
+      const T = d.tips, foe = ms.foe as Squad | null, foeAt = foe && sim.aliveOf(foe).length ? where(sim, foe) : undefined
+      const sel = ui.picked, here = d.men.length ? sim.sectorOf(spot(d)) : null, sector = here ? sectorName(here) : ''
+      const tip = (key: string, v: { squad?: string; secs?: number } = {}) => fill(T[key] ?? '', { sector, ...v })
+      switch (d.k) {
+        case 'attack': {
+          if (here && ordered(sim, here, 'attack')) return { text: tip('going'), at: foeAt }
+          if (!sel) return { text: tip('pick'), el: card(alpha(sim)) }
+          return { text: tip('order'), at: here ? sectorCenter(sim.grid, here) : foeAt }
+        }
+        case 'rifles': return { text: tip('call'), el: 'call-rifles' }
+        case 'tank': {
+          const baz = khakiSquads(sim).find(q => q.special === 'bazooka')
+          if (!baz) return { text: tip('call'), el: 'call-bazooka', at: foeAt }
+          if (here && khakiSquads(sim).some(q => q.special === 'bazooka' && q.order.goal === 'attack' && sameSector(q.order.sector, here))) return { text: tip('going'), at: foeAt }
+          if (sel !== baz) return { text: tip('pick'), el: card(baz) }
+          return { text: tip('order'), at: foeAt }
+        }
+        case 'engineer': {
+          const eng = khakiSquads(sim).find(q => q.special === 'engineer'), job = gateJob(sim), sector = sectorName(sim.sectorOf(gateMid()))
+          const t = (key: string) => fill(T[key] ?? '', { sector })
+          if (!eng) return { text: t('call'), el: 'call-engineer', at: gateMid() }
+          if (job && job.work > 0) return { text: t('working'), at: gateMid() }
+          if (sel !== eng) return { text: t('pick'), el: card(eng) }
+          return { text: t('order'), at: gateMid() }
+        }
+        case 'nest':
+          if (ui.armed === 'napalm') return { text: tip('aim'), at: foeAt }
+          return { text: tip('arm'), el: 'sup-napalm', at: foeAt }
+        case 'flare':
+          if (ui.armed === 'arty') return { text: tip('aim'), el: 'sup-arty' }
+          return { text: tip('arm'), el: 'sup-arty' }
+        case 'air':
+          if (ms.airAt) return { text: tip('gone'), at: foeAt }
+          if (ui.armed === 'air') return { text: tip('aim'), at: foeAt }
+          return { text: tip('arm'), el: 'sup-air', at: foeAt }
+        case 'defend': {
+          const def = khakiSquads(sim).find(q => q.order.goal === 'defend')
+          if (def) return { text: tip('digging', { squad: def.name, secs: Math.max(0, Math.ceil(STATS.digIn.time - (sim.t - Math.max(...sim.aliveOf(def).map(m => m.stillSince))))) }) }
+          if (!sel) return { text: tip('pick'), el: card(alpha(sim)) }
+          return { text: tip('order') }
+        }
+        case 'fallback': {
+          const sp = specialSquad(sim)
+          if (sp?.order.type === 'fallback') return { text: tip('going', { squad: sp.name }) }
+          if (!sel) return { text: tip('pick'), el: card(sp ?? alpha(sim)) }
+          return { text: tip('order'), el: 'fallBtn' }
+        }
+      }
+      return null
+    },
+  }
+  return def
 }
+
+/** Boot camp as the game plays it, on its plan in src/data/maps.ts. */
+export const bootcamp: MissionDef = bootcampOn(() => MAPS.bootcamp)
