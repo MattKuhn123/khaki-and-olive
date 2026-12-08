@@ -22,11 +22,13 @@ function pathOf(p: { x: number; y: number }[]) {
 }
 
 /** The marks as SVG markup, in map pixels. */
+let penIds = 0
 export function marksSvg(marks: Mark[], W: number, H: number) {
-  const out: string[] = [`<defs>${(['khaki', 'olive'] as const).map(s => `<marker id="pen-${s}" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="${PENCIL[s]}"/></marker>`).join('')}</defs>`]
+  const pid = `pen${++penIds}` // each drawn map gets its own arrowhead ids (two maps can be on the page)
+  const out: string[] = [`<defs>${(['khaki', 'olive'] as const).map(s => `<marker id="${pid}-${s}" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="${PENCIL[s]}"/></marker>`).join('')}</defs>`]
   for (const m of marks) {
     const c = PENCIL[m.side]
-    if (m.k === 'arrow') out.push(`<path d="${pathOf(m.pts)}" fill="none" stroke="${c}" stroke-width="18" stroke-linecap="round" marker-end="url(#pen-${m.side})"/>`)
+    if (m.k === 'arrow') out.push(`<path d="${pathOf(m.pts)}" fill="none" stroke="${c}" stroke-width="18" stroke-linecap="round" marker-end="url(#${pid}-${m.side})"/>`)
     else if (m.k === 'ring') out.push(`<ellipse cx="${m.x}" cy="${m.y}" rx="${m.rx}" ry="${m.ry}" fill="none" stroke="${c}" stroke-width="${m.dash === 'dot' ? 8 : 9}" stroke-linecap="round" ${m.dash === 'dash' ? 'stroke-dasharray="30 16"' : m.dash === 'dot' ? 'stroke-dasharray="6 18"' : ''}/>`)
     else if (m.k === 'box') out.push(`<rect x="${m.x}" y="${m.y}" width="${m.w}" height="${m.h}" fill="none" stroke="${c}" stroke-width="9"/>`)
     else out.push(`<text x="${m.x}" y="${m.y}" fill="${c}" font-family="'Permanent Marker',cursive" font-size="${m.size ?? 54}"${m.align === 'end' ? ' text-anchor="end"' : ''}${m.rot ? ` transform="rotate(${m.rot} ${m.x} ${m.y})"` : ''}>${esc(m.text)}</text>`)
@@ -64,7 +66,7 @@ export function drawBriefMap(host: HTMLElement, m: MissionDef, sim: Sim, ground:
     g.beginPath(); g.moveTo(t.x - 20, t.y - 20); g.lineTo(t.x + 20, t.y + 20); g.moveTo(t.x + 20, t.y - 20); g.lineTo(t.x - 20, t.y + 20); g.stroke()
   }
   host.innerHTML = ''
-  host.style.aspectRatio = `${W} / ${H}`
+  host.style.aspectRatio = `${W} / ${H}`; host.style.setProperty('--ar', String(W / H))
   host.appendChild(cv)
   host.insertAdjacentHTML('beforeend', marksSvg(marks, W, H))
 }

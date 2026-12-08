@@ -367,7 +367,7 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
 </div>
 
 <div class="modal dossier" id="ms" hidden>
-  <div class="dsr" role="dialog" aria-label="Operations">
+  <div class="dsr ms-card" role="dialog" aria-label="Operations">
     <div class="dsr-top"><span></span><span>Khaki Command · Operations</span></div>
     <div class="sheet bootslip" id="msBoot"></div>
     <div class="ctabs" id="msTabs" role="tablist"></div>
@@ -384,7 +384,7 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
         <div class="stamp">Orders</div>
         <div class="typed bwhere" id="bWhere"></div>
         <h1 class="stencil bname" id="bName"></h1>
-        <div class="clipmap"><div class="bmap" id="bMap"></div></div>
+        <div class="mapcell"><div class="clipmap"><div class="bmap" id="bMap"></div></div></div>
         <p class="typed borders" id="bOrders"></p>
         <div class="typed bfoot"><span>MG › Bazooka › Tank › MG</span></div>
       </section>
@@ -411,7 +411,7 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
 </div>
 
 <div class="modal dossier" id="qm" hidden>
-  <div class="dsr" role="dialog" aria-label="Quartermaster">
+  <div class="dsr qm-card" role="dialog" aria-label="Quartermaster">
     <div class="dsr-top"><button class="dlink" id="qmBack" type="button">‹ Orders</button><span>Quartermaster</span></div>
     <div class="sheet form">
       <div class="formhead"><span>Form QM-7</span><span>Khaki Command · Supply</span></div>
@@ -421,6 +421,7 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
       <div id="qmPowers"></div>
       <div class="formfoot"><div class="rstamp" id="qmStamp"><small>Requisition left</small><b id="qmBudget"></b></div></div>
     </div>
+    <div class="qm-side" aria-hidden="true"><div class="mapcell"><div class="clipmap"><div class="bmap" id="qmMap"></div></div></div></div>
     <div class="dsr-nav"><button id="qmStd" type="button">Standard issue</button><button class="go" id="qmDeploy" type="button">Deploy</button></div>
   </div>
 </div>
@@ -461,6 +462,14 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
       </section>
     </div>
     <div class="dsr-nav"><button id="pfAbandon" type="button">Abandon operation</button><button class="go" id="pfBack" type="button">Back to it</button></div>
+  </div>
+</div>
+<div id="title" hidden>
+  <canvas id="titleCv" aria-hidden="true"></canvas>
+  <div class="t-wrap">
+    <h1 class="t-logo" aria-label="Khaki and Olive"><span class="t-k">Khaki</span><span class="t-amp">&amp;</span><span class="t-o">Olive</span></h1>
+    <div class="t-press" id="titlePress">Press anywhere</div>
+    <button class="t-start" id="titleStart" type="button" hidden>Start</button>
   </div>
 </div>
 <script type="module" src="/src/main.ts"></script>

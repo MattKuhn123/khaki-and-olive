@@ -1,5 +1,5 @@
 // The browser game: wires the simulation to the screen, the controls and the sound.
-import { AUD, audioInit, cycleMusic, MUS, musicSting, musicStop, musicTheme, musicTick, radioAlarm, radioKey, radioVoice, sfx, toggleSound } from './audio/audio'
+import { AUD, audioInit, cycleMusic, MUS, musicOutro, musicSting, musicStop, musicTheme, musicTick, musicTitle, radioAlarm, radioKey, radioVoice, sfx, toggleSound } from './audio/audio'
 import { ACT_LABEL, SPECIAL_HINT } from './data/lines'
 import { hasEngineers, jobAt } from './sim/jobs'
 import { powerText } from './data/powers'
@@ -26,6 +26,7 @@ import { sectorCenter, sectorName, type Sector } from './sim/sectors'
 import { BRIEFINGS, CAMPAIGNS } from './data/briefings'
 import { campaignState, isWon, newlyOpened } from './sim/campaign'
 import { briefingFor, drawBriefMap } from './ui/dossier'
+import { paintTitleScene } from './ui/title'
 import './ui/dossier.css'
 import { makeGuard } from './ui/glitch'
 
@@ -646,7 +647,8 @@ $('pfAbandon').addEventListener('click', () => { if (armed('pfAbandon', 'Abandon
 let qmSel: PowerId[] = []
 function openQM() {
   if (mission.coach) { $('qm').hidden = true; startGame(mission.standardPowers); return } // boot camp: no requisition form
-  musicStop(); loadout = loadPowers(mission); qmSel = loadout.slice(); running = false; $('qm').hidden = false; renderQM() }
+  musicStop(); loadout = loadPowers(mission); qmSel = loadout.slice(); running = false; $('qm').hidden = false; renderQM()
+  if (sim && !phoneQ()) drawBriefMap($('qmMap'), mission, sim, [rend.terrain, rend.scrubLayer], briefingFor(mission).marks) } // the desk layout shows the marked map beside the form
 function renderQM() {
   const Q = STATS.quartermaster, left = Q.budget - reqOf(qmSel)
   $('qmBudget').textContent = `${left} of ${Q.budget}`; $('qmStamp').classList.toggle('over', left < 0)
@@ -665,6 +667,34 @@ function deploy(p: PowerId[]) {
 $('qmDeploy').addEventListener('click', () => deploy(qmSel))
 $('qmStd').addEventListener('click', () => deploy(mission.standardPowers))
 $('qmBack').addEventListener('click', () => { $('qm').hidden = true; $('brief').hidden = false; briefQuick() })
+
+// ---------------- title screen: painted scene, opens silent; first press = Theme 5 + title, Start = outro ----------------
+const TITLE_SONG = 'theme5', TITLE_OUTRO: [number, number] = [9, 10]
+let titleAwake = false
+function openTitle() {
+  titleAwake = false; const t = $('title'); t.hidden = false; t.classList.remove('awake', 'leaving')
+  $('titleStart').hidden = true; $('titlePress').hidden = false
+  requestAnimationFrame(() => paintTitleScene($('titleCv') as HTMLCanvasElement))
+}
+function wakeTitle() {
+  if (titleAwake) return; titleAwake = true
+  audioInit(); musicTitle(TITLE_SONG)
+  $('title').classList.add('awake'); $('titlePress').hidden = true; $('titleStart').hidden = false
+  setTimeout(() => $('titleStart').focus({ preventScroll: true }), 50)
+}
+function leaveTitle() {
+  if (!titleAwake || $('title').classList.contains('leaving')) return
+  musicOutro(...TITLE_OUTRO); openMissions()
+  $('title').classList.add('leaving'); setTimeout(() => { $('title').hidden = true }, 450)
+}
+$('title').addEventListener('pointerdown', e => { if (!titleAwake) { e.preventDefault(); wakeTitle() } })
+$('titleStart').addEventListener('click', leaveTitle)
+window.addEventListener('keydown', e => {
+  if ($('title').hidden) return
+  e.stopImmediatePropagation()
+  if (!titleAwake) { wakeTitle(); e.preventDefault() } else if (e.key === 'Enter' || e.key === ' ') { leaveTitle(); e.preventDefault() }
+}, true)
+window.addEventListener('resize', () => { if (!$('title').hidden) paintTitleScene($('titleCv') as HTMLCanvasElement) })
 
 // ---------------- operations: the campaign index, one chapter per tab ----------------
 let msTab = 0
@@ -767,6 +797,6 @@ if (hudLab) {
   })
   window.parent?.postMessage({ hudReady: true }, '*')
 } else if (labMap && missionById(labMap)) { pickMission(labMap); $('brandSub').textContent += ' · draft' }
-else openMissions()
+else openTitle()
 requestAnimationFrame(frame)
 ;(window as any).__kao = { get sim() { return sim }, rend, startGame, MISSIONS }
