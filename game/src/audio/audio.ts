@@ -3,6 +3,7 @@
 import { MusicDirector } from './music-director'
 import songs from './songs.json'
 import { MASTER, RADIO, SOUNDS, type HumLayer } from '../data/sounds'
+import { radioLength } from './radio-length'
 
 type Song = { hash: string; layers?: Record<string, number[]> }
 const SONGS = songs as Record<string, Song>
@@ -82,9 +83,8 @@ export function radioVoice(from: string, text: string, cmd = false, vol = 1) {
     const c = AUD.ctx!, bus = AUD.rbus, now = c.currentTime
     const t0 = Math.max(now, AUD.radioBusy)
     if (t0 - now > 1.2) { tn(now, 0.04, 1400, 1400, 0.04, 'square', bus); return }
-    const urgent = /!/.test(text), words = text.split(/\s+/).length
+    const { syl, rate, urgent } = radioLength(text)
     const base = (RADIO.voices[from.split(' ')[0]] || RADIO.otherVoice) * (urgent ? RADIO.urgentPitch : 1) * (0.96 + Math.random() * 0.08)
-    const syl = Math.min(16, Math.max(4, Math.round(words * 1.6))), rate = urgent ? RADIO.urgent : RADIO.syllable
     tn(t0, 0.012, 2400, 2400, 0.12 * vol, 'square', bus); nz(t0 + 0.01, 0.09, 2200, 0.8, 0.16 * vol, 'bandpass', 1200, bus)
     const start = t0 + 0.09, end = start + syl * rate + 0.05
     nz(start, end - start + 0.08, 1700, 0.6, 0.035 * vol, 'bandpass', 1500, bus)
@@ -103,7 +103,7 @@ export function radioVoice(from: string, text: string, cmd = false, vol = 1) {
       f1.frequency.setValueAtTime(v[0], t); f2.frequency.setValueAtTime(v[1], t)
       g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime((urgent ? 0.95 : 0.75) * vol, t + d * 0.25)
       g.gain.linearRampToValueAtTime(0.55 * vol, t + d * 0.7); g.gain.linearRampToValueAtTime(0.0001, t + d * (Math.random() < 0.25 ? 1.35 : 0.98))
-      t += d * (Math.random() < 0.2 ? 1.45 : 1)
+      t += d * (Math.random() < RADIO.pauseChance ? RADIO.pause : 1)
     }
     o.start(start); o.stop(t + 0.1)
     const tail = Math.max(t, end)

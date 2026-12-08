@@ -4,6 +4,7 @@
 import { applyRadio, audioInit, AUD, radioAlarm, radioKey, radioVoice, sfx } from './audio/audio'
 import { guardSliders } from './lab-touch'
 import { MASTER, RADIO, SOUNDS, type Layer } from './data/sounds'
+import { radioLength } from './audio/radio-length'
 import { mountLabNav } from './ui/lab-nav'
 import { keyEdits, wireSend } from './ui/lab-send'
 mountLabNav('sfx')
@@ -41,7 +42,7 @@ const LABEL: Record<string, string> = {
   dur: 'Length (s)', at: 'Starts after (s)', freq: 'Pitch', jitter: 'Random extra pitch', q: 'Narrowness', vol: 'Loudness', sweep: 'Slides to pitch',
   f0: 'Start pitch', f1: 'End pitch', slide: 'Slide time (s)', attack: 'Swell time (s)', lowpass: 'Muffle above', volume: 'Volume',
   gap: 'Shortest gap between two (s)', repeat: 'Times played', every: 'Time between (s)',
-  low: 'Cut below', high: 'Cut above', ring: 'Ring', crunch: 'Crunch', syllable: 'Syllable length (s)', urgent: 'Urgent syllable length (s)',
+  low: 'Cut below', high: 'Cut above', ring: 'Ring', crunch: 'Crunch', syllable: 'Speech speed: seconds per syllable (bigger = slower)', urgent: 'Urgent speech: seconds per syllable', longest: 'Longest a line talks (s)', perWord: 'Syllables per written word', fewest: 'Fewest syllables a line', most: 'Most syllables a line', pauseChance: 'Chance of a pause after a syllable', pause: 'Pause length (x a syllable)',
   urgentPitch: 'Urgent pitch x', otherVoice: 'Anyone else', chatVolume: 'Squad chatter loudness x', alarm: 'Red-line alarm pitch', alarmVolume: 'Red-line alarm loudness', wave: 'Wave shape', filter: 'Filter', glide: 'Slide shape',
 }
 const CHOICES: Record<string, string[]> = { wave: ['sine', 'triangle', 'square', 'sawtooth'], filter: ['lowpass', 'bandpass', 'highpass'], glide: ['linear', 'exp'] }
@@ -54,6 +55,13 @@ function spec(key: string, v: number) {
   if (key === 'repeat') return { min: 1, max: 10, step: 1 }
   if (key === 'urgentPitch') return { min: 0.5, max: 2, step: 0.01 }
   if (key === 'chatVolume') return { min: 0, max: 1, step: 0.01 }
+  if (key === 'syllable' || key === 'urgent') return { min: 0.04, max: 0.3, step: 0.005 }
+  if (key === 'longest') return { min: 0.3, max: 4, step: 0.05 }
+  if (key === 'perWord') return { min: 0.5, max: 4, step: 0.1 }
+  if (key === 'fewest') return { min: 1, max: 12, step: 1 }
+  if (key === 'most') return { min: 2, max: 30, step: 1 }
+  if (key === 'pauseChance') return { min: 0, max: 1, step: 0.05 }
+  if (key === 'pause') return { min: 1, max: 3, step: 0.05 }
   if (key === 'vol' || key === 'volume') return { min: 0, max: Math.max(1, +(v * 3).toFixed(2)), step: 0.01 }
   return { min: 0, max: Math.max(0.5, +(v * 3).toFixed(2)), step: 0.005 }
 }
@@ -116,14 +124,47 @@ function buildCards() {
   const d = document.createElement('details'); d.innerHTML = '<summary>Tune<span class="dot" hidden>changed</span></summary>'
   const body = document.createElement('div'); body.className = 'rows'; d.appendChild(body)
   const mark = () => { applyRadio(); (d.querySelector('.dot') as HTMLElement).hidden = !Object.keys(diff()).some(k => k.startsWith('radio.')) }
-  for (const k of ['volume', 'low', 'high', 'ring', 'crunch', 'syllable', 'urgent', 'urgentPitch', 'chatVolume', 'alarm', 'alarmVolume'] as const) body.appendChild(row(['radio', k], LABEL[k] ?? k, mark))
+  for (const k of ['volume', 'low', 'high', 'ring', 'crunch', 'urgentPitch', 'chatVolume', 'alarm', 'alarmVolume'] as const) body.appendChild(row(['radio', k], LABEL[k] ?? k, mark))
   const h = document.createElement('div'); h.className = 'lh'; h.textContent = 'Voice pitch'; body.appendChild(h)
   for (const k of Object.keys(RADIO.voices)) body.appendChild(row(['radio', 'voices', k], k, mark))
   body.appendChild(row(['radio', 'otherVoice'], LABEL.otherVoice, mark))
   mark(); card.appendChild(d); box.appendChild(card)
+  box.appendChild(talkCard(who))
   // master volume
   const mbox = $('master'); mbox.innerHTML = ''; mbox.appendChild(row(['master', 'volume'], 'All sound effects', applyRadio))
   changedAny()
+}
+
+// ---------------- radio speed and length ----------------
+// Lines like the game's, short to long, so you can hear what the speed and length sliders do to each.
+const TALK: [string, string][] = [
+  ['CMD', 'Roger.'], ['Rifles 1', 'Contact, C3!'], ['Rifles 2', 'Moving out, holding the ridge.'],
+  ['CMD', 'Artillery on the way. Heads down.'], ['Rifles 1', 'Pinned in C3! Flare is up, requesting artillery!'],
+  ['CMD', 'Olive armor rolling down the north road toward the bridge, get bazookas up front and dig in by the wall.'],
+]
+function talkCard(who: HTMLSelectElement) {
+  const card = document.createElement('section'); card.className = 'card radio talk'
+  card.innerHTML = `<div class="head"><div><h3>Radio voice: speed and length</h3><p>How fast they talk and how long a line can last. Slow them down and cap the length, and they say fewer syllables instead of talking longer.</p></div></div>
+    <div class="talkgrid"><div class="rows tune"></div><div><table class="lines"><thead><tr><th></th><th>Line</th><th>Syll.</th><th>Secs</th></tr></thead><tbody></tbody></table>
+    <div class="own"><input type="text" placeholder="Type your own line…" aria-label="Your own radio line"><button>▶ Say it</button><span class="ownv"></span></div>
+    <div class="plays"><button class="primary" id="talkall">▶ All lines in a row</button></div></div></div>`
+  const tbody = card.querySelector('tbody')!, own = card.querySelector('.own input') as HTMLInputElement, ownv = card.querySelector('.ownv')!
+  const say = (from: string, text: string) => { unlock(); radioKey(); setTimeout(() => radioVoice(from, text), 60) }
+  const fmt = (t: string) => { const L = radioLength(t); return [String(L.syl), L.seconds.toFixed(2)] }
+  const refresh = () => {
+    tbody.querySelectorAll('tr').forEach((tr, i) => { const [a, b] = fmt(TALK[i][1]); tr.children[2].textContent = a; tr.children[3].textContent = b })
+    const [a, b] = own.value.trim() ? fmt(own.value) : ['', '']; ownv.textContent = a ? `${a} syllables, ${b} s` : ''
+  }
+  for (const [from, text] of TALK) {
+    const tr = document.createElement('tr'); tr.innerHTML = `<td><button aria-label="Play">▶</button></td><td><b>${from}:</b> ${text}</td><td></td><td></td>`
+    tr.querySelector('button')!.addEventListener('click', () => say(from, text)); tbody.appendChild(tr)
+  }
+  card.querySelector('.own button')!.addEventListener('click', () => own.value.trim() && say(who.value, own.value))
+  own.addEventListener('input', refresh)
+  card.querySelector('#talkall')!.addEventListener('click', () => { unlock(); let t = 0; for (const [from, text] of TALK) { setTimeout(() => say(from, text), t * 1000); t += radioLength(text).seconds + 0.9 } })
+  const tune = card.querySelector('.tune')!
+  for (const k of ['syllable', 'urgent', 'longest', 'perWord', 'fewest', 'most', 'pauseChance', 'pause'] as const) tune.appendChild(row(['radio', k], LABEL[k], refresh))
+  refresh(); return card
 }
 
 // ---------------- a few seconds of battle ----------------
