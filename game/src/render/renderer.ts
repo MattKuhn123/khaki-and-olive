@@ -38,6 +38,9 @@ type Corpse = { x: number; y: number; kind: string; side: Side; P: Pal; t: numbe
 // a flying piece of plastic: an arm, a leg, a head, a gun or a helmet
 type Bit = { shape: ChunkShape | 'helmet'; kind: string; P: Pal; x: number; y: number; z: number; vx: number; vy: number; vz: number; rot: number; spin: number; b: number; done?: boolean }
 
+/** A screen-sized copy of a big map layer. key: what it shows; zk: at which zoom; ox, oy: the view it was painted for;
+ *  sc: at which zoom; mx, my: its margin past the screen (its own px); res: its pixels per screen pixel. */
+type Layer = { cv: HTMLCanvasElement; g: CanvasRenderingContext2D; key: string; zk: string; ox: number; oy: number; sc: number; mx: number; my: number; res: number }
 export interface SelState { squads: Squad[]; all: boolean }
 
 export class Renderer {
@@ -46,13 +49,22 @@ export class Renderer {
   sim: Sim | null = null
   terrain: HTMLCanvasElement | null = null; scrubLayer: HTMLCanvasElement | null = null
   mess: HTMLCanvasElement; mctx: CanvasRenderingContext2D; MS = 1.5
-  fog: HTMLCanvasElement; fctx: CanvasRenderingContext2D
+  /** Has anything been baked into the mess layer yet? Until then the ground picture skips it (a whole-map copy saved). */
+  private messUsed = false
   /** Screen-sized copies of the big map layers (ground, scrub, fog), redrawn only when the view moves.
    *  Scaling a whole-map image every frame is the main cost of a frame without a GPU; a 1:1 copy is cheap. */
-  private layers = new Map<string, { cv: HTMLCanvasElement; g: CanvasRenderingContext2D; key: string }>()
+  private layers = new Map<string, Layer>()
+  /** How far past each screen edge a layer is painted once the view pans (share of the screen). */
+  static LAYER_MARGIN = 0.2
   private layerGen = 0; private fogAt = -1; private fogGen = 0; private fogSimT = NaN
   /** How often the fog of war is repainted (seconds); the view moving repaints it at once. */
   static FOG_EVERY = 1 / 20
+  /** The fog is soft, so it is painted at this share of the screen's resolution and stretched to fit. */
+  static FOG_RES = 0.5
+  /** Rough (unsmoothed) ground while zooming, about half the cost of a zoom frame; see render().
+   *  Off: while moving, the sand shows a faint grain and the fog can lag at the edges for a moment. */
+  static QUICK_ZOOM = false; static QUICK_ZOOM_REST = 0.15
+  private lastSc = 0; private zoomedAt = -1
   parts: Part[] = []; decals: Decal[] = []; flyers: Flyer[] = []
   vis = new Map<Unit, Vis>(); corpses: Corpse[] = []; bits: Bit[] = []
   figMode = true; FS = 1; TS = 1
@@ -78,7 +90,6 @@ export class Renderer {
   constructor(public cv: HTMLCanvasElement) {
     this.ctx = cv.getContext('2d')!
     this.mess = document.createElement('canvas'); this.mctx = this.mess.getContext('2d')!
-    this.fog = document.createElement('canvas'); this.fctx = this.fog.getContext('2d')!
     // Browsers may wipe canvases while the page sits in the background (phones do this to save memory)
     // and say so with contextrestored. Paint the ground again then, or the map stays black.
     const restored = () => this.repaintGround()
@@ -100,8 +111,7 @@ export class Renderer {
     this.sim = sim
     // a fresh ground for every game, even the same mission again: the last picture may have been wiped
     if (!(keepGround && same)) this.repaintGround()
-    const ms = resFor(sim.W, sim.H, this.MS); this.mess.width = Math.round(sim.W * ms); this.mess.height = Math.round(sim.H * ms); this.mctx.setTransform(ms, 0, 0, ms, 0, 0)
-    this.fog.width = sim.W / 2; this.fog.height = sim.H / 2
+    const ms = resFor(sim.W, sim.H, this.MS); this.mess.width = Math.round(sim.W * ms); this.mess.height = Math.round(sim.H * ms); this.mctx.setTransform(ms, 0, 0, ms, 0, 0); this.messUsed = false
     this.layerGen++; this.fogAt = -1; this.fogSimT = NaN
     this.parts = []; this.decals = []; this.flyers = []; this.tracers = []; this.callouts = []; this.pings = []
     this.vis = new Map(); this.corpses = []; this.bits = []
@@ -109,22 +119,41 @@ export class Renderer {
     this.resize()
   }
 
-  /** A screen-sized layer, repainted (in map coordinates) only when the view or `extra` changes. */
-  private layer(name: string, extra: string | number, paint: (g: CanvasRenderingContext2D) => void) {
-    const { sc, ox, oy, dpr } = this.view, w = this.cv.width, h = this.cv.height
+  /** A screen-sized layer, repainted (in map coordinates) only when the zoom, the screen size or `extra` changes.
+   *  Once the view starts sliding (a pan), the layer is painted with a margin round the screen
+   *  (LAYER_MARGIN of the screen on each side) and from then on only shifted while the pan stays inside it,
+   *  so panning costs a copy instead of a repaint. A zoom step repaints it without the margin (the next
+   *  step would repaint it anyway). */
+  private layer(name: string, extra: string | number, paint: (g: CanvasRenderingContext2D) => void, res = 1, loose = false) {
+    const { sc, ox, oy, dpr } = this.view, w = Math.ceil(this.cv.width * res), h = Math.ceil(this.cv.height * res), k = dpr * res
     let L = this.layers.get(name)
-    if (!L) { const cv = document.createElement('canvas'); L = { cv, g: cv.getContext('2d')!, key: '' }; this.layers.set(name, L) }
-    const key = `${this.layerGen}|${extra}|${w}x${h}|${sc}|${ox}|${oy}|${dpr}`
-    if (L.key !== key) {
-      if (L.cv.width !== w || L.cv.height !== h) { L.cv.width = w; L.cv.height = h } else { L.g.setTransform(1, 0, 0, 1, 0, 0); L.g.clearRect(0, 0, w, h) }
-      L.g.setTransform(sc * dpr, 0, 0, sc * dpr, ox * dpr, oy * dpr); paint(L.g); L.key = key
+    if (!L) { const cv = document.createElement('canvas'); L = { cv, g: cv.getContext('2d')!, key: '', zk: '', ox: 0, oy: 0, sc: 1, mx: 0, my: 0, res }; this.layers.set(name, L) }
+    // loose: any zoom will do for now (the picture is stretched to fit), until `loose` is dropped
+    const zk = loose ? `${w}x${h}|${k}|loose` : `${w}x${h}|${sc}|${k}`, key = `${this.layerGen}|${extra}|${zk}`
+    const dx = Math.round((ox - L.ox) * k), dy = Math.round((oy - L.oy) * k)
+    if (L.key !== key || (!loose && (Math.abs(dx) > L.mx || Math.abs(dy) > L.my))) {
+      const room = L.zk === zk && (dx !== 0 || dy !== 0 || L.mx > 0)
+      const mx = room ? Math.round(w * Renderer.LAYER_MARGIN) : 0, my = room ? Math.round(h * Renderer.LAYER_MARGIN) : 0
+      const cw = w + 2 * mx, ch = h + 2 * my
+      if (L.cv.width !== cw || L.cv.height !== ch) { L.cv.width = cw; L.cv.height = ch } else { L.g.setTransform(1, 0, 0, 1, 0, 0); L.g.clearRect(0, 0, cw, ch) }
+      L.g.setTransform(sc * k, 0, 0, sc * k, ox * k + mx, oy * k + my); paint(L.g)
+      L.key = key; L.zk = zk; L.ox = ox; L.oy = oy; L.sc = sc; L.mx = mx; L.my = my; L.res = res
     }
     return L
   }
   /** Copy a screen layer onto the frame, shifted by the screen shake (in map units). */
-  private blit(cv: HTMLCanvasElement, sx: number, sy: number) {
+  private blit(L: Layer, sx: number, sy: number) {
     const ctx = this.ctx, { sc, ox, oy, dpr } = this.view
-    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(cv, Math.round(sx * sc * dpr), Math.round(sy * sc * dpr)); ctx.restore()
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0)
+    const shx = Math.round(sx * sc * dpr), shy = Math.round(sy * sc * dpr)
+    if (L.res === 1 && L.sc === sc) ctx.drawImage(L.cv, Math.round((ox - L.ox) * dpr) - L.mx + shx, Math.round((oy - L.oy) * dpr) - L.my + shy)
+    else {
+      // a coarse layer (the fog), or one painted at another zoom, is stretched to fit, without smoothing:
+      // smoothing a whole screen costs about as much as the rest of the frame, and on a soft picture it doesn't show
+      const f = sc / (L.sc * L.res), x = (ox - L.ox * sc / L.sc) * dpr - L.mx * f + shx, y = (oy - L.oy * sc / L.sc) * dpr - L.my * f + shy
+      ctx.imageSmoothingEnabled = false; ctx.drawImage(L.cv, x, y, L.cv.width * f, L.cv.height * f)
+    }
+    ctx.restore()
     ctx.setTransform(sc * dpr, 0, 0, sc * dpr, (ox + sx * sc) * dpr, (oy + sy * sc) * dpr)
   }
 
@@ -460,19 +489,23 @@ export class Renderer {
     const W = sim.W, H = sim.H
     const sx = this.shake > 0.3 ? R(-this.shake, this.shake) : 0, sy = this.shake > 0.3 ? R(-this.shake, this.shake) : 0
     ctx.setTransform(sc * dpr, 0, 0, sc * dpr, (ox + sx * sc) * dpr, (oy + sy * sc) * dpr)
+    // While the zoom is changing, the big pictures are scaled without smoothing (about a quarter of the cost);
+    // once it rests for QUICK_ZOOM_REST seconds they are painted again, smooth.
+    const nowS = performance.now() / 1000; if (sc !== this.lastSc) { this.lastSc = sc; this.zoomedAt = nowS }
+    const quick = Renderer.QUICK_ZOOM && nowS - this.zoomedAt < Renderer.QUICK_ZOOM_REST
     // ground = terrain + the mess of battle, kept as one screen-sized picture
-    const ground = this.layer('ground', '', g => { g.drawImage(this.terrain!, 0, 0, W, H); g.drawImage(this.mess, 0, 0, W, H) })
+    const ground = this.layer('ground', quick ? 1 : 0, g => { g.imageSmoothingEnabled = !quick; g.drawImage(this.terrain!, 0, 0, W, H); if (this.messUsed) g.drawImage(this.mess, 0, 0, W, H) })
     // finished decals are baked into the mess layer (and the ground picture) so they cost nothing per frame
     { const live: Decal[] = []; const main = this.ctx
       try {
         for (const d of this.decals) {
           if (d.k === 'melt' && sim.t - d.t0! < 2.3) { live.push(d); continue }
-          this.ctx = this.mctx; this.drawDecal(d); this.ctx = ground.g; this.drawDecal(d)
+          this.ctx = this.mctx; this.drawDecal(d); this.messUsed = true; this.ctx = ground.g; this.drawDecal(d)
         }
       } finally { this.ctx = main } // never leave the screen's own pen pointed at a hidden layer
       this.decals = live }
     ctx = this.ctx
-    this.blit(ground.cv, sx, sy)
+    this.blit(ground, sx, sy)
     for (const d of this.decals) this.drawDecal(d)
     for (const pt of sim.points) this.drawPoint(pt)
     const br = sim.mission.bridge?.(sim); if (br) this.drawBridge(br)
@@ -495,7 +528,12 @@ export class Renderer {
     ctx.strokeStyle = 'rgba(159,183,201,.7)'; ctx.lineWidth = 1.2 / Math.min(1, sc); ctx.setLineDash([2 / sc, 4 / sc])
     for (const s of sim.units) if (s.alive && s.holding && s.target?.alive) { ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.target.x, s.target.y); ctx.stroke() }
     ctx.setLineDash([])
-    const shown = sim.units.filter(s => s.alive && (s.side === 'khaki' || showAll || sim.visK.has(s)) && !sim.world.buildingAt(s)?.pill)
+    // only what is on screen (plus room for a figure's height, a tank's length or an icon) gets drawn: on a big map
+    // zoomed in, most men are off screen
+    const pad = Math.max(70 * Math.max(this.FS, this.TS), 3 * LOOK.iconSize / sc), vx0 = -ox / sc - pad, vy0 = -oy / sc - pad, vx1 = (this.view.cw - ox) / sc + pad, vy1 = (this.view.ch - oy) / sc + pad
+    const near = (p: { x: number; y: number }) => p.x > vx0 && p.x < vx1 && p.y > vy0 && p.y < vy1
+    const shown = sim.units.filter(s => s.alive && near(s) && (s.side === 'khaki' || showAll || sim.visK.has(s)) && !sim.world.buildingAt(s)?.pill)
+    const corpses = this.corpses.filter(near), bits = this.bits.filter(near)
     // a pillbox hides whoever is inside under its roof; only their guns poke out of the slit, turning to their target
     for (const o of sim.world.enterOb) if (o.pill) {
       const crew = sim.units.filter(u => u.alive && sim.world.buildingAt(u) === o && (u.side === 'khaki' || showAll || sim.visK.has(u)))
@@ -525,19 +563,19 @@ export class Renderer {
       for (const s of shown) this.drawShadow(s)
       const list: { y: number; f: () => void }[] = []
       for (const s of shown) list.push({ y: s.y, f: () => this.drawUnit(s) })
-      for (const c of this.corpses) list.push({ y: c.y - 0.5, f: () => this.drawCorpse(c) })
+      for (const c of corpses) list.push({ y: c.y - 0.5, f: () => this.drawCorpse(c) })
       list.sort((a, b) => a.y - b.y); for (const it of list) it.f()
-      for (const b of this.bits) this.drawBit(b)
+      for (const b of bits) this.drawBit(b)
     } else {
-      for (const c of this.corpses) this.drawCorpse(c)
-      if (LOOK.iconHelmets) for (const b of this.bits) this.drawBit(b)
+      for (const c of corpses) this.drawCorpse(c)
+      if (LOOK.iconHelmets) for (const b of bits) this.drawBit(b)
       for (const s of shown) this.drawGlyph(s)
     }
     for (const pg of this.pings) { const f = (sim.t - pg.t0) / 1.2; if (f > 1) continue; ctx.strokeStyle = `rgba(226,122,59,${1 - f})`; ctx.lineWidth = 2 / sc; ctx.beginPath(); ctx.arc(pg.x, pg.y, (8 + f * 22) / Math.min(1, sc * 1.6), 0, 7); ctx.stroke() }
     this.pings = this.pings.filter(pg => sim.t - pg.t0 < 1.2)
     // olive troop trucks
     for (const tr of sim.transports) { ctx.save(); ctx.translate(tr.x, tr.y); ctx.fillStyle = 'rgba(40,30,10,.3)'; ctx.fillRect(-11, -24, 26, 52); ctx.fillStyle = PAL.oliveDeep; ctx.fillRect(-13, -28, 26, 50); ctx.fillStyle = PAL.olive; ctx.fillRect(-11, -26, 22, 30); ctx.fillStyle = PAL.oliveLight; ctx.fillRect(-10, 8, 20, 12); ctx.fillStyle = '#2b2f22'; ctx.fillRect(-8, 12, 16, 4); ctx.restore() }
-    this.blit(this.layer('scrub', '', g => g.drawImage(this.scrubLayer!, 0, 0, W, H)).cv, sx, sy)
+    this.blit(this.layer('scrub', quick ? 1 : 0, g => { g.imageSmoothingEnabled = !quick; g.drawImage(this.scrubLayer!, 0, 0, W, H) }), sx, sy)
     // rockets: a dart with a smoky trail
     for (const r of sim.rockets) {
       const a = Math.atan2(r.ty - r.sy, r.tx - r.sx)
@@ -579,18 +617,19 @@ export class Renderer {
         const g = ctx.createRadialGradient(x, y, 0, x, y, r); const cl = POWERS.smoke.cloud!; g.addColorStop(0, rgba(cl, 0.78 * a)); g.addColorStop(0.7, rgba(cl, 0.5 * a, -22)); g.addColorStop(1, rgba(cl, 0, -32)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill() }
     }
     if (!showAll) {
-      // the fog is repainted a few times a second (units move slowly), not every frame
+      // the fog is repainted a few times a second (units move slowly), not every frame, straight into its
+      // screen-sized layer: only the sight rings near the screen are cut out of it
       const now = performance.now() / 1000
-      if (sim.t !== this.fogSimT && now - this.fogAt >= Renderer.FOG_EVERY) {
-        this.fogAt = now; this.fogSimT = sim.t; this.fogGen++
-        const f = this.fctx
-        f.setTransform(1, 0, 0, 1, 0, 0); f.globalCompositeOperation = 'source-over'; f.clearRect(0, 0, this.fog.width, this.fog.height)
-        f.fillStyle = 'rgba(22,24,16,.36)'; f.fillRect(0, 0, this.fog.width, this.fog.height)
-        f.setTransform(0.5, 0, 0, 0.5, 0, 0); f.globalCompositeOperation = 'destination-out'
-        for (const u of sim.uavs) { const g = f.createRadialGradient(u.x, u.y, u.r * 0.7, u.x, u.y, u.r); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); f.fillStyle = g; f.beginPath(); f.arc(u.x, u.y, u.r, 0, 7); f.fill() }
-        for (const s of sim.units) { if (!s.alive || s.side !== 'khaki') continue; const r = sim.sightOf(s), g = f.createRadialGradient(s.x, s.y, r * 0.6, s.x, s.y, r); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); f.fillStyle = g; f.beginPath(); f.arc(s.x, s.y, r, 0, 7); f.fill() }
-      }
-      this.blit(this.layer('fog', this.fogGen, g => g.drawImage(this.fog, 0, 0, W, H)).cv, sx, sy)
+      if (sim.t !== this.fogSimT && now - this.fogAt >= Renderer.FOG_EVERY) { this.fogAt = now; this.fogSimT = sim.t; this.fogGen++ }
+      this.blit(this.layer('fog', this.fogGen, f => {
+        const m = 2 * Renderer.LAYER_MARGIN + 1, hw = this.view.cw * m / sc / 2, hh = this.view.ch * m / sc / 2, cx = (this.view.cw / 2 - ox) / sc, cy = (this.view.ch / 2 - oy) / sc
+        const seen = (x: number, y: number, r: number) => Math.abs(x - cx) < hw + r && Math.abs(y - cy) < hh + r
+        f.fillStyle = 'rgba(22,24,16,.36)'; f.fillRect(0, 0, W, H)
+        f.globalCompositeOperation = 'destination-out'
+        for (const u of sim.uavs) { if (!seen(u.x, u.y, u.r)) continue; const g = f.createRadialGradient(u.x, u.y, u.r * 0.7, u.x, u.y, u.r); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); f.fillStyle = g; f.beginPath(); f.arc(u.x, u.y, u.r, 0, 7); f.fill() }
+        for (const s of sim.units) { if (!s.alive || s.side !== 'khaki') continue; const r = sim.sightOf(s); if (!seen(s.x, s.y, r)) continue; const g = f.createRadialGradient(s.x, s.y, r * 0.6, s.x, s.y, r); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); f.fillStyle = g; f.beginPath(); f.arc(s.x, s.y, r, 0, 7); f.fill() }
+        f.globalCompositeOperation = 'source-over'
+      }, Renderer.FOG_RES, quick), sx, sy)
     }
     for (const u of sim.uavs) {
       const left = u.until - sim.t; ctx.strokeStyle = rgba(POWERS.uav.ring!, left < 3 ? 0.25 + 0.25 * Math.sin(sim.t * 12) : 0.45); ctx.lineWidth = 1.5 / Math.min(1, sc); ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.arc(u.x, u.y, u.r, 0, 7); ctx.stroke(); ctx.setLineDash([])
@@ -740,8 +779,13 @@ export class Renderer {
       ctx.strokeStyle = `rgba(${col},${t.sel ? 0.85 : 0.45})`; ctx.lineWidth = (t.sel ? 2 : 1.4) / sc; ctx.strokeRect(r.x + 1 / sc, r.y + 1 / sc, r.w - 2 / sc, r.h - 2 / sc)
     }
     ctx.strokeStyle = 'rgba(40,34,20,.28)'; ctx.lineWidth = 1 / sc; ctx.setLineDash([6 / sc, 5 / sc]); ctx.beginPath()
-    for (let i = 1; i < g.cols; i++) { ctx.moveTo(g.xs[i], 0); ctx.lineTo(g.xs[i], sim.H) }
-    for (let j = 1; j < g.rows; j++) { ctx.moveTo(0, g.ys[j]); ctx.lineTo(sim.W, g.ys[j]) }
+    // only the part of each line on screen: a dashed line is drawn dash by dash, and zoomed in on a big map
+    // most of it is off screen
+    const { ox, oy, cw, ch } = this.view, x0 = Math.max(0, -ox / sc - 8), y0 = Math.max(0, -oy / sc - 8), x1 = Math.min(sim.W, (cw - ox) / sc + 8), y1 = Math.min(sim.H, (ch - oy) / sc + 8)
+    // start each line on a whole dash period so the dashes stay put while the view moves
+    const per = 11 / sc, a0 = (v: number) => Math.floor(v / per) * per
+    for (let i = 1; i < g.cols; i++) if (g.xs[i] >= x0 && g.xs[i] <= x1) { ctx.moveTo(g.xs[i], a0(y0)); ctx.lineTo(g.xs[i], y1) }
+    for (let j = 1; j < g.rows; j++) if (g.ys[j] >= y0 && g.ys[j] <= y1) { ctx.moveTo(a0(x0), g.ys[j]); ctx.lineTo(x1, g.ys[j]) }
     ctx.stroke(); ctx.setLineDash([])
     if (this.pickSector) { const r = sectorRect(g, this.pickSector); ctx.fillStyle = 'rgba(244,232,196,.12)'; ctx.fillRect(r.x, r.y, r.w, r.h); ctx.strokeStyle = 'rgba(244,232,196,.9)'; ctx.lineWidth = 2 / sc; ctx.strokeRect(r.x, r.y, r.w, r.h) }
   }
