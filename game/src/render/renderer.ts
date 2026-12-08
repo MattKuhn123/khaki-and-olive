@@ -12,7 +12,7 @@ import type { Heli, Job, Side, SimEvent, Squad, Unit } from '../sim/types'
 
 /** How high gunships fly above their shadows, in map px. */
 const HELI_ALT = 42
-import { drawBuilding, drawCrossing, drawFlakGun, paintTerrain, rr } from './terrain'
+import { drawBuilding, drawCrossing, drawFlakGun, paintTerrain, resFor, rr } from './terrain'
 import { flakLive } from '../sim/emplacements'
 import { hasEngineers } from '../sim/jobs'
 import * as F from './figures'
@@ -100,7 +100,7 @@ export class Renderer {
     this.sim = sim
     // a fresh ground for every game, even the same mission again: the last picture may have been wiped
     if (!(keepGround && same)) this.repaintGround()
-    this.mess.width = sim.W * this.MS; this.mess.height = sim.H * this.MS; this.mctx.setTransform(this.MS, 0, 0, this.MS, 0, 0)
+    const ms = resFor(sim.W, sim.H, this.MS); this.mess.width = Math.round(sim.W * ms); this.mess.height = Math.round(sim.H * ms); this.mctx.setTransform(ms, 0, 0, ms, 0, 0)
     this.fog.width = sim.W / 2; this.fog.height = sim.H / 2
     this.layerGen++; this.fogAt = -1; this.fogSimT = NaN
     this.parts = []; this.decals = []; this.flyers = []; this.tracers = []; this.callouts = []; this.pings = []
@@ -129,9 +129,14 @@ export class Renderer {
   }
 
   // ---------------- camera ----------------
+  /** How much smaller a whole-map fit draws this map than a Sandbox-sized (1500 x 950) one. Zoom is
+   *  counted from the fit, so on a bigger map full zoom and the plastic figures come this much later,
+   *  and a soldier is as big on screen at full zoom as on Sandbox. 1 on any map Sandbox's size or smaller. */
+  get zoomK() { const v = this.view; return v.cw > 0 && v.sc0 > 0 ? Math.max(1, Math.min(v.cw / 1500, v.ch / 950) / v.sc0) : 1 }
+  get maxZoom() { return 4 * this.zoomK }
   updateView() {
     const v = this.view, W = this.sim?.W ?? 1500, H = this.sim?.H ?? 950
-    v.zoom = clamp(v.zoom, 1, 4); const sc = v.sc0 * v.zoom; v.sc = sc
+    v.zoom = clamp(v.zoom, 1, this.maxZoom); const sc = v.sc0 * v.zoom; v.sc = sc
     const hw = v.cw / (2 * sc), hh = v.ch / (2 * sc)
     v.camX = W <= 2 * hw ? W / 2 : clamp(v.camX, hw, W - hw)
     v.camY = H <= 2 * hh ? H / 2 : clamp(v.camY, hh, H - hh)
@@ -150,7 +155,7 @@ export class Renderer {
   }
   zoomAt(z: number, sx: number, sy: number) {
     const v = this.view, wx = (sx - v.ox) / v.sc, wy = (sy - v.oy) / v.sc
-    v.zoom = clamp(z, 1, 4); const sc = v.sc0 * v.zoom
+    v.zoom = clamp(z, 1, this.maxZoom); const sc = v.sc0 * v.zoom
     v.camX = wx - (sx - v.cw / 2) / sc; v.camY = wy - (sy - v.ch / 2) / sc; this.updateView()
   }
   centerOn(x: number, y: number) { this.view.camX = x; this.view.camY = y; this.updateView() }
@@ -296,7 +301,7 @@ export class Renderer {
   private scales() {
     const sc = this.view.sc
     this.FS = clamp(0.7 / sc, LOOK.figureSize, Math.max(2, LOOK.figureSize)); this.TS = clamp(0.6 / sc, LOOK.tankSize, Math.max(1.6, LOOK.tankSize))
-    this.figMode = this.forceFigures || this.view.zoom >= LOOK.figureZoom - 1e-6
+    this.figMode = this.forceFigures || this.view.zoom >= LOOK.figureZoom * this.zoomK - 1e-6
   }
   private drawShadow(s: Unit) {
     if (s.armored || s.kind === 'truck') return

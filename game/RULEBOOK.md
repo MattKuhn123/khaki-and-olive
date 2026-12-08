@@ -210,6 +210,14 @@ Regenerate with `npm run rulebook`.
 
 - ✓ A map made in the lab goes into the list in src/data/maps.ts as one new item
 
+## Map size
+
+- ✓ A lab map can be 900 to 4800 wide and 600 to 3200 tall, in steps of 50 (Sandbox is 1500 x 950)
+- ✓ Up to 2400 x 1600 is recommended; past that the lab warns, and the ground is painted coarser so it still fits in a phone's canvas (16M pixels)
+- ✓ The game plays on the chosen size: the ground, the sector grid and the edges all go with it
+- ✓ Changing the size moves everything with the edges, and each thing keeps its own size
+- ✓ Briefing marks move with the map too
+
 ## Mission ground plans (src/data/maps.ts, edited in the map lab)
 
 - ✓ Every mission starts with exactly the olive garrisons its plan lists, each man near his spot

@@ -3,6 +3,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { STATS } from '../src/data/stats'
 import { MAPS, type CustomMap } from '../src/data/maps'
+import { legalSize, MAP_SIZE, overRecommended, resizeMap, resizeMarks } from '../src/data/map-size'
+import { CANVAS_PX, resFor, TS } from '../src/render/terrain'
 import { customMission, goalOf, waterPieces } from '../src/missions/custom'
 import { allMissions } from '../src/missions'
 import { runBotGame } from '../src/bot/bot'
@@ -211,5 +213,45 @@ describe('Sending a new map to the game', () => {
     const text = readFileSync(join(__dirname, '../src/data/maps.ts'), 'utf8')
     const out = applyEdit(text, edits[0]).text
     expect(out).toContain("id: 'c-new'")
+  })
+})
+
+describe('Map size', () => {
+  const S = MAP_SIZE
+  it(`a lab map can be ${S.minW} to ${S.maxW} wide and ${S.minH} to ${S.maxH} tall, in steps of ${S.step} (Sandbox is 1500 x 950)`, () => {
+    expect(legalSize(1500, 950)).toEqual({ w: 1500, h: 950 })
+    expect(legalSize(100, 99999)).toEqual({ w: S.minW, h: S.maxH })
+    expect(legalSize(1733, 1010)).toEqual({ w: 1750, h: 1000 })
+  })
+  it(`up to ${S.recW} x ${S.recH} is recommended; past that the lab warns, and the ground is painted coarser so it still fits in a phone's canvas (${CANVAS_PX / 1e6}M pixels)`, () => {
+    expect(overRecommended({ w: S.recW, h: S.recH })).toBe(false)
+    expect(overRecommended({ w: S.recW + S.step, h: 950 })).toBe(true)
+    expect(resFor(1500, 950, TS)).toBe(TS) // Sandbox-sized ground keeps full detail
+    expect(S.maxW * S.maxH * resFor(S.maxW, S.maxH, TS) ** 2).toBeLessThanOrEqual(CANVAS_PX + 1)
+  })
+  it('the game plays on the chosen size: the ground, the sector grid and the edges all go with it', () => {
+    const s = sim({ size: { w: 2000, h: 1200 }, sectors: { xs: [700, 1400], ys: [600] } })
+    expect([s.W, s.H]).toEqual([2000, 1200])
+    expect([s.world.W, s.world.H]).toEqual([2000, 1200])
+    expect(s.grid.cols * s.grid.rows).toBe(6)
+  })
+  it('changing the size moves everything with the edges, and each thing keeps its own size', () => {
+    const m = testMap({
+      obstacles: [{ k: 'bld', x: 425, y: 275, w: 50, h: 50 }, { k: 'rock', x: 300, y: 300, r: 20 }],
+      entries: [{ x: 450, y: 0 }], garrisons: [{ name: 'G', key: 'G', men: [{ k: 'rifle', x: 900, y: 600 }] }],
+    })
+    const big = resizeMap(m, 1800, 1200)
+    expect(big.size).toEqual({ w: 1800, h: 1200 })
+    expect(big.obstacles[0]).toMatchObject({ x: 875, y: 575, w: 50, h: 50 }) // centre 450,300 -> 900,600
+    expect(big.obstacles[1]).toMatchObject({ x: 600, y: 600, r: 20 })
+    expect(big.entries[0]).toEqual({ x: 900, y: 0 }) // still on the north edge
+    expect(big.points[0]).toMatchObject({ x: 900, y: 1080, r: 50 }) // the start stays in the south
+    expect(big.garrisons[0].men[0]).toMatchObject({ x: 1800, y: 1200 })
+    expect(big.sectors).toEqual({ xs: [600, 1200], ys: [600] })
+  })
+  it('briefing marks move with the map too', () => {
+    const marks = resizeMarks([{ k: 'ring', side: 'olive', x: 450, y: 300, rx: 60, ry: 40 }, { k: 'arrow', side: 'khaki', pts: [{ x: 450, y: 620 }, { x: 450, y: 300 }] }], { w: 900, h: 600 }, { w: 1800, h: 1200 })
+    expect(marks[0]).toMatchObject({ x: 900, y: 600, rx: 60, ry: 40 })
+    expect(marks[1]).toMatchObject({ pts: [{ x: 900, y: 1240 }, { x: 900, y: 600 }] })
   })
 })

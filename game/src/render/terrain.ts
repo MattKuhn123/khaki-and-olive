@@ -11,12 +11,17 @@ export function rr(g: CanvasRenderingContext2D, x: number, y: number, w: number,
 
 /** res: canvas pixels per map pixel. A phone short on canvas memory may refuse the full-size
  *  picture (getContext gives null); then the ground is painted at half the detail instead of not at all. */
-export function paintTerrain(m: MissionDef, world: World, res = TS): { terrain: HTMLCanvasElement; scrubLayer: HTMLCanvasElement } {
+/** Canvas pixels a ground picture may have: about what a phone browser allows in one canvas. A map
+ *  past the recommended size gets a coarser ground picture instead of none. */
+export const CANVAS_PX = 16e6
+/** The finest detail a map's ground can be painted at, at most `want` canvas pixels per map pixel. */
+export const resFor = (w: number, h: number, want: number) => Math.min(want, Math.sqrt(CANVAS_PX / (w * h)))
+export function paintTerrain(m: MissionDef, world: World, res = resFor(m.size.w, m.size.h, TS)): { terrain: HTMLCanvasElement; scrubLayer: HTMLCanvasElement } {
   const W = m.size.w, H = m.size.h
-  const terrain = document.createElement('canvas'); terrain.width = W * res; terrain.height = H * res
-  const scrubLayer = document.createElement('canvas'); scrubLayer.width = W * res; scrubLayer.height = H * res
+  const terrain = document.createElement('canvas'); terrain.width = Math.round(W * res); terrain.height = Math.round(H * res)
+  const scrubLayer = document.createElement('canvas'); scrubLayer.width = Math.round(W * res); scrubLayer.height = Math.round(H * res)
   const g0 = terrain.getContext('2d'), s0 = scrubLayer.getContext('2d')
-  if (!g0 || !s0) { terrain.width = terrain.height = scrubLayer.width = scrubLayer.height = 0; if (res > 1) return paintTerrain(m, world, 1); throw new Error('no canvas memory for the ground') }
+  if (!g0 || !s0) { terrain.width = terrain.height = scrubLayer.width = scrubLayer.height = 0; if (res > 1) return paintTerrain(m, world, 1); if (res > 0.5) return paintTerrain(m, world, 0.5); throw new Error('no canvas memory for the ground') }
   const g = g0, r = mulberry32(m.terrain.seed); g.setTransform(res, 0, 0, res, 0, 0)
   const sgc = s0; sgc.setTransform(res, 0, 0, res, 0, 0)
   const T = m.terrain, snow = T.biome === 'alpine', swamp = T.biome === 'swamp', town = T.biome === 'urban'
