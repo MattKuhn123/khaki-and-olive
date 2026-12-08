@@ -193,7 +193,8 @@
 #title[hidden]{display:none}
 #title.leaving{opacity:0;pointer-events:none}
 #title.awake{cursor:default}
-#titleCv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#titleCv{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.t-layer{position:absolute;left:0;display:block;will-change:transform}
 .t-wrap{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:max(9vh,env(safe-area-inset-top,0px)) 16px max(24px,env(safe-area-inset-bottom,0px));gap:3vh}
 .t-logo{margin:0;display:flex;flex-direction:column;align-items:center;font:400 clamp(56px,13vw,170px)/.86 var(--f-display);letter-spacing:.02em;text-transform:uppercase;opacity:.18;filter:blur(1px);transform:scale(.96)}
 .t-logo span{display:block}
