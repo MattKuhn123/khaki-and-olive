@@ -10,6 +10,7 @@ import { World } from './world'
 import { clampToSector, gridFor, inSector, sectorAt, sectorCenter, sectorName, sectorRect, type Grid, type Sector } from './sectors'
 import { Script } from '../missions/triggers'
 import { buildJobs, jobsTick, orderJob } from './jobs'
+import { dropShotDown, flakBlast, flakPlane, flakTick, manEmplacements, type Flak } from './emplacements'
 import type {
   RadioTags,
   BlastRun, ControlPoint, Crate, DeathKind, Fire, GameStats, Order, ParaDrop, Plane, PowerState, Rocket, SeenRecord,
@@ -73,6 +74,8 @@ export class Sim {
   helis: Heli[] = []
   /** engineer jobs on the map (src/sim/jobs.ts) */
   jobs: Job[] = []
+  /** olive flak guns (src/sim/emplacements.ts) */
+  flaks: Flak[] = []
 
   visK = new Set<Unit>(); visO = new Set<Unit>()
   seenK = new Map<number, SeenRecord>(); seenO = new Map<number, SeenRecord>()
@@ -117,6 +120,7 @@ export class Sim {
     // engineers only come on maps with engineer jobs
     this.roster = (mission.specials ?? Object.keys(STATS.specials).filter(k => this.jobs.length || !STATS.specials[k].men.every(m => STATS.units[m]?.engineer))).filter(k => STATS.specials[k])
     this.specials = Object.fromEntries(this.roster.map(k => { const s = STATS.specials[k]; return [k, { left: s.pool, readyAt: s.firstReady, called: 0 }] })) as Record<SpecialId, SpecialState>
+    this.flaks = manEmplacements(this)
     this.points = mission.points.map(p => ({ ...p, base: !!p.base, prog: p.owner === 'khaki' ? 100 : -100, k: 0, o: 0 }))
     // Khaki rifle squads: cheap, endless grunts.
     for (let i = 0; i < (opts.noRifles ? 0 : STATS.riflemen.squads); i++) {
@@ -447,11 +451,14 @@ export class Sim {
     this.radio('CMD', fill(k, L.radio, { from: compass(-head.x, -head.y) })); this.callout(p.x, p.y, L.callout, L.color)
     if (L.sound) this.emit({ e: 'sfx', kind: L.sound }) // HQ sounds play at full volume wherever you look
     if (k === 'uav') {
-      this.uavs.push({ x: p.x, y: p.y, r: P.radius, t0: this.t, until: this.t + P.duration }); this.visTimer = 0
+      const down = dropShotDown(this, p)
+      this.uavs.push({ x: p.x, y: p.y, r: P.radius, t0: this.t, until: this.t + (down ? STATS.flak.uavLife : P.duration) }); this.visTimer = 0
+      if (down) { this.callout(p.x, p.y - 20, 'UAV SHOT DOWN', '#e27a3b'); this.radio('CMD', 'Flak got the UAV! Lost the picture.') }
     } else if (k === 'smoke') {
       this.smokes.push({ x: p.x, y: p.y, R: P.radius, t0: this.t + P.fadeIn, until: this.t + P.fadeIn + P.duration, seed: this.rand() * 100 })
     } else if (k === 'supply') {
-      this.crates.push({ x: p.x, y: p.y, t0: this.t, land: this.t + P.fall })
+      if (dropShotDown(this, p)) { this.callout(p.x, p.y - 20, 'SUPPLY PLANE DOWN', '#e27a3b'); this.radio('CMD', 'Flak got the supply plane! No drop.'); this.emit({ e: 'explosion', x: p.x, y: p.y, r: 30, small: true, air: true }) }
+      else this.crates.push({ x: p.x, y: p.y, t0: this.t, land: this.t + P.fall })
     } else if (k === 'napalm') {
       this.planes.push(this.plane('napalm', p, head, P.planeSpeed, line(P.fires, P.fireGap)))
     } else if (k === 'para') {
@@ -548,7 +555,7 @@ export class Sim {
     this.physics(); this.captureTick(dt)
     this.script.tick(this)
     this.mission.tick(this, dt)
-    this.planesTick(dt); this.helisTick(dt); this.shellsTick(); this.powersTick(dt); this.transportsTick(dt); this.requestsTick(dt)
+    this.planesTick(dt); this.helisTick(dt); flakTick(this, dt); this.shellsTick(); this.powersTick(dt); this.transportsTick(dt); this.requestsTick(dt)
     // forget dead special squads' units to keep loops short
     if (Math.floor(this.t) !== Math.floor(this.t - dt)) this.cleanup()
     if (!this.over) { const r = this.mission.checkEnd(this); if (r) this.end(r) }
@@ -691,6 +698,7 @@ export class Sim {
     s.holding = false
     // flankers keep quiet and keep moving until they reach their spot
     if (fire && o.type === 'flank' && s.path && !comp && d > 60) { fire = false; s.holding = true }
+    if (s.stay) s.path = null
     let halt = false
     if (s.path && o.type !== 'fallback') {
       if (fire && o.stance === 'cautious' && o.type !== 'flank' && !o.job) halt = true // flankers and engineers on their way to a job shoot on the move
@@ -699,7 +707,7 @@ export class Sim {
     }
     s.moving = false
     if (!s.path || halt) s.prog = undefined // jam clock only runs while he's trying to walk
-    if (chase && !s.path) { const tg = s.target!; const k = (d - W.range * 0.6) / d; this.moveToward(s, s.x + (tg.x - s.x) * k, s.y + (tg.y - s.y) * k, dt) }
+    if (chase && !s.path && !s.stay) { const tg = s.target!; const k = (d - W.range * 0.6) / d; this.moveToward(s, s.x + (tg.x - s.x) * k, s.y + (tg.y - s.y) * k, dt) }
     else if (s.path && !halt) {
       const tg = s.path[s.pi], dx = tg.x - s.x, dy = tg.y - s.y, dd = Math.hypot(dx, dy), last = s.pi >= s.path.length - 1
       if (dd < (last ? 3 : 8)) { s.pi++; if (s.pi >= s.path.length) s.path = null; s.prog = { x: s.x, y: s.y, t: this.t } }
@@ -932,10 +940,11 @@ export class Sim {
       if (!STATS.friendlyFire && side && u.side === side) continue
       const d = Math.hypot(u.x - x, u.y - y)
       if (d < r) this.damage(u, (dmg * (1 - d / r) + 20) * (u.armored ? armorMult : 1), 'burst', null)
-      if (u.alive && !u.armored && !isCargo(u) && d < r * 1.7 && d > 0.1) { const push = STATS.blastPush * (1 - d / (r * 1.7)); u.x += ((u.x - x) / d) * push; u.y += ((u.y - y) / d) * push }
+      if (u.alive && !u.armored && !isCargo(u) && !u.stay && d < r * 1.7 && d > 0.1) { const push = STATS.blastPush * (1 - d / (r * 1.7)); u.x += ((u.x - x) / d) * push; u.y += ((u.y - y) / d) * push }
       if (u.alive && d < 110 && !u.armored) { u.supp = Math.min(1, u.supp + 0.6 * (1 - d / 110) * (this.dugIn(u) && !this.fromAbove() ? STATS.digIn.suppression : 1)); u.squad.compromisedUntil = this.t + 6 }
     }
     const bk = this.blast.kills; this.blast = prevBlast
+    flakBlast(this, x, y, r, dmg, side)
     this.mission.onBlast?.(this, x, y, r, dmg, side)
     if (run) {
       run.kills += bk; run.left--
@@ -1117,7 +1126,17 @@ export class Sim {
   // ---------------- powers in flight ----------------
   private planesTick(dt: number) {
     for (const pl of this.planes) {
-      pl.x += pl.vx * pl.speed * dt; pl.y += pl.vy * pl.speed * dt
+      const sp = pl.speed * (pl.downAt != null ? STATS.flak.glide : 1)
+      pl.x += pl.vx * sp * dt; pl.y += pl.vy * sp * dt
+      flakPlane(this, pl)
+      if (pl.downAt != null) {
+        // shot down: it drops nothing, falls, and crashes where it comes down (hurting olive only)
+        if (this.t >= pl.downAt + STATS.flak.fall && !pl.gone) {
+          pl.gone = true
+          if (pl.x > 0 && pl.y > 0 && pl.x < this.W && pl.y < this.H) { this.explode(pl.x, pl.y, STATS.flak.crashRadius, STATS.flak.crashDamage, null, 0.5, 'khaki'); this.emit({ e: 'decal', k: 'scorch', x: pl.x, y: pl.y, r: STATS.flak.crashRadius }) }
+        }
+        continue
+      }
       for (const b of pl.bombs) if (!b.dropped && (pl.x - b.x) * pl.vx + (pl.y - b.y) * pl.vy >= -30) {
         b.dropped = true
         const side = (s: number) => { const o = this.R(-s, s); return { x: b.x - pl.vy * o, y: b.y + pl.vx * o } } // drift off the line
@@ -1130,7 +1149,7 @@ export class Sim {
         } else { const P = STATS.powers.air; this.shells.push({ ...side(P.scatter), land: this.t + 0.35, r: P.radius, dmg: P.damage, bomb: true, run: pl.run }) }
       }
     }
-    this.planes = this.planes.filter(pl => pl.bombs.some(b => !b.dropped) || (pl.x > -160 && pl.y > -160 && pl.x < this.W + 160 && pl.y < this.H + 160))
+    this.planes = this.planes.filter(pl => !pl.gone && (pl.downAt != null || pl.bombs.some(b => !b.dropped)) || !pl.gone && (pl.x > -160 && pl.y > -160 && pl.x < this.W + 160 && pl.y < this.H + 160))
   }
   /** Gunships fly out, hover over the mark raking olive men, and fly home; shot-down ones spin in and crash. */
   private helisTick(dt: number) {

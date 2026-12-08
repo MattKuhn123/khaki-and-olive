@@ -190,6 +190,8 @@ export function customMission(id: string): MissionDef {
         const fixes = m.crossings.some(c => c.k === 'bridge' && c.broken) || m.obstacles.some(o => o.k === 'gate')
         if (blows || fixes || m.obstacles.some(o => o.k === 'mines')) out.push(`Engineers can ${[blows ? 'blow up marked bridges and buildings' : '', m.obstacles.some(o => o.k === 'gate') ? 'open gates' : '', m.crossings.some(c => c.k === 'bridge' && c.broken) ? 'rebuild broken bridges' : '', m.obstacles.some(o => o.k === 'mines') ? 'clear minefields' : ''].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1')}: pick them, then hold on it (right-click on a laptop). They only carry pistols.`)
         if (m.obstacles.some(o => o.k === 'mines')) out.push('Minefields blow up anyone who walks in, either side.')
+        if (m.obstacles.some(o => o.k === 'pill')) out.push('Olive pillboxes: the gun in the slit tells you what to send. A tank for a machine gun; pin bazookas with MGs and rush them. Flamers burn out either.')
+        if (m.obstacles.some(o => o.k === 'flak')) out.push('Olive flak: planes, drops and gunships inside its red circle may be shot down. Artillery still works. Shell it, or kill the crew.')
         if (m.obstacles.some(o => o.k === 'bld' && o.enter)) out.push('Some buildings can be entered: men inside are hard to hit and shoot out of the windows. Flamers and tank shells clear them out.')
         if (m.biome === 'alpine') out.push('Deep snow slows everyone off the roads.')
         return out

@@ -11,6 +11,7 @@ import { mulberry32, type Pt } from './geom'
 import type { Sim } from './sim'
 import type { Job, JobKind, Squad, Unit } from './types'
 import type { Obstacle } from './world'
+import { wreckFlak } from './emplacements'
 
 /** A bridge's two ends: this far from its middle, across the river. */
 export const BRIDGE_END = 47
@@ -27,6 +28,7 @@ export function buildJobs(sim: Sim): Job[] {
   const add = (j: Omit<Job, 'id' | 'name' | 'work' | 'done'>, o?: Obstacle) => { const job: Job = { ...j, id: jobs.length + 1, name: NAMES[j.k], work: 0, done: false }; if (o) obOf.set(job, o); jobs.push(job) }
   for (const o of sim.world.ob) {
     if (o.k === 'gate' || (o.k === 'bld' && o.blow)) add({ k: o.k === 'gate' ? 'gate' : 'blowBld', x: o.x + o.w / 2, y: o.y + o.h / 2, r: Math.max(o.w, o.h) / 2, a: 0, box: { x: o.x, y: o.y, w: o.w, h: o.h } }, o)
+    else if (o.k === 'post' && o.post === 'aa') { add({ k: 'blowBld', x: o.x, y: o.y, r: o.r, a: 0, box: { x: o.x - o.r, y: o.y - o.r, w: o.r * 2, h: o.r * 2 }, flak: true }, o); jobs[jobs.length - 1].name = 'flak gun' }
     else if (o.k === 'mines') add({ k: 'mines', x: o.x, y: o.y, r: o.r, a: 0, mines: layMines(o) }, o)
   }
   ;(sim.mission.terrain.paint?.crossings ?? []).forEach((c, i) => {
@@ -144,6 +146,7 @@ export function finishJob(sim: Sim, job: Job, quiet = false) {
   if (job.k === 'blowBld') {
     const b = job.box!
     if (ob) W.removeObstacles([ob])
+    if (job.flak) { const f = sim.flaks.find(q => q.x === job.x && q.y === job.y); if (f) wreckFlak(sim, f) }
     sim.explode(job.x, job.y, Math.max(b.w, b.h) / 2 + E.blast, E.blastDamage, null, 0.5, 'khaki')
     sim.emit({ e: 'decal', k: 'scorch', x: job.x, y: job.y, r: Math.max(b.w, b.h) * 0.7 })
   }
@@ -164,7 +167,7 @@ export function finishJob(sim: Sim, job: Job, quiet = false) {
   }
   // anyone whose route ran through here picks a new one
   for (const u of sim.units) if (u.alive && u.path && u.spot && u.path.some(p => Math.hypot(p.x - job.x, p.y - job.y) < job.r + 90)) { u.path = W.findPath(u.x, u.y, u.spot.x, u.spot.y, u.squad.order.stance, u.armored); u.pi = 0 }
-  if (!quiet) { const [c, line] = DONE_LINE[job.k]; sim.callout(job.x, job.y - job.r - 10, c, '#e6d39e'); if (!job.k.startsWith('blow')) sim.emit({ e: 'sfx', kind: 'grenade', x: job.x, y: job.y })
+  if (!quiet && !job.flak) { const [c, line] = DONE_LINE[job.k]; sim.callout(job.x, job.y - job.r - 10, c, '#e6d39e'); if (!job.k.startsWith('blow')) sim.emit({ e: 'sfx', kind: 'grenade', x: job.x, y: job.y })
     const crew = sim.squads.find(q => q.order.job === job.id && sim.aliveOf(q).length)
     sim.radio(crew?.name ?? 'Engineers', line) }
   // the crew takes cover where it stands

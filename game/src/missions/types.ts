@@ -11,6 +11,10 @@ export type ObstacleSpec =
   | { k: 'rock'; x: number; y: number; r: number }
   | { k: 'scrub'; x: number; y: number; r: number }
   | { k: 'bld'; x: number; y: number; w: number; h: number; enter?: boolean; blow?: boolean }
+  // a pillbox: a concrete bunker, its olive crew (`crew`: what they carry) never leaves; engineers can blow it when `blow`
+  | { k: 'pill'; x: number; y: number; w: number; h: number; crew: 'mg' | 'bazooka'; blow?: boolean }
+  // a flak gun: shoots down planes and drops within `r` px (its reach) while its crew lives
+  | { k: 'flak'; x: number; y: number; r: number }
   | { k: 'bags'; x: number; y: number; w: number; h: number }
   | { k: 'post'; post: string; x: number; y: number; r: number }
   | { k: 'gorge'; x: number; y: number; r: number }

@@ -128,6 +128,7 @@ const sameSel = (a: Sel | null, b: Sel | null) => same(a, b)
 const AREA_NAME: Record<string, string> = { marsh: 'Marsh', water: 'Lake', paved: 'Town ground' }
 function obCenter(o: ObstacleSpec): Pt { return 'w' in o ? { x: o.x + o.w / 2, y: o.y + o.h / 2 } : { x: o.x, y: o.y } }
 function inOb(o: ObstacleSpec, p: Pt, pad: number) {
+  if (o.k === 'flak') return Math.hypot(p.x - o.x, p.y - o.y) <= STATS.flak.size + pad // pick the gun, not its whole reach
   if ('w' in o) return p.x >= o.x - pad && p.x <= o.x + o.w + pad && p.y >= o.y - pad && p.y <= o.y + o.h + pad
   return Math.hypot(p.x - o.x, p.y - o.y) <= o.r + pad
 }
@@ -181,7 +182,7 @@ function describe(s: Sel | null): string {
   if (!s) return ''
   const d = D()
   switch (s.t) {
-    case 'ob': { const o = d.obstacles[s.i]; return o ? (o.k === 'bld' && o.enter ? 'Building (can be entered)' : ({ rock: 'Rock', scrub: 'Scrub', bld: 'Building', bags: 'Sandbags', post: 'Landmark', gorge: 'Gorge', gate: 'Gate (engineers open it)', mines: 'Minefield (engineers clear it)' } as any)[o.k]) + (o.k === 'bld' && o.blow ? ', engineers can blow it up' : '') : '' }
+    case 'ob': { const o = d.obstacles[s.i]; return o ? (o.k === 'bld' && o.enter ? 'Building (can be entered)' : ({ rock: 'Rock', scrub: 'Scrub', bld: 'Building', bags: 'Sandbags', post: 'Landmark', gorge: 'Gorge', gate: 'Gate (engineers open it)', mines: 'Minefield (engineers clear it)', pill: 'Pillbox', flak: 'Flak gun' } as any)[o.k]) + ((o.k === 'bld' || o.k === 'pill') && o.blow ? ', engineers can blow it up' : '') : '' }
     case 'line': { const L = C().lines[s.i]; return L ? `${L.k === 'river' ? 'River' : C().biome === 'urban' ? 'Street' : 'Road'}${s.p !== undefined ? `, dot ${s.p + 1}` : ''}` : '' }
     case 'area': { const A = C().areas[s.i]; return A ? `${AREA_NAME[A.k]}${s.p !== undefined ? `, dot ${s.p + 1}` : ''}` : '' }
     case 'cross': { const q = C().crossings[s.i]; return q?.k === 'ford' ? 'Ford' : q?.broken ? 'Broken bridge (engineers rebuild it)' : q?.blow ? 'Bridge (engineers can blow it up)' : 'Bridge' }
@@ -294,7 +295,7 @@ function endDrag() {
 }
 
 // ---------------- adding and removing ----------------
-type Tool = 'select' | 'arrow' | 'ring' | 'box' | 'note' | 'rock' | 'scrub' | 'bld' | 'house' | 'bags' | 'squad' | 'road' | 'river' | 'marsh' | 'water' | 'paved' | 'ford' | 'bridge' | 'objective' | 'target' | 'entry' | 'gate' | 'mines'
+type Tool = 'select' | 'arrow' | 'ring' | 'box' | 'note' | 'rock' | 'scrub' | 'bld' | 'house' | 'bags' | 'squad' | 'road' | 'river' | 'marsh' | 'water' | 'paved' | 'ford' | 'bridge' | 'objective' | 'target' | 'entry' | 'gate' | 'mines' | 'pill' | 'flak'
 let tool: Tool = 'select'
 /** A line or outline being drawn, dot by dot. */
 let drawing: { kind: 'road' | 'river' | 'marsh' | 'water' | 'paved'; pts: Pt[] } | null = null
@@ -323,6 +324,8 @@ const TOOLS: { id: Tool; label: string; help: string }[] = [
   { id: 'bld', label: '+ Building', help: 'Click the map to drop a building: hard cover, blocks sight and movement.' },
   { id: 'bags', label: '+ Sandbags', help: 'Click the map to drop a sandbag wall: hard cover, low, see over it.' },
   { id: 'squad', label: '+ Olive squad', help: 'Click the map to drop a new olive squad (3 riflemen, dug in).' },
+  { id: 'pill', label: '+ Pillbox', help: 'Click the map to drop a concrete pillbox with an olive crew that never leaves it. Pick it to choose MG or bazookas. Send a tank at an MG, pin bazookas with MGs and rush them; flamers burn out either.' },
+  { id: 'flak', label: '+ Flak gun', help: 'Click the map to drop a flak gun. While its crew lives, planes, drops and gunships inside its red circle may be shot down. Artillery still works. Drag the dot on the circle to size it.' },
 ]
 function place(p: Pt) {
   const d = D(), x = clampX(p.x), y = clampY(p.y)
@@ -346,6 +349,8 @@ function place(p: Pt) {
     if (tool === 'mines') { d.obstacles.push({ k: 'mines', x, y, r: 60 }); sel = { t: 'ob', i: d.obstacles.length - 1 }; done(true); return }
     if (tool === 'house') { d.obstacles.push({ k: 'bld', x: x - 35, y: y - 25, w: 70, h: 50, enter: true }); sel = { t: 'ob', i: d.obstacles.length - 1 }; done(true); return }
   }
+  if (tool === 'pill') { const P = STATS.pillbox; d.obstacles.push({ k: 'pill', x: round(x - P.w / 2), y: round(y - P.h / 2), w: P.w, h: P.h, crew: 'mg' }); sel = { t: 'ob', i: d.obstacles.length - 1 }; done(true); return }
+  if (tool === 'flak') { d.obstacles.push({ k: 'flak', x, y, r: STATS.flak.reach }); sel = { t: 'ob', i: d.obstacles.length - 1 }; done(true); return }
   if (tool === 'squad') {
     const n = d.garrisons.length + 1
     d.garrisons.push({ name: `Olive squad ${n}`, key: 'X', men: [{ k: 'rifle', x: x - 26, y }, { k: 'rifle', x, y }, { k: 'rifle', x: x + 26, y }] })
@@ -527,7 +532,13 @@ function overlay() {
     ctx.lineWidth = (on ? 2.2 : 1) * px
     if (dragging) { ctx.fillStyle = 'rgba(226,122,59,.25)' }
     ctx.beginPath()
-    if ('w' in o) ctx.rect(o.x, o.y, o.w, o.h); else ctx.arc(o.x, o.y, o.r, 0, 7)
+    if (o.k === 'flak') {
+      // its reach: where planes and drops get shot at (drag the handle on the edge to change it)
+      ctx.fillStyle = on ? 'rgba(200,50,40,.12)' : 'rgba(200,50,40,.06)'; ctx.strokeStyle = on ? '#e27a3b' : 'rgba(200,50,40,.75)'; ctx.lineWidth = (on ? 2.2 : 1.4) * px
+      ctx.setLineDash([8 * px, 6 * px]); ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, 7); ctx.fill(); ctx.stroke(); ctx.setLineDash([])
+      label('FLAK', o.x, o.y - o.r + 12 * px, '#f4e8c4', 'rgba(150,40,30,.85)')
+      ctx.beginPath(); ctx.arc(o.x, o.y, STATS.flak.size, 0, 7)
+    } else if ('w' in o) ctx.rect(o.x, o.y, o.w, o.h); else ctx.arc(o.x, o.y, o.r, 0, 7)
     if (dragging) ctx.fill()
     ctx.stroke()
   })
@@ -815,7 +826,10 @@ function pickedPane() {
     const o = d.obstacles[s.i], was = DEFof()?.obstacles[s.i]
     h += num('fx', 'Across (x)', o.x, { was: was?.x }) + num('fy', 'Down (y)', o.y, { was: was?.y })
     if ('w' in o) h += num('fw', 'Width', o.w, { min: 6 }) + num('fh', 'Height', o.h, { min: 6 })
-    else h += num('fr', 'Radius', o.r, { min: 4 })
+    else h += num('fr', o.k === 'flak' ? 'Reach (red circle)' : 'Radius', o.r, { min: 4 })
+    if (o.k === 'pill') h += `<div class="row"><label for="fcrew">Crew<small>${STATS.pillbox.crew} men who never leave it. MG: send a tank. Bazookas: pin them with MGs, then rush. Flamers burn out either.</small></label><select id="fcrew"><option value="mg" ${o.crew === 'mg' ? 'selected' : ''}>Machine gun</option><option value="bazooka" ${o.crew === 'bazooka' ? 'selected' : ''}>Bazookas</option></select></div>`
+    if (o.k === 'pill') h += `<div class="row"><label for="fblow">Engineers can blow it up<small>Pick engineers and hold on it: it goes up with its crew.</small></label><input type="checkbox" id="fblow" ${o.blow ? 'checked' : ''}></div>`
+    if (o.k === 'flak') h += `<p class="note">${STATS.flak.crew} olive riflemen work it. While one lives, each plane, supply drop or UAV called inside the circle is shot down ${Math.round(STATS.flak.shootDown * 100)}% of the time, and gunships take fire. Artillery still works. Shells, rockets or an engineer's charge wreck it; killing the crew silences it.</p>`
     if (o.k === 'bld') h += `<div class="row"><label for="fenter">Can be entered<small>Men go in, shoot out of the windows and are hard to hit. Tanks can't go in. Flamers and shells hurt them more.</small></label><input type="checkbox" id="fenter" ${o.enter ? 'checked' : ''}></div>`
     if (o.k === 'bld') h += `<div class="row"><label for="fblow">Engineers can blow it up<small>Pick engineers and hold on it: it goes up with everyone inside, and leaves rubble.</small></label><input type="checkbox" id="fblow" ${o.blow ? 'checked' : ''}></div>`
     if (o.k === 'gate') h += `<p class="note">Nobody gets past until engineers open it (pick them, hold on it). Put it across a road between buildings or rocks so there's no way round.</p>`
@@ -826,6 +840,8 @@ function pickedPane() {
     fe?.addEventListener('change', () => { if (fe.checked) (o as any).enter = true; else delete (o as any).enter; changed(true); buildPane() })
     const fb = document.getElementById('fblow') as HTMLInputElement | null
     fb?.addEventListener('change', () => { if (fb.checked) (o as any).blow = true; else delete (o as any).blow; changed(true); buildPane() })
+    const fc = document.getElementById('fcrew') as HTMLSelectElement | null
+    fc?.addEventListener('change', () => { (o as any).crew = fc.value; changed(true); buildPane() })
     onNum('fx', v => { o.x = v }, true); onNum('fy', v => { o.y = v }, true)
     onNum('fw', v => { (o as any).w = Math.max(6, v) }, true); onNum('fh', v => { (o as any).h = Math.max(6, v) }, true); onNum('fr', v => { (o as any).r = Math.max(4, v) }, true)
   } else if (s.t === 'pt') {

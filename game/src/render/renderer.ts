@@ -12,7 +12,8 @@ import type { Heli, Job, Side, SimEvent, Squad, Unit } from '../sim/types'
 
 /** How high gunships fly above their shadows, in map px. */
 const HELI_ALT = 42
-import { drawBuilding, drawCrossing, paintTerrain, rr } from './terrain'
+import { drawBuilding, drawCrossing, drawFlakGun, paintTerrain, rr } from './terrain'
+import { flakLive } from '../sim/emplacements'
 import { hasEngineers } from '../sim/jobs'
 import * as F from './figures'
 import type { Pal, Grime, ChunkShape, FigKind } from './figures'
@@ -472,6 +473,7 @@ export class Renderer {
     const br = sim.mission.bridge?.(sim); if (br) this.drawBridge(br)
     for (const t of sim.mission.targets?.(sim) ?? []) this.drawTarget(t)
     if (sim.jobs.length) this.drawJobs(sel)
+    for (const f of sim.flaks) drawFlakGun(ctx, f.x, f.y, f.aim, f.dead)
     // napalm fires
     for (const f of sim.fires) {
       const life = clamp((f.until - sim.t) / 2, 0, 1)
@@ -488,7 +490,21 @@ export class Renderer {
     ctx.strokeStyle = 'rgba(159,183,201,.7)'; ctx.lineWidth = 1.2 / Math.min(1, sc); ctx.setLineDash([2 / sc, 4 / sc])
     for (const s of sim.units) if (s.alive && s.holding && s.target?.alive) { ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.target.x, s.target.y); ctx.stroke() }
     ctx.setLineDash([])
-    const shown = sim.units.filter(s => s.alive && (s.side === 'khaki' || showAll || sim.visK.has(s)))
+    const shown = sim.units.filter(s => s.alive && (s.side === 'khaki' || showAll || sim.visK.has(s)) && !sim.world.buildingAt(s)?.pill)
+    // a pillbox hides whoever is inside under its roof; only their guns poke out of the slit, turning to their target
+    for (const o of sim.world.enterOb) if (o.pill) {
+      const crew = sim.units.filter(u => u.alive && sim.world.buildingAt(u) === o && (u.side === 'khaki' || showAll || sim.visK.has(u)))
+      crew.slice(0, 3).forEach((u, i, crew) => {
+        const bx = o.x + o.w * (crew.length > 1 ? 0.33 + 0.34 * i : 0.5), by = o.y + o.h - 4
+        const t = u.target?.alive ? u.target : null, a = t ? Math.max(0.35, Math.min(Math.PI - 0.35, Math.atan2(t.y - by, t.x - bx))) : Math.PI / 2 + (crew.length > 1 ? (i ? -0.35 : 0.35) : 0)
+        const baz = u.kind.includes('bazooka'), len = baz ? 10 : 12, wd = baz ? 5 : 2.2
+        ctx.save(); ctx.translate(bx, by); ctx.rotate(a)
+        ctx.fillStyle = u.side === 'olive' ? '#4f5a30' : '#a08a52'; ctx.strokeStyle = '#1f2214'; ctx.lineWidth = 1
+        ctx.fillRect(0, -wd / 2, len, wd); ctx.strokeRect(0, -wd / 2, len, wd); if (!baz) { ctx.fillStyle = '#1f2214'; ctx.fillRect(len - 3, -wd / 2 - 0.6, 3, wd + 1.2) }
+        if (baz) { ctx.fillStyle = '#1f2214'; ctx.beginPath(); ctx.arc(len, 0, wd / 2 - 0.6, 0, 7); ctx.fill() }
+        ctx.restore()
+      })
+    }
     const fk = this.FS, fig = this.figMode
     // selection rings sit on the ground under the selected figures
     ctx.strokeStyle = 'rgba(244,232,196,.9)'; ctx.lineWidth = 1.4 * (fig ? fk * 0.8 : 1 / sc)
@@ -524,7 +540,10 @@ export class Renderer {
       ctx.save(); ctx.translate(r.x, r.y - (r.heli ? HELI_ALT * clamp((sim.t - r.t0) / (r.land - r.t0), 0, 1) : this.figMode ? 15 * this.FS : 0)); ctx.rotate(a); ctx.fillStyle = '#4a4a3c'; rr(ctx, -6, -1.6, 10, 3.2, 1.5); ctx.fill(); ctx.fillStyle = 'rgba(255,200,90,.95)'; ctx.beginPath(); ctx.arc(-7, 0, 2, 0, 7); ctx.fill(); ctx.restore()
     }
     for (const pl of sim.planes) for (const sh of [true, false]) {
-      ctx.save(); ctx.translate(pl.x + (sh ? 34 : 0), pl.y + (sh ? 46 : 0)); ctx.rotate(Math.atan2(pl.vx, -pl.vy)); const k = 1.6
+      // shot down: it trails black smoke, spins and drops, its shadow closing in under it
+      const fall = pl.downAt != null ? clamp((sim.t - pl.downAt) / STATS.flak.fall, 0, 1) : 0
+      if (fall && !sh && Math.random() < 0.9) this.parts.push({ k: 'smoke', x: pl.x + R(-4, 4), y: pl.y + R(-4, 4), vx: R(-5, 5), vy: R(-5, 5), life: R(0.8, 1.4), max: 1.4, r: R(3, 6), delay: 0, gray: 60 })
+      ctx.save(); ctx.translate(pl.x + (sh ? 34 * (1 - fall) : 0), pl.y + (sh ? 46 * (1 - fall) : 0)); ctx.rotate(Math.atan2(pl.vx, -pl.vy) + fall * fall * 5); const k = 1.6 * (1 - fall * 0.35)
       ctx.fillStyle = sh ? 'rgba(40,30,10,.25)' : POWERS[pl.kind].plane ?? PAL.khaki; ctx.strokeStyle = PAL.khakiDeep; ctx.lineWidth = 1.2
       ctx.beginPath(); ctx.ellipse(0, 0, 5 * k, 20 * k, 0, 0, 7); ctx.fill(); if (!sh) ctx.stroke()
       rr(ctx, -26 * k, -6 * k, 52 * k, 9 * k, 3); ctx.fill(); if (!sh) ctx.stroke()
@@ -617,7 +636,7 @@ export class Renderer {
     const eng = sel.squads.some(q => hasEngineers(q))
     for (const j of sim.jobs) {
       if (j.k === 'gate') this.drawGate(j)
-      else if (j.k === 'blowBld') { if (!j.done) drawBuilding(ctx, { ...j.box!, enter: sim.world.ob.some(o => o.k === 'bld' && o.enter && o.x === j.box!.x && o.y === j.box!.y) }, biome); else this.drawRubble(j) }
+      else if (j.k === 'blowBld') { if (!j.done) { if (!j.flak) { const ob = sim.world.ob.find(o => o.k === 'bld' && o.x === j.box!.x && o.y === j.box!.y); drawBuilding(ctx, { ...j.box!, enter: !!ob?.enter, pill: ob?.pill }, biome) } } else if (!j.flak) this.drawRubble(j) }
       else if (j.k === 'mines') this.drawMinefield(j)
       else {
         const c = { k: 'bridge' as const, x: j.x, y: j.y, r: j.r, a: j.a }
@@ -896,6 +915,12 @@ export class Renderer {
     }
     const at = this.aim ? this.aim.from : armed ? this.mouse : null
     if (armed && at) { const p = this.w2s(at.x, at.y); ctx.strokeStyle = '#e27a3b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 14, 0, 7); ctx.moveTo(p.x - 20, p.y); ctx.lineTo(p.x + 20, p.y); ctx.moveTo(p.x, p.y - 20); ctx.lineTo(p.x, p.y + 20); ctx.stroke() }
+    // an air power is armed: show the reach of every flak gun still shooting, in red
+    if (armed && armed !== 'arty' && armed !== 'smoke') for (const f of sim.flaks) if (flakLive(sim, f)) {
+      const p = this.w2s(f.x, f.y), rad = f.reach * this.view.sc
+      ctx.fillStyle = 'rgba(200,50,40,.10)'; ctx.strokeStyle = 'rgba(200,50,40,.85)'; ctx.lineWidth = 2; ctx.setLineDash([8, 6]); ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, 7); ctx.fill(); ctx.stroke(); ctx.setLineDash([])
+      ctx.fillStyle = 'rgba(200,50,40,.95)'; ctx.font = '700 13px "Barlow Condensed", Arial Narrow, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('FLAK', p.x, p.y - rad + 16); ctx.textAlign = 'left'
+    }
     if ((armed === 'air' || armed === 'napalm') && at) this.drawRunAim(armed, at, this.aim?.to)
     if (armed === 'arty' && at) this.drawArtyAim(at, this.aim?.to)
     if (armed === 'heli' && at) this.drawHeliAim(at)

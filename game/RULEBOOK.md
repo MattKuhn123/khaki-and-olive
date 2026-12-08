@@ -39,6 +39,29 @@ Regenerate with `npm run rulebook`.
 - ✓ The real campaign: every mission it names sits in one slot only
 - ✓ The real campaigns: a fresh start can play only the first desert operation
 
+## Pillboxes
+
+- ✓ Come manned: 2 olive men carrying what the map maker picked (MG or bazooka)
+- ✓ A new one in the map lab is 42 x 32 px, and it is a building men can be inside
+- ✓ The crew never leaves it, whatever comes at them
+- ✓ Bullets from outside are worth x0.25 against the men inside (a plain building: x0.4)
+- ✓ Once its crew is dead it is an empty bunker: khaki men can walk in and get its cover
+- ✓ Engineers can blow one up when the map maker ticks it: it goes up with its crew
+
+## Flak guns
+
+- ✓ Come with 2 riflemen who never leave the sandbag ring (radius 20 px, nobody walks through it)
+- ✓ Reach 230 px unless the map maker sets another
+- ✓ Each gun gets one shot at a plane in its reach: down with chance 0.5, and it drops nothing
+- ✓ Over many runs about 50% of bombers going over one gun come down
+- ✓ A downed plane slows to x0.3 speed, falls for 1.4 s and crashes: a blast (55 px, 140 damage) that hurts olive only
+- ✓ A supply drop or a UAV called into its reach can be shot down too (the UAV still sees for 2 s)
+- ✓ Gunships in its reach take 45 damage a second
+- ✓ Artillery is not an air power: flak never stops it
+- ✓ Khaki blasts within 20 px chip its 500 hp; at 0 the gun and its crew are wrecked
+- ✓ Kill its crew and it falls silent: planes fly over it untouched
+- ✓ Engineers can blow it up like a building, and it puts them on the roster
+
 ## Engineers
 
 - ✓ Are a special called from a command post, but only on maps that have engineer jobs (STATS.units[k].engineer)

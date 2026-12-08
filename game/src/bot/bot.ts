@@ -1,6 +1,7 @@
 // Scripted players for headless test games. They play roughly like a person
 // would: take the Mast, then the Well, then hold both and answer what olive sends.
 import { familyOf, type PowerId, type SpecialId } from '../data/stats'
+import { flakOver } from '../sim/emplacements'
 import { centroid, Sim } from '../sim/sim'
 import type { Squad } from '../sim/types'
 import { hasEngineers } from '../sim/jobs'
@@ -188,6 +189,9 @@ export class Bot {
     const ours = s.units.filter(u => u.alive && u.side === 'khaki')
     for (const p of s.powers) {
       if (!s.powerReady(p)) continue
+      // a sensible commander keeps planes out of flak circles (artillery and smoke don't care)
+      const air = p !== 'arty' && p !== 'smoke', clear = (q: { x: number; y: number }) => !air || !flakOver(s, q).length
+      if ((p === 'uav' || p === 'supply') && !clear(near)) continue
       if (p === 'uav') { if (s.t > 30) s.callPower(p, near); continue }
       if (p === 'supply') { if (s.t > 60) s.callPower(p, near); continue }
       if (p === 'smoke') { if (known.some(e => Math.hypot(e.x - near.x, e.y - near.y) < 200)) s.callPower(p, near); continue }
@@ -195,7 +199,7 @@ export class Bot {
       for (const e of known) {
         const n = known.filter(o => Math.hypot(o.x - e.x, o.y - e.y) < 70).length
         const safe = ours.every(u => Math.hypot(u.x - e.x, u.y - e.y) > 110)
-        if (n > bn && safe) { bn = n; best = e }
+        if (n > bn && safe && clear(e)) { bn = n; best = e }
       }
       if (best) { s.callPower(p, centroid([best])); break }
     }

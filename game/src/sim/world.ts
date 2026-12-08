@@ -18,6 +18,10 @@ export interface Obstacle {
   enter?: boolean
   /** engineers can blow it up (a building) */
   blow?: boolean
+  /** a pillbox (an enterable building): what its crew carries */
+  pill?: 'mg' | 'bazooka'
+  /** a flak gun (k 'post', post 'aa'): how far it reaches */
+  reach?: number
   poly?: [number, number][]           // rock outline (visual)
   blobs?: [number, number, number][]  // scrub bushes (visual)
 }
@@ -171,7 +175,7 @@ export class World {
     let m = 1
     for (const o of this.coverOb) {
       if (o.k === 'scrub') { if (edgeDist(t, o) < 0) m = Math.min(m, soft); continue }
-      if (o.enter) { if (edgeDist(t, o) < 2 && edgeDist(s, o) > 2) m = Math.min(m, STATS.buildings.hitChance); continue }
+      if (o.enter) { if (edgeDist(t, o) < 2 && edgeDist(s, o) > 2) m = Math.min(m, o.pill ? STATS.pillbox.hitChance : STATS.buildings.hitChance); continue }
       if (edgeDist(t, o) < 18 && edgeDist(s, o) > 18 && segHits(s, t, o, 3)) m = Math.min(m, hard)
     }
     return m
@@ -359,6 +363,8 @@ function makeObstacle(s: ObstacleSpec, rng: () => number): Obstacle {
       return { ...base, k: 'rock', c: true, r: s.r, block: true, los: true, cover: 'hard', poly }
     }
     case 'bld': { const b: Obstacle = s.enter ? { ...base, k: 'bld', c: false, w: s.w, h: s.h, block: false, los: true, cover: 'hard', enter: true } : { ...base, k: 'bld', c: false, w: s.w, h: s.h, block: true, los: true, cover: 'hard' }; if (s.blow) b.blow = true; return b }
+    case 'pill': { const b: Obstacle = { ...base, k: 'bld', c: false, w: s.w, h: s.h, block: false, los: true, cover: 'hard', enter: true, pill: s.crew }; if (s.blow) b.blow = true; return b }
+    case 'flak': return { ...base, k: 'post', post: 'aa', c: true, r: STATS.flak.size, block: true, los: false, cover: 'hard', reach: s.r }
     case 'gate': return { ...base, k: 'gate', c: false, w: s.w, h: s.h, block: true, los: false, cover: 'hard' }
     case 'mines': return { ...base, k: 'mines', c: true, r: s.r, block: false, los: false, cover: null }
     case 'bags': return { ...base, k: 'bags', c: false, w: s.w, h: s.h, block: true, los: false, cover: 'hard' }
