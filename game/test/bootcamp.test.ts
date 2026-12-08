@@ -1,57 +1,64 @@
 // Boot camp: the tutorial. Command walks the player through one drill at a time on the Sandbox
 // ground, and each drill waits until the player has done it. These rules play it the way a
 // player would: same orders, same buttons.
-import { describe, expect, it } from 'vitest'
-import { BOOT_SPOTS, BOOT_STEPS, bootcamp } from '../src/missions/bootcamp'
+import { afterEach, describe, expect, it } from 'vitest'
+import { BOOT_KINDS, BOOT_STEPS, bootcamp, bootFrom } from '../src/missions/bootcamp'
+import { MAPS, type BootDrill } from '../src/data/maps'
 import { centroid, DT, Sim } from '../src/sim/sim'
 import type { Squad } from '../src/sim/types'
 import { STATS } from '../src/data/stats'
 
+const keep = JSON.parse(JSON.stringify(MAPS.bootcamp))
+afterEach(() => { MAPS.bootcamp = JSON.parse(JSON.stringify(keep)); bootFrom.drill = 0 })
 const boot = () => new Sim(bootcamp, { seed: 7, events: false })
 const step = (sim: Sim) => sim.ms.step
+const drills = () => MAPS.bootcamp.drills
+const spot = (d: BootDrill) => centroid(d.men)
 /** Run until the drill moves on to `next` (or `secs` pass). */
 let seen: string[] = []
 function until(sim: Sim, next: string, secs = 120, each?: () => void) {
   for (let t = 0; t < secs && step(sim) !== next && !sim.over; t += DT) { sim.tick(DT); each?.(); if (step(sim) && step(sim) !== seen[seen.length - 1]) seen.push(step(sim)) }
   return step(sim)
 }
+/** Run while drill number `di` is still the one going (or `secs` pass). */
+function past(sim: Sim, di: number, secs = 150, each?: () => void) {
+  for (let t = 0; t < secs && sim.ms.di === di && step(sim) !== 'done' && !sim.over; t += DT) { sim.tick(DT); each?.(); if (step(sim) && step(sim) !== seen[seen.length - 1]) seen.push(step(sim)) }
+  return sim.ms.di !== di || step(sim) === 'done'
+}
 const mine = (sim: Sim) => sim.squads.filter(q => q.side === 'khaki' && sim.aliveOf(q).length)
 const sec = (sim: Sim, p: { x: number; y: number }) => sim.sectorOf(p)
 /** Everyone still standing goes in on the drill's target sector (what a stuck player would do). */
 const allAttack = (sim: Sim, p: { x: number; y: number }) => { for (const q of mine(sim)) sim.sectorOrder(q, 'attack', sec(sim, p), true) }
+const wait = (sim: Sim, ok: () => boolean) => { for (let i = 0; i < 3000 && !ok(); i++) sim.tick(DT) }
 
-/** A player who does what Command says, step by step. */
+/** A player who does what Command says, drill by drill, in whatever order MAPS.bootcamp lists them. */
 function playThrough(sim: Sim) {
-  expect(until(sim, 'attack', 5)).toBe('attack')
-  sim.sectorOrder(mine(sim)[0], 'attack', sec(sim, BOOT_SPOTS.attack[1]))
-  expect(until(sim, 'rifles')).toBe('rifles')
-  until(sim, 'rifles', STATS.riflemen.firstReady); sim.tick(DT)
-  for (let i = 0; i < 2000 && !sim.callRifles(); i++) sim.tick(DT)
-  expect(until(sim, 'tank', 10)).toBe('tank')
-  const baz = sim.callSpecial('bazooka')!
-  sim.sectorOrder(baz, 'attack', sec(sim, BOOT_SPOTS.tank))
-  expect(until(sim, 'engineer', 150, () => { if (sim.t % 20 < DT) allAttack(sim, BOOT_SPOTS.tank) })).toBe('engineer')
-  for (let i = 0; i < 2000 && !sim.specialReady('engineer'); i++) sim.tick(DT)
-  const eng = sim.callSpecial('engineer')!
-  sim.orderJob(eng, sim.jobs.find(j => j.k === 'gate')!)
-  expect(until(sim, 'nest', 90)).toBe('nest')
-  expect(sim.jobs.find(j => j.k === 'gate')!.done).toBe(true)
-  const n = centroid(BOOT_SPOTS.nest)
-  expect(sim.callPower('napalm', { x: n.x - 40, y: n.y }, { x: n.x + 60, y: n.y })).toBe(true)
-  expect(until(sim, 'flare', 150, () => { if (sim.t % 20 < DT) allAttack(sim, n) })).toBe('flare')
-  expect(sim.request?.k).toBe('arty')
-  expect(sim.answerRequest()).toBe(true)
-  expect(until(sim, 'air', 20)).toBe('air')
-  const a = BOOT_SPOTS.air
-  expect(sim.callPower('air', a[0], a[a.length - 1])).toBe(true)
-  expect(until(sim, 'defend', 30)).toBe('defend')
-  const q = mine(sim)[0]; sim.sectorOrder(q, 'defend', sec(sim, centroid(sim.aliveOf(q))))
-  expect(until(sim, 'fallback', 90)).toBe('fallback')
-  // the last drill: fall back a special; it's done once they make it home and back into reserve
-  const sp = mine(sim).find(q => q.role === 'special')!, left = sim.specials[sp.special!].left
-  sim.issue(sp, 'fallback', 0, 0)
-  expect(until(sim, 'done', 90)).toBe('done')
-  expect(sim.specials[sp.special!].left).toBe(left + 1)
+  drills().forEach((d, di) => {
+    expect(until(sim, d.k, 30)).toBe(d.k)
+    expect(sim.ms.di).toBe(di)
+    const every20 = (f: () => void) => () => { if (sim.t % 20 < DT) f() }
+    let each: (() => void) | undefined
+    switch (d.k) {
+      case 'attack': sim.sectorOrder(mine(sim)[0], 'attack', sec(sim, spot(d))); each = every20(() => allAttack(sim, spot(d))); break
+      case 'rifles': sim.tick(DT); wait(sim, () => sim.riflesReady()); expect(sim.callRifles()).toBeTruthy(); break
+      case 'tank': { wait(sim, () => sim.specialReady('bazooka')); const baz = sim.callSpecial('bazooka')!; sim.sectorOrder(baz, 'attack', sec(sim, spot(d))); each = every20(() => allAttack(sim, spot(d))); break }
+      case 'engineer': { wait(sim, () => sim.specialReady('engineer')); const eng = sim.callSpecial('engineer')!; sim.orderJob(eng, sim.jobs.find(j => j.k === 'gate')!); break }
+      case 'nest': { const n = spot(d); expect(sim.callPower('napalm', { x: n.x - 40, y: n.y }, { x: n.x + 60, y: n.y })).toBe(true); each = every20(() => allAttack(sim, n)); break }
+      case 'flare': expect(sim.request?.k).toBe('arty'); expect(sim.answerRequest()).toBe(true); break
+      case 'air': expect(sim.callPower('air', d.men[0], d.men[d.men.length - 1])).toBe(true); break
+      case 'defend': { const q = mine(sim)[0]; sim.sectorOrder(q, 'defend', sec(sim, centroid(sim.aliveOf(q)))); break }
+      case 'fallback': {
+        // with a special out, it's done once they make it home and back into reserve
+        const sp = mine(sim).find(q => q.role === 'special')
+        if (sp) { const left = sim.specials[sp.special!].left; sim.issue(sp, 'fallback', 0, 0); expect(past(sim, di)).toBe(true); expect(sim.specials[sp.special!].left).toBe(left + 1) }
+        else sim.issue(mine(sim)[0], 'fallback', 0, 0)
+        break
+      }
+    }
+    expect(past(sim, di, 150, each)).toBe(true)
+    if (d.k === 'engineer') expect(sim.jobs.find(j => j.k === 'gate')!.done).toBe(true)
+  })
+  expect(until(sim, 'done', 30)).toBe('done')
 }
 
 describe('Boot camp: the tutorial', () => {
@@ -62,6 +69,7 @@ describe('Boot camp: the tutorial', () => {
     expect(step(sim)).toBe('attack')
   })
   it(`a player who does as Command says gets through all ${BOOT_STEPS.length} drills in order (${BOOT_STEPS.join(', ')}) and wins`, () => {
+    expect(drills().map(d => d.k)).toEqual(BOOT_STEPS)
     const sim = boot(); seen = []; playThrough(sim)
     expect(seen).toEqual([...BOOT_STEPS, 'done'])
     for (let t = 0; t < 10 && !sim.over; t += DT) sim.tick(DT)
@@ -84,5 +92,62 @@ describe('Boot camp: the tutorial', () => {
     for (let t = 0; t < 30; t += DT) sim.tick(DT)
     expect(sim.over).toBeNull()
     expect(sim.powers).toEqual(['arty', 'napalm', 'air'])
+  })
+})
+
+// Everything a player sees or reads in boot camp is data in MAPS.bootcamp (src/data/maps.ts), so
+// it can be changed by hand in the map lab: the ground, the order, each drill's olive, every line.
+describe('Boot camp is made of data the map lab edits', () => {
+  it('the drills run in the order the data lists them: put Defend first and it comes first', () => {
+    const D = drills(), i = D.findIndex(d => d.k === 'defend')
+    MAPS.bootcamp.drills = [D[i], ...D.filter((_, k) => k !== i)]
+    const sim = boot(); seen = []; playThrough(sim)
+    expect(seen).toEqual([...MAPS.bootcamp.drills.map(d => d.k), 'done'])
+  })
+  it('a drill taken out of the list is skipped, and the drill counter counts what is left', () => {
+    MAPS.bootcamp.drills = drills().filter(d => d.k === 'attack' || d.k === 'defend')
+    const sim = boot(); seen = []; playThrough(sim)
+    expect(seen).toEqual(['attack', 'defend', 'done'])
+    expect(bootcamp.hud(sim)[0].text).toBe('Drill 2 of 2')
+  })
+  it("Command says the drill's own lines, with {sector} filled in where its olive stand", () => {
+    const D = drills()[0]
+    D.say = 'Hey you lot, go clear {sector}.'; D.men = [{ k: 'mg', x: 200, y: 450 }]
+    const sim = boot(), heard: string[] = []
+    const was = sim.alert.bind(sim); (sim as any).alert = (who: string, text: string, ...r: any[]) => { heard.push(text); return (was as any)(who, text, ...r) }
+    until(sim, 'attack', 5)
+    expect(heard).toContain('Hey you lot, go clear A2.')
+    expect(sim.units.filter(u => u.side === 'olive' && u.alive).map(u => u.kind)).toEqual(['mg'])
+  })
+  it("the radio strip's hints are the drill's own tips, with {Tap} and {Hold} left for the screen to fill in", () => {
+    drills()[0].tips.pick = '{Tap} the first card, rookie.'
+    const sim = boot(); until(sim, 'attack', 5)
+    expect(bootcamp.coach!(sim, { picked: null, armed: null })?.text).toBe('{Tap} the first card, rookie.')
+  })
+  it('a drill marked dug in starts with its olive already in their foxholes', () => {
+    bootFrom.drill = drills().findIndex(d => d.k === 'nest')
+    const sim = boot(); until(sim, 'nest', 5)
+    expect(sim.squadDugIn(sim.ms.foe)).toBe(true)
+  })
+  it('"Play from this drill" starts boot camp at that drill', () => {
+    bootFrom.drill = drills().findIndex(d => d.k === 'air')
+    const sim = boot(); seen = []
+    expect(until(sim, 'air', 5)).toBe('air')
+    expect(seen).toEqual(['air'])
+  })
+  it('the engineer drill needs a gate on the map; with none it is skipped', () => {
+    MAPS.bootcamp.obstacles = MAPS.bootcamp.obstacles.filter(o => o.k !== 'gate')
+    bootFrom.drill = drills().findIndex(d => d.k === 'engineer')
+    const sim = boot()
+    expect(until(sim, 'nest', 10)).toBe('nest')
+  })
+  it('every drill has a hint for each moment the lab names, and no others', () => {
+    for (const d of drills()) expect(Object.keys(d.tips).sort()).toEqual(Object.keys(BOOT_KINDS[d.k].tips).sort())
+  })
+  it("boot camp has its own copy of the ground: moving Sandbox's rocks leaves boot camp alone", () => {
+    const before = JSON.stringify(bootcamp.obstacles)
+    MAPS.sandbox.obstacles[0].x += 100
+    expect(JSON.stringify(bootcamp.obstacles)).toBe(before)
+    MAPS.sandbox.obstacles[0].x -= 100
   })
 })

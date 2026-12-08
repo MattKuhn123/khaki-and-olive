@@ -95,7 +95,45 @@ export interface CustomMap extends MapBase {
   briefing: { pitch: string; intro: string; tip: string }
 }
 
-export const MAPS: { sandbox: SandboxMap; frost: FrostMap; custom: CustomMap[] } = {
+/** What a boot camp drill teaches (src/missions/bootcamp.ts says when each one is done). */
+export type BootKind = 'attack' | 'rifles' | 'tank' | 'engineer' | 'nest' | 'flare' | 'air' | 'defend' | 'fallback'
+/** One boot camp drill. Text can use {sector} (where the drill's olive, or the gate, is),
+ *  {squad} (the squad it's about), {secs} (seconds left), and {Tap} / {Hold} (the right words for
+ *  a phone or a mouse). */
+export interface BootDrill {
+  k: BootKind
+  /** the drill's olive squad, placed when the drill starts (attack, tank, nest, flare and air drills) */
+  name: string
+  men: ManSpec[]
+  /** they start dug in, as if they'd sat there a while */
+  dug: boolean
+  /** command points topped up to this when the drill starts (0: left alone) */
+  cp: number
+  /** Command's order on the radio when the drill starts */
+  say: string
+  /** Command's line once it's done ('' for none) */
+  after: string
+  /** the hint on the radio strip at each moment of the drill (the lab names each moment) */
+  tips: Record<string, string>
+}
+/** Boot camp, the tutorial: its own copy of the Sandbox ground, and its drills in order. */
+export interface BootMap extends MapBase {
+  sub: string
+  /** Command's first line, and the seconds until the first drill */
+  hello: string
+  first: number
+  /** seconds between one drill ending and the next starting */
+  gap: number
+  drills: BootDrill[]
+  /** the last radio line, the banner with it, and the end screen's title and text */
+  bye: string
+  banner: [string, string]
+  end: [string, string]
+  /** plain text: the one-liner on the mission list, the short and full briefing, the tip, the rules */
+  briefing: { pitch: string; short: string; intro: string; tip: string; rules: string[] }
+}
+
+export const MAPS: { sandbox: SandboxMap; frost: FrostMap; bootcamp: BootMap; custom: CustomMap[] } = {
   sandbox: {
     sectors: { xs: [495, 985, 1280], ys: [360, 610, 800] },
     obstacles: [
@@ -336,6 +374,248 @@ export const MAPS: { sandbox: SandboxMap; frost: FrostMap; custom: CustomMap[] }
     standardPowers: ['smoke', 'arty', 'supply'],
   },
   // Maps made in the map lab (/maps/): Mission 3 on.
+  // Boot camp: a copy of the Sandbox ground (the gate on the east track is the engineers' drill),
+  // then the drills in the order they run.
+  bootcamp: {
+    sub: 'Learn the ropes',
+    sectors: { xs: [495, 985, 1280], ys: [360, 610, 800] },
+    obstacles: [
+      { k: 'rock', x: 250, y: 300, r: 30 },
+      { k: 'rock', x: 300, y: 200, r: 22 },
+      { k: 'rock', x: 475, y: 300, r: 26 },
+      { k: 'rock', x: 455, y: 198, r: 20 },
+      { k: 'rock', x: 205, y: 235, r: 18 },
+      { k: 'rock', x: 525, y: 250, r: 16 },
+      { k: 'post', post: 'mast', x: 362, y: 240, r: 9 },
+      { k: 'bags', x: 306, y: 300, w: 52, h: 10 },
+      { k: 'bags', x: 376, y: 300, w: 52, h: 10 },
+      { k: 'bags', x: 296, y: 252, w: 10, h: 58 },
+      { k: 'bags', x: 428, y: 252, w: 10, h: 58 },
+      { k: 'bld', x: 1015, y: 385, w: 70, h: 55 },
+      { k: 'bld', x: 1165, y: 375, w: 80, h: 50 },
+      { k: 'bld', x: 1005, y: 520, w: 62, h: 70 },
+      { k: 'bld', x: 1180, y: 525, w: 75, h: 62 },
+      { k: 'post', post: 'well', x: 1122, y: 470, r: 11 },
+      { k: 'bags', x: 1088, y: 568, w: 64, h: 10 },
+      { k: 'bags', x: 1242, y: 445, w: 10, h: 50 },
+      { k: 'scrub', x: 170, y: 660, r: 26 },
+      { k: 'scrub', x: 268, y: 630, r: 24 },
+      { k: 'scrub', x: 340, y: 594, r: 28 },
+      { k: 'scrub', x: 415, y: 560, r: 24 },
+      { k: 'scrub', x: 482, y: 552, r: 27 },
+      { k: 'scrub', x: 552, y: 518, r: 25 },
+      { k: 'scrub', x: 612, y: 478, r: 28 },
+      { k: 'scrub', x: 672, y: 440, r: 24 },
+      { k: 'scrub', x: 732, y: 400, r: 27 },
+      { k: 'scrub', x: 792, y: 362, r: 24 },
+      { k: 'scrub', x: 852, y: 322, r: 26 },
+      { k: 'scrub', x: 906, y: 282, r: 24 },
+      { k: 'scrub', x: 962, y: 242, r: 26 },
+      { k: 'scrub', x: 1015, y: 205, r: 22 },
+      { k: 'scrub', x: 975, y: 470, r: 22 },
+      { k: 'scrub', x: 1272, y: 520, r: 20 },
+      { k: 'scrub', x: 1215, y: 645, r: 24 },
+      { k: 'scrub', x: 1040, y: 642, r: 22 },
+      { k: 'scrub', x: 180, y: 400, r: 24 },
+      { k: 'scrub', x: 215, y: 458, r: 22 },
+      { k: 'scrub', x: 150, y: 350, r: 20 },
+      { k: 'scrub', x: 1335, y: 560, r: 24 },
+      { k: 'scrub', x: 1385, y: 420, r: 22 },
+      { k: 'scrub', x: 1302, y: 380, r: 20 },
+      { k: 'scrub', x: 560, y: 820, r: 20 },
+      { k: 'scrub', x: 880, y: 790, r: 22 },
+      { k: 'rock', x: 600, y: 710, r: 22 },
+      { k: 'rock', x: 720, y: 640, r: 18 },
+      { k: 'rock', x: 905, y: 660, r: 26 },
+      { k: 'rock', x: 1010, y: 770, r: 20 },
+      { k: 'rock', x: 455, y: 505, r: 20 },
+      { k: 'rock', x: 830, y: 520, r: 16 },
+      { k: 'rock', x: 1310, y: 290, r: 26 },
+      { k: 'rock', x: 1360, y: 700, r: 24 },
+      { k: 'rock', x: 150, y: 560, r: 18 },
+      { k: 'rock', x: 610, y: 300, r: 24 },
+      { k: 'rock', x: 680, y: 190, r: 20 },
+      { k: 'rock', x: 1150, y: 250, r: 18 },
+      { k: 'rock', x: 1270, y: 810, r: 22 },
+      { k: 'rock', x: 380, y: 720, r: 18 },
+      { k: 'rock', x: 760, y: 770, r: 16 },
+      { k: 'rock', x: 1000, y: 345, r: 14 },
+      { k: 'rock', x: 1225, y: 700, r: 16 },
+      { k: 'rock', x: 540, y: 400, r: 16 },
+      { k: 'rock', x: 260, y: 780, r: 20 },
+      { k: 'rock', x: 1440, y: 560, r: 18 },
+      { k: 'rock', x: 100, y: 150, r: 20 },
+      { k: 'gate', x: 872, y: 680, w: 16, h: 52 },
+    ],
+    points: [{ id: 'rally', name: 'Trucks', x: 580, y: 885, r: 70, owner: 'khaki', base: true }],
+    anchors: { rally: { x: 580, y: 880 }, rifles1: { x: 470, y: 890 }, rifles2: { x: 690, y: 890 } },
+    tape: { x: 240, y: 840, w: 680, h: 100 },
+    garrisons: [],
+    medals: { speed: [300, 600], carnage: [999, 999, 999], thrift: [0, 0, 0] },
+    powers: ['arty', 'napalm', 'air'],
+    standardPowers: ['arty', 'napalm', 'air'],
+    hello: 'Listen up, troops. This is boot camp. Do what I say, when I say it.',
+    first: 1.5,
+    gap: 2.5,
+    drills: [
+      {
+        k: 'attack',
+        name: 'Olive scouts',
+        men: [
+          { k: 'rifle', x: 730, y: 660 },
+          { k: 'rifle', x: 760, y: 672 },
+          { k: 'rifle', x: 790, y: 660 },
+        ],
+        dug: false,
+        cp: 0,
+        say: 'Welcome to boot camp, troops. Olive scouts in {sector}. Pick Rifles 1 and attack that sector!',
+        after: 'Sector clear. They hold it now. Attack hunts, then holds.',
+        tips: {
+          pick: '{Tap} Rifles 1 to pick it.',
+          order: '{Hold} sector {sector}, then Attack.',
+          going: 'Rifles 1 is on its way. Clear {sector}.',
+        },
+      },
+      {
+        k: 'rifles',
+        name: '',
+        men: [],
+        dug: false,
+        cp: 0,
+        say: 'Riflemen never run out. The dead stay dead, but you can always call a fresh squad. Call one now!',
+        after: '',
+        tips: { call: '{Tap} the rifle button for a fresh squad.' },
+      },
+      {
+        k: 'tank',
+        name: 'Olive tank',
+        men: [{ k: 'tank', x: 1110, y: 690 }],
+        dug: false,
+        cp: 0,
+        say: 'Olive tank in {sector}! Bullets bounce off it. Call in bazookas and send them at it!',
+        after: 'Tank brewed up! Machine guns beat bazookas, bazookas beat tanks, tanks beat machine guns.',
+        tips: {
+          call: '{Tap} Bazookas to call them in.',
+          pick: '{Tap} the bazooka card to pick it.',
+          order: '{Hold} the tank, then Attack.',
+          going: 'Bazookas going in. Kill that tank!',
+        },
+      },
+      {
+        k: 'engineer',
+        name: '',
+        men: [],
+        dug: false,
+        cp: 0,
+        say: 'Roadblock on the track in {sector}. That\'s a job for engineers. Call them in and send them at the gate!',
+        after: 'Gate open! Engineers also blow bridges, rig buildings, fix bridges and clear minefields.',
+        tips: {
+          call: '{Tap} Engineers to call them in.',
+          pick: '{Tap} the engineer card to pick it.',
+          order: '{Hold} the gate to send them to work.',
+          working: 'Engineers at work. Cover them!',
+        },
+      },
+      {
+        k: 'nest',
+        name: 'Olive nest',
+        men: [
+          { k: 'rifle', x: 300, y: 670 },
+          { k: 'mg', x: 325, y: 660 },
+          { k: 'rifle', x: 350, y: 672 },
+        ],
+        dug: true,
+        cp: 4,
+        say: 'MG nest in {sector}, dug in deep. Foxholes stop bullets, not fire. Napalm it!',
+        after: 'Burned out! Remember: fire, artillery and bombs ignore foxholes.',
+        tips: {
+          arm: '{Tap} Napalm, then aim at the nest.',
+          aim: 'Press by the nest, drag the way the plane flies.',
+        },
+      },
+      {
+        k: 'flare',
+        name: 'Olive patrol',
+        men: [
+          { k: 'rifle', x: 720, y: 470 },
+          { k: 'rifle', x: 745, y: 480 },
+          { k: 'rifle', x: 770, y: 470 },
+          { k: 'rifle', x: 745, y: 455 },
+        ],
+        dug: false,
+        cp: 3,
+        say: 'Flare up! Olive patrol in {sector}, we need artillery!',
+        after: 'On target! Squads in trouble pop flares. Two taps answers them.',
+        tips: {
+          arm: '{Tap} the flashing button twice.',
+          aim: '{Tap} Artillery again to hit the flare.',
+        },
+      },
+      {
+        k: 'air',
+        name: 'Olive column',
+        men: [
+          { k: 'rifle', x: 1040, y: 470 },
+          { k: 'rifle', x: 1068, y: 470 },
+          { k: 'rifle', x: 1096, y: 470 },
+          { k: 'rifle', x: 1124, y: 470 },
+          { k: 'rifle', x: 1152, y: 470 },
+          { k: 'rifle', x: 1180, y: 470 },
+        ],
+        dug: false,
+        cp: 5,
+        say: 'Olive column lined up in {sector}. Bomber\'s yours: drag along their line so every bomb counts!',
+        after: 'Good run! Big booms cost command points. Kills, captures and waves earn them.',
+        tips: {
+          arm: '{Tap} Airstrike, then drag along the column.',
+          aim: 'Press one end of the column, drag along it.',
+          gone: 'Bombs away!',
+        },
+      },
+      {
+        k: 'defend',
+        name: '',
+        men: [],
+        dug: false,
+        cp: 0,
+        say: 'Now hold ground. Pick a squad and Defend a sector. Men who sit still dig in: harder to kill, harder to pin.',
+        after: 'Dug in. That squad will hold that sector and never leave it.',
+        tips: {
+          pick: '{Tap} a squad to pick it.',
+          order: '{Hold} any sector, then Defend.',
+          digging: '{squad} digging in: {secs} s.',
+        },
+      },
+      {
+        k: 'fallback',
+        name: '',
+        men: [],
+        dug: false,
+        cp: 0,
+        say: 'Last drill. Fall back sends a squad running home, and specials that make it back go back in reserve, ready to call again. Fall back {squad}!',
+        after: '',
+        tips: {
+          alone: 'Last drill. When a squad is in over its head, Fall back sends it running home. Try it!',
+          pick: '{Tap} a squad to pick it.',
+          order: '{Tap} ↩ Fall back to send it home.',
+          going: '{squad} heading home. Back in reserve when they arrive.',
+        },
+      },
+    ],
+    bye: 'That\'s boot camp, troops. You\'re ready for the real thing. Dismissed!',
+    banner: ['Boot camp complete', 'The campaigns are waiting.'],
+    end: ['Boot camp complete', 'You know the drill. The campaigns are waiting.'],
+    briefing: {
+      pitch: 'A live-fire drill. Command walks you through every order, call-in and power, one at a time.',
+      short: 'A short live-fire drill. Command talks you through it on the radio, one step at a time. The lit-up button or map spot is your next move.',
+      intro: 'A short live-fire drill. Command talks you through orders, call-ins, support powers and flares. Each step waits until you have done it.',
+      tip: 'You cannot lose boot camp. Take your time.',
+      rules: [
+        'Follow the radio. The glowing button or map ring shows where to press next.',
+        'You cannot lose here.',
+      ],
+    },
+  },
   custom: [
     {
       id: 'c-mudlark',

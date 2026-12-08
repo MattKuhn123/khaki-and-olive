@@ -64,6 +64,14 @@ main{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:8px;min-height:0;min
 #readout:empty{display:none}
 .bench{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .bench .btns button{font-size:13px;min-height:30px;padding:4px 9px}
+.bench:has(#watchBox[hidden]){grid-template-columns:1fr}
+details.drill{border:1px solid var(--line);border-left:3px solid var(--line);border-radius:3px;padding:4px 8px;margin:2px 0;background:var(--panel-2)}
+details.drill.changed{border-left-color:var(--alert)}
+details.drill summary{cursor:pointer;font-size:15px;padding:3px 0}
+details.drill summary small{color:var(--muted);font-size:13px}
+details.drill[open]{padding-bottom:8px}
+details.drill .btns button{min-height:28px;padding:2px 9px;font-size:13px}
+details.drill input.wide{width:100%}
 .inl{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:14px}
 
 /* right: the settings */
@@ -162,7 +170,7 @@ table.rep td{padding:3px 4px;text-align:right;border-top:1px solid var(--line);f
       <div id="readout" role="status"></div>
     </div>
     <div class="bench">
-      <div class="box">
+      <div class="box" id="watchBox">
         <h2>Watch the bot</h2>
         <div class="btns">
           <button class="primary" id="watch">Watch the bot play this</button>
@@ -181,7 +189,7 @@ table.rep td{padding:3px 4px;text-align:right;border-top:1px solid var(--line);f
   <aside>
     <div>
       <h1>Map Lab</h1>
-      <p class="note">Move objectives, cover, sector lines and olive, edit the waves, and mark up the briefing folder (Briefing tab). Everything runs on the real game. Changes stay in this browser until you press Send to game. An orange mark shows a change.</p>
+      <p class="note">Move objectives, cover, sector lines and olive, edit the waves (boot camp: its drills and every line Command says), and mark up the briefing folder (Briefing tab). Everything runs on the real game. Changes stay in this browser until you press Send to game. An orange mark shows a change.</p>
     </div>
     <div class="btns"><button class="primary" id="send" title="Opens a GitHub issue with your changes; it gets a pull request link">Send to game</button><button id="copy">Copy settings</button><button id="reset">Reset this mission</button></div>
     <div id="changed"></div>
