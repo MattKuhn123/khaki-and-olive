@@ -242,6 +242,7 @@ Regenerate with `npm run rulebook`.
 - ✓ The game's own plans are in good order: wave times rise, and everything sits on the map
 - ✓ The map lab sends only what changed: moving a rock and editing a wave fits in the Send to game link
 - ✓ Adding cover or taking a man out of a squad sends just that item, not the whole list
+- ✓ Boot camp's drills go back to the game too: a reworded line, two drills swapped, a man moved
 
 ## Soldiers and vehicles
 
