@@ -1,18 +1,23 @@
-// Missions made in the map lab: a painted map (rivers, marsh, streets, buildings) plus one of four
-// goals, all plain data in MAPS.custom (src/data/maps.ts). One set of rules plays every one of them:
+// Every mission but boot camp: a painted map (rivers, ravines, marsh, streets, buildings) plus one of four
+// goals, all plain data in MAPS.custom (src/data/maps.ts) that the map lab edits. One set of rules plays
+// every one of them:
 //   hold     take every objective, then hold them all until the last olive wave is beaten
 //   escort   get enough trucks down a painted road to its end
 //   destroy  blow up every target: blasts chip at them, or khaki men at one with no olive near set a charge
 //   survive  keep the khaki base until the clock runs out
-// Every goal is lost if olive takes the khaki base.
+// Every goal is lost if olive takes the khaki base. On top of the goal, a map can have:
+//   patrols (an olive squad with a route), waves that ride in on trucks or bring mortars, objectives that
+//   read the olive radio net or are zeroed for olive mortars when taken, a mortar barrage, bridges olive
+//   sappers come to blow, a detour road for the convoy if its bridge goes, and a late olive tank.
 import { STATS, type UnitKind } from '../data/stats'
 import { MAPS, type CustomMap, type CustomWave } from '../data/maps'
 import { inPoly } from '../sim/world'
 import { segPointDist, type Pt } from '../sim/geom'
 import { isCargo, type Sim } from '../sim/sim'
-import { sectorName } from '../sim/sectors'
-import type { Squad } from '../sim/types'
-import { Convoy, polyLen, route } from './convoy'
+import { gridFor, sectorAt, sectorName } from '../sim/sectors'
+import { BRIDGE_END } from '../sim/jobs'
+import type { Side, Squad } from '../sim/types'
+import { Convoy, polyLen, route, type Route } from './convoy'
 import { garrisons } from './garrisons'
 import type { Chip, MissionDef, ObstacleSpec } from './types'
 import { pointShort } from './types'
@@ -36,20 +41,23 @@ export function escortRoad(m: CustomMap): Pt[] | null {
 /** The goal actually played: escort with no road to drive falls back to take & hold. */
 export const goalOf = (m: CustomMap) => (m.goal.type === 'escort' && !escortRoad(m) ? 'hold' : m.goal.type)
 
-/** Deep water as a chain of water pieces: along every river, and filling every lake, with gaps at
- *  the fords and bridges. */
+/** Lines nobody crosses except at a ford or a bridge: deep rivers and ravines. */
+const isCut = (k: string) => k === 'river' || k === 'ravine'
+/** Deep water and ravines as chains of pieces: along every river and ravine, and filling every lake,
+ *  with gaps at the fords and bridges. only: just the pieces in crossing number `only`'s gap (a
+ *  bridge that went down). */
 export function waterPieces(m: CustomMap, only?: number): ObstacleSpec[] {
   const out: ObstacleSpec[] = []
   // a broken bridge leaves the river closed until engineers rebuild it
   const gap = (c: CustomMap['crossings'][number], x: number, y: number, r: number) => Math.hypot(x - c.x, y - c.y) < c.r + r * 0.5
   const open = (x: number, y: number, r: number) => only !== undefined ? !gap(m.crossings[only], x, y, r) : m.crossings.some(c => !c.broken && gap(c, x, y, r))
-  const add = (x: number, y: number, r: number) => { if (!open(x, y, r)) out.push({ k: 'water', x: Math.round(x), y: Math.round(y), r: Math.round(r) }) }
+  const add = (x: number, y: number, r: number, k: 'water' | 'gorge' = 'water') => { if (!open(x, y, r)) out.push({ k, x: Math.round(x), y: Math.round(y), r: Math.round(r) }) }
   for (const L of m.lines) {
-    if (L.k !== 'river') continue
-    const R = Math.max(6, L.w / 2), step = Math.max(6, R * 0.7)
+    if (!isCut(L.k)) continue
+    const R = Math.max(6, L.w / 2), step = Math.max(6, R * 0.7), k = L.k === 'ravine' ? 'gorge' : 'water'
     for (let i = 1; i < L.pts.length; i++) {
       const a = L.pts[i - 1], b = L.pts[i], d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.max(1, Math.ceil(d / step))
-      for (let k = i === 1 ? 0 : 1; k <= n; k++) add(a.x + ((b.x - a.x) * k) / n, a.y + ((b.y - a.y) * k) / n, R)
+      for (let j = i === 1 ? 0 : 1; j <= n; j++) add(a.x + ((b.x - a.x) * j) / n, a.y + ((b.y - a.y) * j) / n, R, k)
     }
   }
   for (const A of m.areas) {
@@ -64,15 +72,49 @@ export function waterPieces(m: CustomMap, only?: number): ObstacleSpec[] {
   return out
 }
 
-/** Which way a crossing runs: across the river it sits on (or flat on a lake). */
-function crossingAngle(m: CustomMap, c: { x: number; y: number }) {
-  let best = 1e9, a = 0
-  for (const L of m.lines) if (L.k === 'river') for (let i = 1; i < L.pts.length; i++) {
+/** The river or ravine a crossing sits on, and which way it runs there (flat on a lake: none, 0). */
+function crossingOn(m: CustomMap, c: { x: number; y: number }) {
+  let best = 1e9, a = 0, line: CustomMap['lines'][number] | null = null
+  for (const L of m.lines) if (isCut(L.k)) for (let i = 1; i < L.pts.length; i++) {
     const p = L.pts[i - 1], q = L.pts[i], d = segPointDist(p.x, p.y, q.x, q.y, c.x, c.y)
-    if (d < best) { best = d; a = Math.atan2(q.y - p.y, q.x - p.x) }
+    if (d < best) { best = d; a = Math.atan2(q.y - p.y, q.x - p.x); line = L }
   }
-  return a
+  return { a, line: line && best < line.w / 2 + 60 ? line : null }
 }
+const crossingAngle = (m: CustomMap, c: { x: number; y: number }) => crossingOn(m, c).a
+/** A bridge olive sappers come for: drawn live, and it can go down. */
+const sapped = (c: CustomMap['crossings'][number]) => c.k === 'bridge' && !c.broken && !!c.sappers
+/** A bridge's two ends, across whatever it spans. */
+function bridgeEnds(m: CustomMap, c: { x: number; y: number }) {
+  const a = crossingAngle(m, c) + Math.PI / 2, dx = Math.cos(a) * BRIDGE_END, dy = Math.sin(a) * BRIDGE_END
+  return { x1: c.x - dx, y1: c.y - dy, x2: c.x + dx, y2: c.y + dy }
+}
+/** How far along a road its nearest point to p is. */
+function along(pts: Pt[], p: Pt) {
+  let best = 1e9, at = 0, run = 0
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], l = Math.hypot(b.x - a.x, b.y - a.y) || 1
+    const t = Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / (l * l)))
+    const d = Math.hypot(a.x + (b.x - a.x) * t - p.x, a.y + (b.y - a.y) * t - p.y)
+    if (d < best) { best = d; at = run + l * t }
+    run += l
+  }
+  return { at, d: best }
+}
+/** How long the start two roads share: the dots they have in common, from the first. */
+function sharedStart(a: Pt[], b: Pt[]) {
+  let n = 0; while (n < a.length && n < b.length && Math.hypot(a[n].x - b[n].x, a[n].y - b[n].y) < 1) n++
+  return n >= 2 ? polyLen(a.slice(0, n)) : 0
+}
+/** The convoy's detour road, if the goal has one. */
+export function detourRoad(m: CustomMap): Pt[] | null {
+  if (m.goal.type !== 'escort' || m.goal.detour == null || m.goal.detour === m.goal.road) return null
+  const r = m.lines.filter(l => l.k === 'road')[m.goal.detour]
+  return r && r.pts.length >= 2 ? r.pts : null
+}
+
+/** A live bridge: one sappers come for. */
+interface Span { i: number; x: number; y: number; hp: number; charge: number; blown: boolean; warned: boolean; hurtSaid: boolean }
 
 function waveKinds(w: CustomWave): UnitKind[] {
   return [...Array(Math.min(1, w.rifles)).fill('rifle'), ...Array(w.mg).fill('mg'), ...Array(Math.max(0, w.rifles - 1)).fill('rifle'), ...Array(w.bazooka).fill('bazooka')]
@@ -86,6 +128,11 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
   const waveGap = (n: number) => { const W = M().waves; return n < W.length ? Math.max(1, W[n].at - W[n - 1].at) : 1e9 }
   const convoyOf = (sim: Sim): Convoy | null => sim.ms.convoy ?? null
   const targetsOf = (sim: Sim): { name: string; x: number; y: number; hp: number; charge: number; dead: boolean; warned: boolean }[] => sim.ms.targets ?? []
+  const spansOf = (sim: Sim): Span[] => sim.ms.spans ?? []
+  /** The sector a spot is in, by the map's own grid (for briefing lines, before there is a sim). */
+  const sectorWord = (p: Pt) => { const m = M(); return sectorName(sectorAt(gridFor(m.size.w, m.size.h, m.sectors), p)) }
+  /** Olive mortars: n shells round p, the first landing `wait` seconds from now. */
+  const shell = (sim: Sim, p: Pt, n: number, wait: number, gap: number, rx = 80, ry = 70) => { for (let i = 0; i < n; i++) sim.shells.push({ x: p.x + sim.R(-rx, rx), y: p.y + sim.R(-ry, ry), land: sim.t + wait + i * gap }) }
 
   /** Where an olive wave goes: the convoy, a target to guard, or what khaki holds. */
   function aim(sim: Sim, from: Pt): Pt {
@@ -95,30 +142,41 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     if (live.length) return live.reduce((a, b) => (Math.hypot(a.x - from.x, a.y - from.y) <= Math.hypot(b.x - from.x, b.y - from.y) ? a : b))
     return sim.waveTarget()
   }
+  /** Olive squads that came on the map after the start, hunting. */
+  const hunters = (sim: Sim): Squad[] => sim.ms.waveSquads
   function launch(sim: Sim) {
     const ms = sim.ms, n = ++ms.wave, w = M().waves[n - 1], E = M().entries
     if (!w) return
     const at = E[w.from] ?? E[0] ?? { x: sim.W / 2, y: 15 }
-    const kinds = waveKinds(w), groups: UnitKind[][] = []
-    for (let i = 0; i < kinds.length; i += 6) groups.push(kinds.slice(i, i + 6))
+    const kinds = waveKinds(w)
     // which way into the map from the entry: away from the nearest edge
     const inX = at.x < 60 ? 1 : at.x > sim.W - 60 ? -1 : 0, inY = inX ? 0 : at.y > sim.H / 2 ? -1 : 1
-    groups.forEach((g, gi) => {
-      const pts = g.map((_, i) => sim.world.openPoint(at.x + inX * (gi * 40 + (i % 3) * 16) + (inX ? 0 : ((i % 3) - 1) * 18 + (gi % 2 ? 50 : 0)), at.y + inY * (gi * 40 + Math.floor(i / 3) * 16) + (inY ? 0 : ((i % 3) - 1) * 18)))
-      const sq = sim.makeSquad('olive', 'olive', `Olive wave ${n}`, 'X', pts, g, { ai: 'assault' })
-      ms.waveSquads.push(sq); const tp = aim(sim, at); sim.issue(sq, 'attack', tp.x, tp.y, true)
-    })
+    if (w.truck && at.y < 80) {
+      // trucks drive down from the north edge, five men a truck, one behind the other
+      for (let i = 0; i * 5 < kinds.length; i++) sim.sendTransport(at.x + sim.R(-30, 30), kinds.slice(i * 5, i * 5 + 5), `Olive wave ${n}`, i)
+    } else {
+      const groups: UnitKind[][] = []
+      const per = Math.max(1, M().waveSquad ?? 6)
+      for (let i = 0; i < kinds.length; i += per) groups.push(kinds.slice(i, i + per))
+      groups.forEach((g, gi) => {
+        const pts = g.map((_, i) => sim.world.openPoint(at.x + inX * (gi * 40 + (i % 3) * 16) + (inX ? 0 : ((i % 3) - 1) * 18 + (gi % 2 ? 50 : 0)), at.y + inY * (gi * 40 + Math.floor(i / 3) * 16) + (inY ? 0 : ((i % 3) - 1) * 18)))
+        const sq = sim.makeSquad('olive', 'olive', `Olive wave ${n}`, 'X', pts, g, { ai: 'assault' })
+        ms.waveSquads.push(sq); const tp = aim(sim, at); sim.issue(sq, 'attack', tp.x, tp.y, true)
+      })
+    }
     for (let k = 0; k < w.tanks; k++) {
       const sq = sim.makeSquad('olive', 'olive', `Olive armor ${n}`, 'X', [sim.world.openPoint(at.x + inX * (30 + k * 50), at.y + inY * (30 + k * 50) + (inY ? 0 : k * 40))], ['tank'], { ai: 'assault' })
       ms.waveSquads.push(sq); const tp = aim(sim, at); sim.issue(sq, 'attack', tp.x, tp.y, true)
     }
     sim.addCp(STATS.commandPoints.perWave)
-    const extras = [w.tanks ? words(w.tanks, 'tank') : '', w.mg ? 'machine guns' : '', w.bazooka ? 'bazookas' : ''].filter(Boolean)
+    const extras = [w.tanks ? words(w.tanks, 'tank') : '', w.mg ? 'machine guns' : '', w.bazooka ? 'bazookas' : '', w.mortars ? 'mortars' : ''].filter(Boolean)
     sim.alert('CMD', `Contact at ${sectorName(sim.sectorOf(at))}! Here they come${extras.length ? ', with ' + extras.join(', ') : ''}!`, 'wave')
-    if (n === 1) sim.banner('Olive is coming', `The first wave is coming in at ${sectorName(sim.sectorOf(at))}.`)
+    if (w.banner) sim.banner(w.banner[0], w.banner[1])
+    else if (n === 1) sim.banner('Olive is coming', `The first wave is coming in at ${sectorName(sim.sectorOf(at))}.`)
     else if (w.tanks && !M().waves.slice(0, n - 1).some(q => q.tanks)) sim.banner('Olive armor', 'Tanks are coming. Get bazookas up front.')
+    if (w.mortars) shell(sim, aim(sim, at), 5, 5, 1.6)
   }
-  const wavesOver = (sim: Sim) => sim.ms.wave >= M().waves.length && (sim.ms.waveSquads as Squad[]).every(sq => sim.aliveOf(sq).length === 0)
+  const wavesOver = (sim: Sim) => sim.ms.wave >= M().waves.length && !sim.transports.length && hunters(sim).every(sq => sim.aliveOf(sq).length === 0)
 
   function blowTarget(sim: Sim, t: ReturnType<typeof targetsOf>[number]) {
     if (t.dead) return
@@ -143,37 +201,85 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     }
   }
 
+  // ---- bridges olive sappers come for (STATS.bridge) ----
+  /** The convoy's trucks that haven't crossed crossing i yet take the detour road instead. */
+  function detour(sim: Sim, i: number) {
+    const m = M(), cv = convoyOf(sim), D = sim.ms.detour as Route | undefined, c = m.crossings[i]
+    if (!cv || !D || !c) return
+    const main = cv.main, on = along(main.pts, c)
+    if (on.d > c.r + 40) return
+    const shared = sharedStart(main.pts, D.pts)
+    // trucks short of the gap (or caught on the deck) go back to where the roads part, and round
+    cv.reroute(main, D, on.at + BRIDGE_END * 0.4, shared)
+    sim.radio('CMD', 'Convoy, the bridge is gone! Take the long way round!')
+  }
+  function blowSpan(sim: Sim, s: Span, by: Side | undefined) {
+    if (s.blown) return
+    s.blown = true
+    const m = M(), E = bridgeEnds(m, s)
+    for (const u of sim.units) if (u.alive && !isCargo(u) && segPointDist(E.x1, E.y1, E.x2, E.y2, u.x, u.y) < 24) sim.kill(u, 'burst')
+    sim.emit({ e: 'explosion', x: s.x, y: s.y, r: 70 }); sim.callout(s.x, s.y, 'BRIDGE BLOWN', '#e27a3b')
+    sim.world.addObstacles(waterPieces(m, s.i))
+    sim.radio('CMD', by === 'khaki' ? "Bridge is down! Olive can't cross there now." : 'They blew the bridge! Find another way over!')
+    detour(sim, s.i)
+    // everyone already on the move finds a new way round
+    for (const sq of sim.squads) if (sq.role !== 'convoy' && sim.aliveOf(sq).length && !sq.order.initial) { const o = sq.order; sim.issue(sq, o.type, o.x, o.y, true, o.target ?? null) }
+  }
+  function spansTick(sim: Sim, dt: number) {
+    const C = STATS.bridge
+    for (const s of spansOf(sim)) {
+      if (s.blown) continue
+      const sap = sim.units.some(u => u.alive && u.side === 'olive' && Math.hypot(u.x - s.x, u.y - s.y) < C.reach)
+      const guard = sim.units.some(u => u.alive && u.side === 'khaki' && !isCargo(u) && Math.hypot(u.x - s.x, u.y - s.y) < C.guard)
+      if (sap && !guard) {
+        s.charge += dt
+        if (!s.warned) { s.warned = true; sim.alert('CMD', `Sappers on the bridge in ${sectorName(sim.sectorOf(s))}! Get down there!`, 'bridge'); sim.callout(s.x, s.y, 'SAPPERS', '#e27a3b') }
+        if (s.charge >= C.charge) blowSpan(sim, s, 'olive')
+      } else s.charge = Math.max(0, s.charge - dt * 0.5)
+      if (!sap) s.warned = false
+    }
+  }
+
+  const goalRibbons = (m: CustomMap) => {
+    const g = goalOf(m)
+    return [...(g === 'escort' ? ['convoy'] : []), ...(m.crossings.some(sapped) ? ['bridge'] : []), 'buster', ...(m.powers.includes('air') ? ['bombs'] : []), 'rain',
+      ...(m.points.some(p => !p.base) ? ['biggun'] : []), ...(m.waves.some(w => w.truck) ? ['road'] : []), 'grunt']
+  }
+
   return {
     id,
-    /** Mission 3 on, in the order of the list in src/data/maps.ts. */
-    get number() { return 3 + list().findIndex(c => c.id === id) },
+    /** Mission 1 on, in the order of the list in src/data/maps.ts. */
+    get number() { return 1 + list().findIndex(c => c.id === id) },
     get name() { return M().name }, get sub() { return M().sub }, get biome() { return BIOMES[M().biome] },
     get pitch() { return esc(M().briefing.pitch) },
-    get size() { return M().size }, get mapSeed() { return 3000 + this.number },
+    get size() { return M().size }, get mapSeed() { return M().seeds?.map ?? 3000 + this.number },
     get sectors() { return M().sectors },
     get obstacles() { return [...waterPieces(M()), ...M().obstacles] },
-    /** the river under a bridge, once engineers blow it */
+    /** the river (or ravine) under a bridge, once it goes */
     crossingWater(i) { return waterPieces(M(), i) },
+    onCrossingDown(sim, i) { detour(sim, i) },
     get points() { return M().points },
     get anchors() { return M().anchors },
     get terrain() {
       const m = M()
       return {
-        biome: m.biome, seed: 3000 + list().indexOf(m), wadis: [], tracks: [],
+        biome: m.biome, seed: m.seeds?.ground ?? 3000 + list().indexOf(m), wadis: [], tracks: [],
         tape: { ...m.tape, label: goalOf(m) === 'escort' ? 'KHAKI START · CONVOY' : 'KHAKI START · COMMAND POST' },
-        paint: { lines: m.lines, areas: m.areas, crossings: m.crossings.map(c => ({ ...c, a: crossingAngle(m, c) })) },
+        // the convoy's detour road is a rough track: drawn paler and thinner
+        paint: { lines: m.lines.map(l => (l.pts === detourRoad(m) ? { ...l, track: true } : l)), areas: m.areas, crossings: m.crossings.map(c => ({ k: c.k, x: c.x, y: c.y, r: c.r, a: crossingAngle(m, c), ...(c.blow ? { blow: true } : {}), ...(c.broken ? { broken: true } : {}), ...(sapped(c) ? { live: true } : {}) })) },
       }
     },
     get music() { return M().biome === 'alpine' ? 'theme2' as const : 'theme1' as const },
     get snow() { return M().biome === 'alpine' },
-    get marsh() { const m = M(); return { areas: m.areas.filter(a => a.k === 'marsh').map(a => a.pts), fords: m.crossings.filter(c => c.k === 'ford') } },
+    // fords over a ravine are a rough track down and up: no wading
+    get marsh() { const m = M(); return { areas: m.areas.filter(a => a.k === 'marsh').map(a => a.pts), fords: m.crossings.filter(c => c.k === 'ford' && crossingOn(m, c).line?.k !== 'ravine') } },
     get phoneCamera() { const m = M(); return m.anchors.rally ?? { x: m.size.w / 2, y: m.size.h / 2 } },
     get powers() { return M().powers },
     get standardPowers() { return M().standardPowers },
     get specials() { return M().specials },
     get medals() { return M().medals },
-  get tier() { return M().tier },
-    get ribbons() { return ['buster', 'rain', ...(M().points.some(p => !p.base) ? ['biggun'] : []), 'grunt'] },
+    get tier() { return M().tier },
+    get ribbons() { return goalRibbons(M()) },
     briefing: {
       get short() { const m = M(); return `<h2>${esc(m.name)}</h2><p>${esc(m.briefing.pitch)}</p>` },
       get tip() { return M().briefing.tip },
@@ -181,12 +287,24 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       get rules() {
         const m = M(), g = goalOf(m), out: string[] = []
         if (g === 'hold') out.push(`Take ${words(m.points.filter(p => !p.base).length, 'objective')}, then hold them until ${words(m.waves.length, 'olive wave')} ${m.waves.length === 1 ? 'is' : 'are'} beaten.`)
-        if (g === 'escort') out.push(`Get at least ${words(m.goal.need, 'truck')} of ${m.goal.trucks} to the end of the road. They only roll with a squad beside them and no olive in sight. Hold your finger on a truck to escort it.`)
+        if (g === 'escort') {
+          out.push(`Get at least ${words(m.goal.need, 'truck')} of ${m.goal.trucks} to the end of the road. They only roll with a squad beside them and no olive in sight. Hold your finger on a truck to escort it.`)
+          out.push('The lead truck is a command post: fresh squads can join the convoy on the road.')
+        }
         if (g === 'destroy') out.push(`Blow up ${words(m.goal.targets.length, 'target')}: shell them, or get men onto one with no olive close by and they set a charge (${STATS.targets.charge} seconds).`)
         if (g === 'survive') out.push(`Hold out for ${mmss(m.goal.survive)}.`)
         if (m.points.some(p => p.base)) out.push('If olive takes your start area, you lose.')
         out.push('Your riflemen never run out. Specials come from a small pool: fall back to save them for later.')
-        if (m.lines.some(l => l.k === 'river') || m.areas.some(a => a.k === 'water')) out.push('Deep water stops everyone. Cross at the fords and bridges. Wading a ford is slow.')
+        for (const p of m.points) {
+          if (p.reveal) out.push(`Taking the ${esc(p.name)} reads the olive radio net: every olive soldier shows for ${p.reveal} seconds.`)
+          if (p.shelled) out.push(`Olive mortars are zeroed on the ${esc(p.name)}: spread out once you take it.`)
+        }
+        if (m.waves.some(w => w.truck)) out.push('Some waves ride in on trucks from the north. Wreck the trucks before they unload.')
+        for (const c of m.crossings.filter(sapped)) out.push(`Olive sappers will try to blow the bridge in ${sectorWord(c)}. Defend it${g === 'escort' && detourRoad(m) ? ', or the convoy takes the long way round' : ''}. Heavy shelling can bring it down too.`)
+        if (m.barrage != null) out.push(`Olive mortars range on ${g === 'escort' ? 'the convoy' : 'what you hold'} every minute and a half or so.`)
+        if (g === 'escort' && m.goal.tankAt != null) out.push('Late on, an olive tank comes for the convoy. Get bazookas up front.')
+        const rivers = m.lines.some(l => l.k === 'river') || m.areas.some(a => a.k === 'water'), ravines = m.lines.some(l => l.k === 'ravine')
+        if (rivers || ravines) out.push(`${rivers && ravines ? 'Deep water and ravines stop' : rivers ? 'Deep water stops' : 'Ravines stop'} everyone. Cross at the fords and bridges.${rivers ? ' Wading a ford is slow.' : ''}`)
         if (m.areas.some(a => a.k === 'marsh')) out.push('Marsh bogs men down and nearly stops tanks. Roads across it are fine.')
         const blows = m.crossings.some(c => c.k === 'bridge' && c.blow) || m.obstacles.some(o => o.k === 'bld' && o.blow)
         const fixes = m.crossings.some(c => c.k === 'bridge' && c.broken) || m.obstacles.some(o => o.k === 'gate')
@@ -211,18 +329,56 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
         const dest = objectives(sim).sort((a, b) => Math.hypot(a.x - end.x, a.y - end.y) - Math.hypot(b.x - end.x, b.y - end.y))[0]
         const n = Math.max(1, m.goal.trucks), park = Array.from({ length: n }, (_, i) => ({ x: end.x - 20 + (i % 2) * 40, y: end.y - 16 + Math.floor(i / 2) * 32 }))
         ms.convoy = new Convoy(sim, route(R), n, dest?.id ?? '', park, Math.min(40, polyLen(R) / 4))
+        const D = detourRoad(m); if (D) ms.detour = route(D, STATS.convoy.trackSpeed)
         S.every(12, () => {
           const l = convoyOf(sim)?.lead(); if (!l) return
-          for (const sq of ms.waveSquads as Squad[]) { const al = sim.aliveOf(sq); if (al.length && Math.hypot(al[0].x - l.x, al[0].y - l.y) > 260) sim.issue(sq, 'attack', l.x, l.y, true) }
+          for (const sq of hunters(sim)) { const al = sim.aliveOf(sq); if (al.length && Math.hypot(al[0].x - l.x, al[0].y - l.y) > 260) sim.issue(sq, 'attack', l.x, l.y, true) }
         })
+        // late on, an olive tank comes for the convoy
+        const T = m.goal.tankAt
+        if (T != null) S.when(() => (convoyOf(sim)?.progress() ?? 0) >= T, () => {
+          const a = m.entries[m.goal.tankFrom ?? 0] ?? m.entries[0] ?? { x: sim.W / 2, y: 15 }, cv = convoyOf(sim)!, l = cv.lead()
+          const sq = sim.makeSquad('olive', 'olive', 'Olive armor', 'X', [sim.world.openPoint(a.x, a.y)], ['tank'], { ai: 'assault' })
+          ms.waveSquads.push(sq); if (l) sim.issue(sq, 'attack', l.x, l.y, true)
+          sim.banner('Olive armor', 'A tank is coming for the convoy. Get bazookas up front.')
+        }, 'olive armor')
       }
       if (g === 'destroy') ms.targets = m.goal.targets.map(t => ({ ...t, hp: STATS.targets.hp, charge: 0, dead: false, warned: false }))
       if (m.waves.length) S.every(waveGap, launch, { from: m.waves[0].at, until: () => ms.wave >= M().waves.length || (g === 'escort' && convoyOf(sim)?.why === 'arrived'), name: 'wave' })
+      // objectives that matter when khaki takes them
+      for (const p of m.points) {
+        if (p.reveal) S.onCapture(p.id, 'khaki', () => { sim.revealUntil = sim.t + p.reveal!; sim.radio('CMD', `We're in their net! Olive marked for ${p.reveal} seconds. Make it count!`) }, `${p.id} reveal`)
+        if (p.shelled) S.onCapture(p.id, 'khaki', () => {
+          sim.banner(`Mortars on the ${p.name}`, 'Olive artillery is zeroing in. Spread out.'); sim.alert('CMD', `Mortars on the ${p.name}! Spread out!`, 'mortars')
+          S.after(sim.t + 4, () => { const q = sim.point(p.id); shell(sim, q, 5, 1.6, 1.8, 90, 80) }, `${p.id} mortars`)
+        }, `${p.id} captured`)
+      }
+      // olive mortars walk onto the convoy (or what khaki holds) every minute and a half or so
+      if (m.barrage != null) S.every(() => sim.R(80, 110), () => {
+        const cv = convoyOf(sim)
+        if (cv) { const l = cv.lead(); if (!l || cv.why === 'arrived') return 'stop'; shell(sim, l, 4, 4, 1.6, 90, 80); sim.alert('CMD', 'Mortars on the convoy! Keep rolling!', 'mortars'); return }
+        if (!sim.points.some(p => !p.base && p.owner === 'khaki')) return
+        shell(sim, sim.waveTarget(), 4, 4, 1.6, 90, 80); sim.alert('CMD', 'Incoming mortars! Spread out!', 'mortars')
+      }, { from: m.barrage, name: 'mortars' })
+      // bridges olive sappers come for
+      ms.spans = m.crossings.map((c, i) => ({ c, i })).filter(q => sapped(q.c)).map(({ c, i }) => ({ i, x: c.x, y: c.y, hp: STATS.bridge.hp, charge: 0, blown: false, warned: false, hurtSaid: false }))
+      for (const s of spansOf(sim)) {
+        const c = m.crossings[s.i]
+        for (const at of c.sappers!.at) S.after(at, () => {
+          if (s.blown) return
+          const e = m.entries[c.sappers!.from] ?? m.entries[0] ?? { x: sim.W - 20, y: s.y }
+          const sq = sim.makeSquad('olive', 'olive', 'Sappers', 'X', [0, 1, 2].map(i => sim.world.openPoint(e.x + (e.x > sim.W / 2 ? -1 : 1) * i * 14, e.y + i * 12)), ['rifle', 'rifle', 'rifle'], { ai: 'assault' })
+          ms.sappers = [...(ms.sappers ?? []), sq]
+          sim.issue(sq, 'attack', s.x + 20, s.y + 10, true)
+          sim.alert('CMD', `Sappers moving on the bridge in ${sectorName(sim.sectorOf(s))}!`, 'bridge')
+        }, 'sappers')
+      }
       sim.radio('CMD', g === 'hold' ? 'Troops, this is Command. Take the objectives and dig in. Move!' : g === 'escort' ? 'Troops, this is Command. Convoy is ready. Get a squad on that road!' : g === 'destroy' ? 'Troops, this is Command. Find the targets and blow them. Move!' : `Mission start. Hold out for ${mmss(m.goal.survive)}.`)
     },
     tick(sim, dt) {
       const cv = convoyOf(sim); if (cv) { cv.tick(dt); cv.settle() }
       if (sim.ms.targets) targetsTick(sim, dt)
+      if (sim.ms.spans?.length) spansTick(sim, dt)
     },
     checkEnd(sim) {
       const m = M(), g = goalOf(m), b = base(sim)
@@ -242,10 +398,14 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       return null
     },
     extraPosts(sim) {
-      const l = convoyOf(sim)?.lead()
-      return l && convoyOf(sim)!.why !== 'arrived' ? [{ id: 'convoy', name: 'convoy', x: l.x, y: l.y + 22 }] : []
+      const out: { id: string; name: string; x: number; y: number }[] = []
+      const cv = convoyOf(sim), l = cv?.lead()
+      if (l && cv!.why !== 'arrived') out.push({ id: 'convoy', name: 'convoy', x: l.x, y: l.y + 22 })
+      // with no khaki base, the rally point stays a command post until every objective is khaki
+      if (cv && !base(sim) && objectives(sim).some(p => p.owner !== 'khaki')) { const r = sim.mission.anchors.rally; if (r) out.push({ id: 'rally', name: 'rally point', x: r.x, y: r.y }) }
+      return out
     },
-    onBlast(sim, x, y, r, dmg) {
+    onBlast(sim, x, y, r, dmg, side) {
       for (const t of targetsOf(sim)) {
         if (t.dead) continue
         const d = Math.hypot(x - t.x, y - t.y)
@@ -253,10 +413,28 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
         t.hp -= dmg * (1 - d / (r + 30)) + 10
         if (t.hp <= 0) blowTarget(sim, t)
       }
+      for (const s of spansOf(sim)) {
+        if (s.blown) continue
+        const d = Math.hypot(x - s.x, y - s.y)
+        if (d >= r + 30) continue
+        s.hp -= dmg * (1 - Math.min(d, r + 30) / (r + 44)) + 10
+        if (s.hp <= 0) blowSpan(sim, s, side)
+        else if (!s.hurtSaid) { s.hurtSaid = true; sim.alert('CMD', 'The bridge is taking hits! Lose it and we need another way over!', 'bridge') }
+      }
     },
     onCargoLost(sim) {
       const m = M(), left = convoyOf(sim)!.alive().length
       sim.radio('CMD', left >= m.goal.need ? `Truck down! ${left} left. We need ${m.goal.need}!` : 'Another truck gone. The convoy is finished.')
+    },
+    bridges(sim) {
+      const m = M()
+      return spansOf(sim).map(s => ({ ...bridgeEnds(m, s), hp: s.hp, maxHp: STATS.bridge.hp, blown: s.blown, charge: s.charge / STATS.bridge.charge }))
+    },
+    missionRibbons(sim, win) {
+      const m = M(), cv = convoyOf(sim), out: { id: string; name: string; on: boolean; how: string }[] = []
+      if (cv) out.push({ id: 'convoy', name: 'Full convoy', on: win && cv.arrived() === m.goal.trucks, how: `All ${words(m.goal.trucks, 'truck')} arrived` })
+      if (spansOf(sim).length) out.push({ id: 'bridge', name: 'Bridge holds', on: win && spansOf(sim).every(s => !s.blown), how: 'Win, bridge still up' })
+      return out
     },
     sectorSpots(sim) { return targetsOf(sim).filter(t => !t.dead) },
     targets(sim) { return targetsOf(sim).map(t => ({ name: t.name, x: t.x, y: t.y, hp: t.hp, maxHp: STATS.targets.hp, charge: t.charge / STATS.targets.charge, dead: t.dead })) },
@@ -268,14 +446,18 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
         chips.push({ text: `${p.name}: ${contested ? 'contested' : p.owner}`, short: pointShort(p.name.length <= 10 ? p.name : p.name.split(' ').at(-1)!, p.owner, contested), own: contested || (p.base && p.owner !== 'khaki') ? 'alert' : p.owner === 'neutral' ? '' : p.owner })
       }
       if (g === 'escort') {
-        const cv = convoyOf(sim)!, al = cv.alive().length, ar = cv.arrived()
+        const cv = convoyOf(sim)!, al = cv.alive().length, ar = cv.arrived(), pc = Math.round(100 * cv.progress())
         chips.push({ text: `Trucks: ${al}/${m.goal.trucks}${ar ? ` · ${ar} in` : ''}`, short: `Trucks ${al}${ar ? ` (${ar} in)` : ''}`, own: al <= m.goal.need ? 'alert' : 'khaki' })
+        chips.push({ text: `Convoy: ${cv.why === 'arrived' ? 'delivered' : cv.why ? 'halted' : 'moving'} · ${pc}%`, short: cv.why === 'arrived' ? 'Convoy in' : cv.why ? 'Convoy stopped' : `Convoy ${pc}%`, own: cv.why === 'contact' ? 'alert' : '' })
       }
+      if (spansOf(sim).some(s => s.blown)) chips.push({ text: 'Bridge: blown', short: 'Bridge blown', own: 'alert' })
       if (g === 'destroy') { const T = targetsOf(sim), left = T.filter(t => !t.dead).length; chips.push({ text: `Targets left: ${left}/${T.length}`, short: `Targets ${left}`, own: left ? 'olive' : 'khaki' }) }
       if (g === 'survive') { const left = Math.max(0, m.goal.survive - sim.t); chips.push({ text: `Hold out: ${mmss(left)}`, short: `Hold ${mmss(left)}`, own: left < 30 ? 'khaki' : '' }) }
       if (m.waves.length && g !== 'survive') {
-        if (sim.ms.wave >= m.waves.length) chips.push({ text: 'All waves in', short: 'Waves in', own: '' })
-        else { const nx = Math.max(0, Math.ceil(sim.script.nextAt('wave') - sim.t)); chips.push({ text: `Wave ${sim.ms.wave + 1} of ${m.waves.length} in ${nx}s`, short: `Wave ${sim.ms.wave + 1} in ${nx}s`, own: nx <= 10 ? 'alert' : '' }) }
+        if (sim.ms.wave >= m.waves.length) {
+          const left = hunters(sim).reduce((n, q) => n + sim.aliveOf(q).length, 0) + sim.transports.reduce((n, t) => n + t.men.length, 0)
+          chips.push(g === 'hold' && left ? { text: `Final wave: ${left} left`, short: `${left} olive left`, own: 'alert' } : { text: 'All waves in', short: 'Waves in', own: '' })
+        } else { const nx = Math.max(0, Math.ceil(sim.script.nextAt('wave') - sim.t)); chips.push({ text: `Wave ${sim.ms.wave + 1} of ${m.waves.length} in ${nx}s`, short: `Wave ${sim.ms.wave + 1} in ${nx}s`, own: nx <= 10 ? 'alert' : '' }) }
       }
       return chips
     },

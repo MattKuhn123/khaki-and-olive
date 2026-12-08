@@ -11,7 +11,6 @@ import type { Pt } from '../sim/geom'
 import { centroid, type Sim } from '../sim/sim'
 import { sameSector, sectorCenter, sectorName, type Sector } from '../sim/sectors'
 import type { Squad } from '../sim/types'
-import { sandbox } from './sandbox'
 import type { Chip, Coach, MissionDef } from './types'
 
 /** Every kind of drill, in the game's own order. */
@@ -136,13 +135,21 @@ export function bootcampOn(M: () => BootMap): MissionDef {
   const def: MissionDef = {
     id: 'bootcamp', number: 0, name: 'Boot camp', get sub() { return M().sub }, biome: 'Desert',
     get pitch() { return M().briefing.pitch },
-    size: sandbox.size, mapSeed: sandbox.mapSeed,
+    size: { w: 1500, h: 950 }, mapSeed: 1977,
     get sectors() { return M().sectors },
     get obstacles() { return M().obstacles },
     get points() { return M().points },
     get anchors() { return M().anchors },
     terrain: {
-      biome: 'desert', seed: sandbox.terrain.seed, wadis: sandbox.terrain.wadis, tracks: sandbox.terrain.tracks,
+      // the Sandbox ground as it was when boot camp copied it: the dry wadi and the dirt tracks
+      biome: 'desert', seed: 42,
+      wadis: [[{ x: 120, y: 690 }, { x: 420, y: 590 }, { x: 700, y: 450 }, { x: 1060, y: 170 }]],
+      tracks: [
+        { pts: [{ x: 580, y: 960 }, { x: 640, y: 760 }, { x: 980, y: 700 }, { x: 1120, y: 600 }], w: 16, ruts: true },
+        { pts: [{ x: 1122, y: 380 }, { x: 1120, y: 250 }, { x: 1150, y: 120 }, { x: 1150, y: -10 }], w: 16 },
+        { pts: [{ x: 1290, y: -10 }, { x: 1290, y: 120 }, { x: 1250, y: 300 }, { x: 1190, y: 440 }], w: 16 },
+        { pts: [{ x: 366, y: 312 }, { x: 380, y: 450 }, { x: 480, y: 620 }, { x: 650, y: 780 }], w: 9 },
+      ],
       get tape() { return { ...M().tape, label: 'KHAKI TRUCKS · COMMAND POST' } },
     },
     music: 'theme1', phoneCamera: { x: 600, y: 700 },

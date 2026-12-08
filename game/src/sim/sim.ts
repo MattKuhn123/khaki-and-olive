@@ -984,7 +984,7 @@ export class Sim {
       if (pinned >= Math.ceil(alive.length / 2) && o.type !== 'fallback' && this.say(sq, 'pinned', SECTOR_LINES.pinned.replace('{s}', sectorName(this.sectorOf(centroid(alive)))), 25, sectorName(this.sectorOf(centroid(alive))))) { const c = centroid(alive); this.callout(c.x, c.y, 'PINNED', '#e27a3b') }
     }
     if (sq.ai === 'patrol') {
-      const wps: Pt[] = this.ms.patrol ?? []
+      const wps: Pt[] = sq.route ?? []
       if (!sq.engaged && wps.length) {
         if (alive.some(m => m.target || this.t - m.lastShotAt < 2)) { sq.engaged = true; const c = centroid(alive); this.issue(sq, 'defend', c.x, c.y, true) }
         else if (sq.arrived) { sq.wp = (sq.wp + 1) % wps.length; const w = wps[sq.wp]; this.issue(sq, 'move', w.x, w.y, true) }

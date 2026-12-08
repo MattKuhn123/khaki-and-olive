@@ -62,7 +62,7 @@ describe('Lab changes: writing them into the data files', () => {
   it('only the data files can be changed: src/data and src/missions', () => {
     const body = (file: string) => '```json\n' + JSON.stringify({ lab: 'x', edits: [{ file, path: ['A', 'b'], value: 1 }] }) + '\n```'
     expect(() => readPatch(body('src/data/stats.ts'))).not.toThrow()
-    expect(() => readPatch(body('src/missions/sandbox.ts'))).not.toThrow()
+    expect(() => readPatch(body('src/missions/bootcamp.ts'))).not.toThrow()
     for (const bad of ['src/sim/sim.ts', '../.github/workflows/rebuild.yml', 'src/data/../sim/sim.ts', 'package.json']) expect(() => readPatch(body(bad))).toThrow()
   })
   it('the changes are read from the issue\'s json block, or from a bare paste of the json', () => {
@@ -106,10 +106,10 @@ describe('Lab changes: the real data files', () => {
   })
   it('the map lab can set which specials a map\'s command post offers, and take the list out again', () => {
     const file = 'src/data/maps.ts', text = readFileSync(file, 'utf8')
-    for (const m of ['sandbox', 'frost']) {
-      const out = applyEdit(text, { file, path: ['MAPS', m, 'specials'], value: ['mg', 'tank'] }).text
+    for (const m of [0, 1]) {
+      const out = applyEdit(text, { file, path: ['MAPS', 'custom', m, 'specials'], value: ['mg', 'tank'] }).text
       expect(out).toContain(`specials: ['mg', 'tank']`)
-      expect(applyEdit(out, { file, path: ['MAPS', m, 'specials'], value: null }).text).toBe(text)
+      expect(applyEdit(out, { file, path: ['MAPS', 'custom', m, 'specials'], value: null }).text).toBe(text)
     }
   })
   it('the campaign lab can rewrite the whole campaign: new chapters, missions moved, slots taken out', async () => {

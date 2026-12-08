@@ -160,9 +160,10 @@ export function finishJob(sim: Sim, job: Job, quiet = false) {
     }
     sim.explode(job.x, job.y, 46, 140, null, 0.5, 'khaki')
     W.addObstacles(sim.mission.crossingWater?.(job.cross!) ?? [])
+    sim.mission.onCrossingDown?.(sim, job.cross!)
   }
   if (job.k === 'rebuild') {
-    const wet = W.ob.filter(o => o.k === 'water' && Math.hypot(o.x - job.x, o.y - job.y) < job.r + o.r * 0.5)
+    const wet = W.ob.filter(o => (o.k === 'water' || o.k === 'gorge') && Math.hypot(o.x - job.x, o.y - job.y) < job.r + o.r * 0.5)
     W.removeObstacles(wet)
   }
   // anyone whose route ran through here picks a new one

@@ -7,6 +7,7 @@ import { STATS, type PowerId, type SpecialId } from './data/stats'
 import { allMissions } from './missions'
 import { bootcamp, bootFrom } from './missions/bootcamp'
 import { MAPS } from './data/maps'
+import { labMaps } from './data/maplab-save'
 import type { MissionDef } from './missions/types'
 import { Renderer } from './render/renderer'
 import { icon } from './ui/icons'
@@ -42,9 +43,9 @@ new ResizeObserver(() => rend.resize()).observe(mapwrap)
 const labMap = new URLSearchParams(location.search).get('maplab')
 if (labMap) try {
   const s = JSON.parse(localStorage.getItem('kao2-maplab') || 'null')
-  // maps made in the lab: the lab's whole list stands in for the game's
-  if (Array.isArray(s?.custom)) MAPS.custom = s.custom
-  for (const [k, v] of Object.entries(s?.changes?.[labMap] ?? {})) if (k in ((MAPS as any)[labMap] ?? {}) || k === 'tier' || k === 'specials') (MAPS as any)[labMap][k] = v
+  // the lab's whole list of maps stands in for the game's; boot camp takes the lab's changes
+  const list = labMaps(s); if (list) MAPS.custom = list
+  for (const [k, v] of Object.entries(s?.changes?.bootcamp ?? {})) if (labMap === 'bootcamp' && (k in MAPS.bootcamp || k === 'specials')) (MAPS.bootcamp as any)[k] = v
   // the lab's briefing folders (commander's orders and pencil marks)
   if (s?.briefs && typeof s.briefs === 'object') Object.assign(BRIEFINGS, s.briefs)
 } catch (_) { /* */ }
@@ -52,8 +53,8 @@ if (labMap) try {
 // for the game's, and the map lab's drafts count as built so they can be tried in place.
 const campLab = new URLSearchParams(location.search).has('campaignlab')
 if (campLab) try {
-  const m = JSON.parse(localStorage.getItem('kao2-maplab') || 'null')
-  if (Array.isArray(m?.custom)) MAPS.custom = m.custom
+  const list = labMaps(JSON.parse(localStorage.getItem('kao2-maplab') || 'null'))
+  if (list) MAPS.custom = list
   const c = JSON.parse(localStorage.getItem('kao2-campaignlab') || 'null')
   if (Array.isArray(c?.chapters)) CAMPAIGNS.splice(0, CAMPAIGNS.length, ...c.chapters)
 } catch (_) { /* */ }

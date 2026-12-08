@@ -1,15 +1,10 @@
 import { MAPS } from '../data/maps'
 import { customMission } from './custom'
-import { frostbite } from './frostbite'
-import { sandbox } from './sandbox'
 import type { MissionDef } from './types'
 
-/** The missions written in code (their own files). */
-export const MISSIONS: MissionDef[] = [sandbox, frostbite]
-
 const made = new Map<string, MissionDef>()
-/** Every mission: the ones in code, then the maps made in the map lab (MAPS.custom), in list order. */
+/** Every mission, in the order of MAPS.custom (src/data/maps.ts): Sandbox and Frostbite first, then the
+ *  maps made in the map lab. Boot camp is separate (src/missions/bootcamp.ts). */
 export function allMissions(): MissionDef[] {
-  const custom = MAPS.custom.map(c => { let m = made.get(c.id); if (!m) { m = customMission(c.id); made.set(c.id, m) } return m })
-  return [...MISSIONS, ...custom]
+  return MAPS.custom.map(c => { let m = made.get(c.id); if (!m) { m = customMission(c.id); made.set(c.id, m) } return m })
 }

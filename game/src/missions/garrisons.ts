@@ -2,7 +2,14 @@
 import type { GarrisonSpec } from '../data/maps'
 import type { Sim } from '../sim/sim'
 
-/** Each garrison digs in where it stands; every man goes on the nearest open ground to his spot. */
+/** Each garrison digs in where it stands; every man goes on the nearest open ground to his spot.
+ *  A squad with a route is a patrol instead: it sets off for its second stop, then walks them in turn
+ *  until it runs into khaki, and then fights where it is. */
 export function garrisons(sim: Sim, list: GarrisonSpec[]) {
-  return list.map(g => sim.makeSquad('olive', 'olive', g.name, g.key, g.men.map(m => sim.world.openPoint(m.x, m.y)), g.men.map(m => m.k), { ai: 'garrison' }))
+  return list.map(g => {
+    const patrol = (g.route?.length ?? 0) >= 2
+    const sq = sim.makeSquad('olive', 'olive', g.name, g.key, g.men.map(m => sim.world.openPoint(m.x, m.y)), g.men.map(m => m.k), { ai: patrol ? 'patrol' : 'garrison' })
+    if (patrol) { sq.route = g.route!.map(p => ({ x: p.x, y: p.y })); sq.wp = 1; sim.issue(sq, 'move', sq.route[1].x, sq.route[1].y, true) }
+    return sq
+  })
 }

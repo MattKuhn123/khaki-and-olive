@@ -1,10 +1,11 @@
-// Operation Frostbite and the mission building blocks it introduced: triggers, convoys, the bridge, snow.
+// Operation Frostbite and the mission building blocks it introduced: triggers, convoys, a bridge olive
+// sappers come for, the convoy's detour road, snow. Frostbite is a map like any other (since 2026-12-08):
+// these play the map rules (src/missions/custom.ts) on the frozen Frostbite ground of the test range.
 import { describe, expect, it } from 'vitest'
 import { rowOf, STATS } from '../src/data/stats'
 import { runBotGame } from '../src/bot/bot'
 import { Convoy, route } from '../src/missions/convoy'
-import { BRIDGE, CONVOY_NEED, FORD, ROAD } from '../src/missions/frostbite'
-import { rangeFrostbite as frostbite } from './test-range'
+import { RANGE, rangeFrostbite as frostbite } from './test-range'
 import { sectorName } from '../src/sim/sectors'
 import { reportData } from '../src/sim/report'
 import { Script } from '../src/missions/triggers'
@@ -12,6 +13,12 @@ import { Sim } from '../src/sim/sim'
 import type { Unit } from '../src/sim/types'
 import { arena, place, run } from './helpers'
 
+const F = RANGE.frost
+/** The bridge sappers come for, the ford on the detour road, the convoy road, and how many trucks must arrive. */
+const BRIDGE = F.crossings.find(c => c.sappers)!, FORD = F.crossings.find(c => c.k === 'ford')!
+const ROAD = F.lines.filter(l => l.k === 'road')[F.goal.road].pts, CONVOY_NEED = F.goal.need
+/** The bridge as the sim has it. */
+const span = (sim: Sim) => sim.ms.spans[0]
 /** Frostbite with no olive on the map, no olive script (waves, sappers, mortars) and no rifle squads,
  *  so only what a test adds happens. */
 function quiet() {
@@ -151,15 +158,15 @@ describe('Operation Frostbite: the bridge', () => {
   it(`explosions near the bridge chip at its ${STATS.bridge.hp} hit points until it goes`, () => {
     const sim = quiet()
     sim.explode(BRIDGE.x, BRIDGE.y, 44, 130, null, 0.5, 'olive')
-    expect(sim.ms.bridge.hp).toBeLessThan(STATS.bridge.hp)
-    for (let i = 0; i < 30 && !sim.ms.bridge.blown; i++) sim.explode(BRIDGE.x, BRIDGE.y, 44, 130, null, 0.5, 'khaki')
-    expect(sim.ms.bridge.blown).toBe(true)
+    expect(span(sim).hp).toBeLessThan(STATS.bridge.hp)
+    for (let i = 0; i < 30 && !span(sim).blown; i++) sim.explode(BRIDGE.x, BRIDGE.y, 44, 130, null, 0.5, 'khaki')
+    expect(span(sim).blown).toBe(true)
   })
   it(`an olive soldier within ${STATS.bridge.reach} px of the bridge, with no khaki within ${STATS.bridge.guard} px, blows it after ${STATS.bridge.charge} s`, () => {
     const sim = quiet()
     place(sim, 'olive', ['rifle'], BRIDGE.x, BRIDGE.y)
-    run(sim, STATS.bridge.charge - 1); expect(sim.ms.bridge.blown).toBe(false)
-    run(sim, 2); expect(sim.ms.bridge.blown).toBe(true)
+    run(sim, STATS.bridge.charge - 1); expect(span(sim).blown).toBe(false)
+    run(sim, 2); expect(span(sim).blown).toBe(true)
   })
   it('one khaki man guarding the bridge stops the sappers', () => {
     const sim = quiet()
@@ -167,22 +174,35 @@ describe('Operation Frostbite: the bridge', () => {
     const g = place(sim, 'khaki', ['rifle'], BRIDGE.x - STATS.bridge.guard + 20, BRIDGE.y).members[0]
     sap.hp = g.hp = 1e9 // keep them both standing
     run(sim, STATS.bridge.charge + 5)
-    expect(sim.ms.bridge.blown).toBe(false)
+    expect(span(sim).blown).toBe(false)
   })
-  it('once it is blown nobody can cross there, and trucks still west of it take the slow track by the frozen ford', () => {
+  it('once it is blown nobody can cross there, and trucks still short of it take the detour road (the slow track by the ford)', () => {
     const sim = quiet(); escort(sim); run(sim, 1)
     sim.explode(BRIDGE.x, BRIDGE.y, 44, 5000, null, 0.5, 'olive')
-    expect(sim.ms.bridge.blown).toBe(true)
+    expect(span(sim).blown).toBe(true)
     expect(sim.world.pointBlocked(BRIDGE.x, BRIDGE.y)).toBe(true)
-    for (const t of convoy(sim).trucks) expect(t.route).toBe(sim.ms.track)
-    expect(sim.ms.track.slow).toBe(STATS.convoy.trackSpeed)
+    for (const t of convoy(sim).trucks) expect(t.route).toBe(sim.ms.detour)
+    expect(sim.ms.detour.slow).toBe(STATS.convoy.trackSpeed)
+    expect(Math.min(...sim.ms.detour.pts.map((p: { x: number; y: number }) => Math.hypot(p.x - FORD.x, p.y - FORD.y)))).toBeLessThan(FORD.r + 40)
+  })
+  it('sapper teams come at the times on the bridge, from the entry it names, and go for it', () => {
+    const sim = new Sim(frostbite, { seed: 5, noRifles: true }), at = BRIDGE.sappers!.at[0], from = F.entries[BRIDGE.sappers!.from]
+    run(sim, at - 0.5); expect(sim.ms.sappers).toBeUndefined()
+    run(sim, 1)
+    const sq = sim.ms.sappers[0]
+    expect(Math.hypot(sq.members[0].x - from.x, sq.members[0].y - from.y)).toBeLessThan(60)
+    expect(Math.hypot(sq.order.x - BRIDGE.x, sq.order.y - BRIDGE.y)).toBeLessThan(40)
+  })
+  it('a ford over a ravine is a rough track down and up: no wading, unlike a ford over a river', () => {
+    expect(frostbite.marsh!.fords.length).toBe(0)
   })
 })
 
 describe('Operation Frostbite: sectors', () => {
   it('sector lines follow the pass: the bridge is C2, the ford D1, the outpost E1, and each ambush team starts inside one sector', () => {
     const sim = new Sim(frostbite, { seed: 5, noRifles: true }), at = (p: { x: number; y: number }) => sectorName(sim.sectorOf(p))
-    expect(at(BRIDGE)).toBe('C2'); expect(at(BRIDGE.w)).toBe('C2'); expect(at(BRIDGE.e)).toBe('C2')
+    const B = frostbite.bridges!(sim)[0]
+    expect(at(BRIDGE)).toBe('C2'); expect(at({ x: B.x1, y: B.y1 })).toBe('C2'); expect(at({ x: B.x2, y: B.y2 })).toBe('C2')
     expect(at(FORD)).toBe('D1')
     const op = sim.point('outpost')
     for (const [dx, dy] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) expect(at({ x: op.x + dx * op.r, y: op.y + dy * op.r })).toBe('E1')
