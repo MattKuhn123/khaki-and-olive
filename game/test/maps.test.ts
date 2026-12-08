@@ -3,6 +3,7 @@
 // follow that data, so a change made in the lab is the change you get in the game.
 import { afterEach, describe, expect, it } from 'vitest'
 import { MAPS } from '../src/data/maps'
+import { STATS } from '../src/data/stats'
 import { frostbite } from '../src/missions/frostbite'
 import { sandbox } from '../src/missions/sandbox'
 import { Sim } from '../src/sim/sim'
@@ -20,7 +21,9 @@ describe('Mission ground plans (src/data/maps.ts, edited in the map lab)', () =>
     for (const [M, D] of [[sandbox, MAPS.sandbox], [frostbite, MAPS.frost]] as const) {
       const sim = new Sim(M, { seed: 1, noRifles: true })
       const planned = D.garrisons.flatMap(g => g.men).concat(M === sandbox ? MAPS.sandbox.patrol.men : [])
-      expect(oliveMen(sim).length).toBe(planned.length)
+      // pillboxes and flak guns on the plan come with their own crews too
+      const crews = (D.obstacles as any[]).reduce((n, o) => n + (o.k === 'pill' ? STATS.pillbox.crew : o.k === 'flak' ? STATS.flak.crew : 0), 0)
+      expect(oliveMen(sim).length).toBe(planned.length + crews)
       for (const m of planned) expect(oliveMen(sim).some(u => u.kind === m.k && Math.hypot(u.x - m.x, u.y - m.y) < 30)).toBe(true)
     }
   })
@@ -99,7 +102,7 @@ describe('Mission ground plans (src/data/maps.ts, edited in the map lab)', () =>
     expect(issueFor('maps', 'Map lab', edits).onClipboard).toBe(false)
     let text = readFileSync('src/data/maps.ts', 'utf8')
     for (const e of edits) text = applyEdit(text, e).text
-    expect(text).toContain(`{ k: 'rock', x: 100, y: 150, r: 20 },\n      { k: 'rock', x: 700, y: 700, r: 20 },\n    ],`)
+    expect(text).toMatch(/\},\n      \{ k: 'rock', x: 700, y: 700, r: 20 \},\n    \],/) // added at the end of the cover list
     expect(text).not.toContain(`{ k: 'rifle', x: 1075, y: 515 }`)
   })
 })
