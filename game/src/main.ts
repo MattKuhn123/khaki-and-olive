@@ -555,7 +555,9 @@ $('restartBtn').addEventListener('click', () => { if (armed('restartBtn', 'Resta
 $('speedBtn').addEventListener('click', () => { speedMul = speedMul === 1 ? 2 : speedMul === 2 ? 0.5 : 1; ui() })
 $('soundBtn').addEventListener('click', () => { toggleSound(); ui() })
 $('musicBtn').addEventListener('click', () => { cycleMusic(); ui() })
-window.addEventListener('pointerdown', () => { if (AUD.on) audioInit() }, { capture: true })
+// Browsers only let sound start inside a real press: a mouse button down, or a finger LIFTING (touchend/click).
+// A finger's pointerdown doesn't count, so phones need the touchend/click listeners too.
+for (const ev of ['pointerdown', 'touchend', 'click']) window.addEventListener(ev, () => { if (AUD.on) audioInit() }, { capture: true })
 window.addEventListener('keydown', e => {
   if (!sim || !running || !$('brief').hidden || !$('qm').hidden || !$('ms').hidden) return
   const k = e.key.toLowerCase()
@@ -687,7 +689,8 @@ function leaveTitle() {
   musicOutro(...TITLE_OUTRO); openMissions()
   $('title').classList.add('leaving'); setTimeout(() => { $('title').hidden = true }, 450)
 }
-$('title').addEventListener('pointerdown', e => { if (!titleAwake) { e.preventDefault(); wakeTitle() } })
+// wake on click (a finger lift), not pointerdown: phones only allow sound to start on the lift
+$('title').addEventListener('click', () => { if (!titleAwake) wakeTitle() })
 $('titleStart').addEventListener('click', leaveTitle)
 window.addEventListener('keydown', e => {
   if ($('title').hidden) return
@@ -775,7 +778,10 @@ function frame(now: number) {
     part('effects', () => rend.step(dt * speedMul))
   } else if (sim?.over) part('effects', () => { drainEvents(); rend.step(dt) })
   if (secPop && (!sim || sim.over || !running)) closeSecPop()
-  part('map', () => rend.render({ squads: selSquads(), all: allSel }, armedPower, !!armedCall))
+  // The title (and, on a laptop, the full-window desk menus) cover the map completely: skip drawing it,
+  // so phones spend their time on the music synth instead (it crackled while the map kept redrawing).
+  const covered = !$('title').hidden || (!phoneQ() && !running && ['ms', 'brief', 'qm'].some(id => !$(id).hidden))
+  if (!covered) part('map', () => rend.render({ squads: selSquads(), all: allSel }, armedPower, !!armedCall))
   if (rend.screenLost > lostSeen) { lostSeen = rend.screenLost; glitch('map', 'the browser dropped the map picture; redrawn') }
   part('map', placeSecPop)
   if (sim) part('music', () => { let hot = false; for (const s of sim!.units) if (s.alive && ((s.side === 'olive' && sim!.visK.has(s)) || sim!.t - s.lastFired < 3)) { hot = true; break } musicTick(hot, sim!.t, running && !paused && !sim!.over) })
