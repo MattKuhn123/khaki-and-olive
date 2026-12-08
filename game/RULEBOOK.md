@@ -12,6 +12,18 @@ Regenerate with `npm run rulebook`.
 - ✓ No surprise flares: the only flare is the drill's own
 - ✓ It cannot be lost, and it has no quartermaster: the powers it teaches are issued
 
+## Boot camp is made of data the map lab edits
+
+- ✓ The drills run in the order the data lists them: put Defend first and it comes first
+- ✓ A drill taken out of the list is skipped, and the drill counter counts what is left
+- ✓ Command says the drill's own lines, with {sector} filled in where its olive stand
+- ✓ The radio strip's hints are the drill's own tips, with {Tap} and {Hold} left for the screen to fill in
+- ✓ A drill marked dug in starts with its olive already in their foxholes
+- ✓ "Play from this drill" starts boot camp at that drill
+- ✓ The engineer drill needs a gate on the map; with none it is skipped
+- ✓ Every drill has a hint for each moment the lab names, and no others
+- ✓ Boot camp has its own copy of the ground: moving Sandbox's rocks leaves boot camp alone
+
 ## Briefing marks: drawing them in the Map lab
 
 - ✓ Every mission has a briefing folder with orders, and its marks sit on or just off its map
@@ -230,6 +242,7 @@ Regenerate with `npm run rulebook`.
 - ✓ The game's own plans are in good order: wave times rise, and everything sits on the map
 - ✓ The map lab sends only what changed: moving a rock and editing a wave fits in the Send to game link
 - ✓ Adding cover or taking a man out of a squad sends just that item, not the whole list
+- ✓ Boot camp's drills go back to the game too: a reworded line, two drills swapped, a man moved
 
 ## Soldiers and vehicles
 
