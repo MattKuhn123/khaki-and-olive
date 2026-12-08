@@ -62,11 +62,12 @@ export function listEdits(file: string, name: string, now: unknown[], was: unkno
 export function issueFor(lab: string, labName: string, edits: Edit[]) {
   const n = edits.length
   const title = `${SEND_TITLE}: ${labName}, ${n} change${n === 1 ? '' : 's'}`
-  const block = '```json\n' + JSON.stringify({ lab, edits }, null, 1) + '\n```'
+  const json = (indent?: number) => '```json\n' + JSON.stringify({ lab, edits }, null, indent) + '\n```'
   const intro = `Sent from the **${labName}**. Press **Submit new issue** and in a few minutes this issue gets a link to the pull request with these changes. Merge it to put them in the game.`
   const link = (body: string) => `https://github.com/${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`
-  const full = link(intro + '\n\n' + block)
-  if (full.length <= MAX_URL) return { title, block, url: full, onClipboard: false }
+  // one item a line reads best; packed tight it fits about twice as much in the link
+  for (const block of [json(1), json()]) { const full = link(intro + '\n\n' + block); if (full.length <= MAX_URL) return { title, block, url: full, onClipboard: false } }
+  const block = json(1)
   return { title, block, url: link(intro + '\n\nThe changes are on your clipboard: paste them under this line.\n\n'), onClipboard: true }
 }
 

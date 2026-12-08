@@ -3,12 +3,15 @@
 // report against the game's own version, or open it in the real game. Everything it edits is
 // MAPS in src/data/maps.ts, which the real missions read. "Copy settings" gives the changed
 // sections to paste to Claude; nothing is saved to the game from here.
+// Boot camp is here too (MAPS.bootcamp): its ground, plus a Drills tab for the drill order, each
+// drill's olive and every line Command says.
 import { audioInit, sfx } from './audio/audio'
 import { Bot, type BotStyle } from './bot/bot'
 import { inTargetLength, measuredTier, TIER_LABEL, TIERS, TOOLKIT, type Tier } from './sim/difficulty'
 import type { LabGame } from './bot/lab-games'
 import { BRIEFINGS, type Briefing, type Mark, type MarkSide } from './data/briefings'
-import { MAPS, type Biome, type CustomMap, type FrostMap, type GarrisonSpec, type MapBase, type SandboxMap } from './data/maps'
+import { MAPS, type Biome, type BootDrill, type BootKind, type BootMap, type CustomMap, type FrostMap, type GarrisonSpec, type MapBase, type SandboxMap } from './data/maps'
+import { BOOT_KINDS, BOOT_STEPS, bootcamp, placeDrillOlive } from './missions/bootcamp'
 import { MAP_SIZE, overRecommended, resizeMap, resizeMarks } from './data/map-size'
 import { POWERS } from './data/powers'
 import { STATS, type PowerId, type UnitKind } from './data/stats'
@@ -39,8 +42,8 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const round = (v: number) => Math.round(v)
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`
 const parseT = (v: string) => { const m = /^\s*(\d+)\s*:\s*(\d{1,2})\s*$/.exec(v); return m ? +m[1] * 60 + +m[2] : Number(v) }
-/** The missions written in code; maps made in the lab are MAPS.custom. */
-const MIDS: Mid[] = ['sandbox', 'frost']
+/** The missions written in code (boot camp first); maps made in the lab are MAPS.custom. */
+const MIDS: Mid[] = ['bootcamp', 'sandbox', 'frost']
 const KINDS: UnitKind[] = ['rifle', 'mg', 'bazooka', 'flame', 'tank']
 const KIND_NAME: Record<string, string> = { rifle: 'Rifle', mg: 'MG', bazooka: 'Bazooka', flame: 'Flamer', tank: 'Tank' }
 const POWER_IDS = Object.keys(STATS.powers) as PowerId[]
@@ -68,12 +71,14 @@ try {
 const isCustom = (m: Mid = mid) => m.startsWith('c-')
 /** A mission's map: Sandbox or Frostbite, or one made in the lab. */
 const mapOf = (m: Mid, root: any = MAPS) => (isCustom(m) ? root.custom.find((c: CustomMap) => c.id === m) : root[m])
-const D = () => mapOf(mid) as MapBase & Partial<SandboxMap> & Partial<FrostMap> & Partial<CustomMap>
+const D = () => mapOf(mid) as MapBase & Partial<SandboxMap> & Partial<FrostMap> & Partial<CustomMap> & Partial<BootMap>
 const C = () => mapOf(mid) as CustomMap
 /** The game's own version of a mission's map (none for a map made here and not sent yet). */
 const DEFof = (m: Mid = mid) => mapOf(m, DEF) as any
-const SB = () => MAPS.sandbox, FR = () => MAPS.frost
-const mission = () => allMissions().find(m => m.id === mid)!
+const SB = () => MAPS.sandbox, FR = () => MAPS.frost, BC = () => MAPS.bootcamp
+const isBoot = (m: Mid = mid) => m === 'bootcamp'
+const missionOf = (m: Mid) => (isBoot(m) ? bootcamp : allMissions().find(x => x.id === m)!)
+const mission = () => missionOf(mid)
 const allMids = () => [...MIDS, ...MAPS.custom.map(c => c.id)]
 
 /** The sections that differ from the game, per mission (every section of a new map). */
@@ -107,6 +112,8 @@ let watching: { sim: Sim; bot: Bot; acc: number } | null = null
 function rebuild(repaint = true) {
   const keep = rend.view.init
   sim = new Sim(mission(), { seed: 7, events: false })
+  // boot camp's drill olive only turn up when their drill starts: show them all where they'll stand
+  if (isBoot()) for (const d of BC().drills) placeDrillOlive(sim, d)
   rend.setSim(sim, keep, !repaint)
 }
 
@@ -119,12 +126,16 @@ type Sel =
   | { t: 'line'; i: number; p?: number } | { t: 'area'; i: number; p?: number } | { t: 'cross'; i: number } | { t: 'target'; i: number } | { t: 'entry'; i: number }
 let sel: Sel | null = null, hover: Sel | null = null
 const PATROL = -1
-/** Garrison g, or the Sandbox patrol (g = -1) dressed up as one. */
+/** In boot camp, g = DRILL + i is drill i's olive, dressed up as a squad (its men are the drill's own list). */
+const DRILL = 1000
+const drillOf = (g: number): BootDrill | null => (isBoot() && g >= DRILL ? BC().drills[g - DRILL] ?? null : null)
+/** Garrison g, or the Sandbox patrol (g = -1) dressed up as one, or a boot camp drill's olive. */
 function gar(g: number): GarrisonSpec | null {
   if (g === PATROL) return mid === 'sandbox' ? { name: 'Patrol', key: 'P', men: SB().patrol.men } : null
+  const d = drillOf(g); if (d) return { name: d.name, key: String(g - DRILL + 1), men: d.men }
   return D().garrisons[g] ?? null
 }
-const garList = () => [...D().garrisons.map((_, g) => g), ...(mid === 'sandbox' ? [PATROL] : [])]
+const garList = () => isBoot() ? BC().drills.map((d, i) => (BOOT_KINDS[d.k].olive && d.men.length ? DRILL + i : -2)).filter(g => g >= DRILL) : [...D().garrisons.map((_, g) => g), ...(mid === 'sandbox' ? [PATROL] : [])]
 const centroid = (pts: Pt[]) => ({ x: pts.reduce((a, p) => a + p.x, 0) / Math.max(1, pts.length), y: pts.reduce((a, p) => a + p.y, 0) / Math.max(1, pts.length) })
 const tagAt = (g: GarrisonSpec) => { const c = centroid(g.men); return { x: c.x, y: Math.max(...g.men.map(m => m.y)) + 22 } }
 const sameSel = (a: Sel | null, b: Sel | null) => same(a, b)
@@ -195,7 +206,7 @@ function describe(s: Sel | null): string {
     case 'pt': return d.points[s.i]?.base ? `${d.points[s.i].name} (khaki base)` : `${d.points[s.i]?.name} (objective)`
     default: return ''
     case 'man': { const G = gar(s.g); return G ? `${KIND_NAME[G.men[s.m]?.k] ?? ''} in ${G.name}` : '' }
-    case 'gar': return gar(s.g)?.name ?? ''
+    case 'gar': return drillOf(s.g) ? `Drill ${s.g - DRILL + 1}: ${gar(s.g)!.name}` : gar(s.g)?.name ?? ''
     case 'route': return `Patrol route, stop ${s.i + 1}`
     case 'lane': return `Wave lane ${s.i + 1}`
     case 'armor': return 'Where the olive tank comes in'
@@ -340,7 +351,7 @@ function place(p: Pt) {
     if (!last || Math.hypot(last.x - q.x, last.y - q.y) > 4 / rend.view.sc) drawing.pts.push(q)
     updateTag(); return
   }
-  if (isCustom()) {
+  if (isCustom() || isBoot()) {
     const c = C()
     if (tool === 'ford' || tool === 'bridge') { c.crossings.push({ k: tool, x, y, r: 36 }); sel = { t: 'cross', i: c.crossings.length - 1 }; done(true); return }
     if (tool === 'target') { c.goal.targets.push({ name: `Target ${c.goal.targets.length + 1}`, x, y }); sel = { t: 'target', i: c.goal.targets.length - 1 }; done(false); return }
@@ -402,16 +413,18 @@ function remove(s: Sel | null) {
   if (s.t === 'man') {
     const G = gar(s.g)!
     if (G.men.length > 1) G.men.splice(s.m, 1)
-    else if (s.g !== PATROL) d.garrisons.splice(s.g, 1)
+    else if (s.g !== PATROL && !drillOf(s.g)) d.garrisons.splice(s.g, 1)
     else return
     sel = null; changed(false); return
   }
-  if (s.t === 'gar' && s.g !== PATROL) { d.garrisons.splice(s.g, 1); sel = null; changed(false); return }
+  if (s.t === 'gar' && s.g !== PATROL && !drillOf(s.g)) { d.garrisons.splice(s.g, 1); sel = null; changed(false); return }
   if (s.t === 'route' && SB().patrol.route.length > 2) { SB().patrol.route.splice(s.i, 1); sel = null; changed(false); return }
   if (s.t === 'lane' && SB().lanes.length > 1) { SB().lanes.splice(s.i, 1); sel = null; changed(false); return }
   if (s.t === 'xs' || s.t === 'ys') { d.sectors[s.t].splice(s.i, 1); sel = null; changed(false) }
 }
-const toolsHere = () => tab === 'brief' ? MARK_TOOLS : [...TOOLS, ...(isCustom() ? CUSTOM_TOOLS : [])]
+/** Boot camp: the ground tools, a gate for the engineer drill, no olive squads (each drill brings its own). */
+const BOOT_TOOLS: Tool[] = ['house', 'gate', 'mines']
+const toolsHere = () => tab === 'brief' ? MARK_TOOLS : isBoot() ? [...TOOLS.filter(t => t.id !== 'squad'), ...CUSTOM_TOOLS.filter(t => BOOT_TOOLS.includes(t.id))] : [...TOOLS, ...(isCustom() ? CUSTOM_TOOLS : [])]
 function buildTools() {
   $('tools').innerHTML = toolsHere().map(t => `<button type="button" data-t="${t.id}">${t.label}</button>`).join('') +
     (tab === 'brief' ? (['khaki', 'olive'] as const).map(s => `<button type="button" class="side-${s}" data-side="${s}" aria-pressed="${s === pencil}" title="Pencil colour for new marks">${s === 'khaki' ? 'Blue: khaki' : 'Red: olive'}</button>`).join('') : '')
@@ -788,21 +801,25 @@ function changed(ground: boolean) {
 }
 function markChanges() {
   const d = diff(), here = d[mid] ?? {}
-  const names: Record<string, string> = { lines: 'roads and rivers', areas: 'marsh, lakes, town ground', crossings: 'fords and bridges', goal: 'goal', entries: 'wave entries', briefing: 'briefing', name: 'name', sub: 'name', biome: 'ground', size: 'size', id: 'new map', obstacles: 'cover', points: 'objectives', sectors: 'sector lines', anchors: 'rally spots', tape: 'start area', garrisons: 'olive squads', patrol: 'patrol', waves: 'waves', lanes: 'wave lanes', mastReveal: 'Mast reveal', medals: 'medals', tier: 'difficulty', powers: 'powers', standardPowers: 'standard powers', specials: 'call-ins', ski: 'ski waves', sappers: 'sappers', armorAt: 'olive tank', armorFrom: 'olive tank', mortarsFrom: 'mortars' }
+  const names: Record<string, string> = { lines: 'roads and rivers', areas: 'marsh, lakes, town ground', crossings: 'fords and bridges', goal: 'goal', entries: 'wave entries', briefing: 'briefing', name: 'name', sub: 'name', biome: 'ground', size: 'size', id: 'new map', obstacles: 'cover', points: 'objectives', sectors: 'sector lines', anchors: 'rally spots', tape: 'start area', garrisons: 'olive squads', patrol: 'patrol', waves: 'waves', lanes: 'wave lanes', mastReveal: 'Mast reveal', medals: 'medals', tier: 'difficulty', powers: 'powers', standardPowers: 'standard powers', specials: 'call-ins', ski: 'ski waves', sappers: 'sappers', armorAt: 'olive tank', armorFrom: 'olive tank', mortarsFrom: 'mortars', drills: 'drills', hello: 'opening line', first: 'drill timing', gap: 'drill timing', bye: 'closing line', banner: 'closing banner', end: 'end screen' }
   const bd = briefDiff()
   const list = [...new Set(Object.keys(here).map(k => names[k] ?? k)), ...(bd[mid] ? ['briefing folder'] : [])]
-  const other = allMids().filter(m => m !== mid && (d[m] || bd[m])).map(m => allMissions().find(x => x.id === m)!.name.replace('Operation ', ''))
+  const other = allMids().filter(m => m !== mid && (d[m] || bd[m])).map(m => missionOf(m).name.replace('Operation ', ''))
   const gone = deleted()
   $('changed').textContent = (!DEFof() ? 'New map, not in the game yet' : list.length ? `Changed: ${list.join(', ')}` : 'No changes yet') + (other.length ? ` · also changed: ${other.join(', ')}` : '') + (gone.length ? ` · deleted: ${gone.join(', ')}` : '')
-  const tabDirty: Record<string, string[]> = { olive: ['garrisons', 'patrol', 'waves', 'lanes', 'ski', 'sappers', 'armorAt', 'armorFrom', 'mortarsFrom', 'entries'], mission: ['tier', 'medals', 'powers', 'standardPowers', 'specials', 'mastReveal', 'sectors', 'goal', 'briefing', 'name', 'sub', 'biome', 'size'] }
+  const tabDirty: Record<string, string[]> = { olive: ['garrisons', 'patrol', 'waves', 'lanes', 'ski', 'sappers', 'armorAt', 'armorFrom', 'mortarsFrom', 'entries'], drills: ['drills', 'hello', 'first', 'gap', 'bye'], mission: ['tier', 'medals', 'powers', 'standardPowers', 'specials', 'mastReveal', 'sectors', 'goal', 'briefing', 'name', 'sub', 'biome', 'size', 'banner', 'end'] }
   document.querySelectorAll<HTMLElement>('#tabs button').forEach(b => { const keys = tabDirty[b.dataset.tab!]; b.querySelector('.dot')?.remove(); if (keys?.some(k => k in here) || (b.dataset.tab === 'brief' && bd[mid])) b.insertAdjacentHTML('beforeend', '<span class="dot">•</span>') })
   document.querySelectorAll<HTMLElement>('#missions button[data-m]').forEach(b => { const m = b.dataset.m as Mid; b.querySelector('small')!.textContent = !DEFof(m) ? 'new, only in the lab' : d[m] || bd[m] ? 'changed in the lab' : 'as in the game' })
 }
 
 // ---------------- the right-hand panel ----------------
 const TABS = [{ id: 'picked', label: 'Picked' }, { id: 'olive', label: 'Olive' }, { id: 'mission', label: 'Mission' }, { id: 'brief', label: 'Briefing' }, { id: 'report', label: 'Bot report' }]
+/** Boot camp has drills instead of an olive plan, and no bot report (the bots don't do drills). */
+const BOOT_TABS = [{ id: 'picked', label: 'Picked' }, { id: 'drills', label: 'Drills' }, { id: 'mission', label: 'Mission' }, { id: 'brief', label: 'Briefing' }]
+const tabsHere = () => (isBoot() ? BOOT_TABS : TABS)
 function buildTabs() {
-  $('tabs').innerHTML = TABS.map(t => `<button type="button" role="tab" data-tab="${t.id}" aria-selected="${t.id === tab}">${t.label}</button>`).join('')
+  if (!tabsHere().some(t => t.id === tab)) tab = isBoot() ? (tab === 'olive' ? 'drills' : 'picked') : tab === 'drills' ? 'olive' : 'picked'
+  $('tabs').innerHTML = tabsHere().map(t => `<button type="button" role="tab" data-tab="${t.id}" aria-selected="${t.id === tab}">${t.label}</button>`).join('')
   $('tabs').querySelectorAll<HTMLElement>('button').forEach(b => b.addEventListener('click', () => { const was = tab; tab = b.dataset.tab!; save(); if ((was === 'brief') !== (tab === 'brief')) { draft = null; mk = null; buildTools() } buildTabs(); buildPane(); markChanges() }))
 }
 const num = (id: string, label: string, v: number, opts: { min?: number; max?: number; step?: number; help?: string; was?: number } = {}) =>
@@ -814,6 +831,7 @@ function onNum(id: string, set: (v: number) => void, ground = false) {
 function buildPane() {
   if (tab === 'picked') pickedPane()
   else if (tab === 'olive') olivePane()
+  else if (tab === 'drills') drillsPane()
   else if (tab === 'mission') missionPane()
   else if (tab === 'brief') briefPane()
   else reportPane()
@@ -823,6 +841,7 @@ function buildPane() {
 function pickedPane() {
   const d = D(), pane = $('pane'), s = sel
   if (!s && isCustom()) { pane.innerHTML = `<p class="note">Click something on the map to see its settings here: an objective, a road or river (then drag its dots), a marsh or lake, a ford or bridge, a target, a wave entry, an olive squad, cover or a sector line.</p><p class="note">Paint the ground with the tools on the left. The goal, briefing and ground type are on the Mission tab, the waves on the Olive tab.</p>`; return }
+  if (!s && isBoot()) { pane.innerHTML = `<p class="note">Click something on the map to see its settings here: a drill's olive squad or one of its men, cover, the gate, the khaki start or a sector line.</p><p class="note">The drill order and everything Command says are on the Drills tab. Each drill's olive show on the map where they'll stand when their drill starts.</p>`; return }
   if (!s) { pane.innerHTML = `<p class="note">Click something on the map to see its settings here: an objective, an olive squad or one of its men, a rock, a sector line${mid === 'sandbox' ? ', a patrol stop or a wave lane' : ', the rally point or where the olive tank comes in'}.</p><p class="note">Use the tools on the left to add cover or a new olive squad.</p>`; return }
   let h = `<h3>${esc(describe(s))}</h3>`
   const del = (txt: string) => `<div class="btns" style="margin-top:8px"><button id="del">${txt}</button></div>`
@@ -862,16 +881,20 @@ function pickedPane() {
     onNum('fr', v => { p.r = Math.max(20, v) })
   } else if (s.t === 'man' || s.t === 'gar') {
     const G = gar(s.g)!
-    if (s.g !== PATROL) h += `<div class="row"><label for="fname">Name</label><input id="fname" value="${esc(G.name)}" style="width:150px"></div><div class="row"><label for="fkey">Map letter</label><input id="fkey" value="${esc(G.key)}" maxlength="2" style="width:84px"></div>`
+    const dr = drillOf(s.g)
+    if (dr) h += `<p class="note">Drill ${s.g - DRILL + 1}: ${esc(BOOT_KINDS[dr.k].name)}. They turn up when the drill starts${dr.dug ? ', already dug in' : ''}. Their name and the rest of the drill are on the Drills tab.</p><div class="btns"><button id="toDrill">Open it on the Drills tab</button></div>`
+    else if (s.g !== PATROL) h += `<div class="row"><label for="fname">Name</label><input id="fname" value="${esc(G.name)}" style="width:150px"></div><div class="row"><label for="fkey">Map letter</label><input id="fkey" value="${esc(G.key)}" maxlength="2" style="width:84px"></div>`
     h += `<h3>Men (${G.men.length})</h3>` + KINDS.map(k => `<div class="men"><span>${KIND_NAME[k]}</span><button data-add="${k}" aria-label="Add a ${KIND_NAME[k]}">+</button><button data-rem="${k}" aria-label="Remove a ${KIND_NAME[k]}">−</button><b>${G.men.filter(m => m.k === k).length}</b></div>`).join('')
     if (s.t === 'man') {
       const m = G.men[s.m]
       h += `<h3>This man</h3><div class="row"><label for="fkind">Type</label><select id="fkind">${KINDS.map(k => `<option value="${k}" ${k === m.k ? 'selected' : ''}>${KIND_NAME[k]}</option>`).join('')}</select></div>`
     }
-    h += `<p class="note" style="margin-top:6px">${s.g === PATROL ? 'The patrol walks its route on the map. Drag its stops.' : 'Dug in where it stands. Drag the squad’s tag to move them all, or one man to move just him.'}</p>`
-    if (s.g !== PATROL) h += del(s.t === 'man' ? 'Delete this man' : 'Delete the squad')
+    h += `<p class="note" style="margin-top:6px">${s.g === PATROL ? 'The patrol walks its route on the map. Drag its stops.' : dr ? 'Drag the squad’s tag to move them all, or one man to move just him.' : 'Dug in where it stands. Drag the squad’s tag to move them all, or one man to move just him.'}</p>`
+    if (dr) { if (s.t === 'man' && G.men.length > 1) h += del('Delete this man') }
+    else if (s.g !== PATROL) h += del(s.t === 'man' ? 'Delete this man' : 'Delete the squad')
     else if (s.t === 'man' && G.men.length > 1) h += del('Delete this man')
     pane.innerHTML = h
+    document.getElementById('toDrill')?.addEventListener('click', () => { openDrills.add(s.g - DRILL); tab = 'drills'; buildTabs(); buildPane() })
     const fname = document.getElementById('fname') as HTMLInputElement | null, fkey = document.getElementById('fkey') as HTMLInputElement | null
     fname?.addEventListener('change', () => { G.name = fname.value.trim() || G.name; changed(false) })
     fkey?.addEventListener('change', () => { G.key = (fkey.value.trim() || 'X').toUpperCase().slice(0, 2); changed(false) })
@@ -1047,8 +1070,118 @@ function garrisonList() {
   return `<div class="btns" style="flex-direction:column;align-items:stretch">` + garList().map(g => { const G = gar(g)!; return `<button data-gar="${g}" style="text-transform:none;letter-spacing:0;text-align:left"><b>${esc(G.key)} · ${esc(G.name)}</b> <small style="color:var(--muted)">${count(G)}</small></button>` }).join('') + `</div><p class="note">Add one with the + Olive squad tool.</p>`
 }
 
+// ---------------- boot camp's drills (the Drills tab) ----------------
+/** Which drills are opened up on the Drills tab. */
+const openDrills = new Set<number>()
+const KIND_ORDER = (k: BootKind) => BOOT_STEPS.indexOf(k)
+const TOKENS = `<b>{sector}</b> where the drill's olive (or the gate) are · <b>{squad}</b> the squad it's about · <b>{secs}</b> seconds left · <b>{Tap}</b> / <b>{Hold}</b> become “Tap” / “Hold on” on a phone and “Click” / “Right-click” with a mouse (lower case <b>{tap}</b> / <b>{hold}</b> too)`
+const area = (id: string, label: string, v: string, was: string | undefined, rows = 2, help = '') =>
+  `<div class="row ${was !== undefined && was !== v ? 'changed' : ''}"><label for="${id}" class="wide">${label}${help ? `<small>${help}</small>` : ''}</label><textarea id="${id}" class="wide" rows="${rows}">${esc(v)}</textarea></div>`
+/** A fresh drill of a kind: the game's own version of it if it has one. */
+function blankDrill(k: BootKind): BootDrill {
+  const was = (DEF.bootcamp as BootMap).drills.find(d => d.k === k)
+  if (was) return clone(was)
+  const c = { x: round(W() / 2), y: round(H() / 2) }
+  return { k, name: BOOT_KINDS[k].olive ? 'Olive squad' : '', men: BOOT_KINDS[k].olive ? [{ k: k === 'tank' ? 'tank' : 'rifle', ...c }] : [], dug: false, cp: 0, say: '', after: '', tips: Object.fromEntries(Object.keys(BOOT_KINDS[k].tips).map(t => [t, ''])) }
+}
+function drillsPane() {
+  const B = BC(), was = DEF.bootcamp as BootMap, pane = $('pane')
+  const wasOf = (d: BootDrill) => was.drills.find(x => x.k === d.k)
+  let h = `<p class="note">The drills run top to bottom; each waits until the player has done it. Lines can use: ${TOKENS}.</p>`
+  h += area('bhello', 'Opening line (Command, at the very start)', B.hello, was.hello)
+  h += num('bfirst', 'Seconds before the first drill', B.first, { min: 0, step: 0.5, was: was.first }) + num('bgap', 'Seconds between drills', B.gap, { min: 0, step: 0.5, was: was.gap })
+  h += `<h3>Drills (${B.drills.length})</h3>`
+  B.drills.forEach((d, i) => {
+    const K = BOOT_KINDS[d.k], w = wasOf(d), ch = !same(d, w) || was.drills.indexOf(w!) !== i
+    h += `<details class="drill ${ch ? 'changed' : ''}" data-d="${i}" ${openDrills.has(i) ? 'open' : ''}><summary><b>${i + 1}</b> ${esc(K.name)}${d.men.length && K.olive ? ` <small>· ${esc(d.name)}</small>` : ''}</summary>`
+    h += `<div class="btns"><button data-up="${i}" ${i ? '' : 'disabled'} aria-label="Move drill ${i + 1} up">↑</button><button data-down="${i}" ${i < B.drills.length - 1 ? '' : 'disabled'} aria-label="Move drill ${i + 1} down">↓</button><button data-playd="${i}">▶ Play from here</button><button data-deld="${i}">Take it out</button></div>`
+    h += `<p class="note">${esc(K.done)}</p>`
+    h += area(`dsay${i}`, d.k === 'flare' ? 'The flare call (said by the squad that fires it)' : 'Command’s order when it starts', d.say, w?.say, 3)
+    h += area(`dafter${i}`, 'Command’s line once it’s done', d.after, w?.after, 2, 'Leave empty for none')
+    if (K.olive) {
+      h += `<div class="row txt"><label for="dname${i}">Olive squad</label><input id="dname${i}" value="${esc(d.name)}"></div>`
+      const count = KINDS.map(k => [k, d.men.filter(m => m.k === k).length] as const).filter(([, n]) => n).map(([k, n]) => `${n} ${KIND_NAME[k]}`).join(', ')
+      h += `<div class="btns"><button data-show="${i}">Show them on the map</button><span class="note">${count || 'nobody'}</span></div>`
+      h += `<div class="row"><label for="ddug${i}">Start dug in<small>As if they'd sat there a while: bullets do less. Fire, artillery and bombs ignore it.</small></label><input type="checkbox" id="ddug${i}" ${d.dug ? 'checked' : ''}></div>`
+    }
+    h += num(`dcp${i}`, 'Top up command points to', d.cp, { min: 0, max: STATS.commandPoints.max, was: w?.cp, help: '0: leave them as they are' })
+    h += `<h3>Hints on the radio strip</h3>`
+    for (const [key, label] of Object.entries(K.tips)) h += `<div class="row ${w && w.tips[key] !== d.tips[key] ? 'changed' : ''}"><label for="dtip${i}-${key}" class="wide">${esc(label)}</label><input id="dtip${i}-${key}" class="wide" value="${esc(d.tips[key] ?? '')}"></div>`
+    h += `</details>`
+  })
+  const missing = BOOT_STEPS.filter(k => !B.drills.some(d => d.k === k))
+  if (missing.length) h += `<div class="newmap"><select id="addKind" aria-label="Drill to add">${missing.map(k => `<option value="${k}">${esc(BOOT_KINDS[k].name)}</option>`).join('')}</select><button id="addDrill">+ Add a drill</button></div>`
+  h += area('bbye', 'Closing line (Command, after the last drill)', B.bye, was.bye)
+  pane.innerHTML = h
+  const text = (id: string, set: (v: string) => void) => { const el = document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | null; el?.addEventListener('change', () => { set(el.value.trim()); changed(false); el.closest('.row')?.classList.add('changed') }) }
+  text('bhello', v => { B.hello = v }); text('bbye', v => { B.bye = v })
+  onNum('bfirst', v => { B.first = Math.max(0, v) }); onNum('bgap', v => { B.gap = Math.max(0, v) })
+  B.drills.forEach((d, i) => {
+    text(`dsay${i}`, v => { d.say = v }); text(`dafter${i}`, v => { d.after = v })
+    for (const key of Object.keys(BOOT_KINDS[d.k].tips)) text(`dtip${i}-${key}`, v => { d.tips[key] = v })
+    const nm = document.getElementById(`dname${i}`) as HTMLInputElement | null
+    nm?.addEventListener('change', () => { d.name = nm.value.trim() || d.name; changed(false); buildPane() })
+    const dug = document.getElementById(`ddug${i}`) as HTMLInputElement | null
+    dug?.addEventListener('change', () => { d.dug = dug.checked; changed(false); buildPane() })
+    onNum(`dcp${i}`, v => { d.cp = Math.max(0, Math.min(STATS.commandPoints.max, Math.round(v))) })
+  })
+  pane.querySelectorAll<HTMLDetailsElement>('details.drill').forEach(el => el.addEventListener('toggle', () => { const i = +el.dataset.d!; if (el.open) openDrills.add(i); else openDrills.delete(i) }))
+  const move = (i: number, j: number) => {
+    const L = B.drills; [L[i], L[j]] = [L[j], L[i]]
+    const oi = openDrills.has(i), oj = openDrills.has(j); openDrills.delete(i); openDrills.delete(j); if (oi) openDrills.add(j); if (oj) openDrills.add(i)
+    sel = null; changed(false); buildPane()
+  }
+  pane.querySelectorAll<HTMLElement>('[data-up]').forEach(b => b.addEventListener('click', () => move(+b.dataset.up!, +b.dataset.up! - 1)))
+  pane.querySelectorAll<HTMLElement>('[data-down]').forEach(b => b.addEventListener('click', () => move(+b.dataset.down!, +b.dataset.down! + 1)))
+  pane.querySelectorAll<HTMLElement>('[data-deld]').forEach(b => b.addEventListener('click', () => {
+    const i = +b.dataset.deld!
+    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Press again to take it out'; return }
+    B.drills.splice(i, 1); openDrills.clear(); sel = null; changed(false); buildPane()
+  }))
+  pane.querySelectorAll<HTMLElement>('[data-playd]').forEach(b => b.addEventListener('click', () => { save(); window.open(`../play/?maplab=bootcamp&drill=${b.dataset.playd}`, '_blank') }))
+  pane.querySelectorAll<HTMLElement>('[data-show]').forEach(b => b.addEventListener('click', () => {
+    const g = DRILL + +b.dataset.show!; sel = { t: 'gar', g }; tab = 'picked'; buildTabs(); buildPane()
+    const c = centroid(gar(g)!.men); rend.centerOn(c.x, c.y)
+  }))
+  document.getElementById('addDrill')?.addEventListener('click', () => {
+    const k = ($('addKind') as HTMLSelectElement).value as BootKind, d = blankDrill(k)
+    // in the game's usual place: after the last drill that normally comes before it
+    let at = 0; B.drills.forEach((x, j) => { if (KIND_ORDER(x.k) < KIND_ORDER(k)) at = j + 1 })
+    B.drills.splice(at, 0, d); openDrills.clear(); openDrills.add(at); changed(false); buildPane()
+  })
+}
+/** The top of the Mission tab for boot camp: its subtitle, briefing and how it ends. */
+function bootMission() {
+  const B = BC(), was = DEF.bootcamp as BootMap, b = B.briefing, wb = was.briefing
+  let h = `<h3>Mission list</h3><div class="row txt"><label for="bsub">Subtitle</label><input id="bsub" value="${esc(B.sub)}"></div>`
+  h += area('bpitch', 'One line (briefing folder, when it has no orders of its own)', b.pitch, wb.pitch)
+  h += `<h3>Briefing</h3><p class="note">Plain text. A blank line starts a new paragraph.</p>`
+  h += area('bshort', 'Short briefing', b.short, wb.short, 3) + area('bintro', 'Full briefing', b.intro, wb.intro, 4) + area('btip', 'Tip', b.tip, wb.tip)
+  h += area('brules', 'Rules, one per line', b.rules.join('\n'), wb.rules.join('\n'), 3)
+  h += `<h3>The end</h3><div class="row txt"><label for="bban0">Banner</label><input id="bban0" value="${esc(B.banner[0])}"></div><div class="row txt"><label for="bban1">Banner, small line</label><input id="bban1" value="${esc(B.banner[1])}"></div>`
+  h += `<div class="row txt"><label for="bend0">End screen title</label><input id="bend0" value="${esc(B.end[0])}"></div>` + area('bend1', 'End screen text', B.end[1], was.end[1])
+  return h
+}
+function wireBootMission() {
+  const B = BC(), b = B.briefing
+  const text = (id: string, set: (v: string) => void) => { const el = document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | null; el?.addEventListener('change', () => { set(el.value.trim()); changed(false); el.closest('.row')?.classList.add('changed') }) }
+  text('bsub', v => { B.sub = v }); text('bpitch', v => { b.pitch = v }); text('bshort', v => { b.short = v }); text('bintro', v => { b.intro = v }); text('btip', v => { b.tip = v })
+  text('brules', v => { b.rules = v.split('\n').map(x => x.trim()).filter(Boolean) })
+  text('bban0', v => { B.banner = [v, B.banner[1]] }); text('bban1', v => { B.banner = [B.banner[0], v] })
+  text('bend0', v => { B.end = [v, B.end[1]] }); text('bend1', v => { B.end = [B.end[0], v] })
+}
+
 function missionPane() {
   const d = D(), was = (DEFof() ?? D()) as MapBase, pane = $('pane'), M = d.medals
+  if (isBoot()) {
+    let h = bootMission()
+    h += `<h3>Sector lines</h3><p class="note">${d.sectors.xs.length + 1} columns, ${d.sectors.ys.length + 1} rows. Drag the dashed lines on the map.</p>`
+    h += `<div class="btns"><button id="addCol">Add a column line</button><button id="addRow">Add a row line</button></div>`
+    h += `<p class="note">Boot camp has no medals or quartermaster: it issues the powers its drills need.</p>`
+    pane.innerHTML = h
+    wireBootMission(); wireSectorButtons(d)
+    return
+  }
   let h = isCustom() ? customMission() : ''
   h += `<h3>Difficulty</h3><p class="note">Just for us, players never see it. Easy: riflemen alone can win, no powers. Medium: needs every unit type, no powers. Hard: needs units and powers. The Bot report checks it.</p>`
   h += `<div class="row txt"><label for="mtier">Meant to be</label><select id="mtier"><option value="">not set</option>${TIERS.map(t => `<option value="${t}" ${d.tier === t ? 'selected' : ''}>${TIER_LABEL[t]}</option>`).join('')}</select></div>`
@@ -1067,9 +1200,7 @@ function missionPane() {
   pane.innerHTML = h
   if (isCustom()) wireCustomMission()
   ;($('mtier') as HTMLSelectElement).addEventListener('change', e => { const v = (e.target as HTMLSelectElement).value as Tier | ''; if (v) d.tier = v; else delete d.tier; changed(false) })
-  const widest = (arr: number[], size: number) => { const e = [0, ...arr, size]; let bi = 0; for (let i = 1; i < e.length - 1; i++) if (e[i + 1] - e[i] > e[bi + 1] - e[bi]) bi = i; return round((e[bi] + e[bi + 1]) / 2) }
-  $('addCol').addEventListener('click', () => { d.sectors.xs.push(widest(d.sectors.xs, W())); d.sectors.xs.sort((a, b) => a - b); changed(false); buildPane() })
-  $('addRow').addEventListener('click', () => { d.sectors.ys.push(widest(d.sectors.ys, H())); d.sectors.ys.sort((a, b) => a - b); changed(false); buildPane() })
+  wireSectorButtons(d)
   onNum('ms0', v => { M.speed[0] = v }); onNum('ms1', v => { M.speed[1] = v })
   for (let i = 0; i < 3; i++) { onNum(`mc${i}`, v => { M.carnage[i] = v }); onNum(`mt${i}`, v => { M.thrift[i] = v }) }
   onNum('mreveal', v => { SB().mastReveal = Math.max(0, v) })
@@ -1092,6 +1223,12 @@ function missionPane() {
     d.standardPowers = c.checked ? order([...d.standardPowers, k]) : d.standardPowers.filter(x => x !== k)
     changed(false); buildPane()
   }))
+}
+
+function wireSectorButtons(d: MapBase) {
+  const widest = (arr: number[], size: number) => { const e = [0, ...arr, size]; let bi = 0; for (let i = 1; i < e.length - 1; i++) if (e[i + 1] - e[i] > e[bi + 1] - e[bi]) bi = i; return round((e[bi] + e[bi + 1]) / 2) }
+  $('addCol').addEventListener('click', () => { d.sectors.xs.push(widest(d.sectors.xs, W())); d.sectors.xs.sort((a, b) => a - b); changed(false); buildPane() })
+  $('addRow').addEventListener('click', () => { d.sectors.ys.push(widest(d.sectors.ys, H())); d.sectors.ys.sort((a, b) => a - b); changed(false); buildPane() })
 }
 
 /** The top of the Mission tab for a map made here: its name, ground, goal and briefing. */
@@ -1313,7 +1450,7 @@ function frame(now: number) {
 
 // ---------------- buttons ----------------
 function buildMissions() {
-  const list = allMissions().map(M => `<button class="pick" data-m="${M.id}" aria-pressed="${M.id === mid}"><b>${esc(M.name)}</b><small></small></button>`).join('')
+  const list = [bootcamp, ...allMissions()].map(M => `<button class="pick" data-m="${M.id}" aria-pressed="${M.id === mid}"><b>${esc(M.name)}</b><small></small></button>`).join('')
   $('missions').innerHTML = list + `<div class="newmap"><select id="newBiome" aria-label="Ground for the new map">${(['swamp', 'urban', 'desert', 'alpine'] as Biome[]).map(b => `<option value="${b}">${BIOME_NAME[b]}</option>`).join('')}</select><button id="newMap">+ New map</button></div>`
   $('missions').querySelectorAll<HTMLElement>('button[data-m]').forEach(b => b.addEventListener('click', () => pickMap(b.dataset.m!)))
   $('newMap').addEventListener('click', () => { const c = newMap(($('newBiome') as HTMLSelectElement).value as Biome); MAPS.custom.push(c); tab = 'mission'; pickMap(c.id); buildTabs(); buildPane() })
@@ -1323,7 +1460,8 @@ function pickMap(m: Mid) {
   if (watching) stopWatch()
   mid = m; sel = null; hover = null; drawing = null; mk = null; draft = null; save()
   $('missions').querySelectorAll<HTMLElement>('button[data-m]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.m === mid)))
-  rend.view.init = false; buildTools(); rebuild(true); buildPane(); markChanges()
+  openDrills.clear(); $('watchBox').hidden = isBoot()
+  rend.view.init = false; buildTabs(); buildTools(); rebuild(true); buildPane(); markChanges()
 }
 const BIOME_NAME: Record<Biome, string> = { swamp: 'Swamp', urban: 'Town', desert: 'Desert', alpine: 'Alpine' }
 /** A blank map: the khaki start in the south, one olive objective, one wave from the north. */
@@ -1388,7 +1526,7 @@ $('copy').addEventListener('click', async () => {
 })
 new ResizeObserver(() => rend.resize()).observe(cv)
 
-buildMissions(); buildTabs(); buildTools(); rebuild(true); buildPane(); markChanges()
+buildMissions(); buildTabs(); buildTools(); rebuild(true); buildPane(); markChanges(); $('watchBox').hidden = isBoot()
 ;(window as any).__maps = { get sim() { return sim }, MAPS, BRIEF, diff, rend, get watching() { return watching } }
 requestAnimationFrame(frame)
 guardSliders()

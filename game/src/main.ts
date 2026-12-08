@@ -5,7 +5,7 @@ import { hasEngineers, jobAt } from './sim/jobs'
 import { powerText } from './data/powers'
 import { STATS, type PowerId, type SpecialId } from './data/stats'
 import { allMissions } from './missions'
-import { bootcamp } from './missions/bootcamp'
+import { bootcamp, bootFrom } from './missions/bootcamp'
 import { MAPS } from './data/maps'
 import type { MissionDef } from './missions/types'
 import { Renderer } from './render/renderer'
@@ -66,7 +66,10 @@ const playtest = new URLSearchParams(location.search).has('playtest') || !!labMa
 const progress = () => campaignState(CAMPAIGNS, new Set(MISSIONS.map(m => m.id)), id => isWon(bestOf(id)), playtest)
 // Boot camp (the tutorial) sits above the campaigns, outside every campaign and the Field tests list.
 const missionById = (id: string) => (id === bootcamp.id ? bootcamp : MISSIONS.find(m => m.id === id))
-let mission: MissionDef = MISSIONS.find(m => m.id === labMap) ?? MISSIONS[0]
+let mission: MissionDef = (labMap && missionById(labMap)) || MISSIONS[0]
+// the map lab's "Play from this drill" (/play/?maplab=bootcamp&drill=4): boot camp starts at that drill
+const fromDrill = Number(new URLSearchParams(location.search).get('drill'))
+if (labMap === bootcamp.id && fromDrill > 0) bootFrom.drill = Math.floor(fromDrill)
 let sim: Sim | null = null
 let running = false, paused = false, speedMul = 1
 let selected: Squad | null = null, allSel = false, armedPower: PowerId | null = null
@@ -762,7 +765,7 @@ if (hudLab) {
     if (d.call) { armCall(d.call) }
   })
   window.parent?.postMessage({ hudReady: true }, '*')
-} else if (labMap && MISSIONS.some(m => m.id === labMap)) { pickMission(labMap); $('brandSub').textContent += ' · draft' }
+} else if (labMap && missionById(labMap)) { pickMission(labMap); $('brandSub').textContent += ' · draft' }
 else openMissions()
 requestAnimationFrame(frame)
 ;(window as any).__kao = { get sim() { return sim }, rend, startGame, MISSIONS }
