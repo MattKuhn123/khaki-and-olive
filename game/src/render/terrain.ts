@@ -1,6 +1,7 @@
 // Paints the ground once per mission: sand, wadi, tracks, tape, obstacles and the scrub layer.
 import type { MissionDef } from '../missions/types'
 import { mulberry32 } from '../sim/geom'
+import { STATS } from '../data/stats'
 import type { World } from '../sim/world'
 
 export const TS = 2
@@ -69,6 +70,8 @@ export function paintTerrain(m: MissionDef, world: World, res = TS): { terrain: 
         const bw = horiz ? sl - 1 : o.w / 2 + 1, bh = horiz ? o.h / 2 + 1 : sl - 1
         g.fillStyle = row ? '#b9a679' : '#a8956a'; rr(g, bx, by, bw, bh, 2.5); g.fill(); g.strokeStyle = 'rgba(80,64,40,.5)'; g.lineWidth = 0.8; g.stroke()
       }
+    } else if (o.k === 'post' && o.post === 'aa') {
+      drawAA(g, o.x, o.y)
     } else if (o.k === 'post' && o.post === 'well') {
       g.fillStyle = 'rgba(80,60,30,.3)'; g.beginPath(); g.arc(o.x + 3, o.y + 4, o.r + 2, 0, 7); g.fill()
       g.fillStyle = '#9d8d72'; g.beginPath(); g.arc(o.x, o.y, o.r + 2, 0, 7); g.fill()
@@ -112,7 +115,8 @@ export function paintTerrain(m: MissionDef, world: World, res = TS): { terrain: 
 }
 
 /** A building, painted from above: an open one (men can go in) as walls round a floor, a solid one with its roof. */
-export function drawBuilding(g: CanvasRenderingContext2D, o: { x: number; y: number; w: number; h: number; enter?: boolean }, biome: string) {
+export function drawBuilding(g: CanvasRenderingContext2D, o: { x: number; y: number; w: number; h: number; enter?: boolean; pill?: string }, biome: string) {
+  if (o.pill) { drawPillbox(g, o); return }
   const snow = biome === 'alpine', swamp = biome === 'swamp', town = biome === 'urban'
   if (o.enter) {
     // a building men can go into: roofless walls round a floor, with a doorway on each long side
@@ -249,4 +253,46 @@ export function drawCrossing(g: CanvasRenderingContext2D, c: { k: 'ford' | 'brid
     g.fillStyle = town ? '#6b6964' : '#5a4430'; g.fillRect(-c.r - 2, -len / 2, 3, len); g.fillRect(c.r - 1, -len / 2, 3, len)
   }
   g.restore()
+}
+
+/** The flak gun on its mount, swung to `aim` (radians): round base, seat, twin barrels. A wreck when `dead`. */
+export function drawFlakGun(g: CanvasRenderingContext2D, x: number, y: number, aim: number, dead: boolean) {
+  g.fillStyle = dead ? '#3a3a30' : '#4f5536'; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); g.strokeStyle = '#262a1a'; g.lineWidth = 1.2; g.stroke()
+  g.save(); g.translate(x, y); g.rotate(dead ? aim + 0.9 : aim)
+  g.fillStyle = dead ? '#3f3f34' : '#5c6440'; g.fillRect(-4, -5, 10, 10); g.strokeRect(-4, -5, 10, 10)
+  for (const off of [-3, 3]) {
+    const len = dead && off > 0 ? 11 : 22 // a wreck: one barrel snapped off
+    g.fillStyle = dead ? '#2c2c24' : '#3a3f28'; g.fillRect(4, off - 1.3, len, 2.6); if (!dead || off < 0) { g.fillStyle = '#262a1a'; g.fillRect(len + 2, off - 1.8, 4, 3.6) }
+  }
+  g.restore()
+}
+
+/** A pillbox from above: a squat concrete bunker with a roof slab, sandbags at the back and a dark gun slit in the front (south) wall. */
+function drawPillbox(g: CanvasRenderingContext2D, o: { x: number; y: number; w: number; h: number }) {
+  const { x, y, w, h } = o, c = 7, t = 6
+  const oct = (dx: number, dy: number, ins: number) => { const X = x + ins + dx, Y = y + ins + dy, W = w - ins * 2, H = h - ins * 2, k = Math.max(2, c - ins * 0.6); g.beginPath(); g.moveTo(X + k, Y); g.lineTo(X + W - k, Y); g.lineTo(X + W, Y + k); g.lineTo(X + W, Y + H - k); g.lineTo(X + W - k, Y + H); g.lineTo(X + k, Y + H); g.lineTo(X, Y + H - k); g.lineTo(X, Y + k); g.closePath() }
+  // sandbags banked round the back corners
+  for (const [bx, by] of [[x - 6, y + 2], [x + w - 2, y + 2], [x - 7, y + 12], [x + w - 1, y + 12]]) { g.fillStyle = '#a8956a'; rr(g, bx, by, 9, 8, 2.5); g.fill(); g.strokeStyle = 'rgba(80,64,40,.5)'; g.lineWidth = 0.8; g.stroke() }
+  g.fillStyle = 'rgba(60,50,30,.35)'; oct(5, 6, 0); g.fill()
+  g.fillStyle = '#9e998c'; oct(0, 0, 0); g.fill()
+  const gr = g.createLinearGradient(x, y, x + w, y + h); gr.addColorStop(0, 'rgba(255,250,235,.28)'); gr.addColorStop(0.6, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(30,26,20,.3)'); g.fillStyle = gr; oct(0, 0, 0); g.fill()
+  g.strokeStyle = 'rgba(40,36,30,.75)'; g.lineWidth = 1.2; oct(0, 0, 0); g.stroke()
+  // the raised roof slab, a shade lighter, and the dark gun slit along the front
+  g.fillStyle = '#aaa597'; oct(0, -1, t - 2); g.fill(); g.strokeStyle = 'rgba(40,36,30,.5)'; g.lineWidth = 1; g.stroke()
+  g.fillStyle = 'rgba(40,36,30,.35)'; g.fillRect(x + w * 0.3, y + h * 0.35, 2, 2); g.fillRect(x + w * 0.62, y + h * 0.5, 2, 2)
+  g.fillStyle = '#1e1b16'; g.fillRect(x + w * 0.18, y + h - t + 1, w * 0.64, 3.2)
+  // weathering: chips and a crack
+  g.strokeStyle = 'rgba(50,44,36,.45)'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(x + 4, y + 3); g.lineTo(x + 9, y + 2); g.moveTo(x + w - 4, y + h - 9); g.lineTo(x + w - 2, y + h - 4); g.stroke()
+}
+
+/** A flak gun's pit: a sandbag ring round a dirt floor. The gun itself is drawn live (it turns), by the renderer. */
+function drawAA(g: CanvasRenderingContext2D, x: number, y: number) {
+  const R = STATS.flak.size, n = 12
+  g.fillStyle = 'rgba(60,50,30,.3)'; g.beginPath(); g.arc(x + 4, y + 5, R + 4, 0, 7); g.fill()
+  g.fillStyle = '#8f7f5c'; g.beginPath(); g.arc(x, y, R, 0, 7); g.fill() // dirt floor
+  for (let i = 0; i < n; i++) {
+    if (i === 3) continue // a gap to walk in at the back
+    const a = (i / n) * Math.PI * 2 - Math.PI / 2, bx = x + Math.cos(a) * R, by = y + Math.sin(a) * R
+    g.save(); g.translate(bx, by); g.rotate(a + Math.PI / 2); g.fillStyle = i % 2 ? '#b9a679' : '#a8956a'; rr(g, -6, -4, 12, 8, 3); g.fill(); g.strokeStyle = 'rgba(80,64,40,.55)'; g.lineWidth = 0.8; g.stroke(); g.restore()
+  }
 }

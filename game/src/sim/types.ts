@@ -32,6 +32,8 @@ export interface Unit {
   respawnAt: number | null
   /** when he last worked on an engineer job (he kneels and digs while it's recent) */
   workAt?: number
+  /** in a pillbox or a flak gun's ring: he never leaves it (src/sim/emplacements.ts) */
+  stay?: boolean
 }
 
 /** What a squad is doing right now, shown on its map tag and card. */
@@ -75,7 +77,7 @@ export interface Rocket { x: number; y: number; sx: number; sy: number; tx: numb
 export interface Shell { x: number; y: number; land: number; r?: number; dmg?: number; bomb?: boolean; napalm?: boolean; run?: BlastRun; whistled?: boolean; done?: boolean }
 export interface BlastRun { k: 'arty' | 'air' | 'tank' | 'rocket' | 'grenade' | 'mortar'; kills: number; left: number }
 /** A plane on a bombing (or drop) run. (vx, vy) is its heading, length 1: it flies along it at `speed` px/s. */
-export interface Plane { kind: 'air' | 'napalm' | 'para'; x: number; y: number; vx: number; vy: number; speed: number; bombs: { x: number; y: number; dropped: boolean }[]; target?: Pt; run?: BlastRun }
+export interface Plane { kind: 'air' | 'napalm' | 'para'; x: number; y: number; vx: number; vy: number; speed: number; bombs: { x: number; y: number; dropped: boolean }[]; target?: Pt; run?: BlastRun; /** flak guns that have had their shot at it */ flak?: number[]; /** shot down: when */ downAt?: number; gone?: boolean }
 /** A helicopter gunship. (x, y) is the ground spot under it; (hx, hy) where it hovers; `home` the command post it flew from.
  *  in: flying out, hover: raking the circle round `c`, out: flying home, down: shot down, spinning to the ground. */
 export interface Heli { id: number; x: number; y: number; hx: number; hy: number; c: Pt; home: Pt; face: number; state: 'in' | 'hover' | 'out' | 'down'; hp: number; until: number; cool: number; downAt: number; hurt: boolean; lead: boolean; gone?: boolean }
@@ -137,6 +139,8 @@ export interface Job {
   cross?: number
   /** a minefield's mines, until they go off or are cleared */
   mines?: Pt[]
+  /** a flak gun, not a building (blowBld) */
+  flak?: boolean
   /** seconds of work done so far (STATS.engineers.work finishes it) */
   work: number
   done: boolean

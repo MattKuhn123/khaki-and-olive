@@ -245,6 +245,21 @@ export const STATS = {
   // hitChance: what a shot from outside at a man inside is worth (x); blast and burn: men inside
   // take this much more from shells, rockets and flames, so flamers and tanks clear houses.
   buildings: { hitChance: 0.4, blast: 1.6, burn: 1.6 },
+
+  // ---------------- Emplacements (placed in the map lab) ----------------
+  // A pillbox: a concrete bunker with an olive crew (`crew` men of the kind the map maker picked) who
+  // never leave it. Bullets from outside are worth `hitChance` (x) against them; shells, rockets and
+  // flames hurt them like men in a building (STATS.buildings.blast / burn). Once they're dead it's an
+  // empty bunker either side can use. w, h: the size a new one gets in the map lab.
+  pillbox: { crew: 2, hitChance: 0.25, w: 42, h: 32 },
+  // A flak gun: an olive anti-aircraft gun in a sandbag ring with `crew` riflemen who never leave it.
+  // While any of them lives, every plane (airstrike, napalm, paratroopers) that flies within its reach
+  // (`reach` px unless the map maker sets another) is shot down with chance `shootDown`, once per gun;
+  // it drops nothing, slows to `glide` (x) of its speed, falls for `fall` s and crashes (`crashRadius`, `crashDamage`, hurts olive only).
+  // A supply drop or UAV called into its reach is shot down the same way (the UAV still sees for
+  // `uavLife` s). Gunships in reach take `vsHeli` damage a second. Blasts within `size` px of the gun
+  // chip its `hp`; engineers can blow it up. `size`: the sandbag ring's radius (blocks men).
+  flak: { reach: 230, shootDown: 0.5, glide: 0.3, fall: 1.4, crashRadius: 55, crashDamage: 140, uavLife: 2, vsHeli: 45, hp: 500, crew: 2, size: 20 },
   // Targets to destroy: blasts chip at them; khaki men standing at one with no olive within
   // `guard` set a charge that blows after `charge` seconds. `reach`: how close the men must be.
   targets: { hp: 2000, reach: 60, guard: 140, charge: 30 },
