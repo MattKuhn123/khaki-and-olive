@@ -9,6 +9,7 @@ import { inTargetLength, measuredTier, TIER_LABEL, TIERS, TOOLKIT, type Tier } f
 import type { LabGame } from './bot/lab-games'
 import { BRIEFINGS, type Briefing, type Mark, type MarkSide } from './data/briefings'
 import { MAPS, type Biome, type CustomMap, type FrostMap, type GarrisonSpec, type MapBase, type SandboxMap } from './data/maps'
+import { MAP_SIZE, resizeMap, resizeMarks } from './data/map-size'
 import { POWERS } from './data/powers'
 import { STATS, type PowerId, type UnitKind } from './data/stats'
 import { guardSliders } from './lab-touch'
@@ -790,7 +791,7 @@ function markChanges() {
   const other = allMids().filter(m => m !== mid && (d[m] || bd[m])).map(m => allMissions().find(x => x.id === m)!.name.replace('Operation ', ''))
   const gone = deleted()
   $('changed').textContent = (!DEFof() ? 'New map, not in the game yet' : list.length ? `Changed: ${list.join(', ')}` : 'No changes yet') + (other.length ? ` · also changed: ${other.join(', ')}` : '') + (gone.length ? ` · deleted: ${gone.join(', ')}` : '')
-  const tabDirty: Record<string, string[]> = { olive: ['garrisons', 'patrol', 'waves', 'lanes', 'ski', 'sappers', 'armorAt', 'armorFrom', 'mortarsFrom', 'entries'], mission: ['tier', 'medals', 'powers', 'standardPowers', 'mastReveal', 'sectors', 'goal', 'briefing', 'name', 'sub', 'biome'] }
+  const tabDirty: Record<string, string[]> = { olive: ['garrisons', 'patrol', 'waves', 'lanes', 'ski', 'sappers', 'armorAt', 'armorFrom', 'mortarsFrom', 'entries'], mission: ['tier', 'medals', 'powers', 'standardPowers', 'mastReveal', 'sectors', 'goal', 'briefing', 'name', 'sub', 'biome', 'size'] }
   document.querySelectorAll<HTMLElement>('#tabs button').forEach(b => { const keys = tabDirty[b.dataset.tab!]; b.querySelector('.dot')?.remove(); if (keys?.some(k => k in here) || (b.dataset.tab === 'brief' && bd[mid])) b.insertAdjacentHTML('beforeend', '<span class="dot">•</span>') })
   document.querySelectorAll<HTMLElement>('#missions button[data-m]').forEach(b => { const m = b.dataset.m as Mid; b.querySelector('small')!.textContent = !DEFof(m) ? 'new, only in the lab' : d[m] || bd[m] ? 'changed in the lab' : 'as in the game' })
 }
@@ -1087,6 +1088,9 @@ function customMission() {
   let h = `<h3>Map</h3><div class="row txt"><label for="cname">Name</label><input id="cname" value="${esc(c.name)}"></div>`
   h += `<div class="row txt"><label for="csub">Subtitle</label><input id="csub" value="${esc(c.sub)}"></div>`
   h += `<div class="row txt"><label for="cbiome">Ground</label><select id="cbiome">${(['swamp', 'urban', 'desert', 'alpine'] as Biome[]).map(b => `<option value="${b}" ${b === c.biome ? 'selected' : ''}>${BIOME_NAME[b]}</option>`).join('')}</select></div>`
+  const S = MAP_SIZE, wasSize = (DEFof() as CustomMap | undefined)?.size
+  h += num('cw', 'Width', c.size.w, { min: S.minW, max: S.maxW, step: S.step, was: wasSize?.w, help: `${S.minW} to ${S.maxW}` }) + num('ch', 'Height', c.size.h, { min: S.minH, max: S.maxH, step: S.step, was: wasSize?.h, help: `${S.minH} to ${S.maxH}` })
+  h += `<p class="note">Sandbox is 1500 by 950. Everything on the map moves with the edges and keeps its own size.</p>`
   h += `<h3>Goal</h3><div class="row txt"><label for="cgoal">How it's won</label><select id="cgoal">${(['hold', 'escort', 'destroy', 'survive'] as const).map(t => `<option value="${t}" ${t === g.type ? 'selected' : ''}>${goalName(t)}</option>`).join('')}</select></div>`
   if (g.type === 'hold') h += `<p class="note">Take every objective, then hold them all until the last wave is beaten. ${c.points.filter(p => !p.base).length} objectives now (add them with + Objective).</p>`
   if (g.type === 'survive') h += num('csurv', 'Hold out for (s)', g.survive, { min: 30, help: mmss(g.survive) })
@@ -1105,6 +1109,14 @@ function wireCustomMission() {
   const c = C(), g = c.goal
   const text = (id: string, set: (v: string) => void, rebuildPane = false) => { const el = document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | null; el?.addEventListener('change', () => { set(el.value.trim()); changed(false); if (rebuildPane) { buildMissions(); buildPane() } }) }
   text('cname', v => { if (v) c.name = v }, true); text('csub', v => { c.sub = v }); text('cpitch', v => { c.briefing.pitch = v }); text('cintro', v => { c.briefing.intro = v }); text('ctip', v => { c.briefing.tip = v })
+  const resize = (w: number, h: number) => {
+    const from = c.size, next = resizeMap(c, w, h)
+    if (same(next.size, from)) { buildPane(); return }
+    MAPS.custom[MAPS.custom.findIndex(x => x.id === c.id)] = next
+    const f = BRIEF[mid]; if (f) f.marks = resizeMarks(f.marks, from, next.size)
+    sel = null; hover = null; rend.view.init = false; changed(true); buildPane()
+  }
+  for (const id of ['cw', 'ch']) document.getElementById(id)?.addEventListener('change', () => resize(Number(($('cw') as HTMLInputElement).value), Number(($('ch') as HTMLInputElement).value)))
   ;($('cbiome') as HTMLSelectElement).addEventListener('change', e => { c.biome = (e.target as HTMLSelectElement).value as Biome; changed(true); buildPane() })
   ;($('cgoal') as HTMLSelectElement).addEventListener('change', e => { g.type = (e.target as HTMLSelectElement).value as any; changed(false); buildPane() })
   document.getElementById('croad')?.addEventListener('change', e => { g.road = Number((e.target as HTMLSelectElement).value); changed(false); buildPane() })
