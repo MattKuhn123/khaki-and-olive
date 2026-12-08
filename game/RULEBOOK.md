@@ -486,6 +486,12 @@ Regenerate with `npm run rulebook`.
 - ✓ Other chatter sooner than 3 s after the last chatter line is skipped; Command and your own orders never are
 - ✓ Squads tag their chatter with its kind and sector, so it can fold
 
+## Radio: how long a garbled line lasts
+
+- ✓ Each written word becomes 1.6 garbled syllables, at least 4 and at most 16 a line
+- ✓ Each syllable takes about 0.105 s (0.085 s when the line ends in "!"), and 20% of them run 1.45x long for a pause
+- ✓ No line talks for more than about 1.9 s: slower speech says fewer syllables instead of running long
+
 ## Playing a mission again
 
 - ✓ Starting the same mission again paints its ground fresh, so a wiped picture never shows as a black map

@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { HUD } from '../src/data/hud'
 import { CHAT_MERGED, SECTOR_LINES } from '../src/data/lines'
 import { RadioFeed } from '../src/ui/radio-feed'
+import { RADIO } from '../src/data/sounds'
+import { radioLength } from '../src/audio/radio-length'
 import { arena, place, run } from './helpers'
 
 const K = { actHold: HUD.radio.actHold, chatGap: HUD.radio.chatGap, chatMerge: HUD.radio.chatMerge }
@@ -71,5 +73,34 @@ describe('Radio: what matters stays on screen', () => {
     const contact = radio.find(e => e.key === 'contact')
     expect(contact?.tier).toBe('chat')
     expect(contact?.s).toBe('C1')
+  })
+})
+
+describe('Radio: how long a garbled line lasts', () => {
+  const words = (n: number) => Array.from({ length: n }, () => 'word').join(' ') + '.'
+  const roomy = { ...RADIO, longest: 999 } // no time limit, to see the syllable rules on their own
+  const stretch = 1 + RADIO.pauseChance * (RADIO.pause - 1)
+
+  it(`each written word becomes ${RADIO.perWord} garbled syllables, at least ${RADIO.fewest} and at most ${RADIO.most} a line`, () => {
+    const mid = Math.ceil(RADIO.fewest / RADIO.perWord) + 1
+    expect(radioLength(words(mid), roomy).syl).toBe(Math.min(RADIO.most, Math.max(RADIO.fewest, Math.round(mid * RADIO.perWord))))
+    expect(radioLength('Roger.', roomy).syl).toBe(Math.min(RADIO.most, RADIO.fewest))
+    expect(radioLength(words(RADIO.most * 3), roomy).syl).toBe(RADIO.most)
+  })
+
+  it(`each syllable takes about ${RADIO.syllable} s (${RADIO.urgent} s when the line ends in "!"), and ${RADIO.pauseChance * 100}% of them run ${RADIO.pause}x long for a pause`, () => {
+    const calm = radioLength(words(4), roomy), hot = radioLength(words(4).replace('.', '!'), roomy)
+    expect(calm.rate).toBe(RADIO.syllable); expect(hot.rate).toBe(RADIO.urgent); expect(hot.urgent).toBe(true)
+    expect(calm.seconds).toBeCloseTo(calm.syl * RADIO.syllable * stretch)
+  })
+
+  it(`no line talks for more than about ${RADIO.longest} s: slower speech says fewer syllables instead of running long`, () => {
+    const long = words(RADIO.most * 3)
+    expect(radioLength(long).seconds).toBeLessThanOrEqual(RADIO.longest + 1e-9)
+    const slow = { ...RADIO, syllable: RADIO.syllable * 2 }
+    const a = radioLength(long), b = radioLength(long, slow)
+    expect(b.seconds).toBeLessThanOrEqual(RADIO.longest + 1e-9)
+    expect(b.syl).toBeLessThanOrEqual(a.syl)
+    expect(radioLength(long, { ...RADIO, longest: 0 }).syl).toBe(1) // always at least one syllable
   })
 })

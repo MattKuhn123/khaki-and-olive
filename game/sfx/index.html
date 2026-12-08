@@ -33,6 +33,17 @@ h1{margin:0;font:400 22px var(--f-display);letter-spacing:.05em;color:var(--khak
 #cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px;align-items:start}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:10px 12px}
 .card.radio{border-color:var(--khaki-deep,#8f7a48)}
+.card.talk{grid-column:span 2}
+.talkgrid{display:grid;grid-template-columns:minmax(220px,1fr) 1.4fr;gap:14px;margin-top:8px}
+.lines{width:100%;border-collapse:collapse;font-size:14px}
+.lines th{text-align:left;color:var(--muted);font-weight:600;font-size:12px;letter-spacing:.06em;text-transform:uppercase;padding:2px 4px}
+.lines td{padding:3px 4px;border-top:1px solid var(--line);vertical-align:middle}
+.lines td:nth-child(3),.lines td:nth-child(4){font-variant-numeric:tabular-nums;color:var(--khaki);text-align:right;white-space:nowrap}
+.lines button{min-height:28px;padding:3px 8px}
+.own{display:flex;gap:6px;align-items:center;margin:8px 0;flex-wrap:wrap}
+.own input{flex:1;min-width:160px;font:500 14px var(--f-body);color:var(--text);background:var(--table);border:1px solid var(--line);border-radius:4px;padding:6px 8px;min-height:34px}
+.ownv{color:var(--khaki);font-size:14px}
+.talk .plays{max-width:none;justify-content:flex-start}
 .head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
 h3{margin:0;font:700 16px var(--f-body);letter-spacing:.05em;text-transform:uppercase}
 .head p{margin:2px 0 0;color:var(--muted);font-size:14px}
@@ -54,6 +65,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
   .top{grid-template-columns:1fr}
   .btns{justify-content:flex-start}
   #master{max-width:none}
+  .card.talk{grid-column:auto}
+  .talkgrid{grid-template-columns:1fr}
 }
 </style>
 </head>

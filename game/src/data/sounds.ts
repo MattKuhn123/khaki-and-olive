@@ -102,8 +102,14 @@ export const RADIO = {
   high: 2600,           // and above this one: the narrow, tinny band of an old field set
   ring: 2.5,            // how much the top of the band rings
   crunch: 3.2,          // distortion
-  syllable: 0.105,      // seconds per garbled syllable
+  syllable: 0.105,      // seconds per garbled syllable: bigger = slower speech
   urgent: 0.085,        // ...when the line ends in "!"
+  perWord: 1.6,         // garbled syllables for each written word
+  fewest: 4,            // even "Roger." gets this many syllables
+  most: 16,             // and no line gets more than this many
+  longest: 1.9,         // seconds of talking at most per line: slower speech says fewer syllables to fit
+  pauseChance: 0.2,     // chance a syllable is followed by a little pause
+  pause: 1.45,          // a pause stretches that syllable this many times
   urgentPitch: 1.18,    // urgent voices go up
   // voice pitch for each speaker, in Hz
   voices: { HQ: 92, Rifles: 124, Para: 138, Gunship: 100, MG: 104, Bazooka: 118, Tank: 84, Flame: 96 } as Record<string, number>,
