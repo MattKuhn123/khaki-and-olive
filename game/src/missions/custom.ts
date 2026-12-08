@@ -10,7 +10,7 @@
 //   read the olive radio net or are zeroed for olive mortars when taken, a mortar barrage, bridges olive
 //   sappers come to blow, a detour road for the convoy if its bridge goes, and a late olive tank.
 import { STATS, type UnitKind } from '../data/stats'
-import { MAPS, type CustomMap, type CustomWave } from '../data/maps'
+import { CLIFF_DROP, MAPS, type CustomMap, type CustomWave } from '../data/maps'
 import { inPoly } from '../sim/world'
 import { segPointDist, type Pt } from '../sim/geom'
 import { isCargo, type Sim } from '../sim/sim'
@@ -67,6 +67,21 @@ export function waterPieces(m: CustomMap, only?: number): ObstacleSpec[] {
     for (let i = 0; i < A.pts.length; i++) {
       const a = A.pts[i], b = A.pts[(i + 1) % A.pts.length], d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.max(1, Math.ceil(d / 12))
       for (let k = 0; k < n; k++) add(a.x + ((b.x - a.x) * k) / n, a.y + ((b.y - a.y) * k) / n, 8)
+    }
+  }
+  return out
+}
+
+/** Cliff faces as chains of pieces along every cliff line, covering the rock face that hangs down the
+ *  screen below it (CLIFF_DROP): no gaps, and fords and bridges don't open them. */
+export function cliffPieces(m: CustomMap): ObstacleSpec[] {
+  const out: ObstacleSpec[] = []
+  for (const L of m.lines) {
+    if (L.k !== 'cliff') continue
+    const R = Math.max(6, L.w / 2), step = Math.max(4, R * 0.7), drop = L.w * CLIFF_DROP, rows = Math.max(1, Math.ceil(drop / R) - 1)
+    for (let i = 1; i < L.pts.length; i++) {
+      const a = L.pts[i - 1], b = L.pts[i], d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.max(1, Math.ceil(d / step))
+      for (let j = i === 1 ? 0 : 1; j <= n; j++) for (let k = 0; k <= rows; k++) out.push({ k: 'cliff', x: Math.round(a.x + ((b.x - a.x) * j) / n), y: Math.round(a.y + ((b.y - a.y) * j) / n + (drop * k) / rows), r: Math.round(R) })
     }
   }
   return out
@@ -254,7 +269,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     get pitch() { return esc(M().briefing.pitch) },
     get size() { return M().size }, get mapSeed() { return M().seeds?.map ?? 3000 + this.number },
     get sectors() { return M().sectors },
-    get obstacles() { return [...waterPieces(M()), ...M().obstacles] },
+    get obstacles() { return [...waterPieces(M()), ...cliffPieces(M()), ...M().obstacles] },
     /** the river (or ravine) under a bridge, once it goes */
     crossingWater(i) { return waterPieces(M(), i) },
     onCrossingDown(sim, i) { detour(sim, i) },
@@ -305,6 +320,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
         if (g === 'escort' && m.goal.tankAt != null) out.push('Late on, an olive tank comes for the convoy. Get bazookas up front.')
         const rivers = m.lines.some(l => l.k === 'river') || m.areas.some(a => a.k === 'water'), ravines = m.lines.some(l => l.k === 'ravine')
         if (rivers || ravines) out.push(`${rivers && ravines ? 'Deep water and ravines stop' : rivers ? 'Deep water stops' : 'Ravines stop'} everyone. Cross at the fords and bridges.${rivers ? ' Wading a ford is slow.' : ''}`)
+        if (m.lines.some(l => l.k === 'cliff')) out.push('Nobody climbs the cliffs. Go round them; you can still shoot over.')
         if (m.areas.some(a => a.k === 'marsh')) out.push('Marsh bogs men down and nearly stops tanks. Roads across it are fine.')
         const blows = m.crossings.some(c => c.k === 'bridge' && c.blow) || m.obstacles.some(o => o.k === 'bld' && o.blow)
         const fixes = m.crossings.some(c => c.k === 'bridge' && c.broken) || m.obstacles.some(o => o.k === 'gate')

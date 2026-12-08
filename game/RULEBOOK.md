@@ -125,7 +125,9 @@ Regenerate with `npm run rulebook`.
 - ✓ Explosions near the bridge chip at its 900 hit points until it goes
 - ✓ An olive soldier within 50 px of the bridge, with no khaki within 110 px, blows it after 12 s
 - ✓ One khaki man guarding the bridge stops the sappers
-- ✓ Once it is blown nobody can cross there, and trucks still west of it take the slow track by the frozen ford
+- ✓ Once it is blown nobody can cross there, and trucks still short of it take the detour road (the slow track by the ford)
+- ✓ Sapper teams come at the times on the bridge, from the entry it names, and go for it
+- ✓ A ford over a ravine is a rough track down and up: no wading, unlike a ford over a river
 
 ## Operation Frostbite: sectors
 
@@ -212,7 +214,7 @@ Regenerate with `npm run rulebook`.
 
 ## The maps that come with the game
 
-- ✓ Are listed as missions 3 on, after the missions written in code
+- ✓ Every mission is a map in the list, Sandbox and Frostbite first, numbered in list order from 1
 - ✓ The commander bot plays a lab map through to a win or a loss
 
 ## Sending a new map to the game
@@ -227,14 +229,51 @@ Regenerate with `npm run rulebook`.
 - ✓ Changing the size moves everything with the edges, and each thing keeps its own size
 - ✓ Briefing marks move with the map too
 
+## Ravines and dry washes
+
+- ✓ A ravine stops everyone like a river: the only ways over are its fords and bridges
+- ✓ A ford over a ravine is a rough track down and up, no slower; a ford over a river is waded, slowly
+- ✓ A dry wash is only painted: nothing stops you
+
+## Cliffs
+
+- ✓ Nobody climbs a cliff anywhere along it, not even where a ford or a bridge is dropped on it
+- ✓ So men and tanks sent across it walk round one of its ends
+- ✓ A squad ordered up onto the high ground gets there round the end, never through the face
+- ✓ But you can see and shoot across it
+- ✓ A thin cliff still has no gaps a man can slip through
+- ✓ The briefing says so
+
+## Olive patrols
+
+- ✓ An olive squad with a route sets off for its second stop and walks the stops round; one without digs in
+
+## Olive waves: trucks and mortars
+
+- ✓ A wave marked Truck rides in from a north-edge entry, five men a truck; from a side entry it walks
+- ✓ A wave marked Mortar brings five shells down on what it is going for
+- ✓ A mortar barrage starts at its time and comes back every 80 to 110 seconds, on what khaki holds
+
+## Objectives that matter when you take them
+
+- ✓ Reveal: taking it reads the olive radio net, every olive soldier shows for that many seconds
+- ✓ Shelled: olive mortars come down on it a few seconds after khaki takes it
+
+## A convoy's detour and late tank
+
+- ✓ Engineers blowing the bridge on the convoy road send the trucks short of it round by the detour road
+- ✓ With no detour road the trucks stay on theirs
+- ✓ A late tank comes in at its entry once the lead truck is far enough along
+- ✓ With no khaki base, the rally point stays a command post until every objective is khaki
+
 ## Mission ground plans: the missions do what the plan says (on the test range)
 
 - ✓ Every mission starts with exactly the olive garrisons its plan lists, each man near his spot
 - ✓ Objectives, cover and sector lines come from the plan
-- ✓ Sandbox waves come at the times in the wave table, with the men it lists, down the wave lanes
-- ✓ The Sandbox briefing counts the waves in the table
+- ✓ Sandbox waves come at the times in the wave table, with the men it lists, by truck down from their entry
+- ✓ The Sandbox briefing rules count the waves in the table
 - ✓ Taking the Radio Mast shows every olive soldier for the seconds in the plan
-- ✓ Frostbite ski waves come at the times in the ski table, from the side it names, with the men it lists
+- ✓ Frostbite waves come at the times in the wave table, from the entry it names, with the men it lists
 - ✓ Frostbite medals, powers and standard issue come from the plan
 
 ## Sending map changes to the game (tried on a copy of the test range file)
