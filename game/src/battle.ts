@@ -237,18 +237,22 @@ $('run').addEventListener('click', () => {
   const N = 20, my = ++running, res = { k: 0, o: 0, d: 0, t: 0, kLeft: 0, oLeft: 0 }
   const btn = $('run') as HTMLButtonElement; btn.disabled = true
   const k0 = kinds(armies.khaki).length, o0 = kinds(armies.olive).length
-  let i = 0
+  let i = 0, s: Sim | null = null
   const step = () => {
     if (my !== running) { btn.disabled = false; btn.textContent = 'Run 20 fights'; return }
     // half the fights swap ends of the map, so neither colour gets the better start
-    const swap = i % 2 === 1, s = setup(1000 + i * 7919, swap)
-    while (!s.over && s.t < LIMIT) s.tick()
+    const swap = i % 2 === 1
+    const f = (s ??= setup(1000 + i * 7919, swap))
+    // a few milliseconds at a time, so the fight on screen keeps moving (one whole fight at once is a hitch)
+    const t0 = performance.now()
+    while (!f.over && f.t < LIMIT && performance.now() - t0 < 8) f.tick()
+    if (!f.over && f.t < LIMIT) { setTimeout(step, 0); return }
     const kSide: Side = swap ? 'olive' : 'khaki', oSide: Side = swap ? 'khaki' : 'olive'
-    const leftAlive = (side: Side) => s.units.filter(u => u.alive && u.side === side).length
-    if (!s.over) res.d++
-    else if ((s.over.result === 'win') !== swap) { res.k++; res.t += s.t } else { res.o++; res.t += s.t }
+    const leftAlive = (side: Side) => f.units.filter(u => u.alive && u.side === side).length
+    if (!f.over) res.d++
+    else if ((f.over.result === 'win') !== swap) { res.k++; res.t += f.t } else { res.o++; res.t += f.t }
     res.kLeft += leftAlive(kSide); res.oLeft += leftAlive(oSide)
-    i++; btn.textContent = `Fighting ${i} of ${N}…`
+    i++; s = null; btn.textContent = `Fighting ${i} of ${N}…`
     if (i < N) setTimeout(step, 0)
     else { btn.disabled = false; btn.textContent = 'Run 20 fights'; showResults(res, N, k0, o0) }
   }
