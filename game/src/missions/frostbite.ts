@@ -117,6 +117,7 @@ export const frostbite: MissionDef = {
   music: 'theme2', snow: true, phoneCamera: { x: 380, y: 760 },
   get powers() { return M().powers },
   get standardPowers() { return M().standardPowers },
+  get specials() { return M().specials },
   get medals() { return M().medals },
   get tier() { return M().tier },
   ribbons: ['convoy', 'bridge', 'rain', 'biggun', 'buster', 'grunt'],

@@ -1,27 +1,23 @@
 // The unit lab: every unit in the game as a recipe of building blocks (body, weapon and how
 // it fires, numbers, traits, call-in) plus its look (gear, weapon style, pose; the old figure
-// lab, see look-panel.ts). Make a new unit, change one, or take one out of a mission's call-in,
-// then watch it fight with the real sim and renderer. Changes stay in this browser until
+// lab, see look-panel.ts). Make a new unit or change one, then watch it fight with the real sim and renderer. Changes stay in this browser until
 // "Copy settings" sends them to Claude.
 import { guardSliders } from './lab-touch'
 import { ARMY, attachPosing, handlesOf, buildLook, countLook, drawSheet, dropKit, fitKit, loadLook, lookChanged, lookDiff, newShades, posing, refreshPosing, resetLook, saveLook } from './look-panel'
 import { bodyOf, STATS, type Body, type Family, type SpecialRow, type UnitRow, type Weapon } from './data/stats'
-import { MISSIONS } from './missions'
 import type { MissionDef } from './missions/types'
 import { Renderer } from './render/renderer'
 import * as F from './render/figures'
 import { DT, Sim } from './sim/sim'
 import type { Side } from './sim/types'
 import { mountLabNav } from './ui/lab-nav'
-import { MISSION_SOURCE, wireSend, type Edit } from './ui/lab-send'
+import { wireSend, type Edit } from './ui/lab-send'
 mountLabNav('units')
 
 const $ = (id: string) => document.getElementById(id)!
 type Obj = Record<string, any>
 const T = STATS as unknown as { units: Record<string, UnitRow>; weapons: Record<string, Weapon>; specials: Record<string, SpecialRow> }
 const DEFAULT = JSON.parse(JSON.stringify({ units: T.units, weapons: T.weapons, specials: T.specials })) as typeof T
-const ROSTER0: Record<string, string[] | null> = Object.fromEntries(MISSIONS.map(m => [m.id, m.specials ? [...m.specials] : null]))
-const rosterOf = (m: MissionDef) => m.specials ?? Object.keys(T.specials)
 const isNew = (id: string) => !(id in DEFAULT.units)
 
 // ---------------- the building blocks ----------------
@@ -58,16 +54,14 @@ function load() {
       for (const k in s[t] ?? {}) (T[t] as Obj)[k] = s[t][k]
       for (const k in T[t]) if (!(k in (DEFAULT as Obj)[t]) && !(k in (s[t] ?? {}))) delete (T[t] as Obj)[k]
     }
-    for (const m of MISSIONS) if (s.rosters && m.id in s.rosters) m.specials = s.rosters[m.id] ?? undefined
   } catch (_) { /* private mode: start from the game */ }
 }
-function save() { try { localStorage.setItem(STORE, JSON.stringify({ ...T, rosters: Object.fromEntries(MISSIONS.map(m => [m.id, m.specials ?? null])) })) } catch (_) { /* */ } }
+function save() { try { localStorage.setItem(STORE, JSON.stringify(T)) } catch (_) { /* */ } }
 function reset() {
   for (const t of ['units', 'weapons', 'specials'] as const) {
     for (const k in T[t]) delete (T[t] as Obj)[k]
     Object.assign(T[t], JSON.parse(JSON.stringify((DEFAULT as Obj)[t])))
   }
-  for (const m of MISSIONS) m.specials = ROSTER0[m.id] ? [...ROSTER0[m.id]!] : undefined
 }
 load()
 loadLook(id => id in T.units)
@@ -84,15 +78,13 @@ function diff() {
       if (Object.keys(d).length) (out[t] ??= {})[k] = d
     }
   }
-  for (const m of MISSIONS) if (JSON.stringify(m.specials ?? null) !== JSON.stringify(ROSTER0[m.id])) (out.callIn ??= {})[m.name] = rosterOf(m)
   return out
 }
 const count = (d: Obj) => Object.values(d).reduce((n: number, v: any) => n + Object.keys(v).length, 0)
-// does this unit's recipe differ from the game (its row, its weapon, its place in a call-in)?
+// does this unit's recipe differ from the game (its row, its weapon, its call-in)?
 function recipeChanged(id: string) {
   const d = diff(), w = T.units[id]?.weapon
-  const inCall = (m: MissionDef, r: string[] | null) => (r ?? Object.keys(DEFAULT.specials)).includes(id)
-  return isNew(id) || !!d.units?.[id] || !!d.specials?.[id] || !!(w && d.weapons?.[w]) || MISSIONS.some(m => inCall(m, m.specials ?? null) !== inCall(m, ROSTER0[m.id]))
+  return isNew(id) || !!d.units?.[id] || !!d.specials?.[id] || !!(w && d.weapons?.[w])
 }
 function changed(repaint = false) {
   const a = count(diff()), b = countLook(lookDiff())
@@ -120,8 +112,8 @@ function buildRoster() {
   army.addEventListener('click', () => pick(ARMY)); box.appendChild(army)
   for (const id of Object.keys(T.units)) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'ucard'; b.dataset.id = id; b.setAttribute('aria-pressed', String(id === sel))
-    const sp = T.specials[id], inCall = MISSIONS.some(m => rosterOf(m).includes(id))
-    const tag = isNew(id) ? 'new' : id === 'rifle' ? 'endless' : sp ? (inCall ? 'call-in' : 'not in call-in') : 'mission only'
+    const sp = T.specials[id]
+    const tag = isNew(id) ? 'new' : id === 'rifle' ? 'endless' : sp ? 'call-in' : 'mission only'
     b.innerHTML = `<b></b><span class="ut ${isNew(id) ? 'new' : ''}">${tag}</span>`
     b.querySelector('b')!.textContent = nameOf(id)
     b.addEventListener('click', () => pick(id))
@@ -134,8 +126,6 @@ $('add').addEventListener('click', () => {
   const id = `new${newN}`, base = T.units[sel === ARMY ? 'rifle' : sel]
   T.units[id] = { ...JSON.parse(JSON.stringify(base)), name: `New unit ${newN}` }
   T.specials[id] = { label: `New unit ${newN}`, short: `New ${newN}`, beats: 'new!', men: [id, id], pool: 2, cooldown: 40, firstReady: 0 }
-  // missions that list their call-ins get it added; the rest already offer every special
-  for (const m of MISSIONS) if (m.specials && !m.specials.includes(id)) m.specials = [...m.specials, id]
   pane = 'recipe'; pick(id)
 })
 
@@ -243,9 +233,8 @@ function buildRecipe(box: HTMLElement) {
   if (id === 'rifle') { h(box, 'Call-in', 'Riflemen are the endless rifle squads. They always stay in.') }
   else {
     const sp = T.specials[id]
-    h(box, 'Call-in', sp ? '' : 'This unit only shows up where a mission puts it (olive garrisons, paratroopers).')
+    h(box, 'Call-in', sp ? 'Which missions offer it is set per map, on the map lab’s Mission tab.' : 'This unit only shows up where a mission puts it (olive garrisons, paratroopers).')
     if (sp) {
-      for (const m of MISSIONS) check(box, `Can be called in on ${m.name}`, () => rosterOf(m).includes(id), v => { const r = rosterOf(m).filter(k => k !== id); m.specials = v ? [...r, id] : r; buildRoster() })
       text(box, 'Button name', () => sp.short, v => { sp.short = v })
       text(box, 'Squad name', () => sp.label, v => { sp.label = v })
       text(box, 'Hint on the button', () => sp.beats, v => { sp.beats = v })
@@ -262,11 +251,10 @@ function buildRecipe(box: HTMLElement) {
       const w = u.weapon
       delete T.units[id]; delete T.specials[id]; dropKit(id)
       if (!(w in DEFAULT.weapons) && !carriers(w).length) delete T.weapons[w]
-      for (const m of MISSIONS) if (m.specials) m.specials = m.specials.filter(k => k !== id)
       pick('rifle')
     })
     box.appendChild(del)
-  } else { const p = document.createElement('p'); p.className = 'note'; p.textContent = id === 'rifle' ? '' : 'Game units can be taken out of the call-in but not deleted: missions use them for olive too.'; box.appendChild(p) }
+  } else { const p = document.createElement('p'); p.className = 'note'; p.textContent = id === 'rifle' ? '' : 'Game units can’t be deleted: missions use them for olive too.'; box.appendChild(p) }
 }
 
 // ---------------- fights ----------------
@@ -391,10 +379,6 @@ function edits(): Edit[] {
     if (row.new) { const { new: _, ...whole } = row; out.push({ file: stats, path: ['STATS', t, k], value: whole }) }
     else for (const [f, value] of Object.entries(row)) out.push({ file: stats, path: ['STATS', t, k, f], value })
   }
-  for (const m of MISSIONS) if (JSON.stringify(m.specials ?? null) !== JSON.stringify(ROSTER0[m.id])) {
-    const src = MISSION_SOURCE[m.id]
-    out.push({ file: src.file, path: [src.name, 'specials'], value: m.specials ?? null })
-  }
   // looks: own, parts and icons go whole; a new soldier type gets a full kit({ ... })
   const walk = (o: Obj, path: string[]) => {
     for (const [k, v] of Object.entries(o)) {
@@ -422,4 +406,4 @@ pick('rifle')
 requestAnimationFrame(frame)
 guardSliders()
 attachPosing($('sheet') as HTMLCanvasElement, () => changed())
-;(window as any).__units = { T, diff, lookDiff, MISSIONS, pick, handles: () => handlesOf($('sheet') as HTMLCanvasElement) }
+;(window as any).__units = { T, diff, lookDiff, pick, handles: () => handlesOf($('sheet') as HTMLCanvasElement) }

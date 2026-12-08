@@ -47,6 +47,9 @@ const MIDS: Mid[] = ['bootcamp', 'sandbox', 'frost']
 const KINDS: UnitKind[] = ['rifle', 'mg', 'bazooka', 'flame', 'tank']
 const KIND_NAME: Record<string, string> = { rifle: 'Rifle', mg: 'MG', bazooka: 'Bazooka', flame: 'Flamer', tank: 'Tank' }
 const POWER_IDS = Object.keys(STATS.powers) as PowerId[]
+/** The call-in specials, in the game's order (STATS.specials). */
+const SPECIAL_IDS = Object.keys(STATS.specials)
+const isEngineers = (k: string) => STATS.specials[k].men.every(m => STATS.units[m]?.engineer)
 
 // ---------------- the data being edited ----------------
 // DEF is the game's own version. Edits stay in this browser (only the changed sections are kept).
@@ -58,7 +61,7 @@ const SAVE = 'kao2-maplab'
 let mid: Mid = 'sandbox', tab = 'picked'
 try {
   const s = JSON.parse(localStorage.getItem(SAVE) || 'null')
-  if (s?.changes) for (const m of MIDS) for (const [k, v] of Object.entries(s.changes[m] ?? {})) if (k in (MAPS as any)[m]) (MAPS as any)[m][k] = v
+  if (s?.changes) for (const m of MIDS) for (const [k, v] of Object.entries(s.changes[m] ?? {})) if (k in (MAPS as any)[m] || k === 'tier' || k === 'specials') (MAPS as any)[m][k] = v
   // maps made here: the lab keeps its whole list
   if (Array.isArray(s?.custom)) MAPS.custom = s.custom
   if (s?.briefs && typeof s.briefs === 'object') Object.assign(BRIEF, s.briefs)
@@ -798,13 +801,13 @@ function changed(ground: boolean) {
 }
 function markChanges() {
   const d = diff(), here = d[mid] ?? {}
-  const names: Record<string, string> = { lines: 'roads and rivers', areas: 'marsh, lakes, town ground', crossings: 'fords and bridges', goal: 'goal', entries: 'wave entries', briefing: 'briefing', name: 'name', sub: 'name', biome: 'ground', size: 'size', id: 'new map', obstacles: 'cover', points: 'objectives', sectors: 'sector lines', anchors: 'rally spots', tape: 'start area', garrisons: 'olive squads', patrol: 'patrol', waves: 'waves', lanes: 'wave lanes', mastReveal: 'Mast reveal', medals: 'medals', tier: 'difficulty', powers: 'powers', standardPowers: 'standard powers', ski: 'ski waves', sappers: 'sappers', armorAt: 'olive tank', armorFrom: 'olive tank', mortarsFrom: 'mortars', drills: 'drills', hello: 'opening line', first: 'drill timing', gap: 'drill timing', bye: 'closing line', banner: 'closing banner', end: 'end screen' }
+  const names: Record<string, string> = { lines: 'roads and rivers', areas: 'marsh, lakes, town ground', crossings: 'fords and bridges', goal: 'goal', entries: 'wave entries', briefing: 'briefing', name: 'name', sub: 'name', biome: 'ground', size: 'size', id: 'new map', obstacles: 'cover', points: 'objectives', sectors: 'sector lines', anchors: 'rally spots', tape: 'start area', garrisons: 'olive squads', patrol: 'patrol', waves: 'waves', lanes: 'wave lanes', mastReveal: 'Mast reveal', medals: 'medals', tier: 'difficulty', powers: 'powers', standardPowers: 'standard powers', specials: 'call-ins', ski: 'ski waves', sappers: 'sappers', armorAt: 'olive tank', armorFrom: 'olive tank', mortarsFrom: 'mortars', drills: 'drills', hello: 'opening line', first: 'drill timing', gap: 'drill timing', bye: 'closing line', banner: 'closing banner', end: 'end screen' }
   const bd = briefDiff()
   const list = [...new Set(Object.keys(here).map(k => names[k] ?? k)), ...(bd[mid] ? ['briefing folder'] : [])]
   const other = allMids().filter(m => m !== mid && (d[m] || bd[m])).map(m => missionOf(m).name.replace('Operation ', ''))
   const gone = deleted()
   $('changed').textContent = (!DEFof() ? 'New map, not in the game yet' : list.length ? `Changed: ${list.join(', ')}` : 'No changes yet') + (other.length ? ` · also changed: ${other.join(', ')}` : '') + (gone.length ? ` · deleted: ${gone.join(', ')}` : '')
-  const tabDirty: Record<string, string[]> = { olive: ['garrisons', 'patrol', 'waves', 'lanes', 'ski', 'sappers', 'armorAt', 'armorFrom', 'mortarsFrom', 'entries'], drills: ['drills', 'hello', 'first', 'gap', 'bye'], mission: ['tier', 'medals', 'powers', 'standardPowers', 'mastReveal', 'sectors', 'goal', 'briefing', 'name', 'sub', 'biome', 'size', 'banner', 'end'] }
+  const tabDirty: Record<string, string[]> = { olive: ['garrisons', 'patrol', 'waves', 'lanes', 'ski', 'sappers', 'armorAt', 'armorFrom', 'mortarsFrom', 'entries'], drills: ['drills', 'hello', 'first', 'gap', 'bye'], mission: ['tier', 'medals', 'powers', 'standardPowers', 'specials', 'mastReveal', 'sectors', 'goal', 'briefing', 'name', 'sub', 'biome', 'size', 'banner', 'end'] }
   document.querySelectorAll<HTMLElement>('#tabs button').forEach(b => { const keys = tabDirty[b.dataset.tab!]; b.querySelector('.dot')?.remove(); if (keys?.some(k => k in here) || (b.dataset.tab === 'brief' && bd[mid])) b.insertAdjacentHTML('beforeend', '<span class="dot">•</span>') })
   document.querySelectorAll<HTMLElement>('#missions button[data-m]').forEach(b => { const m = b.dataset.m as Mid; b.querySelector('small')!.textContent = !DEFof(m) ? 'new, only in the lab' : d[m] || bd[m] ? 'changed in the lab' : 'as in the game' })
 }
@@ -1191,6 +1194,9 @@ function missionPane() {
   if (mid === 'sandbox') h += `<h3>Mast</h3>` + num('mreveal', 'Taking the Mast shows every olive for (s)', SB().mastReveal, { min: 0, was: DEF.sandbox.mastReveal })
   h += `<h3>Powers</h3><p class="note">Offered: the quartermaster can pick it. Standard: picked by Standard issue, and used by the bots.</p><div class="pw"><span class="hd">Power</span><span class="hd">Offered</span><span class="hd">Standard</span>`
   h += POWER_IDS.map(k => `<span>${esc(POWERS[k].name)}</span><input type="checkbox" data-pw="${k}" ${d.powers.includes(k) ? 'checked' : ''} aria-label="${esc(POWERS[k].name)} offered"><input type="checkbox" data-std="${k}" ${d.standardPowers.includes(k) ? 'checked' : ''} ${d.powers.includes(k) ? '' : 'disabled'} aria-label="${esc(POWERS[k].name)} standard">`).join('') + `</div>`
+  const callIns = d.specials ?? SPECIAL_IDS, noJobs = !sim.jobs.length
+  h += `<h3>Call-ins</h3><p class="note">The specials the command post offers on this map. Riflemen always come.${noJobs ? ' Engineers only come on a map with engineer jobs (gates, mines, bridges, buildings to blow), and this one has none.' : ''}</p><div class="pw" style="grid-template-columns:1fr auto"><span class="hd">Squad</span><span class="hd">Offered</span>`
+  h += SPECIAL_IDS.map(k => { const eng = isEngineers(k), off = eng && noJobs; return `<span style="${off ? 'color:var(--muted)' : ''}">${esc(STATS.specials[k].label)}</span><input type="checkbox" data-sp="${k}" ${callIns.includes(k) && !off ? 'checked' : ''} ${off ? 'disabled' : ''} aria-label="${esc(STATS.specials[k].label)} offered">` }).join('') + `</div>`
   pane.innerHTML = h
   if (isCustom()) wireCustomMission()
   ;($('mtier') as HTMLSelectElement).addEventListener('change', e => { const v = (e.target as HTMLSelectElement).value as Tier | ''; if (v) d.tier = v; else delete d.tier; changed(false) })
@@ -1203,6 +1209,13 @@ function missionPane() {
     const k = c.dataset.pw as PowerId
     d.powers = c.checked ? order([...d.powers, k]) : d.powers.filter(x => x !== k)
     if (!c.checked) d.standardPowers = d.standardPowers.filter(x => x !== k)
+    changed(false); buildPane()
+  }))
+  pane.querySelectorAll<HTMLInputElement>('[data-sp]').forEach(c => c.addEventListener('change', () => {
+    const k = c.dataset.sp!, now = (d.specials ?? SPECIAL_IDS).filter(x => x !== k)
+    const next = SPECIAL_IDS.filter(x => x === k ? c.checked : now.includes(x))
+    // every one ticked on a map the game lets offer them all: the list goes away
+    if (next.length === SPECIAL_IDS.length && !(DEFof() as MapBase | undefined)?.specials) delete d.specials; else d.specials = next
     changed(false); buildPane()
   }))
   pane.querySelectorAll<HTMLInputElement>('[data-std]').forEach(c => c.addEventListener('change', () => {

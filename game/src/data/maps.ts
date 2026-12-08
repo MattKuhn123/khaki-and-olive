@@ -29,6 +29,9 @@ export interface MapBase {
   /** powers the quartermaster offers, and the ones picked by Standard issue (and the bots) */
   powers: PowerId[]
   standardPowers: PowerId[]
+  /** which specials the command post offers (keys of STATS.specials); leave out for every one.
+   *  Engineers only ever come on a map with engineer jobs. */
+  specials?: string[]
   /** how hard it's meant to be (see src/sim/difficulty.ts); the bots measure what it really is */
   tier?: Tier
 }

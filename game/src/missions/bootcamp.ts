@@ -143,6 +143,7 @@ export const bootcamp: MissionDef = {
   music: 'theme1', phoneCamera: { x: 600, y: 700 },
   get powers() { return M().powers },
   get standardPowers() { return M().standardPowers },
+  get specials() { return M().specials },
   get medals() { return M().medals },
   ribbons: [],
   briefing: {

@@ -170,7 +170,7 @@ Regenerate with `npm run rulebook`.
 ## Lab changes: the real data files
 
 - ✓ Every setting a lab can send is written out plainly in its data file, so Send to game can find it
-- ✓ The unit lab can set which specials each mission calls in, in the mission's own file
+- ✓ The map lab can set which specials a map's command post offers, and take the list out again
 - ✓ The campaign lab can rewrite the whole campaign: new chapters, missions moved, slots taken out
 - ✓ The campaign lab can also cut the campaign down to fewer chapters
 - ✓ Every lab with Copy settings also has Send to game
@@ -327,6 +327,7 @@ Regenerate with `npm run rulebook`.
 - ✓ Pool, cooldown and first call: mg 5 / 15 s / 0 s, bazooka 5 / 15 s / 0 s, tank 3 / 40 s / 20 s, flame 2 / 70 s / 40 s, engineer 2 / 45 s / 0 s
 - ✓ A special that falls back and makes it home alive goes back into its pool (fall back saves specials: true)
 - ✓ Command calls out the first olive tank, MG, bazooka or flamer it sees and what beats it: the same kind at most every 20 s, any kind 6 s apart
+- ✓ Each map picks which specials its command post offers (map lab Mission tab); a map that picks none offers them all
 - ✓ Each special comes from a small pool; once it is empty, no more can be called
 - ✓ After a call, that special is on cooldown
 - ✓ Specials arrive at the command post nearest where you need them
