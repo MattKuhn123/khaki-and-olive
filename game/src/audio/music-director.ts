@@ -55,7 +55,9 @@ export class MusicDirector {
 
   // layerMap: {base:[channel indices], calm:[...], combat:[...]}, indices in BeepBox channel order.
   playTheme(hash, layerMap) {
-    this.stopStinger();
+    // whatever is still sounding (an outro, the last theme) fades out quickly underneath instead of cutting off
+    this.tails = (this.layers || []).filter(l => l.gain > 0.001 && l.synth.isPlayingSong).map(l => ({...l, target: 0}));
+    this.stopStinger(); this.outroBar = this.outroEnd = undefined; this.outroFading = false;
     this.layers = Object.entries(layerMap).map(([name, chans]) => ({
       name, synth: this._makeSynth(hash, chans, false), gain: 0, target: 0,
     }));
@@ -67,6 +69,7 @@ export class MusicDirector {
 
   _retarget(snap) {
     const x = this.intensity, t = {base: 1, calm: 0.75 - 0.5 * x, combat: x};
+    if (this.outroBar === -1) return; // outro plays every layer at full
     for (const l of this.layers) {
       l.target = this.stinger ? 0 : (t[l.name] ?? 1);
       if (snap) l.gain = l.target;
@@ -86,14 +89,29 @@ export class MusicDirector {
   }
   stopStinger() { this.stinger = null; }
 
+  // End the theme with its own outro instead of a stinger: finish the bar that's playing,
+  // then every layer jumps to outroBar (0-based), stops looping and plays to the song's end at full.
+  // endBar (optional, 0-based): when the song reaches it, the outro rings out for ~1 s and stops (skips trailing empty bars).
+  playOutro(outroBar, endBar) {
+    if (!this.layers.length) return;
+    this.outroBar = outroBar; this.outroEnd = endBar;
+    this.onOutroDone = null;
+  }
+  get outroPlaying() { return this.outroBar === -1; }
+
+  _startOutro() {
+    for (const l of this.layers) { l.synth.goToBar(this.outroBar); l.synth.snapToBar(); l.synth.loopRepeatCount = 0; l.target = 1; }
+    this.outroBar = -1;
+  }
+
   stop() {
-    this.layers = []; this.stinger = null;
+    this.layers = []; this.tails = []; this.stinger = null; this.outroBar = undefined;
     if (this.node) { this.node.disconnect(); this.node.onaudioprocess = null; this.node = null; }
   }
 
   setVolume(v) { this.out.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
 
-  _mix(voice, L, R, n, k) {
+  _mix(voice, L, R, n, k, off = 0) {
     const l = this.scratchL, r = this.scratchR;
     l.fill(0); r.fill(0); // synthesize() adds into the buffers
     voice.synth.synthesize(l, r, n, voice.synth.isPlayingSong);
@@ -102,7 +120,7 @@ export class MusicDirector {
     const d = (voice.gain - g0) / n;
     if (g0 === 0 && voice.gain === 0) return;
     let g = g0;
-    for (let i = 0; i < n; i++) { g += d; L[i] += l[i] * g; R[i] += r[i] * g; }
+    for (let i = 0; i < n; i++) { g += d; L[off + i] += l[i] * g; R[off + i] += r[i] * g; }
   }
 
   _process(L, R) {
@@ -111,7 +129,27 @@ export class MusicDirector {
     if (this.duckUntil && this.ctx.currentTime > this.duckUntil) { this.duckTarget = 1; this.duckUntil = 0; }
     const secs = n / this.ctx.sampleRate;
     const k = 1 - Math.exp(-secs * 3 / this.fadeSeconds);       // reaches ~95% in fadeSeconds
-    for (const layer of this.layers) this._mix(layer, L, R, n, k);
+    if (this.outroBar >= 0) {
+      // waiting for the bar line: render in small chunks so the jump lands within a few ms of it
+      const C = 128, kc = 1 - Math.exp(-(C / this.ctx.sampleRate) * 3 / this.fadeSeconds);
+      for (let off = 0; off < n; off += C) {
+        const m = Math.min(C, n - off), bar0 = this.layers[0].synth.bar;
+        for (const layer of this.layers) this._mix(layer, L, R, m, this.outroBar >= 0 ? kc : 1 - Math.exp(-(m / this.ctx.sampleRate) / 0.05), off);
+        if (this.outroBar >= 0 && this.layers[0].synth.bar !== bar0) this._startOutro();
+      }
+    } else {
+      if (this.outroBar === -1 && this.outroEnd != null && this.layers.length && this.layers[0].synth.bar >= this.outroEnd) {
+        for (const l of this.layers) l.target = 0; this.outroFading = true;
+      }
+      const ko = this.outroFading ? 1 - Math.exp(-secs / 0.35) : this.outroBar === -1 ? 1 - Math.exp(-secs / 0.05) : k; // outro: snap layers to full quickly
+      for (const layer of this.layers) this._mix(layer, L, R, n, ko);
+      if (this.outroBar === -1 && this.layers.length && (!this.layers[0].synth.isPlayingSong || (this.outroFading && this.layers.every(l => l.gain === 0)))) { this.layers = []; this.outroBar = this.outroEnd = undefined; this.outroFading = false; }
+    }
+    if (this.tails && this.tails.length) {
+      const kt = 1 - Math.exp(-secs / 0.12); // ~0.4 s fade
+      for (const t of this.tails) this._mix(t, L, R, n, kt);
+      this.tails = this.tails.filter(t => t.gain > 0);
+    }
     if (this.stinger) {
       this._mix(this.stinger, L, R, n, 1);
       if (!this.stinger.synth.isPlayingSong) this.stinger = null; // finished; theme stays silent

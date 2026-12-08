@@ -135,20 +135,26 @@ try { const v = localStorage.getItem('kao-music'); if (v === 'hi' || v === 'lo' 
 const musicOK = () => AUD.on && MUS.level !== 'off' && AUD.ctx && AUD.ctx.state !== 'closed'
 export function musicSync() {
   try {
-    if (!musicOK()) { if (MUS.md && MUS.playing) MUS.md.stop(); MUS.playing = null; if (MUS.want === 'stinger') MUS.want = null; return }
+    if (!musicOK()) { if (MUS.md && MUS.playing) MUS.md.stop(); MUS.playing = null; if (MUS.want === 'stinger' || MUS.want === 'outro') MUS.want = null; return }
     if (!MUS.md) MUS.md = new MusicDirector(AUD.ctx!, AUD.ctx!.destination)
     MUS.md.setVolume(MUS_VOL[MUS.level])
-    if (MUS.want && MUS.want !== 'stinger' && MUS.playing !== MUS.want) { const s = SONGS[MUS.want]; MUS.md.playTheme(s.hash, s.layers); MUS.x = 0; MUS.md.setIntensity(0); MUS.playing = MUS.want }
+    if (MUS.want && MUS.want !== 'stinger' && MUS.want !== 'outro' && MUS.playing !== MUS.want) { const s = SONGS[MUS.want]; MUS.md.playTheme(s.hash, s.layers); MUS.x = 0; MUS.md.setIntensity(0); MUS.playing = MUS.want }
     else if (!MUS.want && MUS.playing) { MUS.md.stop(); MUS.playing = null }
   } catch (_) { MUS.playing = null }
 }
 export function musicTheme(theme: string) { MUS.want = theme; MUS.playing = MUS.playing === MUS.want ? null : MUS.playing; MUS.combatUntil = 0; musicSync() }
-export function musicStop() { MUS.want = null; musicSync() }
+/** Leaves a closing outro ringing out: menus that open while it plays don't cut it off. */
+export function musicStop() { if (MUS.playing === 'outro') return; MUS.want = null; musicSync() }
+/** Title screen: a theme at full strength (every layer in). */
+export function musicTitle(theme: string) { musicTheme(theme); try { MUS.md?.setIntensity(1); MUS.md?._retarget(true) } catch (_) { /* */ } }
+/** End the playing theme with its own outro: finish the bar, jump to bar `from`, stop at bar `to` (0-based). */
+export function musicOutro(from: number, to: number) { if (!MUS.md || !MUS.playing || MUS.playing === 'stinger') return; try { MUS.md.playOutro(from, to); MUS.want = MUS.playing = 'outro' } catch (_) { /* */ } }
 export function musicSting(win: boolean) { if (!MUS.md || !MUS.playing) return; try { MUS.md.playStinger(SONGS[win ? 'victory' : 'defeat'].hash); MUS.want = MUS.playing = 'stinger' } catch (_) { /* */ } }
 /** hot: an olive soldier is in sight or someone fired lately. t: game time. */
 export function musicTick(hot: boolean, t: number, live: boolean) {
   const md = MUS.md; if (!md || !MUS.playing) return
   if (MUS.playing === 'stinger') { if (!md.stinger) { md.stop(); MUS.playing = MUS.want = null } return }
+  if (MUS.playing === 'outro') { if (!md.layers.length || (md.outroFading && md.layers.every((l: any) => l.gain === 0))) { md.stop(); MUS.playing = MUS.want = null } return }
   if (live) {
     if (hot) MUS.combatUntil = t + 8
     const x = t < MUS.combatUntil ? 1 : 0

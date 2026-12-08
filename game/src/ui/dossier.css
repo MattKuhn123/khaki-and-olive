@@ -187,3 +187,111 @@
 /* Boot camp's pointer at the next button to press */
 .coach{position:relative;z-index:2;outline:3px solid #f2d27a!important;outline-offset:-3px;animation:coachGlow .7s ease-in-out infinite alternate}
 @keyframes coachGlow{to{outline-color:rgba(242,210,122,.25)}}
+
+/* ---------- title screen (2026-12-08): painted scene + big stencil title ---------- */
+#title{position:fixed;inset:0;height:var(--vvh,100dvh);z-index:40;background:#1d1b14;overflow:hidden;cursor:pointer;user-select:none;-webkit-user-select:none;transition:opacity .45s}
+#title[hidden]{display:none}
+#title.leaving{opacity:0;pointer-events:none}
+#title.awake{cursor:default}
+#titleCv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.t-wrap{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:max(9vh,env(safe-area-inset-top,0px)) 16px max(24px,env(safe-area-inset-bottom,0px));gap:3vh}
+.t-logo{margin:0;display:flex;flex-direction:column;align-items:center;font:400 clamp(56px,13vw,170px)/.86 var(--f-display);letter-spacing:.02em;text-transform:uppercase;opacity:.18;filter:blur(1px);transform:scale(.96)}
+.t-logo span{display:block}
+.t-k{color:#e6d39e;text-shadow:0 4px 0 #5a4524,0 10px 24px rgba(0,0,0,.6)}
+.t-o{color:#93a35a;text-shadow:0 4px 0 #2f3818,0 10px 24px rgba(0,0,0,.6)}
+.t-amp{font-size:.42em;line-height:1;color:#ece0bd;margin:.04em 0 .06em;text-shadow:0 3px 0 #3a2f1a}
+#title.awake .t-logo{opacity:1;filter:none;transform:none;animation:tslam .42s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes tslam{0%{opacity:0;transform:scale(2.4)}55%{opacity:1;transform:scale(.94)}70%{transform:scale(1.03) translate(-4px,3px)}85%{transform:scale(1) translate(3px,-2px)}100%{transform:none}}
+#title.awake{animation:tshake .5s .2s both}
+@keyframes tshake{0%,100%{transform:none}20%{transform:translate(-6px,4px)}40%{transform:translate(5px,-3px)}60%{transform:translate(-3px,2px)}80%{transform:translate(2px,-1px)}}
+.t-press{margin-top:auto;font:600 clamp(16px,2.2vw,22px) var(--f-body);letter-spacing:.3em;text-transform:uppercase;color:#ece0bd;text-shadow:0 2px 6px #000;animation:tblink 1.2s steps(2,start) infinite}
+@keyframes tblink{to{visibility:hidden}}
+.t-start{margin-top:auto;min-width:min(320px,80vw);min-height:58px;padding:0 40px;background:var(--khaki);color:var(--ink);border:0;border-radius:4px;font:400 clamp(24px,3vw,32px) var(--f-display);letter-spacing:.08em;text-transform:uppercase;cursor:pointer;box-shadow:0 6px 0 #5a4524,0 12px 26px rgba(0,0,0,.6);animation:tin .4s .35s both}
+.t-start:active{transform:translateY(3px);box-shadow:0 3px 0 #5a4524,0 8px 20px rgba(0,0,0,.6)}
+@keyframes tin{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#title.awake,#title.awake .t-logo,.t-start{animation:none}.t-press{animation:none}}
+
+/* ---------- laptop: the menus are papers spread on a desk (Matt 2026-12-08) ----------
+   Operations, briefing and quartermaster fill the whole window and hide the battle screen.
+   Phones keep the single column above. */
+.qm-side{display:none}
+.mapcell{display:block}
+@media (min-width:821px){
+  #ms.dossier,#brief.dossier,#qm.dossier{padding:clamp(16px,3vh,32px) clamp(20px,3.5vw,56px);background:
+    radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 35%,rgba(0,0,0,.6) 100%),
+    repeating-linear-gradient(91deg,rgba(0,0,0,.07) 0 2px,transparent 2px 11px,rgba(255,225,170,.035) 11px 13px,transparent 13px 29px),
+    repeating-linear-gradient(89.4deg,transparent 0 140px,rgba(0,0,0,.08) 140px 143px,transparent 143px 380px),
+    linear-gradient(180deg,#4b3a27,#35281b)}
+  #ms .dsr,#brief .dsr,#qm .dsr{max-width:none;height:100%;max-height:none;margin:0 auto;gap:12px}
+  #ms .dsr-top,#brief .dsr-top,#qm .dsr-top{font-size:15px;color:#e2cf9c}
+  #ms .dsr-nav button,#brief .dsr-nav button,#qm .dsr-nav button{min-height:54px;font-size:19px;color:#e2cf9c;border-color:#8f7a48;background:rgba(20,16,10,.35)}
+  #ms .dsr-nav .go,#brief .dsr-nav .go,#qm .dsr-nav .go{font-size:25px;background:var(--khaki);color:var(--ink)}
+  #ms .sheet,#brief .sheet,#qm .sheet{box-shadow:0 2px 0 rgba(0,0,0,.25),0 14px 30px rgba(0,0,0,.55)}
+
+  /* operations: one wide campaign sheet, everything a size up */
+  .ms-card{width:min(1000px,100%);justify-content:center}
+  .ms-card #msSheet{flex:0 1 auto}
+  .ms-card .bootslip{padding:14px 24px;transform:rotate(-.4deg)}
+  .ms-card .ctab{font-size:17px;padding:11px 10px 8px;max-width:none}
+  .ms-card .ctab[aria-selected="true"]{padding-bottom:13px}
+  .ms-card #msSheet{padding:26px 34px}
+  .ms-card .camp-h{font-size:40px;margin:6px 0 10px}
+  .ms-card .camp-line{font-size:18px;max-width:46em}
+  .ms-card .tsmall{font-size:14px}
+  .ms-card .op{grid-template-columns:44px minmax(0,1fr) auto;padding:18px 0;font-size:17px}
+  .ms-card .op b{font-size:28px}
+  .ms-card .op small{font-size:15px}
+  .ms-card .op .next{font-size:24px}
+  .ms-card .op .soon{font-size:15px}
+  .ms-card .dmedals i{width:16px;height:16px}
+  .ms-card .sheet-foot{font-size:15px}
+  .ms-card .sheet-foot .pencil-w{font-size:21px}
+
+  /* briefing: marked-up map large on the left, the orders typed beside it */
+  .brief-card{width:min(1500px,100%)}
+  .brief-card .ftab{width:170px;height:16px;margin-bottom:-14px}
+  .brief-card #briefBody{display:flex;flex-direction:column;padding:22px 26px}
+  .brief-card #bQuick{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,28vw,460px);grid-template-rows:auto auto minmax(0,1fr) auto;column-gap:30px;grid-template-areas:"map where" "map name" "map orders" "map foot"}
+  .brief-card #bQuick .mapcell{grid-area:map;min-height:0;container-type:size;display:flex;align-items:center;justify-content:center}
+  .brief-card #bQuick .clipmap{margin:14px 10px 10px}
+  .brief-card #bQuick .bmap{width:min(100cqw - 34px,(100cqh - 34px) * var(--ar,1.6))}
+  .brief-card .bwhere{grid-area:where;font-size:15px;margin-top:64px}
+  .brief-card .bname{grid-area:name;font-size:clamp(34px,3.4vw,52px);padding-right:0;margin:10px 0 20px}
+  .brief-card .borders{grid-area:orders;font-size:clamp(17px,1.35vw,21px);line-height:1.55;overflow-y:auto;min-height:0}
+  .brief-card .bfoot{grid-area:foot;font-size:15px}
+  .brief-card .stamp{font-size:24px;top:22px;right:24px;padding:3px 12px}
+  .brief-card.manual-mode .btabs,.brief-card.manual-mode .bpage{width:100%;max-width:980px;margin-left:auto;margin-right:auto}
+  .brief-card .btab{font-size:16px;padding:10px 4px}
+  .brief-card .manual p,.brief-card .manual li{font-size:17px}
+  .brief-card .manual td{font-size:15px}
+  .brief-card .manual h3{font-size:22px}
+  .brief-card .dsr-nav{width:min(760px,100%);margin-left:auto}
+
+  /* quartermaster: the form on the left, the operation's marked map clipped beside it */
+  .qm-card{width:min(1400px,100%);display:grid;grid-template-columns:minmax(0,640px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;column-gap:clamp(24px,3vw,48px)}
+  .qm-card .dsr-top{grid-column:1/-1}
+  .qm-card .sheet{grid-column:1;grid-row:2;padding:24px 28px}
+  .qm-card .dsr-nav{grid-column:1;grid-row:3}
+  .qm-card .qm-side{display:block;grid-column:2;grid-row:2/4;min-height:0;container-type:size}
+  .qm-card .qm-side .mapcell{height:100%;display:flex;align-items:center;justify-content:center}
+  .qm-card .qm-side .clipmap{transform:rotate(1.6deg);margin:0}
+  .qm-card .qm-side .bmap{width:min(100cqw - 24px,(100cqh - 40px) * var(--ar,1.6))}
+  .qm-card .form h1{font-size:34px;margin:10px 0 8px}
+  .qm-card .formhead{font-size:13px}
+  .qm-card .formline{font-size:16px}
+  .qm-card .formline .pencil-w{font-size:21px}
+  .qm-card .qrow{grid-template-columns:30px minmax(0,1fr) 90px 34px;padding:8px 0}
+  .qm-card .formfoot{margin-top:4px}
+  .qm-card .qrow.qhead{font-size:12px}
+  .qm-card .qrow .tick{width:24px;height:24px}
+  .qm-card .qrow b{font-size:22px}
+  .qm-card .qrow small{font-size:14px}
+  .qm-card .qrow .iss{font-size:14px}
+  .qm-card .qrow .pts{font-size:22px}
+  .qm-card .rstamp b{font-size:32px}
+}
+@media (min-width:821px) and (max-height:820px){
+  .brief-card .bwhere{margin-top:44px}
+  .ms-card .op{padding:11px 0} .ms-card .camp-h{font-size:32px}
+  .qm-card .qrow{padding:5px 0} .qm-card .qrow b{font-size:19px} .qm-card .form h1{font-size:28px;margin:4px 0}
+}
