@@ -46,7 +46,8 @@ export class MusicDirector {
 
   _ensureNode() {
     if (this.node) return;
-    const size = 2048;
+    // phones: a bigger buffer gives the synth more slack, so a busy frame doesn't crackle (music latency doesn't matter)
+    const size = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 8192 : 2048;
     this.node = this.ctx.createScriptProcessor(size, 0, 2);
     this.scratchL = new Float32Array(size); this.scratchR = new Float32Array(size);
     this.node.onaudioprocess = e => this._process(e.outputBuffer.getChannelData(0), e.outputBuffer.getChannelData(1));
