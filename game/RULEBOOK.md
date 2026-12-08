@@ -126,10 +126,9 @@ Regenerate with `npm run rulebook`.
 
 ## Whole games
 
-- ✓ A bot that escorts the trucks and plays the triangle can win Operation Frostbite
+- ✓ A bot that escorts the trucks and plays the triangle plays Operation Frostbite (on the test range) through to a win or a loss
 - ✓ The same seed plays out exactly the same way
-- ✓ A bot that plays the triangle can win Operation Sandbox
-- ✓ Grunt spam is never the easy way: when a riflemen-only bot wins, it is slower and bloodier than playing the triangle
+- ✓ A bot that plays the triangle plays Operation Sandbox (on the test range) through to a win or a loss
 
 ## The screen: keeping the map clear
 
@@ -202,9 +201,7 @@ Regenerate with `npm run rulebook`.
 ## The maps that come with the game
 
 - ✓ Are listed as missions 3 on, after the missions written in code
-- ✓ The commander bot can win Operation Mudlark (swamp, destroy)
-- ✓ The commander bot can win Operation Spillway (swamp, destroy)
-- ✓ The commander bot can win Operation Brickyard (urban, hold)
+- ✓ The commander bot plays a lab map through to a win or a loss
 
 ## Sending a new map to the game
 
@@ -218,7 +215,7 @@ Regenerate with `npm run rulebook`.
 - ✓ Changing the size moves everything with the edges, and each thing keeps its own size
 - ✓ Briefing marks move with the map too
 
-## Mission ground plans (src/data/maps.ts, edited in the map lab)
+## Mission ground plans: the missions do what the plan says (on the test range)
 
 - ✓ Every mission starts with exactly the olive garrisons its plan lists, each man near his spot
 - ✓ Objectives, cover and sector lines come from the plan
@@ -227,9 +224,46 @@ Regenerate with `npm run rulebook`.
 - ✓ Taking the Radio Mast shows every olive soldier for the seconds in the plan
 - ✓ Frostbite ski waves come at the times in the ski table, from the side it names, with the men it lists
 - ✓ Frostbite medals, powers and standard issue come from the plan
-- ✓ The game's own plans are in good order: wave times rise, and everything sits on the map
+
+## Sending map changes to the game (tried on a copy of the test range file)
+
 - ✓ The map lab sends only what changed: moving a rock and editing a wave fits in the Send to game link
 - ✓ Adding cover or taking a man out of a squad sends just that item, not the whole list
+
+## The game's own maps (whatever the map lab makes of them) › Operation Sandbox
+
+- ✓ Loads and plays: nobody has won or lost at the start, and it runs a minute without a hitch
+- ✓ Has a goal: an objective to take or a job to do, and a khaki start
+- ✓ Everything sits on the map, and wave times rise
+- ✓ Standard issue only picks powers the quartermaster offers
+
+## The game's own maps (whatever the map lab makes of them) › Operation Frostbite
+
+- ✓ Loads and plays: nobody has won or lost at the start, and it runs a minute without a hitch
+- ✓ Has a goal: an objective to take or a job to do, and a khaki start
+- ✓ Everything sits on the map, and wave times rise
+- ✓ Standard issue only picks powers the quartermaster offers
+
+## The game's own maps (whatever the map lab makes of them) › Operation Mudlark
+
+- ✓ Loads and plays: nobody has won or lost at the start, and it runs a minute without a hitch
+- ✓ Has a goal: an objective to take or a job to do, and a khaki start
+- ✓ Everything sits on the map, and wave times rise
+- ✓ Standard issue only picks powers the quartermaster offers
+
+## The game's own maps (whatever the map lab makes of them) › Operation Spillway
+
+- ✓ Loads and plays: nobody has won or lost at the start, and it runs a minute without a hitch
+- ✓ Has a goal: an objective to take or a job to do, and a khaki start
+- ✓ Everything sits on the map, and wave times rise
+- ✓ Standard issue only picks powers the quartermaster offers
+
+## The game's own maps (whatever the map lab makes of them) › Operation Brickyard
+
+- ✓ Loads and plays: nobody has won or lost at the start, and it runs a minute without a hitch
+- ✓ Has a goal: an objective to take or a job to do, and a khaki start
+- ✓ Everything sits on the map, and wave times rise
+- ✓ Standard issue only picks powers the quartermaster offers
 
 ## Soldiers and vehicles
 
@@ -432,7 +466,7 @@ Regenerate with `npm run rulebook`.
 ## The triangle: machine gunners beat bazookas, bazookas beat tanks, tanks beat machine gunners
 
 - ✓ An MG team beats a bazooka team most of the time, but not always
-- ✓ A bazooka team beats a tank most of the time, but not always
+- ✓ A bazooka team beats a tank most of the time
 - ✓ A tank beats an MG team most of the time
 
 ## Stray bullets

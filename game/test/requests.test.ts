@@ -32,11 +32,11 @@ describe('Squads call for support with a flare', () => {
   })
   it(`at least ${STATS.requests.dug} dug-in enemies nearby: it asks for ${STATS.requests.wants.dug.join(', or else ')}`, () => {
     const { sim, sq } = setup()
-    const ol = place(sim, 'olive', ['rifle', 'rifle'], 420, 260)
+    const ol = place(sim, 'olive', Array(STATS.requests.dug).fill('rifle'), 420, 260)
     run(sim, 0.5)
     expect(sim.trouble(sq)?.why).not.toBe('dug')
     for (const m of ol.members) m.stillSince = sim.t - STATS.digIn.time - 1
-    const one = ol.members[1]; one.stillSince = sim.t
+    const one = ol.members[0]; one.stillSince = sim.t
     if (STATS.requests.dug > 1) expect(sim.trouble(sq)?.why).not.toBe('dug')
     one.stillSince = sim.t - STATS.digIn.time - 1
     expect(sim.trouble(sq)?.why).toBe('dug')
@@ -46,9 +46,12 @@ describe('Squads call for support with a flare', () => {
     const { sim, sq } = setup()
     place(sim, 'olive', ['rifle'], 420, 260)
     run(sim, 0.5)
-    sq.members[0].alive = false
-    expect(sim.trouble(sq)).toBeNull()
-    sq.members[1].alive = false
+    // men drop one at a time: no flare until the squad is down to that share of its men
+    for (const m of sq.members) {
+      expect(sim.trouble(sq)).toBeNull()
+      m.alive = false
+      if (sq.members.filter(u => u.alive).length <= sq.size * STATS.requests.losing) break
+    }
     expect(sim.trouble(sq)?.why).toBe('losing')
   })
   it(`half its men pinned with enemies near: it asks for ${STATS.requests.wants.pinned.join(', or else ')}`, () => {
@@ -73,9 +76,11 @@ describe('Squads call for support with a flare', () => {
     place(sim, 'olive', ['tank'], 450, 270)
     run(sim, STATS.requests.check + 0.5)
     expect(sim.request).toBeNull() // airstrike and artillery both cost command points
-    sim.cp = STATS.powers.arty.cost
+    // enough for the cheapest thing it wants: it asks for the first one on its list it can afford
+    const wants = STATS.requests.wants.armor as (keyof typeof STATS.powers)[], cost = (k: keyof typeof STATS.powers): number => (STATS.powers[k] as { cost?: number }).cost ?? 0
+    const cp = sim.cp = Math.min(...wants.map(cost))
     run(sim, STATS.requests.check + 0.5)
-    expect(sim.request?.k).toBe('arty') // can't afford the airstrike, so it takes the next thing it wants
+    expect(sim.request?.k).toBe(wants.find(k => cost(k) <= cp))
   })
   it(`two presses: the power lands on the flare and costs what it always costs (${STATS.powers.air.cost} CP for the airstrike)`, () => {
     const { sim } = setup()
@@ -107,17 +112,15 @@ describe('Squads call for support with a flare', () => {
     const other = place(sim, 'khaki', ['rifle', 'rifle'], 650, 420)
     const trouble = new Set([sq, other])
     sim.trouble = s => trouble.has(s) ? { why: 'pinned', at: { x: s.home.x, y: s.home.y - 100 }, home: s.home } : null
-    run(sim, STATS.requests.check + 0.1)
-    const first = sim.request!.sq
+    const R = STATS.requests, nextFlare = () => { const t0 = sim.t; while (!sim.request && sim.t < t0 + R.squadGap + 3 * R.check + 5) sim.tick(); return sim.t }
+    const t0 = nextFlare(), first = sim.request!.sq
     expect(sim.answerRequest()).toBe(true); sim.powerReadyAt.arty = 0; sim.cp = STATS.commandPoints.max
-    run(sim, STATS.requests.gap - STATS.requests.check - 0.5)
-    expect(sim.request).toBeNull()
-    run(sim, STATS.requests.check + 1)
+    const t1 = nextFlare()
+    expect(t1 - t0).toBeGreaterThanOrEqual(R.gap); expect(t1 - t0).toBeLessThan(R.gap + R.check + 0.5)
     expect(sim.request?.sq).not.toBe(first) // the other squad gets its turn
     trouble.delete(sim.request!.sq); sim.answerRequest(); sim.powerReadyAt.arty = 0; sim.powerReadyAt.smoke = 0; sim.cp = STATS.commandPoints.max
-    run(sim, STATS.requests.squadGap - STATS.requests.gap - STATS.requests.check - 1)
-    expect(sim.request).toBeNull()
-    run(sim, STATS.requests.check + 2)
+    const t2 = nextFlare()
     expect(sim.request?.sq).toBe(first)
+    expect(t2 - t0).toBeGreaterThanOrEqual(R.squadGap); expect(t2 - t1).toBeGreaterThanOrEqual(R.gap)
   })
 })

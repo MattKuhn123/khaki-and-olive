@@ -3,7 +3,7 @@
 // wiped that picture in the meantime (phones do, to save memory) nothing ever painted it again.
 import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { sandbox } from '../src/missions/sandbox'
+import { rangeSandbox as sandbox } from './test-range'
 import { bootcamp } from '../src/missions/bootcamp'
 import { Sim } from '../src/sim/sim'
 import { makeGuard } from '../src/ui/glitch'
