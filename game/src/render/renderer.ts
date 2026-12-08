@@ -12,7 +12,7 @@ import type { Heli, Job, Side, SimEvent, Squad, Unit } from '../sim/types'
 
 /** How high gunships fly above their shadows, in map px. */
 const HELI_ALT = 42
-import { drawBuilding, drawCrossing, drawFlakGun, paintTerrain, rr } from './terrain'
+import { drawBuilding, drawCrossing, drawFlakGun, paintTerrain, resFor, rr } from './terrain'
 import { flakLive } from '../sim/emplacements'
 import { hasEngineers } from '../sim/jobs'
 import * as F from './figures'
@@ -100,7 +100,7 @@ export class Renderer {
     this.sim = sim
     // a fresh ground for every game, even the same mission again: the last picture may have been wiped
     if (!(keepGround && same)) this.repaintGround()
-    this.mess.width = sim.W * this.MS; this.mess.height = sim.H * this.MS; this.mctx.setTransform(this.MS, 0, 0, this.MS, 0, 0)
+    const ms = resFor(sim.W, sim.H, this.MS); this.mess.width = Math.round(sim.W * ms); this.mess.height = Math.round(sim.H * ms); this.mctx.setTransform(ms, 0, 0, ms, 0, 0)
     this.fog.width = sim.W / 2; this.fog.height = sim.H / 2
     this.layerGen++; this.fogAt = -1; this.fogSimT = NaN
     this.parts = []; this.decals = []; this.flyers = []; this.tracers = []; this.callouts = []; this.pings = []

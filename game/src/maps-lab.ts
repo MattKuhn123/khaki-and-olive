@@ -9,7 +9,7 @@ import { inTargetLength, measuredTier, TIER_LABEL, TIERS, TOOLKIT, type Tier } f
 import type { LabGame } from './bot/lab-games'
 import { BRIEFINGS, type Briefing, type Mark, type MarkSide } from './data/briefings'
 import { MAPS, type Biome, type CustomMap, type FrostMap, type GarrisonSpec, type MapBase, type SandboxMap } from './data/maps'
-import { MAP_SIZE, resizeMap, resizeMarks } from './data/map-size'
+import { MAP_SIZE, overRecommended, resizeMap, resizeMarks } from './data/map-size'
 import { POWERS } from './data/powers'
 import { STATS, type PowerId, type UnitKind } from './data/stats'
 import { guardSliders } from './lab-touch'
@@ -1089,8 +1089,9 @@ function customMission() {
   h += `<div class="row txt"><label for="csub">Subtitle</label><input id="csub" value="${esc(c.sub)}"></div>`
   h += `<div class="row txt"><label for="cbiome">Ground</label><select id="cbiome">${(['swamp', 'urban', 'desert', 'alpine'] as Biome[]).map(b => `<option value="${b}" ${b === c.biome ? 'selected' : ''}>${BIOME_NAME[b]}</option>`).join('')}</select></div>`
   const S = MAP_SIZE, wasSize = (DEFof() as CustomMap | undefined)?.size
-  h += num('cw', 'Width', c.size.w, { min: S.minW, max: S.maxW, step: S.step, was: wasSize?.w, help: `${S.minW} to ${S.maxW}` }) + num('ch', 'Height', c.size.h, { min: S.minH, max: S.maxH, step: S.step, was: wasSize?.h, help: `${S.minH} to ${S.maxH}` })
+  h += num('cw', 'Width', c.size.w, { min: S.minW, max: S.maxW, step: S.step, was: wasSize?.w, help: `${S.minW} to ${S.maxW}, up to ${S.recW} recommended` }) + num('ch', 'Height', c.size.h, { min: S.minH, max: S.maxH, step: S.step, was: wasSize?.h, help: `${S.minH} to ${S.maxH}, up to ${S.recH} recommended` })
   h += `<p class="note">Sandbox is 1500 by 950. Everything on the map moves with the edges and keeps its own size.</p>`
+  if (overRecommended(c.size)) h += `<p class="note" style="color:var(--alert)">Bigger than the recommended ${S.recW} by ${S.recH}. It works, but the ground is painted less sharply, and it may run slower, mostly on phones and laptops without a graphics chip.</p>`
   h += `<h3>Goal</h3><div class="row txt"><label for="cgoal">How it's won</label><select id="cgoal">${(['hold', 'escort', 'destroy', 'survive'] as const).map(t => `<option value="${t}" ${t === g.type ? 'selected' : ''}>${goalName(t)}</option>`).join('')}</select></div>`
   if (g.type === 'hold') h += `<p class="note">Take every objective, then hold them all until the last wave is beaten. ${c.points.filter(p => !p.base).length} objectives now (add them with + Objective).</p>`
   if (g.type === 'survive') h += num('csurv', 'Hold out for (s)', g.survive, { min: 30, help: mmss(g.survive) })

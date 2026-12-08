@@ -7,8 +7,11 @@ import type { Mark } from './briefings'
 import type { Pt } from '../sim/geom'
 
 /** Smallest and largest map in map px, and the step the lab rounds to. Sandbox is 1500 x 950.
- *  The top end keeps the painted ground affordable on a laptop with no graphics chip. */
-export const MAP_SIZE = { minW: 900, maxW: 2400, minH: 600, maxH: 1600, step: 50 }
+ *  recW / recH: the recommended largest (Matt, 2026-12-07). Past it the lab warns: the ground is
+ *  painted coarser and a laptop with no graphics chip may run slower. */
+export const MAP_SIZE = { minW: 900, maxW: 4800, minH: 600, maxH: 3200, step: 50, recW: 2400, recH: 1600 }
+/** Is this size past the recommended largest? */
+export const overRecommended = (s: { w: number; h: number }) => s.w > MAP_SIZE.recW || s.h > MAP_SIZE.recH
 
 /** A wanted size made legal: rounded to the step and kept inside the limits. */
 export function legalSize(w: number, h: number): { w: number; h: number } {

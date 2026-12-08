@@ -3,7 +3,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { STATS } from '../src/data/stats'
 import { MAPS, type CustomMap } from '../src/data/maps'
-import { legalSize, MAP_SIZE, resizeMap, resizeMarks } from '../src/data/map-size'
+import { legalSize, MAP_SIZE, overRecommended, resizeMap, resizeMarks } from '../src/data/map-size'
+import { CANVAS_PX, resFor, TS } from '../src/render/terrain'
 import { customMission, goalOf, waterPieces } from '../src/missions/custom'
 import { allMissions } from '../src/missions'
 import { runBotGame } from '../src/bot/bot'
@@ -221,6 +222,12 @@ describe('Map size', () => {
     expect(legalSize(1500, 950)).toEqual({ w: 1500, h: 950 })
     expect(legalSize(100, 99999)).toEqual({ w: S.minW, h: S.maxH })
     expect(legalSize(1733, 1010)).toEqual({ w: 1750, h: 1000 })
+  })
+  it(`up to ${S.recW} x ${S.recH} is recommended; past that the lab warns, and the ground is painted coarser so it still fits in a phone's canvas (${CANVAS_PX / 1e6}M pixels)`, () => {
+    expect(overRecommended({ w: S.recW, h: S.recH })).toBe(false)
+    expect(overRecommended({ w: S.recW + S.step, h: 950 })).toBe(true)
+    expect(resFor(1500, 950, TS)).toBe(TS) // Sandbox-sized ground keeps full detail
+    expect(S.maxW * S.maxH * resFor(S.maxW, S.maxH, TS) ** 2).toBeLessThanOrEqual(CANVAS_PX + 1)
   })
   it('the game plays on the chosen size: the ground, the sector grid and the edges all go with it', () => {
     const s = sim({ size: { w: 2000, h: 1200 }, sectors: { xs: [700, 1400], ys: [600] } })
