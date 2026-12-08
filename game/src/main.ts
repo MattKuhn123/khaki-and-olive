@@ -87,11 +87,13 @@ function loadPowers(M: MissionDef): PowerId[] {
 let loadout: PowerId[] = loadPowers(mission)
 
 // ---------------- game lifecycle ----------------
-function newGame(powers = loadout) {
+// preview: the battle is only built to draw the briefing map, so it stays off the radio (Command's opening
+// line and any chatter wait until Deploy, which builds the battle afresh).
+function newGame(powers = loadout, preview = false) {
   sim = new Sim(mission, { seed: (Math.random() * 1e9) | 0, powers })
   rend.setSim(sim, true)
   selected = null; allSel = false; armedPower = null; armedCall = null; radio.clear(); tipQ = []; closeSecPop()
-  buildCards(); buildCallIn(); drainEvents(); ui()
+  buildCards(); buildCallIn(); drainEvents(preview); uiRadio(); ui()
 }
 function startGame(powers: PowerId[]) {
   ;['brief', 'qm', 'ms', 'end'].forEach(id => ($(id).hidden = true))
@@ -100,9 +102,10 @@ function startGame(powers: PowerId[]) {
 
 // ---------------- events from the sim ----------------
 function play(kind: string, x?: number, y?: number, r?: number) { sfx(kind, x == null ? 1 : rend.onScreen(x, y!) ? 1 : 0.35, r) }
-function drainEvents() {
+function drainEvents(quiet = false) {
   if (!sim) return
   for (const ev of sim.drainEvents()) {
+    if (quiet && (ev.e === 'radio' || ev.e === 'radioDone')) continue
     if (ev.e === 'radio') {
       const heard = radio.hear(ev, sim.t)
       if (ev.cmd) radioKey()
@@ -751,7 +754,7 @@ function renderMissions() {
 }
 function pickMission(id: string) {
   mission = missionById(id)!; loadout = loadPowers(mission)
-  newGame(); fillBrief(); rend.view.init = false; rend.resize()
+  newGame(loadout, true); fillBrief(); rend.view.init = false; rend.resize()
   $('ms').hidden = true; running = false; $('brief').hidden = false; briefQuick(); ui()
 }
 $('toMissions').addEventListener('click', openMissions); $('endMissions').addEventListener('click', openMissions)
@@ -789,7 +792,7 @@ function frame(now: number) {
   if (sim) part('music', () => { let hot = false; for (const s of sim!.units) if (s.alive && ((s.side === 'olive' && sim!.visK.has(s)) || sim!.t - s.lastFired < 3)) { hot = true; break } musicTick(hot, sim!.t, running && !paused && !sim!.over) })
   uiT -= dt; if (uiT <= 0) { uiT = 0.25; part('screen', ui) }
 }
-newGame(); fillBrief()
+newGame(loadout, true); fillBrief()
 // Inside the HUD lab (/hud/ loads this page with ?hudlab): skip the menus, start Sandbox quietly
 // with Rifles 1 picked, and take new HUD settings from the lab as they change.
 const hudLab = new URLSearchParams(location.search).has('hudlab')
