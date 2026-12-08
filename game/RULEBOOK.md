@@ -579,3 +579,14 @@ Regenerate with `npm run rulebook`.
 ## The stats file
 
 - ✓ Every number in src/data/stats.ts is checked by at least one rule
+
+## Barbed wire
+
+- ✓ Men can't get through it anywhere along it; tanks and trucks can
+- ✓ So a man sent across a short stretch walks round one of its ends, while a tank drives straight over
+- ✓ A squad sent past wire with no way round waits at it: nobody slips through
+- ✓ But you can see and shoot across it
+- ✓ A wire line comes in stretches about 44 px long: a gap is always a whole stretch
+- ✓ A tank driving over it flattens every stretch it touches (within STATS.wire.crush px), and men then follow through the gap
+- ✓ Engineers cut a gap where they're sent: hold on the wire, 8 s of work, and that stretch is gone
+- ✓ The briefing says so

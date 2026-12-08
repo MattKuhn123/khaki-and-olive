@@ -43,10 +43,11 @@ export type Biome = 'desert' | 'alpine' | 'swamp' | 'urban'
 /** A painted line through its points: a road (a street in town; convoys drive them), a deep river,
  *  a ravine (a rocky cut: blocks everyone like a river, crossed at fords and bridges the same way)
  *  a wadi (a dry wash: looks only) or a cliff (a rock face: nobody crosses it anywhere, but men see and
- *  shoot across; the high side is on the left going from the first dot to the last). w: width in px. */
+ *  shoot across; the high side is on the left going from the first dot to the last) or barbed wire (men
+ *  can't get through it; tanks and trucks roll over it and flatten a gap; engineers cut gaps). w: width in px. */
 /** How far a cliff's rock face hangs down the screen below its lip, in widths (it blocks all of it). */
 export const CLIFF_DROP = 1.5
-export interface PaintLine { k: 'road' | 'river' | 'ravine' | 'wadi' | 'cliff'; w: number; pts: Pt[] }
+export interface PaintLine { k: 'road' | 'river' | 'ravine' | 'wadi' | 'cliff' | 'wire'; w: number; pts: Pt[] }
 /** A painted outline: marsh (bogs everyone down, tanks nearly stop), water (deep: blocks like a
  *  river) or paved (town ground, looks only). */
 export interface PaintArea { k: 'marsh' | 'water' | 'paved'; pts: Pt[] }

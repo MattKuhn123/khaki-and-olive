@@ -303,15 +303,15 @@ function endDrag() {
 }
 
 // ---------------- adding and removing ----------------
-type Tool = 'select' | 'arrow' | 'ring' | 'box' | 'note' | 'rock' | 'scrub' | 'bld' | 'house' | 'bags' | 'squad' | 'road' | 'river' | 'ravine' | 'wadi' | 'cliff' | 'marsh' | 'water' | 'paved' | 'ford' | 'bridge' | 'objective' | 'target' | 'entry' | 'gate' | 'mines' | 'pill' | 'flak'
+type Tool = 'select' | 'arrow' | 'ring' | 'box' | 'note' | 'rock' | 'scrub' | 'bld' | 'house' | 'bags' | 'squad' | 'road' | 'river' | 'ravine' | 'wadi' | 'cliff' | 'wire' | 'marsh' | 'water' | 'paved' | 'ford' | 'bridge' | 'objective' | 'target' | 'entry' | 'gate' | 'mines' | 'pill' | 'flak'
 let tool: Tool = 'select'
 /** A line or outline being drawn, dot by dot. */
 let drawing: { kind: LineKind | 'marsh' | 'water' | 'paved'; pts: Pt[] } | null = null
 type LineKind = CustomMap['lines'][number]['k']
-const LINE_TOOLS = ['road', 'river', 'ravine', 'cliff', 'wadi'], AREA_TOOLS = ['marsh', 'water', 'paved']
-const lineName = (k: LineKind) => k === 'road' ? (C().biome === 'urban' ? 'Street' : 'Road') : k === 'river' ? 'River' : k === 'ravine' ? 'Ravine' : k === 'cliff' ? 'Cliff' : 'Dry wash'
+const LINE_TOOLS = ['road', 'river', 'ravine', 'cliff', 'wire', 'wadi'], AREA_TOOLS = ['marsh', 'water', 'paved']
+const lineName = (k: LineKind) => k === 'road' ? (C().biome === 'urban' ? 'Street' : 'Road') : k === 'river' ? 'River' : k === 'ravine' ? 'Ravine' : k === 'cliff' ? 'Cliff' : k === 'wire' ? 'Barbed wire' : 'Dry wash'
 /** A new line's width, by kind. */
-const LINE_W: Record<LineKind, () => number> = { road: () => (C().biome === 'urban' ? 22 : 18), river: () => 44, ravine: () => 52, cliff: () => 26, wadi: () => 70 }
+const LINE_W: Record<LineKind, () => number> = { road: () => (C().biome === 'urban' ? 22 : 18), river: () => 44, ravine: () => 52, cliff: () => 26, wire: () => 14, wadi: () => 70 }
 const FINISH = ' Click to add dots. Double-click (or Enter) to finish, Esc to cancel.'
 /** Tools only maps made here have: painting the ground, objectives, targets, wave entries. */
 const CUSTOM_TOOLS: { id: Tool; label: string; help: string }[] = [
@@ -320,6 +320,7 @@ const CUSTOM_TOOLS: { id: Tool; label: string; help: string }[] = [
   { id: 'river', label: '+ River', help: 'A deep river: nobody crosses except at a ford or a bridge.' + FINISH },
   { id: 'ravine', label: '+ Ravine', help: 'A rocky cut: nobody crosses except at a ford (a rough track down and up, no slower) or a bridge.' + FINISH },
   { id: 'cliff', label: '+ Cliff', help: 'A rock face: nobody climbs it, anywhere. Everyone goes round, but men still see and shoot across. The high side is on your left as you draw.' + FINISH },
+  { id: 'wire', label: '+ Barbed wire', help: 'Barbed wire: men can\'t get through it anywhere. Tanks and trucks drive over it and flatten a gap men can follow through; engineers cut a gap where you send them. Men see and shoot across it.' + FINISH },
   { id: 'wadi', label: '+ Dry wash', help: 'A wide dry river bed. Looks only.' + FINISH },
   { id: 'marsh', label: '+ Marsh', help: 'Outline a marsh: men wade slowly, tanks nearly stop.' + FINISH },
   { id: 'water', label: '+ Lake', help: 'Outline deep water: blocks everyone, like a river.' + FINISH },
@@ -605,7 +606,7 @@ function overlay() {
     c.lines.forEach((L, i) => {
       const on = isSel({ t: 'line', i }) || (sel?.t === 'line' && sel.i === i)
       if (!on && !show.cover) return
-      ctx.strokeStyle = on ? '#e27a3b' : L.k === 'river' ? 'rgba(60,110,140,.7)' : L.k === 'ravine' ? 'rgba(80,60,40,.75)' : L.k === 'cliff' ? 'rgba(60,50,40,.85)' : L.k === 'wadi' ? 'rgba(150,120,78,.6)' : 'rgba(27,29,22,.45)'; ctx.lineWidth = (on ? 2.2 : 1) * px; ctx.setLineDash(on ? [] : [4 * px, 4 * px])
+      ctx.strokeStyle = on ? '#e27a3b' : L.k === 'river' ? 'rgba(60,110,140,.7)' : L.k === 'ravine' ? 'rgba(80,60,40,.75)' : L.k === 'cliff' ? 'rgba(60,50,40,.85)' : L.k === 'wire' ? 'rgba(70,64,56,.85)' : L.k === 'wadi' ? 'rgba(150,120,78,.6)' : 'rgba(27,29,22,.45)'; ctx.lineWidth = (on ? 2.2 : 1) * px; ctx.setLineDash(on ? [] : [4 * px, 4 * px])
       poly(L.pts, false); ctx.stroke(); ctx.setLineDash([])
       if (sel?.t === 'line' && sel.i === i) L.pts.forEach((q, k) => handle(q.x, q.y, sel?.t === 'line' && sel.p === k))
     })
@@ -948,9 +949,9 @@ function customPicked(s: Sel, h: string, del: (t: string) => string) {
   const c = C(), pane = $('pane')
   if (s.t === 'line') {
     const L = c.lines[s.i]
-    h += `<div class="row"><label for="fkind">Kind</label><select id="fkind">${(['road', 'river', 'ravine', 'cliff', 'wadi'] as const).map(k => `<option value="${k}" ${L.k === k ? 'selected' : ''}>${lineName(k)}</option>`).join('')}</select></div>`
+    h += `<div class="row"><label for="fkind">Kind</label><select id="fkind">${(['road', 'river', 'ravine', 'cliff', 'wire', 'wadi'] as const).map(k => `<option value="${k}" ${L.k === k ? 'selected' : ''}>${lineName(k)}</option>`).join('')}</select></div>`
     h += num('fw', 'Width', L.w, { min: 6 })
-    h += `<p class="note">${L.k === 'river' ? 'Nobody crosses a river except at a ford or a bridge (use those tools on it).' : L.k === 'ravine' ? 'Nobody crosses a ravine except at a ford or a bridge (use those tools on it).' : L.k === 'cliff' ? 'Nobody climbs a cliff, anywhere: everyone goes round its ends. Men still see and shoot across. Fords and bridges don\'t work on it.' : L.k === 'wadi' ? 'A dry river bed. Looks only.' : 'Roads cross marsh at full speed. A convoy drives a road from its first dot to its last.'} Drag a dot to move it, drag the line to move it all.</p>`
+    h += `<p class="note">${L.k === 'river' ? 'Nobody crosses a river except at a ford or a bridge (use those tools on it).' : L.k === 'ravine' ? 'Nobody crosses a ravine except at a ford or a bridge (use those tools on it).' : L.k === 'cliff' ? 'Nobody climbs a cliff, anywhere: everyone goes round its ends. Men still see and shoot across. Fords and bridges don\'t work on it.' : L.k === 'wire' ? `Men can't get through barbed wire anywhere. Tanks and trucks flatten a gap about ${STATS.wire.gap} px wide wherever they drive over it, and engineers cut one where you send them. Men see and shoot across it.` : L.k === 'wadi' ? 'A dry river bed. Looks only.' : 'Roads cross marsh at full speed. A convoy drives a road from its first dot to its last.'} Drag a dot to move it, drag the line to move it all.</p>`
     h += `<div class="btns"><button id="addDot">Add a dot at the end</button>${s.p !== undefined ? '<button id="insDot">Add a dot after this one</button>' : ''}${L.k === 'cliff' ? '<button id="flip">Flip the high side</button>' : ''}</div>`
     h += del(s.p !== undefined && L.pts.length > 2 ? 'Delete this dot' : `Delete the ${lineName(L.k).toLowerCase()}`)
     if (s.p !== undefined && L.pts.length > 2) h += `<div class="btns"><button id="delAll">Delete the whole ${lineName(L.k).toLowerCase()}</button></div>`

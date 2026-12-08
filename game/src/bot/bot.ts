@@ -101,15 +101,17 @@ export class Bot {
     this.usePowers(known, at)
   }
 
-  /** Engineers open the way: gates, broken bridges and minefields, nearest first (blowing things up is left to
+  /** Engineers open the way: gates, broken bridges and minefields, nearest first, then gaps in barbed wire (blowing things up is left to
    *  players). With nothing left to open they wait at the base. */
   private engineers(crews: Squad[], base: { x: number; y: number }) {
-    const s = this.sim, open = s.jobs.filter(j => !j.done && !j.k.startsWith('blow'))
+    const s = this.sim, gaps = s.jobs.filter(j => j.k === 'cut' && j.done).length
+    // wire: a couple of gaps is plenty
+    const open = s.jobs.filter(j => !j.done && !j.k.startsWith('blow') && (j.k !== 'cut' || gaps < 2))
     if (open.length && !crews.length && s.specialReady('engineer')) s.callSpecial('engineer', base)
     for (const q of crews) {
       const cur = s.jobs.find(j => j.id === q.order.job && !j.done)
       if (cur) continue
-      const c = centroid(s.aliveOf(q)), next = open.slice().sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0]
+      const c = centroid(s.aliveOf(q)), next = open.slice().sort((a, b) => (a.k === 'cut' ? 1 : 0) - (b.k === 'cut' ? 1 : 0) || Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0]
       if (next) { s.orderJob(q, next, true); this.lastOrder.delete(q) } else this.order(q, 'defend', base.x, base.y - 40)
     }
   }

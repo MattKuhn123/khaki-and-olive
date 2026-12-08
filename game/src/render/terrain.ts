@@ -369,3 +369,61 @@ function drawAA(g: CanvasRenderingContext2D, x: number, y: number) {
     g.save(); g.translate(bx, by); g.rotate(a + Math.PI / 2); g.fillStyle = i % 2 ? '#b9a679' : '#a8956a'; rr(g, -6, -4, 12, 8, 3); g.fill(); g.strokeStyle = 'rgba(80,64,40,.55)'; g.lineWidth = 0.8; g.stroke(); g.restore()
   }
 }
+
+/** Barbed wire: coils of wire draped between wooden X-frame trestles, standing up off the ground like the
+ *  soldiers do. One stretch at a time (a = one end, b = the other; w = how thick the wire line is). A cut
+ *  or flattened stretch (down) leaves the trestles knocked flat and loose sprung ends of wire on the ground.
+ *  The shapes are worked out once per stretch and kept. sc: the zoom (lines stay visible zoomed out). */
+const wireShapes = new WeakMap<object, { shadow: Path2D; coil: Path2D; glint: Path2D; posts: Path2D; flat: Path2D; loose: Path2D }>()
+export function drawWire(g: CanvasRenderingContext2D, s: { a: { x: number; y: number }; b: { x: number; y: number }; w: number }, down: boolean, biome: string, sc = 1) {
+  let P = wireShapes.get(s)
+  if (!P) {
+    const r = mulberry32(Math.round(s.a.x * 7 + s.a.y * 13 + s.b.x * 3))
+    const dx = s.b.x - s.a.x, dy = s.b.y - s.a.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, nx = -uy, ny = ux
+    const h = Math.max(7, s.w * 0.85), half = Math.max(4, s.w * 0.5)
+    const shadow = new Path2D(), coil = new Path2D(), glint = new Path2D(), posts = new Path2D(), flat = new Path2D(), loose = new Path2D()
+    // the shadow on the ground under the coils
+    shadow.moveTo(s.a.x + nx * half * 0.6 + 2, s.a.y + ny * half * 0.6 + 2); shadow.lineTo(s.b.x + nx * half * 0.6 + 2, s.b.y + ny * half * 0.6 + 2)
+    shadow.lineTo(s.b.x - nx * half * 0.6 + 2, s.b.y - ny * half * 0.6 + 2); shadow.lineTo(s.a.x - nx * half * 0.6 + 2, s.a.y - ny * half * 0.6 + 2); shadow.closePath()
+    // the coils: rings round the line, standing up (seen at the table's tilt they lean back up the screen)
+    const step = 3.2, n = Math.max(2, Math.round(len / step))
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, cx = s.a.x + dx * t, cy = s.a.y + dy * t - h * 0.45 + (r() - 0.5) * 1.2, ry = h * 0.5 * (0.85 + r() * 0.25)
+      const ang = Math.atan2(uy, ux), rx = step * 0.9
+      coil.moveTo(cx + Math.cos(ang) * rx, cy + Math.sin(ang) * rx); coil.ellipse(cx, cy, rx, ry + Math.abs(ny) * half * 0.3, ang, 0, Math.PI * 2)
+      if (r() < 0.35) { const gx = cx - nx * ry * 0.6, gy = cy - ny * ry * 0.6 - Math.abs(ux) * ry * 0.55; glint.moveTo(gx, gy); glint.lineTo(gx + ux * 2, gy + uy * 2) }
+    }
+    // the X-frames at both ends: two stakes crossed, feet apart across the line, standing up
+    for (const p of [s.a, s.b]) {
+      // seen from the front at the table's tilt: the X always spreads across the screen, its top above the coils
+      const fx = Math.max(4, half * 0.75), top = p.y - h * 1.25
+      posts.moveTo(p.x - fx, p.y + 1); posts.lineTo(p.x + fx * 0.8, top)
+      posts.moveTo(p.x + fx, p.y + 1); posts.lineTo(p.x - fx * 0.8, top)
+      // knocked flat: the same X lying on the ground, askew
+      const a0 = r() * 3, L = h * 0.55
+      for (const da of [0.6, -0.6]) { const a = a0 + da; flat.moveTo(p.x - Math.cos(a) * L, p.y - Math.sin(a) * L * 0.8); flat.lineTo(p.x + Math.cos(a) * L, p.y + Math.sin(a) * L * 0.8) }
+    }
+    // cut: sprung, tangled ends lying on the ground near each end, a few strands dragged into the gap
+    for (const [p, dir] of [[s.a, 1], [s.b, -1]] as const) {
+      for (let k = 0; k < 3; k++) {
+        let x = p.x + (r() - 0.5) * 3, y = p.y + (r() - 0.5) * 3; loose.moveTo(x, y)
+        const reach = len * (0.2 + r() * 0.25)
+        for (let j = 1; j <= 5; j++) { x += ux * dir * reach / 5 + (r() - 0.5) * half * 0.9; y += uy * dir * reach / 5 + (r() - 0.5) * half * 0.9; loose.lineTo(x, y) }
+      }
+    }
+    P = { shadow, coil, glint, posts, flat, loose }; wireShapes.set(s, P)
+  }
+  const snow = biome === 'alpine', lw = (px: number) => Math.max(px, (px * 0.8) / Math.max(0.2, sc))
+  const wood = snow ? '#4e3e2c' : '#5d4630', wire = snow ? '#3a3c40' : '#38362f'
+  g.save(); g.lineCap = 'round'; g.lineJoin = 'round'
+  if (down) {
+    g.strokeStyle = wire; g.lineWidth = lw(0.8); g.globalAlpha = 0.85; g.stroke(P.loose); g.globalAlpha = 1
+    g.strokeStyle = wood; g.lineWidth = lw(1.8); g.stroke(P.flat)
+  } else {
+    g.fillStyle = 'rgba(30,26,18,.22)'; g.fill(P.shadow)
+    g.strokeStyle = wood; g.lineWidth = lw(2.4); g.stroke(P.posts)
+    g.strokeStyle = wire; g.lineWidth = lw(0.75); g.stroke(P.coil)
+    g.strokeStyle = 'rgba(225,222,210,.7)'; g.lineWidth = lw(0.6); g.stroke(P.glint)
+  }
+  g.restore()
+}
