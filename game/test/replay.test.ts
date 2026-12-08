@@ -104,6 +104,26 @@ describe('Playing a mission again', () => {
     rend.checkGround(1e6)
     expect(rend.screenLost).toBe(0)
   })
+  it('the ring that flashes where you gave an order does not carry over into the next mission', () => {
+    // Matt's second mission of a session showed "Glitch (map: ... The radius provided (-6749.11) is negative)":
+    // the last order flash of mission one (given minutes in) was still remembered, and fourteen seconds
+    // into mission two it looked like it lay far in the future, so its ring got a huge negative size.
+    const cv = fakeCanvas(), rend = new Renderer(cv as any)
+    const one = game(); rend.setSim(one, true)
+    one.t = 170; rend.apply({ e: 'orderFlash', x: 300, y: 300 }, () => {})
+    expect(rend.orderFlash).not.toBeNull()
+    const two = game(); rend.setSim(two, true)
+    expect(rend.orderFlash).toBeNull()
+    two.t = 14
+    // a real canvas refuses a circle with a negative size; this one does too
+    const radii: number[] = []
+    cv.getContext = () => new Proxy(pen, { get: (_t, k) => (k === 'arc' ? (_x: number, _y: number, r: number) => { radii.push(r); return pen } : k === 'measureText' ? () => ({ width: 10 }) : pen) })
+    const r2 = new Renderer(cv as any); r2.setSim(two, true)
+    r2.orderFlash = { x: 300, y: 300, t0: 170 } // even a flash left behind somehow is just skipped
+    r2.pings = [{ x: 300, y: 300, t0: 170 }]
+    r2.render({ squads: [], all: false } as any, null)
+    expect(radii.every(r => r >= 0)).toBe(true)
+  })
 })
 
 describe('Keeping the game running', () => {

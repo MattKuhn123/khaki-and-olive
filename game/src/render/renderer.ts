@@ -113,7 +113,7 @@ export class Renderer {
     if (!(keepGround && same)) this.repaintGround()
     const ms = resFor(sim.W, sim.H, this.MS); this.mess.width = Math.round(sim.W * ms); this.mess.height = Math.round(sim.H * ms); this.mctx.setTransform(ms, 0, 0, ms, 0, 0); this.messUsed = false
     this.layerGen++; this.fogAt = -1; this.fogSimT = NaN
-    this.parts = []; this.decals = []; this.flyers = []; this.tracers = []; this.callouts = []; this.pings = []
+    this.parts = []; this.decals = []; this.flyers = []; this.tracers = []; this.callouts = []; this.pings = []; this.orderFlash = null
     this.vis = new Map(); this.corpses = []; this.bits = []
     if (!keepView) this.view.init = false
     this.resize()
@@ -571,7 +571,7 @@ export class Renderer {
       if (LOOK.iconHelmets) for (const b of bits) this.drawBit(b)
       for (const s of shown) this.drawGlyph(s)
     }
-    for (const pg of this.pings) { const f = (sim.t - pg.t0) / 1.2; if (f > 1) continue; ctx.strokeStyle = `rgba(226,122,59,${1 - f})`; ctx.lineWidth = 2 / sc; ctx.beginPath(); ctx.arc(pg.x, pg.y, (8 + f * 22) / Math.min(1, sc * 1.6), 0, 7); ctx.stroke() }
+    for (const pg of this.pings) { const f = (sim.t - pg.t0) / 1.2; if (f > 1 || f < 0) continue; ctx.strokeStyle = `rgba(226,122,59,${1 - f})`; ctx.lineWidth = 2 / sc; ctx.beginPath(); ctx.arc(pg.x, pg.y, (8 + f * 22) / Math.min(1, sc * 1.6), 0, 7); ctx.stroke() }
     this.pings = this.pings.filter(pg => sim.t - pg.t0 < 1.2)
     // olive troop trucks
     for (const tr of sim.transports) { ctx.save(); ctx.translate(tr.x, tr.y); ctx.fillStyle = 'rgba(40,30,10,.3)'; ctx.fillRect(-11, -24, 26, 52); ctx.fillStyle = PAL.oliveDeep; ctx.fillRect(-13, -28, 26, 50); ctx.fillStyle = PAL.olive; ctx.fillRect(-11, -26, 22, 30); ctx.fillStyle = PAL.oliveLight; ctx.fillRect(-10, 8, 20, 12); ctx.fillStyle = '#2b2f22'; ctx.fillRect(-8, 12, 16, 4); ctx.restore() }
@@ -935,7 +935,8 @@ export class Renderer {
       const label = sq.key
       ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(20,22,16,.7)'; ctx.strokeText(label, p.x, p.y + 12); ctx.fillText(label, p.x, p.y + 12)
     }
-    if (this.orderFlash && sim.t - this.orderFlash.t0 < 0.6) { const f = (sim.t - this.orderFlash.t0) / 0.6, p = this.w2s(this.orderFlash.x, this.orderFlash.y); ctx.strokeStyle = `rgba(244,232,196,${1 - f})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 8 + f * 26, 0, 7); ctx.stroke() }
+    const flashAge = this.orderFlash ? sim.t - this.orderFlash.t0 : -1
+    if (this.orderFlash && flashAge >= 0 && flashAge < 0.6) { const f = flashAge / 0.6, p = this.w2s(this.orderFlash.x, this.orderFlash.y); ctx.strokeStyle = `rgba(244,232,196,${1 - f})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 8 + f * 26, 0, 7); ctx.stroke() }
     for (const pt of sim.points) {
       const own = pt.owner, col = own === 'khaki' ? PAL.khaki : own === 'olive' ? '#8fa052' : '#c9bfa4'
       const q = this.w2s(pt.x, pt.y - pt.r), x = q.x, y = q.y - 14
