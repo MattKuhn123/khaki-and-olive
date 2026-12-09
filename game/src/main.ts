@@ -544,7 +544,7 @@ function giveSectorOrder(goal: SectorGoal) {
 }
 
 // ---------------- buttons and keys ----------------
-// Pause opens the orders folder: the marked-up map, the field manual, and the radio set (sound, music, restart).
+// Pause opens the orders folder: the marked-up map, How to Play, and Sound (sound, music). Quit, Restart and Play sit along the bottom.
 $('pauseBtn').addEventListener('click', () => (paused && $('pf').hidden ? (paused = false, ui()) : openPause('orders')))
 let restartArm = 0
 // a two-tap guard on the buttons that throw the operation away
@@ -553,7 +553,7 @@ function armed(id: string, label: string, sure: string) {
   if (performance.now() > restartArm) { restartArm = performance.now() + 3000; b.textContent = sure; b.classList.add('warn'); setTimeout(() => { b.textContent = label; b.classList.remove('warn') }, 3000); return false }
   restartArm = 0; b.textContent = label; b.classList.remove('warn'); return true
 }
-$('restartBtn').addEventListener('click', () => { if (armed('restartBtn', 'Restart operation', 'Sure? Tap again')) { $('pf').hidden = true; startGame(loadout) } })
+$('restartBtn').addEventListener('click', () => { if (armed('restartBtn', 'Restart', 'Sure? Tap again')) { $('pf').hidden = true; startGame(loadout) } })
 // normal, fast, then slow for more reaction time (Matt's ask): 1x -> 2x -> half speed -> 1x
 $('speedBtn').addEventListener('click', () => { speedMul = speedMul === 1 ? 2 : speedMul === 2 ? 0.5 : 1; ui() })
 $('soundBtn').addEventListener('click', () => { toggleSound(); ui() })
@@ -589,10 +589,10 @@ function manualPage(i: number) {
   document.querySelectorAll<HTMLElement>('.bpage').forEach(el => { el.hidden = +el.dataset.p! !== bPage })
   document.querySelectorAll('.btab').forEach(el => el.setAttribute('aria-selected', String(+(el as HTMLElement).dataset.p! === bPage)))
 }
-function briefQuick() { manualTo($('briefBody')); card().classList.remove('manual-mode'); $('briefBody').scrollTop = 0; $('beginBtn').textContent = 'Move out' }
+function briefQuick() { manualTo($('briefBody')); card().classList.remove('manual-mode'); $('briefBody').scrollTop = 0; $('beginBtn').textContent = 'Okay' }
 function briefShow(i: number) {
   manualTo($('briefBody')); card().classList.add('manual-mode'); manualPage(i)
-  $('briefBody').scrollTop = 0; $('beginBtn').textContent = bPage < B_PAGES - 1 ? 'Next ›' : 'Move out'
+  $('briefBody').scrollTop = 0; $('beginBtn').textContent = bPage < B_PAGES - 1 ? 'Next ›' : 'Okay'
 }
 document.querySelectorAll<HTMLElement>('.btab').forEach(el => el.addEventListener('click', () => { if ($('pf').hidden) briefShow(+el.dataset.p!); else { manualPage(+el.dataset.p!); $('pfSheet').scrollTop = 0 } }))
 $('bPrev').addEventListener('click', () => (bPage ? briefShow(bPage - 1) : briefQuick()))
@@ -621,7 +621,7 @@ function fillBrief() {
   $('bName').innerHTML = /^Operation\s/i.test(mission.name) ? `Operation<br>${name.replace(/[&<>]/g, '')}` : name.replace(/[&<>]/g, '')
   $('bOrders').textContent = B.orders
   if (sim) drawBriefMap($('bMap'), mission, sim, [rend.terrain, rend.scrubLayer], B.marks)
-  $('bMission').innerHTML = mission.briefing.intro + (mission.briefing.tip ? `<p class="sub">Tip: ${mission.briefing.tip}</p>` : ''); $('bRules').innerHTML = mission.briefing.rules.map(r => `<li>${r}</li>`).join('')
+  $('bMission').innerHTML = mission.briefing.intro + (mission.briefing.tip ? `<p class="sub">Tip: ${mission.briefing.tip}</p>` : '')
   const c = fileNo(mission)
   $('briefEyebrow').textContent = mission.coach ? 'Training · Boot camp' : c == null ? `${mission.biome} · Field test` : `Chapter ${roman(c + 1)} · ${CAMPAIGNS[c].tab}`
   $('brandSub').textContent = `${mission.name} · ${mission.sub.toLowerCase()}`
@@ -648,7 +648,7 @@ function openPause(tab: 'orders' | 'radio' | 'manual') {
 function closePause() { $('pf').hidden = true; paused = false; ui() }
 document.querySelectorAll<HTMLElement>('#pf .ctab').forEach(b => b.addEventListener('click', () => openPause(b.dataset.t as 'orders' | 'radio' | 'manual')))
 $('pfBack').addEventListener('click', closePause)
-$('pfAbandon').addEventListener('click', () => { if (armed('pfAbandon', 'Abandon operation', 'Sure? Tap again')) { $('pf').hidden = true; paused = false; openMissions() } })
+$('pfAbandon').addEventListener('click', () => { if (armed('pfAbandon', 'Quit', 'Sure? Tap again')) { $('pf').hidden = true; paused = false; openMissions() } })
 
 // ---------------- quartermaster: requisition form QM-7, powers only ----------------
 let qmSel: PowerId[] = []
