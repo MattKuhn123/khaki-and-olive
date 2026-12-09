@@ -553,7 +553,7 @@ function armed(id: string, label: string, sure: string) {
   if (performance.now() > restartArm) { restartArm = performance.now() + 3000; b.textContent = sure; b.classList.add('warn'); setTimeout(() => { b.textContent = label; b.classList.remove('warn') }, 3000); return false }
   restartArm = 0; b.textContent = label; b.classList.remove('warn'); return true
 }
-$('restartBtn').addEventListener('click', () => { if (armed('restartBtn', 'Restart', 'Sure? Tap again')) { $('pf').hidden = true; startGame(loadout) } })
+$('restartBtn').addEventListener('click', () => { if (armed('restartBtn', 'Restart', 'Confirm?')) { $('pf').hidden = true; startGame(loadout) } })
 // normal, fast, then slow for more reaction time (Matt's ask): 1x -> 2x -> half speed -> 1x
 $('speedBtn').addEventListener('click', () => { speedMul = speedMul === 1 ? 2 : speedMul === 2 ? 0.5 : 1; ui() })
 $('soundBtn').addEventListener('click', () => { toggleSound(); ui() })
@@ -596,7 +596,6 @@ function briefShow(i: number) {
 }
 document.querySelectorAll<HTMLElement>('.btab').forEach(el => el.addEventListener('click', () => { if ($('pf').hidden) briefShow(+el.dataset.p!); else { manualPage(+el.dataset.p!); $('pfSheet').scrollTop = 0 } }))
 $('bPrev').addEventListener('click', () => (bPage ? briefShow(bPage - 1) : briefQuick()))
-$('bManual').addEventListener('click', () => briefShow(0))
 document.querySelectorAll('.order-word').forEach(el => { const w = touchUI ? 'hold on' : 'right-click'; el.textContent = el.classList.contains('cap') ? w[0].toUpperCase() + w.slice(1) : w })
 if (!touchUI) document.querySelectorAll('.tap-word').forEach(el => (el.textContent = el.textContent === 'tap' ? 'click' : 'Click'))
 document.querySelectorAll<HTMLElement>('[data-stat]').forEach(el => { el.textContent = String(el.dataset.stat!.split('.').reduce((o: any, k) => o?.[k], STATS)) })
@@ -648,7 +647,7 @@ function openPause(tab: 'orders' | 'radio' | 'manual') {
 function closePause() { $('pf').hidden = true; paused = false; ui() }
 document.querySelectorAll<HTMLElement>('#pf .ctab').forEach(b => b.addEventListener('click', () => openPause(b.dataset.t as 'orders' | 'radio' | 'manual')))
 $('pfBack').addEventListener('click', closePause)
-$('pfAbandon').addEventListener('click', () => { if (armed('pfAbandon', 'Quit', 'Sure? Tap again')) { $('pf').hidden = true; paused = false; openMissions() } })
+$('pfAbandon').addEventListener('click', () => { if (armed('pfAbandon', 'Quit', 'Confirm?')) { $('pf').hidden = true; paused = false; openMissions() } })
 
 // ---------------- quartermaster: requisition form QM-7, powers only ----------------
 let qmSel: PowerId[] = []
@@ -672,7 +671,6 @@ function deploy(p: PowerId[]) {
   startGame(loadout)
 }
 $('qmDeploy').addEventListener('click', () => deploy(qmSel))
-$('qmStd').addEventListener('click', () => deploy(mission.standardPowers))
 $('qmBack').addEventListener('click', () => { $('qm').hidden = true; $('brief').hidden = false; briefQuick() })
 
 // ---------------- title screen: painted scene, opens silent; first press = Theme 5 + title, Start = outro ----------------
@@ -785,9 +783,9 @@ function frame(now: number) {
     part('effects', () => rend.step(dt * speedMul))
   } else if (sim?.over) part('effects', () => { drainEvents(); rend.step(dt) })
   if (secPop && (!sim || sim.over || !running)) closeSecPop()
-  // The title (and, on a laptop, the full-window desk menus) cover the map completely: skip drawing it,
+  // The title, the operations desk (all screens) and, on a laptop, the other desk menus cover the map completely: skip drawing it,
   // so phones spend their time on the music synth instead (it crackled while the map kept redrawing).
-  const covered = !$('title').hidden || (!phoneQ() && !running && ['ms', 'brief', 'qm'].some(id => !$(id).hidden))
+  const covered = !$('title').hidden || (!running && !$('ms').hidden) || (!phoneQ() && !running && ['brief', 'qm'].some(id => !$(id).hidden))
   if (!covered) part('map', () => rend.render({ squads: selSquads(), all: allSel }, armedPower, !!armedCall))
   if (rend.screenLost > lostSeen) { lostSeen = rend.screenLost; glitch('map', 'the browser dropped the map picture; redrawn') }
   part('map', placeSecPop)

@@ -217,6 +217,13 @@
    Phones keep the single column above. */
 .qm-side{display:none}
 .mapcell{display:block}
+/* the operations list sits on the desk on phones too (Matt 2026-12-09), so the battle never shows behind it */
+#ms.dossier{background:
+    radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 35%,rgba(0,0,0,.6) 100%),
+    repeating-linear-gradient(91deg,rgba(0,0,0,.07) 0 2px,transparent 2px 11px,rgba(255,225,170,.035) 11px 13px,transparent 13px 29px),
+    repeating-linear-gradient(89.4deg,transparent 0 140px,rgba(0,0,0,.08) 140px 143px,transparent 143px 380px),
+    linear-gradient(180deg,#4b3a27,#35281b)}
+#ms .dsr-top{color:#e2cf9c}
 @media (min-width:821px){
   #ms.dossier,#brief.dossier,#qm.dossier{padding:clamp(16px,3vh,32px) clamp(20px,3.5vw,56px);background:
     radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 35%,rgba(0,0,0,.6) 100%),
