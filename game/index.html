@@ -397,24 +397,24 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
         <div class="typed bfoot"><span>MG › Bazooka › Tank › MG</span></div>
       </section>
       <div class="btabs" id="bTabs" role="tablist"><button class="btab" type="button" role="tab" data-p="0" aria-selected="true">Mission</button><button class="btab" type="button" role="tab" data-p="1" aria-selected="false">Units</button><button class="btab" type="button" role="tab" data-p="2" aria-selected="false">Orders</button><button class="btab" type="button" role="tab" data-p="3" aria-selected="false">Support</button></div>
-      <section class="bpage manual" data-p="0"><div id="bMission"></div><ul id="bRules"></ul></section>
+      <section class="bpage manual" data-p="0"><div id="bMission"></div></section>
     <section class="bpage manual" data-p="1" hidden><h3>Units</h3><div class="tablewrap"><table>
-      <tr><th>Unit</th><th>Beats</th><th>How it works</th></tr>
-      <tr><td>Riflemen</td><td>Nobody in particular</td><td>Rifles 1 and Rifles 2 to start. The dead stay dead, but you can call a fresh squad (the rifle icon under the squads) as often as you like, up to 4 on the field. Close to a tank they lob grenades.</td></tr>
-      <tr><td>MG team</td><td>Bazookas</td><td>Two machine gunners lying prone. Long tracer bursts shred and pin infantry. Bullets just spark off tanks.</td></tr>
-      <tr><td>Bazookas</td><td>Tanks</td><td>Two rocket men. A slow rocket wrecks armor, but it overshoots small men.</td></tr>
-      <tr><td>Tank</td><td>MG teams</td><td>Bullets bounce off. The cannon bursts where it lands. Bazookas kill it.</td></tr>
-      <tr><td>Flamer</td><td>Dug-in men</td><td>Burns men out of cover up close. Ignores cover. A panic button: few of them, long wait.</td></tr>
+      <tr><th>Unit</th><th>Counters</th></tr>
+      <tr><td>Riflemen</td><td>Nobody in particular</td></tr>
+      <tr><td>MG team</td><td>Bazookas</td></tr>
+      <tr><td>Bazookas</td><td>Tanks</td></tr>
+      <tr><td>Tank</td><td>MG teams</td></tr>
+      <tr><td>Flamer</td><td>Dug-in men</td></tr>
     </table></div><p class="sub">Specials come from the call-in buttons (the icons under the squads). Each has a small pool and a wait between calls. Press one, then tap one of your lit command posts to bring it in there (with only one post, it comes straight in). Lost units never come back.</p></section>
     <section class="bpage manual" data-p="2" hidden><h3>Orders</h3><div class="howto"><div><b>1</b><span class="tap-word">Tap</span> a squad</div><div><b>2</b><span class="order-word cap">Hold on</span> a sector</div><div><b>3</b>Attack or Defend</div></div><p class="sub">The map is split into sectors, like a field map: letters across the top, numbers down the side. Pick a squad, <span class="order-word">tap</span> a sector (or an enemy in it), then choose. <span class="tap-word">Tap</span> open ground (or a picked squad's card again) to unpick it. Esc works too on a laptop.</p><div class="tablewrap"><table>
       <tr><th>Order</th><th>What the squad does</th></tr>
       <tr><td>Attack</td><td>Runs in, shooting on the move, and hunts down every enemy inside the sector: machine gunners pin, riflemen sneak round enemies behind cover, the rest charge. Storms any objective in it. Once it's clear, they hold it. The sector shows red, then blue.</td></tr>
       <tr><td>Defend</td><td>Goes in carefully, stopping to shoot back, takes the best cover inside the sector and fights anything that comes in. Never leaves it. The sector shows blue.</td></tr>
       <tr><td>Your tank or truck</td><td>Hold on it (right-click on a laptop) to escort it: the squad sticks close and shoots anything that comes near.</td></tr>
-    </table></div><p class="sub">On the way, an order never changes: only being pinned down stops a squad, and the radio says where. <b>Digging in:</b> anyone (olive too) who sits still for <span data-stat="digIn.time">20</span> s digs in. Dug-in men take less damage and are harder to pin until they move again. Flames, artillery and airstrikes ignore it. <b>Fall back</b> is the ↩ button at the end of the squad cards (or H): the squad sprints back to where it came in. A squad sitting quietly in cover lies low and is harder to spot. A missed bullet keeps flying and can hit the next olive behind the target.</p></section>
+    </table></div></section>
     <section class="bpage manual" data-p="3" hidden><h3>Support powers</h3><p class="sub"><span class="tap-word">Tap</span> a power, then <span class="tap-word">tap</span> the map. Timer powers recharge. Big booms cost command points (CP), earned by killing, capturing and surviving waves. They only hurt olive.</p><p class="sub"><b>Aiming:</b> for an airstrike or napalm, press and drag the way the plane should fly. For artillery, press and drag outward to spread the shells wider.</p><p class="sub"><b>Flares:</b> a squad in trouble pops a red flare and asks for a power, and that power's button flashes. <span class="tap-word">Tap</span> it once to see the flare, and again to drop the power on it.</p><div class="tablewrap"><table id="bPowers"></table></div></section>
     </div>
-    <div class="dsr-nav"><button id="bPrev" type="button">‹ Back</button><button id="bManual" type="button">Field manual</button><button class="go" id="beginBtn" type="button">Move out</button></div>
+    <div class="dsr-nav"><button id="bPrev" type="button">‹ Back</button><button id="bManual" type="button">How to Play</button><button class="go" id="beginBtn" type="button">Okay</button></div>
   </div>
 </div>
 
@@ -430,7 +430,7 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
       <div class="formfoot"><div class="rstamp" id="qmStamp"><small>Requisition left</small><b id="qmBudget"></b></div></div>
     </div>
     <div class="qm-side" aria-hidden="true"><div class="mapcell"><div class="clipmap"><div class="bmap" id="qmMap"></div></div></div></div>
-    <div class="dsr-nav"><button id="qmStd" type="button">Standard issue</button><button class="go" id="qmDeploy" type="button">Deploy</button></div>
+    <div class="dsr-nav"><button id="qmStd" type="button">Standard issue</button><button class="go" id="qmDeploy" type="button">Play</button></div>
   </div>
 </div>
 
@@ -455,7 +455,7 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
 <div class="modal dossier" id="pf" hidden>
   <div class="dsr" role="dialog" aria-label="Paused">
     <div class="dsr-top"><span id="pfClock">Paused</span><span id="pfOp"></span></div>
-    <div class="ctabs" role="tablist"><button class="ctab" type="button" role="tab" data-t="orders">Orders</button><button class="ctab" type="button" role="tab" data-t="manual">Field manual</button><button class="ctab" type="button" role="tab" data-t="radio">Radio set</button></div>
+    <div class="ctabs" role="tablist"><button class="ctab" type="button" role="tab" data-t="orders">Orders</button><button class="ctab" type="button" role="tab" data-t="manual">How to Play</button><button class="ctab" type="button" role="tab" data-t="radio">Sound</button></div>
     <div class="sheet" id="pfSheet">
       <section class="pf-sec" data-t="orders">
         <h2 class="stencil" id="pfName" style="font-size:22px;margin:0 0 8px"></h2>
@@ -467,10 +467,9 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
       <section class="pf-sec setlist" data-t="radio" hidden>
         <button id="soundBtn" type="button">Sound on</button>
         <button id="musicBtn" type="button">Music</button>
-        <button id="restartBtn" type="button">Restart operation</button>
       </section>
     </div>
-    <div class="dsr-nav"><button id="pfAbandon" type="button">Abandon operation</button><button class="go" id="pfBack" type="button">Back to it</button></div>
+    <div class="dsr-nav"><button id="pfAbandon" type="button">Quit</button><button id="restartBtn" type="button">Restart</button><button class="go" id="pfBack" type="button">Play</button></div>
   </div>
 </div>
 <div id="title" hidden>
