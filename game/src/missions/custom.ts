@@ -20,6 +20,7 @@ import { wirePieces } from '../sim/wire'
 import type { Side, Squad } from '../sim/types'
 import { Convoy, polyLen, route, type Route } from './convoy'
 import { garrisons } from './garrisons'
+import { allies, alliesTick } from './allies'
 import type { Chip, MissionDef, ObstacleSpec } from './types'
 import { pointShort } from './types'
 
@@ -259,7 +260,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
   const goalRibbons = (m: CustomMap) => {
     const g = goalOf(m)
     return [...(g === 'escort' ? ['convoy'] : []), ...(m.crossings.some(sapped) ? ['bridge'] : []), 'buster', ...(m.powers.includes('air') ? ['bombs'] : []), 'rain',
-      ...(m.points.some(p => !p.base) ? ['biggun'] : []), ...(m.waves.some(w => w.truck) ? ['road'] : []), 'grunt']
+      ...(m.points.some(p => !p.base) ? ['biggun'] : []), ...(m.waves.some(w => w.truck) ? ['road'] : []), ...(m.garrisons.some(q => q.ally && q.cut) ? ['rescue'] : []), 'grunt']
   }
 
   return {
@@ -331,6 +332,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
         if (m.obstacles.some(o => o.k === 'pill')) out.push('Olive pillboxes: the gun in the slit tells you what to send. A tank for a machine gun; pin bazookas with MGs and rush them. Flamers burn out either.')
         if (m.obstacles.some(o => o.k === 'flak')) out.push('Olive flak: planes, drops and gunships inside its red circle may be shot down. Artillery still works. Shell it, or kill the crew.')
         if (m.obstacles.some(o => o.k === 'bld' && o.enter)) out.push('Some buildings can be entered: men inside are hard to hit and shoot out of the windows. Flamers and tank shells clear them out.')
+        if (m.garrisons.some(q => q.ally)) out.push(`Blue-gray squads are friendly units. They fight on their own; you can't give them orders.${m.garrisons.some(q => q.ally && q.cut) ? ' Get your men to a cut-off squad (red tag) to free it.' : ''}`)
         if (m.biome === 'alpine') out.push('Deep snow slows everyone off the roads.')
         return out
       },
@@ -341,7 +343,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       const roads = m.lines.filter(l => l.k === 'road')
       for (const r of roads) sim.world.paveRoads([r.pts], r.w / 2 + 4)
       if (m.biome === 'alpine') sim.world.offRoadCost = STATS.snow.pathCost
-      garrisons(sim, m.garrisons)
+      garrisons(sim, m.garrisons); allies(sim, m.garrisons)
       if (g === 'escort') {
         const R = escortRoad(m)!, end = R[R.length - 1]
         const dest = objectives(sim).sort((a, b) => Math.hypot(a.x - end.x, a.y - end.y) - Math.hypot(b.x - end.x, b.y - end.y))[0]
@@ -393,6 +395,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       }
     },
     tick(sim, dt) {
+      if ((sim.ms.allyT = (sim.ms.allyT ?? 0) - dt) <= 0) { sim.ms.allyT = 0.5; alliesTick(sim) }
       const cv = convoyOf(sim); if (cv) { cv.tick(dt); cv.settle() }
       if (sim.ms.targets) targetsTick(sim, dt)
       if (sim.ms.spans?.length) spansTick(sim, dt)

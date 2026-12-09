@@ -170,7 +170,7 @@ function flareCue() {
 }
 
 // ---------------- selection ----------------
-const liveSquads = () => sim ? sim.squads.filter(q => q.side === 'khaki' && !q.ally && q.role !== 'convoy' && q.members.some(m => m.alive)) : []
+const liveSquads = () => sim ? sim.squads.filter(q => q.side === 'khaki' && q.role !== 'convoy' && q.role !== 'ally' && q.members.some(m => m.alive)) : []
 const selSquads = () => !selected ? [] : allSel ? liveSquads() : [selected]
 function select(sq: Squad | null) { if (!sq || !sq.members.some(m => m.alive)) return; const first = !selected; selected = sq; allSel = false; armedPower = null; doneTip('select'); if (first) queueTip('order'); ui() }
 /** Unpick: nobody selected, so map taps no longer open the Attack/Defend pop-up. */
@@ -184,7 +184,7 @@ function buildCards() {
   const all = document.createElement('button'); all.type = 'button'; all.className = 'squad allcard'; all.id = 'sq-all'
   all.innerHTML = '<span class="sq-name">All</span><span class="sq-order">every squad</span>'; all.addEventListener('click', () => (allSel ? deselect() : selectAll())); box.appendChild(all)
   if (!sim) return
-  for (const sq of sim.squads.filter(s => s.side === 'khaki' && !s.ally && s.role !== 'convoy' && s.members.some(m => m.alive))) {
+  for (const sq of sim.squads.filter(s => s.side === 'khaki' && s.role !== 'convoy' && s.role !== 'ally' && s.members.some(m => m.alive))) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'squad' + (sq.role !== 'rifle' ? ' special' : '')
     const role = sq.role === 'rifle' ? 'Riflemen' : sq.role === 'para' ? 'Paratroopers' : STATS.specials[sq.special!].label
     b.id = 'sq-' + sq.num
@@ -220,7 +220,7 @@ function fallBack(sq: Squad) {
 function updateCards() {
   if (!sim) return
   // specials come and go: rebuild when the set of living squads changes
-  const want = sim.squads.filter(s => s.side === 'khaki' && s.role !== 'convoy' && s.members.some(m => m.alive))
+  const want = sim.squads.filter(s => s.side === 'khaki' && s.role !== 'convoy' && s.role !== 'ally' && s.members.some(m => m.alive))
   if (want.length !== cardEls.size || want.some(s => !cardEls.has(s))) buildCards()
   for (const [sq, b] of cardEls) {
     const al = sq.members.filter(m => m.alive)
@@ -447,7 +447,7 @@ function tapAt(e: PointerEvent) {
   // a chip on the map edge stands for a squad off screen: tapping it also brings the map round to that squad
   if (tag) { select(tag.sq); if (tag.edge) { const c = centroid(tag.sq.members.filter(m => m.alive)); rend.centerOn(c.x, c.y) } return }
   let best: Squad | null = null, bd = Math.max(16, 26 / rend.view.sc)
-  for (const u of sim.units) if (u.alive && u.side === 'khaki' && u.squad.role !== 'convoy') { const d = dist(u, p) - (u.armored ? 12 : 0); if (d < bd) { bd = d; best = u.squad } }
+  for (const u of sim.units) if (u.alive && u.side === 'khaki' && u.squad.role !== 'convoy' && u.squad.role !== 'ally') { const d = dist(u, p) - (u.armored ? 12 : 0); if (d < bd) { bd = d; best = u.squad } }
   if (best) { select(best); return }
   // open ground (or an enemy): a tap or left-click unpicks. Orders are the long-press / right-click (Matt's ask)
   if (selected) deselect()
@@ -568,7 +568,7 @@ window.addEventListener('keydown', e => {
   if (k === ' ') { e.preventDefault(); if (!sim.over) openPause('orders'); return }
   if (sim.over) return
   if (k === '0') return selectAll()
-  if (k >= '1' && k <= '9') return select(sim.squads.find(s => s.side === 'khaki' && s.role !== 'convoy' && s.num === +k && s.members.some(m => m.alive)) ?? null)
+  if (k >= '1' && k <= '9') return select(sim.squads.find(s => s.side === 'khaki' && s.role !== 'convoy' && s.role !== 'ally' && s.num === +k && s.members.some(m => m.alive)) ?? null)
   const ck: Record<string, SpecialId> = { g: 'mg', b: 'bazooka', t: 'tank', f: 'flame', e: 'engineer' }
   if (ck[k] && sim.roster.includes(ck[k])) return callIn(ck[k])
   if (k === 'r') return callRifles()

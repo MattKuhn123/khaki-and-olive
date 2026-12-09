@@ -1,0 +1,66 @@
+// Allies: khaki squads on the map that you don't command (role 'ally'). They are placed in the map lab
+// like olive squads (a GarrisonSpec with ally: true) and run on a script, like olive does:
+//   - no route: they dig in where they stand and hold;
+//   - a route: they push through its stops once, in order, fighting as they go, and hold the last;
+//   - cut off: they hold where they stand until one of your men reaches them with no olive close,
+//     which frees them (command points, the radio cheers) and starts their route, if they have one;
+//   - at: they turn up that many seconds in, where they were placed (say, at the map's edge).
+// They wear blue-gray plastic, get no squad card and keep off the radio but for these lines.
+// Losing them never loses the mission and never counts against you.
+import { STATS } from '../data/stats'
+import type { GarrisonSpec } from '../data/maps'
+import { centroid, type Sim } from '../sim/sim'
+import { sectorName } from '../sim/sectors'
+import type { Squad } from '../sim/types'
+
+/** Put the map's allies on it (now, or at their time). */
+export function allies(sim: Sim, list: GarrisonSpec[]) {
+  for (const g of list.filter(q => q.ally)) {
+    if (g.at && g.at > 0) sim.script.after(g.at, () => { const sq = placeAlly(sim, g); sim.radio('CMD', `${sq.name} coming in at ${sectorName(sim.sectorOf(centroid(sq.members)))}. They're with us.`) }, `${g.name} arrives`)
+    else placeAlly(sim, g)
+  }
+}
+
+/** One ally squad, on its spots, starting its script. */
+export function placeAlly(sim: Sim, g: GarrisonSpec): Squad {
+  const sq = sim.makeSquad('khaki', 'ally', g.name, g.key, g.men.map(m => sim.world.openPoint(m.x, m.y)), g.men.map(m => m.k))
+  if ((g.route?.length ?? 0) >= 2) sq.route = g.route!.map(p => ({ x: p.x, y: p.y }))
+  sq.wp = 0
+  if (g.cut) {
+    sq.cutOff = true; sim.stats.holdouts++
+    const c = centroid(sq.members); sim.issue(sq, 'defend', c.x, c.y, true)
+    sim.alert('CMD', `${sq.name} are cut off in ${sectorName(sim.sectorOf(c))}! Get to them!`, 'holdouts')
+  } else go(sim, sq)
+  return sq
+}
+
+/** Off it goes: the next stop of its route, or (none left) hold where it is. */
+function go(sim: Sim, sq: Squad) {
+  const al = sim.aliveOf(sq); if (!al.length) return
+  const r = sq.route
+  if (r && sq.wp < r.length - 1) { sq.wp++; const w = r[sq.wp]; sim.issue(sq, 'attack', w.x, w.y, true); return }
+  sq.wp = r ? r.length : 0
+  const c = centroid(al); sim.issue(sq, 'defend', c.x, c.y, true)
+}
+
+/** Every half second or so: free cut-off squads your men have reached, and walk the others on. */
+export function alliesTick(sim: Sim) {
+  const A = STATS.allies
+  for (const sq of sim.squads) {
+    if (sq.role !== 'ally') continue
+    const al = sim.aliveOf(sq); if (!al.length) continue
+    const c = centroid(al)
+    if (sq.cutOff) {
+      const mine = sim.units.some(u => u.alive && u.side === 'khaki' && u.squad.role !== 'ally' && u.squad.role !== 'convoy' && Math.hypot(u.x - c.x, u.y - c.y) <= A.reach)
+      const olive = sim.units.some(u => u.alive && u.side === 'olive' && Math.hypot(u.x - c.x, u.y - c.y) <= A.clear)
+      if (!mine || olive) continue
+      sq.cutOff = false; sim.stats.rescued++; sim.addCp(A.reward)
+      sim.callout(c.x, c.y - 20, `${sq.name.toUpperCase()} FREED · +${A.reward} CP`, '#e6d39e')
+      sim.radio(sq.name, sq.route ? 'Good to see you! We\'re back in the fight. Moving out!' : 'Good to see you! We\'re back in the fight!')
+      go(sim, sq); continue
+    }
+    // a route: on to the next stop once there with nobody left to shoot at
+    const r = sq.route
+    if (r && sq.wp < r.length && sq.arrived && !al.some(m => m.target?.alive)) go(sim, sq)
+  }
+}

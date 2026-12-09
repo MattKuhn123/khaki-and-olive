@@ -12,7 +12,11 @@ import type { Tier } from '../sim/difficulty'
 export interface ManSpec { k: UnitKind; x: number; y: number }
 /** An olive squad on the map at the start. route: a patrol, walking from stop to stop and round
  *  again until it meets khaki (without one, the squad digs in where it stands). */
-export interface GarrisonSpec { name: string; key: string; men: ManSpec[]; route?: Pt[] }
+/** A squad on the map: olive, or (ally) a khaki squad you don't command, scripted like olive.
+ *  route: an olive patrol walks its stops round and round; an ally pushes through them once, fighting
+ *  as it goes, and holds the last. cut (allies): cut off, it holds until your men reach it.
+ *  at (allies): turns up this many seconds in, where it's placed (left out: there from the start). */
+export interface GarrisonSpec { name: string; key: string; men: ManSpec[]; route?: Pt[]; ally?: boolean; cut?: boolean; at?: number }
 export interface Medals { speed: [number, number]; carnage: [number, number, number]; thrift: [number, number, number] }
 
 /** What every mission's map has. */

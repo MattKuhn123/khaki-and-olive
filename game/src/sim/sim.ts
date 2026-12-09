@@ -93,7 +93,7 @@ export class Sim {
   roster: SpecialId[]
   rifles: RifleState = { readyAt: STATS.riflemen.firstReady, called: 0 }
   stats: GameStats = {
-    kLost: 0, riflesLost: 0, specialsLost: 0, specialsSaved: 0, oLost: 0, specialsCalled: 0, respawns: 0, multi: 0, multiBonus: 0, bestBlast: 0,
+    kLost: 0, alliesLost: 0, holdouts: 0, rescued: 0, riflesLost: 0, specialsLost: 0, specialsSaved: 0, oLost: 0, specialsCalled: 0, respawns: 0, multi: 0, multiBonus: 0, bestBlast: 0,
     trucks: 0, tanksKilled: 0, bazookaTankKills: 0, ff: 0, squadsWiped: 0, airBest: 0, artyBest: 0, tankCap: false, oliveTanksSeen: 0,
   }
   over: { result: 'win' | 'lose'; t: number } | null = null
@@ -146,6 +146,7 @@ export class Sim {
   callout(x: number, y: number, text: string, col: string) { this.emit({ e: 'callout', x, y, text, col }) }
   banner(t: string, p: string) { this.emit({ e: 'banner', t, p }) }
   say(sq: Squad, key: string, text: string, gap: number, s?: string) {
+    if (sq.role === 'ally') return false // allies keep off the net but for their own scripted lines (src/sim/allies.ts)
     if (this.t - (sq.lastMsg[key] ?? -999) < gap) return false
     sq.lastMsg[key] = this.t; this.radio(sq.name, text, { key, s }); return true
   }
@@ -172,7 +173,7 @@ export class Sim {
     this.squads.push(sq); return sq
   }
   renumber() { this.khakiSquads().forEach((q, i) => (q.num = i + 1)) }
-  khakiSquads() { return this.squads.filter(q => q.side === 'khaki' && q.role !== 'convoy' && !(q.role !== 'rifle' && q.dead)) }
+  khakiSquads() { return this.squads.filter(q => q.side === 'khaki' && q.role !== 'convoy' && q.role !== 'ally' && !(q.role !== 'rifle' && q.dead)) }
   aliveOf(sq: Squad) { return sq.members.filter(m => m.alive) }
   point(id: string) { return this.points.find(p => p.id === id)! }
   knownEnemies(side: Side) {
@@ -507,7 +508,7 @@ export class Sim {
     this.reqTimer = R.check
     if (this.t - this.lastReqAt < R.gap) return
     for (const sq of this.squads) {
-      if (sq.side !== 'khaki' || sq.ally || sq.role === 'convoy' || this.t - (sq.lastMsg.request ?? -999) < R.squadGap) continue
+      if (sq.side !== 'khaki' || sq.role === 'ally' || sq.role === 'convoy' || this.t - (sq.lastMsg.request ?? -999) < R.squadGap) continue
       const tr = this.trouble(sq); if (!tr) continue
       const k = (R.wants[tr.why] ?? []).find(w => w in STATS.powers && this.powerReady(w as PowerId)) as PowerId | undefined
       if (!k) continue
@@ -905,7 +906,8 @@ export class Sim {
       this.mission.onCargoLost?.(this, t)
       return
     }
-    if (khaki) { this.stats.kLost++; if (sq.role === 'special') this.stats.specialsLost++; else this.stats.riflesLost++ }
+    if (khaki && sq.role === 'ally') this.stats.alliesLost++
+    else if (khaki) { this.stats.kLost++; if (sq.role === 'special') this.stats.specialsLost++; else this.stats.riflesLost++ }
     else { this.stats.oLost++; this.addCp(STATS.commandPoints.perKill); if (t.armored) { this.stats.tanksKilled++; this.addCp(1) } }
     if (khaki && (this.burning || (src && src.side === 'khaki'))) this.stats.ff++
     if (this.blast && how === 'burst') { if (!khaki) this.blast.kills++; else if (this.blast.side === 'khaki') this.stats.ff++ }
@@ -922,7 +924,8 @@ export class Sim {
     else if (this.visK.has(t)) this.callout(t.x, t.y, 'OLIVE DOWN', '#e6d39e')
     if (khaki) {
       const left = this.aliveOf(sq).length
-      if (sq.role === 'special') { if (left === 0) this.radio('CMD', `We lost ${sq.name}. Make it count.`); else this.say(sq, 'down', `Lost one! ${left} left.`, 3) }
+      if (sq.role === 'ally') { if (left === 0) this.radio('CMD', `We lost ${sq.name}.`) }
+      else if (sq.role === 'special') { if (left === 0) this.radio('CMD', `We lost ${sq.name}. Make it count.`); else this.say(sq, 'down', `Lost one! ${left} left.`, 3) }
       else if (left === 0) { this.stats.squadsWiped++; this.radio('CMD', `We lost ${sq.name}. Send the next squad in!`) }
       else this.say(sq, 'down', how === 'burst' ? `Shell hit! ${left} left.` : how === 'burn' ? 'They\'re burning us!' : `Man down. ${left} left.`, 3)
     }
