@@ -213,6 +213,10 @@ export const STATS = {
       blind: ['uav'],
     } as Record<string, string[]>,
   },
+  // Allies (src/sim/allies.ts): khaki squads on the map you don't command. A cut-off one is freed once
+  // one of your men is within `reach` px of it with no olive within `clear` px; that pays `reward`
+  // command points. Freed, it goes on with its script.
+  allies: { reach: 90, clear: 140, reward: 3 },
   commandPoints: { start: 3, perKill: 0.25, perCapture: 2, perWave: 1, max: 15, lockout: 8 },
   quartermaster: { budget: 7, maxPowers: 4 },
 

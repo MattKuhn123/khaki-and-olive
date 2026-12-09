@@ -38,7 +38,8 @@ export interface Unit {
 
 /** What a squad is doing right now, shown on its map tag and card. */
 export type Activity = 'regroup' | 'pinned' | 'fallback' | 'escort' | 'flank' | 'pin' | 'attack' | 'capture' | 'moving' | 'fighting' | 'cover' | 'waiting' | 'dugin' | 'working'
-export type SquadRole = 'rifle' | 'special' | 'para' | 'olive' | 'convoy'
+/** ally: khaki, but scripted like olive and never yours to order: no card, blue-gray plastic (src/sim/allies.ts) */
+export type SquadRole = 'rifle' | 'special' | 'para' | 'olive' | 'convoy' | 'ally'
 export type OliveAI = 'garrison' | 'patrol' | 'assault' | null
 
 export interface Squad {
@@ -66,6 +67,8 @@ export interface Squad {
   engaged: boolean
   calledAt: number
   act?: Activity
+  /** a cut-off ally: holds where it is until your men reach it */
+  cutOff?: boolean
   status?: string    // a scripted squad's own map tag (the convoy says why it's halted)
 }
 
@@ -93,7 +96,10 @@ export interface Transport { id: number; x: number; y: number; ty: number; state
 export interface SeenRecord { x: number; y: number; t: number; e: Unit }
 
 export interface GameStats {
-  kLost: number; riflesLost: number; specialsLost: number; specialsSaved: number; oLost: number
+  kLost: number; riflesLost: number;
+  /** allies (src/sim/allies.ts): men lost (never counted in kLost), cut-off squads on the map, and how many were freed */
+  alliesLost: number; holdouts: number; rescued: number
+  specialsLost: number; specialsSaved: number; oLost: number
   specialsCalled: number; respawns: number
   multi: number; multiBonus: number; bestBlast: number
   trucks: number; tanksKilled: number; bazookaTankKills: number

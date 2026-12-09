@@ -4,6 +4,16 @@ How the game works under the hood. Each line is an automated test that checks th
 
 Regenerate with `npm run rulebook`.
 
+## Allies
+
+- ✓ An ally is khaki, but not yours: no squad card, no orders, not counted against the call-in cap
+- ✓ With no route it digs in where it stands and holds
+- ✓ With a route it pushes through the stops once, and holds the last one
+- ✓ One turning up later is not on the map until its time
+- ✓ A cut-off squad holds until one of your men is within 90 px with no olive within 140 px; that frees it for 3 command points
+- ✓ Olive close by keeps it cut off
+- ✓ Their men lost never count as yours, and freeing every cut-off squad earns "No man left behind"
+
 ## Boot camp: the tutorial
 
 - ✓ Each drill waits for the player: nothing happens until the order is given

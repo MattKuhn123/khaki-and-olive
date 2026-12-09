@@ -303,7 +303,7 @@ function endDrag() {
 }
 
 // ---------------- adding and removing ----------------
-type Tool = 'select' | 'arrow' | 'ring' | 'box' | 'note' | 'rock' | 'scrub' | 'bld' | 'house' | 'bags' | 'squad' | 'road' | 'river' | 'ravine' | 'wadi' | 'cliff' | 'wire' | 'traps' | 'marsh' | 'water' | 'paved' | 'ford' | 'bridge' | 'objective' | 'target' | 'entry' | 'gate' | 'mines' | 'pill' | 'flak'
+type Tool = 'select' | 'arrow' | 'ring' | 'box' | 'note' | 'rock' | 'scrub' | 'bld' | 'house' | 'bags' | 'squad' | 'ally' | 'road' | 'river' | 'ravine' | 'wadi' | 'cliff' | 'wire' | 'traps' | 'marsh' | 'water' | 'paved' | 'ford' | 'bridge' | 'objective' | 'target' | 'entry' | 'gate' | 'mines' | 'pill' | 'flak'
 let tool: Tool = 'select'
 /** A line or outline being drawn, dot by dot. */
 let drawing: { kind: LineKind | 'marsh' | 'water' | 'paved'; pts: Pt[] } | null = null
@@ -341,6 +341,7 @@ const TOOLS: { id: Tool; label: string; help: string }[] = [
   { id: 'bld', label: '+ Building', help: 'Click the map to drop a building: hard cover, blocks sight and movement.' },
   { id: 'bags', label: '+ Sandbags', help: 'Click the map to drop a sandbag wall: hard cover, low, see over it.' },
   { id: 'squad', label: '+ Olive squad', help: 'Click the map to drop a new olive squad (3 riflemen, dug in).' },
+  { id: 'ally', label: '+ Ally squad', help: 'Click the map to drop a friendly squad (4 riflemen, blue-gray) that fights on its own: the player can\'t order it. Pick it to cut it off, give it a route or a time to turn up.' },
   { id: 'pill', label: '+ Pillbox', help: 'Click the map to drop a concrete pillbox with an olive crew that never leaves it. Pick it to choose MG or bazookas. Send a tank at an MG, pin bazookas with MGs and rush them; flamers burn out either.' },
   { id: 'flak', label: '+ Flak gun', help: 'Click the map to drop a flak gun. While its crew lives, planes, drops and gunships inside its red circle may be shot down. Artillery still works. Drag the dot on the circle to size it.' },
 ]
@@ -368,9 +369,10 @@ function place(p: Pt) {
   }
   if (tool === 'pill') { const P = STATS.pillbox; d.obstacles.push({ k: 'pill', x: round(x - P.w / 2), y: round(y - P.h / 2), w: P.w, h: P.h, crew: 'mg' }); sel = { t: 'ob', i: d.obstacles.length - 1 }; done(true); return }
   if (tool === 'flak') { d.obstacles.push({ k: 'flak', x, y, r: STATS.flak.reach }); sel = { t: 'ob', i: d.obstacles.length - 1 }; done(true); return }
-  if (tool === 'squad') {
-    const n = d.garrisons.length + 1
-    d.garrisons.push({ name: `Olive squad ${n}`, key: 'X', men: [{ k: 'rifle', x: x - 26, y }, { k: 'rifle', x, y }, { k: 'rifle', x: x + 26, y }] })
+  if (tool === 'squad' || tool === 'ally') {
+    const n = d.garrisons.filter(g => !!g.ally === (tool === 'ally')).length + 1
+    if (tool === 'ally') d.garrisons.push({ name: `Ally squad ${n}`, key: 'A', ally: true, men: [{ k: 'rifle', x: x - 26, y }, { k: 'rifle', x, y }, { k: 'rifle', x: x + 26, y }, { k: 'rifle', x, y: y + 22 }] })
+    else d.garrisons.push({ name: `Olive squad ${n}`, key: 'X', men: [{ k: 'rifle', x: x - 26, y }, { k: 'rifle', x, y }, { k: 'rifle', x: x + 26, y }] })
     sel = { t: 'gar', g: d.garrisons.length - 1 }; tab = 'picked'
     setTool('select'); changed(false); buildTabs(); buildPane(); return
   }
@@ -584,11 +586,11 @@ function overlay() {
     const on = isSel({ t: 'gar', g }) || (sel?.t === 'man' && sel.g === g)
     for (let m = 0; m < G.men.length; m++) {
       const man = G.men[m], mon = isSel({ t: 'man', g, m })
-      ctx.strokeStyle = mon ? '#e27a3b' : on ? '#f4e8c4' : 'rgba(67,79,38,.7)'; ctx.lineWidth = (mon || on ? 2 : 1) * px
+      ctx.strokeStyle = mon ? '#e27a3b' : on ? '#f4e8c4' : G.ally ? 'rgba(62,79,99,.85)' : 'rgba(67,79,38,.7)'; ctx.lineWidth = (mon || on ? 2 : 1) * px
       ctx.beginPath(); ctx.arc(man.x, man.y, 8 * px + (man.k === 'tank' ? 10 : 0), 0, 7); ctx.stroke()
     }
     const t = tagAt(G)
-    label(`${G.key} · ${G.name}`, t.x, t.y, on ? '#1b1d16' : '#dfe6c8', on ? '#e27a3b' : 'rgba(67,79,38,.92)')
+    label(`${G.key} · ${G.name}${G.ally ? (G.cut ? ' · ally, cut off' : ' · ally') + (G.at ? ` · in at ${mmss(G.at)}` : '') : ''}`, t.x, t.y, on ? '#1b1d16' : '#dfe6c8', on ? '#e27a3b' : G.ally ? (G.cut ? 'rgba(200,69,47,.92)' : 'rgba(62,79,99,.92)') : 'rgba(67,79,38,.92)')
   }
   // the olive plan
   if (show.olive) {
@@ -596,8 +598,9 @@ function overlay() {
     // patrols: each walks its stops round and round
     if (!isBoot()) d.garrisons.forEach((G, g) => {
       const r = G.route; if (!r?.length) return
-      ctx.strokeStyle = 'rgba(67,79,38,.95)'; ctx.lineWidth = 2 * px; ctx.setLineDash([6 * px, 5 * px]); ctx.beginPath(); r.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.stroke(); ctx.setLineDash([])
-      r.forEach((q, i) => { handle(q.x, q.y, isSel({ t: 'route', g, i }), '#93a35a'); label(`${G.key} stop ${i + 1}`, q.x + 30 * px, q.y - 12 * px, '#dfe6c8', 'rgba(67,79,38,.92)') })
+      // an olive patrol loops; an ally walks its stops once and holds the last
+      ctx.strokeStyle = G.ally ? 'rgba(62,79,99,.95)' : 'rgba(67,79,38,.95)'; ctx.lineWidth = 2 * px; ctx.setLineDash([6 * px, 5 * px]); ctx.beginPath(); r.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); if (!G.ally) ctx.closePath(); ctx.stroke(); ctx.setLineDash([])
+      r.forEach((q, i) => { handle(q.x, q.y, isSel({ t: 'route', g, i }), G.ally ? '#8299b2' : '#93a35a'); label(`${G.key} stop ${i + 1}${G.ally && i === r.length - 1 ? ' · holds' : ''}`, q.x + 30 * px, q.y - 12 * px, '#dfe6c8', G.ally ? 'rgba(62,79,99,.92)' : 'rgba(67,79,38,.92)') })
     })
   }
   // painted ground, targets and wave entries on maps made here
@@ -901,8 +904,14 @@ function pickedPane() {
       h += `<h3>This man</h3><div class="row"><label for="fkind">Type</label><select id="fkind">${KINDS.map(k => `<option value="${k}" ${k === m.k ? 'selected' : ''}>${KIND_NAME[k]}</option>`).join('')}</select></div>`
     }
     const route = !dr ? D().garrisons[s.g]?.route : undefined
-    h += `<p class="note" style="margin-top:6px">${dr ? 'Drag the squad’s tag to move them all, or one man to move just him.' : route ? `A patrol: it walks its ${route.length} stops round and round until it runs into khaki, then fights where it is. Drag the stops on the map (show Olive plan).` : 'Dug in where it stands. Drag the squad’s tag to move them all, or one man to move just him.'}</p>`
-    if (!dr) h += `<div class="btns"><button id="patrol">${route ? 'Stop patrolling: dig in' : 'Make it a patrol'}</button></div>`
+    if (dr || !G.ally) h += `<p class="note" style="margin-top:6px">${dr ? 'Drag the squad’s tag to move them all, or one man to move just him.' : route ? `A patrol: it walks its ${route.length} stops round and round until it runs into khaki, then fights where it is. Drag the stops on the map (show Olive plan).` : 'Dug in where it stands. Drag the squad’s tag to move them all, or one man to move just him.'}</p>`
+    const AL = !dr && G.ally ? D().garrisons[s.g] : null
+    if (AL) {
+      h += `<p class="note" style="margin-top:6px">An ally: khaki in blue-gray plastic, no squad card, never takes orders. ${AL.cut ? 'Cut off: it holds where it stands until the player’s men reach it with no olive close; that frees it (+' + STATS.allies.reward + ' command points) and then ' : 'It '}${route ? `pushes through its ${route.length} stops once, fighting as it goes, and holds the last (show Olive plan to drag them).` : 'digs in where it stands and holds.'}</p>`
+      h += `<div class="row"><label for="fcut">Cut off<small>Needs rescuing: a side bonus, never the goal.</small></label><input type="checkbox" id="fcut" ${AL.cut ? 'checked' : ''}></div>`
+      h += `<div class="row"><label for="fat">Turns up at<small>Minutes:seconds in, where it's placed (say, the map's edge). Empty: there from the start.</small></label><input id="fat" value="${AL.at ? mmss(AL.at) : ''}" placeholder="from the start" style="width:84px"></div>`
+      h += `<div class="btns"><button id="patrol">${route ? 'No route: hold here' : 'Give it a route'}</button></div>`
+    } else if (!dr) h += `<div class="btns"><button id="patrol">${route ? 'Stop patrolling: dig in' : 'Make it a patrol'}</button></div>`
     if (dr) { if (s.t === 'man' && G.men.length > 1) h += del('Delete this man') }
     else h += del(s.t === 'man' ? 'Delete this man' : 'Delete the squad')
     pane.innerHTML = h
@@ -912,6 +921,10 @@ function pickedPane() {
       else { const c = centroid(Gs.men); Gs.route = [{ x: round(c.x), y: round(c.y) }, { x: clampX(c.x + 200), y: round(c.y) }, { x: clampX(c.x + 100), y: clampY(c.y + 140) }]; show.olive = true; ($('showOlive') as HTMLInputElement).checked = true }
       changed(false); buildPane()
     })
+    const fcut = document.getElementById('fcut') as HTMLInputElement | null
+    fcut?.addEventListener('change', () => { const A = D().garrisons[s.g]; if (fcut.checked) A.cut = true; else delete A.cut; changed(false); buildPane() })
+    const fat = document.getElementById('fat') as HTMLInputElement | null
+    fat?.addEventListener('change', () => { const A = D().garrisons[s.g], t = parseT(fat.value); if (fat.value.trim() && Number.isFinite(t) && t > 0) A.at = Math.round(t); else delete A.at; changed(false); buildPane() })
     document.getElementById('toDrill')?.addEventListener('click', () => { openDrills.add(s.g - DRILL); tab = 'drills'; buildTabs(); buildPane() })
     const fname = document.getElementById('fname') as HTMLInputElement | null, fkey = document.getElementById('fkey') as HTMLInputElement | null
     fname?.addEventListener('change', () => { G.name = fname.value.trim() || G.name; changed(false) })
@@ -928,8 +941,9 @@ function pickedPane() {
     }))
   } else if (s.t === 'route') {
     const r = d.garrisons[s.g].route!
-    h += `<p class="note">${esc(d.garrisons[s.g].name)} walks from stop to stop and round again.</p><div class="btns"><button id="addStop">Add a stop after this one</button></div>`
-    h += del(r.length > 2 ? 'Delete this stop' : 'Stop patrolling: dig in')
+    const ally = !!d.garrisons[s.g].ally
+    h += `<p class="note">${esc(d.garrisons[s.g].name)} ${ally ? 'pushes from stop to stop once and holds the last.' : 'walks from stop to stop and round again.'}</p><div class="btns"><button id="addStop">Add a stop after this one</button></div>`
+    h += del(r.length > 2 ? 'Delete this stop' : ally ? 'No route: hold here' : 'Stop patrolling: dig in')
     pane.innerHTML = h
     $('addStop').addEventListener('click', () => { const a = r[s.i], b = r[(s.i + 1) % r.length]; r.splice(s.i + 1, 0, { x: clampX((a.x + b.x) / 2 + 30), y: clampY((a.y + b.y) / 2 + 30) }); sel = { t: 'route', g: s.g, i: s.i + 1 }; changed(false); buildPane() })
   } else if (s.t === 'rally') {
@@ -1053,7 +1067,8 @@ function olivePane() {
   h += `<h3>Mortar barrage</h3><div class="row ${was && was.barrage !== c.barrage ? 'changed' : ''}"><label for="obar">Olive mortars start at<small>Minutes:seconds in, then every 80 to 110 s, on ${c.goal.type === 'escort' ? 'the lead truck' : 'what khaki holds'}. Empty: none.</small></label><input id="obar" class="t" value="${c.barrage != null ? mmss(c.barrage) : ''}" placeholder="none" style="width:84px"></div>`
   const sap = c.crossings.filter(q => q.sappers)
   if (sap.length) h += `<p class="note">Sappers: ${sap.map(q => `${q.sappers!.at.map(mmss).join(', ')} for the bridge in ${sectorOfPt(q)}`).join('; ')}. Pick the bridge on the map to change them.</p>`
-  h += `<h3>Olive on the map at the start</h3>` + garrisonList()
+  h += `<h3>Olive on the map at the start</h3>` + garrisonList(false)
+  if (c.garrisons.some(g => g.ally)) h += `<h3>Allies (they fight on their own)</h3>` + garrisonList(true)
   pane.innerHTML = h
   wireWaves(c.waves, () => { const l = c.waves[c.waves.length - 1]; if (!l) return { at: 120, rifles: 4, mg: 0, bazooka: 0, tanks: 0, from: 0 }; const n = { ...clone(l), at: l.at + 60 }; delete n.banner; return n })
   onNum('osq', v => { const n = Math.max(1, Math.min(20, Math.round(v))); if (n === 6) delete c.waveSquad; else c.waveSquad = n })
@@ -1063,9 +1078,9 @@ function olivePane() {
 }
 /** "C2": the sector a spot is in, on this map. */
 const sectorOfPt = (p: Pt) => sectorName(sectorAt(gridFor(W(), H(), D().sectors), p))
-function garrisonList() {
-  const count = (G: GarrisonSpec) => KINDS.map(k => [k, G.men.filter(m => m.k === k).length] as const).filter(([, n]) => n).map(([k, n]) => `${n} ${KIND_NAME[k]}`).join(', ') + (G.route ? ', patrolling' : '')
-  return `<div class="btns" style="flex-direction:column;align-items:stretch">` + garList().map(g => { const G = gar(g)!; return `<button data-gar="${g}" style="text-transform:none;letter-spacing:0;text-align:left"><b>${esc(G.key)} · ${esc(G.name)}</b> <small style="color:var(--muted)">${count(G)}</small></button>` }).join('') + `</div><p class="note">Add one with the + Olive squad tool.</p>`
+function garrisonList(ally = false) {
+  const count = (G: GarrisonSpec) => KINDS.map(k => [k, G.men.filter(m => m.k === k).length] as const).filter(([, n]) => n).map(([k, n]) => `${n} ${KIND_NAME[k]}`).join(', ') + (G.ally ? (G.cut ? ', cut off' : '') + (G.at ? `, in at ${mmss(G.at)}` : '') + (G.route ? ', with a route' : '') : G.route ? ', patrolling' : '')
+  return `<div class="btns" style="flex-direction:column;align-items:stretch">` + garList().filter(g => !!gar(g)!.ally === ally).map(g => { const G = gar(g)!; return `<button data-gar="${g}" style="text-transform:none;letter-spacing:0;text-align:left"><b>${esc(G.key)} · ${esc(G.name)}</b> <small style="color:var(--muted)">${count(G)}</small></button>` }).join('') + `</div><p class="note">Add one with the + Olive squad tool.</p>`
 }
 
 // ---------------- boot camp's drills (the Drills tab) ----------------
