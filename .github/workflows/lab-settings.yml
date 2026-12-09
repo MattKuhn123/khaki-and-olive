@@ -3,9 +3,10 @@ name: Lab settings to the game
 # A lab's "Send to game" button opens an issue titled "Lab settings: ..." holding the changes.
 # This writes them into the data files (game/scripts/apply-lab.ts), runs the rulebook tests,
 # rebuilds every page and pushes the result to the lab-settings branch. That branch is rebuilt
-# from main on every send, replaying each lab's latest waiting send (see scripts/apply-lab.ts). The issue then gets an
-# "Open the pull request" link (Actions here may not open or approve PRs themselves), or, when
-# that PR is already open, the changes are added to it, so several sends gather in one PR.
+# from main on every send, replaying each lab's latest waiting send (see scripts/apply-lab.ts). The Action then
+# opens the Lab settings pull request itself (needs the repo setting "Allow GitHub Actions to create and approve
+# pull requests"; if that is off, the issue gets an "Open the pull request" link instead), or, when that PR is
+# already open, the changes are added to it, so several sends gather in one PR. It never approves or merges.
 # Only the repository owner's issues are acted on; anyone else's are left alone.
 
 on:
@@ -16,7 +17,7 @@ on:
 permissions:
   contents: write
   issues: write
-  pull-requests: read
+  pull-requests: write
 
 concurrency:
   group: lab-settings
@@ -118,9 +119,17 @@ jobs:
             printf '<details><summary>Balance report (3 games per bot)</summary>\n\n'; cat balance-report.md; printf '\n</details>\n'
           } > /tmp/round.md
           if [ -z "$PR" ]; then
-            # Actions may not open pull requests here (that setting also lets them approve), so Matt opens it with one tap
+            # Open the PR. If the repo setting that lets Actions open PRs is off, fall back to a one-tap link.
+            { echo "Closes #$ISSUE"; echo; cat /tmp/round.md; } > /tmp/prbody.md
+            PR=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f head="$BRANCH" -f base=main -f title="Lab settings" -F body=@/tmp/prbody.md --jq .number 2> /tmp/pr-err.txt || true)
+          fi
+          if [ -z "$PR" ]; then
+            cat /tmp/pr-err.txt || true
             link="https://github.com/$GITHUB_REPOSITORY/compare/main...$BRANCH?expand=1&title=Lab%20settings"
             { echo "Ready: [**Open the Lab settings pull request**]($link), then merge it to put these changes in the game. Later sends add to the same branch until it's merged."; echo; cat /tmp/round.md; } > /tmp/comment.md
+          elif [ -z "${{ steps.base.outputs.pr }}" ]; then
+            { echo "Ready: opened #$PR. Merge it to put these changes in the game. Later sends add to it until it's merged."; echo; cat /tmp/round.md; } > /tmp/comment.md
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/assignees" -f "assignees[]=$GITHUB_REPOSITORY_OWNER" > /dev/null || true
           else
             { echo "Added to #$PR. Merge it to put these changes in the game."; echo; cat /tmp/round.md; } > /tmp/comment.md
             gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@/tmp/round.md > /dev/null
