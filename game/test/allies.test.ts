@@ -103,4 +103,28 @@ describe('Allies', () => {
     s.end('win')
     expect(reportData(s).ribbons.find(r => r.id === 'rescue')?.on).toBe(true)
   })
+  it(`allied bazookas hunt olive tanks: the nearest one, wherever it is (aimed afresh every ${STATS.allies.retask} s as it moves); with none left they hold`, () => {
+    const baz = (x: number, y: number) => Array.from({ length: 4 }, (_, i) => ({ k: 'bazooka', x: x + i * 22, y }))
+    const s = sim([{ name: 'Hatchet', key: 'H', ally: true, men: baz(150, 450) }])
+    const a = ally(s)
+    // two dug-in tanks, both out of sight: a nearer one, and one far across the map
+    const near = place(s, 'olive', ['tank'], 150, 120), farT = place(s, 'olive', ['tank'], 800, 120)
+    run(s, 2)
+    expect(a.hunting).toBe(true)
+    expect(a.order.target).toBe(near.members[0])
+    run(s, 90)
+    expect(near.members[0].alive).toBe(false)
+    expect(farT.members[0].alive).toBe(false) // then the next one
+    run(s, 2)
+    expect(a.hunting).toBe(false)
+  })
+  it('a cut-off squad of bazookas holds where it is until freed, tanks or not', () => {
+    const baz = Array.from({ length: 4 }, (_, i) => ({ k: 'bazooka', x: 150 + i * 22, y: 450 }))
+    const s = sim([{ name: 'Hatchet', key: 'H', ally: true, cut: true, men: baz }])
+    const a = ally(s), c0 = at(s, a)
+    place(s, 'olive', ['tank'], 800, 100)
+    run(s, 20)
+    expect(a.hunting).toBeFalsy()
+    expect(far(at(s, a), c0)).toBeLessThan(60)
+  })
 })

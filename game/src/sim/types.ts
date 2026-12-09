@@ -69,6 +69,8 @@ export interface Squad {
   act?: Activity
   /** a cut-off ally: holds where it is until your men reach it */
   cutOff?: boolean
+  /** an ally carrying bazookas that has gone after olive armor (src/missions/allies.ts) */
+  hunting?: boolean
   status?: string    // a scripted squad's own map tag (the convoy says why it's halted)
 }
 

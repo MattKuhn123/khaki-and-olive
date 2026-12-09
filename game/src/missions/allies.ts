@@ -4,10 +4,12 @@
 //   - a route: they push through its stops once, in order, fighting as they go, and hold the last;
 //   - cut off: they hold where they stand until one of your men reaches them with no olive close,
 //     which frees them (command points, the radio cheers) and starts their route, if they have one;
-//   - at: they turn up that many seconds in, where they were placed (say, at the map's edge).
+//   - at: they turn up that many seconds in, where they were placed (say, at the map's edge);
+//   - bazookas: a squad carrying them (once free) hunts olive tanks, the nearest first, wherever they
+//     are; with no olive tank left it goes back to its route, or holds where it is.
 // They wear blue-gray plastic, get no squad card and keep off the radio but for these lines.
 // Losing them never loses the mission and never counts against you.
-import { STATS } from '../data/stats'
+import { familyOf, STATS } from '../data/stats'
 import type { GarrisonSpec } from '../data/maps'
 import { centroid, type Sim } from '../sim/sim'
 import { sectorName } from '../sim/sectors'
@@ -59,8 +61,28 @@ export function alliesTick(sim: Sim) {
       sim.radio(sq.name, sq.route ? 'Good to see you! We\'re back in the fight. Moving out!' : 'Good to see you! We\'re back in the fight!')
       go(sim, sq); continue
     }
+    if (hunt(sim, sq, al, c)) continue
     // a route: on to the next stop once there with nobody left to shoot at
     const r = sq.route
     if (r && sq.wp < r.length && sq.arrived && !al.some(m => m.target?.alive)) go(sim, sq)
   }
+}
+
+/** Allied bazookas go after olive armor: the nearest olive tank, wherever it is, aimed afresh every
+ *  STATS.allies.retask seconds. With none left they carry on with their route (or hold). */
+function hunt(sim: Sim, sq: Squad, al: Squad['members'], c: { x: number; y: number }): boolean {
+  if (!al.some(m => familyOf(m.kind) === 'rocket')) return false
+  const tanks = sim.units.filter(u => u.alive && u.side === 'olive' && u.armored)
+  if (!tanks.length) {
+    if (!sq.hunting) return false
+    sq.hunting = false
+    // back to the stop it was heading for (or, with no route, hold here)
+    if (sq.route && sq.wp > 0 && sq.wp < sq.route.length) { const w = sq.route[sq.wp]; sim.issue(sq, 'attack', w.x, w.y, true) } else go(sim, sq)
+    return true
+  }
+  const t = tanks.reduce((a, b) => (Math.hypot(a.x - c.x, a.y - c.y) <= Math.hypot(b.x - c.x, b.y - c.y) ? a : b))
+  if (!sq.hunting) sim.radio(sq.name, 'Tank hunting. We\'ll take care of their armor!')
+  if (!sq.hunting || sq.order.target !== t || sim.t - sq.order.at >= STATS.allies.retask) sim.issue(sq, 'attack', t.x, t.y, true, t)
+  sq.hunting = true
+  return true
 }

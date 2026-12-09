@@ -13,6 +13,8 @@ Regenerate with `npm run rulebook`.
 - ✓ A cut-off squad holds until one of your men is within 90 px with no olive within 140 px; that frees it for 3 command points
 - ✓ Olive close by keeps it cut off
 - ✓ Their men lost never count as yours, and freeing every cut-off squad earns "No man left behind"
+- ✓ Allied bazookas hunt olive tanks: the nearest one, wherever it is (aimed afresh every 5 s as it moves); with none left they hold
+- ✓ A cut-off squad of bazookas holds where it is until freed, tanks or not
 
 ## Boot camp: the tutorial
 
@@ -321,6 +323,13 @@ Regenerate with `npm run rulebook`.
 - ✓ Standard issue only picks powers the quartermaster offers
 
 ## The game's own maps (whatever the map lab makes of them) › Operation Brickyard
+
+- ✓ Loads and plays: nobody has won or lost at the start, and it runs a minute without a hitch
+- ✓ Has a goal: an objective to take or a job to do, and a khaki start
+- ✓ Everything sits on the map, and wave times rise
+- ✓ Standard issue only picks powers the quartermaster offers
+
+## The game's own maps (whatever the map lab makes of them) › Operation Wellhead
 
 - ✓ Loads and plays: nobody has won or lost at the start, and it runs a minute without a hitch
 - ✓ Has a goal: an objective to take or a job to do, and a khaki start
