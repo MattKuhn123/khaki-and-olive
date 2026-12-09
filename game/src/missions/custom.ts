@@ -16,7 +16,7 @@ import { segPointDist, type Pt } from '../sim/geom'
 import { isCargo, type Sim } from '../sim/sim'
 import { gridFor, sectorAt, sectorName } from '../sim/sectors'
 import { BRIDGE_END } from '../sim/jobs'
-import { wirePieces } from '../sim/wire'
+import { trapPieces, wirePieces } from '../sim/wire'
 import type { Side, Squad } from '../sim/types'
 import { Convoy, polyLen, route, type Route } from './convoy'
 import { garrisons } from './garrisons'
@@ -271,7 +271,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     get pitch() { return esc(M().briefing.pitch) },
     get size() { return M().size }, get mapSeed() { return M().seeds?.map ?? 3000 + this.number },
     get sectors() { return M().sectors },
-    get obstacles() { return [...waterPieces(M()), ...cliffPieces(M()), ...wirePieces(M().lines), ...M().obstacles] },
+    get obstacles() { return [...waterPieces(M()), ...cliffPieces(M()), ...wirePieces(M().lines), ...trapPieces(M().lines), ...M().obstacles] },
     /** the river (or ravine) under a bridge, once it goes */
     crossingWater(i) { return waterPieces(M(), i) },
     onCrossingDown(sim, i) { detour(sim, i) },
@@ -324,6 +324,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
         if (rivers || ravines) out.push(`${rivers && ravines ? 'Deep water and ravines stop' : rivers ? 'Deep water stops' : 'Ravines stop'} everyone. Cross at the fords and bridges.${rivers ? ' Wading a ford is slow.' : ''}`)
         if (m.lines.some(l => l.k === 'cliff')) out.push('Nobody climbs the cliffs. Go round them; you can still shoot over.')
         if (m.lines.some(l => l.k === 'wire')) out.push('Men can\'t get through barbed wire. Drive a tank or truck over it to flatten a gap, or send engineers to cut one.')
+        if (m.lines.some(l => l.k === 'traps')) out.push(`Tanks and trucks can't get through tank traps${g === 'escort' ? ', and the convoy stops at them' : ''}. Men walk through. Send engineers to blow a gap.`)
         if (m.areas.some(a => a.k === 'marsh')) out.push('Marsh bogs men down and nearly stops tanks. Roads across it are fine.')
         const blows = m.crossings.some(c => c.k === 'bridge' && c.blow) || m.obstacles.some(o => o.k === 'bld' && o.blow)
         const fixes = m.crossings.some(c => c.k === 'bridge' && c.broken) || m.obstacles.some(o => o.k === 'gate')

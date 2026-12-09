@@ -12,7 +12,7 @@ import type { Heli, Job, Side, SimEvent, Squad, Unit } from '../sim/types'
 
 /** How high gunships fly above their shadows, in map px. */
 const HELI_ALT = 42
-import { drawBuilding, drawCrossing, drawFlakGun, drawWire, paintTerrain, resFor, rr } from './terrain'
+import { drawBuilding, drawCrossing, drawFlakGun, drawTraps, drawWire, paintTerrain, resFor, rr } from './terrain'
 import { flakLive } from '../sim/emplacements'
 import { hasEngineers } from '../sim/jobs'
 import * as F from './figures'
@@ -681,10 +681,10 @@ export class Renderer {
     const { sc, ox, oy, cw, ch } = this.view, x0 = -ox / sc - 40, y0 = -oy / sc - 40, x1 = (cw - ox) / sc + 40, y1 = (ch - oy) / sc + 40
     for (const j of sim.jobs) {
       if (j.seg) {
-        // barbed wire, a stretch at a time (only what's on screen); with engineers picked, the stretches
+        // barbed wire and tank traps, a stretch at a time (only what's on screen); with engineers picked, the stretches
         // left to cut are traced in dashes, and the one being cut shows its progress
         if (j.x + j.r < x0 || j.x - j.r > x1 || j.y + j.r < y0 || j.y - j.r > y1) continue
-        drawWire(ctx, j.seg, j.done, biome, sc)
+        if (j.k === 'traps') drawTraps(ctx, j.seg, j.done, biome, sc); else drawWire(ctx, j.seg, j.done, biome, sc)
         if (j.done) continue
         if (eng) { const g = j.seg, nx = -Math.sin(j.a) * (g.w / 2 + 5), ny = Math.cos(j.a) * (g.w / 2 + 5); ctx.strokeStyle = `rgba(226,122,59,${0.45 + 0.3 * Math.sin(t * 4)})`; ctx.lineWidth = 1.6 / sc; ctx.setLineDash([5 / sc, 4 / sc]); ctx.beginPath(); for (const k of [1, -1]) { ctx.moveTo(g.a.x + nx * k, g.a.y + ny * k - 5); ctx.lineTo(g.b.x + nx * k, g.b.y + ny * k - 5) } ctx.stroke(); ctx.setLineDash([]) }
         if (j.work > 0) { const R0 = 16; ctx.strokeStyle = 'rgba(20,20,20,.5)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(j.x, j.y - 6, R0, 0, 7); ctx.stroke(); ctx.strokeStyle = '#e6d39e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(j.x, j.y - 6, R0, -Math.PI / 2, -Math.PI / 2 + Math.min(1, j.work / STATS.engineers.work) * Math.PI * 2); ctx.stroke() }

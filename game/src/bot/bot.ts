@@ -55,8 +55,8 @@ export class Bot {
     const rifles = squads.filter(q => q.role === 'rifle' || q.role === 'para'), specials = squads.filter(q => q.role === 'special' && !hasEngineers(q))
     const known = s.knownEnemies('khaki')
     const threatAt = (p: { x: number; y: number }, r = 260) => known.filter(e => Math.hypot(e.x - p.x, e.y - p.y) < r).length
-    this.engineers(squads.filter(q => q.role === 'special' && hasEngineers(q)), base)
     const cv: Convoy | null = s.ms.convoy ?? null, lead = cv?.lead() ?? null
+    this.engineers(squads.filter(q => q.role === 'special' && hasEngineers(q)), base, cv?.why === 'traps' ? lead : null)
     const objs = s.points.filter(p => !p.base)
     const targets = (s.mission.targets?.(s) ?? []).filter(t => !t.dead)
     const near = (from: { x: number; y: number }, list: { x: number; y: number }[]) => list.slice().sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y))[0]
@@ -101,17 +101,20 @@ export class Bot {
     this.usePowers(known, at)
   }
 
-  /** Engineers open the way: gates, broken bridges and minefields, nearest first, then gaps in barbed wire (blowing things up is left to
+  /** Engineers open the way: gates, broken bridges and minefields, nearest first, then gaps in barbed wire and tank traps (blowing things up is left to
    *  players). With nothing left to open they wait at the base. */
-  private engineers(crews: Squad[], base: { x: number; y: number }) {
-    const s = this.sim, gaps = s.jobs.filter(j => j.k === 'cut' && j.done).length
-    // wire: a couple of gaps is plenty
-    const open = s.jobs.filter(j => !j.done && !j.k.startsWith('blow') && (j.k !== 'cut' || gaps < 2))
+  private engineers(crews: Squad[], base: { x: number; y: number }, stuck: { x: number; y: number } | null = null) {
+    const s = this.sim, line = (k: string) => k === 'cut' || k === 'traps', gaps = (k: string) => s.jobs.filter(j => j.k === k && j.done).length
+    // wire and tank traps: a couple of gaps in each is plenty
+    const open = s.jobs.filter(j => !j.done && !j.k.startsWith('blow') && (!line(j.k) || gaps(j.k) < 2))
+    // the convoy is held up at tank traps: the stretch across its road comes first, however many gaps there are
+    const road = stuck ? s.jobs.filter(j => !j.done && j.k === 'traps').sort((a, b) => Math.hypot(a.x - stuck.x, a.y - stuck.y) - Math.hypot(b.x - stuck.x, b.y - stuck.y))[0] : undefined
+    if (road && !open.includes(road)) open.push(road)
     if (open.length && !crews.length && s.specialReady('engineer')) s.callSpecial('engineer', base)
     for (const q of crews) {
       const cur = s.jobs.find(j => j.id === q.order.job && !j.done)
       if (cur) continue
-      const c = centroid(s.aliveOf(q)), next = open.slice().sort((a, b) => (a.k === 'cut' ? 1 : 0) - (b.k === 'cut' ? 1 : 0) || Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0]
+      const c = centroid(s.aliveOf(q)), next = road && !crews.some(o => o.order.job === road.id) ? road : open.slice().sort((a, b) => (line(a.k) ? 1 : 0) - (line(b.k) ? 1 : 0) || Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0]
       if (next) { s.orderJob(q, next, true); this.lastOrder.delete(q) } else this.order(q, 'defend', base.x, base.y - 40)
     }
   }

@@ -597,6 +597,18 @@ Regenerate with `npm run rulebook`.
 
 - ✓ Every number in src/data/stats.ts is checked by at least one rule
 
+## Tank traps
+
+- ✓ Tanks and trucks can't get through anywhere along them; men can
+- ✓ So a tank sent across a short line drives round one of its ends, while men walk straight through
+- ✓ A tank sent past tank traps with no way round stops at them, and a rifle squad walks on through
+- ✓ You can see and shoot across them
+- ✓ A tank trap line comes in stretches about 48 px long: a gap is always a whole stretch
+- ✓ Driving into them does nothing: a tank never flattens tank traps
+- ✓ Engineers blow a gap where they're sent: hold on the traps, 8 s of work, that stretch is gone, and a tank drives through
+- ✓ A convoy halts when tank traps stand across its road 26 px ahead of a truck, and rolls on once engineers blow them
+- ✓ The briefing says so
+
 ## Barbed wire
 
 - ✓ Men can't get through it anywhere along it; tanks and trucks can
