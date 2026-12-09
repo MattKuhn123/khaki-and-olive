@@ -170,7 +170,7 @@ function flareCue() {
 }
 
 // ---------------- selection ----------------
-const liveSquads = () => sim ? sim.squads.filter(q => q.side === 'khaki' && q.role !== 'convoy' && q.members.some(m => m.alive)) : []
+const liveSquads = () => sim ? sim.squads.filter(q => q.side === 'khaki' && !q.ally && q.role !== 'convoy' && q.members.some(m => m.alive)) : []
 const selSquads = () => !selected ? [] : allSel ? liveSquads() : [selected]
 function select(sq: Squad | null) { if (!sq || !sq.members.some(m => m.alive)) return; const first = !selected; selected = sq; allSel = false; armedPower = null; doneTip('select'); if (first) queueTip('order'); ui() }
 /** Unpick: nobody selected, so map taps no longer open the Attack/Defend pop-up. */
@@ -184,7 +184,7 @@ function buildCards() {
   const all = document.createElement('button'); all.type = 'button'; all.className = 'squad allcard'; all.id = 'sq-all'
   all.innerHTML = '<span class="sq-name">All</span><span class="sq-order">every squad</span>'; all.addEventListener('click', () => (allSel ? deselect() : selectAll())); box.appendChild(all)
   if (!sim) return
-  for (const sq of sim.squads.filter(s => s.side === 'khaki' && s.role !== 'convoy' && s.members.some(m => m.alive))) {
+  for (const sq of sim.squads.filter(s => s.side === 'khaki' && !s.ally && s.role !== 'convoy' && s.members.some(m => m.alive))) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'squad' + (sq.role !== 'rifle' ? ' special' : '')
     const role = sq.role === 'rifle' ? 'Riflemen' : sq.role === 'para' ? 'Paratroopers' : STATS.specials[sq.special!].label
     b.id = 'sq-' + sq.num

@@ -55,6 +55,8 @@ const kit = (k: Partial<Kit>): Kit => ({ own: {}, parts: {}, hat: 'pot', pack: '
 export const LOOK = {
   // plastic colors: body, darker shade (back limbs, guns), lighter shade (faces, icons), outline, tank treads
   khaki: { col: '#bfab7f', deep: '#86744f', light: '#d2c29b', ink: '#3b3120', tread: '#665639' } as TeamColors,
+  // allies you don't command: loyal holdouts in paler, sun-bleached sand plastic
+  ally: { col: '#e6dcbc', deep: '#b3a47c', light: '#f7f0dc', ink: '#4a3e26', tread: '#857553' } as TeamColors,
   olive: { col: '#6b7249', deep: '#454b2e', light: '#878d65', ink: '#252a17', tread: '#373c24' } as TeamColors,
   colorDrift: 0.14, // how much each figure's shade differs from its teammates (0 = identical)
   dirtDrift: 0.18, // how much random dust each figure's plastic picks up

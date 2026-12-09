@@ -12,7 +12,7 @@ export function setCtx(c: CanvasRenderingContext2D) { ctx = c }
 
 export interface Pal { col: string; deep: string; light: string; ink: string; tread: string }
 // team colors live in data/look.ts so the unit lab can tune them
-export const BASE_PAL: Record<'khaki' | 'olive', Pal> = { get khaki() { return LOOK.khaki }, get olive() { return LOOK.olive } } as Record<'khaki' | 'olive', Pal>
+export const BASE_PAL: Record<'khaki' | 'olive' | 'ally', Pal> = { get khaki() { return LOOK.khaki }, get olive() { return LOOK.olive }, get ally() { return LOOK.ally } } as Record<'khaki' | 'olive' | 'ally', Pal>
 export const CHAR: Pal = { col: '#4a3c2a', deep: '#2b241b', light: '#5c4b34', ink: '#16120c', tread: '#221c15' }
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
@@ -24,7 +24,7 @@ function shade(hex: string, f: number, dirt: number) {
   return '#' + [r, g, b].map(v => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('')
 }
 // Each figure gets its own slightly different shade and a bit of dirt, like a bag of worn toys.
-export function variedPal(side: 'khaki' | 'olive'): Pal {
+export function variedPal(side: 'khaki' | 'olive' | 'ally'): Pal {
   const B = BASE_PAL[side], f = 1 - LOOK.colorDrift * 0.57 + Math.random() * LOOK.colorDrift, d = Math.random() * LOOK.dirtDrift
   return { col: shade(B.col, f, d), deep: shade(B.deep, f, d), light: shade(B.light, f, d), ink: B.ink, tread: shade(B.tread, f, d) }
 }

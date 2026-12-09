@@ -507,7 +507,7 @@ export class Sim {
     this.reqTimer = R.check
     if (this.t - this.lastReqAt < R.gap) return
     for (const sq of this.squads) {
-      if (sq.side !== 'khaki' || sq.role === 'convoy' || this.t - (sq.lastMsg.request ?? -999) < R.squadGap) continue
+      if (sq.side !== 'khaki' || sq.ally || sq.role === 'convoy' || this.t - (sq.lastMsg.request ?? -999) < R.squadGap) continue
       const tr = this.trouble(sq); if (!tr) continue
       const k = (R.wants[tr.why] ?? []).find(w => w in STATS.powers && this.powerReady(w as PowerId)) as PowerId | undefined
       if (!k) continue

@@ -283,7 +283,7 @@ export class Renderer {
     const sim = this.sim!
     for (const u of sim.units) {
       let v = this.vis.get(u)
-      if (!v) { v = { P: F.variedPal(u.side), grime: F.makeGrime(), kick: 0, aim: 0, setup: 0, hull: u.face, turret: u.face, tread: 0, lx: u.x, ly: u.y, fired: u.lastFired, moving: false }; this.vis.set(u, v) }
+      if (!v) { v = { P: F.variedPal(u.squad?.ally ? 'ally' : u.side), grime: F.makeGrime(), kick: 0, aim: 0, setup: 0, hull: u.face, turret: u.face, tread: 0, lx: u.x, ly: u.y, fired: u.lastFired, moving: false }; this.vis.set(u, v) }
       if (!u.alive) { v.lx = u.x; v.ly = u.y; v.aim = 0; v.setup = 0; v.hull = u.face; v.turret = u.face; continue }
       const d = Math.hypot(u.x - v.lx, u.y - v.ly); v.lx = u.x; v.ly = u.y
       const moving = dt > 0 && d / dt > 3; v.moving = moving
@@ -521,7 +521,7 @@ export class Renderer {
     for (const sh of sim.shells) { const left = sh.land - sim.t; if (left < 1.6) { const f = 1 - left / 1.6; ctx.strokeStyle = rgba(sh.run?.k === 'arty' ? POWERS.arty.ring! : '#e27a3b', 0.3 + 0.6 * f); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sh.x, sh.y, 48 * (1 - f * 0.6), 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(sh.x, sh.y, 3, 0, 7); ctx.stroke() } }
     const selSet = new Set(sel.squads)
     if (this.hud) this.drawSectors(selSet)
-    if (this.hud) for (const sq of sim.squads) if (sq.side === 'khaki') this.drawOrder(sq, selSet.has(sq))
+    if (this.hud) for (const sq of sim.squads) if (sq.side === 'khaki' && !sq.ally) this.drawOrder(sq, selSet.has(sq))
     const showAll = !!sim.over || this.reveal
     ctx.font = '600 10px "IBM Plex Mono", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
     for (const v of sim.seenK.values()) { if (!v.e.alive || sim.visK.has(v.e) || showAll) continue; const age = sim.t - v.t; if (age > 20) continue; const a = 0.55 * (1 - age / 20); ctx.strokeStyle = `rgba(67,79,38,${a})`; ctx.lineWidth = 1.4; ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.arc(v.x, v.y, v.e.armored ? 14 : 6.5, 0, 7); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = `rgba(67,79,38,${a})`; ctx.fillText('?', v.x, v.y + 0.5) }
@@ -780,7 +780,7 @@ export class Renderer {
     const sim = this.sim!, ctx = this.ctx, g = sim.grid, sc = this.view.sc
     const tint = new Map<string, { s: Sector; atk: boolean; sel: boolean }>()
     for (const sq of sim.squads) {
-      const o = sq.order; if (sq.side !== 'khaki' || !o.sector || !sq.members.some(m => m.alive)) continue
+      const o = sq.order; if (sq.side !== 'khaki' || sq.ally || !o.sector || !sq.members.some(m => m.alive)) continue
       const k = sectorName(o.sector), t = tint.get(k), atk = o.goal === 'attack'
       tint.set(k, { s: o.sector, atk: atk || !!t?.atk, sel: selSet.has(sq) || !!t?.sel })
     }
@@ -851,7 +851,7 @@ export class Renderer {
       const r = fig ? (u.armored ? 20 * this.TS : 7 * this.FS) * v.sc : u.armored ? 13 : 8, up = fig ? (u.armored ? 22 * this.TS : 31 * this.FS) * v.sc : r
       men.push({ x: p.x - r, y: p.y - up, w: 2 * r, h: up + (fig ? 4 : r) })
     }
-    const squads = sim.squads.filter(sq => sq.side === 'khaki' && sq.members.some(m => m.alive))
+    const squads = sim.squads.filter(sq => sq.side === 'khaki' && (!sq.ally || sq.cutOff) && sq.members.some(m => m.alive))
     const al = squads.map(sq => sq.members.filter(m => m.alive))
     ctx.font = `400 ${fs}px "Saira Stencil One", Impact, sans-serif`
     const chipW = Math.max(20, ...squads.map(sq => Math.max(16, Math.ceil(ctx.measureText(sq.key).width) + 6) + 4))
@@ -863,9 +863,9 @@ export class Renderer {
       ctx.font = `400 ${fs}px "Saira Stencil One", Impact, sans-serif`; const kw = Math.max(16, Math.ceil(ctx.measureText(sq.key).width) + 6)
       const words = !mk && tagShowsWords(this.tagStyle, s), alarm = !words && badgeAlarm(heat)
       const badge = (x: number, y: number) => {
-        ctx.fillStyle = s ? PAL.khaki : alarm ? '#e27a3b' : sq.role === 'special' ? '#4a4a2c' : '#3a3e30'; rr(ctx, x + 2, y - h / 2 + 2, kw, h - 4, 2); ctx.fill()
+        ctx.fillStyle = sq.cutOff ? '#c8452f' : s ? PAL.khaki : alarm ? '#e27a3b' : sq.role === 'special' ? '#4a4a2c' : '#3a3e30'; rr(ctx, x + 2, y - h / 2 + 2, kw, h - 4, 2); ctx.fill()
         ctx.textBaseline = 'middle'; ctx.textAlign = 'center'
-        ctx.font = `400 ${fs}px "Saira Stencil One", Impact, sans-serif`; ctx.fillStyle = s || alarm ? '#231f12' : PAL.khaki; ctx.fillText(sq.key, x + 2 + kw / 2, y + 1)
+        ctx.font = `400 ${fs}px "Saira Stencil One", Impact, sans-serif`; ctx.fillStyle = sq.cutOff ? '#f3e7c8' : s || alarm ? '#231f12' : PAL.khaki; ctx.fillText(sq.key, x + 2 + kw / 2, y + 1)
       }
       if (mk) {
         // off screen: a letter chip on the edge with a notch pointing the way to the squad
@@ -928,7 +928,7 @@ export class Renderer {
     const selSet = new Set(sel.squads)
     ctx.setTransform(v.dpr, 0, 0, v.dpr, 0, 0); ctx.lineCap = 'round'
     for (const sq of sim.squads) {
-      if (sq.side !== 'khaki' || !sq.members.some(m => m.alive)) continue; const o = sq.order; if (o.initial) continue
+      if (sq.side !== 'khaki' || sq.ally || !sq.members.some(m => m.alive)) continue; const o = sq.order; if (o.initial) continue
       const s = selSet.has(sq), p = this.w2s(o.x, o.y), col = s ? 'rgba(244,232,196,.95)' : 'rgba(244,232,196,.5)'
       ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2; ICON[o.type](ctx, p.x, p.y)
       ctx.font = `600 ${fs}px "Barlow Condensed", Arial Narrow, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'

@@ -66,6 +66,10 @@ export interface Squad {
   engaged: boolean
   calledAt: number
   act?: Activity
+  /** an ally: khaki, but scripted like olive and never yours to order (no card, sand plastic) */
+  ally?: boolean
+  /** a cut-off ally: holds where it is until khaki men reach it */
+  cutOff?: boolean
   status?: string    // a scripted squad's own map tag (the convoy says why it's halted)
 }
 
