@@ -813,3 +813,7 @@ if (hudLab) {
 else openTitle()
 requestAnimationFrame(frame)
 ;(window as any).__kao = { get sim() { return sim }, rend, startGame, MISSIONS }
+
+// Installed-app support: the service worker keeps a copy of this page for offline play and
+// always fetches a fresh one when online. Only on the built site (dev skips it).
+if (import.meta.env.PROD && 'serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('./sw.js').catch(() => {})
