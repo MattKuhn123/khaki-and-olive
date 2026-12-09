@@ -635,7 +635,7 @@ Regenerate with `npm run rulebook`.
 - ✓ The plastic figures show only at Close; Far and Middle show map icons
 - ✓ + steps one level in and − one level out, never past Far or Close
 - ✓ A phone opens on Middle, where a Sandbox-sized map fills the screen's height (×1); a laptop opens on Far
-- ✓ Phone levels are counted from that view (Far ×0.8, Close ×1.095); laptop levels from the whole Sandbox-sized map on screen (×1, ×1.7, ×2.8), so laptop figures come out bigger
+- ✓ Phone levels are counted from that view (Far ×0.8, Close ×1.095); laptop levels from the whole Sandbox-sized map on screen (×1, ×1.7, ×2.2), so laptop figures come out bigger
 - ✓ On a bigger map every level shows soldiers at the same size as on Sandbox: you pan further, the men stay as big
 - ✓ No level zooms out past the whole map
 - ✓ A step glides over 0.25s instead of jumping (0 would snap)

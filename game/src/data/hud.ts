@@ -27,7 +27,7 @@ export const HUD = {
     phoneClose: 1.095,
     laptopFar: 1,
     laptopMiddle: 1.7,
-    laptopClose: 2.8,
+    laptopClose: 2.2,
     glide: 0.25,        // seconds a step takes
   },
   // Radio chatter. On phones it sits in a strip under the map, on laptops in the side panel under Call in.
