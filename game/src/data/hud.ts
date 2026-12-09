@@ -15,8 +15,20 @@ export const HUD = {
   },
   // The map.
   map: {
-    zoomButtons: true,  // + − Fit in the corner
+    zoomButtons: true,  // + and − in the corner (the only way to zoom on a phone)
     squadTags: 'full' as import('../ui/map-tags').TagStyle, // tags over your men: full (letter + words), picked (words only on the picked squad), letter, off
+  },
+  // Zoom: three fixed levels, Far, Middle and Close (plastic figures), stepped with + and − or one mouse-wheel notch.
+  // Phone: counted from the view that fills the screen's height on a Sandbox-sized map (today's start view = 1).
+  // Laptop: counted from the whole Sandbox-sized map on screen (1). Bigger maps keep Sandbox's soldier size at each level.
+  zoom: {
+    phoneFar: 0.8,
+    phoneMiddle: 1,
+    phoneClose: 1.095,
+    laptopFar: 1,
+    laptopMiddle: 1.7,
+    laptopClose: 2.8,
+    glide: 0.25,        // seconds a step takes
   },
   // Radio chatter. On phones it sits in a strip under the map, on laptops in the side panel under Call in.
   radio: {

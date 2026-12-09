@@ -14,6 +14,7 @@ import { icon } from './ui/icons'
 import { unitIconCanvas } from './ui/unit-icon'
 import { HUD, type HudSettings } from './data/hud'
 import { applyHud } from './ui/hud-apply'
+import { stepLevel } from './ui/zoom-levels'
 import { radioHome } from './ui/map-tags'
 import { RadioFeed } from './ui/radio-feed'
 import { RADIO } from './data/sounds'
@@ -34,7 +35,7 @@ const $ = (id: string) => document.getElementById(id)!
 const touchUI = window.matchMedia?.('(pointer: coarse)').matches
 const phoneQ = () => window.matchMedia('(max-width:820px)').matches
 const cv = $('cv') as HTMLCanvasElement, mapwrap = $('mapwrap')
-const rend = new Renderer(cv)
+const rend = new Renderer(cv); rend.useLevels = true // three fixed zoom levels (src/ui/zoom-levels.ts)
 // how the controls are laid out (src/data/hud.ts); the HUD lab swaps in its own copy live
 let hud: HudSettings = HUD
 applyHud(hud); rend.tagStyle = hud.map.squadTags
@@ -385,7 +386,7 @@ function endGame(result: 'win' | 'lose') {
   ui()
 }
 
-// ---------------- input: pan, pinch, tap, long-press wheel ----------------
+// ---------------- input: pan, tap, long-press wheel (two fingers do nothing: zoom is the + and − buttons) ----------------
 const toWorld = (cx: number, cy: number) => { const r = cv.getBoundingClientRect(); return { x: (cx - r.left - rend.view.ox) / rend.view.sc, y: (cy - r.top - rend.view.oy) / rend.view.sc } }
 const localXY = (cx: number, cy: number) => { const r = cv.getBoundingClientRect(); return { x: cx - r.left, y: cy - r.top } }
 const ptrs = new Map<number, { x: number; y: number }>()
@@ -408,15 +409,15 @@ cv.addEventListener('pointerdown', e => {
     // a power is armed: this press is its aim point; dragging shapes it (plane direction) instead of panning
     if (armedPower && running && !sim.over) { const w = toWorld(e.clientX, e.clientY); rend.aim = { k: armedPower, from: w, to: w } }
   }
-  else if (ptrs.size === 2) { lpCancel(); rend.aim = null; const [a, b] = [...ptrs.values()]; drag = { pinch: true, moved: true, d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, z0: rend.view.zoom } }
+  else if (ptrs.size === 2) { lpCancel(); rend.aim = null; drag = { pinch: true, moved: true } }
 })
 cv.addEventListener('pointermove', e => {
   if (!sim) return
   if (e.pointerType === 'mouse') rend.mouse = toWorld(e.clientX, e.clientY)
   const pt = ptrs.get(e.pointerId); if (!pt || !drag) return
   pt.x = e.clientX; pt.y = e.clientY
-  if (drag.pinch && ptrs.size >= 2) { const [a, b] = [...ptrs.values()], m = localXY((a.x + b.x) / 2, (a.y + b.y) / 2); rend.zoomAt((drag.z0 * Math.hypot(a.x - b.x, a.y - b.y)) / drag.d0, m.x, m.y) }
-  else if (!drag.pinch && rend.aim) { rend.aim.to = toWorld(e.clientX, e.clientY); if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 9) drag.moved = true }
+  if (drag.pinch) { /* a second finger: no pinch zoom, it only stops the pan */ }
+  else if (rend.aim) { rend.aim.to = toWorld(e.clientX, e.clientY); if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 9) drag.moved = true }
   else if (!drag.pinch) {
     const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy
     if (!drag.moved && Math.hypot(dx, dy) > 9) { drag.moved = true; lpCancel() }
@@ -436,7 +437,13 @@ function endPtr(e: PointerEvent) {
   else if (ptrs.size === 1) { const [r] = [...ptrs.values()]; drag = { moved: true, sx: r.x, sy: r.y, camX: rend.view.camX, camY: rend.view.camY } }
 }
 cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr)
-cv.addEventListener('wheel', e => { e.preventDefault(); const m = localXY(e.clientX, e.clientY); rend.zoomAt(rend.view.zoom * (e.deltaY < 0 ? 1.18 : 1 / 1.18), m.x, m.y) }, { passive: false })
+// mouse wheel: one notch = one level, about the pointer (a touchpad's stream of small scrolls counts once per glide)
+let wheelAt = 0
+cv.addEventListener('wheel', e => {
+  e.preventDefault(); if (!e.deltaY || performance.now() - wheelAt < 1000 * Math.max(0.2, rend.zoomCfg.glide)) return
+  const to = stepLevel(rend.level, e.deltaY < 0 ? 1 : -1); if (to === rend.level) return
+  wheelAt = performance.now(); const m = localXY(e.clientX, e.clientY); rend.goLevel(to, null, m.x, m.y)
+}, { passive: false })
 function tapAt(e: PointerEvent) {
   if (!sim || !running || sim.over) return
   if (secPop) closeSecPop()
@@ -452,13 +459,12 @@ function tapAt(e: PointerEvent) {
   // open ground (or an enemy): a tap or left-click unpicks. Orders are the long-press / right-click (Matt's ask)
   if (selected) deselect()
 }
-// + goes straight to full zoom (plastic figures), on the selected squad if there is one
+// + steps one level in (Far, Middle, Close), onto the picked squad if there is one; − steps one level out
 $('zin').addEventListener('click', () => {
-  const al = selected && !allSel ? selected.members.filter(m => m.alive) : []
-  rend.view.zoom = rend.maxZoom; if (al.length) { const c = centroid(al); rend.centerOn(c.x, c.y) } else rend.updateView()
+  const to = stepLevel(rend.level, 1), al = selected && !allSel ? selected.members.filter(m => m.alive) : []
+  if (to !== rend.level || al.length) rend.goLevel(to, al.length ? centroid(al) : null)
 })
-$('zout').addEventListener('click', () => rend.zoomAt(rend.view.zoom / 1.4, rend.view.cw / 2, rend.view.ch / 2))
-$('zfit').addEventListener('click', () => { rend.view.zoom = 1; rend.updateView() })
+$('zout').addEventListener('click', () => { const to = stepLevel(rend.level, -1); if (to !== rend.level) rend.goLevel(to) })
 
 const LP_MS = 420, LP_SHOW = 110
 let lp: { cx: number; cy: number; raf: number } | null = null
@@ -802,7 +808,7 @@ if (hudLab) {
   const a = liveSquads()[0]; if (a) select(a)
   window.addEventListener('message', e => {
     const d = e.data || {}
-    if (d.hud) { hud = d.hud; applyHud(hud); rend.tagStyle = hud.map.squadTags; buildCards(); buildCallIn(); uiRadio(); ui(); rend.resize() }
+    if (d.hud) { hud = d.hud; applyHud(hud); rend.tagStyle = hud.map.squadTags; rend.zoomCfg = hud.zoom ?? HUD.zoom; buildCards(); buildCallIn(); uiRadio(); ui(); rend.resize() }
     if (d.restart) { startGame(mission.standardPowers); const q = liveSquads()[0]; if (q) select(q) }
     if (d.call) { armCall(d.call) }
   })

@@ -7,6 +7,8 @@ import { LOOK } from '../data/look'
 import { POWERS } from '../data/powers'
 import { artySpread, centroid, heading, heliSpot, runSpots, type Sim } from '../sim/sim'
 import { clamp } from '../sim/geom'
+import { HUD } from '../data/hud'
+import { ease, figuresAt, REF_H, REF_W, startLevel, zoomLevels } from '../ui/zoom-levels'
 import { sectorName, sectorRect, type Sector } from '../sim/sectors'
 import type { Heli, Job, Side, SimEvent, Squad, Unit } from '../sim/types'
 
@@ -70,6 +72,12 @@ export class Renderer {
   figMode = true; FS = 1; TS = 1
   /** Labs that should always show figures (the unit lab) set this. */
   forceFigures = false
+  /** The game's three fixed zoom levels (Far, Middle, Close) instead of free zoom. The labs leave this off. */
+  useLevels = false
+  /** The level settings (the HUD lab swaps in its own). */
+  zoomCfg = HUD.zoom
+  level = 0
+  private glide: { z0: number; z1: number; x0: number; y0: number; x1: number; y1: number; t0: number } | null = null
   tagStyle: TagStyle = 'picked' // squad tags over the men: see src/ui/map-tags.ts
   hud = true // the labs turn off order lines, squad tags and callouts
   reveal = false // the labs can lift the fog of war
@@ -162,7 +170,34 @@ export class Renderer {
    *  counted from the fit, so on a bigger map full zoom and the plastic figures come this much later,
    *  and a soldier is as big on screen at full zoom as on Sandbox. 1 on any map Sandbox's size or smaller. */
   get zoomK() { const v = this.view; return v.cw > 0 && v.sc0 > 0 ? Math.max(1, Math.min(v.cw / 1500, v.ch / 950) / v.sc0) : 1 }
-  get maxZoom() { return 4 * this.zoomK }
+  get maxZoom() { return this.useLevels ? Math.max(4 * this.zoomK, this.levelZooms[2]) : 4 * this.zoomK }
+  /** The zoom of each level on this screen and map. */
+  get levelZooms() { return zoomLevels(this.view.cw, this.view.ch, this.sim?.W ?? REF_W, this.sim?.H ?? REF_H, this.zoomCfg) }
+  get gliding() { return !!this.glide }
+  /** Glide to a level. Centred on (x, y) if given; else the map point under screen point (sx, sy) stays put (default: mid-screen). */
+  goLevel(level: number, at?: { x: number; y: number } | null, sx?: number, sy?: number) {
+    const v = this.view, z1 = this.levelZooms[level], sc1 = v.sc0 * z1
+    sx ??= v.cw / 2; sy ??= v.ch / 2
+    let x1: number, y1: number
+    if (at) { x1 = at.x; y1 = at.y }
+    else { const wx = (sx - v.ox) / v.sc, wy = (sy - v.oy) / v.sc; x1 = wx - (sx - v.cw / 2) / sc1; y1 = wy - (sy - v.ch / 2) / sc1 }
+    // where the camera really ends up once kept inside the map
+    const W = this.sim?.W ?? REF_W, H = this.sim?.H ?? REF_H, hw = v.cw / (2 * sc1), hh = v.ch / (2 * sc1)
+    x1 = W <= 2 * hw ? W / 2 : clamp(x1, hw, W - hw); y1 = H <= 2 * hh ? H / 2 : clamp(y1, hh, H - hh)
+    this.level = level
+    this.glide = { z0: v.zoom, z1, x0: v.camX, y0: v.camY, x1, y1, t0: performance.now() }
+    if (this.zoomCfg.glide <= 0) this.stepGlide()
+  }
+  /** Moves a step's glide along; with no glide running, keeps the view on its level (after a resize or a HUD lab change). */
+  stepGlide() {
+    if (!this.useLevels) return
+    const v = this.view, g = this.glide
+    if (!g) { const z = this.levelZooms[this.level]; if (Math.abs(v.zoom - z) > 1e-6) { v.zoom = z; this.updateView() } return }
+    const t = this.zoomCfg.glide > 0 ? (performance.now() - g.t0) / 1000 / this.zoomCfg.glide : 1, e = ease(t)
+    v.zoom = g.z0 * Math.pow(g.z1 / g.z0, e); v.camX = g.x0 + (g.x1 - g.x0) * e; v.camY = g.y0 + (g.y1 - g.y0) * e
+    if (t >= 1) { v.zoom = g.z1; v.camX = g.x1; v.camY = g.y1; this.glide = null }
+    this.updateView()
+  }
   updateView() {
     const v = this.view, W = this.sim?.W ?? 1500, H = this.sim?.H ?? 950
     v.zoom = clamp(v.zoom, 1, this.maxZoom); const sc = v.sc0 * v.zoom; v.sc = sc
@@ -178,8 +213,11 @@ export class Renderer {
     v.dpr = dpr; v.cw = r.width; v.ch = r.height; v.sc0 = Math.min(r.width / W, r.height / H) || 1
     if (!v.init && r.width > 0 && this.sim) {
       v.init = true; v.zoom = 1; v.camX = W / 2; v.camY = H / 2
-      if (r.width < 600) { v.zoom = Math.max(r.width / W, r.height / H) / v.sc0; v.camX = this.sim.mission.phoneCamera.x; v.camY = this.sim.mission.phoneCamera.y }
-    }
+      if (this.useLevels) {
+        this.glide = null; this.level = startLevel(r.width); v.zoom = this.levelZooms[this.level]
+        if (v.zoom > 1.001) { v.camX = this.sim.mission.phoneCamera.x; v.camY = this.sim.mission.phoneCamera.y }
+      } else if (r.width < 600) { v.zoom = Math.max(r.width / W, r.height / H) / v.sc0; v.camX = this.sim.mission.phoneCamera.x; v.camY = this.sim.mission.phoneCamera.y }
+    } else if (this.useLevels && !this.glide) v.zoom = this.levelZooms[this.level]
     this.updateView()
   }
   zoomAt(z: number, sx: number, sy: number) {
@@ -330,7 +368,7 @@ export class Renderer {
   private scales() {
     const sc = this.view.sc
     this.FS = clamp(0.7 / sc, LOOK.figureSize, Math.max(2, LOOK.figureSize)); this.TS = clamp(0.6 / sc, LOOK.tankSize, Math.max(1.6, LOOK.tankSize))
-    this.figMode = this.forceFigures || this.view.zoom >= LOOK.figureZoom * this.zoomK - 1e-6
+    this.figMode = this.forceFigures || (this.useLevels ? figuresAt(this.level) && !this.glide : this.view.zoom >= LOOK.figureZoom * this.zoomK - 1e-6)
   }
   private drawShadow(s: Unit) {
     if (s.armored || s.kind === 'truck') return
@@ -483,6 +521,7 @@ export class Renderer {
     let ctx = this.ctx
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#141510'; ctx.fillRect(0, 0, this.view.cw, this.view.ch)
     if (!sim || !this.terrain) return
+    this.stepGlide()
     this.checkGround()
     this.screenDrawn = true
     this.scales()
@@ -492,7 +531,8 @@ export class Renderer {
     // While the zoom is changing, the big pictures are scaled without smoothing (about a quarter of the cost);
     // once it rests for QUICK_ZOOM_REST seconds they are painted again, smooth.
     const nowS = performance.now() / 1000; if (sc !== this.lastSc) { this.lastSc = sc; this.zoomedAt = nowS }
-    const quick = Renderer.QUICK_ZOOM && nowS - this.zoomedAt < Renderer.QUICK_ZOOM_REST
+    // a level step's glide repaints the ground every frame, so it always takes the quick (unsmoothed) road
+    const quick = (Renderer.QUICK_ZOOM || !!this.glide) && nowS - this.zoomedAt < Renderer.QUICK_ZOOM_REST
     // ground = terrain + the mess of battle, kept as one screen-sized picture
     const ground = this.layer('ground', quick ? 1 : 0, g => { g.imageSmoothingEnabled = !quick; g.drawImage(this.terrain!, 0, 0, W, H); if (this.messUsed) g.drawImage(this.mess, 0, 0, W, H) })
     // finished decals are baked into the mess layer (and the ground picture) so they cost nothing per frame
