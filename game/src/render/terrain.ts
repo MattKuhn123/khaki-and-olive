@@ -427,3 +427,51 @@ export function drawWire(g: CanvasRenderingContext2D, s: { a: { x: number; y: nu
   }
   g.restore()
 }
+
+/** Tank traps: steel hedgehogs, three angle-iron girders welded crossed, standing up off the ground like the
+ *  soldiers do (seen at the table's tilt). Staggered in two loose rows along each stretch (a = one end,
+ *  b = the other; w = how thick the line is). Blown (down): girders tumbled flat and bent, on scorched ground.
+ *  The shapes are worked out once per stretch and kept. sc: the zoom (lines stay visible zoomed out). */
+const trapShapes = new WeakMap<object, { shadow: Path2D; dark: Path2D; lit: Path2D; rust: Path2D; flat: Path2D }>()
+export function drawTraps(g: CanvasRenderingContext2D, s: { a: { x: number; y: number }; b: { x: number; y: number }; w: number }, down: boolean, biome: string, sc = 1) {
+  let P = trapShapes.get(s)
+  if (!P) {
+    const r = mulberry32(Math.round(s.a.x * 11 + s.a.y * 5 + s.b.y * 3))
+    const dx = s.b.x - s.a.x, dy = s.b.y - s.a.y, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len
+    const h = Math.max(11, s.w * 1.05), n = Math.max(2, Math.round(len / (h * 1.1)))
+    const shadow = new Path2D(), dark = new Path2D(), lit = new Path2D(), rust = new Path2D(), flat = new Path2D()
+    for (let i = 0; i < n; i++) {
+      const t = (i + 0.5) / n, off = (i % 2 ? 1 : -1) * s.w * 0.22 + (r() - 0.5) * 2
+      const bx = s.a.x + dx * t + nx * off, by = s.a.y + dy * t + ny * off, hh = h * (0.9 + r() * 0.2)
+      const cx = bx, cy = by - hh * 0.45, tw = (r() - 0.5) * 0.35
+      shadow.ellipse(bx + 2, by + 1.5, hh * 0.62, hh * 0.24, 0, 0, Math.PI * 2)
+      // three girders through the middle: two crossed in an X, one pointing at you (short, foreshortened)
+      const beams: [number, number, number, number][] = [
+        [-0.58, 0.5, 0.58, -0.5], [0.58, 0.5, -0.58, -0.5], [-0.12, -0.62, 0.12, 0.42],
+      ].map(([x1, y1, x2, y2]) => { const c = Math.cos(tw), sn = Math.sin(tw); return [cx + (x1 * c - y1 * sn) * hh, cy + (x1 * sn + y1 * c) * hh, cx + (x2 * c - y2 * sn) * hh, cy + (x2 * sn + y2 * c) * hh] })
+      for (const [x1, y1, x2, y2] of beams) { dark.moveTo(x1, y1); dark.lineTo(x2, y2); lit.moveTo(x1 - 0.6, y1 - 0.8); lit.lineTo((x1 + x2) / 2 - 0.6, (y1 + y2) / 2 - 0.8) }
+      // rust streaks at the welded middle and the feet
+      rust.moveTo(cx - 1.2, cy); rust.lineTo(cx + 1.2, cy + 1.2)
+      rust.moveTo(beams[0][0], beams[0][1] - 1); rust.lineTo(beams[0][0] + 1, beams[0][1])
+      // blown: two or three bent girders lying flat, askew
+      for (let k = 0; k < 2 + (r() < 0.5 ? 1 : 0); k++) {
+        const a = r() * Math.PI, L = hh * (0.45 + r() * 0.3), ox = bx + (r() - 0.5) * hh * 0.8, oy = by + (r() - 0.5) * hh * 0.5
+        flat.moveTo(ox - Math.cos(a) * L, oy - Math.sin(a) * L * 0.6); flat.lineTo(ox + (r() - 0.5) * 2, oy + (r() - 0.5) * 2); flat.lineTo(ox + Math.cos(a + 0.5) * L * 0.8, oy + Math.sin(a + 0.5) * L * 0.5)
+      }
+    }
+    P = { shadow, dark, lit, rust, flat }; trapShapes.set(s, P)
+  }
+  const snow = biome === 'alpine', lw = (px: number) => Math.max(px, (px * 0.8) / Math.max(0.2, sc))
+  const steel = snow ? '#3c3f44' : '#45464a', light = snow ? 'rgba(235,240,245,.85)' : 'rgba(170,172,170,.75)'
+  g.save(); g.lineCap = 'butt'; g.lineJoin = 'miter'
+  if (down) {
+    g.strokeStyle = steel; g.lineWidth = lw(2); g.globalAlpha = 0.9; g.stroke(P.flat); g.globalAlpha = 1
+    g.strokeStyle = 'rgba(110,70,45,.6)'; g.lineWidth = lw(0.9); g.stroke(P.flat)
+  } else {
+    g.fillStyle = 'rgba(30,26,18,.25)'; g.fill(P.shadow)
+    g.strokeStyle = steel; g.lineWidth = lw(3.2); g.stroke(P.dark)
+    g.strokeStyle = light; g.lineWidth = lw(1); g.stroke(P.lit)
+    g.strokeStyle = 'rgba(120,72,40,.8)'; g.lineWidth = lw(1); g.stroke(P.rust)
+  }
+  g.restore()
+}
