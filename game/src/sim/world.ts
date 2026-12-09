@@ -5,7 +5,7 @@ import { clamp, mulberry32, segPointDist, segRect, type Pt } from './geom'
 import type { ObstacleSpec } from '../missions/types'
 import { STATS } from '../data/stats'
 
-export type ObstacleKind = 'rock' | 'bld' | 'bags' | 'scrub' | 'post' | 'gorge' | 'water' | 'cliff' | 'gate' | 'mines' | 'wire'
+export type ObstacleKind = 'rock' | 'bld' | 'bags' | 'scrub' | 'post' | 'gorge' | 'water' | 'cliff' | 'gate' | 'mines' | 'wire' | 'traps'
 export interface Obstacle {
   k: ObstacleKind
   post?: string        // for k === 'post': which landmark (mast, well)
@@ -22,7 +22,7 @@ export interface Obstacle {
   pill?: 'mg' | 'bazooka'
   /** a flak gun (k 'post', post 'aa'): how far it reaches */
   reach?: number
-  /** barbed wire: which stretch of wire (src/sim/wire.ts) */
+  /** barbed wire or tank traps: which stretch (src/sim/wire.ts) */
   ch?: number
   poly?: [number, number][]           // rock outline (visual)
   blobs?: [number, number, number][]  // scrub bushes (visual)
@@ -49,6 +49,9 @@ export class World {
   /** Barbed wire cells: men can't go there, tanks and trucks can. */
   wireG: Uint8Array
   wireOb: Obstacle[] = []
+  /** Tank trap cells: tanks and trucks can't go there, men can. */
+  trapG: Uint8Array
+  trapOb: Obstacle[] = []
   enterOb: Obstacle[] = []
   // pathfinding scratch
   private hIdx: Int32Array; private hF: Float32Array; private hN = 0
@@ -57,7 +60,7 @@ export class World {
   constructor(w: number, h: number, specs: ObstacleSpec[], seed: number) {
     this.W = w; this.H = h; this.GW = Math.ceil(w / CELL); this.GH = Math.ceil(h / CELL); this.N = this.GW * this.GH
     const N = this.N
-    this.roadG = new Uint8Array(N); this.marshG = new Uint8Array(N); this.heavyG = new Uint8Array(N); this.mineG = new Uint8Array(N); this.wireG = new Uint8Array(N)
+    this.roadG = new Uint8Array(N); this.marshG = new Uint8Array(N); this.heavyG = new Uint8Array(N); this.mineG = new Uint8Array(N); this.wireG = new Uint8Array(N); this.trapG = new Uint8Array(N)
     this.blocked = new Uint8Array(N); this.scrubG = new Uint8Array(N); this.coverG = new Uint8Array(N); this.danger = new Float32Array(N)
     this.hIdx = new Int32Array(N * 8); this.hF = new Float32Array(N * 8)
     this.gS = new Float32Array(N); this.came = new Int32Array(N); this.seen = new Int32Array(N); this.done = new Int32Array(N)
@@ -70,7 +73,7 @@ export class World {
   private index() {
     this.losOb = this.ob.filter(o => o.los); this.coverOb = this.ob.filter(o => o.cover)
     this.blockOb = this.ob.filter(o => o.block); this.scrubOb = this.ob.filter(o => o.k === 'scrub')
-    this.enterOb = this.ob.filter(o => o.enter); this.wireOb = this.ob.filter(o => o.k === 'wire')
+    this.enterOb = this.ob.filter(o => o.enter); this.wireOb = this.ob.filter(o => o.k === 'wire'); this.trapOb = this.ob.filter(o => o.k === 'traps')
   }
 
   /** Recompute grid cells inside a rectangle (e.g. after a bridge is blown). */
@@ -80,17 +83,18 @@ export class World {
     const gy0 = clamp(Math.floor(y0 / CELL) - 2, 0, GH - 1), gy1 = clamp(Math.ceil(y1 / CELL) + 2, 0, GH - 1)
     for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++) {
       const i = gy * GW + gx, p = { x: gx * CELL + CELL / 2, y: gy * CELL + CELL / 2 }
-      let b = p.x > W - 4 || p.y > H - 4 ? 1 : 0, sc = 0, cv = 0, hv = 0, mn = 0, wr = 0
+      let b = p.x > W - 4 || p.y > H - 4 ? 1 : 0, sc = 0, cv = 0, hv = 0, mn = 0, wr = 0, tr = 0
       for (const o of this.ob) {
         const d = edgeDist(p, o)
         if (o.k === 'mines') { if (d < 6) mn = 1; continue }
         if (o.k === 'wire') { if (d < 7) wr = 1; continue }
+        if (o.k === 'traps') { if (d < 9) tr = 1; continue }
         if (o.block && d < 7) b = 1
         if (o.enter && d < 9) hv = 1
         if (o.k === 'scrub' && d < -2) sc = 1
         if (o.cover === 'hard' && d < 20) cv = 1
       }
-      this.blocked[i] = b; this.scrubG[i] = sc; this.coverG[i] = cv; this.heavyG[i] = hv; this.mineG[i] = mn; this.wireG[i] = wr
+      this.blocked[i] = b; this.scrubG[i] = sc; this.coverG[i] = cv; this.heavyG[i] = hv; this.mineG[i] = mn; this.wireG[i] = wr; this.trapG[i] = tr
     }
   }
 
@@ -137,8 +141,8 @@ export class World {
   inScrub(p: Pt) { return this.scrubG[this.cellOf(p.x, p.y)] === 1 }
   hasCover(p: Pt) { return this.coverG[this.cellOf(p.x, p.y)] === 1 }
 
-  /** Can't be stood in: blocked for everyone, or wire for men (heavy = a tank or truck). */
-  shut(i: number, heavy = false) { return this.blocked[i] === 1 || (!heavy && this.wireG[i] === 1) }
+  /** Can't be stood in: blocked for everyone, wire for men, tank traps for tanks and trucks (heavy). */
+  shut(i: number, heavy = false) { return this.blocked[i] === 1 || (heavy ? this.trapG[i] === 1 : this.wireG[i] === 1) }
   nearestOpen(i: number, heavy = true) {
     if (!this.shut(i, heavy)) return i
     const { GW, GH } = this, x0 = i % GW, y0 = (i / GW) | 0
@@ -155,11 +159,12 @@ export class World {
     }
     return i
   }
-  /** Is this spot in something? Barbed wire counts for men, not for tanks and trucks (heavy). */
+  /** Is this spot in something? Barbed wire counts for men, tank traps for tanks and trucks (heavy). */
   pointBlocked(x: number, y: number, heavy = false) {
     const p = { x, y }
     for (const o of this.blockOb) if (edgeDist(p, o) < 6) return true
     if (!heavy) for (const o of this.wireOb) if (edgeDist(p, o) < 6) return true
+    if (heavy) for (const o of this.trapOb) if (edgeDist(p, o) < 8) return true
     return false
   }
   /** The nearest spot a man (or, heavy, a tank) can stand. */
@@ -247,7 +252,7 @@ export class World {
     const gen = ++this.gen; this.hN = 0
     const end = this.openPoint(tx, ty, heavy)
     const s = this.nearestOpen(this.cellOf(sx, sy), heavy), g = this.nearestOpen(this.cellOf(end.x, end.y), heavy)
-    const wire = heavy ? null : this.wireG
+    const wire = heavy ? this.trapG : this.wireG
     if (s === g) return [end]
     const gx = g % GW, gy = (g / GW) | 0
     const hh = (i: number) => { const dx = Math.abs((i % GW) - gx), dy = Math.abs(((i / GW) | 0) - gy); return (Math.max(dx, dy) + 0.4142 * Math.min(dx, dy)) * 0.42 }
@@ -282,7 +287,7 @@ export class World {
     const ax = this.ccx(a), ay = this.ccy(a), bx = this.ccx(b), by = this.ccy(b), d = Math.hypot(bx - ax, by - ay), n = Math.ceil(d / 5)
     for (let k = 1; k < n; k++) {
       const t = k / n, c = this.cellOf(ax + (bx - ax) * t, ay + (by - ay) * t)
-      if (this.blocked[c] || (heavy ? this.heavyG[c] : this.wireG[c])) return false
+      if (this.blocked[c] || (heavy ? this.heavyG[c] || this.trapG[c] : this.wireG[c])) return false
       if (this.cellCost(c, st, heavy) > lim + 0.001) return false
     }
     return true
@@ -331,7 +336,7 @@ export class World {
 
   /** Keep a point out of obstacles (used by the soft physics step). */
   pushOut(s: Pt, rad: number, heavy = false) {
-    for (const o of heavy ? [...this.blockOb, ...this.enterOb] : this.wireOb.length ? [...this.blockOb, ...this.wireOb] : this.blockOb) {
+    for (const o of heavy ? [...this.blockOb, ...this.enterOb, ...this.trapOb] : this.wireOb.length ? [...this.blockOb, ...this.wireOb] : this.blockOb) {
       if (o.c) {
         const dx = s.x - o.x, dy = s.y - o.y, d = Math.hypot(dx, dy), m = o.r + rad
         if (d < m && d > 0.01) { s.x = o.x + (dx / d) * m; s.y = o.y + (dy / d) * m }
@@ -384,6 +389,8 @@ function makeObstacle(s: ObstacleSpec, rng: () => number): Obstacle {
     case 'gate': return { ...base, k: 'gate', c: false, w: s.w, h: s.h, block: true, los: false, cover: 'hard' }
     // barbed wire: men can't get through, tanks and trucks drive over it; you see and shoot across it
     case 'wire': return { ...base, k: 'wire', c: true, r: s.r, block: false, los: false, cover: null, ch: s.ch }
+    // tank traps (steel hedgehogs): tanks and trucks can't get through, men walk through; you see and shoot across them
+    case 'traps': return { ...base, k: 'traps', c: true, r: s.r, block: false, los: false, cover: null, ch: s.ch }
     case 'mines': return { ...base, k: 'mines', c: true, r: s.r, block: false, los: false, cover: null }
     case 'bags': return { ...base, k: 'bags', c: false, w: s.w, h: s.h, block: true, los: false, cover: 'hard' }
     case 'scrub': {

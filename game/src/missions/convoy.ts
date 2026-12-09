@@ -3,12 +3,14 @@
 // but the sim never moves them: the convoy does, on rails along its route.
 // They roll only when it's safe (STATS.convoy): a khaki squad near the lead truck, no olive
 // in sight of any truck, and, at the end of the road, the point they're heading for is khaki.
+// Tank traps across the road stop them too, until engineers blow a gap.
 import { STATS } from '../data/stats'
+import { edgeDist } from '../sim/world'
 import type { Pt } from '../sim/geom'
 import { isCargo, type Sim } from '../sim/sim'
 import type { Squad, Unit } from '../sim/types'
 
-export type Halt = 'escort' | 'contact' | 'outpost' | 'arrived' | null
+export type Halt = 'escort' | 'contact' | 'traps' | 'outpost' | 'arrived' | null
 export interface Route { pts: Pt[]; len: number; slow: number }
 interface Truck { u: Unit; route: Route; s: number; arrived: boolean }
 
@@ -27,10 +29,11 @@ const SAY: Record<string, string> = {
   contact: "Contact near the trucks! Holding until it's clear.",
   escort: 'We need an escort up here before we move.',
   outpost: 'The outpost is still olive. Take it and we roll in.',
+  traps: 'Tank traps across the road! Get engineers up here to blow them.',
   arrived: 'Convoy is in. Supplies delivered!',
   go: 'Road is clear. Moving.',
 }
-const TAG: Record<string, string> = { contact: 'HALTED: CONTACT', escort: 'WAITING FOR ESCORT', outpost: 'WAITING: TAKE THE OUTPOST', arrived: 'DELIVERED', go: 'ROLLING' }
+const TAG: Record<string, string> = { contact: 'HALTED: CONTACT', escort: 'WAITING FOR ESCORT', traps: 'HALTED: TANK TRAPS', outpost: 'WAITING: TAKE THE OUTPOST', arrived: 'DELIVERED', go: 'ROLLING' }
 
 export class Convoy {
   readonly squad: Squad
@@ -75,6 +78,7 @@ export class Convoy {
     const escort = !!lead && sim.units.some(m => m.alive && m.side === 'khaki' && !isCargo(m) && (m.x - lead.x) ** 2 + (m.y - lead.y) ** 2 < C.escortRange ** 2)
     if (!escort) return 'escort'
     const lt = this.trucks.find(t => t.u === lead)
+    if (lt && this.trapAhead(lt)) return 'traps'
     if (lt && !this.open() && lt.s >= lt.route.len - C.outpostStop - 0.01) return 'outpost'
     return null
   }
@@ -99,6 +103,7 @@ export class Convoy {
       if (t.arrived) continue
       // keep the gap to the truck in front on the same road
       if (tr.some(o => o !== t && o.route === t.route && !o.arrived && o.s > t.s && o.s - t.s < C.gap)) continue
+      if (this.trapAhead(t)) continue
       const stop = open ? t.route.len : t.route.len - C.outpostStop
       t.s = Math.min(stop, t.s + C.speed * t.route.slow * dt); t.u.moving = true
       if (t.s >= t.route.len - 0.5) t.arrived = true
@@ -108,6 +113,13 @@ export class Convoy {
   private place(t: Truck) {
     if (t.arrived) { const i = this.trucks.indexOf(t), p = this.park[i % this.park.length]; t.u.x = p.x; t.u.y = p.y; t.u.face = -Math.PI / 2; return }
     const q = polyAt(t.route.pts, t.s); t.u.x = q.x; t.u.y = q.y; t.u.face = q.a
+  }
+  /** Are tank traps still standing across this truck's road, just ahead of it? */
+  private trapAhead(t: Truck) {
+    const ob = this.sim.world.trapOb
+    if (!ob.length) return false
+    const p = polyAt(t.route.pts, t.s + STATS.traps.stop)
+    return ob.some(o => edgeDist(p, o) < 4)
   }
   /** Is the point at the end of the road khaki (or is there none)? Until it is, the trucks wait short of it. */
   private open() { const p = this.sim.points.find(q => q.id === this.dest); return !p || p.owner === 'khaki' }

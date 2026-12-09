@@ -23,6 +23,8 @@ export type ObstacleSpec =
   | { k: 'cliff'; x: number; y: number; r: number }
   // a piece of barbed wire: men can't get through, tanks and trucks flatten it. ch: which stretch of wire (src/sim/wire.ts)
   | { k: 'wire'; x: number; y: number; r: number; ch: number }
+  // a piece of a tank trap line: tanks and trucks can't get through, men walk through. ch: which stretch (src/sim/wire.ts)
+  | { k: 'traps'; x: number; y: number; r: number; ch: number }
   // a gate or roadblock across a road: nobody gets past until engineers open it (low: see and shoot over it)
   | { k: 'gate'; x: number; y: number; w: number; h: number }
   // a minefield: hidden mines that blow up whoever walks in, until engineers clear it
@@ -43,7 +45,7 @@ export interface TerrainSpec {
   /** Painted from the map lab: rivers, ravines, dry washes, streets, marsh, lakes, town ground, fords and bridges.
    *  A crossing with `live` set is drawn by the renderer as it stands (a bridge sappers can blow). */
   paint?: {
-    lines: { k: 'road' | 'river' | 'ravine' | 'wadi' | 'cliff' | 'wire'; w: number; pts: Pt[]; track?: boolean }[]
+    lines: { k: 'road' | 'river' | 'ravine' | 'wadi' | 'cliff' | 'wire' | 'traps'; w: number; pts: Pt[]; track?: boolean }[]
     areas: { k: 'marsh' | 'water' | 'paved'; pts: Pt[] }[]
     crossings: { k: 'ford' | 'bridge'; x: number; y: number; r: number; a: number; blow?: boolean; broken?: boolean; live?: boolean }[]
   }

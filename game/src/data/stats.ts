@@ -280,6 +280,11 @@ export const STATS = {
   // stretch they're sent to (STATS.engineers.work seconds). A wire line is made of stretches `gap` px long,
   // so a gap is always about that wide.
   wire: { gap: 44, crush: 6 },
+  // Tank traps (steel hedgehogs, drawn in the map lab): tanks and trucks can't get through them anywhere; men
+  // walk straight through, and see and shoot across. Engineers blow the stretch they're sent to
+  // (STATS.engineers.work seconds). A tank trap line is made of stretches `gap` px long, so a gap is about that wide.
+  // A convoy halts while a standing stretch is across its road, `stop` px ahead of the lead truck.
+  traps: { gap: 48, stop: 26 },
 
   // ---------------- Objectives ----------------
   capture: { ratePerMan: 3.5, maxMen: 3, baseMult: 0.5 },  // progress points per second (100 to capture); the khaki trucks fall at half speed
