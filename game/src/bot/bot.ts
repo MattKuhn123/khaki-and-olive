@@ -1,11 +1,12 @@
 // Scripted players for headless test games. They play roughly like a person would, on any map:
 // take the objectives one by one, or ride with the convoy and clear the road ahead, or go for the
-// targets, then hold and answer what olive sends.
-import { familyOf, type PowerId, type SpecialId } from '../data/stats'
+// targets, then hold and answer what olive sends. A cut-off ally on the map comes first: a couple of
+// rifle squads clear the olive round it and walk in, and engineers cut it out of any wire.
+import { familyOf, STATS, type PowerId, type SpecialId } from '../data/stats'
 import { flakOver } from '../sim/emplacements'
 import { centroid, Sim } from '../sim/sim'
 import type { Squad } from '../sim/types'
-import { hasEngineers } from '../sim/jobs'
+import { hasEngineers, jobDist } from '../sim/jobs'
 import { sectorName } from '../sim/sectors'
 import type { MissionDef } from '../missions/types'
 import { polyAt, polyLen, type Convoy } from '../missions/convoy'
@@ -52,11 +53,19 @@ export class Bot {
   private thinkCustom() {
     const s = this.sim, base = s.points.find(p => p.base) ?? { ...s.mission.anchors.rally, base: true, owner: 'khaki', k: 0, o: 0 }
     const squads = s.khakiSquads().filter(q => s.aliveOf(q).length)
-    const rifles = squads.filter(q => q.role === 'rifle' || q.role === 'para'), specials = squads.filter(q => q.role === 'special' && !hasEngineers(q))
+    let rifles = squads.filter(q => q.role === 'rifle' || q.role === 'para'); const specials = squads.filter(q => q.role === 'special' && !hasEngineers(q))
     const known = s.knownEnemies('khaki')
     const threatAt = (p: { x: number; y: number }, r = 260) => known.filter(e => Math.hypot(e.x - p.x, e.y - p.y) < r).length
     const cv: Convoy | null = s.ms.convoy ?? null, lead = cv?.lead() ?? null
-    this.engineers(squads.filter(q => q.role === 'special' && hasEngineers(q)), base, cv?.why === 'traps' ? lead : null)
+    // a cut-off ally: the two squads nearest it go and get it out
+    const cutOff = s.squads.filter(q => q.role === 'ally' && q.cutOff && s.aliveOf(q).length).map(q => centroid(s.aliveOf(q)))
+    const pen = cutOff.sort((a, b) => Math.hypot(a.x - base.x, a.y - base.y) - Math.hypot(b.x - base.x, b.y - base.y))[0] ?? null
+    if (pen) {
+      const go = rifles.slice().sort((a, b) => { const p = centroid(s.aliveOf(a)), q = centroid(s.aliveOf(b)); return Math.hypot(p.x - pen.x, p.y - pen.y) - Math.hypot(q.x - pen.x, q.y - pen.y) }).slice(0, 2)
+      this.rescue(go, pen, known)
+      rifles = rifles.filter(q => !go.includes(q))
+    }
+    this.engineers(squads.filter(q => q.role === 'special' && hasEngineers(q)), base, cv?.why === 'traps' ? lead : null, pen)
     const objs = s.points.filter(p => !p.base)
     const targets = (s.mission.targets?.(s) ?? []).filter(t => !t.dead)
     const near = (from: { x: number; y: number }, list: { x: number; y: number }[]) => list.slice().sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y))[0]
@@ -103,19 +112,36 @@ export class Bot {
 
   /** Engineers open the way: gates, broken bridges and minefields, nearest first, then gaps in barbed wire and tank traps (blowing things up is left to
    *  players). With nothing left to open they wait at the base. */
-  private engineers(crews: Squad[], base: { x: number; y: number }, stuck: { x: number; y: number } | null = null) {
+  private engineers(crews: Squad[], base: { x: number; y: number }, stuck: { x: number; y: number } | null = null, pen: { x: number; y: number } | null = null) {
     const s = this.sim, line = (k: string) => k === 'cut' || k === 'traps', gaps = (k: string) => s.jobs.filter(j => j.k === k && j.done).length
     // wire and tank traps: a couple of gaps in each is plenty
     const open = s.jobs.filter(j => !j.done && !j.k.startsWith('blow') && (!line(j.k) || gaps(j.k) < 2))
     // the convoy is held up at tank traps: the stretch across its road comes first, however many gaps there are
     const road = stuck ? s.jobs.filter(j => !j.done && j.k === 'traps').sort((a, b) => Math.hypot(a.x - stuck.x, a.y - stuck.y) - Math.hypot(b.x - stuck.x, b.y - stuck.y))[0] : undefined
     if (road && !open.includes(road)) open.push(road)
+    // a cut-off ally fenced in with wire (and no gap yet): the stretch beside it nearest home comes first
+    const fenced = pen && !s.jobs.some(j => j.k === 'cut' && j.done && Math.hypot(j.x - pen.x, j.y - pen.y) < 220)
+    const pin = fenced ? s.jobs.filter(j => j.k === 'cut' && !j.done && Math.hypot(j.x - pen!.x, j.y - pen!.y) < 220).sort((a, b) => Math.hypot(a.x - base.x, a.y - base.y) - Math.hypot(b.x - base.x, b.y - base.y))[0] : undefined
+    if (pin && !open.includes(pin)) open.push(pin)
     if (open.length && !crews.length && s.specialReady('engineer')) s.callSpecial('engineer', base)
     for (const q of crews) {
       const cur = s.jobs.find(j => j.id === q.order.job && !j.done)
+      // knocked off the job (shelled, shoved): walk back to it
+      if (cur && s.aliveOf(q).every(m => !m.path && jobDist(cur, m) >= STATS.engineers.reach)) { s.orderJob(q, cur, true); continue }
       if (cur) continue
-      const c = centroid(s.aliveOf(q)), next = road && !crews.some(o => o.order.job === road.id) ? road : open.slice().sort((a, b) => (line(a.k) ? 1 : 0) - (line(b.k) ? 1 : 0) || Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0]
+      const c = centroid(s.aliveOf(q)), next = pin && !crews.some(o => o.order.job === pin.id) ? pin : road && !crews.some(o => o.order.job === road.id) ? road : open.slice().sort((a, b) => (line(a.k) ? 1 : 0) - (line(b.k) ? 1 : 0) || Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0]
       if (next) { s.orderJob(q, next, true); this.lastOrder.delete(q) } else this.order(q, 'defend', base.x, base.y - 40)
+    }
+  }
+  /** Get a cut-off ally out: clear the olive round it, then walk in to it (through a gap, if it's fenced in). */
+  private rescue(squads: Squad[], pen: { x: number; y: number }, known: ReturnType<Sim['knownEnemies']>) {
+    const s = this.sim
+    const guard = known.filter(e => Math.hypot(e.x - pen.x, e.y - pen.y) < 320).sort((a, b) => Math.hypot(a.x - pen.x, a.y - pen.y) - Math.hypot(b.x - pen.x, b.y - pen.y))[0]
+    for (const q of squads) {
+      if (guard) { this.order(q, 'attack', guard.x, guard.y); continue }
+      const key = `rescue:${Math.round(pen.x)},${Math.round(pen.y)}:${s.jobs.filter(j => j.done).length}`
+      if (this.lastOrder.get(q) === key) continue
+      this.lastOrder.set(q, key); s.issue(q, 'attack', pen.x, pen.y, true)
     }
   }
   /** Answer what olive brings: the triangle. stuck: burn a dug-in point out. */

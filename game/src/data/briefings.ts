@@ -119,6 +119,25 @@ export const BRIEFINGS: Record<string, Briefing> = {
       { k: 'note', side: 'khaki', x: 900, y: 900, text: 'keep the motor pool', size: 44, rot: -3 },
     ],
   },
+  'c-wellhead': {
+    orders: 'Troops. The junta fuels its armor from these oil fields, and three tanks stand guard. We have no bazookas to send you. Hatchet Team does. They are penned behind wire in the west. Cut them loose. Then burn the pumps, the fuel farm and the loading rack.',
+    marks: [
+      { k: 'arrow', side: 'khaki', pts: [{ x: 700, y: 820 }, { x: 520, y: 640 }, { x: 370, y: 500 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 790, y: 800 }, { x: 800, y: 600 }, { x: 780, y: 420 }] },
+      { k: 'ring', side: 'khaki', x: 230, y: 470, rx: 140, ry: 125 },
+      { k: 'ring', side: 'olive', x: 775, y: 160, rx: 190, ry: 110 },
+      { k: 'ring', side: 'olive', x: 630, y: 345, rx: 95, ry: 75, dash: 'dot' },
+      { k: 'ring', side: 'olive', x: 925, y: 340, rx: 95, ry: 75, dash: 'dot' },
+      { k: 'ring', side: 'olive', x: 455, y: 605, rx: 70, ry: 45, dash: 'dash' },
+      { k: 'box', side: 'khaki', x: 650, y: 810, w: 220, h: 125 },
+      { k: 'note', side: 'khaki', x: 60, y: 660, text: 'HATCHET', rot: -4 },
+      { k: 'note', side: 'khaki', x: 60, y: 330, text: 'wire!', size: 44, rot: -6 },
+      { k: 'note', side: 'olive', x: 560, y: 60, text: 'PUMPS', rot: -3 },
+      { k: 'ring', side: 'olive', x: 1255, y: 205, rx: 100, ry: 80 },
+      { k: 'note', side: 'olive', x: 1480, y: 330, text: 'RACK', align: 'end', rot: -4 },
+      { k: 'note', side: 'olive', x: 1000, y: 470, text: '3 tanks?', size: 48, rot: -5 },
+    ],
+  },
 }
 
 /** The campaign, in play order: chapters (any number), each a list of operations (any number, any biome).
@@ -128,7 +147,7 @@ export type CampaignSlot = { mission: string; where: string } | { plan: string }
 export interface Campaign { tab: string; title: string; line: string; slots: CampaignSlot[] }
 export const CAMPAIGNS: Campaign[] = [
   { tab: 'Desert', title: 'The dry country', line: 'The junta holds every road out of the desert. We break out, we regroup, we push north.',
-    slots: [{ mission: 'sandbox', where: 'Wadi crossing' }, { plan: 'Oil fields' }, { plan: 'Desert airfield' }] },
+    slots: [{ mission: 'sandbox', where: 'Wadi crossing' }, { mission: 'c-wellhead', where: 'Oil fields' }, { plan: 'Desert airfield' }] },
   { tab: 'Swamp', title: 'The bayou', line: 'They think the swamp will slow us down. It will not.',
     slots: [{ mission: 'c-mudlark', where: 'Bayou depots' }, { plan: 'Stilt village' }, { mission: 'c-spillway', where: 'River barges' }] },
   { tab: 'Alpine', title: 'The high pass', line: 'The mountain road is the only way north. We take it, ridge by ridge.',

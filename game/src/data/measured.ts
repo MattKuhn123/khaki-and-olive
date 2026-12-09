@@ -55,5 +55,14 @@ export const MEASURED: Record<string, Measured> = {
       "commander": 1
     },
     "winTime": 609
+  },
+  "c-wellhead": {
+    "tier": "medium",
+    "win": {
+      "grunts": 0.3333333333333333,
+      "army": 0.9166666666666666,
+      "commander": 1
+    },
+    "winTime": 310
   }
 }

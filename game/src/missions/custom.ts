@@ -9,7 +9,7 @@
 //   patrols (an olive squad with a route), waves that ride in on trucks or bring mortars, objectives that
 //   read the olive radio net or are zeroed for olive mortars when taken, a mortar barrage, bridges olive
 //   sappers come to blow, a detour road for the convoy if its bridge goes, and a late olive tank.
-import { STATS, type UnitKind } from '../data/stats'
+import { familyOf, STATS, type UnitKind } from '../data/stats'
 import { CLIFF_DROP, MAPS, type CustomMap, type CustomWave } from '../data/maps'
 import { inPoly } from '../sim/world'
 import { segPointDist, type Pt } from '../sim/geom'
@@ -334,6 +334,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
         if (m.obstacles.some(o => o.k === 'flak')) out.push('Olive flak: planes, drops and gunships inside its red circle may be shot down. Artillery still works. Shell it, or kill the crew.')
         if (m.obstacles.some(o => o.k === 'bld' && o.enter)) out.push('Some buildings can be entered: men inside are hard to hit and shoot out of the windows. Flamers and tank shells clear them out.')
         if (m.garrisons.some(q => q.ally)) out.push(`Blue-gray squads are friendly units. They fight on their own; you can't give them orders.${m.garrisons.some(q => q.ally && q.cut) ? ' Get your men to a cut-off squad (red tag) to free it.' : ''}`)
+        if (m.garrisons.some(q => q.ally && q.men.some(x => familyOf(x.k) === 'rocket'))) out.push('Friendly bazookas go after olive tanks, wherever they are, once they\'re free.')
         if (m.biome === 'alpine') out.push('Deep snow slows everyone off the roads.')
         return out
       },
