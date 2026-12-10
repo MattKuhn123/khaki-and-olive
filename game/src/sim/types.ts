@@ -71,6 +71,8 @@ export interface Squad {
   cutOff?: boolean
   /** an ally carrying bazookas that has gone after olive armor (src/missions/allies.ts) */
   hunting?: boolean
+  /** an ally whose tank hunt is over, walking off the map to leave (src/missions/allies.ts) */
+  leaving?: Pt
   status?: string    // a scripted squad's own map tag (the convoy says why it's halted)
 }
 

@@ -334,7 +334,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
         if (m.obstacles.some(o => o.k === 'flak')) out.push('Olive flak: planes, drops and gunships inside its red circle may be shot down. Artillery still works. Shell it, or kill the crew.')
         if (m.obstacles.some(o => o.k === 'bld' && o.enter)) out.push('Some buildings can be entered: men inside are hard to hit and shoot out of the windows. Flamers and tank shells clear them out.')
         if (m.garrisons.some(q => q.ally)) out.push(`Blue-gray squads are friendly units. They fight on their own; you can't give them orders.${m.garrisons.some(q => q.ally && q.cut) ? ' Get your men to a cut-off squad (red tag) to free it.' : ''}`)
-        if (m.garrisons.some(q => q.ally && q.men.some(x => familyOf(x.k) === 'rocket'))) out.push('Friendly bazookas go after olive tanks, wherever they are, once they\'re free.')
+        if (m.garrisons.some(q => q.ally && q.men.some(x => familyOf(x.k) === 'rocket'))) out.push('Friendly bazookas go after olive tanks, wherever they are, once they\'re free. With the tanks gone, they pull out.')
         if (m.biome === 'alpine') out.push('Deep snow slows everyone off the roads.')
         return out
       },
@@ -397,7 +397,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       }
     },
     tick(sim, dt) {
-      if ((sim.ms.allyT = (sim.ms.allyT ?? 0) - dt) <= 0) { sim.ms.allyT = 0.5; alliesTick(sim) }
+      if ((sim.ms.allyT = (sim.ms.allyT ?? 0) - dt) <= 0) { sim.ms.allyT = 0.5; alliesTick(sim, () => M().waves.slice(sim.ms.wave ?? 0).some(w => w.tanks > 0)) }
       const cv = convoyOf(sim); if (cv) { cv.tick(dt); cv.settle() }
       if (sim.ms.targets) targetsTick(sim, dt)
       if (sim.ms.spans?.length) spansTick(sim, dt)

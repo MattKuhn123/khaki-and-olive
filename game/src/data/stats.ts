@@ -216,8 +216,9 @@ export const STATS = {
   // Allies (src/sim/allies.ts): khaki squads on the map you don't command. A cut-off one is freed once
   // one of your men is within `reach` px of it with no olive within `clear` px; that pays `reward`
   // command points. Freed, it goes on with its script. An ally carrying bazookas hunts olive tanks first:
-  // the nearest one anywhere on the map, aiming afresh every `retask` seconds as the tank moves.
-  allies: { reach: 90, clear: 140, reward: 3, retask: 5 },
+  // the nearest one anywhere on the map, aiming afresh every `retask` seconds as the tank moves. With no tank
+  // left and none still to come, it walks back to the start area's trucks (the rally point) and is gone once all its men are within `exit` px of them.
+  allies: { reach: 90, clear: 140, reward: 3, retask: 5, exit: 60 },
   commandPoints: { start: 3, perKill: 0.25, perCapture: 2, perWave: 1, max: 15, lockout: 8 },
   quartermaster: { budget: 7, maxPowers: 4 },
 
