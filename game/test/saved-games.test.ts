@@ -8,6 +8,10 @@ import { runBotGame } from '../src/bot/bot'
 import { Sim } from '../src/sim/sim'
 import { makeReplay, orders, Player, statsPrint } from '../src/sim/replay'
 import { STATS } from '../src/data/stats'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { simPrint } from '../sim-print'
 
 function testMap(over: Partial<CustomMap> = {}): CustomMap {
   return {
@@ -80,6 +84,18 @@ describe('Saved games', () => {
     const p = new Player(r, false)
     while (p.step()) { /* */ }
     expect(outcome(p.sim)).toEqual(outcome(sim))
+  })
+
+  it("a replay notes the battle code it was played with: a change to the rules shows, a change to a map doesn't", () => {
+    const root = mkdtempSync(join(tmpdir(), 'kao-print-'))
+    for (const d of ['src/sim', 'src/missions', 'src/data']) mkdirSync(join(root, d), { recursive: true })
+    writeFileSync(join(root, 'src/sim/sim.ts'), 'tank aims at the nearest')
+    writeFileSync(join(root, 'src/data/maps.ts'), 'Sandbox v1')
+    const was = simPrint(root)
+    writeFileSync(join(root, 'src/data/maps.ts'), 'Sandbox v2, rocks moved')
+    expect(simPrint(root)).toBe(was)
+    writeFileSync(join(root, 'src/sim/sim.ts'), 'tank aims at the weakest')
+    expect(simPrint(root)).not.toBe(was)
   })
 
   it('a replay notes the game numbers it was played with, so the lab can warn when they have changed since', () => {

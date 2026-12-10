@@ -16,7 +16,9 @@ import { PlanBot, type Plan } from './plan'
 /** grunts: riflemen only, no powers. army: every unit, no powers. commander: every unit and the standard powers. */
 export type BotStyle = 'commander' | 'army' | 'grunts'
 
-export interface GameResult { seed: number; style: BotStyle; result: 'win' | 'lose' | 'timeout'; time: number; riflesLost: number; specialsLost: number; specialsCalled: number; oliveLost: number; wave: number }
+export interface GameResult { seed: number; style: BotStyle; result: 'win' | 'lose' | 'timeout'; time: number; riflesLost: number; specialsLost: number; specialsCalled: number; oliveLost: number; wave: number
+  /** with a plan: the steps (by index) that never went */
+  missed?: number[] }
 
 /** watch: called with the new sim before play starts (the map lab counts where men fall). */
 /** plan: a player plan written in the map lab plays instead of the bot (style is then only a label). */
@@ -32,6 +34,7 @@ export function runBotGame(mission: MissionDef, seed: number, style: BotStyle, m
   return {
     seed, style, result: sim.over ? sim.over.result : 'timeout', time: sim.t,
     riflesLost: sim.stats.riflesLost, specialsLost: sim.stats.specialsLost, specialsCalled: sim.stats.specialsCalled, oliveLost: sim.stats.oLost, wave: sim.ms.wave ?? 0,
+    ...(bot instanceof PlanBot ? { missed: bot.missed() } : {}),
   }
 }
 

@@ -503,6 +503,7 @@ Regenerate with `npm run rulebook`.
 - ✓ A group order stands: riflemen called in later join the latest order for all riflemen
 - ✓ "when a sector is clear" means our men stand in it and no olive is left alive in it, seen or not
 - ✓ A plan can hand the battle to a bot, which plays on from there
+- ✓ A step that never got its moment (or its squad) is reported as never went
 - ✓ A plan's game is saved and plays back exactly, like anyone's
 
 ## Radio: what matters stays on screen
@@ -610,6 +611,7 @@ Regenerate with `npm run rulebook`.
 - ✓ Your own orders are kept the same way: calls, sector orders and powers, each on its tick
 - ✓ A call that was not ready yet changes nothing, so it is not kept
 - ✓ A replay keeps its own copy of the map: editing the map later does not change what you watch
+- ✓ A replay notes the battle code it was played with: a change to the rules shows, a change to a map doesn't
 - ✓ A replay notes the game numbers it was played with, so the lab can warn when they have changed since
 
 ## Finding your way: start page and lab bar

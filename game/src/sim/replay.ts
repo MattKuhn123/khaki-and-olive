@@ -49,6 +49,8 @@ export interface Replay {
   mapData: CustomMap
   /** a fingerprint of the game's numbers: if they change, the replay may play out differently */
   stats: string
+  /** a fingerprint of the battle code (sim, missions, game data) it was played with, see sim-print.ts */
+  code?: string
 }
 
 const sq = (sim: Sim, id: number) => sim.squads.find(q => q.id === id) ?? null
@@ -107,6 +109,13 @@ export const orders = {
   answer: (sim: Sim): boolean => act(sim, { c: 'answer' }),
 }
 
+declare const __SIM_PRINT__: string | undefined
+/** The battle code's fingerprint, baked in at build time ('dev' when running from source, as in tests). */
+export const CODE_PRINT: string = typeof __SIM_PRINT__ !== 'undefined' ? __SIM_PRINT__ : 'dev'
+/** Has the game changed since this replay was played, so it may not play out the same? */
+export function replayDrift(r: Replay): { numbers: boolean; code: boolean } {
+  return { numbers: r.stats !== statsPrint(), code: !!r.code && r.code !== 'dev' && CODE_PRINT !== 'dev' && r.code !== CODE_PRINT }
+}
 /** A short fingerprint of every game number (STATS). */
 export function statsPrint(): string {
   const s = JSON.stringify(STATS); let h = 2166136261
@@ -118,7 +127,7 @@ export function statsPrint(): string {
 export function makeReplay(sim: Sim, map: CustomMap, who: string, seed: number, powers: PowerId[], log: Logged[] = sim.log ?? []): Replay {
   return {
     v: 1, id: `r${Date.now().toString(36)}${Math.floor(sim.t)}`, map: map.id, mapName: map.name, who, seed, powers: powers.slice(), saved: Date.now(),
-    result: sim.over ? sim.over.result : 'unfinished', time: sim.over ? sim.over.t : sim.t, log: log.slice(), mapData: JSON.parse(JSON.stringify(map)), stats: statsPrint(),
+    result: sim.over ? sim.over.result : 'unfinished', time: sim.over ? sim.over.t : sim.t, log: log.slice(), mapData: JSON.parse(JSON.stringify(map)), stats: statsPrint(), code: CODE_PRINT,
   }
 }
 

@@ -86,6 +86,16 @@ describe('Player plans', () => {
     g.until(4); expect(sectorOrder(g.sim).some(o => o !== 'none')).toBe(true)
   })
 
+  it('a step that never got its moment (or its squad) is reported as never went', () => {
+    const m = testMap(), p = plan([
+      { when: { k: 'time', t: 1 }, who: 'rifles', do: { k: 'attack', ...HILL } },
+      // there is never a Rifles 9 on this map in four minutes
+      { when: { k: 'time', t: 2 }, who: 'name:Rifles 9', do: { k: 'defend', ...HILL } },
+    ])
+    const r = runBotGame(customMission(m.id, () => [m]), 3, 'commander', 4 * 60, undefined, p)
+    expect(r.missed).toEqual([1])
+  })
+
   it("a plan's game is saved and plays back exactly, like anyone's", () => {
     const m = testMap(), p = plan([
       { when: { k: 'time', t: 1 }, who: 'rifles', do: { k: 'attack', ...HILL } },

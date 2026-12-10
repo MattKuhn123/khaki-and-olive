@@ -27,7 +27,7 @@ import { Renderer } from './render/renderer'
 import type { Pt } from './sim/geom'
 import { gridFor, sectorAt, sectorCenter, sectorName } from './sim/sectors'
 import { DT, Sim } from './sim/sim'
-import { deleteRecent, deleteReplay, describe as describeOrder, makeReplay, MAX_RECENT, Player, recentReplays, renameReplay, savedReplays, saveReplay, statsPrint, type Replay } from './sim/replay'
+import { deleteRecent, deleteReplay, describe as describeOrder, makeReplay, MAX_RECENT, Player, recentReplays, renameReplay, replayDrift, savedReplays, saveReplay, type Replay } from './sim/replay'
 import type { Unit } from './sim/types'
 import ReportWorker from './maps-worker?worker&inline'
 import { mountLabNav } from './ui/lab-nav'
@@ -1488,13 +1488,13 @@ function watchReadout() {
   if (!watching) return
   const w = watching, s = w.sim, ms = s.ms
   const wave = `wave ${ms.wave ?? 0}/${(w.map.waves ?? []).length}`
-  const who = w.play ? w.who : 'Bot'
+  const who = w.play || w.bot instanceof PlanBot ? w.who : 'Bot'
   const res = w.seekTo != null ? `Winding to ${mmss(w.seekTo * DT)}…` : s.over ? (s.over.result === 'win' ? `${who} won in ${mmss(s.over.t)}` : `${who} lost at ${mmss(s.over.t)}`) : w.play?.done ? `Saved here, ${mmss(s.t)}` : mmss(s.t)
   $('readout').textContent = `${res} · ${wave} · khaki lost ${s.stats.kLost} · olive melted ${s.stats.oLost}${w.paused ? ' · paused' : ''}`
   // a plan playing: tick off its steps as they go
   if (w.bot instanceof PlanBot && tab === 'plans') {
     const pb = w.bot
-    document.querySelectorAll<HTMLElement>('[data-went]').forEach(el => { const t = curPlan()?.id === pb.plan.id ? pb.went[Number(el.dataset.went)] : undefined; el.textContent = t === undefined ? '' : `went at ${mmss(t)}` })
+    document.querySelectorAll<HTMLElement>('[data-went]').forEach(el => { const t = curPlan()?.id === pb.plan.id ? pb.went[Number(el.dataset.went)] : undefined; el.textContent = t !== undefined ? `went at ${mmss(t)}` : s.over && curPlan()?.id === pb.plan.id && pb.missed().includes(Number(el.dataset.went)) ? 'never went' : ''; el.classList.toggle('never', t === undefined && !!s.over) })
   }
   if (w.play) {
     const sc = $('scrub') as HTMLInputElement
@@ -1632,7 +1632,10 @@ function plansPane() {
     const G = planRun.games.slice().sort((a, b) => a.seed - b.seed), wins = G.filter(g => g.result === 'win')
     if (!G.length) h += `<p class="note" style="margin-top:6px">Playing ${planRun.want} games in the background…</p>`
     else h += `<p class="summary" style="margin-top:6px"><b>${wins.length} of ${G.length}</b> won${wins.length ? `, in ${mmss(wins.reduce((a, g) => a + g.time, 0) / wins.length)} on average` : ''}${G.length < planRun.want ? ` · ${planRun.want - G.length} still playing` : ''}</p>`
-    h += `<div class="rlist">${G.map(g => `<div class="rcard ${g.result === 'timeout' ? '' : g.result}"><b>${g.result === 'win' ? 'Won' : g.result === 'lose' ? 'Lost' : 'Ran out of time'} at ${mmss(g.time)}</b> <small>specials lost ${g.specialsLost} · olive melted ${g.oliveLost}</small><div class="btns"><button data-ps="${g.seed}">Watch this game</button></div></div>`).join('')}</div>`
+    // steps that never went, and in how many games
+    const miss = new Map<number, number>(); for (const g of G) for (const i of g.missed ?? []) miss.set(i, (miss.get(i) ?? 0) + 1)
+    if (miss.size) h += `<p class="warn">${[...miss].sort((a, b) => a[0] - b[0]).map(([i, n]) => `Step ${i + 1} never went in ${n} of ${G.length}`).join(' · ')}. It waits for its moment and for its squad: a squad that's wiped out never comes back by that name.</p>`
+    h += `<div class="rlist">${G.map(g => `<div class="rcard ${g.result === 'timeout' ? '' : g.result}"><b>${g.result === 'win' ? 'Won' : g.result === 'lose' ? 'Lost' : 'Ran out of time'} at ${mmss(g.time)}</b> <small>specials lost ${g.specialsLost} · olive melted ${g.oliveLost}</small>${g.missed?.length ? `<small class="warn">never went: step ${g.missed.map(i => i + 1).join(', ')}</small>` : ''}<div class="btns"><button data-ps="${g.seed}">Watch this game</button></div></div>`).join('')}</div>`
   }
   pane.innerHTML = h
   const changedPlan = (rebuild = true) => { savePlans(); if (rebuild) buildPane() }
@@ -1712,8 +1715,8 @@ function runPlan(pl: Plan) {
 const when = (ms: number) => new Date(ms).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 function replayCard(r: Replay, recent: boolean) {
   const res = r.result === 'unfinished' ? `left at ${mmss(r.time)}` : `${r.result === 'win' ? 'won' : 'lost'} at ${mmss(r.time)}`
-  const map = MAPS.custom.find(c => c.id === r.map)
-  const notes = [map && !same(map, r.mapData) ? 'the map has changed since: this plays the map as it was' : '', r.stats !== statsPrint() ? 'game numbers have changed since: it may not play out the same' : ''].filter(Boolean)
+  const map = MAPS.custom.find(c => c.id === r.map), drift = replayDrift(r)
+  const notes = [map && !same(map, r.mapData) ? 'the map has changed since: this plays the map as it was' : '', drift.numbers ? 'game numbers have changed since: it may not play out the same' : '', drift.code ? 'the game\'s battle rules have changed since: it may not play out the same' : ''].filter(Boolean)
   const on = watching?.play?.replay.id === r.id
   return `<div class="rcard ${r.result} ${on ? 'on' : ''}"><b>${esc(r.who)}</b> <small>${res} · ${r.log.length} orders · ${when(r.saved)}${r.map !== mid ? ` · ${esc(r.mapName)}` : ''}</small>${notes.map(n => `<div class="warn">${n}</div>`).join('')}
     <div class="btns"><button class="primary" data-rw="${r.id}">${on ? 'From the start' : 'Watch'}</button>${recent ? `<button data-rk="${r.id}">Save</button>` : `<button data-rn="${r.id}">Rename</button>`}<button data-rd="${r.id}">Delete</button></div></div>`

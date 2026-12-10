@@ -93,6 +93,8 @@ export class PlanBot {
   constructor(private sim: Sim, readonly plan: Plan) {
     this.went = plan.steps.map(() => undefined); this.due = plan.steps.map(() => false); this.called = plan.steps.map(() => 0)
   }
+  /** The steps that haven't gone (at the end of a battle: the ones that never went). Steps after a hand-over to a bot don't count. */
+  missed(): number[] { return this.went.flatMap((t, i) => (t === undefined && !this.bot ? [i] : [])) }
   /** Called every half second, like the bots. */
   think() {
     const s = this.sim
