@@ -9,6 +9,7 @@ import { angleDiff, clamp, dist, mulberry32, type Pt } from './geom'
 import { World } from './world'
 import { clampToSector, gridFor, inSector, sectorAt, sectorCenter, sectorName, sectorRect, type Grid, type Sector } from './sectors'
 import { Script } from '../missions/triggers'
+import type { Logged } from './replay'
 import { buildJobs, jobsTick, orderJob } from './jobs'
 import { dropShotDown, flakBlast, flakPlane, flakTick, manEmplacements, type Flak } from './emplacements'
 import type {
@@ -54,6 +55,10 @@ export class Sim {
   readonly world: World
   readonly W: number; readonly H: number
   t = 0
+  /** ticks run so far (saved games give each order on the tick it was given, see sim/replay.ts) */
+  steps = 0
+  /** while recording: every order a player gave, with its tick (sim/replay.ts act()) */
+  log: Logged[] | null = null
   private rng: () => number
   private nextId = 1
   readonly keepEvents: boolean
@@ -547,7 +552,7 @@ export class Sim {
   // ---------------- the tick ----------------
   tick(dt = DT) {
     if (this.over) return
-    this.t += dt
+    this.t += dt; this.steps++
     this.visTimer -= dt; if (this.visTimer <= 0) { this.visTimer = 0.2; this.computeVis() }
     this.sqTimer -= dt; if (this.sqTimer <= 0) { this.sqTimer = 0.5; for (const sq of this.squads) this.squadThink(sq) }
     for (const u of this.units) if (u.alive && !isCargo(u)) this.unitTick(u, dt)

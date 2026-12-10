@@ -64,7 +64,7 @@ main{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:8px;min-height:0;min
 #readout:empty{display:none}
 .bench{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .bench .btns button{font-size:13px;min-height:30px;padding:4px 9px}
-.bench:has(#watchBox[hidden]){grid-template-columns:1fr}
+.bench:has(#watchBox[hidden]){grid-template-columns:1fr}.scrub{display:flex;align-items:center;gap:8px;margin-top:6px}.scrub input{flex:1;accent-color:var(--khaki)}.scrub span{white-space:nowrap;color:var(--muted)}.rlist{display:flex;flex-direction:column;gap:4px}.rcard{background:var(--panel-2);border:1px solid var(--line);border-left:3px solid var(--line);border-radius:3px;padding:5px 8px}.rcard.win{border-left-color:#6f8a3a}.rcard.lose{border-left-color:#b0362a}.rcard.on{border-color:var(--khaki)}.rcard b{font-weight:600;font-size:15px}.rcard small{color:var(--muted);font-size:13px;display:block}.rcard .btns{margin-top:4px}.rcard .btns button{min-height:26px;padding:1px 8px;font-size:12.5px}.olog{font-size:14px;display:flex;flex-direction:column}.olog button{text-transform:none;letter-spacing:0;text-align:left;background:none;border:0;border-left:2px solid transparent;border-radius:0;min-height:0;padding:2px 6px;font-weight:500;color:var(--muted)}.olog button.done{color:var(--text)}.olog button.now{border-left-color:var(--khaki);color:var(--khaki)}.olog .t{font:500 12px var(--f-mono);margin-right:8px;color:var(--muted)}.warn{color:var(--alert);font-size:13.5px}
 details.drill{border:1px solid var(--line);border-left:3px solid var(--line);border-radius:3px;padding:4px 8px;margin:2px 0;background:var(--panel-2)}
 details.drill.changed{border-left-color:var(--alert)}
 details.drill summary{cursor:pointer;font-size:15px;padding:3px 0}
@@ -171,13 +171,17 @@ table.rep td{padding:3px 4px;text-align:right;border-top:1px solid var(--line);f
     </div>
     <div class="bench">
       <div class="box" id="watchBox">
-        <h2>Watch the bot</h2>
+        <h2 id="watchHead">Watch the bot</h2>
         <div class="btns">
-          <button class="primary" id="watch">Watch the bot play this</button>
+          <select id="botStyle" aria-label="Which bot plays"><option value="commander">Commander bot</option><option value="army">All-units bot</option><option value="grunts">Riflemen-only bot</option></select>
+          <button class="primary" id="watch">Watch it play this</button>
           <button id="stopWatch" hidden>Back to editing</button>
+          <button id="pause" hidden>Pause</button>
           <button id="speed" aria-label="Playback speed">8x</button>
+          <button id="keep" hidden title="Keep this game in the Replays tab">Save replay</button>
         </div>
-        <p class="note" id="watchNote" style="margin-top:4px">The commander bot plays your version on this map, fog lifted.</p>
+        <div class="scrub" id="scrubRow" hidden><input type="range" id="scrub" min="0" max="600" step="1" value="0" aria-label="Replay timeline"><span id="clock" class="mono">0:00 / 0:00</span></div>
+        <p class="note" id="watchNote" style="margin-top:4px">A bot plays your version on this map, fog lifted. Save the game to watch it again from the Replays tab.</p>
       </div>
       <div class="box">
         <h2>Play it yourself</h2>

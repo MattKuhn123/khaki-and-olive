@@ -6,7 +6,7 @@ import { powerText } from './data/powers'
 import { STATS, type PowerId, type SpecialId } from './data/stats'
 import { allMissions } from './missions'
 import { bootcamp, bootFrom } from './missions/bootcamp'
-import { MAPS } from './data/maps'
+import { MAPS, type CustomMap } from './data/maps'
 import { labMaps } from './data/maplab-save'
 import type { MissionDef } from './missions/types'
 import { Renderer } from './render/renderer'
@@ -22,6 +22,7 @@ import { clamp, dist } from './sim/geom'
 import { fmtT, reportData } from './sim/report'
 import { loadoutOk, reqOf } from './sim/loadout'
 import { centroid, DT, Sim } from './sim/sim'
+import { keepRecent, makeReplay, orders } from './sim/replay'
 import type { SectorGoal, Squad, Unit } from './sim/types'
 import { sectorCenter, sectorName, type Sector } from './sim/sectors'
 import { BRIEFINGS, CAMPAIGNS } from './data/briefings'
@@ -75,6 +76,8 @@ const fromDrill = Number(new URLSearchParams(location.search).get('drill'))
 if (labMap === bootcamp.id && fromDrill > 0) bootFrom.drill = Math.floor(fromDrill)
 let sim: Sim | null = null
 let running = false, paused = false, speedMul = 1
+/** the battle being recorded for the map lab's Replays (see keepGame) */
+let rec: { map: CustomMap; seed: number; powers: PowerId[]; kept: boolean } | null = null
 let selected: Squad | null = null, allSel = false, armedPower: PowerId | null = null
 // a call-in waiting for the player to tap the command post it should arrive at
 let armedCall: SpecialId | 'rifles' | null = null
@@ -91,7 +94,13 @@ let loadout: PowerId[] = loadPowers(mission)
 // preview: the battle is only built to draw the briefing map, so it stays off the radio (Command's opening
 // line and any chatter wait until Deploy, which builds the battle afresh).
 function newGame(powers = loadout, preview = false) {
-  sim = new Sim(mission, { seed: (Math.random() * 1e9) | 0, powers })
+  keepGame()
+  const seed = (Math.random() * 1e9) | 0
+  sim = new Sim(mission, { seed, powers })
+  // every battle on a map is recorded (the orders only), so the map lab can play it back: see sim/replay.ts
+  const map = MAPS.custom.find(c => c.id === mission.id)
+  rec = !preview && map && !mission.coach ? { map, seed, powers: powers.slice(), kept: false } : null
+  if (rec) sim.log = []
   rend.setSim(sim, true)
   selected = null; allSel = false; armedPower = null; armedCall = null; radio.clear(); tipQ = []; closeSecPop()
   buildCards(); buildCallIn(); drainEvents(preview); uiRadio(); ui()
@@ -216,7 +225,7 @@ $('fallBtn').innerHTML = icon('fallback', 22)
 $('fallBtn').addEventListener('click', () => { if (selected) for (const q of allSel ? liveSquads() : [selected]) fallBack(q) })
 function fallBack(sq: Squad) {
   if (!sim || !running || sim.over || !sq.members.some(m => m.alive)) return
-  sim.issue(sq, 'fallback', 0, 0); drainEvents(); ui()
+  orders.issue(sim, sq, 'fallback', 0, 0); drainEvents(); ui()
 }
 function updateCards() {
   if (!sim) return
@@ -265,7 +274,7 @@ function pressPower(k: PowerId) {
   if (!sim || !running || sim.over || !sim.powerReady(k)) return
   const q = sim.request
   if (q && q.k === k) {
-    if (armedPower === k) { sim.answerRequest(); armedPower = null; drainEvents(); ui(); return }
+    if (armedPower === k) { orders.answer(sim); armedPower = null; drainEvents(); ui(); return }
     armedPower = k; armedCall = null; rend.centerOn(q.x, q.y); ui(); return
   }
   armedPower = armedPower === k ? null : k; armedCall = null; ui()
@@ -284,7 +293,7 @@ function armCall(what: SpecialId | 'rifles') {
 function landCall(at: { x: number; y: number }) {
   const what = armedCall; armedCall = null
   if (!sim || !what) return ui()
-  const sq = what === 'rifles' ? sim.callRifles(at) : sim.callSpecial(what, at)
+  const sq = what === 'rifles' ? orders.rifles(sim, at) : orders.special(sim, what, at)
   if (sq) {
     drainEvents(); buildCards(); select(sq)
     if (what !== 'rifles') { wheelHint = SPECIAL_HINT[what]; setTimeout(() => { if (wheelHint === SPECIAL_HINT[what]) wheelHint = '' }, 6000) }
@@ -351,9 +360,19 @@ function ui() {
   if (banner && performance.now() > banner.until) { $('banner').hidden = true; banner = null }
 }
 
+// ---------------- recording (the map lab's Replays) ----------------
+/** Keep the battle just played (won, lost or left early) among the last few, for the map lab to play back. */
+function keepGame() {
+  if (!sim || !rec || rec.kept || !sim.log || sim.t < 15) return
+  rec.kept = true
+  keepRecent(makeReplay(sim, rec.map, 'You', rec.seed, rec.powers))
+}
+addEventListener('pagehide', keepGame)
+
 // ---------------- end of mission ----------------
 function endGame(result: 'win' | 'lose') {
   if (!sim) return
+  keepGame()
   selected = null; allSel = false; armedPower = null; armedCall = null; musicSting(result === 'win')
   const win = result === 'win', c = fileNo(mission)
   $('stTime').textContent = fmtT(sim.t); $('stK').textContent = String(sim.stats.specialsLost); $('stO').textContent = String(sim.stats.oLost)
@@ -431,7 +450,7 @@ function endPtr(e: PointerEvent) {
   lpCancel(); ptrs.delete(e.pointerId)
   // aimed power: fire on release at the press point, toward wherever the finger ended up
   if (aim && ptrs.size === 0 && e.type === 'pointerup' && armedPower === aim.k && sim && running && !sim.over) {
-    drag = null; if (secPop) closeSecPop(); sim.callPower(armedPower, aim.from, aim.to); armedPower = null; drainEvents(); ui(); return
+    drag = null; if (secPop) closeSecPop(); orders.power(sim, armedPower, aim.from, aim.to); armedPower = null; drainEvents(); ui(); return
   }
   if (ptrs.size === 0) { drag = null; if (tap) tapAt(e) }
   else if (ptrs.size === 1) { const [r] = [...ptrs.values()]; drag = { moved: true, sx: r.x, sy: r.y, camX: rend.view.camX, camY: rend.view.camY } }
@@ -449,7 +468,7 @@ function tapAt(e: PointerEvent) {
   if (secPop) closeSecPop()
   const p = toWorld(e.clientX, e.clientY), l = localXY(e.clientX, e.clientY)
   if (armedCall) { landCall(sim.nearestCp(p)); return }
-  if (armedPower) { sim.callPower(armedPower, p); armedPower = null; drainEvents(); ui(); return }
+  if (armedPower) { orders.power(sim, armedPower, p); armedPower = null; drainEvents(); ui(); return }
   const tag = rend.tagRects.find(t => l.x >= t.x - 4 && l.x <= t.x + t.w + 4 && l.y >= t.y - 6 && l.y <= t.y + t.h + 6)
   // a chip on the map edge stands for a squad off screen: tapping it also brings the map round to that squad
   if (tag) { select(tag.sq); if (tag.edge) { const c = centroid(tag.sq.members.filter(m => m.alive)); rend.centerOn(c.x, c.y) } return }
@@ -507,12 +526,12 @@ function pressOrder(cx: number, cy: number) {
   // engineers picked and the press is on a bridge, gate, building or minefield marked for them: do the job
   const crews = squads.filter(hasEngineers), job = crews.length ? jobAt(sim, p, Math.max(10, 18 / rend.view.sc)) : null
   if (job) {
-    crews.forEach((q, i) => sim!.orderJob(q, job, i > 0))
+    crews.forEach((q, i) => orders.job(sim!, q, job, i > 0))
     closeSecPop(); wheelHint = ''; drainEvents(); ui(); return
   }
   const ctx = pressContext(p, new Set(squads))
   if (ctx.kind === 'friend') {
-    for (const q of squads) if (q !== ctx.u.squad) sim.command(q, ctx.u.x, ctx.u.y, ctx.u)
+    for (const q of squads) if (q !== ctx.u.squad) orders.escort(sim, q, ctx.u.x, ctx.u.y, ctx.u)
     closeSecPop(); wheelHint = ''; drainEvents(); ui(); return
   }
   openSecPop(sim.sectorOf(p))
@@ -545,7 +564,7 @@ function giveSectorOrder(goal: SectorGoal) {
   if (!sim || !secPop || sim.over) { closeSecPop(); return }
   const s = secPop
   if (!(selected && selected.members.some(m => m.alive))) selectAll()
-  for (const q of allSel ? liveSquads() : selected ? [selected] : []) sim.sectorOrder(q, goal, s)
+  for (const q of allSel ? liveSquads() : selected ? [selected] : []) orders.sector(sim, q, goal, s)
   closeSecPop(); wheelHint = ''; drainEvents(); doneTip('order'); queueTip('callin'); ui()
 }
 

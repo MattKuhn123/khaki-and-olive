@@ -26,6 +26,7 @@ import { Renderer } from './render/renderer'
 import type { Pt } from './sim/geom'
 import { gridFor, sectorAt, sectorName } from './sim/sectors'
 import { DT, Sim } from './sim/sim'
+import { deleteRecent, deleteReplay, describe as describeOrder, makeReplay, MAX_RECENT, Player, recentReplays, renameReplay, savedReplays, saveReplay, statsPrint, type Replay } from './sim/replay'
 import type { Unit } from './sim/types'
 import ReportWorker from './maps-worker?worker&inline'
 import { mountLabNav } from './ui/lab-nav'
@@ -107,7 +108,8 @@ const cv = $('field') as HTMLCanvasElement
 const rend = new Renderer(cv)
 rend.hud = false; rend.reveal = true
 let sim: Sim
-let watching: { sim: Sim; bot: Bot; acc: number } | null = null
+/** A bot playing (bot) or a saved game playing back (play). seekTo: the tick a replay is winding to. */
+let watching: { sim: Sim; bot: Bot | null; play: Player | null; acc: number; paused: boolean; seekTo: number | null; who: string; seed: number; powers: PowerId[]; map: CustomMap; kept: string | null } | null = null
 /** Rebuild the edit view from the data: a fresh sim at time 0 (the garrisons placed by the real
  *  mission code) and, when the ground changed, freshly painted terrain. */
 function rebuild(repaint = true) {
@@ -820,7 +822,7 @@ function markChanges() {
 }
 
 // ---------------- the right-hand panel ----------------
-const TABS = [{ id: 'picked', label: 'Picked' }, { id: 'olive', label: 'Olive' }, { id: 'mission', label: 'Mission' }, { id: 'brief', label: 'Briefing' }, { id: 'report', label: 'Bot report' }]
+const TABS = [{ id: 'picked', label: 'Picked' }, { id: 'olive', label: 'Olive' }, { id: 'mission', label: 'Mission' }, { id: 'brief', label: 'Briefing' }, { id: 'report', label: 'Bot report' }, { id: 'replays', label: 'Replays' }]
 /** Boot camp has drills instead of an olive plan, and no bot report (the bots don't do drills). */
 const BOOT_TABS = [{ id: 'picked', label: 'Picked' }, { id: 'drills', label: 'Drills' }, { id: 'mission', label: 'Mission' }, { id: 'brief', label: 'Briefing' }]
 const tabsHere = () => (isBoot() ? BOOT_TABS : TABS)
@@ -841,6 +843,7 @@ function buildPane() {
   else if (tab === 'drills') drillsPane()
   else if (tab === 'mission') missionPane()
   else if (tab === 'brief') briefPane()
+  else if (tab === 'replays') replaysPane()
   else reportPane()
   updateTag()
 }
@@ -1414,29 +1417,73 @@ function hotspots(Y: LabGame[]) {
     `<h3>When they fell</h3>` + bars(wave, k => (k === '0' ? 'start' : `wave ${k}`), 8).replace(/grid-template-columns:44px/g, '')
 }
 
-// ---------------- watching the bot ----------------
+// ---------------- watching the bot, and replays ----------------
 let speed = 8, soundOn = false
+const BOT_SHORT: Record<BotStyle, string> = { commander: 'Commander bot', army: 'All-units bot', grunts: 'Riflemen-only bot' }
+/** Watch a bot play the map as it is now. Its orders are written down, so the game can be saved as a replay. */
 function startWatch() {
   audioInit()
-  const m = mission()
-  const s = new Sim(m, { seed: (Math.random() * 1e9) | 0, powers: m.standardPowers, events: true })
-  watching = { sim: s, bot: new Bot(s, 'commander'), acc: 0 }
+  const m = mission(), style = ($('botStyle') as HTMLSelectElement).value as BotStyle
+  const seed = (Math.random() * 1e9) | 0, powers = style === 'commander' ? m.standardPowers : []
+  const s = new Sim(m, { seed, powers, events: true }); s.log = []
+  watching = { sim: s, bot: new Bot(s, style), play: null, acc: 0, paused: false, seekTo: null, who: BOT_SHORT[style], seed, powers, map: clone(C()), kept: null }
+  beginWatch(`Watching the ${BOT_SHORT[style].toLowerCase()} play your ${m.name}. Drag to pan, wheel to zoom.`)
+}
+/** Play a saved game back on its own copy of the map. */
+function watchReplay(r: Replay) {
+  audioInit()
+  if (r.map !== mid && MAPS.custom.some(c => c.id === r.map)) pickMap(r.map)
+  const p = new Player(r)
+  watching = { sim: p.sim, bot: null, play: p, acc: 0, paused: false, seekTo: null, who: r.who, seed: r.seed, powers: r.powers, map: r.mapData, kept: r.id }
+  beginWatch(`Replay: ${r.who} on ${r.mapName}, ${r.result === 'unfinished' ? `left at ${mmss(r.time)}` : `${r.result === 'win' ? 'won' : 'lost'} at ${mmss(r.time)}`}. Drag to pan, wheel to zoom.`)
+  const sc = $('scrub') as HTMLInputElement; sc.max = String(Math.ceil(r.time)); sc.value = '0'
+  if (tab !== 'replays') { tab = 'replays'; buildTabs() }
+  buildPane()
+}
+function beginWatch(tag: string) {
   sel = null; hover = null; drag = null
-  rend.hud = true; rend.setSim(s, true)
-  $('watch').hidden = true; $('stopWatch').hidden = false
-  $('tag').textContent = `Watching the commander bot play your ${m.name}. Drag to pan, wheel to zoom.`
+  rend.hud = true; rend.setSim(watching!.sim, true)
+  const rp = !!watching!.play
+  $('watch').hidden = true; $('botStyle').hidden = true; $('stopWatch').hidden = false; $('pause').hidden = false; $('pause').textContent = 'Pause'
+  $('keep').hidden = rp; $('keep').textContent = 'Save replay'; $('scrubRow').hidden = !rp
+  $('watchHead').textContent = rp ? 'Replay' : 'Watch the bot'
+  $('tag').textContent = tag
 }
 function stopWatch() {
   watching = null; rend.hud = false
-  $('watch').hidden = false; $('stopWatch').hidden = true; $('readout').textContent = ''
-  rebuild(false); updateTag()
+  $('watch').hidden = false; $('botStyle').hidden = false; $('stopWatch').hidden = true; $('pause').hidden = true; $('keep').hidden = true; $('scrubRow').hidden = true
+  $('watchHead').textContent = 'Watch the bot'; $('readout').textContent = ''
+  rebuild(false); updateTag(); if (tab === 'replays') buildPane()
+}
+/** Keep the bot game being watched (so far, or to its end) as a replay. */
+function keepWatched() {
+  const w = watching; if (!w || w.play) return
+  const r = makeReplay(w.sim, w.map, w.who, w.seed, w.powers)
+  if (w.kept) r.id = w.kept
+  const ok = saveReplay(r); w.kept = r.id
+  $('keep').textContent = ok ? (w.sim.over ? 'Saved' : 'Saved (to here)') : 'No room left'
+  if (tab === 'replays') buildPane()
+}
+/** Jump a replay to t seconds: forward runs on from here, back starts it over (it's quick: no drawing). */
+function seek(t: number) {
+  const w = watching; if (!w?.play) return
+  const want = Math.round(t / DT)
+  if (want < w.sim.steps) { w.play = new Player(w.play.replay); w.sim = w.play.sim; rend.setSim(w.sim, true) }
+  w.seekTo = want
 }
 function watchReadout() {
   if (!watching) return
-  const s = watching.sim, ms = s.ms
-  const wave = `wave ${ms.wave ?? 0}/${D().waves?.length ?? 0}`
-  const res = s.over ? (s.over.result === 'win' ? `Bot won in ${mmss(s.over.t)}` : `Bot lost at ${mmss(s.over.t)}`) : mmss(s.t)
-  $('readout').textContent = `${res} · ${wave} · khaki lost ${s.stats.kLost} · olive melted ${s.stats.oLost}`
+  const w = watching, s = w.sim, ms = s.ms
+  const wave = `wave ${ms.wave ?? 0}/${(w.map.waves ?? []).length}`
+  const who = w.play ? w.who : 'Bot'
+  const res = w.seekTo != null ? `Winding to ${mmss(w.seekTo * DT)}…` : s.over ? (s.over.result === 'win' ? `${who} won in ${mmss(s.over.t)}` : `${who} lost at ${mmss(s.over.t)}`) : w.play?.done ? `Saved here, ${mmss(s.t)}` : mmss(s.t)
+  $('readout').textContent = `${res} · ${wave} · khaki lost ${s.stats.kLost} · olive melted ${s.stats.oLost}${w.paused ? ' · paused' : ''}`
+  if (w.play) {
+    const sc = $('scrub') as HTMLInputElement
+    if (document.activeElement !== sc || w.seekTo == null) sc.value = String(Math.floor(w.seekTo != null ? w.seekTo * DT : s.t))
+    $('clock').textContent = `${mmss(s.t)} / ${mmss(w.play.replay.time)}`
+    if (tab === 'replays') markOrders()
+  }
 }
 function sound(kind: string, x?: number, _y?: number, r?: number) { if (soundOn && speed <= 2) sfx(kind, x == null ? 1 : 0.8, r) }
 
@@ -1446,17 +1493,25 @@ function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now
   if (watching && !document.hidden) {
     const w = watching, s = w.sim
-    if (!s.over) {
+    if (w.seekTo != null) {
+      // winding: run as fast as possible, keeping only the marks left on the ground
+      const t0 = performance.now()
+      while (s.steps < w.seekTo && !s.over && w.play!.step()) {
+        if (s.steps % 60 === 0) { for (const ev of s.drainEvents()) if (ev.e === 'decal' || ev.e === 'death') rend.apply(ev, () => {}); if (performance.now() - t0 > 30) break }
+      }
+      if (s.steps >= w.seekTo || s.over || w.play!.done) { w.seekTo = null; s.drainEvents(); w.acc = 0 }
+    } else if (!s.over && !w.paused && !w.play?.done) {
       w.acc += dt * speed; let n = 0
       const t0 = performance.now()
       while (w.acc >= DT && n < 600 && performance.now() - t0 < 12) {
-        s.tick(DT); w.acc -= DT; n++
-        if (Math.floor(s.t * 2) !== Math.floor((s.t - DT) * 2)) w.bot.think()
+        if (w.play) { if (!w.play.step()) break }
+        else { s.tick(DT); if (Math.floor(s.t * 2) !== Math.floor((s.t - DT) * 2)) w.bot!.think() }
+        w.acc -= DT; n++
       }
       if (w.acc > 0.5) w.acc = 0
     }
     for (const ev of s.drainEvents()) if (ev.e !== 'radio' && ev.e !== 'banner' && ev.e !== 'end') rend.apply(ev, sound)
-    rend.step(dt * Math.min(speed, 4))
+    rend.step(w.paused ? 0 : dt * Math.min(speed, 4))
     roT -= dt; if (roT <= 0) { roT = 0.25; watchReadout() }
   } else rend.step(dt)
   rend.render({ squads: [], all: false }, null)
@@ -1465,6 +1520,49 @@ function frame(now: number) {
   requestAnimationFrame(frame)
 }
 
+// ---------------- the Replays tab ----------------
+const when = (ms: number) => new Date(ms).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+function replayCard(r: Replay, recent: boolean) {
+  const res = r.result === 'unfinished' ? `left at ${mmss(r.time)}` : `${r.result === 'win' ? 'won' : 'lost'} at ${mmss(r.time)}`
+  const map = MAPS.custom.find(c => c.id === r.map)
+  const notes = [map && !same(map, r.mapData) ? 'the map has changed since: this plays the map as it was' : '', r.stats !== statsPrint() ? 'game numbers have changed since: it may not play out the same' : ''].filter(Boolean)
+  const on = watching?.play?.replay.id === r.id
+  return `<div class="rcard ${r.result} ${on ? 'on' : ''}"><b>${esc(r.who)}</b> <small>${res} · ${r.log.length} orders · ${when(r.saved)}${r.map !== mid ? ` · ${esc(r.mapName)}` : ''}</small>${notes.map(n => `<div class="warn">${n}</div>`).join('')}
+    <div class="btns"><button class="primary" data-rw="${r.id}">${on ? 'From the start' : 'Watch'}</button>${recent ? `<button data-rk="${r.id}">Save</button>` : `<button data-rn="${r.id}">Rename</button>`}<button data-rd="${r.id}">Delete</button></div></div>`
+}
+function replaysPane() {
+  const pane = $('pane'), saved = savedReplays(), recent = recentReplays()
+  const mine = (l: Replay[]) => [...l.filter(r => r.map === mid), ...l.filter(r => r.map !== mid)]
+  let h = `<p class="note">Every battle is just the map, a seed and the orders given, so it plays back exactly. Watch a bot and press Save replay, or play the map yourself: your last ${MAX_RECENT} games land here on their own (keep one with Save).</p>`
+  h += `<h3>Saved</h3>` + (saved.length ? `<div class="rlist">${mine(saved).map(r => replayCard(r, false)).join('')}</div>` : `<p class="note">Nothing saved yet.</p>`)
+  h += `<h3>Your recent games</h3>` + (recent.length ? `<div class="rlist">${mine(recent).map(r => replayCard(r, true)).join('')}</div>` : `<p class="note">None yet. Press Play this in the game (or play the map in the game) and come back.</p>`)
+  const w = watching
+  if (w?.play) {
+    const L = w.play.replay.log
+    // the same order again soon after (bots repeat themselves) folds into the earlier line: "×3"
+    const rows: { i: number; k: number; text: string; n: number }[] = []
+    L.forEach(([k, c], i) => {
+      const text = describeOrder(w.sim, c), twin = rows.slice(-4).find(r => r.text === text && (k - r.k) * DT < 20)
+      if (twin) twin.n++; else rows.push({ i, k, text, n: 1 })
+    })
+    h += `<h3>Orders given</h3><p class="note">Click one to jump to just before it.</p><div class="olog" id="olog">${rows.map(r => `<button data-oi="${r.i}" data-k="${r.k}"><span class="t">${mmss(r.k * DT)}</span>${esc(r.text)}${r.n > 1 ? ` <small>×${r.n}</small>` : ''}</button>`).join('') || '<p class="note">No orders: nobody did anything.</p>'}</div>`
+  }
+  pane.innerHTML = h
+  const find = (id: string) => [...savedReplays(), ...recentReplays()].find(r => r.id === id)
+  pane.querySelectorAll<HTMLElement>('[data-rw]').forEach(b => b.addEventListener('click', () => { const r = find(b.dataset.rw!); if (r) watchReplay(r) }))
+  pane.querySelectorAll<HTMLElement>('[data-rk]').forEach(b => b.addEventListener('click', () => { const r = find(b.dataset.rk!); if (r) { saveReplay(r); deleteRecent(r.id) } buildPane() }))
+  pane.querySelectorAll<HTMLElement>('[data-rn]').forEach(b => b.addEventListener('click', () => { const r = find(b.dataset.rn!); const nm = r && prompt('Name this replay', r.who); if (r && nm) { renameReplay(r.id, nm.slice(0, 60)); buildPane() } }))
+  pane.querySelectorAll<HTMLElement>('[data-rd]').forEach(b => b.addEventListener('click', () => { if (watching?.play?.replay.id === b.dataset.rd) stopWatch(); deleteReplay(b.dataset.rd!); buildPane() }))
+  pane.querySelectorAll<HTMLElement>('[data-oi]').forEach(b => b.addEventListener('click', () => seek(Math.max(0, Number(b.dataset.k) * DT - 3))))
+  markOrders()
+}
+/** Light up the orders already given, and the latest one. */
+function markOrders() {
+  const w = watching, log = document.getElementById('olog'); if (!w?.play || !log) return
+  const n = w.play.given, bs = [...log.querySelectorAll<HTMLElement>('button')]
+  const cur = bs.filter(b => Number(b.dataset.oi) < n).pop()
+  bs.forEach(b => { b.classList.toggle('done', Number(b.dataset.oi) < n); b.classList.toggle('now', b === cur) })
+}
 // ---------------- buttons ----------------
 function buildMissions() {
   const list = [bootcamp, ...allMissions()].map(M => `<button class="pick" data-m="${M.id}" aria-pressed="${M.id === mid}"><b>${esc(M.name)}</b><small></small></button>`).join('')
@@ -1508,6 +1606,9 @@ function newMap(biome: Biome): CustomMap {
 $('fit').addEventListener('click', () => { rend.view.init = false; rend.resize() })
 $('watch').addEventListener('click', startWatch)
 $('stopWatch').addEventListener('click', stopWatch)
+$('pause').addEventListener('click', () => { if (!watching) return; watching.paused = !watching.paused; $('pause').textContent = watching.paused ? 'Play' : 'Pause' })
+$('keep').addEventListener('click', keepWatched)
+$('scrub').addEventListener('input', () => seek(Number(($('scrub') as HTMLInputElement).value)))
 $('speed').addEventListener('click', () => { speed = speed === 1 ? 2 : speed === 2 ? 4 : speed === 4 ? 8 : speed === 8 ? 16 : 1; $('speed').textContent = `${speed}x` })
 $('sound').addEventListener('click', () => { soundOn = !soundOn; $('sound').textContent = soundOn ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', String(soundOn)); if (soundOn) audioInit() })
 $('play').addEventListener('click', () => { save(); window.open(`../play/?maplab=${mid}`, '_blank') })
