@@ -95,7 +95,11 @@ export interface Smoke { x: number; y: number; R: number; t0: number; until: num
 export interface Uav { x: number; y: number; r: number; t0: number; until: number }
 export interface Crate { x: number; y: number; t0: number; land: number; done?: boolean }
 export interface ParaDrop { pts: Pt[]; t0: number; land: number; done?: boolean }
-export interface Transport { id: number; x: number; y: number; ty: number; state: 'in' | 'drop' | 'out'; wait: number; men: UnitKind[]; name: string; hp: number; dead: boolean }
+export interface Transport {
+  id: number; x: number; y: number; ty: number; state: 'in' | 'drop' | 'out'; wait: number; men: UnitKind[]; name: string; hp: number; dead: boolean
+  /** the olive step that sent it (src/missions/custom.ts), and what its men do once they're out (left out: go for waveTarget) */
+  step?: number; go?: (sq: Squad) => void
+}
 
 export interface SeenRecord { x: number; y: number; t: number; e: Unit }
 

@@ -300,42 +300,42 @@ Regenerate with `npm run rulebook`.
 
 - ✓ Loads and plays: nobody has won or lost at the start, and it runs a minute without a hitch
 - ✓ Has a goal: an objective to take or a job to do, and a khaki start
-- ✓ Everything sits on the map, and wave times rise
+- ✓ Everything sits on the map, and every olive step points at things the map has
 - ✓ Standard issue only picks powers the quartermaster offers
 
 ## The game's own maps (whatever the map lab makes of them) › Operation Frostbite
 
 - ✓ Loads and plays: nobody has won or lost at the start, and it runs a minute without a hitch
 - ✓ Has a goal: an objective to take or a job to do, and a khaki start
-- ✓ Everything sits on the map, and wave times rise
+- ✓ Everything sits on the map, and every olive step points at things the map has
 - ✓ Standard issue only picks powers the quartermaster offers
 
 ## The game's own maps (whatever the map lab makes of them) › Operation Mudlark
 
 - ✓ Loads and plays: nobody has won or lost at the start, and it runs a minute without a hitch
 - ✓ Has a goal: an objective to take or a job to do, and a khaki start
-- ✓ Everything sits on the map, and wave times rise
+- ✓ Everything sits on the map, and every olive step points at things the map has
 - ✓ Standard issue only picks powers the quartermaster offers
 
 ## The game's own maps (whatever the map lab makes of them) › Operation Spillway
 
 - ✓ Loads and plays: nobody has won or lost at the start, and it runs a minute without a hitch
 - ✓ Has a goal: an objective to take or a job to do, and a khaki start
-- ✓ Everything sits on the map, and wave times rise
+- ✓ Everything sits on the map, and every olive step points at things the map has
 - ✓ Standard issue only picks powers the quartermaster offers
 
 ## The game's own maps (whatever the map lab makes of them) › Operation Brickyard
 
 - ✓ Loads and plays: nobody has won or lost at the start, and it runs a minute without a hitch
 - ✓ Has a goal: an objective to take or a job to do, and a khaki start
-- ✓ Everything sits on the map, and wave times rise
+- ✓ Everything sits on the map, and every olive step points at things the map has
 - ✓ Standard issue only picks powers the quartermaster offers
 
 ## The game's own maps (whatever the map lab makes of them) › Operation Wellhead
 
 - ✓ Loads and plays: nobody has won or lost at the start, and it runs a minute without a hitch
 - ✓ Has a goal: an objective to take or a job to do, and a khaki start
-- ✓ Everything sits on the map, and wave times rise
+- ✓ Everything sits on the map, and every olive step points at things the map has
 - ✓ Standard issue only picks powers the quartermaster offers
 
 ## Soldiers and vehicles
@@ -496,6 +496,39 @@ Regenerate with `npm run rulebook`.
 
 - ✓ A mission is Easy if the riflemen-only bot wins 80% of games, Medium if it takes the all-units bot, Hard if it takes units and powers
 - ✓ A win should take 5 to 10 minutes
+
+## The game keeps olive as steps
+
+- ✓ An old map's wave list reads as steps: at its time, a fresh force from its entry goes for the goal
+- ✓ Every game map has its olive as steps now (no old wave lists left), and they all point at real things
+- ✓ The lab warns about a step that points at something the map does not have
+
+## When a step goes
+
+- ✓ At a time: a fresh force walks in at its entry right on time (it is a wave, and counts as one)
+- ✓ After another step: that many seconds after it went
+- ✓ When khaki takes an objective: the counter-attack goes the moment it turns khaki, not on a clock
+- ✓ When khaki walks into a sector
+- ✓ When another step's olive is all dead (and not before that step has gone)
+- ✓ When targets are blown (destroy maps)
+- ✓ Each step goes only once
+
+## Who it is for, and what they do
+
+- ✓ Attack a sector: the force gets the sector order khaki squads get (hunt it down, then hold it)
+- ✓ Defend a sector: digs in there and never leaves
+- ✓ A fresh force on trucks gets its order when it jumps down
+- ✓ A placed squad, by name: a patrol stops walking its route and goes
+- ✓ Every placed olive squad at once
+- ✓ Another step's olive: a force that went for the goal can be sent somewhere else later
+- ✓ Mortars: five shells in the sector (or on the goal), no men
+
+## Winning a hold map with olive steps (Matt, 2026-12-10)
+
+- ✓ Not while a step is still due on the clock
+- ✓ Not while olive a step brought is still alive
+- ✓ A step waiting on something khaki never did doesn't hold up the win
+- ✓ But a counter-attack on taking the last objective has to be beaten first
 
 ## Player plans
 

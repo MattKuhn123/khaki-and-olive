@@ -706,7 +706,7 @@ describe('Command points', () => {
   })
   it(`each olive wave that comes in earns ${STATS.commandPoints.perWave}`, () => {
     const sim = new Sim(sandbox, { seed: 3, events: false, noRifles: true })
-    while (sim.t < RANGE.sandbox.waves[0].at - 0.05) sim.tick()
+    while (sim.t < RANGE.sandbox.waves![0].at - 0.05) sim.tick()
     const c0 = sim.cp
     while (!sim.ms.wave) sim.tick()
     expect(sim.ms.wave).toBe(1); expect(sim.cp - c0).toBeCloseTo(STATS.commandPoints.perWave, 6)

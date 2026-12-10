@@ -78,6 +78,49 @@ export interface Goal { type: 'hold' | 'escort' | 'destroy' | 'survive'; survive
  *  mortars: olive mortars land on what the wave is going for as it comes in.
  *  banner: the big headline when it comes (left out: the game picks one). */
 export interface CustomWave { at: number; rifles: number; mg: number; bazooka: number; tanks: number; from: number; truck?: boolean; mortars?: boolean; banner?: [string, string] }
+
+/** Olive steps: what olive does on a map, and when (the map lab's Olive tab). A step waits for its
+ *  moment (when), then gives its order (do) once, to the olive it names (who).
+ *  Every map's old wave list turned into steps "at a time · a fresh force from an entry · go for the goal". */
+export type OliveWhen =
+  | { k: 'time'; t: number }
+  /** a set time after another step (by index) has gone */
+  | { k: 'after'; step: number; wait: number }
+  /** khaki takes this objective */
+  | { k: 'captured'; id: string }
+  /** khaki men walk into this sector */
+  | { k: 'entered'; i: number; j: number }
+  /** this many of the map's targets are blown up */
+  | { k: 'targets'; n: number }
+  /** every man another step's order went to is dead (that step must have gone) */
+  | { k: 'wiped'; step: number }
+/** A fresh force walking (or riding) in at an entry, as the old waves did. */
+export interface OliveForce { k: 'new'; from: number; rifles: number; mg: number; bazooka: number; tanks: number; truck?: boolean }
+export type OliveWho =
+  | OliveForce
+  /** olive squads placed on the map, by name (every one with that name) */
+  | { k: 'squad'; name: string }
+  /** every olive squad placed on the map (patrols too) */
+  | { k: 'garrisons' }
+  /** whoever another step's order went to (the fresh force it brought, say) */
+  | { k: 'step'; step: number }
+export type OliveDo =
+  /** what olive waves always went for: the convoy, the nearest target still standing, or what khaki holds */
+  | { k: 'goal' }
+  /** Attack hunts the sector down, then holds it; Defend digs in there and never leaves (khaki's own sector orders) */
+  | { k: 'attack' | 'defend'; i: number; j: number }
+  /** olive mortars on a sector (no sector: on the goal) */
+  | { k: 'mortar'; i?: number; j?: number }
+export interface OliveStep {
+  when: OliveWhen
+  /** left out for a mortar step */
+  who?: OliveWho
+  do: OliveDo
+  /** a fresh force: olive mortars land on what it's going for as it comes in */
+  mortars?: boolean
+  /** the big headline when it goes (left out: a fresh force gets one picked by the game, others none) */
+  banner?: [string, string]
+}
 export interface CustomMap extends MapBase {
   /** a short name ('c-' and a name for maps made in the lab); it is how the lab, "Play this", the
    *  campaign and saved progress find the map */
@@ -90,8 +133,11 @@ export interface CustomMap extends MapBase {
   areas: PaintArea[]
   crossings: Crossing[]
   goal: Goal
-  waves: CustomWave[]
-  /** map-edge spots where olive waves walk in */
+  /** what olive does and when (see OliveStep). Maps from before steps have `waves` instead: oliveSteps() reads either. */
+  olive?: OliveStep[]
+  /** the old wave list (only maps saved before olive steps): read through oliveSteps() */
+  waves?: CustomWave[]
+  /** map-edge spots where fresh olive forces walk in */
   entries: Pt[]
   /** olive mortars range on the convoy (or what khaki holds) from this many seconds in, every 80 to 110 s */
   barrage?: number
@@ -138,6 +184,18 @@ export interface BootMap extends MapBase {
   end: [string, string]
   /** plain text: the one-liner on the mission list, the short and full briefing, the tip, the rules */
   briefing: { pitch: string; short: string; intro: string; tip: string; rules: string[] }
+}
+
+/** A map's olive steps: its own list, or (a map saved before steps) its old waves read as steps. */
+export function oliveSteps(m: { olive?: OliveStep[]; waves?: CustomWave[] }): OliveStep[] {
+  return m.olive ?? (m.waves ?? []).map(wavesStep)
+}
+/** One old wave as a step: at its time, a fresh force from its entry goes for the goal. */
+export function wavesStep(w: CustomWave): OliveStep {
+  const st: OliveStep = { when: { k: 'time', t: w.at }, who: { k: 'new', from: w.from, rifles: w.rifles, mg: w.mg, bazooka: w.bazooka, tanks: w.tanks, ...(w.truck ? { truck: true } : {}) }, do: { k: 'goal' } }
+  if (w.mortars) st.mortars = true
+  if (w.banner) st.banner = w.banner
+  return st
 }
 
 export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
@@ -481,10 +539,10 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         { name: 'Well garrison', key: 'W', men: [{ k: 'rifle', x: 1092, y: 447 }, { k: 'rifle', x: 1158, y: 440 }, { k: 'rifle', x: 1075, y: 515 }, { k: 'rifle', x: 1172, y: 512 }, { k: 'mg', x: 1105, y: 557 }, { k: 'rifle', x: 1135, y: 557 }, { k: 'bazooka', x: 1150, y: 490 }] },
         { name: 'Patrol', key: 'P', men: [{ k: 'rifle', x: 640, y: 470 }, { k: 'rifle', x: 625, y: 480 }, { k: 'rifle', x: 655, y: 482 }, { k: 'mg', x: 661, y: 494 }, { k: 'rifle', x: 608, y: 478 }, { k: 'rifle', x: 673, y: 467 }], route: [{ x: 640, y: 470 }, { x: 900, y: 430 }, { x: 860, y: 580 }] },
       ],
-      waves: [
-        { at: 60, rifles: 6, mg: 2, bazooka: 0, tanks: 0, from: 1, truck: true, banner: ['Olive counterattack', 'Trucks on the north road, and more behind them.'] },
-        { at: 120, rifles: 6, mg: 2, bazooka: 0, tanks: 0, from: 2, truck: true, mortars: true },
-        { at: 180, rifles: 6, mg: 0, bazooka: 0, tanks: 1, from: 0, truck: true, banner: ['Olive armor', 'A tank is coming. Call in bazookas.'] },
+      olive: [
+        { when: { k: 'time', t: 60 }, who: { k: 'new', from: 1, rifles: 6, mg: 2, bazooka: 0, tanks: 0, truck: true }, do: { k: 'goal' }, banner: ['Olive counterattack', 'Trucks on the north road, and more behind them.'] },
+        { when: { k: 'time', t: 120 }, who: { k: 'new', from: 2, rifles: 6, mg: 2, bazooka: 0, tanks: 0, truck: true }, do: { k: 'goal' }, mortars: true },
+        { when: { k: 'time', t: 180 }, who: { k: 'new', from: 0, rifles: 6, mg: 0, bazooka: 0, tanks: 1, truck: true }, do: { k: 'goal' }, banner: ['Olive armor', 'A tank is coming. Call in bazookas.'] },
       ],
       anchors: { rally: { x: 580, y: 880 }, rifles1: { x: 470, y: 890 }, rifles2: { x: 690, y: 890 } },
       tape: { x: 240, y: 840, w: 680, h: 100 },
@@ -631,19 +689,19 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         { name: 'Ridge ambush 3', key: 'X', men: [{ k: 'rifle', x: 1170, y: 412 }, { k: 'rifle', x: 1196, y: 418 }, { k: 'rifle', x: 1210, y: 380 }, { k: 'rifle', x: 1180, y: 384 }] },
         { name: 'Track ambush', key: 'X', men: [{ k: 'rifle', x: 690, y: 420 }, { k: 'mg', x: 714, y: 424 }, { k: 'rifle', x: 728, y: 394 }] },
       ],
-      waves: [
-        { at: 55, rifles: 4, mg: 0, bazooka: 0, tanks: 0, from: 0 },
-        { at: 115, rifles: 4, mg: 1, bazooka: 0, tanks: 0, from: 2 },
-        { at: 173, rifles: 5, mg: 1, bazooka: 2, tanks: 0, from: 1 },
-        { at: 229, rifles: 6, mg: 1, bazooka: 0, tanks: 0, from: 0 },
-        { at: 283, rifles: 7, mg: 1, bazooka: 0, tanks: 0, from: 2 },
-        { at: 335, rifles: 8, mg: 1, bazooka: 2, tanks: 0, from: 1 },
-        { at: 385, rifles: 8, mg: 1, bazooka: 0, tanks: 0, from: 0 },
-        { at: 433, rifles: 8, mg: 1, bazooka: 0, tanks: 0, from: 2 },
-        { at: 479, rifles: 8, mg: 1, bazooka: 2, tanks: 0, from: 1 },
-        { at: 523, rifles: 8, mg: 1, bazooka: 0, tanks: 0, from: 0 },
-        { at: 565, rifles: 8, mg: 1, bazooka: 0, tanks: 0, from: 2 },
-        { at: 607, rifles: 8, mg: 1, bazooka: 2, tanks: 0, from: 1 },
+      olive: [
+        { when: { k: 'time', t: 55 }, who: { k: 'new', from: 0, rifles: 4, mg: 0, bazooka: 0, tanks: 0 }, do: { k: 'goal' } },
+        { when: { k: 'time', t: 115 }, who: { k: 'new', from: 2, rifles: 4, mg: 1, bazooka: 0, tanks: 0 }, do: { k: 'goal' } },
+        { when: { k: 'time', t: 173 }, who: { k: 'new', from: 1, rifles: 5, mg: 1, bazooka: 2, tanks: 0 }, do: { k: 'goal' } },
+        { when: { k: 'time', t: 229 }, who: { k: 'new', from: 0, rifles: 6, mg: 1, bazooka: 0, tanks: 0 }, do: { k: 'goal' } },
+        { when: { k: 'time', t: 283 }, who: { k: 'new', from: 2, rifles: 7, mg: 1, bazooka: 0, tanks: 0 }, do: { k: 'goal' } },
+        { when: { k: 'time', t: 335 }, who: { k: 'new', from: 1, rifles: 8, mg: 1, bazooka: 2, tanks: 0 }, do: { k: 'goal' } },
+        { when: { k: 'time', t: 385 }, who: { k: 'new', from: 0, rifles: 8, mg: 1, bazooka: 0, tanks: 0 }, do: { k: 'goal' } },
+        { when: { k: 'time', t: 433 }, who: { k: 'new', from: 2, rifles: 8, mg: 1, bazooka: 0, tanks: 0 }, do: { k: 'goal' } },
+        { when: { k: 'time', t: 479 }, who: { k: 'new', from: 1, rifles: 8, mg: 1, bazooka: 2, tanks: 0 }, do: { k: 'goal' } },
+        { when: { k: 'time', t: 523 }, who: { k: 'new', from: 0, rifles: 8, mg: 1, bazooka: 0, tanks: 0 }, do: { k: 'goal' } },
+        { when: { k: 'time', t: 565 }, who: { k: 'new', from: 2, rifles: 8, mg: 1, bazooka: 0, tanks: 0 }, do: { k: 'goal' } },
+        { when: { k: 'time', t: 607 }, who: { k: 'new', from: 1, rifles: 8, mg: 1, bazooka: 2, tanks: 0 }, do: { k: 'goal' } },
       ],
       anchors: { rally: { x: 330, y: 880 }, rifles1: { x: 230, y: 900 }, rifles2: { x: 450, y: 880 } },
       tape: { x: 30, y: 830, w: 700, h: 105 },
@@ -731,15 +789,15 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         { name: 'West ford watch', key: 'W', men: [{ k: 'rifle', x: 240, y: 390 }, { k: 'rifle', x: 265, y: 388 }, { k: 'rifle', x: 290, y: 392 }] },
         { name: 'East ford watch', key: 'E', men: [{ k: 'rifle', x: 1280, y: 370 }, { k: 'rifle', x: 1305, y: 368 }, { k: 'mg', x: 1330, y: 372 }] },
       ],
-      waves: [
-        { at: 45, rifles: 5, mg: 1, bazooka: 0, tanks: 0, from: 0 },
-        { at: 100, rifles: 5, mg: 1, bazooka: 0, tanks: 0, from: 1 },
-        { at: 160, rifles: 6, mg: 0, bazooka: 1, tanks: 0, from: 2 },
-        { at: 220, rifles: 6, mg: 1, bazooka: 0, tanks: 1, from: 0 },
-        { at: 280, rifles: 6, mg: 1, bazooka: 1, tanks: 0, from: 1 },
-        { at: 340, rifles: 7, mg: 1, bazooka: 1, tanks: 0, from: 2 },
-        { at: 400, rifles: 7, mg: 1, bazooka: 1, tanks: 1, from: 0 },
-        { at: 460, rifles: 8, mg: 1, bazooka: 1, tanks: 0, from: 1 },
+      olive: [
+        { when: { k: 'time', t: 45 }, who: { k: 'new', from: 0, rifles: 5, mg: 1, bazooka: 0, tanks: 0 }, do: { k: 'goal' } },
+        { when: { k: 'time', t: 100 }, who: { k: 'new', from: 1, rifles: 5, mg: 1, bazooka: 0, tanks: 0 }, do: { k: 'goal' } },
+        { when: { k: 'time', t: 160 }, who: { k: 'new', from: 2, rifles: 6, mg: 0, bazooka: 1, tanks: 0 }, do: { k: 'goal' } },
+        { when: { k: 'time', t: 220 }, who: { k: 'new', from: 0, rifles: 6, mg: 1, bazooka: 0, tanks: 1 }, do: { k: 'goal' } },
+        { when: { k: 'time', t: 280 }, who: { k: 'new', from: 1, rifles: 6, mg: 1, bazooka: 1, tanks: 0 }, do: { k: 'goal' } },
+        { when: { k: 'time', t: 340 }, who: { k: 'new', from: 2, rifles: 7, mg: 1, bazooka: 1, tanks: 0 }, do: { k: 'goal' } },
+        { when: { k: 'time', t: 400 }, who: { k: 'new', from: 0, rifles: 7, mg: 1, bazooka: 1, tanks: 1 }, do: { k: 'goal' } },
+        { when: { k: 'time', t: 460 }, who: { k: 'new', from: 1, rifles: 8, mg: 1, bazooka: 1, tanks: 0 }, do: { k: 'goal' } },
       ],
       anchors: { rally: { x: 770, y: 880 }, rifles1: { x: 690, y: 870 }, rifles2: { x: 850, y: 870 } },
       tape: { x: 620, y: 800, w: 300, h: 140 },
@@ -815,13 +873,13 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         { name: 'Ford watch', key: 'F', men: [{ k: 'rifle', x: 270, y: 290 }, { k: 'rifle', x: 300, y: 285 }, { k: 'mg', x: 330, y: 292 }] },
         { name: 'East bridge post', key: 'E', men: [{ k: 'rifle', x: 1170, y: 420 }, { k: 'rifle', x: 1200, y: 415 }, { k: 'rifle', x: 1230, y: 420 }] },
       ],
-      waves: [
-        { at: 60, rifles: 5, mg: 1, bazooka: 0, tanks: 0, from: 0 },
-        { at: 130, rifles: 5, mg: 0, bazooka: 1, tanks: 0, from: 1 },
-        { at: 200, rifles: 5, mg: 1, bazooka: 0, tanks: 1, from: 2 },
-        { at: 270, rifles: 6, mg: 1, bazooka: 1, tanks: 0, from: 0 },
-        { at: 340, rifles: 6, mg: 1, bazooka: 0, tanks: 1, from: 2 },
-        { at: 410, rifles: 7, mg: 1, bazooka: 1, tanks: 0, from: 1 },
+      olive: [
+        { when: { k: 'time', t: 60 }, who: { k: 'new', from: 0, rifles: 5, mg: 1, bazooka: 0, tanks: 0 }, do: { k: 'goal' } },
+        { when: { k: 'time', t: 130 }, who: { k: 'new', from: 1, rifles: 5, mg: 0, bazooka: 1, tanks: 0 }, do: { k: 'goal' } },
+        { when: { k: 'time', t: 200 }, who: { k: 'new', from: 2, rifles: 5, mg: 1, bazooka: 0, tanks: 1 }, do: { k: 'goal' } },
+        { when: { k: 'time', t: 270 }, who: { k: 'new', from: 0, rifles: 6, mg: 1, bazooka: 1, tanks: 0 }, do: { k: 'goal' } },
+        { when: { k: 'time', t: 340 }, who: { k: 'new', from: 2, rifles: 6, mg: 1, bazooka: 0, tanks: 1 }, do: { k: 'goal' } },
+        { when: { k: 'time', t: 410 }, who: { k: 'new', from: 1, rifles: 7, mg: 1, bazooka: 1, tanks: 0 }, do: { k: 'goal' } },
       ],
       anchors: { rally: { x: 760, y: 880 }, rifles1: { x: 680, y: 870 }, rifles2: { x: 840, y: 870 } },
       tape: { x: 610, y: 800, w: 300, h: 140 },
@@ -921,14 +979,14 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         { name: 'Brickworks crew', key: 'W', men: [{ k: 'rifle', x: 660, y: 220 }, { k: 'mg', x: 690, y: 230 }, { k: 'rifle', x: 430, y: 380 }, { k: 'rifle', x: 450, y: 390 }, { k: 'bazooka', x: 560, y: 260 }] },
         { name: 'Church snipers', key: 'C', men: [{ k: 'rifle', x: 1170, y: 220 }, { k: 'rifle', x: 1200, y: 240 }, { k: 'mg', x: 1190, y: 260 }] },
       ],
-      waves: [
-        { at: 150, rifles: 4, mg: 1, bazooka: 0, tanks: 0, from: 0 },
-        { at: 220, rifles: 5, mg: 0, bazooka: 1, tanks: 0, from: 2 },
-        { at: 290, rifles: 5, mg: 1, bazooka: 0, tanks: 1, from: 1 },
-        { at: 360, rifles: 6, mg: 1, bazooka: 1, tanks: 0, from: 0 },
-        { at: 430, rifles: 6, mg: 1, bazooka: 0, tanks: 1, from: 2 },
-        { at: 500, rifles: 7, mg: 1, bazooka: 1, tanks: 0, from: 1 },
-        { at: 570, rifles: 7, mg: 1, bazooka: 1, tanks: 1, from: 0 },
+      olive: [
+        { when: { k: 'time', t: 150 }, who: { k: 'new', from: 0, rifles: 4, mg: 1, bazooka: 0, tanks: 0 }, do: { k: 'goal' } },
+        { when: { k: 'time', t: 220 }, who: { k: 'new', from: 2, rifles: 5, mg: 0, bazooka: 1, tanks: 0 }, do: { k: 'goal' } },
+        { when: { k: 'time', t: 290 }, who: { k: 'new', from: 1, rifles: 5, mg: 1, bazooka: 0, tanks: 1 }, do: { k: 'goal' } },
+        { when: { k: 'time', t: 360 }, who: { k: 'new', from: 0, rifles: 6, mg: 1, bazooka: 1, tanks: 0 }, do: { k: 'goal' } },
+        { when: { k: 'time', t: 430 }, who: { k: 'new', from: 2, rifles: 6, mg: 1, bazooka: 0, tanks: 1 }, do: { k: 'goal' } },
+        { when: { k: 'time', t: 500 }, who: { k: 'new', from: 1, rifles: 7, mg: 1, bazooka: 1, tanks: 0 }, do: { k: 'goal' } },
+        { when: { k: 'time', t: 570 }, who: { k: 'new', from: 0, rifles: 7, mg: 1, bazooka: 1, tanks: 1 }, do: { k: 'goal' } },
       ],
       anchors: { rally: { x: 750, y: 890 }, rifles1: { x: 660, y: 880 }, rifles2: { x: 840, y: 880 } },
       tape: { x: 600, y: 820, w: 300, h: 125 },
@@ -1035,11 +1093,11 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         { name: 'Rack guard', key: 'K', men: [{ k: 'rifle', x: 1984, y: 396 }, { k: 'mg', x: 2042, y: 412 }, { k: 'rifle', x: 2100, y: 396 }, { k: 'rifle', x: 2071, y: 248 }] },
         { name: 'Road post', key: 'R', men: [{ k: 'rifle', x: 1317, y: 891 }, { k: 'mg', x: 1360, y: 899 }, { k: 'rifle', x: 1404, y: 891 }, { k: 'rifle', x: 1433, y: 904 }] },
       ],
-      waves: [
-        { at: 60, rifles: 4, mg: 1, bazooka: 0, tanks: 0, from: 0 },
-        { at: 140, rifles: 5, mg: 0, bazooka: 1, tanks: 0, from: 1 },
-        { at: 220, rifles: 5, mg: 1, bazooka: 0, tanks: 0, from: 2 },
-        { at: 300, rifles: 5, mg: 1, bazooka: 1, tanks: 0, from: 0 },
+      olive: [
+        { when: { k: 'time', t: 60 }, who: { k: 'new', from: 0, rifles: 4, mg: 1, bazooka: 0, tanks: 0 }, do: { k: 'goal' } },
+        { when: { k: 'time', t: 140 }, who: { k: 'new', from: 1, rifles: 5, mg: 0, bazooka: 1, tanks: 0 }, do: { k: 'goal' } },
+        { when: { k: 'time', t: 220 }, who: { k: 'new', from: 2, rifles: 5, mg: 1, bazooka: 0, tanks: 0 }, do: { k: 'goal' } },
+        { when: { k: 'time', t: 300 }, who: { k: 'new', from: 0, rifles: 5, mg: 1, bazooka: 1, tanks: 0 }, do: { k: 'goal' } },
       ],
       anchors: { rally: { x: 1317, y: 1460 }, rifles1: { x: 1201, y: 1444 }, rifles2: { x: 1433, y: 1444 } },
       tape: { x: 1150, y: 1330, w: 340, h: 200 },
