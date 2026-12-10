@@ -120,7 +120,7 @@ export const BRIEFINGS: Record<string, Briefing> = {
     ],
   },
   'c-wellhead': {
-    orders: 'Troops. The junta fuels its armor from these oil fields, and five tanks stand guard. We have no bazookas to send you. Hatchet Team does. They are penned behind wire at a camp far out west, and the junta guards them well. Go get them. Then burn the pumps, the fuel farm and the loading rack.',
+    orders: 'Troops. The junta fuels its armor from these oil fields, and five tanks stand guard. We have no bazookas to send you. Two Hatchet teams do. Hatchet One is pinned down by the road, right in front of you. Hatchet Two is penned behind wire at a camp far out west, and the junta guards them well. Then burn the pumps, the fuel farm and the loading rack.',
     marks: [
       { k: 'arrow', side: 'khaki', pts: [{ x: 1200, y: 1380 }, { x: 760, y: 1300 }, { x: 480, y: 900 }] },
       { k: 'note', side: 'khaki', x: 820, y: 1000, text: 'cliffs', size: 44, rot: -6 },
@@ -132,7 +132,9 @@ export const BRIEFINGS: Record<string, Briefing> = {
       { k: 'ring', side: 'olive', x: 1130, y: 560, rx: 140, ry: 120, dash: 'dot' },
       { k: 'ring', side: 'olive', x: 1560, y: 560, rx: 140, ry: 120, dash: 'dot' },
       { k: 'box', side: 'khaki', x: 1150, y: 1330, w: 340, h: 200 },
-      { k: 'note', side: 'khaki', x: 60, y: 1080, text: 'HATCHET', rot: -4 },
+      { k: 'note', side: 'khaki', x: 60, y: 1080, text: 'HATCHET 2', rot: -4 },
+      { k: 'ring', side: 'khaki', x: 1110, y: 1156, rx: 70, ry: 60 },
+      { k: 'note', side: 'khaki', x: 880, y: 1120, text: 'HATCHET 1', size: 44, rot: -4, align: 'end' },
       { k: 'note', side: 'olive', x: 60, y: 400, text: 'guard camp', size: 46, rot: -5 },
       { k: 'note', side: 'olive', x: 900, y: 90, text: 'PUMPS', rot: -3 },
       { k: 'note', side: 'olive', x: 2370, y: 560, text: 'RACK', align: 'end', rot: -4 },
