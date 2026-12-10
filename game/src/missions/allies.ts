@@ -6,7 +6,8 @@
 //     which frees them (command points, the radio cheers) and starts their route, if they have one;
 //   - at: they turn up that many seconds in, where they were placed (say, at the map's edge);
 //   - bazookas: a squad carrying them (once free) hunts olive tanks, the nearest first, wherever they
-//     are; with no olive tank left it goes back to its route, or holds where it is.
+//     are; with no olive tank left (and none still to come) its job is done: it walks back to your
+//     start area (the trucks there) and leaves the field.
 // They wear blue-gray plastic, get no squad card and keep off the radio but for these lines.
 // Losing them never loses the mission and never counts against you.
 import { familyOf, STATS } from '../data/stats'
@@ -46,7 +47,8 @@ function go(sim: Sim, sq: Squad) {
 }
 
 /** Every half second or so: free cut-off squads your men have reached, and walk the others on. */
-export function alliesTick(sim: Sim) {
+/** moreArmor: olive tanks are still to come (waves not in yet), so allied bazookas stay on. */
+export function alliesTick(sim: Sim, moreArmor: () => boolean = () => false) {
   const A = STATS.allies
   for (const sq of sim.squads) {
     if (sq.role !== 'ally') continue
@@ -61,7 +63,8 @@ export function alliesTick(sim: Sim) {
       sim.radio(sq.name, sq.route ? 'Good to see you! We\'re back in the fight. Moving out!' : 'Good to see you! We\'re back in the fight!')
       go(sim, sq); continue
     }
-    if (hunt(sim, sq, al, c)) continue
+    if (sq.leaving) { leave(sim, sq, al); continue }
+    if (hunt(sim, sq, al, c, moreArmor)) continue
     // a route: on to the next stop once there with nobody left to shoot at
     const r = sq.route
     if (r && sq.wp < r.length && sq.arrived && !al.some(m => m.target?.alive)) go(sim, sq)
@@ -70,12 +73,20 @@ export function alliesTick(sim: Sim) {
 
 /** Allied bazookas go after olive armor: the nearest olive tank, wherever it is, aimed afresh every
  *  STATS.allies.retask seconds. With none left they carry on with their route (or hold). */
-function hunt(sim: Sim, sq: Squad, al: Squad['members'], c: { x: number; y: number }): boolean {
+function hunt(sim: Sim, sq: Squad, al: Squad['members'], c: { x: number; y: number }, moreArmor: () => boolean): boolean {
   if (!al.some(m => familyOf(m.kind) === 'rocket')) return false
   const tanks = sim.units.filter(u => u.alive && u.side === 'olive' && u.armored)
   if (!tanks.length) {
     if (!sq.hunting) return false
     sq.hunting = false
+    // the job's done: back to the trucks at the start area, and off the field
+    if (!moreArmor()) {
+      const r = sim.mission.anchors.rally ?? { x: c.x, y: sim.H - 4 }
+      sq.leaving = { x: r.x, y: r.y }
+      sim.radio(sq.name, 'Their armor is scrap. Hatchet Team pulling out. Good hunting!'.replace('Hatchet Team', sq.name))
+      sim.issue(sq, 'move', sq.leaving.x, sq.leaving.y, true)
+      return true
+    }
     // back to the stop it was heading for (or, with no route, hold here)
     if (sq.route && sq.wp > 0 && sq.wp < sq.route.length) { const w = sq.route[sq.wp]; sim.issue(sq, 'attack', w.x, w.y, true) } else go(sim, sq)
     return true
@@ -85,4 +96,19 @@ function hunt(sim: Sim, sq: Squad, al: Squad['members'], c: { x: number; y: numb
   if (!sq.hunting || sq.order.target !== t || sim.t - sq.order.at >= STATS.allies.retask) sim.issue(sq, 'attack', t.x, t.y, true, t)
   sq.hunting = true
   return true
+}
+
+/** Pulling out: once at the start area's trucks, the squad is gone (not lost: it left). */
+function leave(sim: Sim, sq: Squad, al: Squad['members']) {
+  const e = sq.leaving!
+  if (al.some(m => Math.hypot(m.x - e.x, m.y - e.y) > STATS.allies.exit)) {
+    if (sq.arrived) sim.issue(sq, 'move', e.x, e.y, true)
+    return
+  }
+  const c = centroid(al)
+  for (const m of al) m.alive = false
+  const out = new Set(sq.members)
+  sim.units = sim.units.filter(u => !out.has(u))
+  sim.squads = sim.squads.filter(q => q !== sq)
+  sim.callout(c.x, c.y, `${sq.name.toUpperCase()} OUT`, '#e6d39e')
 }

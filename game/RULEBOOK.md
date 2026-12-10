@@ -14,6 +14,8 @@ Regenerate with `npm run rulebook`.
 - ✓ Olive close by keeps it cut off
 - ✓ Their men lost never count as yours, and freeing every cut-off squad earns "No man left behind"
 - ✓ Allied bazookas hunt olive tanks: the nearest one, wherever it is (aimed afresh every 5 s as it moves); with none left they hold
+- ✓ With every olive tank dead and none still to come, allied bazookas walk back to the start area's trucks and leave once within 60 px of them (not lost)
+- ✓ Allied bazookas stay on while olive tanks are still to come
 - ✓ A cut-off squad of bazookas holds where it is until freed, tanks or not
 
 ## Boot camp: the tutorial
