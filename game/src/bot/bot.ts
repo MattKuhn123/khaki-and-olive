@@ -11,6 +11,7 @@ import { sectorName } from '../sim/sectors'
 import type { MissionDef } from '../missions/types'
 import { polyAt, polyLen, type Convoy } from '../missions/convoy'
 import { orders } from '../sim/replay'
+import { PlanBot, type Plan } from './plan'
 
 /** grunts: riflemen only, no powers. army: every unit, no powers. commander: every unit and the standard powers. */
 export type BotStyle = 'commander' | 'army' | 'grunts'
@@ -18,11 +19,12 @@ export type BotStyle = 'commander' | 'army' | 'grunts'
 export interface GameResult { seed: number; style: BotStyle; result: 'win' | 'lose' | 'timeout'; time: number; riflesLost: number; specialsLost: number; specialsCalled: number; oliveLost: number; wave: number }
 
 /** watch: called with the new sim before play starts (the map lab counts where men fall). */
-export function runBotGame(mission: MissionDef, seed: number, style: BotStyle, maxTime = 30 * 60, watch?: (sim: Sim) => void): GameResult {
-  const powers: PowerId[] = style === 'commander' ? mission.standardPowers : []
+/** plan: a player plan written in the map lab plays instead of the bot (style is then only a label). */
+export function runBotGame(mission: MissionDef, seed: number, style: BotStyle, maxTime = 30 * 60, watch?: (sim: Sim) => void, plan?: Plan): GameResult {
+  const powers: PowerId[] = plan ? plan.powers : style === 'commander' ? mission.standardPowers : []
   const sim = new Sim(mission, { seed, powers, events: false })
   watch?.(sim)
-  const bot = new Bot(sim, style)
+  const bot = plan ? new PlanBot(sim, plan) : new Bot(sim, style)
   while (!sim.over && sim.t < maxTime) {
     sim.tick()
     if (Math.floor(sim.t * 2) !== Math.floor((sim.t - 1 / 60) * 2)) bot.think()
