@@ -22,7 +22,7 @@ import { clamp, dist } from './sim/geom'
 import { fmtT, reportData } from './sim/report'
 import { loadoutOk, reqOf } from './sim/loadout'
 import { centroid, DT, Sim } from './sim/sim'
-import { keepRecent, makeReplay, orders } from './sim/replay'
+import { keepRecent, makeReplay, orders, Player, type Replay } from './sim/replay'
 import type { SectorGoal, Squad, Unit } from './sim/types'
 import { sectorCenter, sectorName, type Sector } from './sim/sectors'
 import { BRIEFINGS, CAMPAIGNS } from './data/briefings'
@@ -78,6 +78,10 @@ let sim: Sim | null = null
 let running = false, paused = false, speedMul = 1
 /** the battle being recorded for the map lab's Replays (see keepGame) */
 let rec: { map: CustomMap; seed: number; powers: PowerId[]; kept: boolean } | null = null
+/** theater (watching the battle just played back): see the theater section */
+/** the battle just finished, as a replay (null for boot camp, or before a battle ends) */
+let lastGame: Replay | null = null
+let theater: { play: Player; back: Sim; acc: number; paused: boolean; seekTo: number | null } | null = null
 let selected: Squad | null = null, allSel = false, armedPower: PowerId | null = null
 // a call-in waiting for the player to tap the command post it should arrive at
 let armedCall: SpecialId | 'rifles' | null = null
@@ -94,7 +98,7 @@ let loadout: PowerId[] = loadPowers(mission)
 // preview: the battle is only built to draw the briefing map, so it stays off the radio (Command's opening
 // line and any chatter wait until Deploy, which builds the battle afresh).
 function newGame(powers = loadout, preview = false) {
-  keepGame()
+  keepGame(); if (theater) leaveTheater(false); lastGame = null
   const seed = (Math.random() * 1e9) | 0
   sim = new Sim(mission, { seed, powers })
   // every battle on a map is recorded (the orders only), so the map lab can play it back: see sim/replay.ts
@@ -309,7 +313,7 @@ function ui() {
   if (!sim) return
   const phone = phoneQ()
   updateCards()
-  pumpTips()
+  if (!theater) pumpTips()
   const sub = (b: HTMLElement, txt: string, cd = false) => { const e = b.querySelector('.sub')!; e.textContent = txt; e.classList.toggle('cd', cd) }
   {
     const b = $('call-rifles') as HTMLButtonElement, full = sim.riflesOnField() >= STATS.riflemen.cap, wait = Math.ceil(sim.rifles.readyAt - sim.t)
@@ -353,11 +357,12 @@ function ui() {
   $('chips').innerHTML = (hud.top.objectiveChips ? mission.hud(sim).map(c => chip(phone ? c.short : c.text, c.own)).join('') : '')
     + (hud.top.cpChip ? chip(phone ? `CP ${Math.floor(sim.cp)}` : `CP: ${Math.floor(sim.cp)}`, 'khaki') : '')
     + (hud.top.lostChip ? chip(phone ? `Lost ${sim.stats.specialsLost}` : `Specials lost: ${sim.stats.specialsLost}`, sim.stats.specialsLost ? 'alert' : '') : '')
-  const t = Math.floor(sim.t); $('clock').textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
-  $('pauseBtn').textContent = paused ? (phone ? 'Play' : 'Resume') : 'Pause'
+  const t = Math.floor(sim.t); if (!theater) $('clock').textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
+  $('pauseBtn').textContent = (theater ? theater.paused : paused) ? (phone ? 'Play' : theater ? 'Play' : 'Resume') : 'Pause'
   const sp = speedMul === 0.5 ? '½' : String(speedMul); $('speedBtn').textContent = phone ? `${sp}×` : `Speed ${sp}×`; $('soundBtn').textContent = AUD.on ? 'Sound on' : 'Sound off'
   const ml = { hi: 'loud', lo: 'quiet', off: 'off' }[MUS.level]; $('musicBtn').textContent = `Music ${ml}`; ($('musicBtn') as HTMLButtonElement).disabled = !AUD.on
   if (banner && performance.now() > banner.until) { $('banner').hidden = true; banner = null }
+  uiTheater()
 }
 
 // ---------------- recording (the map lab's Replays) ----------------
@@ -373,6 +378,8 @@ addEventListener('pagehide', keepGame)
 function endGame(result: 'win' | 'lose') {
   if (!sim) return
   keepGame()
+  lastGame = rec && sim.log ? makeReplay(sim, rec.map, 'You', rec.seed, rec.powers) : null
+  $('watchBtn').hidden = !lastGame
   selected = null; allSel = false; armedPower = null; armedCall = null; musicSting(result === 'win')
   const win = result === 'win', c = fileNo(mission)
   $('stTime').textContent = fmtT(sim.t); $('stK').textContent = String(sim.stats.specialsLost); $('stO').textContent = String(sim.stats.oLost)
@@ -404,6 +411,86 @@ function endGame(result: 'win' | 'lose') {
   setTimeout(() => { $('end').hidden = false }, 1500)
   ui()
 }
+
+// ---------------- theater: watch the battle just played back ----------------
+// The battle is deterministic, so watching it back is playing it again from its orders (sim/replay.ts).
+// The fog is lifted, nobody can be picked or ordered: only pause, speed, and the timeline.
+const app = document.querySelector('.app')!
+const thScrub = $('thScrub') as HTMLInputElement
+function openTheater() {
+  if (!lastGame || !sim) return
+  const p = new Player(lastGame)
+  theater = { play: p, back: sim, acc: 0, paused: false, seekTo: null }
+  sim = p.sim; rend.setSim(sim, true); rend.reveal = true
+  speedMul = 1; radio.clear(); closeSecPop(); selected = null; allSel = false; tipQ = []; banner = null; $('banner').hidden = true
+  thScrub.max = String(Math.ceil(lastGame.time)); thScrub.value = '0'
+  $('end').hidden = true; app.classList.add('theater'); rend.resize(); uiRadio(); ui(); uiTheater()
+}
+/** Back to the report (or, starting a new game, just drop the theater). */
+function leaveTheater(toReport = true) {
+  const T = theater; if (!T) return
+  theater = null; sim = T.back; rend.setSim(sim, true); rend.reveal = false; speedMul = 1
+  radio.clear(); app.classList.remove('theater'); rend.resize(); uiRadio(); ui()
+  if (toReport) $('end').hidden = false
+}
+/** Jump to t seconds: forward winds on from here, back starts the battle over (quick: nothing drawn on the way). */
+function theaterSeek(t: number) {
+  const T = theater; if (!T) return
+  const want = Math.max(0, Math.round(t / DT))
+  if (want < T.play.sim.steps) { T.play = new Player(T.play.replay); sim = T.play.sim; rend.setSim(sim, true) }
+  radio.clear(); uiRadio(); T.seekTo = want; T.acc = 0
+}
+function theaterPause() {
+  const T = theater; if (!T) return
+  if (T.paused && T.play.done) theaterSeek(0) // at the end, Play starts it over
+  T.paused = !T.paused; ui(); uiTheater()
+}
+function theaterSpeed() { speedMul = speedMul === 1 ? 2 : speedMul === 2 ? 4 : speedMul === 4 ? 0.5 : 1; ui() }
+function uiTheater() {
+  const T = theater; if (!T) return
+  const s = T.play.sim, end = T.play.replay.time, at = T.seekTo != null ? T.seekTo * DT : s.t
+  if (document.activeElement !== thScrub || T.seekTo == null) thScrub.value = String(Math.floor(at))
+  thScrub.style.setProperty('--p', `${Math.min(100, (at / Math.max(1, end)) * 100).toFixed(1)}%`)
+  $('clock').textContent = `${fmtT(at)} / ${fmtT(end)}`
+  $('thTime').textContent = T.seekTo != null ? 'Winding…' : T.play.done ? (s.over ? (s.over.result === 'win' ? 'Secured' : 'Failed') : 'Left here') : T.paused ? 'Paused' : 'Fog lifted'
+}
+function theaterFrame(dt: number) {
+  const T = theater!, s = T.play.sim
+  if (T.seekTo != null) {
+    // winding: run flat out for a slice of the frame, keeping only the marks left on the ground
+    const t0 = performance.now()
+    while (s.steps < T.seekTo && !T.play.done) {
+      T.play.step()
+      if (s.steps % 60 === 0) { for (const ev of s.drainEvents()) if (ev.e === 'decal' || ev.e === 'death') rend.apply(ev, () => {}); if (performance.now() - t0 > 30) break }
+    }
+    if (s.steps >= T.seekTo || T.play.done) { T.seekTo = null; s.drainEvents(); T.acc = 0; uiTheater() }
+  } else if (!T.paused && !T.play.done) {
+    T.acc += dt * speedMul; let n = 0
+    while (T.acc >= DT && n < 40) { if (!T.play.step()) break; T.acc -= DT; n++ }
+    if (n >= 40) T.acc = 0
+    if (T.play.done) { T.paused = true; ui(); uiTheater() }
+  }
+  for (const ev of s.drainEvents()) {
+    if (ev.e === 'radio') { const heard = radio.hear(ev, s.t); if (heard === 'act' || heard === 'news' || heard === 'chat') radioVoice(ev.from, ev.text, ev.cmd, heard === 'chat' && !ev.cmd ? RADIO.chatVolume : 1); uiRadio() }
+    else if (ev.e === 'radioDone') { radio.done(ev.key); uiRadio() }
+    else if (ev.e !== 'banner' && ev.e !== 'end') rend.apply(ev, play)
+  }
+  if (radio.tick(s.t)) uiRadio()
+  rend.step(T.paused || T.seekTo != null ? 0 : dt * speedMul)
+}
+$('watchBtn').addEventListener('click', openTheater)
+$('thDone').addEventListener('click', () => leaveTheater())
+thScrub.addEventListener('input', () => { theaterSeek(Number(thScrub.value)); uiTheater() })
+// laptop keys: space pauses, arrows skip 10 seconds, Esc goes back to the report
+window.addEventListener('keydown', e => {
+  if (!theater) return
+  const k = e.key
+  if (k === ' ') { e.preventDefault(); theaterPause() }
+  else if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); const s = theater.play.sim; theaterSeek((theater.seekTo != null ? theater.seekTo * DT : s.t) + (k === 'ArrowLeft' ? -10 : 10)) }
+  else if (k === 'Escape') leaveTheater()
+  else return
+  e.stopImmediatePropagation()
+}, true)
 
 // ---------------- input: pan, tap, long-press wheel (two fingers do nothing: zoom is the + and − buttons) ----------------
 const toWorld = (cx: number, cy: number) => { const r = cv.getBoundingClientRect(); return { x: (cx - r.left - rend.view.ox) / rend.view.sc, y: (cy - r.top - rend.view.oy) / rend.view.sc } }
@@ -570,7 +657,7 @@ function giveSectorOrder(goal: SectorGoal) {
 
 // ---------------- buttons and keys ----------------
 // Pause opens the orders folder: the marked-up map, How to Play, and Sound (sound, music). Quit, Restart and Play sit along the bottom.
-$('pauseBtn').addEventListener('click', () => (paused && $('pf').hidden ? (paused = false, ui()) : openPause('orders')))
+$('pauseBtn').addEventListener('click', () => theater ? theaterPause() : (paused && $('pf').hidden ? (paused = false, ui()) : openPause('orders')))
 let restartArm = 0
 // a two-tap guard on the buttons that throw the operation away
 function armed(id: string, label: string, sure: string) {
@@ -580,7 +667,7 @@ function armed(id: string, label: string, sure: string) {
 }
 $('restartBtn').addEventListener('click', () => { if (armed('restartBtn', 'Restart', 'Confirm?')) { $('pf').hidden = true; startGame(loadout) } })
 // normal, fast, then slow for more reaction time (Matt's ask): 1x -> 2x -> half speed -> 1x
-$('speedBtn').addEventListener('click', () => { speedMul = speedMul === 1 ? 2 : speedMul === 2 ? 0.5 : 1; ui() })
+$('speedBtn').addEventListener('click', () => { if (theater) return theaterSpeed(); speedMul = speedMul === 1 ? 2 : speedMul === 2 ? 0.5 : 1; ui() })
 $('soundBtn').addEventListener('click', () => { toggleSound(); ui() })
 $('musicBtn').addEventListener('click', () => { cycleMusic(); ui() })
 // Browsers only let sound start inside a real press: a mouse button down, or a finger LIFTING (touchend/click).
@@ -798,7 +885,8 @@ let lostSeen = 0
 function frame(now: number) {
   requestAnimationFrame(frame)
   const dt = Math.min(0.1, (now - last) / 1000); last = now
-  if (sim && running && !paused && !sim.over) {
+  if (theater) part('battle', () => theaterFrame(dt))
+  else if (sim && running && !paused && !sim.over) {
     part('battle', () => {
       acc += dt * speedMul; let n = 0
       while (acc >= DT && n < 10) { sim!.tick(DT); acc -= DT; n++ }
@@ -814,7 +902,7 @@ function frame(now: number) {
   if (!covered) part('map', () => rend.render({ squads: selSquads(), all: allSel }, armedPower, !!armedCall))
   if (rend.screenLost > lostSeen) { lostSeen = rend.screenLost; glitch('map', 'the browser dropped the map picture; redrawn') }
   part('map', placeSecPop)
-  if (sim) part('music', () => { let hot = false; for (const s of sim!.units) if (s.alive && ((s.side === 'olive' && sim!.visK.has(s)) || sim!.t - s.lastFired < 3)) { hot = true; break } musicTick(hot, sim!.t, running && !paused && !sim!.over) })
+  if (sim) part('music', () => { let hot = false; for (const s of sim!.units) if (s.alive && ((s.side === 'olive' && sim!.visK.has(s)) || sim!.t - s.lastFired < 3)) { hot = true; break } musicTick(hot, sim!.t, theater ? !theater.paused && !theater.play.done : running && !paused && !sim!.over) })
   uiT -= dt; if (uiT <= 0) { uiT = 0.25; part('screen', ui) }
 }
 newGame(loadout, true); fillBrief()
