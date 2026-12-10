@@ -60,13 +60,15 @@ export class Bot {
     // a cut-off ally: everyone but one rifle squad goes and gets it out (at least the two squads nearest it)
     const cutOff = s.squads.filter(q => q.role === 'ally' && q.cutOff && s.aliveOf(q).length).map(q => centroid(s.aliveOf(q)))
     const pen = cutOff.sort((a, b) => Math.hypot(a.x - base.x, a.y - base.y) - Math.hypot(b.x - base.x, b.y - base.y))[0] ?? null
+    let there = false
     if (pen) {
       const go = rifles.slice().sort((a, b) => { const p = centroid(s.aliveOf(a)), q = centroid(s.aliveOf(b)); return Math.hypot(p.x - pen.x, p.y - pen.y) - Math.hypot(q.x - pen.x, q.y - pen.y) }).slice(0, Math.max(2, rifles.length - 1))
       this.rescue([...go, ...specials], pen, known)
       rifles = rifles.filter(q => !go.includes(q)); specials = []
+      there = go.some(q => { const c = centroid(s.aliveOf(q)); return Math.hypot(c.x - pen.x, c.y - pen.y) < 220 })
     }
-    // engineers wait until the olive round it is cleared out
-    const guarded = !!pen && known.some(e => Math.hypot(e.x - pen.x, e.y - pen.y) < 320)
+    // engineers wait until the rescue squads are there and the olive round it is cleared out
+    const guarded = !!pen && (!there || known.some(e => Math.hypot(e.x - pen.x, e.y - pen.y) < 320))
     this.engineers(squads.filter(q => q.role === 'special' && hasEngineers(q)), base, cv?.why === 'traps' ? lead : null, pen, guarded)
     const objs = s.points.filter(p => !p.base)
     const targets = (s.mission.targets?.(s) ?? []).filter(t => !t.dead)
