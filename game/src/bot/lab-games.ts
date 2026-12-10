@@ -4,6 +4,7 @@ import type { MissionDef } from '../missions/types'
 import { sectorName } from '../sim/sectors'
 import type { Sim } from '../sim/sim'
 import { runBotGame, type BotStyle, type GameResult } from './bot'
+import type { Plan } from './plan'
 
 export interface LabGame extends GameResult {
   /** khaki men lost in each sector, e.g. { C2: 14 } */
@@ -12,7 +13,7 @@ export interface LabGame extends GameResult {
   fellInWave: Record<number, number>
 }
 
-export function runLabGame(mission: MissionDef, seed: number, style: BotStyle): LabGame {
+export function runLabGame(mission: MissionDef, seed: number, style: BotStyle, plan?: Plan): LabGame {
   const fellIn: Record<string, number> = {}, fellInWave: Record<number, number> = {}
   const watch = (sim: Sim) => {
     const kill = sim.kill.bind(sim)
@@ -24,5 +25,5 @@ export function runLabGame(mission: MissionDef, seed: number, style: BotStyle): 
       return kill(u, how, src)
     }
   }
-  return { ...runBotGame(mission, seed, style, 30 * 60, watch), fellIn, fellInWave }
+  return { ...runBotGame(mission, seed, style, 30 * 60, watch, plan), fellIn, fellInWave }
 }

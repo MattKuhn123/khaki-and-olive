@@ -10,18 +10,23 @@ import { hasEngineers, jobDist } from '../sim/jobs'
 import { sectorName } from '../sim/sectors'
 import type { MissionDef } from '../missions/types'
 import { polyAt, polyLen, type Convoy } from '../missions/convoy'
+import { orders } from '../sim/replay'
+import { PlanBot, type Plan } from './plan'
 
 /** grunts: riflemen only, no powers. army: every unit, no powers. commander: every unit and the standard powers. */
 export type BotStyle = 'commander' | 'army' | 'grunts'
 
-export interface GameResult { seed: number; style: BotStyle; result: 'win' | 'lose' | 'timeout'; time: number; riflesLost: number; specialsLost: number; specialsCalled: number; oliveLost: number; wave: number }
+export interface GameResult { seed: number; style: BotStyle; result: 'win' | 'lose' | 'timeout'; time: number; riflesLost: number; specialsLost: number; specialsCalled: number; oliveLost: number; wave: number
+  /** with a plan: the steps (by index) that never went */
+  missed?: number[] }
 
 /** watch: called with the new sim before play starts (the map lab counts where men fall). */
-export function runBotGame(mission: MissionDef, seed: number, style: BotStyle, maxTime = 30 * 60, watch?: (sim: Sim) => void): GameResult {
-  const powers: PowerId[] = style === 'commander' ? mission.standardPowers : []
+/** plan: a player plan written in the map lab plays instead of the bot (style is then only a label). */
+export function runBotGame(mission: MissionDef, seed: number, style: BotStyle, maxTime = 30 * 60, watch?: (sim: Sim) => void, plan?: Plan): GameResult {
+  const powers: PowerId[] = plan ? plan.powers : style === 'commander' ? mission.standardPowers : []
   const sim = new Sim(mission, { seed, powers, events: false })
   watch?.(sim)
-  const bot = new Bot(sim, style)
+  const bot = plan ? new PlanBot(sim, plan) : new Bot(sim, style)
   while (!sim.over && sim.t < maxTime) {
     sim.tick()
     if (Math.floor(sim.t * 2) !== Math.floor((sim.t - 1 / 60) * 2)) bot.think()
@@ -29,6 +34,7 @@ export function runBotGame(mission: MissionDef, seed: number, style: BotStyle, m
   return {
     seed, style, result: sim.over ? sim.over.result : 'timeout', time: sim.t,
     riflesLost: sim.stats.riflesLost, specialsLost: sim.stats.specialsLost, specialsCalled: sim.stats.specialsCalled, oliveLost: sim.stats.oLost, wave: sim.ms.wave ?? 0,
+    ...(bot instanceof PlanBot ? { missed: bot.missed() } : {}),
   }
 }
 
@@ -41,7 +47,7 @@ export class Bot {
     const sec = this.sim.sectorOf({ x, y }), key = `${goal}:${sectorName(sec)}`
     if (this.lastOrder.get(sq) === key) return
     this.lastOrder.set(sq, key)
-    this.sim.sectorOrder(sq, goal, sec, true)
+    orders.sector(this.sim, sq, goal, sec, true)
   }
 
   think() { this.thinkCustom() }
@@ -73,7 +79,7 @@ export class Bot {
     const objs = s.points.filter(p => !p.base)
     const targets = (s.mission.targets?.(s) ?? []).filter(t => !t.dead)
     const near = (from: { x: number; y: number }, list: { x: number; y: number }[]) => list.slice().sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y))[0]
-    if (s.riflesReady()) s.callRifles(lead ?? base)
+    if (s.riflesReady()) orders.rifles(s, lead ?? base)
     let goal: { x: number; y: number } | null = null
     if (lead && cv!.why !== 'arrived') {
       const R: { x: number; y: number }[] = cv!.main.pts
@@ -85,7 +91,7 @@ export class Bot {
       // a bridge olive sappers want, still up and still ahead of the trucks
       const span = (s.mission.bridges?.(s) ?? []).map(b => ({ x: (b.x1 + b.x2) / 2, y: (b.y1 + b.y2) / 2, blown: b.blown })).find(b => !b.blown && !cv!.reached(b, 1) && cv!.progress() < 0.5)
       rifles.forEach((q, i) => {
-        if (i === 0) { if (q.order.type !== 'escort' || q.order.target !== lead) s.issue(q, 'escort', lead.x, lead.y, true, lead); this.lastOrder.delete(q); return }
+        if (i === 0) { if (q.order.type !== 'escort' || q.order.target !== lead) orders.issue(s, q, 'escort', lead.x, lead.y, true, lead); this.lastOrder.delete(q); return }
         if (i === 1 && span && rifles.length >= 3) { this.order(q, 'defend', span.x - 30, span.y + 10); return }
         this.order(q, 'attack', goal!.x, goal!.y)
       })
@@ -129,14 +135,14 @@ export class Bot {
     if (pin && !open.includes(pin)) open.push(pin)
     // still guarded: the engineers keep back (the pen's wire is the job that matters here)
     if (pin && guarded) { for (const q of crews) if (!s.jobs.some(j => j.id === q.order.job && !j.done)) this.order(q, 'defend', base.x, base.y - 40); return }
-    if (open.length && !crews.length && s.specialReady('engineer')) s.callSpecial('engineer', base)
+    if (open.length && !crews.length && s.specialReady('engineer')) orders.special(s, 'engineer', base)
     for (const q of crews) {
       const cur = s.jobs.find(j => j.id === q.order.job && !j.done)
       // knocked off the job (shelled, shoved): walk back to it
-      if (cur && s.aliveOf(q).every(m => !m.path && jobDist(cur, m) >= STATS.engineers.reach)) { s.orderJob(q, cur, true); continue }
+      if (cur && s.aliveOf(q).every(m => !m.path && jobDist(cur, m) >= STATS.engineers.reach)) { orders.job(s, q, cur, true); continue }
       if (cur) continue
       const c = centroid(s.aliveOf(q)), next = pin && !crews.some(o => o.order.job === pin.id) ? pin : road && !crews.some(o => o.order.job === road.id) ? road : open.slice().sort((a, b) => (line(a.k) ? 1 : 0) - (line(b.k) ? 1 : 0) || Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0]
-      if (next) { s.orderJob(q, next, true); this.lastOrder.delete(q) } else this.order(q, 'defend', base.x, base.y - 40)
+      if (next) { orders.job(s, q, next, true); this.lastOrder.delete(q) } else this.order(q, 'defend', base.x, base.y - 40)
     }
   }
   /** Get a cut-off ally out: clear the olive round it, then walk in to it (through a gap, if it's fenced in). */
@@ -147,7 +153,7 @@ export class Bot {
       if (guard) { this.order(q, 'attack', guard.x, guard.y); continue }
       const key = `rescue:${Math.round(pen.x)},${Math.round(pen.y)}:${s.jobs.filter(j => j.done).length}`
       if (this.lastOrder.get(q) === key) continue
-      this.lastOrder.set(q, key); s.issue(q, 'attack', pen.x, pen.y, true, null, { sector: null })
+      this.lastOrder.set(q, key); orders.issue(s, q, 'attack', pen.x, pen.y, true, null, true)
     }
   }
   /** Answer what olive brings: the triangle. stuck: burn a dug-in point out. */
@@ -157,7 +163,7 @@ export class Bot {
     const mgs = known.filter(e => familyOf(e.e.kind) === 'burst').length
     const baz = known.filter(e => familyOf(e.e.kind) === 'rocket').length
     const have = (id: SpecialId) => specials.filter(q => q.special === id).length
-    const call = (id: SpecialId) => { if (s.specialReady(id)) s.callSpecial(id, near) }
+    const call = (id: SpecialId) => { if (s.specialReady(id)) orders.special(s, id, near) }
     if (tanks > have('bazooka')) call('bazooka')
     if (baz > 0 && !have('mg')) call('mg')
     if (mgs > 0 && !have('tank')) call('tank')
@@ -174,16 +180,16 @@ export class Bot {
       // a sensible commander keeps planes out of flak circles (artillery and smoke don't care)
       const air = p !== 'arty' && p !== 'smoke', clear = (q: { x: number; y: number }) => !air || !flakOver(s, q).length
       if ((p === 'uav' || p === 'supply') && !clear(near)) continue
-      if (p === 'uav') { if (s.t > 30) s.callPower(p, near); continue }
-      if (p === 'supply') { if (s.t > 60) s.callPower(p, near); continue }
-      if (p === 'smoke') { if (known.some(e => Math.hypot(e.x - near.x, e.y - near.y) < 200)) s.callPower(p, near); continue }
+      if (p === 'uav') { if (s.t > 30) orders.power(s, p, near); continue }
+      if (p === 'supply') { if (s.t > 60) orders.power(s, p, near); continue }
+      if (p === 'smoke') { if (known.some(e => Math.hypot(e.x - near.x, e.y - near.y) < 200)) orders.power(s, p, near); continue }
       let best: { x: number; y: number } | null = null, bn = 3
       for (const e of known) {
         const n = known.filter(o => Math.hypot(o.x - e.x, o.y - e.y) < 70).length
         const safe = ours.every(u => Math.hypot(u.x - e.x, u.y - e.y) > 110)
         if (n > bn && safe && clear(e)) { bn = n; best = e }
       }
-      if (best) { s.callPower(p, centroid([best])); break }
+      if (best) { orders.power(s, p, centroid([best])); break }
     }
   }
 }

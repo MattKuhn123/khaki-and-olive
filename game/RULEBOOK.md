@@ -497,6 +497,17 @@ Regenerate with `npm run rulebook`.
 - ✓ A mission is Easy if the riflemen-only bot wins 80% of games, Medium if it takes the all-units bot, Hard if it takes units and powers
 - ✓ A win should take 5 to 10 minutes
 
+## Player plans
+
+- ✓ A step at a set time gives its order then, and not before
+- ✓ A step can follow another one after a wait
+- ✓ A call-in that is still cooling down keeps trying until it goes
+- ✓ A group order stands: riflemen called in later join the latest order for all riflemen
+- ✓ "when a sector is clear" means our men stand in it and no olive is left alive in it, seen or not
+- ✓ A plan can hand the battle to a bot, which plays on from there
+- ✓ A step that never got its moment (or its squad) is reported as never went
+- ✓ A plan's game is saved and plays back exactly, like anyone's
+
 ## Radio: what matters stays on screen
 
 - ✓ A red line (a threat, a flare, an objective slipping) sticks on top for 10 s, however much chatter follows
@@ -595,6 +606,15 @@ Regenerate with `npm run rulebook`.
 
 - ✓ Thrift counts only special units lost
 - ✓ Grunt work: winning with riflemen only, never calling a special, earns its own commendation
+
+## Saved games
+
+- ✓ A saved bot game plays back exactly the same, order for order, to the same end
+- ✓ Your own orders are kept the same way: calls, sector orders and powers, each on its tick
+- ✓ A call that was not ready yet changes nothing, so it is not kept
+- ✓ A replay keeps its own copy of the map: editing the map later does not change what you watch
+- ✓ A replay notes the battle code it was played with: a change to the rules shows, a change to a map doesn't
+- ✓ A replay notes the game numbers it was played with, so the lab can warn when they have changed since
 
 ## Finding your way: start page and lab bar
 
