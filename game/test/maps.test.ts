@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { MAPS } from '../src/data/maps'
 import { STATS } from '../src/data/stats'
 import { allMissions } from '../src/missions'
-import { goalOf } from '../src/missions/custom'
+import { goalOf, oliveProblems } from '../src/missions/custom'
 import { Sim } from '../src/sim/sim'
 import { readFileSync } from 'node:fs'
 import { applyEdit } from '../scripts/lab-patch'
@@ -137,12 +137,11 @@ describe("The game's own maps (whatever the map lab makes of them)", () => {
       if (win === 'survive') expect(plan.goal.survive).toBeGreaterThan(0)
       expect(m.anchors.rally).toBeDefined()
     })
-    it('everything sits on the map, and wave times rise', () => {
+    it('everything sits on the map, and every olive step points at things the map has', () => {
       const plan = plans().find(([id]) => id === m.id)![1] as any
       const on = (p: { x: number; y: number }) => p.x >= 0 && p.x <= m.size.w && p.y >= 0 && p.y <= m.size.h
       for (const p of [...plan.points, ...plan.garrisons.flatMap((g: any) => g.men), ...Object.values(plan.anchors) as any[]]) expect(on(p), `${p.id ?? p.k ?? ''} at ${p.x}, ${p.y}`).toBe(true)
-      const waves = plan.waves
-      for (let i = 1; i < waves.length; i++) expect(waves[i].at).toBeGreaterThanOrEqual(waves[i - 1].at)
+      expect(oliveProblems(plan)).toEqual([])
     })
     it('Standard issue only picks powers the quartermaster offers', () => {
       expect(m.standardPowers.every(p => m.powers.includes(p))).toBe(true)

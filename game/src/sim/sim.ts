@@ -1326,7 +1326,8 @@ export class Sim {
           const sp = tr.men.map((_, i) => this.world.openPoint(tr.x - 32 + i * 16, tr.y + 34 + (i % 2) * 10))
           const sq = this.makeSquad('olive', 'olive', tr.name, 'X', sp, tr.men, { ai: 'assault' })
           ;(this.ms.waveSquads ??= []).push(sq)
-          const tp = this.waveTarget(); this.issue(sq, 'attack', tp.x, tp.y, true)
+          if (tr.go) tr.go(sq)
+          else { const tp = this.waveTarget(); this.issue(sq, 'attack', tp.x, tp.y, true) }
           tr.state = 'out'
         }
       } else tr.y -= 80 * dt

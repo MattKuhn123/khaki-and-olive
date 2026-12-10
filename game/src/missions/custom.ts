@@ -1,20 +1,25 @@
 // Every mission but boot camp: a painted map (rivers, ravines, marsh, streets, buildings) plus one of four
 // goals, all plain data in MAPS.custom (src/data/maps.ts) that the map lab edits. One set of rules plays
 // every one of them:
-//   hold     take every objective, then hold them all until the last olive wave is beaten
+//   hold     take every objective, then hold them all until olive's last push is beaten
 //   escort   get enough trucks down a painted road to its end
 //   destroy  blow up every target: blasts chip at them, or khaki men at one with no olive near set a charge
 //   survive  keep the khaki base until the clock runs out
 // Every goal is lost if olive takes the khaki base. On top of the goal, a map can have:
-//   patrols (an olive squad with a route), waves that ride in on trucks or bring mortars, objectives that
+//   patrols (an olive squad with a route), olive steps (below), objectives that
 //   read the olive radio net or are zeroed for olive mortars when taken, a mortar barrage, bridges olive
 //   sappers come to blow, a detour road for the convoy if its bridge goes, and a late olive tank.
+// Olive steps: a list per map of when / who / do. When: a time, a while after another step, khaki taking an
+// objective, khaki walking into a sector, targets blown, another step's men all dead. Who: a fresh force
+// walking (or riding) in at an entry, placed squads by name, every placed squad, or another step's men.
+// Do: go for the goal (the convoy, the nearest target, what khaki holds: what waves always did), attack or
+// defend a sector, or mortars. Each step goes once. A fresh force is a "wave": it counts on the wave chip.
 import { familyOf, STATS, type UnitKind } from '../data/stats'
-import { CLIFF_DROP, MAPS, type CustomMap, type CustomWave } from '../data/maps'
+import { CLIFF_DROP, MAPS, oliveSteps, type CustomMap, type OliveForce, type OliveStep, type OliveWhen } from '../data/maps'
 import { inPoly } from '../sim/world'
 import { segPointDist, type Pt } from '../sim/geom'
-import { isCargo, type Sim } from '../sim/sim'
-import { gridFor, sectorAt, sectorName } from '../sim/sectors'
+import { centroid, isCargo, type Sim } from '../sim/sim'
+import { gridFor, inSector, sectorAt, sectorCenter, sectorName } from '../sim/sectors'
 import { BRIDGE_END } from '../sim/jobs'
 import { trapPieces, wirePieces } from '../sim/wire'
 import type { Side, Squad } from '../sim/types'
@@ -133,8 +138,33 @@ export function detourRoad(m: CustomMap): Pt[] | null {
 /** A live bridge: one sappers come for. */
 interface Span { i: number; x: number; y: number; hp: number; charge: number; blown: boolean; warned: boolean; hurtSaid: boolean }
 
-function waveKinds(w: CustomWave): UnitKind[] {
+function waveKinds(w: OliveForce): UnitKind[] {
   return [...Array(Math.min(1, w.rifles)).fill('rifle'), ...Array(w.mg).fill('mg'), ...Array(Math.max(0, w.rifles - 1)).fill('rifle'), ...Array(w.bazooka).fill('bazooka')]
+}
+
+/** What's wrong with a map's olive steps (the lab shows these; the game's maps must have none):
+ *  each must point at an entry, objective, squad, sector and other step the map really has. */
+export function oliveProblems(m: CustomMap): string[] {
+  const S = oliveSteps(m), out: string[] = [], cols = m.sectors.xs.length + 1, rows = m.sectors.ys.length + 1
+  const sec = (o: { i?: number; j?: number }) => o.i == null || o.j == null || (o.i >= 0 && o.i < cols && o.j >= 0 && o.j < rows)
+  const other = (n: number, i: number) => Number.isInteger(n) && n >= 0 && n < S.length && n !== i
+  const names = new Set(m.garrisons.filter(g => !g.ally).map(g => g.name))
+  S.forEach((st, i) => {
+    const w = st.when, who = st.who, d = st.do, say = (t: string) => out.push(`Step ${i + 1}: ${t}`)
+    if (w.k === 'time' && !(w.t >= 0)) say('its time is not a time')
+    if ((w.k === 'after' || w.k === 'wiped') && !other(w.step, i)) say('waits on a step that is not there')
+    if (w.k === 'captured' && !m.points.some(p => p.id === w.id && !p.base)) say('waits on an objective the map does not have')
+    if (w.k === 'entered' && !sec(w)) say('waits on a sector off the map')
+    if (d.k !== 'mortar') {
+      if (!who) say('says nobody to do it')
+      else if (who.k === 'new' && !m.entries[who.from]) say('brings olive in at an entry the map does not have')
+      else if (who.k === 'new' && who.rifles + who.mg + who.bazooka + who.tanks <= 0) say('brings nobody in')
+      else if (who.k === 'squad' && !names.has(who.name)) say(`names an olive squad the map does not have (${who.name})`)
+      else if (who.k === 'step' && !other(who.step, i)) say("gives orders to a step's men, but that step is not there")
+    }
+    if (d.k !== 'goal' && !sec(d)) say('points at a sector off the map')
+  })
+  return out
 }
 
 /** The mission for one map of a list: the game's list is MAPS.custom; the tests pass a frozen one. */
@@ -142,7 +172,16 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
   const M = () => list().find(c => c.id === id)!
   const base = (sim: Sim) => sim.points.find(p => p.base) ?? null
   const objectives = (sim: Sim) => sim.points.filter(p => !p.base)
-  const waveGap = (n: number) => { const W = M().waves; return n < W.length ? Math.max(1, W[n].at - W[n - 1].at) : 1e9 }
+  const steps = () => oliveSteps(M())
+  /** the steps that go at a set time, soonest first (they go one after another, on one clock) */
+  const timed = () => steps().map((st, i) => ({ st, i })).filter(q => q.st.when.k === 'time').sort((a, b) => (a.st.when as { t: number }).t - (b.st.when as { t: number }).t || a.i - b.i)
+  const timeOf = (q: { st: OliveStep }) => (q.st.when as { t: number }).t
+  const timeGap = (n: number) => { const T = timed(); return n < T.length ? Math.max(1, timeOf(T[n]) - timeOf(T[n - 1])) : 1e9 }
+  /** a fresh force: a wave */
+  const isForce = (st: OliveStep) => st.who?.k === 'new'
+  /** every step is a fresh force at a set time: the map plays (and reads) like the old wave list */
+  const plainWaves = (m: CustomMap) => oliveSteps(m).every(st => st.when.k === 'time' && isForce(st))
+  const forceCount = (m: CustomMap) => oliveSteps(m).filter(isForce).length
   const convoyOf = (sim: Sim): Convoy | null => sim.ms.convoy ?? null
   const targetsOf = (sim: Sim): { name: string; x: number; y: number; hp: number; charge: number; dead: boolean; warned: boolean }[] => sim.ms.targets ?? []
   const spansOf = (sim: Sim): Span[] => sim.ms.spans ?? []
@@ -159,41 +198,105 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     if (live.length) return live.reduce((a, b) => (Math.hypot(a.x - from.x, a.y - from.y) <= Math.hypot(b.x - from.x, b.y - from.y) ? a : b))
     return sim.waveTarget()
   }
-  /** Olive squads that came on the map after the start, hunting. */
-  const hunters = (sim: Sim): Squad[] => sim.ms.waveSquads
-  function launch(sim: Sim) {
-    const ms = sim.ms, n = ++ms.wave, w = M().waves[n - 1], E = M().entries
-    if (!w) return
+  /** Olive squads going for the goal (fresh forces sent at it, and placed squads sent after it): the convoy's hunters. */
+  const hunters = (sim: Sim): Squad[] => [...sim.ms.waveSquads.filter((q: Squad) => !sim.ms.ordered.has(q.id)), ...sim.ms.goalSquads]
+  /** Every man a step's order went to (and trucks still bringing some). */
+  const stepMen = (sim: Sim, i: number) => (sim.ms.stepSquads[i] ?? []).reduce((n: number, q: Squad) => n + sim.aliveOf(q).length, 0) + sim.transports.filter(t => !t.dead && t.step === i && t.state !== 'out').length
+  /** Give squads a step's order. */
+  function order(sim: Sim, sq: Squad, st: OliveStep, from: Pt, i: number) {
+    const ms = sim.ms, d = st.do
+    ;(ms.stepSquads[i] ??= []).includes(sq) || ms.stepSquads[i].push(sq)
+    sq.ai = 'assault'
+    if (d.k === 'attack' || d.k === 'defend') { ms.ordered.add(sq.id); sim.sectorOrder(sq, d.k, { i: d.i, j: d.j }, true); return }
+    ms.ordered.delete(sq.id)
+    if (!ms.waveSquads.includes(sq) && !ms.goalSquads.includes(sq)) ms.goalSquads.push(sq)
+    const tp = aim(sim, from); sim.issue(sq, 'attack', tp.x, tp.y, true)
+  }
+  /** A fresh force walks (or rides) in at its entry: the old olive wave. */
+  function launch(sim: Sim, st: OliveStep, w: OliveForce, i: number) {
+    const ms = sim.ms, n = ++ms.wave, E = M().entries
     const at = E[w.from] ?? E[0] ?? { x: sim.W / 2, y: 15 }
-    const kinds = waveKinds(w)
+    const kinds = waveKinds(w), goal = st.do.k === 'goal'
     // which way into the map from the entry: away from the nearest edge
     const inX = at.x < 60 ? 1 : at.x > sim.W - 60 ? -1 : 0, inY = inX ? 0 : at.y > sim.H / 2 ? -1 : 1
+    const add = (sq: Squad) => { ms.waveSquads.push(sq); if (goal) { (ms.stepSquads[i] ??= []).push(sq); const tp = aim(sim, at); sim.issue(sq, 'attack', tp.x, tp.y, true) } else order(sim, sq, st, at, i) }
     if (w.truck && at.y < 80) {
       // trucks drive down from the north edge, five men a truck, one behind the other
-      for (let i = 0; i * 5 < kinds.length; i++) sim.sendTransport(at.x + sim.R(-30, 30), kinds.slice(i * 5, i * 5 + 5), `Olive wave ${n}`, i)
+      for (let k = 0; k * 5 < kinds.length; k++) {
+        sim.sendTransport(at.x + sim.R(-30, 30), kinds.slice(k * 5, k * 5 + 5), `Olive wave ${n}`, k)
+        const tr = sim.transports[sim.transports.length - 1]; tr.step = i
+        tr.go = sq => { (ms.stepSquads[i] ??= []).push(sq); if (goal) { const tp = sim.waveTarget(); sim.issue(sq, 'attack', tp.x, tp.y, true) } else order(sim, sq, st, at, i) }
+      }
     } else {
       const groups: UnitKind[][] = []
       const per = Math.max(1, M().waveSquad ?? 6)
-      for (let i = 0; i < kinds.length; i += per) groups.push(kinds.slice(i, i + per))
+      for (let k = 0; k < kinds.length; k += per) groups.push(kinds.slice(k, k + per))
       groups.forEach((g, gi) => {
-        const pts = g.map((_, i) => sim.world.openPoint(at.x + inX * (gi * 40 + (i % 3) * 16) + (inX ? 0 : ((i % 3) - 1) * 18 + (gi % 2 ? 50 : 0)), at.y + inY * (gi * 40 + Math.floor(i / 3) * 16) + (inY ? 0 : ((i % 3) - 1) * 18)))
-        const sq = sim.makeSquad('olive', 'olive', `Olive wave ${n}`, 'X', pts, g, { ai: 'assault' })
-        ms.waveSquads.push(sq); const tp = aim(sim, at); sim.issue(sq, 'attack', tp.x, tp.y, true)
+        const pts = g.map((_, k) => sim.world.openPoint(at.x + inX * (gi * 40 + (k % 3) * 16) + (inX ? 0 : ((k % 3) - 1) * 18 + (gi % 2 ? 50 : 0)), at.y + inY * (gi * 40 + Math.floor(k / 3) * 16) + (inY ? 0 : ((k % 3) - 1) * 18)))
+        add(sim.makeSquad('olive', 'olive', `Olive wave ${n}`, 'X', pts, g, { ai: 'assault' }))
       })
     }
-    for (let k = 0; k < w.tanks; k++) {
-      const sq = sim.makeSquad('olive', 'olive', `Olive armor ${n}`, 'X', [sim.world.openPoint(at.x + inX * (30 + k * 50), at.y + inY * (30 + k * 50) + (inY ? 0 : k * 40))], ['tank'], { ai: 'assault' })
-      ms.waveSquads.push(sq); const tp = aim(sim, at); sim.issue(sq, 'attack', tp.x, tp.y, true)
-    }
+    for (let k = 0; k < w.tanks; k++) add(sim.makeSquad('olive', 'olive', `Olive armor ${n}`, 'X', [sim.world.openPoint(at.x + inX * (30 + k * 50), at.y + inY * (30 + k * 50) + (inY ? 0 : k * 40))], ['tank'], { ai: 'assault' }))
     sim.addCp(STATS.commandPoints.perWave)
-    const extras = [w.tanks ? words(w.tanks, 'tank') : '', w.mg ? 'machine guns' : '', w.bazooka ? 'bazookas' : '', w.mortars ? 'mortars' : ''].filter(Boolean)
+    const extras = [w.tanks ? words(w.tanks, 'tank') : '', w.mg ? 'machine guns' : '', w.bazooka ? 'bazookas' : '', st.mortars ? 'mortars' : ''].filter(Boolean)
     sim.alert('CMD', `Contact at ${sectorName(sim.sectorOf(at))}! Here they come${extras.length ? ', with ' + extras.join(', ') : ''}!`, 'wave')
-    if (w.banner) sim.banner(w.banner[0], w.banner[1])
+    if (st.banner) sim.banner(st.banner[0], st.banner[1])
     else if (n === 1) sim.banner('Olive is coming', `The first wave is coming in at ${sectorName(sim.sectorOf(at))}.`)
-    else if (w.tanks && !M().waves.slice(0, n - 1).some(q => q.tanks)) sim.banner('Olive armor', 'Tanks are coming. Get bazookas up front.')
-    if (w.mortars) shell(sim, aim(sim, at), 5, 5, 1.6)
+    else if (w.tanks && !ms.tanksCame) sim.banner('Olive armor', 'Tanks are coming. Get bazookas up front.')
+    if (w.tanks) ms.tanksCame = true
+    if (st.mortars) shell(sim, aim(sim, at), 5, 5, 1.6)
   }
-  const wavesOver = (sim: Sim) => sim.ms.wave >= M().waves.length && !sim.transports.length && hunters(sim).every(sq => sim.aliveOf(sq).length === 0)
+  /** Step i goes: its order goes to its olive, once. */
+  function go(sim: Sim, i: number) {
+    const ms = sim.ms, st = steps()[i], w = st.who, d = st.do
+    ms.went[i] = sim.t
+    if (d.k === 'mortar') {
+      const p = d.i != null && d.j != null ? sectorCenter(sim.grid, { i: d.i, j: d.j }) : aim(sim, sim.waveTarget())
+      shell(sim, p, 5, 5, 1.6); sim.alert('CMD', `Incoming mortars on ${sectorName(sim.sectorOf(p))}! Spread out!`, 'mortars')
+      if (st.banner) sim.banner(st.banner[0], st.banner[1])
+      return
+    }
+    if (!w) return
+    if (w.k === 'new') { launch(sim, st, w, i); return }
+    const qs: Squad[] = w.k === 'squad' ? sim.squads.filter(q => q.side === 'olive' && q.role === 'olive' && q.name === w.name)
+      : w.k === 'garrisons' ? ms.placed : ms.stepSquads[w.step] ?? []
+    for (const q of qs.filter(q => sim.aliveOf(q).length)) order(sim, q, st, centroid(sim.aliveOf(q)), i)
+    if (st.banner) sim.banner(st.banner[0], st.banner[1])
+  }
+  /** Has an event step's moment come? (time steps run on the clock: see setup) */
+  function met(sim: Sim, wn: OliveWhen): boolean {
+    const ms = sim.ms
+    switch (wn.k) {
+      case 'time': return false
+      case 'after': { const t = ms.went[wn.step]; return t != null && sim.t >= t + wn.wait }
+      case 'captured': return sim.points.some(p => p.id === wn.id && p.owner === 'khaki')
+      case 'entered': return sim.units.some(u => u.alive && u.side === 'khaki' && u.squad.role !== 'convoy' && u.squad.role !== 'ally' && inSector(sim.grid, { i: wn.i, j: wn.j }, u))
+      case 'targets': { const T = targetsOf(sim); return T.length > 0 && T.filter(t => t.dead).length >= Math.min(wn.n, T.length) }
+      case 'wiped': return ms.went[wn.step] != null && stepMen(sim, wn.step) === 0
+    }
+  }
+  /** Olive is done coming: no step still due on the clock, none whose moment has come, nothing on the way, every fresh force dead.
+   *  A step waiting on something khaki never did doesn't count. */
+  function oliveDone(sim: Sim) {
+    const ms = sim.ms, S = steps()
+    if (ms.timedN < timed().length) return false
+    for (let i = 0; i < S.length; i++) {
+      if (ms.went[i] != null) continue
+      const wn = S[i].when
+      if (wn.k === 'after' && ms.went[wn.step] != null) return false
+      if (met(sim, wn)) return false
+    }
+    return !sim.transports.length && ms.waveSquads.every((sq: Squad) => sim.aliveOf(sq).length === 0)
+  }
+  /** a convoy that's in: olive stops coming */
+  const stopped = (sim: Sim) => goalOf(M()) === 'escort' && convoyOf(sim)?.why === 'arrived'
+  /** When the next clock step goes (Infinity: none due on the clock). */
+  function nextClock(sim: Sim) {
+    const ms = sim.ms
+    let t = sim.script.nextAt('wave')
+    steps().forEach((st, i) => { const wn = st.when; if (ms.went[i] == null && wn.k === 'after' && ms.went[wn.step] != null) t = Math.min(t, ms.went[wn.step] + wn.wait) })
+    return t
+  }
 
   function blowTarget(sim: Sim, t: ReturnType<typeof targetsOf>[number]) {
     if (t.dead) return
@@ -260,7 +363,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
   const goalRibbons = (m: CustomMap) => {
     const g = goalOf(m)
     return [...(g === 'escort' ? ['convoy'] : []), ...(m.crossings.some(sapped) ? ['bridge'] : []), 'buster', ...(m.powers.includes('air') ? ['bombs'] : []), 'rain',
-      ...(m.points.some(p => !p.base) ? ['biggun'] : []), ...(m.waves.some(w => w.truck) ? ['road'] : []), ...(m.garrisons.some(q => q.ally && q.cut) ? ['rescue'] : []), 'grunt']
+      ...(m.points.some(p => !p.base) ? ['biggun'] : []), ...(oliveSteps(m).some(st => st.who?.k === 'new' && st.who.truck) ? ['road'] : []), ...(m.garrisons.some(q => q.ally && q.cut) ? ['rescue'] : []), 'grunt']
   }
 
   return {
@@ -303,7 +406,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       get intro() { const m = M(); return `<h2>${esc(m.name)}</h2><p>${esc(m.briefing.intro || m.briefing.pitch)}</p>` },
       get rules() {
         const m = M(), g = goalOf(m), out: string[] = []
-        if (g === 'hold') out.push(`Take ${words(m.points.filter(p => !p.base).length, 'objective')}, then hold them until ${words(m.waves.length, 'olive wave')} ${m.waves.length === 1 ? 'is' : 'are'} beaten.`)
+        if (g === 'hold') out.push(plainWaves(m) ? `Take ${words(m.points.filter(p => !p.base).length, 'objective')}, then hold them until ${words(forceCount(m), 'olive wave')} ${forceCount(m) === 1 ? 'is' : 'are'} beaten.` : `Take ${words(m.points.filter(p => !p.base).length, 'objective')}, then hold them until olive's counter-attacks are beaten.`)
         if (g === 'escort') {
           out.push(`Get at least ${words(m.goal.need, 'truck')} of ${m.goal.trucks} to the end of the road. They only roll with a squad beside them and no olive in sight. Hold your finger on a truck to escort it.`)
           out.push('The lead truck is a command post: fresh squads can join the convoy on the road.')
@@ -316,7 +419,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
           if (p.reveal) out.push(`Taking the ${esc(p.name)} reads the olive radio net: every olive soldier shows for ${p.reveal} seconds.`)
           if (p.shelled) out.push(`Olive mortars are zeroed on the ${esc(p.name)}: spread out once you take it.`)
         }
-        if (m.waves.some(w => w.truck)) out.push('Some waves ride in on trucks from the north. Wreck the trucks before they unload.')
+        if (oliveSteps(m).some(st => st.who?.k === 'new' && st.who.truck)) out.push('Some waves ride in on trucks from the north. Wreck the trucks before they unload.')
         for (const c of m.crossings.filter(sapped)) out.push(`Olive sappers will try to blow the bridge in ${sectorWord(c)}. Defend it${g === 'escort' && detourRoad(m) ? ', or the convoy takes the long way round' : ''}. Heavy shelling can bring it down too.`)
         if (m.barrage != null) out.push(`Olive mortars range on ${g === 'escort' ? 'the convoy' : 'what you hold'} every minute and a half or so.`)
         if (g === 'escort' && m.goal.tankAt != null) out.push('Late on, an olive tank comes for the convoy. Get bazookas up front.')
@@ -341,11 +444,11 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     },
     setup(sim) {
       const m = M(), ms = sim.ms, S = sim.script, g = goalOf(m)
-      ms.wave = 0; ms.waveSquads = []
+      ms.wave = 0; ms.waveSquads = []; ms.goalSquads = []; ms.stepSquads = []; ms.went = []; ms.timedN = 0; ms.ordered = new Set<number>()
       const roads = m.lines.filter(l => l.k === 'road')
       for (const r of roads) sim.world.paveRoads([r.pts], r.w / 2 + 4)
       if (m.biome === 'alpine') sim.world.offRoadCost = STATS.snow.pathCost
-      garrisons(sim, m.garrisons); allies(sim, m.garrisons)
+      ms.placed = garrisons(sim, m.garrisons); allies(sim, m.garrisons)
       if (g === 'escort') {
         const R = escortRoad(m)!, end = R[R.length - 1]
         const dest = objectives(sim).sort((a, b) => Math.hypot(a.x - end.x, a.y - end.y) - Math.hypot(b.x - end.x, b.y - end.y))[0]
@@ -361,12 +464,14 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
         if (T != null) S.when(() => (convoyOf(sim)?.progress() ?? 0) >= T, () => {
           const a = m.entries[m.goal.tankFrom ?? 0] ?? m.entries[0] ?? { x: sim.W / 2, y: 15 }, cv = convoyOf(sim)!, l = cv.lead()
           const sq = sim.makeSquad('olive', 'olive', 'Olive armor', 'X', [sim.world.openPoint(a.x, a.y)], ['tank'], { ai: 'assault' })
-          ms.waveSquads.push(sq); if (l) sim.issue(sq, 'attack', l.x, l.y, true)
+          ms.goalSquads.push(sq); if (l) sim.issue(sq, 'attack', l.x, l.y, true)
           sim.banner('Olive armor', 'A tank is coming for the convoy. Get bazookas up front.')
         }, 'olive armor')
       }
       if (g === 'destroy') ms.targets = m.goal.targets.map(t => ({ ...t, hp: STATS.targets.hp, charge: 0, dead: false, warned: false }))
-      if (m.waves.length) S.every(waveGap, launch, { from: m.waves[0].at, until: () => ms.wave >= M().waves.length || (g === 'escort' && convoyOf(sim)?.why === 'arrived'), name: 'wave' })
+      // olive steps that go at a set time run on one clock, in time order; the rest wait for their moment (tick)
+      const T = timed()
+      if (T.length) S.every(timeGap, () => { const q = timed()[ms.timedN++]; if (q) go(sim, q.i) }, { from: timeOf(T[0]), until: () => ms.timedN >= timed().length || stopped(sim), name: 'wave' })
       // objectives that matter when khaki takes them
       for (const p of m.points) {
         if (p.reveal) S.onCapture(p.id, 'khaki', () => { sim.revealUntil = sim.t + p.reveal!; sim.radio('CMD', `We're in their net! Olive marked for ${p.reveal} seconds. Make it count!`) }, `${p.id} reveal`)
@@ -397,7 +502,9 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       }
     },
     tick(sim, dt) {
-      if ((sim.ms.allyT = (sim.ms.allyT ?? 0) - dt) <= 0) { sim.ms.allyT = 0.5; alliesTick(sim, () => M().waves.slice(sim.ms.wave ?? 0).some(w => w.tanks > 0)) }
+      if (!stopped(sim)) steps().forEach((st, i) => { if (sim.ms.went[i] == null && st.when.k !== 'time' && met(sim, st.when)) go(sim, i) })
+      // olive tanks still to come: a fresh force with tanks that hasn't gone yet
+      if ((sim.ms.allyT = (sim.ms.allyT ?? 0) - dt) <= 0) { sim.ms.allyT = 0.5; alliesTick(sim, () => steps().some((st, i) => sim.ms.went[i] == null && st.who?.k === 'new' && st.who.tanks > 0)) }
       const cv = convoyOf(sim); if (cv) { cv.tick(dt); cv.settle() }
       if (sim.ms.targets) targetsTick(sim, dt)
       if (sim.ms.spans?.length) spansTick(sim, dt)
@@ -408,7 +515,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       const quiet = (pts: Pt[]) => !sim.units.some(s => s.alive && s.side === 'olive' && pts.some(p => Math.hypot(s.x - p.x, s.y - p.y) < 230))
       if (g === 'hold') {
         const obj = objectives(sim)
-        if (obj.every(p => p.owner === 'khaki') && wavesOver(sim) && quiet(obj)) return 'win'
+        if (obj.every(p => p.owner === 'khaki') && oliveDone(sim) && quiet(obj)) return 'win'
       } else if (g === 'escort') {
         const cv = convoyOf(sim)!, alive = cv.alive().length, need = Math.min(m.goal.need, m.goal.trucks), arrived = cv.arrived()
         if (alive < need) return 'lose'
@@ -475,11 +582,15 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       if (spansOf(sim).some(s => s.blown)) chips.push({ text: 'Bridge: blown', short: 'Bridge blown', own: 'alert' })
       if (g === 'destroy') { const T = targetsOf(sim), left = T.filter(t => !t.dead).length; chips.push({ text: `Targets left: ${left}/${T.length}`, short: `Targets ${left}`, own: left ? 'olive' : 'khaki' }) }
       if (g === 'survive') { const left = Math.max(0, m.goal.survive - sim.t); chips.push({ text: `Hold out: ${mmss(left)}`, short: `Hold ${mmss(left)}`, own: left < 30 ? 'khaki' : '' }) }
-      if (m.waves.length && g !== 'survive') {
-        if (sim.ms.wave >= m.waves.length) {
-          const left = hunters(sim).reduce((n, q) => n + sim.aliveOf(q).length, 0) + sim.transports.reduce((n, t) => n + t.men.length, 0)
-          chips.push(g === 'hold' && left ? { text: `Final wave: ${left} left`, short: `${left} olive left`, own: 'alert' } : { text: 'All waves in', short: 'Waves in', own: '' })
-        } else { const nx = Math.max(0, Math.ceil(sim.script.nextAt('wave') - sim.t)); chips.push({ text: `Wave ${sim.ms.wave + 1} of ${m.waves.length} in ${nx}s`, short: `Wave ${sim.ms.wave + 1} in ${nx}s`, own: nx <= 10 ? 'alert' : '' }) }
+      if (forceCount(m) && g !== 'survive') {
+        const next = nextClock(sim)
+        if (!Number.isFinite(next)) {
+          const left = sim.ms.waveSquads.reduce((n: number, q: Squad) => n + sim.aliveOf(q).length, 0) + sim.transports.reduce((n, t) => n + t.men.length, 0)
+          chips.push(g === 'hold' && left ? { text: `${plainWaves(m) ? 'Final wave' : 'Olive'}: ${left} left`, short: `${left} olive left`, own: 'alert' } : plainWaves(m) ? { text: 'All waves in', short: 'Waves in', own: '' } : { text: 'Olive: quiet', short: 'Quiet', own: '' })
+        } else {
+          const nx = Math.max(0, Math.ceil(next - sim.t))
+          chips.push(plainWaves(m) ? { text: `Wave ${sim.ms.wave + 1} of ${forceCount(m)} in ${nx}s`, short: `Wave ${sim.ms.wave + 1} in ${nx}s`, own: nx <= 10 ? 'alert' : '' } : { text: `Olive moves in ${nx}s`, short: `Olive in ${nx}s`, own: nx <= 10 ? 'alert' : '' })
+        }
       }
       return chips
     },

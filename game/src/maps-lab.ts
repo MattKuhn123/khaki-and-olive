@@ -1,5 +1,5 @@
 // The map and mission lab: move a mission's objectives, cover, sector lines and olive around,
-// edit the waves and the briefing folder's pencil marks, then see what it does: watch the commander bot play it on the map, run a bot
+// script olive's steps and the briefing folder's pencil marks, then see what it does: watch the commander bot play it on the map, run a bot
 // report against the game's own version, or open it in the real game. Everything it edits is
 // MAPS in src/data/maps.ts, which the real missions read. "Copy settings" gives the changed
 // sections to paste to Claude; nothing is saved to the game from here.
@@ -11,7 +11,7 @@ import { loadPlans, needsWho, PlanBot, storePlans, type Do, type Plan, type Step
 import { inTargetLength, measuredTier, TIER_LABEL, TIERS, TOOLKIT, type Tier } from './sim/difficulty'
 import type { LabGame } from './bot/lab-games'
 import { BRIEFINGS, type Briefing, type Mark, type MarkSide } from './data/briefings'
-import { MAPS, type Biome, type BootDrill, type BootKind, type BootMap, type CustomMap, type CustomWave, type GarrisonSpec, type MapBase } from './data/maps'
+import { MAPS, oliveSteps, type Biome, type BootDrill, type BootKind, type BootMap, type CustomMap, type GarrisonSpec, type MapBase, type OliveDo, type OliveStep, type OliveWhen, type OliveWho } from './data/maps'
 import { labMaps } from './data/maplab-save'
 import { BOOT_KINDS, BOOT_STEPS, bootcamp, placeDrillOlive } from './missions/bootcamp'
 import { MAP_SIZE, overRecommended, resizeMap, resizeMarks } from './data/map-size'
@@ -19,7 +19,7 @@ import { POWERS } from './data/powers'
 import { STATS, type PowerId, type UnitKind } from './data/stats'
 import { guardSliders } from './lab-touch'
 import { allMissions } from './missions'
-import { goalName } from './missions/custom'
+import { goalName, oliveProblems } from './missions/custom'
 import { inPoly } from './sim/world'
 import { segPointDist } from './sim/geom'
 import type { ObstacleSpec } from './missions/types'
@@ -67,6 +67,8 @@ try {
   if (s?.changes) for (const m of MIDS) for (const [k, v] of Object.entries(s.changes[m] ?? {})) if (k in (MAPS as any)[m] || k === 'tier' || k === 'specials') (MAPS as any)[m][k] = v
   // every other map: the lab keeps its whole list
   const list = labMaps(s); if (list) MAPS.custom = list
+  // maps kept here from before olive steps: their waves become steps
+  for (const c of MAPS.custom) if (!c.olive) { c.olive = oliveSteps(c); delete c.waves }
   if (s?.briefs && typeof s.briefs === 'object') Object.assign(BRIEF, s.briefs)
   if (MIDS.includes(s?.mid) || MAPS.custom.some(c => c.id === s?.mid)) mid = s.mid
   if (typeof s?.tab === 'string') tab = s.tab
@@ -418,7 +420,7 @@ function remove(s: Sel | null) {
     if (s.t === 'entry') {
       // waves that came in here move to the first entry; later entries shift down one
       const shift = (f: number) => (f === s.i ? 0 : f > s.i ? f - 1 : f)
-      c.entries.splice(s.i, 1); for (const w of c.waves) w.from = shift(w.from)
+      c.entries.splice(s.i, 1); for (const st of c.olive ?? []) if (st.who?.k === 'new') st.who.from = shift(st.who.from)
       for (const q of c.crossings) if (q.sappers) q.sappers.from = shift(q.sappers.from)
       if (c.goal.tankFrom != null) c.goal.tankFrom = shift(c.goal.tankFrom)
       sel = null; changed(false); return
@@ -469,6 +471,7 @@ cv.addEventListener('pointerdown', e => {
   cv.setPointerCapture(e.pointerId)
   const p = world(e)
   if (!watching && e.button === 0 && tab === 'plans' && planPick) { pickForPlan(p); return }
+  if (!watching && e.button === 0 && tab === 'olive' && olivePick) { pickForOlive(p); return }
   if (!watching && e.button === 0 && tab === 'brief') {
     if (tool !== 'select') { placeMark(p); return }
     const h = markAt(p)
@@ -634,7 +637,7 @@ function overlay() {
     const g = c.goal.type
     c.goal.targets.forEach((t, i) => { const on = isSel({ t: 'target', i }); ctx.strokeStyle = on ? '#e27a3b' : g === 'destroy' ? '#e6d39e' : 'rgba(235,228,207,.4)'; ctx.lineWidth = 2 * px; ctx.strokeRect(t.x - 16, t.y - 14, 32, 28); if (g !== 'destroy') label(`${t.name} (only for the destroy goal)`, t.x, t.y - 26 * px); else if (on) label(t.name, t.x, t.y - 26 * px) })
     if (show.olive) c.entries.forEach((q, i) => {
-      const n = c.waves.filter(w => (c.entries[w.from] ? w.from : 0) === i).length
+      const n = forcesAt(c, i)
       const also = [g === 'escort' && c.goal.tankAt != null && (c.goal.tankFrom ?? 0) === i ? 'late tank' : '', c.crossings.some(x => x.sappers && x.sappers.from === i) ? 'sappers' : ''].filter(Boolean).join(', ')
       handle(q.x, q.y, isSel({ t: 'entry', i }), '#93a35a'); label(`${i + 1} · waves in: ${n}${also ? ` · ${also}` : ''}`, Math.max(70 * px, Math.min(W() - 70 * px, q.x)), Math.max(14 * px, Math.min(H() - 14 * px, q.y + 16 * px)), '#dfe6c8', 'rgba(67,79,38,.92)')
     })
@@ -645,6 +648,7 @@ function overlay() {
     }
   }
   if (tab === 'plans') planMarks(label)
+  if (tab === 'olive' && isCustom()) oliveMarks(label)
   // resize handle for the picked thing
   const h = sizeHandle(sel)
   if (h) { ctx.fillStyle = '#e27a3b'; ctx.strokeStyle = '#1b1d16'; ctx.lineWidth = 1.5 * px; ctx.fillRect(h.x - 5 * px, h.y - 5 * px, 10 * px, 10 * px); ctx.strokeRect(h.x - 5 * px, h.y - 5 * px, 10 * px, 10 * px) }
@@ -1022,8 +1026,8 @@ function customPicked(s: Sel, h: string, del: (t: string) => string) {
     const f = $('ftname') as HTMLInputElement
     f.addEventListener('change', () => { t.name = f.value.trim() || t.name; changed(false) })
   } else if (s.t === 'entry') {
-    const n = c.waves.filter(w => (c.entries[w.from] ? w.from : 0) === s.i).length
-    h += `<p class="note">Olive waves walk in here (on the north edge, waves marked Truck drive in). ${n} of the waves use it (pick each wave's entry on the Olive tab). Sappers and the convoy's late tank come in at an entry too.</p>` + (c.entries.length > 1 ? del('Delete it') : '')
+    const n = forcesAt(c, s.i)
+    h += `<p class="note">Fresh olive forces walk in here (on the north edge, ones marked Truck drive in). ${n} of the olive steps use it (pick each one's entry on the Olive tab). Sappers and the convoy's late tank come in at an entry too.</p>` + (c.entries.length > 1 ? del('Delete it') : '')
     pane.innerHTML = h
   }
   const dAll = document.getElementById('delAll')
@@ -1041,48 +1045,162 @@ function wireDots(pts: Pt[], s: Sel) {
   })
 }
 
-function waveRow(i: number, w: CustomWave, was: CustomWave | undefined) {
-  const ch = !same(w, was), c = C()
-  const box = (f: 'truck' | 'mortars', label: string, off = false) => `<td><input type="checkbox" data-i="${i}" data-f="${f}" ${w[f] ? 'checked' : ''} ${off ? 'disabled title="Only from an entry on the north edge"' : ''} aria-label="Wave ${i + 1} ${label}"></td>`
-  return `<tr class="${ch ? 'changed' : ''}"><td>${i + 1}</td><td><input class="t" data-i="${i}" data-f="at" value="${mmss(w.at)}" aria-label="Wave ${i + 1} time"></td>` +
-    (['rifles', 'mg', 'bazooka', 'tanks'] as const).map(f => `<td><input type="number" min="0" max="30" data-i="${i}" data-f="${f}" value="${w[f]}" aria-label="Wave ${i + 1} ${f}"></td>`).join('') +
-    `<td><select data-i="${i}" data-f="from" aria-label="Wave ${i + 1} comes in at">${c.entries.map((_, k) => `<option value="${k}" ${k === w.from ? 'selected' : ''}>${k + 1}</option>`).join('')}</select></td>` +
-    box('truck', 'rides in on trucks', !w.truck && (c.entries[w.from]?.y ?? 0) >= 80) + box('mortars', 'brings mortars') +
-    `<td><button data-del="${i}" aria-label="Delete wave ${i + 1}">✕</button></td></tr>`
+// ---------------- the Olive tab: olive's steps ----------------
+// Olive is scripted as steps, like the Plans tab's made-up players: when (a time, a while after another
+// step, khaki taking an objective or walking into a sector, targets blown, another step's men all dead),
+// who (a fresh force from an entry, a placed squad, every placed squad, another step's men) and do (go for
+// the goal, attack or defend a sector, mortars). Sectors are picked by clicking the map.
+/** waiting for a map click to set a step's sector */
+let olivePick: { step: number; part: 'when' | 'do' } | null = null
+/** how many fresh forces come in at entry i */
+const forcesAt = (c: CustomMap, i: number) => oliveSteps(c).filter(st => st.who?.k === 'new' && (c.entries[st.who.from] ? st.who.from : 0) === i).length
+const O_WHEN: [OliveWhen['k'], string][] = [['time', 'At a time'], ['after', 'After another step'], ['captured', 'When khaki takes an objective'], ['entered', 'When khaki enters a sector'], ['targets', 'When targets are blown'], ['wiped', "When a step's olive is wiped out"]]
+const O_WHO: [OliveWho['k'], string][] = [['new', 'Fresh force from an entry'], ['squad', 'A placed olive squad'], ['garrisons', 'Every placed olive squad'], ['step', "Another step's olive"]]
+const O_DO: [OliveDo['k'], string][] = [['goal', 'Go for the goal'], ['attack', 'Attack a sector'], ['defend', 'Defend a sector'], ['mortar', 'Mortars']]
+const oliveNames = () => [...new Set(C().garrisons.filter(g => !g.ally).map(g => g.name))]
+function newOWhen(k: OliveWhen['k'], prev: OliveWhen, i: number): OliveWhen {
+  if (k === 'time') return { k, t: prev.k === 'time' ? prev.t : 60 }
+  if (k === 'after' || k === 'wiped') return k === 'after' ? { k, step: i > 0 ? i - 1 : 1, wait: 20 } : { k, step: i > 0 ? i - 1 : 1 }
+  if (k === 'captured') return { k, id: C().points.find(q => !q.base)?.id ?? '' }
+  if (k === 'entered') { const o = C().points.find(q => !q.base) ?? { x: W() / 2, y: H() / 2 }; return { k, ...sectorAtP(o) } }
+  return { k: 'targets', n: 1 }
 }
-function wireWaves(list: CustomWave[], blank: () => CustomWave) {
-  const pane = $('pane')
-  pane.querySelectorAll<HTMLInputElement | HTMLSelectElement>('table.waves [data-f]').forEach(el => el.addEventListener('change', () => {
-    const w = list[+el.dataset.i!] as any, f = el.dataset.f!
-    if (f === 'at') { const t = parseT(el.value); if (Number.isFinite(t)) w.at = Math.max(1, Math.round(t)) }
-    else if (f === 'truck' || f === 'mortars') { if ((el as HTMLInputElement).checked) w[f] = true; else delete w[f] }
-    else if (f === 'from') w.from = Number(el.value)
-    else w[f] = Math.max(0, Math.round(Number(el.value) || 0))
-    list.sort((a, b) => a.at - b.at)
-    changed(false); buildPane()
-  }))
-  pane.querySelectorAll<HTMLElement>('[data-del]').forEach(b => b.addEventListener('click', () => { list.splice(+b.dataset.del!, 1); changed(false); buildPane() }))
-  $('addWave').addEventListener('click', () => { list.push(blank()); changed(false); buildPane() })
+function newOWho(k: OliveWho['k'], i: number): OliveWho {
+  if (k === 'new') return { k, from: 0, rifles: 6, mg: 1, bazooka: 0, tanks: 0 }
+  if (k === 'squad') return { k, name: oliveNames()[0] ?? '' }
+  if (k === 'step') return { k, step: i > 0 ? i - 1 : 1 }
+  return { k: 'garrisons' }
+}
+function newODo(k: OliveDo['k'], w?: OliveWhen): OliveDo {
+  // a counter-attack goes where khaki just was: the objective it took, the sector it walked into
+  if (k === 'attack' || k === 'defend') {
+    if (w?.k === 'entered') return { k, i: w.i, j: w.j }
+    const o = (w?.k === 'captured' ? C().points.find(q => q.id === w.id) : null) ?? C().points.find(q => q.owner === 'khaki' && !q.base) ?? C().points.find(q => !q.base) ?? { x: W() / 2, y: H() / 2 }
+    return { k, ...sectorAtP(o) }
+  }
+  if (k === 'mortar') return { k }
+  return { k: 'goal' }
+}
+function oliveRow(st: OliveStep, i: number, n: number, was: OliveStep | undefined) {
+  const c = C(), w = st.when, who = st.who, d = st.do
+  const pick = (part: string, val: string) => `<button class="pk ${olivePick?.step === i && olivePick.part === part ? 'on' : ''}" data-ok="${i}:${part}" title="Click, then click the map">${val} ✎</button>`
+  const stepSel = (f: string, v: number) => `<select data-f="${f}">${Array.from({ length: n }, (_, k) => k === i ? '' : opt(String(k), `step ${k + 1}`, v === k)).join('')}</select>`
+  let wp = ''
+  if (w.k === 'time') wp = `<input class="t" data-f="t" value="${mmss(w.t)}" aria-label="Time (m:ss)">`
+  else if (w.k === 'after') wp = `${stepSel('step', w.step)} + <input class="n" type="number" min="0" data-f="wait" value="${w.wait}" aria-label="Seconds after"> s`
+  else if (w.k === 'wiped') wp = stepSel('step', w.step)
+  else if (w.k === 'captured') wp = `<select data-f="id">${c.points.filter(q => !q.base).map(q => opt(q.id, q.name, q.id === w.id)).join('')}</select>`
+  else if (w.k === 'entered') wp = pick('when', secWord(w))
+  else if (w.k === 'targets') wp = `<input class="n" type="number" min="1" data-f="n" value="${w.n}" aria-label="How many">`
+  let hp = ''
+  if (who?.k === 'new') {
+    const north = (c.entries[who.from]?.y ?? 0) < 80
+    hp = `${(['rifles', 'mg', 'bazooka', 'tanks'] as const).map(f => `<label class="inl" style="gap:3px">${{ rifles: 'Rifle', mg: 'MG', bazooka: 'Baz', tanks: 'Tank' }[f]}<input class="n" style="width:42px" type="number" min="0" max="30" data-f="${f}" value="${who[f]}"></label>`).join('')}
+      <label class="inl">Entry <select data-f="from">${c.entries.map((_, k) => opt(String(k), String(k + 1), k === who.from)).join('')}</select></label>
+      <label class="inl" ${!north && !who.truck ? 'title="Only from an entry on the north edge"' : ''}><input type="checkbox" data-f="truck" ${who.truck ? 'checked' : ''} ${!north && !who.truck ? 'disabled' : ''}> Truck</label>
+      <label class="inl"><input type="checkbox" data-f="mortars" ${st.mortars ? 'checked' : ''}> Mortars</label>`
+  } else if (who?.k === 'squad') hp = `<select data-f="name">${oliveNames().map(nm => opt(nm, nm, nm === who.name)).join('')}</select>`
+  else if (who?.k === 'step') hp = stepSel('step', who.step)
+  let dp = ''
+  if (d.k === 'attack' || d.k === 'defend') dp = pick('do', secWord(d))
+  else if (d.k === 'mortar') dp = d.i != null && d.j != null ? `${pick('do', `on ${secWord(d as { i: number; j: number })}`)} <button class="pk" data-ogoal="${i}" title="Shell the goal instead">goal</button>` : `on the goal ${pick('do', 'or a sector')}`
+  return `<div class="step ${olivePick?.step === i ? 'picking' : ''} ${!same(st, was) ? 'changed' : ''}" data-i="${i}" ${!same(st, was) ? 'style="border-left:3px solid var(--alert)"' : ''}>
+    <div class="sh"><b>${i + 1}</b><span class="sp"></span><button data-omv="${i}:-1" ${i === 0 ? 'disabled' : ''} aria-label="Move up">↑</button><button data-omv="${i}:1" ${i === n - 1 ? 'disabled' : ''} aria-label="Move down">↓</button><button data-odel="${i}" aria-label="Delete step">✕</button></div>
+    <div class="sl"><span class="lb">When</span><select data-opart="when">${O_WHEN.filter(([k]) => k !== 'targets' || c.goal.type === 'destroy' || w.k === 'targets').map(([k, l]) => opt(k, l, w.k === k)).join('')}</select><span class="pp" data-opp="when">${wp}</span></div>
+    ${d.k !== 'mortar' ? `<div class="sl"><span class="lb">Who</span><select data-opart="who">${O_WHO.map(([k, l]) => opt(k, l, who?.k === k)).join('')}</select><span class="pp" data-opp="who" style="flex-wrap:wrap;row-gap:4px">${hp}</span></div>` : ''}
+    <div class="sl"><span class="lb">Do</span><select data-opart="do">${O_DO.map(([k, l]) => opt(k, l, d.k === k)).join('')}</select><span class="pp" data-opp="do">${dp}</span></div>
+    <div class="sl"><span class="lb">Say</span><input data-ob="0" placeholder="${who?.k === 'new' ? 'Headline (empty: the game picks)' : 'Headline (empty: none)'}" value="${esc(st.banner?.[0] ?? '')}" style="width:150px"><input data-ob="1" placeholder="Line under it" value="${esc(st.banner?.[1] ?? '')}" style="flex:1;min-width:120px"></div>
+  </div>`
 }
 function olivePane() {
   const pane = $('pane')
   if (!isCustom()) return
-  const c = C(), was = DEFof() as CustomMap | undefined
-  let h = `<h3>Waves</h3><p class="note">Each wave walks in at its entry (drag the entries on the map, add more with + Wave entry). Truck: the men ride in, five to a truck (entries on the north edge only). Mortar: shells land on what the wave is going for. ${c.goal.type === 'escort' ? 'Waves hunt the convoy.' : c.goal.type === 'destroy' ? 'Waves go to guard the targets.' : 'Waves go for the objectives khaki holds, or the khaki start.'} Time is minutes:seconds in.</p>`
-  h += `<table class="waves"><tr><th>#</th><th>Time</th><th>Rifle</th><th>MG</th><th>Baz</th><th>Tank</th><th>Entry</th><th>Truck</th><th>Mortar</th><th></th></tr>` + c.waves.map((w, i) => waveRow(i, w, was?.waves[i])).join('') + `</table>`
-  h += `<div class="btns" style="margin-top:6px"><button id="addWave">Add a wave</button></div>`
-  h += num('osq', 'Men per squad when a wave walks in', c.waveSquad ?? 6, { min: 1, max: 20, was: was ? was.waveSquad ?? 6 : undefined, help: 'A bigger wave splits into squads this size. Trucks carry five each.' })
+  const c = C(), was = DEFof() as CustomMap | undefined, S = (c.olive ??= oliveSteps(c)), W0 = was ? oliveSteps(was) : []
+  let h = `<h3>Olive steps</h3><p class="note">What olive does, and when. Each step waits for its moment, then gives its order once. A fresh force walks in at its entry (drag entries on the map; Truck: rides in from the north edge, five to a truck; Mortars: shells land where it's going). Go for the goal: ${c.goal.type === 'escort' ? 'hunt the convoy' : c.goal.type === 'destroy' ? 'guard the targets' : 'the objectives khaki holds, or the khaki start'}. Times are minutes:seconds in.${c.goal.type === 'hold' ? ' Hold is won once every step due on the clock has gone and the olive it brought is dead; a step waiting on something khaki never did doesn\'t count.' : ''}</p>`
+  const probs = oliveProblems(c)
+  if (probs.length) h += `<p class="warn">${probs.map(esc).join(' · ')}</p>`
+  h += `<div class="steps">${S.map((st, i) => oliveRow(st, i, S.length, W0[i])).join('')}</div>`
+  h += `<div class="btns" style="margin-top:6px"><button id="addStep">Add a step</button></div>`
+  h += num('osq', 'Men per squad when a force walks in', c.waveSquad ?? 6, { min: 1, max: 20, was: was ? was.waveSquad ?? 6 : undefined, help: 'A bigger force splits into squads this size. Trucks carry five each.' })
   h += `<h3>Mortar barrage</h3><div class="row ${was && was.barrage !== c.barrage ? 'changed' : ''}"><label for="obar">Olive mortars start at<small>Minutes:seconds in, then every 80 to 110 s, on ${c.goal.type === 'escort' ? 'the lead truck' : 'what khaki holds'}. Empty: none.</small></label><input id="obar" class="t" value="${c.barrage != null ? mmss(c.barrage) : ''}" placeholder="none" style="width:84px"></div>`
   const sap = c.crossings.filter(q => q.sappers)
   if (sap.length) h += `<p class="note">Sappers: ${sap.map(q => `${q.sappers!.at.map(mmss).join(', ')} for the bridge in ${sectorOfPt(q)}`).join('; ')}. Pick the bridge on the map to change them.</p>`
   h += `<h3>Olive on the map at the start</h3>` + garrisonList(false)
   if (c.garrisons.some(g => g.ally)) h += `<h3>Allies (they fight on their own)</h3>` + garrisonList(true)
   pane.innerHTML = h
-  wireWaves(c.waves, () => { const l = c.waves[c.waves.length - 1]; if (!l) return { at: 120, rifles: 4, mg: 0, bazooka: 0, tanks: 0, from: 0 }; const n = { ...clone(l), at: l.at + 60 }; delete n.banner; return n })
+  const redo = () => { changed(false); buildPane() }
+  $('addStep').addEventListener('click', () => {
+    const l = S[S.length - 1]
+    S.push(l ? { ...clone(l), when: l.when.k === 'time' ? { k: 'time', t: l.when.t + 60 } : clone(l.when), banner: undefined } : { when: { k: 'time', t: 120 }, who: newOWho('new', 0), do: { k: 'goal' } })
+    if (!S[S.length - 1].banner) delete S[S.length - 1].banner
+    redo()
+  })
+  // step numbers other steps point at follow a move or a delete
+  const renumber = (f: (k: number) => number | null) => {
+    for (const st of S) {
+      if ((st.when.k === 'after' || st.when.k === 'wiped')) { const k = f(st.when.step); if (k == null) st.when = { k: 'time', t: 60 }; else st.when.step = k }
+      if (st.who?.k === 'step') { const k = f(st.who.step); if (k == null) st.who = { k: 'garrisons' }; else st.who.step = k }
+    }
+  }
+  pane.querySelectorAll<HTMLElement>('[data-omv]').forEach(b => b.addEventListener('click', () => {
+    const [i, dir] = b.dataset.omv!.split(':').map(Number), j = i + dir
+    ;[S[i], S[j]] = [S[j], S[i]]; renumber(k => (k === i ? j : k === j ? i : k)); olivePick = null; redo()
+  }))
+  pane.querySelectorAll<HTMLElement>('[data-odel]').forEach(b => b.addEventListener('click', () => {
+    const i = Number(b.dataset.odel); S.splice(i, 1); renumber(k => (k === i ? null : k > i ? k - 1 : k)); olivePick = null; redo()
+  }))
+  pane.querySelectorAll<HTMLElement>('[data-ok]').forEach(b => b.addEventListener('click', () => {
+    const [i, part] = b.dataset.ok!.split(':')
+    olivePick = olivePick?.step === +i && olivePick.part === part ? null : { step: +i, part: part as 'when' | 'do' }
+    buildPane()
+  }))
+  pane.querySelectorAll<HTMLElement>('[data-ogoal]').forEach(b => b.addEventListener('click', () => { S[+b.dataset.ogoal!].do = { k: 'mortar' }; redo() }))
+  pane.querySelectorAll<HTMLElement>('.steps .step').forEach(row => {
+    const i = Number(row.dataset.i), st = S[i]
+    row.querySelector<HTMLSelectElement>('[data-opart="when"]')!.addEventListener('change', e => { st.when = newOWhen((e.target as HTMLSelectElement).value as OliveWhen['k'], st.when, i); redo() })
+    row.querySelector<HTMLSelectElement>('[data-opart="who"]')?.addEventListener('change', e => { st.who = newOWho((e.target as HTMLSelectElement).value as OliveWho['k'], i); if (st.who.k !== 'new') delete st.mortars; redo() })
+    row.querySelector<HTMLSelectElement>('[data-opart="do"]')!.addEventListener('change', e => {
+      st.do = newODo((e.target as HTMLSelectElement).value as OliveDo['k'], st.when)
+      if (st.do.k === 'mortar') { delete st.who; delete st.mortars } else st.who ??= newOWho('new', i)
+      redo()
+    })
+    for (const part of ['when', 'who', 'do'] as const) row.querySelectorAll<HTMLInputElement | HTMLSelectElement>(`[data-opp="${part}"] [data-f]`).forEach(el => el.addEventListener('change', () => {
+      const o = st[part] as any, f = el.dataset.f!, v = el.value
+      if (f === 't') { const t = parseT(v); if (Number.isFinite(t) && t >= 0) o.t = Math.round(t) }
+      else if (f === 'truck') { if ((el as HTMLInputElement).checked) o.truck = true; else delete o.truck }
+      else if (f === 'mortars') { if ((el as HTMLInputElement).checked) st.mortars = true; else delete st.mortars }
+      else if (f === 'id' || f === 'name') o[f] = v
+      else if (f === 'step' || f === 'from') o[f] = Number(v)
+      else { const x = Number(v); if (Number.isFinite(x)) o[f] = Math.max(f === 'wait' ? 0 : f === 'n' ? 1 : 0, Math.min(f === 'wait' ? 3600 : 30, Math.round(x))) }
+      redo()
+    }))
+    row.querySelectorAll<HTMLInputElement>('[data-ob]').forEach(el => el.addEventListener('change', () => {
+      const b: [string, string] = [...(st.banner ?? ['', ''])] as [string, string]; b[+el.dataset.ob!] = el.value.trim().slice(0, 80)
+      if (b[0] || b[1]) st.banner = b; else delete st.banner
+      changed(false)
+    }))
+  })
   onNum('osq', v => { const n = Math.max(1, Math.min(20, Math.round(v))); if (n === 6) delete c.waveSquad; else c.waveSquad = n })
   const ob = $('obar') as HTMLInputElement
   ob.addEventListener('change', () => { const t = parseT(ob.value); if (ob.value.trim() && Number.isFinite(t)) c.barrage = Math.max(0, Math.round(t)); else delete c.barrage; changed(false); buildPane() })
   pane.querySelectorAll<HTMLElement>('[data-gar]').forEach(b => b.addEventListener('click', () => { sel = { t: 'gar', g: +b.dataset.gar! }; tab = 'picked'; buildTabs(); buildPane(); const G = gar(sel.g)!; const cc = centroid(G.men); rend.centerOn(cc.x, cc.y) }))
+}
+/** A map click while an olive step waits for its sector. */
+function pickForOlive(p: Pt) {
+  const pk = olivePick, S = C().olive; if (!pk || !S?.[pk.step]) return
+  Object.assign(S[pk.step][pk.part] as object, sectorAtP(p))
+  olivePick = null; changed(false); buildPane()
+}
+/** Olive's steps on the map: the sectors they wait on and go for, numbered. */
+function oliveMarks(label: (text: string, x: number, y: number, col?: string, bg?: string) => void) {
+  const c = C(), g = gridFor(W(), H(), D().sectors), px = 1 / rend.view.sc, at = new Map<string, number>()
+  const tag = (text: string, x: number, y: number, col: string, bg: string) => { const k = `${Math.round(x / 40)},${Math.round(y / 40)}`, n = at.get(k) ?? 0; at.set(k, n + 1); label(text, x, y + n * 18 * px, col, bg) }
+  oliveSteps(c).forEach((st, i) => {
+    const w = st.when, d = st.do, on = olivePick?.step === i
+    if (w.k === 'entered') { const q = sectorCenter(g, w); tag(`${i + 1} · when khaki comes in`, q.x, q.y - 30 * px, '#ebe4cf', on ? '#e27a3b' : 'rgba(27,29,22,.82)') }
+    if (w.k === 'captured') { const q = c.points.find(p => p.id === w.id); if (q) tag(`${i + 1} · when khaki takes it`, q.x, q.y - 40 * px, '#ebe4cf', on ? '#e27a3b' : 'rgba(27,29,22,.82)') }
+    if ((d.k === 'attack' || d.k === 'defend' || d.k === 'mortar') && d.i != null && d.j != null) { const q = sectorCenter(g, d as { i: number; j: number }); tag(`${i + 1} · olive ${d.k === 'mortar' ? 'mortars' : d.k}`, q.x, q.y, '#f4ecd6', on ? '#e27a3b' : d.k === 'defend' ? '#5b6b2e' : '#b0362a') }
+  })
 }
 /** "C2": the sector a spot is in, on this map. */
 const sectorOfPt = (p: Pt) => sectorName(sectorAt(gridFor(W(), H(), D().sectors), p))
@@ -1487,7 +1605,7 @@ function seek(t: number) {
 function watchReadout() {
   if (!watching) return
   const w = watching, s = w.sim, ms = s.ms
-  const wave = `wave ${ms.wave ?? 0}/${(w.map.waves ?? []).length}`
+  const wave = `wave ${ms.wave ?? 0}/${oliveSteps(w.map).filter(st => st.who?.k === 'new').length}`
   const who = w.play || w.bot instanceof PlanBot ? w.who : 'Bot'
   const res = w.seekTo != null ? `Winding to ${mmss(w.seekTo * DT)}…` : s.over ? (s.over.result === 'win' ? `${who} won in ${mmss(s.over.t)}` : `${who} lost at ${mmss(s.over.t)}`) : w.play?.done ? `Saved here, ${mmss(s.t)}` : mmss(s.t)
   $('readout').textContent = `${res} · ${wave} · khaki lost ${s.stats.kLost} · olive melted ${s.stats.oLost}${w.paused ? ' · paused' : ''}`
@@ -1782,7 +1900,7 @@ function newMap(biome: Biome): CustomMap {
     anchors: { rally: { x: 750, y: 880 }, rifles1: { x: 670, y: 870 }, rifles2: { x: 830, y: 870 } },
     tape: { x: 600, y: 800, w: 300, h: 140 },
     garrisons: [{ name: 'Olive squad 1', key: 'X', men: [{ k: 'rifle', x: 724, y: 300 }, { k: 'rifle', x: 750, y: 290 }, { k: 'rifle', x: 776, y: 300 }] }],
-    waves: [{ at: 120, rifles: 4, mg: 0, bazooka: 0, tanks: 0, from: 0 }],
+    olive: [{ when: { k: 'time', t: 120 }, who: { k: 'new', from: 0, rifles: 4, mg: 0, bazooka: 0, tanks: 0 }, do: { k: 'goal' } }],
     entries: [{ x: 750, y: 15 }],
     goal: { type: 'hold', survive: 600, road: 0, trucks: 3, need: 2, targets: [] },
     briefing: { pitch: 'Take the objective and hold it.', intro: '', tip: '' },
