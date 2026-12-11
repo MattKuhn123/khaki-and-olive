@@ -8,6 +8,7 @@ import type { MissionDef } from '../missions/types'
 import { angleDiff, clamp, dist, mulberry32, type Pt } from './geom'
 import { World } from './world'
 import { clampToSector, gridFor, inSector, sectorAt, sectorCenter, sectorName, sectorRect, type Grid, type Sector } from './sectors'
+import { nearestIn, partAt, partRects, sectorParts, type Parts } from './sector-parts'
 import { Script } from '../missions/triggers'
 import type { Logged } from './replay'
 import { buildJobs, jobsTick, orderJob } from './jobs'
@@ -195,10 +196,10 @@ export class Sim {
    *  comes in, and never leave it. */
   sectorOrder(sq: Squad, goal: SectorGoal, s: Sector, quiet = false) {
     const alive = this.aliveOf(sq); if (!alive.length) return
-    const g = this.grid, rect = sectorRect(g, s), c = sectorCenter(g, s)
-    const pts = this.points.filter(q => !q.base && inSector(g, s, q))
+    const g = this.grid, rect = sectorRect(g, s), c = this.secCenter(s)
+    const pts = this.points.filter(q => !q.base && this.inSec(s, q))
     // things the mission wants men to stand on (targets to blow up), for khaki
-    const spots = sq.side === 'khaki' ? (this.mission.sectorSpots?.(this) ?? []).filter(q => inSector(g, s, q)) : []
+    const spots = sq.side === 'khaki' ? (this.mission.sectorSpots?.(this) ?? []).filter(q => this.inSec(s, q)) : []
     let p: Pt = c
     if (goal === 'attack') {
       const known = this.enemiesIn(sq.side, s), pt = pts.find(q => q.owner !== sq.side) ?? spots[0]
@@ -212,7 +213,7 @@ export class Sim {
       }
       p = pt ?? c
     } else if (pts.length || spots.length) p = pts[0] ?? spots[0]
-    else { const sp = this.world.coverSpots(c.x, c.y, Math.min(rect.w, rect.h) * 0.45, { x: 0, y: -1 }, false).filter(q => inSector(g, s, q, 12)); if (sp.length) p = sp.reduce((a, b) => (b.q > a.q || (b.q === a.q && Math.hypot(b.x - c.x, b.y - c.y) < Math.hypot(a.x - c.x, a.y - c.y)) ? b : a)) }
+    else { const sp = this.world.coverSpots(c.x, c.y, Math.min(rect.w, rect.h) * 0.45, { x: 0, y: -1 }, false).filter(q => this.inSec(s, q, 12)); if (sp.length) p = sp.reduce((a, b) => (b.q > a.q || (b.q === a.q && Math.hypot(b.x - c.x, b.y - c.y) < Math.hypot(a.x - c.x, a.y - c.y)) ? b : a)) }
     this.issue(sq, goal === 'attack' ? 'attack' : 'defend', p.x, p.y, true, null, { sector: s, goal })
     if (!quiet) sq.order.loud = true
     if (sq.side === 'khaki' && !quiet) { this.emit({ e: 'radio', from: sq.name, text: SECTOR_LINES[goal].replace('{s}', sectorName(s)), cmd: true }); this.emit({ e: 'orderFlash', x: c.x, y: c.y }) }
@@ -220,9 +221,40 @@ export class Sim {
   /** The map's sector grid. */
   get grid() { return this._grid ??= gridFor(this.W, this.H, this.mission.sectors) }
   private _grid: Grid | null = null
+  private _parts = new Map<number, { rev: number; P: Parts }>()
+  /** How cliffs and water split sector s (worked out once, again only if the ground changes). */
+  parts(s: Sector): Parts {
+    const key = s.j * 64 + s.i, had = this._parts.get(key)
+    if (had && had.rev === this.world.blockRev) return had.P
+    const P = sectorParts(this.world, this.grid, s); this._parts.set(key, { rev: this.world.blockRev, P }); return P
+  }
+  /** The sector the player means by pressing p: in a split sector, the side of the cliff they pressed. */
+  sectorPick(p: Pt): Sector {
+    const s = this.sectorOf(p), P = this.parts(s)
+    return P.n > 1 ? { ...s, part: partAt(P, p) } : s
+  }
+  /** A sector order's part, or null when it covers the whole sector (unsplit, or the ground has changed since). */
+  private partOf(s: Sector): { P: Parts; i: number } | null {
+    if (s.part == null) return null
+    const P = this.parts(s); return s.part < P.n && P.n > 1 ? { P, i: s.part } : null
+  }
+  /** Is p in sector s (and on its side of any cliff, when the order named one)? */
+  inSec(s: Sector, p: Pt, inset = 0) {
+    if (!inSector(this.grid, s, p, inset)) return false
+    const k = this.partOf(s); return !k || partAt(k.P, p) === k.i
+  }
+  /** The middle of sector s, or of its side of the cliff. */
+  secCenter(s: Sector): Pt { const k = this.partOf(s); return k ? k.P.center[k.i] : sectorCenter(this.grid, s) }
+  /** Rectangles covering sector s, or only its side of the cliff: for shading it on the map. */
+  secRects(s: Sector) { const k = this.partOf(s); return k ? partRects(k.P, k.i, this.grid, s) : [sectorRect(this.grid, s)] }
+  /** The nearest open spot to p inside sector s (on its side of any cliff). */
+  private intoSec(s: Sector, p: Pt): Pt {
+    const k = this.partOf(s), q = clampToSector(this.grid, s, p, 12)
+    return k && partAt(k.P, q) !== k.i ? nearestIn(k.P, k.i, q) : this.world.openPoint(q.x, q.y)
+  }
   sectorOf(p: Pt) { return sectorAt(this.grid, p) }
   /** Enemies of `side` it knows are inside sector s. */
-  enemiesIn(side: Side, s: Sector) { return this.knownEnemies(side).filter(e => inSector(this.grid, s, e)) }
+  enemiesIn(side: Side, s: Sector) { return this.knownEnemies(side).filter(e => this.inSec(s, e)) }
   /** Send a squad's engineers to an engineer job (see sim/jobs.ts). */
   orderJob(sq: Squad, job: Job, quiet = false) { return orderJob(this, sq, job, quiet) }
   /** Escort a friendly tank or truck: follow it and stay close. */
@@ -292,12 +324,12 @@ export class Sim {
       const pt = this.points.find(q => Math.hypot(q.x - x, q.y - y) < q.r)
       let cands = W.coverSpots(x, y, 85, dir, false)
       if (pt) cands = cands.filter(c2 => Math.hypot(c2.x - pt.x, c2.y - pt.y) < pt.r - 12)
-      if (sector) cands = cands.filter(c2 => inSector(this.grid, sector, c2, 8))
+      if (sector) cands = cands.filter(c2 => this.inSec(sector, c2, 8))
       spots = this.pickSpots(cands, x, y, alive.length, dir)
-    } else if (type === 'defend') { const th = this.threatDir(sq.side, x, y, dir); spots = this.pickSpots(W.coverSpots(x, y, 105, th, false).filter(c2 => !sector || inSector(this.grid, sector, c2, 8)), x, y, alive.length, th) }
+    } else if (type === 'defend') { const th = this.threatDir(sq.side, x, y, dir); spots = this.pickSpots(W.coverSpots(x, y, 105, th, false).filter(c2 => !sector || this.inSec(sector, c2, 8)), x, y, alive.length, th) }
     else if (type === 'move' && sq.side === 'khaki') { const th = this.threatDir(sq.side, x, y, dir); spots = this.pickSpots(W.coverSpots(x, y, 105, th, false), x, y, alive.length, th) }
     else spots = this.formation(x, y, alive.length, dir.x, dir.y, 20)
-    if (sector) spots = spots.map(p2 => inSector(this.grid, sector, p2, 6) ? p2 : (q => W.openPoint(q.x, q.y))(clampToSector(this.grid, sector, p2, 12)))
+    if (sector) spots = spots.map(p2 => this.inSec(sector, p2, 6) ? p2 : this.intoSec(sector, p2))
     W.buildDanger(this.knownEnemies(sq.side), type === 'fallback' ? 'fallback' : stance)
     const a = assign(alive, spots)
     for (const m of alive) { const sp = a.get(m)!; m.path = W.findPath(m.x, m.y, sp.x, sp.y, type === 'fallback' ? 'fallback' : stance, m.armored); m.pi = 0; m.spot = sp; m.post = sp }
@@ -1040,14 +1072,14 @@ export class Sim {
         if (o.target !== e) this.issue(sq, this.attackPlan(sq, e), e.x, e.y, true, e)
         return
       }
-      const pt = this.points.find(q => !q.base && q.owner !== sq.side && inSector(g, s, q))
+      const pt = this.points.find(q => !q.base && q.owner !== sq.side && this.inSec(s, q))
       if (pt) {
         // storm the objective: get inside its circle and stay there until it's ours
         if (o.target || Math.hypot(o.x - pt.x, o.y - pt.y) > pt.r || (arrived && !alive.some(m => dist(m, pt) < pt.r))) this.issue(sq, 'attack', pt.x, pt.y, true)
         return
       }
       // nobody left to fight: get into the sector, then it's ours
-      if (!inSector(g, s, c)) { if (arrived) this.sectorOrder(sq, 'attack', s, true); return }
+      if (!this.inSec(s, c)) { if (arrived) this.sectorOrder(sq, 'attack', s, true); return }
       if (arrived) {
         if (sq.side === 'khaki') { const armor = alive.every(m => m.armored); this.radio(sq.name, SECTOR_LINES[armor ? 'clearArmor' : 'clear'].replace('{s}', sectorName(s)), { key: armor ? 'clearArmor' : 'clear', s: sectorName(s) }) }
         this.sectorOrder(sq, 'defend', s, true)
@@ -1069,7 +1101,7 @@ export class Sim {
       for (const k of known) { const d = Math.hypot(k.x - m.x, k.y - m.y) + this.targetScore(m, k.e, 0); if (d < bd) { bd = d; e = k } }
       if (!e) continue
       const [minD, maxD] = fam(m) === 'flame' ? [25, 65] : fam(m) === 'rocket' ? (e.e.armored ? [110, 190] : [120, 200]) : m.armored ? [80, 170] : [45, 110]
-      const p = this.firePosition(m, e, minD, maxD, taken, q => inSector(this.grid, s, q, 6))
+      const p = this.firePosition(m, e, minD, maxD, taken, q => this.inSec(s, q, 6))
       if (p) { this.setPath(m, p, sq.order.stance); taken.push(p) }
     }
     return true

@@ -258,6 +258,13 @@ Regenerate with `npm run rulebook`.
 - ✓ A thin cliff still has no gaps a man can slip through
 - ✓ The briefing says so
 
+## A sector cut in two by a cliff (or a river): orders go to the side you pressed
+
+- ✓ Pressing above the cliff means the top of B1, below it the bottom; a sector with no cliff in it is just the sector
+- ✓ Defend below the cliff: the squad takes cover below it and never goes round to the top
+- ✓ Defend above the cliff: the squad walks round its end and takes cover on top
+- ✓ The order remembers the side, so a saved replay plays it back the same
+
 ## Olive patrols
 
 - ✓ An olive squad with a route sets off for its second stop and walks the stops round; one without digs in

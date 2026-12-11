@@ -35,6 +35,8 @@ export class World {
   readonly W: number; readonly H: number; readonly GW: number; readonly GH: number; readonly N: number
   readonly ob: Obstacle[] = []
   losOb: Obstacle[] = []; coverOb: Obstacle[] = []; blockOb: Obstacle[] = []; scrubOb: Obstacle[] = []
+  /** Goes up whenever the blocked grid may have changed (sector parts are worked out again). */
+  blockRev = 0
   blocked: Uint8Array; scrubG: Uint8Array; coverG: Uint8Array; danger: Float32Array
   /** Cells on a road (only maps with roads fill it; snow slows men off them). */
   roadG: Uint8Array
@@ -79,6 +81,7 @@ export class World {
   /** Recompute grid cells inside a rectangle (e.g. after a bridge is blown). */
   rebuildRegion(x0: number, y0: number, x1: number, y1: number) {
     const { GW, GH, W, H } = this
+    this.blockRev++
     const gx0 = clamp(Math.floor(x0 / CELL) - 2, 0, GW - 1), gx1 = clamp(Math.ceil(x1 / CELL) + 2, 0, GW - 1)
     const gy0 = clamp(Math.floor(y0 / CELL) - 2, 0, GH - 1), gy1 = clamp(Math.ceil(y1 / CELL) + 2, 0, GH - 1)
     for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++) {

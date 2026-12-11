@@ -821,13 +821,14 @@ export class Renderer {
     const tint = new Map<string, { s: Sector; atk: boolean; sel: boolean }>()
     for (const sq of sim.squads) {
       const o = sq.order; if (sq.side !== 'khaki' || sq.role === 'ally' || !o.sector || !sq.members.some(m => m.alive)) continue
-      const k = sectorName(o.sector), t = tint.get(k), atk = o.goal === 'attack'
+      const k = sectorName(o.sector) + '/' + (o.sector.part ?? ''), t = tint.get(k), atk = o.goal === 'attack'
       tint.set(k, { s: o.sector, atk: atk || !!t?.atk, sel: selSet.has(sq) || !!t?.sel })
     }
     for (const t of tint.values()) {
-      const r = sectorRect(g, t.s), col = t.atk ? '226,122,59' : '80,150,225'
-      ctx.fillStyle = `rgba(${col},${t.sel ? 0.16 : 0.09})`; ctx.fillRect(r.x, r.y, r.w, r.h)
-      ctx.strokeStyle = `rgba(${col},${t.sel ? 0.85 : 0.45})`; ctx.lineWidth = (t.sel ? 2 : 1.4) / sc; ctx.strokeRect(r.x + 1 / sc, r.y + 1 / sc, r.w - 2 / sc, r.h - 2 / sc)
+      // a sector split by a cliff: only the ordered side is shaded, the box outline goes faint
+      const r = sectorRect(g, t.s), col = t.atk ? '226,122,59' : '80,150,225', half = t.s.part != null
+      ctx.fillStyle = `rgba(${col},${t.sel ? 0.16 : 0.09})`; for (const q of sim.secRects(t.s)) ctx.fillRect(q.x, q.y, q.w, q.h)
+      ctx.strokeStyle = `rgba(${col},${(t.sel ? 0.85 : 0.45) * (half ? 0.45 : 1)})`; ctx.lineWidth = (t.sel ? 2 : 1.4) / sc; ctx.strokeRect(r.x + 1 / sc, r.y + 1 / sc, r.w - 2 / sc, r.h - 2 / sc)
     }
     ctx.strokeStyle = 'rgba(40,34,20,.28)'; ctx.lineWidth = 1 / sc; ctx.setLineDash([6 / sc, 5 / sc]); ctx.beginPath()
     // only the part of each line on screen: a dashed line is drawn dash by dash, and zoomed in on a big map
@@ -838,7 +839,13 @@ export class Renderer {
     for (let i = 1; i < g.cols; i++) if (g.xs[i] >= x0 && g.xs[i] <= x1) { ctx.moveTo(g.xs[i], a0(y0)); ctx.lineTo(g.xs[i], y1) }
     for (let j = 1; j < g.rows; j++) if (g.ys[j] >= y0 && g.ys[j] <= y1) { ctx.moveTo(a0(x0), g.ys[j]); ctx.lineTo(x1, g.ys[j]) }
     ctx.stroke(); ctx.setLineDash([])
-    if (this.pickSector) { const r = sectorRect(g, this.pickSector); ctx.fillStyle = 'rgba(244,232,196,.12)'; ctx.fillRect(r.x, r.y, r.w, r.h); ctx.strokeStyle = 'rgba(244,232,196,.9)'; ctx.lineWidth = 2 / sc; ctx.strokeRect(r.x, r.y, r.w, r.h) }
+    if (this.pickSector) {
+      const r = sectorRect(g, this.pickSector), half = this.pickSector.part != null
+      ctx.fillStyle = `rgba(244,232,196,${half ? 0.3 : 0.12})`; for (const q of sim.secRects(this.pickSector)) ctx.fillRect(q.x, q.y, q.w, q.h)
+      // a sector split by a cliff: the side you didn't press goes dim, so it's plain which side they'll go to
+      if (half) { ctx.fillStyle = 'rgba(24,22,14,.3)'; for (let k = 0; k < sim.parts(this.pickSector).n; k++) if (k !== this.pickSector.part) for (const q of sim.secRects({ ...this.pickSector, part: k })) ctx.fillRect(q.x, q.y, q.w, q.h) }
+      ctx.strokeStyle = `rgba(244,232,196,${half ? 0.45 : 0.9})`; ctx.lineWidth = 2 / sc; ctx.strokeRect(r.x, r.y, r.w, r.h)
+    }
   }
   /** A dug-in man: a low ring of sandbags round him, open at the back. */
   private drawFoxhole(s: Unit, fig: boolean) {
