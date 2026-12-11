@@ -1003,7 +1003,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       sub: 'Oil fields',
       biome: 'desert',
       size: { w: 2400, h: 1600 },
-      sectors: { xs: [480, 960, 1440, 1920], ys: [400, 800, 1200] },
+      sectors: { xs: [360, 720, 1080, 1440, 1800, 2160], ys: [320, 640, 960, 1280] },
       lines: [
         { k: 'road', w: 18, pts: [{ x: 1317, y: 1610 }, { x: 1317, y: 1188 }, { x: 1360, y: 792 }, { x: 1332, y: 429 }, { x: 1346, y: -10 }] },
         { k: 'road', w: 14, pts: [{ x: 1360, y: 792 }, { x: 969, y: 825 }, { x: 860, y: 800 }] },
