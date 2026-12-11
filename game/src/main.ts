@@ -24,7 +24,7 @@ import { loadoutOk, reqOf } from './sim/loadout'
 import { centroid, DT, Sim } from './sim/sim'
 import { keepRecent, makeReplay, orders, Player, type Replay } from './sim/replay'
 import type { SectorGoal, Squad, Unit } from './sim/types'
-import { sectorCenter, sectorName, type Sector } from './sim/sectors'
+import { sectorName, type Sector } from './sim/sectors'
 import { BRIEFINGS, CAMPAIGNS } from './data/briefings'
 import { campaignState, isWon, newlyOpened } from './sim/campaign'
 import { briefingFor, drawBriefMap } from './ui/dossier'
@@ -621,7 +621,7 @@ function pressOrder(cx: number, cy: number) {
     for (const q of squads) if (q !== ctx.u.squad) orders.escort(sim, q, ctx.u.x, ctx.u.y, ctx.u)
     closeSecPop(); wheelHint = ''; drainEvents(); ui(); return
   }
-  openSecPop(sim.sectorOf(p))
+  openSecPop(sim.sectorPick(p))
 }
 
 // ---------------- the sector pop-up: Attack C3 / Defend C3 ----------------
@@ -642,7 +642,7 @@ function closeSecPop() { secPop = null; popEl.hidden = true; rend.pickSector = n
 /** Keep the pop-up on its sector as the map pans and zooms, inside the map. */
 function placeSecPop() {
   if (!secPop || !sim) return
-  const c = sectorCenter(sim.grid, secPop), p = rend.w2s(c.x, c.y), cvR = cv.getBoundingClientRect(), wr = mapwrap.getBoundingClientRect()
+  const c = sim.secCenter(secPop), p = rend.w2s(c.x, c.y), cvR = cv.getBoundingClientRect(), wr = mapwrap.getBoundingClientRect()
   const w = popEl.offsetWidth || 140, h = popEl.offsetHeight || 100
   const x = clamp(p.x + cvR.left - wr.left, w / 2 + 4, wr.width - w / 2 - 4), y = clamp(p.y + cvR.top - wr.top, h / 2 + 4, wr.height - h / 2 - 4)
   popEl.style.left = x + 'px'; popEl.style.top = y + 'px'

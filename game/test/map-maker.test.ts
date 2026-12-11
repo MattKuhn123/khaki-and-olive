@@ -15,6 +15,7 @@ import { Script } from '../src/missions/triggers'
 import { Sim } from '../src/sim/sim'
 import type { Unit } from '../src/sim/types'
 import { smallEdits } from '../src/ui/lab-send'
+import { orders } from '../src/sim/replay'
 import { applyEdit } from '../scripts/lab-patch'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -331,6 +332,43 @@ describe('Cliffs', () => {
   })
   it('the briefing says so', () => {
     expect(sim(CLIFF).mission.briefing.rules.some((l: string) => /cliff/i.test(l))).toBe(true)
+  })
+})
+
+/** A cliff straight through sector B1 (x 300-600, y 0-300) at y = 150, sticking out past both its sides. */
+const SPLIT = { lines: [{ k: 'cliff' as const, w: 18, pts: P([[680, 150], [220, 150]]) }] }
+const B1 = { i: 1, j: 0 }
+describe('A sector cut in two by a cliff (or a river): orders go to the side you pressed', () => {
+  it('pressing above the cliff means the top of B1, below it the bottom; a sector with no cliff in it is just the sector', () => {
+    const s = sim({ ...SPLIT, waves: LATER })
+    const top = s.sectorPick({ x: 450, y: 70 }), bottom = s.sectorPick({ x: 450, y: 250 })
+    expect([top.i, top.j, bottom.i, bottom.j]).toEqual([1, 0, 1, 0])
+    expect(top.part).not.toBe(bottom.part)
+    expect(s.sectorPick({ x: 450, y: 450 }).part).toBeUndefined()
+    // only that side counts as in the order's sector
+    expect(s.inSec(top, { x: 450, y: 70 })).toBe(true); expect(s.inSec(top, { x: 450, y: 250 })).toBe(false)
+  })
+  it('Defend below the cliff: the squad takes cover below it and never goes round to the top', () => {
+    const s = sim({ ...SPLIT, waves: LATER })
+    const sq = place(s, 'khaki', ['rifle', 'rifle', 'rifle'], 450, 420)
+    s.sectorOrder(sq, 'defend', s.sectorPick({ x: 450, y: 250 }), true)
+    run(s, 30)
+    for (const m of sq.members) { expect(m.y).toBeGreaterThan(150); expect(m.y).toBeLessThan(300) }
+  })
+  it('Defend above the cliff: the squad walks round its end and takes cover on top', () => {
+    const s = sim({ ...SPLIT, waves: LATER })
+    const sq = place(s, 'khaki', ['rifle', 'rifle', 'rifle'], 450, 420)
+    s.sectorOrder(sq, 'defend', s.sectorPick({ x: 450, y: 70 }), true)
+    run(s, 60)
+    for (const m of sq.members) { expect(m.y).toBeLessThan(150); expect(m.x).toBeGreaterThan(300); expect(m.x).toBeLessThan(600) }
+  })
+  it('the order remembers the side, so a saved replay plays it back the same', () => {
+    const s = sim({ ...SPLIT, waves: LATER }); s.log = []
+    const sq = place(s, 'khaki', ['rifle'], 450, 420)
+    const top = s.sectorPick({ x: 450, y: 70 })
+    orders.sector(s, sq, 'defend', top)
+    expect(sq.order.sector?.part).toBe(top.part)
+    expect(s.log[0][1]).toMatchObject({ c: 'sector', i: 1, j: 0, part: top.part })
   })
 })
 

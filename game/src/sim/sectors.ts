@@ -3,7 +3,8 @@
 // Every order the player gives is "Attack C3" or "Defend A2".
 import type { Pt } from './geom'
 
-export interface Sector { i: number; j: number }
+/** part: when a cliff or water cuts the sector, which side of it (see sector-parts.ts). Left out = all of it. */
+export interface Sector { i: number; j: number; part?: number }
 /** xs / ys: where each column and row starts and ends, so xs has cols + 1 entries (0 ... map width).
  *  Lines can be uneven, so a map's sectors can follow its ground (a whole village in one sector). */
 export interface Grid { cols: number; rows: number; xs: number[]; ys: number[] }

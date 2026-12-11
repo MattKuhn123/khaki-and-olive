@@ -16,7 +16,7 @@ import type { SectorGoal, Squad, Unit } from './types'
 
 /** One order, written with ids and numbers only so it can be saved and given again. */
 export type Cmd =
-  | { c: 'sector'; q: number; goal: SectorGoal; i: number; j: number; quiet?: 1; n?: string }
+  | { c: 'sector'; q: number; goal: SectorGoal; i: number; j: number; part?: number; quiet?: 1; n?: string }
   | { c: 'order'; q: number; type: OrderType; x: number; y: number; tgt?: number; quiet?: 1; n?: string; nosec?: 1 }
   | { c: 'escort'; q: number; x: number; y: number; tgt: number; n?: string }
   | { c: 'rifles'; x?: number; y?: number; n?: string }
@@ -86,7 +86,7 @@ export function describe(sim: Sim, cmd: Cmd): string {
 }
 function apply(sim: Sim, cmd: Cmd): any {
   switch (cmd.c) {
-    case 'sector': { const q = sq(sim, cmd.q); if (!q) return false; sim.sectorOrder(q, cmd.goal, { i: cmd.i, j: cmd.j }, !!cmd.quiet); return true }
+    case 'sector': { const q = sq(sim, cmd.q); if (!q) return false; sim.sectorOrder(q, cmd.goal, { i: cmd.i, j: cmd.j, ...(cmd.part != null ? { part: cmd.part } : {}) }, !!cmd.quiet); return true }
     case 'order': { const q = sq(sim, cmd.q); if (!q) return false; sim.issue(q, cmd.type, cmd.x, cmd.y, !!cmd.quiet, unit(sim, cmd.tgt), cmd.nosec ? { sector: null } : undefined); return true }
     case 'escort': { const q = sq(sim, cmd.q); if (!q) return false; sim.command(q, cmd.x, cmd.y, unit(sim, cmd.tgt)); return true }
     case 'rifles': return sim.callRifles(at(cmd.x, cmd.y))
@@ -99,7 +99,7 @@ function apply(sim: Sim, cmd: Cmd): any {
 
 // Shorthands for the game and the bots, so they read like orders.
 export const orders = {
-  sector: (sim: Sim, q: Squad, goal: SectorGoal, s: { i: number; j: number }, quiet = false) => act(sim, { c: 'sector', q: q.id, goal, i: s.i, j: s.j, ...(quiet ? { quiet: 1 as const } : {}) }),
+  sector: (sim: Sim, q: Squad, goal: SectorGoal, s: { i: number; j: number; part?: number }, quiet = false) => act(sim, { c: 'sector', q: q.id, goal, i: s.i, j: s.j, ...(s.part != null ? { part: s.part } : {}), ...(quiet ? { quiet: 1 as const } : {}) }),
   /** noSector: the order is not part of a sector order (it clears the squad's sector) */
   issue: (sim: Sim, q: Squad, type: OrderType, x: number, y: number, quiet = false, target: Unit | null = null, noSector = false) => act(sim, { c: 'order', q: q.id, type, x, y, ...(target ? { tgt: target.id } : {}), ...(quiet ? { quiet: 1 as const } : {}), ...(noSector ? { nosec: 1 as const } : {}) }),
   escort: (sim: Sim, q: Squad, x: number, y: number, target: Unit) => act(sim, { c: 'escort', q: q.id, x, y, tgt: target.id }),
