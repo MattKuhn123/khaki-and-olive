@@ -3,15 +3,15 @@
 import type { OrderType } from './stats'
 
 export const ORDER_ACK: Record<OrderType, string> = {
-  move: 'Moving out.', attack: 'Going in.', defend: 'Digging in.', fallback: 'Falling back!',
-  suppress: 'Pinning them down.', flank: "They're dug in. Going around.", escort: 'Sticking close.',
+  move: 'Moving out.', attack: 'Going in.', defend: 'Holding here.', fallback: 'Falling back!',
+  suppress: 'Pinning them down.', flank: "They're behind cover. Going around.", escort: 'Sticking close.',
 }
-/** Tanks never dig in, so they say something else when told to hold. */
+/** Tanks say something else when told to hold. */
 export const ORDER_ACK_ARMOR = { defend: 'Holding here.' }
 /** Map tag and squad card text for what a squad is doing. */
 export const ACT_LABEL: Record<import('../sim/types').Activity, string> = {
   regroup: 'Regrouping', pinned: 'Pinned!', fallback: 'Falling back', escort: 'Escorting', flank: 'Flanking', pin: 'Pinning',
-  attack: 'Attacking', capture: 'Capturing', moving: 'Moving', fighting: 'Fighting', cover: 'In cover', waiting: 'Waiting', dugin: 'Dug in', working: 'Working',
+  attack: 'Attacking', capture: 'Capturing', moving: 'Moving', fighting: 'Fighting', cover: 'In cover', waiting: 'Waiting', working: 'Working',
 }
 /** What a squad says about its sector orders. {s} is the sector's name, like C3. */
 export const SECTOR_LINES = {
@@ -19,9 +19,8 @@ export const SECTOR_LINES = {
   defend: "Heading for {s}. We'll hold it.",
   arriveAttack: 'In {s}. Clearing it!',
   arriveDefend: 'In {s}. Eyes open.',
-  clear: '{s} clear. Digging in!',
+  clear: '{s} clear. Holding!',
   clearArmor: '{s} clear. Holding here.',
-  dugIn: 'Dug in at {s}.',
   contact: 'Contact, {s}!',
   pinned: 'Pinned down in {s}!',
 }
@@ -53,7 +52,6 @@ export const THREAT_LINES: Record<string, { radio: string; callout: string }> = 
 /** A squad in trouble popping a flare for support. {s}: sector of the flare, {power}: what it wants. */
 export const REQUEST_LINES = {
   armor: 'Tank on us in {s}! Flare is up, need {power}!',
-  dug: "They're dug in at {s}! Flare's on them, send {power}!",
   losing: "We're getting torn up in {s}! Need {power}, now!",
   pinned: 'Pinned in {s}! Flare is up, requesting {power}!',
   blind: "Taking fire in {s} and we can't see them! Need {power}!",
@@ -65,8 +63,7 @@ export const REQUEST_LINES = {
 export const CHAT_MERGED: Record<string, string> = {
   contact: 'Contact, {s}!',
   pinned: 'Pinned down in {s}!',
-  dugin: 'Dug in at {s}.',
-  clear: '{s} clear. Digging in!',
+  clear: '{s} clear. Holding!',
   clearArmor: '{s} clear. Holding here.',
   inAttack: 'In {s}. Clearing it!',
   inDefend: 'In {s}. Eyes open.',

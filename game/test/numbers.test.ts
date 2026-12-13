@@ -639,15 +639,6 @@ describe('Helicopter gunships', () => {
     dice(sim4, [0, H().accuracy - 0.01]); S(sim4).heliFire(sim4.helis[0])
     expect(lost(m4)).toBeGreaterThan(b4)
   })
-  it('foxholes and cover don\'t help against gunships: they shoot from above', () => {
-    const hits = (dug: boolean) => {
-      const sim = arena(), man = big(place(sim, 'olive', ['rifle'], mark.x, mark.y).members[0])
-      callHelis(sim); if (dug) man.stillSince = -1e3
-      expect(sim.dugIn(man)).toBe(dug)
-      dice(sim, [], 0); const b = lost(man); S(sim).heliFire(sim.helis[0]); return lost(man) - b
-    }
-    expect(hits(true)).toBeCloseTo(hits(false), 5)
-  })
   it(`olive machine guns and bazookas shoot back: they hit a heli ${STATS.powers.heli.aaHit * 100}% of the time; bullets do x${STATS.powers.heli.bulletDamage}, rockets hit in full; each heli has ${STATS.powers.heli.hp} health`, () => {
     const sim = arena()
     callHelis(sim)

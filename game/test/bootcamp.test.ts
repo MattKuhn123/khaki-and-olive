@@ -50,7 +50,7 @@ function playThrough(sim: Sim) {
       case 'nest': { const n = spot(d); expect(sim.callPower('napalm', { x: n.x - 40, y: n.y }, { x: n.x + 60, y: n.y })).toBe(true); each = every20(() => allAttack(sim, n)); break }
       case 'flare': expect(sim.request?.k).toBe('arty'); expect(sim.answerRequest()).toBe(true); break
       case 'air': expect(sim.callPower('air', d.men[0], d.men[d.men.length - 1])).toBe(true); break
-      case 'defend': { const q = mine(sim)[0]; sim.sectorOrder(q, 'defend', sec(sim, centroid(sim.aliveOf(q)))); break }
+      case 'defend': { const q = mine(sim)[0]; const c = centroid(sim.aliveOf(q)); sim.spotOrder(q, c.x, c.y, 80, 0, true); break }
       case 'fallback': {
         // with a special out, it's done once they make it home and back into reserve
         const sp = mine(sim).find(q => q.role === 'special')
@@ -127,11 +127,6 @@ describe('Boot camp is made of data the map lab edits', () => {
     drills()[0].tips.pick = '{Tap} the first card, rookie.'
     const sim = boot(); until(sim, 'attack', 5)
     expect(rangeBootcamp.coach!(sim, { picked: null, armed: null })?.text).toBe('{Tap} the first card, rookie.')
-  })
-  it('a drill marked dug in starts with its olive already in their foxholes', () => {
-    bootFrom.drill = drills().findIndex(d => d.k === 'nest')
-    const sim = boot(); until(sim, 'nest', 5)
-    expect(sim.squadDugIn(sim.ms.foe)).toBe(true)
   })
   it('"Play from this drill" starts boot camp at that drill', () => {
     bootFrom.drill = drills().findIndex(d => d.k === 'air')

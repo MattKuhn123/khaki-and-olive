@@ -7,7 +7,7 @@ import { runBotGame } from '../src/bot/bot'
 import { duelStats } from '../src/bot/duel'
 import { reportData } from '../src/sim/report'
 import { AIM_MIN, centroid, Sim } from '../src/sim/sim'
-import { dist } from '../src/sim/geom'
+import { angleDiff, dist } from '../src/sim/geom'
 import { inSector, sameSector, sectorName } from '../src/sim/sectors'
 import { SECTOR_LINES } from '../src/data/lines'
 import { arena, place, run } from './helpers'
@@ -507,61 +507,45 @@ describe('Crowds', () => {
   })
 })
 
-describe(`Digging in: sit still ${STATS.digIn.time} s and you get tougher`, () => {
-  it(`a soldier who hasn't walked for ${STATS.digIn.time} s is dug in; walking anywhere loses it`, () => {
-    const sim = arena()
-    const m = place(sim, 'khaki', ['rifle'], 450, 300).members[0]
-    run(sim, STATS.digIn.time - 1); expect(sim.dugIn(m)).toBe(false)
-    run(sim, 1.5); expect(sim.dugIn(m)).toBe(true)
-    sim.issue(m.squad, 'move', 450, 200, true); run(sim, 1)
-    expect(sim.dugIn(m)).toBe(false)
+describe('Spot orders: press a spot, drag', () => {
+  it(`a squad goes to the spot, and the circle is the drag's length, between ${STATS.spot.minRadius} and ${STATS.spot.maxRadius} px`, () => {
+    const sim = arena(), sq = place(sim, 'khaki', ['rifle', 'rifle'], 450, 560)
+    sim.spotOrder(sq, 450, 300, 5, 0, true)
+    expect(sq.order.sector?.spot).toMatchObject({ x: 450, y: 300, r: STATS.spot.minRadius })
+    sim.spotOrder(sq, 450, 300, 9999, 0, true)
+    expect(sq.order.sector?.spot?.r).toBe(STATS.spot.maxRadius)
+    sim.spotOrder(sq, 450, 300, 150, 0, true)
+    expect(sq.order.sector?.spot?.r).toBe(150)
+    run(sim, 40)
+    for (const m of sq.members) expect(dist(m, { x: 450, y: 300 })).toBeLessThanOrEqual(150)
   })
-  it('either side digs in; tanks never do', () => {
-    const sim = arena()
-    const o = place(sim, 'olive', ['rifle'], 450, 100).members[0], t = place(sim, 'khaki', ['tank'], 450, 500).members[0]
-    run(sim, STATS.digIn.time + 1)
-    expect(sim.dugIn(o)).toBe(true); expect(sim.dugIn(t)).toBe(false)
+  it('once there, the men face the way the drag pointed', () => {
+    const sim = arena(), sq = place(sim, 'khaki', ['rifle', 'rifle'], 450, 400)
+    sim.spotOrder(sq, 450, 300, 80, 0, true)
+    run(sim, 30)
+    for (const m of sq.members) expect(Math.abs(angleDiff(m.face, 0))).toBeLessThan(0.1)
   })
-  it(`dug-in men take x${STATS.digIn.damage} damage from bullets, rockets, shells and grenades`, () => {
-    const sim = arena()
-    const m = place(sim, 'khaki', ['rifle'], 450, 300).members[0]
-    m.stillSince = sim.t - STATS.digIn.time
+  it('with no drag they face the nearest enemy they know of, else the way they walked', () => {
+    const sim = arena(), sq = place(sim, 'khaki', ['rifle'], 450, 560)
+    sim.spotOrder(sq, 450, 300, 5, undefined, true)
+    expect(sq.order.sector?.spot?.face).toBeCloseTo(-Math.PI / 2, 6)
+  })
+  it('a squad hunts known enemies inside the circle and ignores the walk-by beyond it', () => {
+    const sim = arena(), sq = place(sim, 'khaki', ['rifle', 'rifle'], 450, 560)
+    sim.spotOrder(sq, 450, 300, 100, -Math.PI / 2, true)
+    expect(sim.inSec(sq.order.sector!, { x: 450, y: 220 })).toBe(true)
+    expect(sim.inSec(sq.order.sector!, { x: 450, y: 150 })).toBe(false)
+  })
+  it('the sector holding the spot is its name on the radio', () => {
+    const sim = arena(), sq = place(sim, 'khaki', ['rifle'], 450, 560)
+    sim.spotOrder(sq, 520, 300, 80, 0)
+    expect(sim.drainEvents().some(v => v.e === 'radio' && /C2/.test(v.text))).toBe(true)
+  })
+  it('men never dig in: sitting still changes nothing', () => {
+    const sim = arena(), m = place(sim, 'khaki', ['rifle'], 450, 300).members[0]
+    run(sim, 60)
     sim.damage(m, 50, 'melt', null)
-    expect(m.hp).toBeCloseTo(STATS.units.rifle.hp - 50 * STATS.digIn.damage, 6)
-    const hp = m.hp; sim.damage(m, 20, 'burst', null)
-    expect(m.hp).toBeCloseTo(hp - 20 * STATS.digIn.damage, 6)
-  })
-  it(`dug-in men get x${STATS.digIn.suppression} of the pinning from fire landing near them`, () => {
-    const pin = (dug: boolean) => {
-      const sim = arena()
-      const m = place(sim, 'khaki', ['rifle'], 450, 300).members[0]; m.hp = 1e9
-      if (dug) m.stillSince = sim.t - STATS.digIn.time
-      sim.explode(450, 360, 10, 0, null, 0.5, 'olive')
-      return m.supp
-    }
-    expect(pin(true)).toBeCloseTo(pin(false) * STATS.digIn.suppression, 6)
-  })
-  it('flames, artillery and airstrikes ignore it', () => {
-    const sim = arena()
-    const m = place(sim, 'khaki', ['rifle'], 450, 300).members[0]; m.hp = 1e9
-    m.stillSince = sim.t - STATS.digIn.time
-    sim.damage(m, 30, 'burn', null); expect(m.hp).toBeCloseTo(1e9 - 30, 3)
-    for (const k of ['arty', 'air'] as const) {
-      const sim2 = arena(), n = place(sim2, 'khaki', ['rifle'], 450, 300).members[0], ref = place(sim2, 'khaki', ['rifle'], 300, 300).members[0]
-      n.stillSince = sim2.t - STATS.digIn.time
-      sim2.explode(450, 300, 20, 30, { k, kills: 0, left: 1 }, 0.5, 'olive')
-      sim2.explode(300, 300, 20, 30, { k, kills: 0, left: 1 }, 0.5, 'olive')
-      expect(n.hp).toBeCloseTo(ref.hp, 6)
-    }
-  })
-  it('a squad that is mostly dug in shows "Dug in" and says so on the radio', () => {
-    const sim = arena()
-    const sq = place(sim, 'khaki', ['rifle', 'rifle'], 520, 300)
-    sim.sectorOrder(sq, 'defend', { i: 2, j: 1 })
-    let said = false
-    for (let i = 0; i < STATS.digIn.time + 15 && !said; i++) { run(sim, 1); said = sim.drainEvents().some(v => v.e === 'radio' && v.text === SECTOR_LINES.dugIn.replace('{s}', 'C2')) }
-    expect(said).toBe(true)
-    expect(sim.activity(sq)).toBe('dugin')
+    expect(m.hp).toBeCloseTo(STATS.units.rifle.hp - 50, 6)
   })
 })
 

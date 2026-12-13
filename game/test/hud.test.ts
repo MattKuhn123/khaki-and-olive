@@ -18,7 +18,7 @@ describe('The screen: keeping the map clear', () => {
   })
   it('a letter badge glows orange while its squad is pinned, attacking or trading shots, and stays dark otherwise', () => {
     for (const a of ['pinned', 'attack', 'flank', 'pin', 'capture', 'fighting'] as const) expect(badgeAlarm(heatOf(a))).toBe(true)
-    for (const a of ['waiting', 'moving', 'cover', 'dugin', 'regroup', 'escort', 'fallback'] as const) expect(badgeAlarm(heatOf(a))).toBe(false)
+    for (const a of ['waiting', 'moving', 'cover', 'regroup', 'escort', 'fallback'] as const) expect(badgeAlarm(heatOf(a))).toBe(false)
   })
   it('a squad sitting quietly at the start has a dark badge', () => {
     const sim = arena({ rifles: true })

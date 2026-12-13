@@ -22,7 +22,6 @@ export interface Unit {
   path: Pt[] | null; pi: number; spot: Pt | null
   prog?: { x: number; y: number; t: number } // last place he made real headway (jam detection)
   post?: Pt | null   // where his squad's last order put him (a Defend squad goes back here)
-  stillSince: number // when he last walked: sit still long enough and he digs in
   supp: number
   target: Unit | null; nextScan: number
   lastFired: number; lastShotAt: number; lastTargetAt: number
@@ -37,7 +36,7 @@ export interface Unit {
 }
 
 /** What a squad is doing right now, shown on its map tag and card. */
-export type Activity = 'regroup' | 'pinned' | 'fallback' | 'escort' | 'flank' | 'pin' | 'attack' | 'capture' | 'moving' | 'fighting' | 'cover' | 'waiting' | 'dugin' | 'working'
+export type Activity = 'regroup' | 'pinned' | 'fallback' | 'escort' | 'flank' | 'pin' | 'attack' | 'capture' | 'moving' | 'fighting' | 'cover' | 'waiting' | 'working'
 /** ally: khaki, but scripted like olive and never yours to order: no card, blue-gray plastic (src/sim/allies.ts) */
 export type SquadRole = 'rifle' | 'special' | 'para' | 'olive' | 'convoy' | 'ally'
 export type OliveAI = 'garrison' | 'patrol' | 'assault' | null
@@ -137,7 +136,7 @@ export type SimEvent =
 
 export type PowerState = Record<PowerId, number>
 /** A squad's flare: it wants power `k` dropped at x,y. `from` is where the squad stood. */
-export type Trouble = 'armor' | 'dug' | 'losing' | 'pinned' | 'blind'
+export type Trouble = 'armor' | 'losing' | 'pinned' | 'blind'
 export interface SupportRequest { k: string; x: number; y: number; from: Pt; sq: Squad; why: Trouble; t0: number; until: number }
 export interface SpecialState { left: number; readyAt: number; called: number }
 export interface RifleState { readyAt: number; called: number }

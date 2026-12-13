@@ -23,8 +23,8 @@ import { fmtT, reportData } from './sim/report'
 import { loadoutOk, reqOf } from './sim/loadout'
 import { centroid, DT, Sim } from './sim/sim'
 import { keepRecent, makeReplay, orders, Player, type Replay } from './sim/replay'
-import type { SectorGoal, Squad, Unit } from './sim/types'
-import { sectorName, type Sector } from './sim/sectors'
+import type { Squad, Unit } from './sim/types'
+import { sectorName } from './sim/sectors'
 import { BRIEFINGS, CAMPAIGNS } from './data/briefings'
 import { campaignState, isWon, newlyOpened } from './sim/campaign'
 import { briefingFor, drawBriefMap } from './ui/dossier'
@@ -106,7 +106,7 @@ function newGame(powers = loadout, preview = false) {
   rec = !preview && map && !mission.coach ? { map, seed, powers: powers.slice(), kept: false } : null
   if (rec) sim.log = []
   rend.setSim(sim, true)
-  selected = null; allSel = false; armedPower = null; armedCall = null; radio.clear(); tipQ = []; closeSecPop()
+  selected = null; allSel = false; armedPower = null; armedCall = null; radio.clear(); tipQ = []; cancelSpot()
   buildCards(); buildCallIn(); drainEvents(preview); uiRadio(); ui()
 }
 function startGame(powers: PowerId[]) {
@@ -158,11 +158,10 @@ function uiRadio() {
 
 // ---------------- tips (each shows once ever) ----------------
 const TIPS: Record<string, () => [string, string]> = {
-  select: () => ['Give an order', `${touchUI ? 'Tap a squad card, then hold on a sector' : 'Click a squad card, then right-click a sector'} on the map.`],
-  order: () => ['Attack or Defend', `${touchUI ? 'Hold on' : 'Right-click'} a sector (or an enemy in it), then Attack or Defend. They work out how.`],
+  select: () => ['Give an order', `${touchUI ? 'Tap a squad card, then hold on the ground' : 'Click a squad card, then right-click the ground'} on the map.`],
+  order: () => ['Send them to a spot', `${touchUI ? 'Hold on' : 'Right-click'} the ground, then drag: the drag's length is how far they may roam, its direction is where they face.`],
   callin: () => ['Call in specials', 'MGs beat bazookas, bazookas beat tanks, tanks beat MGs.'],
   respawn: () => ['Riflemen never run out', 'The dead stay dead. Call a fresh squad with the rifle button.'],
-  dugin: () => ['Dug in', `Men who sit still for ${STATS.digIn.time} s dig in: harder to kill and to pin, until they move.`],
 }
 let tipsSeen: Record<string, number> = {}; try { tipsSeen = JSON.parse(localStorage.getItem('kao2-tips') || '{}') || {} } catch (_) { /* */ }
 let tipQ: string[] = []
@@ -188,7 +187,7 @@ const liveSquads = () => sim ? sim.squads.filter(q => q.side === 'khaki' && q.ro
 const selSquads = () => !selected ? [] : allSel ? liveSquads() : [selected]
 function select(sq: Squad | null) { if (!sq || !sq.members.some(m => m.alive)) return; const first = !selected; selected = sq; allSel = false; armedPower = null; doneTip('select'); if (first) queueTip('order'); ui() }
 /** Unpick: nobody selected, so map taps no longer open the Attack/Defend pop-up. */
-function deselect() { selected = null; allSel = false; closeSecPop(); ui() }
+function deselect() { selected = null; allSel = false; cancelSpot(); ui() }
 function selectAll() { if (!sim || sim.over) return; const l = liveSquads(); if (!l.length) return; const first = !selected; selected = l[0]; allSel = true; armedPower = null; doneTip('select'); if (first) queueTip('order'); ui() }
 
 // ---------------- squad cards ----------------
@@ -245,7 +244,6 @@ function updateCards() {
     const act = sim.activity(sq), sec = sq.order.sector
     oe.textContent = ACT_LABEL[act] + (sec && act !== 'pinned' && act !== 'regroup' ? ` ${sectorName(sec)}` : '')
     oe.classList.toggle('pin', act === 'pinned')
-    if (act === 'dugin') queueTip('dugin')
   }
   $('sq-all').classList.toggle('sel', allSel)
 }
@@ -422,7 +420,7 @@ function openTheater() {
   const p = new Player(lastGame)
   theater = { play: p, back: sim, acc: 0, paused: false, seekTo: null }
   sim = p.sim; rend.setSim(sim, true); rend.reveal = true
-  speedMul = 1; radio.clear(); closeSecPop(); selected = null; allSel = false; tipQ = []; banner = null; $('banner').hidden = true
+  speedMul = 1; radio.clear(); cancelSpot(); selected = null; allSel = false; tipQ = []; banner = null; $('banner').hidden = true
   thScrub.max = String(Math.ceil(lastGame.time)); thScrub.value = '0'
   $('end').hidden = true; app.classList.add('theater'); rend.resize(); uiRadio(); ui(); uiTheater()
 }
@@ -506,12 +504,12 @@ document.addEventListener('contextmenu', e => {
 })
 cv.addEventListener('pointerdown', e => {
   if (!sim) return
-  if (e.pointerType === 'mouse' && e.button === 2) { lpCancel(); if (running && !sim.over) pressOrder(e.clientX, e.clientY); return }
+  if (e.pointerType === 'mouse' && e.button === 2) { lpCancel(); if (running && !sim.over) { pressOrder(e.clientX, e.clientY, e.pointerId); try { cv.setPointerCapture(e.pointerId) } catch (_) { /* */ } } return }
   if (e.button > 0) return
   try { cv.setPointerCapture(e.pointerId) } catch (_) { /* */ }
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY })
   if (ptrs.size === 1) {
-    drag = { moved: false, sx: e.clientX, sy: e.clientY, camX: rend.view.camX, camY: rend.view.camY }; lpStart(e.clientX, e.clientY)
+    drag = { moved: false, sx: e.clientX, sy: e.clientY, camX: rend.view.camX, camY: rend.view.camY }; lpStart(e.clientX, e.clientY, e.pointerId)
     // a power is armed: this press is its aim point; dragging shapes it (plane direction) instead of panning
     if (armedPower && running && !sim.over) { const w = toWorld(e.clientX, e.clientY); rend.aim = { k: armedPower, from: w, to: w } }
   }
@@ -520,6 +518,10 @@ cv.addEventListener('pointerdown', e => {
 cv.addEventListener('pointermove', e => {
   if (!sim) return
   if (e.pointerType === 'mouse') rend.mouse = toWorld(e.clientX, e.clientY)
+  if (spotDrag && e.pointerId === spotDrag.id) {
+    spotDrag.to = toWorld(e.clientX, e.clientY); if (Math.hypot(e.clientX - spotDrag.sx, e.clientY - spotDrag.sy) > 9) spotDrag.moved = true
+    updateSpotAim(); return
+  }
   const pt = ptrs.get(e.pointerId); if (!pt || !drag) return
   pt.x = e.clientX; pt.y = e.clientY
   if (drag.pinch) { /* a second finger: no pinch zoom, it only stops the pan */ }
@@ -531,13 +533,14 @@ cv.addEventListener('pointermove', e => {
   }
 })
 function endPtr(e: PointerEvent) {
+  if (spotDrag && e.pointerId === spotDrag.id) { if (e.type === 'pointerup') finishSpot(); else cancelSpot(); lpCancel(); ptrs.delete(e.pointerId); if (ptrs.size === 0) drag = null; return }
   if (!ptrs.has(e.pointerId)) return
   const tap = drag && !drag.moved && !drag.pinch && !drag.lpFired && ptrs.size === 1 && e.type === 'pointerup'
   const aim = rend.aim; if (ptrs.size <= 1) rend.aim = null
   lpCancel(); ptrs.delete(e.pointerId)
   // aimed power: fire on release at the press point, toward wherever the finger ended up
   if (aim && ptrs.size === 0 && e.type === 'pointerup' && armedPower === aim.k && sim && running && !sim.over) {
-    drag = null; if (secPop) closeSecPop(); orders.power(sim, armedPower, aim.from, aim.to); armedPower = null; drainEvents(); ui(); return
+    drag = null; orders.power(sim, armedPower, aim.from, aim.to); armedPower = null; drainEvents(); ui(); return
   }
   if (ptrs.size === 0) { drag = null; if (tap) tapAt(e) }
   else if (ptrs.size === 1) { const [r] = [...ptrs.values()]; drag = { moved: true, sx: r.x, sy: r.y, camX: rend.view.camX, camY: rend.view.camY } }
@@ -552,7 +555,6 @@ cv.addEventListener('wheel', e => {
 }, { passive: false })
 function tapAt(e: PointerEvent) {
   if (!sim || !running || sim.over) return
-  if (secPop) closeSecPop()
   const p = toWorld(e.clientX, e.clientY), l = localXY(e.clientX, e.clientY)
   if (armedCall) { landCall(sim.nearestCp(p)); return }
   if (armedPower) { orders.power(sim, armedPower, p); armedPower = null; drainEvents(); ui(); return }
@@ -573,17 +575,17 @@ $('zin').addEventListener('click', () => {
 $('zout').addEventListener('click', () => { const to = stepLevel(rend.level, -1); if (to !== rend.level) rend.goLevel(to) })
 
 const LP_MS = 420, LP_SHOW = 110
-let lp: { cx: number; cy: number; raf: number } | null = null
+let lp: { cx: number; cy: number; id: number; raf: number } | null = null
 const lpRing = document.createElement('div'); lpRing.className = 'lpring'; lpRing.hidden = true; mapwrap.appendChild(lpRing)
 const wrapXY = (cx: number, cy: number) => { const r = mapwrap.getBoundingClientRect(); return { x: cx - r.left, y: cy - r.top } }
-function lpStart(cx: number, cy: number) {
+function lpStart(cx: number, cy: number, id: number) {
   lpCancel(); if (!sim || !running || sim.over || armedPower || armedCall) return
   const t0 = performance.now(), w = wrapXY(cx, cy)
-  lp = { cx, cy, raf: 0 }
+  lp = { cx, cy, id, raf: 0 }
   const step = (now: number) => {
     if (!lp) return; const el = now - t0
     if (el > LP_SHOW) { lpRing.hidden = false; lpRing.style.left = w.x + 'px'; lpRing.style.top = w.y + 'px'; lpRing.style.setProperty('--p', Math.min(1, (el - LP_SHOW) / (LP_MS - LP_SHOW)).toFixed(3)) }
-    if (el >= LP_MS) { const { cx: x, cy: y } = lp; lpCancel(); if (drag) drag.lpFired = true; try { navigator.vibrate?.(12) } catch (_) { /* */ } pressOrder(x, y); return }
+    if (el >= LP_MS) { const { cx: x, cy: y, id } = lp; lpCancel(); if (drag) drag.lpFired = true; try { navigator.vibrate?.(12) } catch (_) { /* */ } pressOrder(x, y, id); return }
     lp.raf = requestAnimationFrame(step)
   }
   lp.raf = requestAnimationFrame(step)
@@ -602,9 +604,9 @@ function pressContext(p: { x: number; y: number }, mine: Set<Squad>): PressCtx {
   if (best) return { kind: 'friend', u: best }
   return { kind: 'ground' }
 }
-/** A long press (or right-click): on one of your tanks or trucks, escort it. Anywhere else: Attack or Defend
- *  that sector. With nobody picked, the order goes to everyone. */
-function pressOrder(cx: number, cy: number) {
+/** A long press (or right-click): on one of your tanks or trucks, escort it. Anywhere else: pick a spot, then
+ *  drag for its circle and facing. With nobody picked, the order goes to everyone. */
+function pressOrder(cx: number, cy: number, pid: number) {
   if (!sim || !running || sim.over) return
   const p = toWorld(cx, cy)
   armedPower = null; armedCall = null
@@ -614,45 +616,35 @@ function pressOrder(cx: number, cy: number) {
   const crews = squads.filter(hasEngineers), job = crews.length ? jobAt(sim, p, Math.max(10, 18 / rend.view.sc)) : null
   if (job) {
     crews.forEach((q, i) => orders.job(sim!, q, job, i > 0))
-    closeSecPop(); wheelHint = ''; drainEvents(); ui(); return
+    cancelSpot(); wheelHint = ''; drainEvents(); ui(); return
   }
   const ctx = pressContext(p, new Set(squads))
   if (ctx.kind === 'friend') {
     for (const q of squads) if (q !== ctx.u.squad) orders.escort(sim, q, ctx.u.x, ctx.u.y, ctx.u)
-    closeSecPop(); wheelHint = ''; drainEvents(); ui(); return
+    cancelSpot(); wheelHint = ''; drainEvents(); ui(); return
   }
-  openSecPop(sim.sectorPick(p))
+  // open ground (or an enemy): the press stays down while they choose the circle and the facing, then lets go
+  const w = toWorld(cx, cy)
+  spotDrag = { id: pid, from: w, to: w, sx: cx, sy: cy, squads, moved: false }; updateSpotAim()
 }
 
-// ---------------- the sector pop-up: Attack C3 / Defend C3 ----------------
-let secPop: Sector | null = null
-const popEl = document.createElement('div'); popEl.className = 'secpop'; popEl.hidden = true
-popEl.innerHTML = '<button type="button" class="atk"></button><button type="button" class="dfd"></button>'
-mapwrap.appendChild(popEl)
-const [atkBtn, dfdBtn] = [...popEl.querySelectorAll('button')] as HTMLButtonElement[]
-atkBtn.addEventListener('click', () => giveSectorOrder('attack')); dfdBtn.addEventListener('click', () => giveSectorOrder('defend'))
-for (const ev of ['pointerdown', 'pointerup', 'wheel'] as const) popEl.addEventListener(ev, e => e.stopPropagation())
-function openSecPop(s: Sector) {
-  secPop = s; const n = sectorName(s)
-  atkBtn.textContent = `ATTACK ${n}`; dfdBtn.textContent = `DEFEND ${n}`
-  atkBtn.title = touchUI ? '' : 'A'; dfdBtn.title = touchUI ? '' : 'D'
-  popEl.hidden = false; placeSecPop(); rend.pickSector = s
+// ---------------- spot orders: hold, drag, let go ----------------
+// The press that held long enough stays down: where it started is the spot, how far you drag is how far the
+// squad may roam from it, which way you drag is the way they face. A plain press-and-release is a tight circle.
+let spotDrag: { id: number; from: { x: number; y: number }; to: { x: number; y: number }; sx: number; sy: number; squads: Squad[]; moved: boolean } | null = null
+function spotShape(d: NonNullable<typeof spotDrag>) {
+  const dx = d.to.x - d.from.x, dy = d.to.y - d.from.y, len = Math.hypot(dx, dy)
+  const r = clamp(len, STATS.spot.minRadius, STATS.spot.maxRadius)
+  return { r, face: d.moved ? Math.atan2(dy, dx) : null }
 }
-function closeSecPop() { secPop = null; popEl.hidden = true; rend.pickSector = null }
-/** Keep the pop-up on its sector as the map pans and zooms, inside the map. */
-function placeSecPop() {
-  if (!secPop || !sim) return
-  const c = sim.secCenter(secPop), p = rend.w2s(c.x, c.y), cvR = cv.getBoundingClientRect(), wr = mapwrap.getBoundingClientRect()
-  const w = popEl.offsetWidth || 140, h = popEl.offsetHeight || 100
-  const x = clamp(p.x + cvR.left - wr.left, w / 2 + 4, wr.width - w / 2 - 4), y = clamp(p.y + cvR.top - wr.top, h / 2 + 4, wr.height - h / 2 - 4)
-  popEl.style.left = x + 'px'; popEl.style.top = y + 'px'
-}
-function giveSectorOrder(goal: SectorGoal) {
-  if (!sim || !secPop || sim.over) { closeSecPop(); return }
-  const s = secPop
-  if (!(selected && selected.members.some(m => m.alive))) selectAll()
-  for (const q of allSel ? liveSquads() : selected ? [selected] : []) orders.sector(sim, q, goal, s)
-  closeSecPop(); wheelHint = ''; drainEvents(); doneTip('order'); queueTip('callin'); ui()
+function updateSpotAim() { if (spotDrag) { const s = spotShape(spotDrag); rend.spotAim = { from: spotDrag.from, to: spotDrag.to, r: s.r, face: s.face } } }
+function cancelSpot() { spotDrag = null; rend.spotAim = null }
+function finishSpot() {
+  const d = spotDrag; cancelSpot()
+  if (!d || !sim || sim.over) return
+  const { r, face } = spotShape(d)
+  for (const q of d.squads) orders.spot(sim, q, d.from.x, d.from.y, r, face ?? undefined)
+  wheelHint = ''; drainEvents(); doneTip('order'); queueTip('callin'); ui()
 }
 
 // ---------------- buttons and keys ----------------
@@ -686,8 +678,7 @@ window.addEventListener('keydown', e => {
   if (k === 'r') return callRifles()
   for (const pk of sim.powers) if (powerText(pk).key === k && sim.powerReady(pk)) { pressPower(pk); return }
   if (k === 'h') { for (const q of selSquads()) fallBack(q); return }
-  if (k === 'escape') { if (!armedPower && !armedCall && !secPop) return deselect(); armedPower = null; armedCall = null; closeSecPop(); ui(); return }
-  if (secPop && (k === 'a' || k === 'd')) { giveSectorOrder(k === 'a' ? 'attack' : 'defend'); return }
+  if (k === 'escape') { if (!armedPower && !armedCall && !spotDrag) return deselect(); armedPower = null; armedCall = null; cancelSpot(); ui(); return }
 })
 
 // ---------------- briefing: the orders folder ----------------
@@ -895,13 +886,12 @@ function frame(now: number) {
     })
     part('effects', () => rend.step(dt * speedMul))
   } else if (sim?.over) part('effects', () => { drainEvents(); rend.step(dt) })
-  if (secPop && (!sim || sim.over || !running)) closeSecPop()
+  if (spotDrag && (!sim || sim.over || !running)) cancelSpot()
   // The title, the operations desk (all screens) and, on a laptop, the other desk menus cover the map completely: skip drawing it,
   // so phones spend their time on the music synth instead (it crackled while the map kept redrawing).
   const covered = !$('title').hidden || (!running && !$('ms').hidden) || (!phoneQ() && !running && ['brief', 'qm'].some(id => !$(id).hidden))
   if (!covered) part('map', () => rend.render({ squads: selSquads(), all: allSel }, armedPower, !!armedCall))
   if (rend.screenLost > lostSeen) { lostSeen = rend.screenLost; glitch('map', 'the browser dropped the map picture; redrawn') }
-  part('map', placeSecPop)
   if (sim) part('music', () => { let hot = false; for (const s of sim!.units) if (s.alive && ((s.side === 'olive' && sim!.visK.has(s)) || sim!.t - s.lastFired < 3)) { hot = true; break } musicTick(hot, sim!.t, theater ? !theater.paused && !theater.play.done : running && !paused && !sim!.over) })
   uiT -= dt; if (uiT <= 0) { uiT = 0.25; part('screen', ui) }
 }

@@ -20,14 +20,14 @@ export type BootStep = BootKind | 'done'
 /** Each kind of drill for the map lab: its name, when it's done, whether it brings olive, and the
  *  moments its hints (tips) show at, in the order they come. */
 export const BOOT_KINDS: Record<BootKind, { name: string; done: string; olive: boolean; tips: Record<string, string> }> = {
-  attack: { name: 'Attack a sector', done: 'Done when its olive are all dead.', olive: true, tips: { pick: 'Nothing picked yet', order: 'A squad picked, no order yet', going: 'Attack ordered' } },
+  attack: { name: 'Send a squad in', done: 'Done when its olive are all dead.', olive: true, tips: { pick: 'Nothing picked yet', order: 'A squad picked, no order yet', going: 'Attack ordered' } },
   rifles: { name: 'Call fresh riflemen', done: 'Done when a new rifle squad is called in.', olive: false, tips: { call: 'Until they call one' } },
   tank: { name: 'Bazookas vs a tank', done: 'Done when its olive are all dead.', olive: true, tips: { call: 'No bazookas on the field', pick: 'Bazookas out, not picked', order: 'Bazookas picked, no order yet', going: 'Bazookas sent at it' } },
   engineer: { name: 'Engineers open a gate', done: 'Done when the first gate on the map is open. Needs a gate (+ Gate tool).', olive: false, tips: { call: 'No engineers on the field', pick: 'Engineers out, not picked', order: 'Engineers picked, no job yet', working: 'At work on the gate' } },
-  nest: { name: 'Napalm a dug-in nest', done: 'Done when its olive are all dead.', olive: true, tips: { arm: 'Napalm not armed yet', aim: 'Napalm armed' } },
+  nest: { name: 'Napalm a nest', done: 'Done when its olive are all dead.', olive: true, tips: { arm: 'Napalm not armed yet', aim: 'Napalm armed' } },
   flare: { name: 'Answer a flare', done: 'Done when the flare is answered. The squad nearest the olive fires it and says the order.', olive: true, tips: { arm: 'Artillery not armed yet', aim: 'Artillery armed' } },
   air: { name: 'Airstrike along a column', done: 'Done when its olive are all dead, or 10 s after the bomber comes.', olive: true, tips: { arm: 'Airstrike not armed yet', aim: 'Airstrike armed', gone: 'Bomber called' } },
-  defend: { name: 'Defend and dig in', done: 'Done when a squad on Defend has dug in.', olive: false, tips: { pick: 'Nothing picked yet', order: 'A squad picked, no order yet', digging: 'Digging in ({squad}, {secs})' } },
+  defend: { name: 'Hold a spot', done: 'Done when a squad has reached the spot you sent it to.', olive: false, tips: { pick: 'Nothing picked yet', order: 'A squad picked, no order yet', going: 'On its way ({squad})' } },
   fallback: { name: 'Fall back', done: 'Done when a special makes it home, or (with no special out) when any squad falls back.', olive: false, tips: { alone: 'The order instead, when no special is out', pick: 'Nothing picked yet', order: 'A squad picked', going: 'Falling back ({squad})' } },
 }
 
@@ -51,7 +51,6 @@ const fill = (s: string, v: { sector?: string; squad?: string; secs?: number }) 
 export function placeDrillOlive(sim: Sim, d: BootDrill): Squad | null {
   if (!BOOT_KINDS[d.k]?.olive || !d.men.length) return null
   const sq = sim.makeSquad('olive', 'olive', d.name || 'Olive', 'X', d.men.map(p => sim.world.openPoint(p.x, p.y)), d.men.map(m => m.k), { ai: 'garrison' })
-  if (d.dug) for (const u of sq.members) u.stillSince = sim.t - 60 // they've been sitting there a while: already dug in
   return sq
 }
 
@@ -102,7 +101,7 @@ export function bootcampOn(M: () => BootMap): MissionDef {
       if (!sim.ms.airAt && sim.planes.some(p => p.kind === 'air')) sim.ms.airAt = sim.t
       return wiped(sim, sim.ms.foe) || (!!sim.ms.airAt && sim.t - sim.ms.airAt > 10)
     },
-    defend: sim => khakiSquads(sim).some(q => q.order.goal === 'defend' && sim.squadDugIn(q)),
+    defend: sim => khakiSquads(sim).some(q => !!q.order.sector?.spot && q.arrived),
     // with a special on the field, the drill ends when it makes it home and back into reserve
     fallback: sim => sim.stats.specialsSaved > (sim.ms.saved0 ?? 0) || (!specialSquad(sim) && khakiSquads(sim).some(q => q.order.type === 'fallback')),
   }
@@ -218,8 +217,8 @@ export function bootcampOn(M: () => BootMap): MissionDef {
           if (ui.armed === 'air') return { text: tip('aim'), at: foeAt }
           return { text: tip('arm'), el: 'sup-air', at: foeAt }
         case 'defend': {
-          const def = khakiSquads(sim).find(q => q.order.goal === 'defend')
-          if (def) return { text: tip('digging', { squad: def.name, secs: Math.max(0, Math.ceil(STATS.digIn.time - (sim.t - Math.max(...sim.aliveOf(def).map(m => m.stillSince))))) }) }
+          const def = khakiSquads(sim).find(q => !!q.order.sector?.spot)
+          if (def) return { text: tip('going', { squad: def.name }) }
           if (!sel) return { text: tip('pick'), el: card(alpha(sim)) }
           return { text: tip('order') }
         }

@@ -107,7 +107,7 @@ export type OliveWho =
 export type OliveDo =
   /** what olive waves always went for: the convoy, the nearest target still standing, or what khaki holds */
   | { k: 'goal' }
-  /** Attack hunts the sector down, then holds it; Defend digs in there and never leaves (khaki's own sector orders) */
+  /** Attack hunts the sector down, then holds it; Defend holds it and never leaves (khaki's own sector orders) */
   | { k: 'attack' | 'defend'; i: number; j: number }
   /** olive mortars on a sector (no sector: on the goal) */
   | { k: 'mortar'; i?: number; j?: number }
@@ -158,8 +158,6 @@ export interface BootDrill {
   /** the drill's olive squad, placed when the drill starts (attack, tank, nest, flare and air drills) */
   name: string
   men: ManSpec[]
-  /** they start dug in, as if they'd sat there a while */
-  dug: boolean
   /** command points topped up to this when the drill starts (0: left alone) */
   cp: number
   /** Command's order on the radio when the drill starts */
@@ -291,13 +289,12 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
           { k: 'rifle', x: 760, y: 672 },
           { k: 'rifle', x: 790, y: 660 },
         ],
-        dug: false,
         cp: 0,
-        say: 'Welcome to boot camp, troops. Olive scouts in {sector}. Pick Rifles 1 and attack that sector!',
-        after: 'Sector clear. They hold it now. Attack hunts, then holds.',
+        say: 'Welcome to boot camp, troops. Olive scouts in {sector}. Pick Rifles 1, then hold on them and drag out a circle!',
+        after: 'Clear. A squad hunts inside its circle, then holds there.',
         tips: {
           pick: '{Tap} Rifles 1 to pick it.',
-          order: '{Hold} sector {sector}, then Attack.',
+          order: '{Hold} {sector}, then drag out a circle.',
           going: 'Rifles 1 is on its way. Clear {sector}.',
         },
       },
@@ -305,7 +302,6 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         k: 'rifles',
         name: '',
         men: [],
-        dug: false,
         cp: 0,
         say: 'Riflemen never run out. The dead stay dead, but you can always call a fresh squad. Call one now!',
         after: '',
@@ -315,14 +311,13 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         k: 'tank',
         name: 'Olive tank',
         men: [{ k: 'tank', x: 1110, y: 690 }],
-        dug: false,
         cp: 0,
         say: 'Olive tank in {sector}! Bullets bounce off it. Call in bazookas and send them at it!',
         after: 'Tank brewed up! Machine guns beat bazookas, bazookas beat tanks, tanks beat machine guns.',
         tips: {
           call: '{Tap} Bazookas to call them in.',
           pick: '{Tap} the bazooka card to pick it.',
-          order: '{Hold} the tank, then Attack.',
+          order: '{Hold} the tank, then drag out a circle.',
           going: 'Bazookas going in. Kill that tank!',
         },
       },
@@ -330,7 +325,6 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         k: 'engineer',
         name: '',
         men: [],
-        dug: false,
         cp: 0,
         say: 'Roadblock on the track in {sector}. That\'s a job for engineers. Call them in and send them at the gate!',
         after: 'Gate open! Engineers also blow bridges, rig buildings, fix bridges and clear minefields.',
@@ -349,10 +343,9 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
           { k: 'mg', x: 325, y: 660 },
           { k: 'rifle', x: 350, y: 672 },
         ],
-        dug: true,
         cp: 4,
-        say: 'MG nest in {sector}, dug in deep. Foxholes stop bullets, not fire. Napalm it!',
-        after: 'Burned out! Remember: fire, artillery and bombs ignore foxholes.',
+        say: 'MG nest in {sector}, behind sandbags. Bullets bounce off cover, fire does not. Napalm it!',
+        after: 'Burned out! Remember: fire and bombs reach men behind cover.',
         tips: {
           arm: '{Tap} Napalm, then aim at the nest.',
           aim: 'Press by the nest, drag the way the plane flies.',
@@ -367,7 +360,6 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
           { k: 'rifle', x: 770, y: 470 },
           { k: 'rifle', x: 745, y: 455 },
         ],
-        dug: false,
         cp: 3,
         say: 'Flare up! Olive patrol in {sector}, we need artillery!',
         after: 'On target! Squads in trouble pop flares. Two taps answers them.',
@@ -387,7 +379,6 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
           { k: 'rifle', x: 1152, y: 470 },
           { k: 'rifle', x: 1180, y: 470 },
         ],
-        dug: false,
         cp: 5,
         say: 'Olive column lined up in {sector}. Bomber\'s yours: drag along their line so every bomb counts!',
         after: 'Good run! Big booms cost command points. Kills, captures and waves earn them.',
@@ -401,21 +392,19 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         k: 'defend',
         name: '',
         men: [],
-        dug: false,
         cp: 0,
-        say: 'Now hold ground. Pick a squad and Defend a sector. Men who sit still dig in: harder to kill, harder to pin.',
-        after: 'Dug in. That squad will hold that sector and never leave it.',
+        say: 'Now hold a spot. Pick a squad, press the ground and drag: the drag sets how far they roam and which way they face.',
+        after: 'Good. That squad will hold that spot and never stray from your circle.',
         tips: {
           pick: '{Tap} a squad to pick it.',
-          order: '{Hold} any sector, then Defend.',
-          digging: '{squad} digging in: {secs} s.',
+          order: '{Hold} the ground and drag.',
+          going: '{squad} is on its way.',
         },
       },
       {
         k: 'fallback',
         name: '',
         men: [],
-        dug: false,
         cp: 0,
         say: 'Last drill. Fall back sends a squad running home, and specials that make it back go back in reserve, ready to call again. Fall back {squad}!',
         after: '',
@@ -712,7 +701,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       briefing: {
         pitch: 'Escort four supply trucks up a snowy pass to the hilltop outpost. At least two must make it.',
         intro: 'Four supply trucks have to get up an alpine pass to the hilltop outpost, which olive holds. Olive has dug in along the ridges above the road, and sappers will try to blow the bridge. At least two trucks must arrive, and the outpost must be khaki when they do.',
-        tip: 'Attack the ridge sectors ahead of the trucks, and Defend the bridge in C2.',
+        tip: 'Send squads to the ridges ahead of the trucks, and hold the bridge in C2.',
       },
       medals: { speed: [540, 720], carnage: [1200, 900, 600], thrift: [1, 3, 5] },
       powers: ['uav', 'smoke', 'supply', 'arty', 'para'],
