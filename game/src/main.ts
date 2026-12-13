@@ -289,6 +289,17 @@ function ui() {
   const sub = (b: HTMLElement, txt: string, cd = false) => { const e = b.querySelector('.sub')!; e.textContent = txt; e.classList.toggle('cd', cd) }
   const sm = sim; $('fieldcap').textContent = `Reserves ${sm.reserves}`
   $('fieldcap').classList.toggle('full', sm.reserves < Math.min(...sm.slots.map(sl => sm.costOf(sl.id)), 99))
+  // empty field slots show what is on its way: the next squads to arrive, with how long they wait
+  const inc = sm.incoming()
+  document.querySelectorAll<HTMLElement>('#squads .squad.slot').forEach((e, i) => {
+    const x = inc[i], name = e.querySelector<HTMLElement>('.sq-name'), order = e.querySelector<HTMLElement>('.sq-order')
+    e.classList.toggle('next', !!x)
+    // the name carries the wait (the activity line is off by default); on phone the tag does
+    const txt = !x ? '\u00a0' : x.blocked === 'reserves' ? `${x.label} · no reserves` : x.blocked === 'full' ? `${x.label} · field full` : x.secs > 0 ? `${x.label} · ${x.secs}s` : `${x.label} · now`
+    if (name) name.textContent = txt
+    const tag = e.querySelector<HTMLElement>('.sq-tag'); if (tag) tag.textContent = txt
+    if (order) order.textContent = !x ? '\u00a0' : x.blocked === 'reserves' ? 'no reserves' : x.blocked === 'full' ? 'field full' : x.secs > 0 ? `in ${x.secs}s` : 'arriving'
+  })
   for (const k of sim.powers) {
     const b = $('sup-' + k) as HTMLButtonElement; if (!b) continue
     const P = STATS.powers[k] as any, left = Math.ceil(sim.powerReadyAt[k] - sim.t), ready = sim.powerReady(k) && running
@@ -314,6 +325,7 @@ function ui() {
   const chip = (txt: string, own: string) => `<span class="chip" data-own="${own}">${txt}</span>`
   $('chips').innerHTML = (hud.top.objectiveChips ? mission.hud(sim).map(c => chip(phone ? c.short : c.text, c.own)).join('') : '')
     + (hud.top.cpChip ? chip(phone ? `CP ${Math.floor(sim.cp)}` : `CP: ${Math.floor(sim.cp)}`, 'khaki') : '')
+    + chip(phone ? `Res ${sim.reserves}` : `Reserves: ${sim.reserves}`, sim.reserves < Math.min(...sim.slots.map(sl => sim!.costOf(sl.id)), 99) ? 'alert' : 'khaki')
     + (hud.top.lostChip ? chip(phone ? `Lost ${sim.stats.specialsLost}` : `Specials lost: ${sim.stats.specialsLost}`, sim.stats.specialsLost ? 'alert' : '') : '')
   const t = Math.floor(sim.t); if (!theater) $('clock').textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
   $('pauseBtn').textContent = (theater ? theater.paused : paused) ? (phone ? 'Play' : theater ? 'Play' : 'Resume') : 'Pause'
