@@ -1327,8 +1327,8 @@ function missionPane() {
   h += num('ms0', 'Speed: gold if won within (s)', M.speed[0], { was: was.medals.speed[0], help: mmss(M.speed[0]) }) + num('ms1', 'Speed: silver within (s)', M.speed[1], { was: was.medals.speed[1], help: mmss(M.speed[1]) })
   h += ['gold', 'silver', 'bronze'].map((m, i) => num(`mc${i}`, `Carnage: ${m} at olive melted`, M.carnage[i], { was: was.medals.carnage[i] })).join('')
   h += ['gold', 'silver', 'bronze'].map((m, i) => num(`mt${i}`, `Thrift: ${m} with specials lost under`, M.thrift[i], { was: was.medals.thrift[i] })).join('')
-  h += `<h3>Powers</h3><p class="note">Offered: the quartermaster can pick it. Standard: picked by Standard issue, and used by the bots.</p><div class="pw"><span class="hd">Power</span><span class="hd">Offered</span><span class="hd">Standard</span>`
-  h += POWER_IDS.map(k => `<span>${esc(POWERS[k].name)}</span><input type="checkbox" data-pw="${k}" ${d.powers.includes(k) ? 'checked' : ''} aria-label="${esc(POWERS[k].name)} offered"><input type="checkbox" data-std="${k}" ${d.standardPowers.includes(k) ? 'checked' : ''} ${d.powers.includes(k) ? '' : 'disabled'} aria-label="${esc(POWERS[k].name)} standard">`).join('') + `</div>`
+  h += `<h3>Powers</h3><p class="note">Issued: the powers the player gets on this map. The requisition form just shows them. The bots use them too.</p><div class="pw" style="grid-template-columns:1fr auto"><span class="hd">Power</span><span class="hd">Issued</span>`
+  h += POWER_IDS.map(k => `<span>${esc(POWERS[k].name)}</span><input type="checkbox" data-pw="${k}" ${d.powers.includes(k) ? 'checked' : ''} aria-label="${esc(POWERS[k].name)} issued">`).join('') + `</div>`
   const callIns = d.specials ?? SPECIAL_IDS, noJobs = !sim.jobs.length
   h += `<h3>Call-ins</h3><p class="note">The specials the command post offers on this map. Riflemen always come.${noJobs ? ' Engineers only come on a map with engineer jobs (gates, mines, wire, tank traps, bridges, buildings to blow), and this one has none.' : ''}</p><div class="pw" style="grid-template-columns:1fr auto"><span class="hd">Squad</span><span class="hd">Offered</span>`
   h += SPECIAL_IDS.map(k => { const eng = isEngineers(k), off = eng && noJobs; return `<span style="${off ? 'color:var(--muted)' : ''}">${esc(STATS.specials[k].label)}</span><input type="checkbox" data-sp="${k}" ${callIns.includes(k) && !off ? 'checked' : ''} ${off ? 'disabled' : ''} aria-label="${esc(STATS.specials[k].label)} offered">` }).join('') + `</div>`
@@ -1342,7 +1342,7 @@ function missionPane() {
   pane.querySelectorAll<HTMLInputElement>('[data-pw]').forEach(c => c.addEventListener('change', () => {
     const k = c.dataset.pw as PowerId
     d.powers = c.checked ? order([...d.powers, k]) : d.powers.filter(x => x !== k)
-    if (!c.checked) d.standardPowers = d.standardPowers.filter(x => x !== k)
+    d.standardPowers = d.powers.slice()
     changed(false); buildPane()
   }))
   pane.querySelectorAll<HTMLInputElement>('[data-sp]').forEach(c => c.addEventListener('change', () => {

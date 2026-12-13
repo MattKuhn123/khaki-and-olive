@@ -80,7 +80,7 @@
 .form h1{font-size:24px;margin:6px 0 4px}
 .formline{display:flex;justify-content:space-between;font-size:13px;border-bottom:2px solid #2a2418;padding-bottom:6px}
 .formline .pencil-w{font-size:16px}
-.qrow{display:grid;grid-template-columns:24px minmax(0,1fr) 66px 26px;gap:8px;align-items:center;width:100%;padding:8px 0;border:0;border-bottom:1px dashed var(--rule);background:none;text-align:left;color:#2a2418;font-family:var(--f-type);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.qrow{display:grid;grid-template-columns:minmax(0,1fr) 70px;gap:8px;align-items:center;width:100%;padding:8px 0;border:0;border-bottom:1px dashed var(--rule);background:none;text-align:left;color:#2a2418;font-family:var(--f-type);cursor:default}
 .qrow.qhead{font-size:10px;color:var(--ink-2);padding:6px 0 0;border:0;cursor:default}
 .qrow .tick{width:20px;height:20px;border:2px solid #2a2418;display:flex;align-items:center;justify-content:center;font:400 22px/1 var(--f-pencil);color:var(--pencil-k)}
 .qrow .tick::after{content:'';margin-top:-6px}
@@ -288,7 +288,7 @@
   .qm-card .formhead{font-size:13px}
   .qm-card .formline{font-size:16px}
   .qm-card .formline .pencil-w{font-size:21px}
-  .qm-card .qrow{grid-template-columns:30px minmax(0,1fr) 90px 34px;padding:8px 0}
+  .qm-card .qrow{grid-template-columns:minmax(0,1fr) 100px;padding:8px 0}
   .qm-card .formfoot{margin-top:4px}
   .qm-card .qrow.qhead{font-size:12px}
   .qm-card .qrow .tick{width:24px;height:24px}

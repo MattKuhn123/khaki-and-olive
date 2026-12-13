@@ -437,10 +437,11 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
     <div class="sheet form">
       <div class="formhead"><span>Form QM-7</span><span>Khaki Command · Supply</span></div>
       <h1 class="stencil">Requisition of support</h1>
-      <div class="formline typed"><span>Operation: <b class="pencil-w" id="qmOp"></b></span><span id="qmPowersH">Max 4 lines</span></div>
-      <div class="qrow qhead"><span></span><span>ITEM</span><span>ISSUE</span><span style="text-align:right">PTS</span></div>
+      <div class="formline typed"><span>Operation: <b class="pencil-w" id="qmOp"></b></span></div>
+      <div class="qrow qhead"><span>SUPPORT ISSUED</span><span>ISSUE</span></div>
       <div id="qmPowers"></div>
-      <div class="formfoot"><div class="rstamp" id="qmStamp"><small>Requisition left</small><b id="qmBudget"></b></div></div>
+      <div class="qrow qhead"><span>SQUADS</span><span>ON CALL</span></div>
+      <div id="qmSquads"></div>
     </div>
     <div class="qm-side" aria-hidden="true"><div class="mapcell"><div class="clipmap"><div class="bmap" id="qmMap"></div></div></div></div>
     <div class="dsr-nav"><button class="go" id="qmDeploy" type="button">Play</button></div>
