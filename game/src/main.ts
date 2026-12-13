@@ -20,7 +20,6 @@ import { RadioFeed } from './ui/radio-feed'
 import { RADIO } from './data/sounds'
 import { clamp, dist } from './sim/geom'
 import { fmtT, reportData } from './sim/report'
-import { loadoutOk, reqOf } from './sim/loadout'
 import { centroid, DT, Sim } from './sim/sim'
 import { keepRecent, makeReplay, orders, Player, type Replay } from './sim/replay'
 import type { Squad, Unit } from './sim/types'
@@ -88,10 +87,8 @@ let armedCall: SpecialId | 'rifles' | null = null
 const radio = new RadioFeed(() => hud.radio)
 let banner: { until: number; tip?: string } | null = null
 
-function loadPowers(M: MissionDef): PowerId[] {
-  try { const l = JSON.parse(localStorage.getItem(`kao2-loadout-${M.id}`) || 'null'); if (Array.isArray(l)) { const p = l.filter((k: PowerId) => M.powers.includes(k)); if (loadoutOk(p)) return p } } catch (_) { /* */ }
-  return M.standardPowers.slice()
-}
+// The mission decides the powers (map lab Mission tab); the player is only shown them.
+function loadPowers(M: MissionDef): PowerId[] { return M.standardPowers.slice() }
 let loadout: PowerId[] = loadPowers(mission)
 
 // ---------------- game lifecycle ----------------
@@ -752,28 +749,22 @@ document.querySelectorAll<HTMLElement>('#pf .ctab').forEach(b => b.addEventListe
 $('pfBack').addEventListener('click', closePause)
 $('pfAbandon').addEventListener('click', () => { if (armed('pfAbandon', 'Quit', 'Confirm?')) { $('pf').hidden = true; paused = false; openMissions() } })
 
-// ---------------- quartermaster: requisition form QM-7, powers only ----------------
-let qmSel: PowerId[] = []
+// ---------------- quartermaster: requisition form QM-7, a read-only look at what the mission issues ----------------
 function openQM() {
   if (mission.coach) { $('qm').hidden = true; startGame(mission.standardPowers); return } // boot camp: no requisition form
-  musicStop(); loadout = loadPowers(mission); qmSel = loadout.slice(); running = false; $('qm').hidden = false; renderQM()
+  musicStop(); loadout = loadPowers(mission); running = false; $('qm').hidden = false; renderQM()
   if (sim && !phoneQ()) drawBriefMap($('qmMap'), mission, sim, [rend.terrain, rend.scrubLayer], briefingFor(mission).marks) } // the desk layout shows the marked map beside the form
 function renderQM() {
-  const Q = STATS.quartermaster, left = Q.budget - reqOf(qmSel)
-  $('qmBudget').textContent = `${left} of ${Q.budget}`; $('qmStamp').classList.toggle('over', left < 0)
-  $('qmPowersH').textContent = `Max ${Q.maxPowers} lines`; $('qmOp').textContent = mission.name.replace(/^Operation\s+/i, '')
-  $('qmPowers').innerHTML = mission.powers.map(k => {
-    const on = qmSel.includes(k), P = STATS.powers[k] as any, dis = !on && !loadoutOk([...qmSel, k])
-    return `<button type="button" class="qrow" data-k="${k}" aria-pressed="${on}" ${dis ? 'disabled' : ''}><span class="tick"></span><span><b>${powerText(k).name}</b><small>${powerText(k).what}</small></span><span class="iss">${P.kind === 'timer' ? `timer ${P.cooldown}s` : `${P.cost} CP`}</span><span class="pts">${P.req}</span></button>`
-  }).join('')
-  $('qmPowers').querySelectorAll<HTMLElement>('.qrow').forEach(b => b.addEventListener('click', () => { const k = b.dataset.k as PowerId, i = qmSel.indexOf(k); if (i >= 0) qmSel.splice(i, 1); else qmSel.push(k); qmSel.sort((a, c) => mission.powers.indexOf(a) - mission.powers.indexOf(c)); renderQM() }))
+  $('qmOp').textContent = mission.name.replace(/^Operation\s+/i, '')
+  $('qmPowers').innerHTML = loadout.length ? loadout.map(k => {
+    const P = STATS.powers[k] as any
+    return `<div class="qrow"><span><b>${powerText(k).name}</b><small>${powerText(k).what}</small></span><span class="iss">${P.kind === 'timer' ? `timer ${P.cooldown}s` : `${P.cost} CP`}</span></div>`
+  }).join('') : `<div class="qrow"><span><b>None</b><small>No support this time.</small></span><span></span></div>`
+  const ids = (mission.specials ?? Object.keys(STATS.specials)).filter(k => sim?.roster.includes(k))
+  $('qmSquads').innerHTML = `<div class="qrow"><span><b>Riflemen</b><small>Cheap grunts, called in from a command post</small></span><span class="iss">endless</span></div>`
+    + ids.map(k => { const S = STATS.specials[k]; return `<div class="qrow"><span><b>${S.label}</b><small>${S.beats}</small></span><span class="iss">${S.pool} ready</span></div>` }).join('')
 }
-function deploy(p: PowerId[]) {
-  if (!loadoutOk(p)) return
-  loadout = p.slice(); try { localStorage.setItem(`kao2-loadout-${mission.id}`, JSON.stringify(loadout)) } catch (_) { /* */ }
-  startGame(loadout)
-}
-$('qmDeploy').addEventListener('click', () => deploy(qmSel))
+$('qmDeploy').addEventListener('click', () => startGame(loadout))
 $('qmBack').addEventListener('click', () => { $('qm').hidden = true; $('brief').hidden = false; briefQuick() })
 
 // ---------------- title screen: painted scene, opens silent; first press = Theme 5 + title, Start = outro ----------------
