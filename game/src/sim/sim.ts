@@ -16,7 +16,7 @@ import { dropShotDown, flakBlast, flakPlane, flakTick, manEmplacements, type Fla
 import type {
   RadioTags,
   BlastRun, ControlPoint, Crate, DeathKind, Fire, GameStats, Order, ParaDrop, Plane, PowerState, Rocket, SeenRecord,
-  Activity, Heli, Job, RifleState, SectorGoal, Shell, Side, SimEvent, Smoke, SpecialState, Squad, Stance, SupportRequest, Transport, Trouble, Uav, Unit,
+  Activity, Heli, Job, RifleState, SectorGoal, Shell, Side, SimEvent, Slot, Smoke, SpecialState, Squad, Stance, SupportRequest, Transport, Trouble, Uav, Unit,
 } from './types'
 
 export const DT = 1 / 60
@@ -49,7 +49,7 @@ const fam = (u: Unit): Family | 'none' => familyOf(u.kind)
 /** Convoy trucks: driven by the mission script, unarmed, never selected. */
 export const isCargo = (u: Unit) => u.squad.role === 'convoy'
 
-export interface SimOptions { seed?: number; powers?: PowerId[]; events?: boolean; noRifles?: boolean }
+export interface SimOptions { seed?: number; powers?: PowerId[]; events?: boolean; noRifles?: boolean; /** only rifle squads arrive (the grunts bot) */ onlyRifles?: boolean; /** no squads arrive on their own */ noAuto?: boolean }
 
 export class Sim {
   readonly mission: MissionDef
@@ -98,6 +98,13 @@ export class Sim {
   /** the specials this mission lets you call in (all of them unless the mission lists its own) */
   roster: SpecialId[]
   rifles: RifleState = { readyAt: STATS.riflemen.firstReady, called: 0 }
+  /** the roster (up to 6 squads) and what is left to pay for arrivals with */
+  slots: Slot[] = []
+  reserves = 0
+  noAuto = false
+  /** where arrivals come in: the id of a command post you hold (null: the one nearest the fighting) */
+  arrivePost: string | null = null
+  private lastArrive = -99
   stats: GameStats = {
     kLost: 0, alliesLost: 0, holdouts: 0, rescued: 0, riflesLost: 0, specialsLost: 0, specialsSaved: 0, oLost: 0, specialsCalled: 0, respawns: 0, multi: 0, multiBonus: 0, bestBlast: 0,
     trucks: 0, tanksKilled: 0, bazookaTankKills: 0, ff: 0, squadsWiped: 0, airBest: 0, artyBest: 0, tankCap: false, oliveTanksSeen: 0,
@@ -124,14 +131,24 @@ export class Sim {
     this.cp = STATS.commandPoints.start
     this.jobs = buildJobs(this)
     // engineers only come on maps with engineer jobs
-    this.roster = (mission.specials ?? Object.keys(STATS.specials)).filter(k => STATS.specials[k] && (this.jobs.length || !STATS.specials[k].men.every(m => STATS.units[m]?.engineer)))
-    this.specials = Object.fromEntries(this.roster.map(k => { const s = STATS.specials[k]; return [k, { left: s.pool, readyAt: s.firstReady, called: 0 }] })) as Record<SpecialId, SpecialState>
+    const okSpecial = (k: string) => !!STATS.specials[k] && (this.jobs.length > 0 || !STATS.specials[k].men.every(m => STATS.units[m]?.engineer))
+    const rifleSlots: Slot[] = Array.from({ length: opts.noRifles ? 0 : STATS.riflemen.squads }, () => ({ id: 'rifles', start: true }))
+    let slots: Slot[] = mission.roster ? mission.roster.filter(r => r.id === 'rifles' || okSpecial(r.id)).map(r => ({ id: r.id, start: !!r.start })) : [...rifleSlots, ...(mission.specials ?? Object.keys(STATS.specials)).filter(okSpecial).map(id => ({ id, start: false }))]
+    if (opts.noRifles) slots = slots.filter(s => s.id !== 'rifles')
+    if (opts.onlyRifles) slots = slots.filter(s => s.id === 'rifles')
+    this.slots = slots.slice(0, STATS.fieldCap)
+    this.noAuto = !!opts.noAuto || !!mission.noAuto
+    this.reserves = mission.reserves ?? STATS.reserves.start
+    this.roster = [...new Set(this.slots.filter(s => s.id !== 'rifles').map(s => s.id))]
+    this.specials = Object.fromEntries(this.roster.map(k => { const s = STATS.specials[k]; return [k, { readyAt: s.firstReady, called: 0 }] })) as Record<SpecialId, SpecialState>
     this.flaks = manEmplacements(this)
     this.points = mission.points.map(p => ({ ...p, base: !!p.base, prog: p.owner === 'khaki' ? 100 : -100, k: 0, o: 0 }))
-    // Khaki rifle squads: cheap, endless grunts.
-    for (let i = 0; i < (opts.noRifles ? 0 : STATS.riflemen.squads); i++) {
-      const home = mission.anchors[`rifles${i + 1}`] ?? mission.anchors.rally
-      this.makeRifleSquad(home, home)
+    // The squads that start on the field.
+    let nr = 0
+    for (const sl of this.slots) {
+      if (!sl.start) continue
+      if (sl.id === 'rifles') { const home = mission.anchors[`rifles${++nr}`] ?? mission.anchors.rally; this.makeRifleSquad(home, home) }
+      else this.makeSpecial(sl.id, this.mission.anchors.rally)
     }
     this.renumber()
     mission.setup(this)
@@ -176,6 +193,7 @@ export class Sim {
     }
     spots.forEach((p, i) => sq.members.push(this.makeUnit(side, kinds[i] ?? 'rifle', p.x, p.y, sq)))
     const c = centroid(sq.members); sq.order.x = c.x; sq.order.y = c.y
+    if (side === 'khaki' && (role === 'rifle' || role === 'special')) this.everFielded = true
     this.squads.push(sq); return sq
   }
   renumber() { this.khakiSquads().forEach((q, i) => (q.num = i + 1)) }
@@ -433,15 +451,48 @@ export class Sim {
     return sq
   }
   riflesOnField() { return this.squads.filter(q => q.side === 'khaki' && q.role === 'rifle' && q.members.some(m => m.alive)).length }
+  specialsOnField(id: SpecialId) { return this.squads.filter(q => q.side === 'khaki' && q.special === id && q.members.some(m => m.alive)).length }
   /** Squads that count toward the field cap: every living rifle and special squad. */
   squadsOnField() { return this.squads.filter(q => q.side === 'khaki' && (q.role === 'rifle' || q.role === 'special') && q.members.some(m => m.alive)).length }
   fieldFull() { return this.squadsOnField() >= STATS.fieldCap }
-  riflesReady() { return !this.over && this.t >= this.rifles.readyAt && this.riflesOnField() < STATS.riflemen.cap && !this.fieldFull() }
-  /** Call a fresh rifle squad to the command post nearest `near`. Never runs out; capped on the field. */
+  /** What a squad of this kind takes from the reserves when it arrives. */
+  costOf(id: 'rifles' | SpecialId) { return id === 'rifles' ? STATS.riflemen.cost : STATS.specials[id].cost }
+  /** Places on the roster of this kind that have nobody on the field. */
+  vacancies(id: 'rifles' | SpecialId) { return this.slots.filter(s => s.id === id).length - (id === 'rifles' ? this.riflesOnField() : this.specialsOnField(id)) }
+  riflesReady() { return !this.over && this.t >= this.rifles.readyAt && this.vacancies('rifles') > 0 && this.reserves >= STATS.riflemen.cost && !this.fieldFull() }
+  /** Where arrivals come in: the post you chose if you still hold it, else the one nearest the olive you know of. */
+  arrivalPost() {
+    const cps = this.commandPosts()
+    const pick = cps.find(c => c.id === this.arrivePost)
+    if (pick) return pick
+    const foes = this.knownEnemies('khaki')
+    if (!foes.length) return cps[cps.length - 1]
+    const f = centroid(foes)
+    return cps.slice().sort((a, b) => Math.hypot(a.x - f.x, a.y - f.y) - Math.hypot(b.x - f.x, b.y - f.y))[0]
+  }
+  /** You choose where arrivals come in (only matters on maps with more than one post). */
+  setArrivePost(id: string) { if (this.commandPosts().some(c => c.id === id)) this.arrivePost = id }
+  /** Bring in a replacement for the first empty place on the roster that the reserves can pay for. One per tick at most. */
+  private autoArrive() {
+    if (this.noAuto || this.over || this.t - this.lastArrive < STATS.reserves.gap) return
+    for (const sl of this.slots) {
+      const got = sl.id === 'rifles' ? this.riflesReady() && this.callRifles() : this.specialReady(sl.id) && this.callSpecial(sl.id)
+      if (got) { this.lastArrive = this.t; return }
+    }
+  }
+  /** Lost for good: nobody of yours left on the field and the reserves can't pay for another squad. */
+  private outOfReserves() {
+    if (!this.everFielded || this.squadsOnField() > 0) return false
+    if (this.t - this.lastArrive < 0.5) return false
+    return !this.slots.some(sl => this.reserves >= this.costOf(sl.id))
+  }
+  private everFielded = false
+  /** Call a fresh rifle squad to the arrival post. Paid for out of the reserves. */
   callRifles(near?: Pt): Squad | null {
     if (!this.riflesReady()) return null
+    this.reserves -= STATS.riflemen.cost
     this.rifles.readyAt = this.t + STATS.riflemen.cooldown
-    const cp = this.nearestCp(near ?? this.mission.anchors.rally)
+    const cp = near ? this.nearestCp(near) : this.arrivalPost()
     const sq = this.makeRifleSquad({ x: cp.x, y: cp.y + 10 }, this.mission.anchors.rally)
     sq.calledAt = this.t
     this.renumber()
@@ -449,27 +500,35 @@ export class Sim {
     this.callout(cp.x, cp.y, 'RIFLEMEN ARRIVED', '#e6d39e')
     return sq
   }
-  specialReady(id: SpecialId) { const s = this.specials[id]; return !!s && !this.over && s.left > 0 && this.t >= s.readyAt && !this.fieldFull() }
-  /** Call a special unit to the command post nearest `near`. Returns the new squad. */
+  specialReady(id: SpecialId) { const s = this.specials[id]; return !!s && !this.over && this.vacancies(id) > 0 && this.reserves >= STATS.specials[id].cost && this.t >= s.readyAt && !this.fieldFull() }
+  /** Call a special unit to the arrival post. Paid for out of the reserves. Returns the new squad. */
   callSpecial(id: SpecialId, near?: Pt): Squad | null {
     if (!this.specialReady(id)) return null
+    const S = STATS.specials[id]
+    this.reserves -= S.cost
+    const cp = near ? this.nearestCp(near) : this.arrivalPost()
+    const sq = this.makeSpecial(id, cp)
+    this.radio(sq.name, SPECIAL_ARRIVE[id] ?? `${S.label} on station.`, { key: 'arrive' })
+    this.callout(cp.x, cp.y, `${S.label.toUpperCase()} ARRIVED`, '#e6d39e')
+    const men = S.men as UnitKind[]
+    if (men.some(k => STATS.units[k].armor === 'armor')) this.emit({ e: 'sfx', kind: 'engine', x: cp.x, y: cp.y })
+    return sq
+  }
+  /** Put a special squad on the map at a post (no cost: callSpecial and the mission's start pay or don't). */
+  private makeSpecial(id: SpecialId, cp: Pt): Squad {
     const S = STATS.specials[id], st = this.specials[id]
-    st.left--; st.readyAt = this.t + S.cooldown; st.called++; this.stats.specialsCalled++
-    const cp = this.nearestCp(near ?? this.mission.anchors.rally)
+    st.readyAt = this.t + S.cooldown; st.called++; this.stats.specialsCalled++
     const men = S.men as UnitKind[]
     const spots = men.map((_, i) => this.world.openPoint(cp.x - 10 + i * 20 + this.R(-4, 4), cp.y + this.R(-6, 6)))
     const sq = this.makeSquad('khaki', 'special', `${S.short} ${st.called}`, (SPECIAL_KEY[id] ?? S.short[0].toUpperCase()) + st.called, spots, men, { special: id, home: this.mission.anchors.rally })
     sq.calledAt = this.t
     this.renumber()
-    this.radio(sq.name, SPECIAL_ARRIVE[id] ?? `${S.label} on station.`, { key: 'arrive' })
-    this.callout(cp.x, cp.y, `${S.label.toUpperCase()} ARRIVED`, '#e6d39e')
-    if (men.some(k => STATS.units[k].armor === 'armor')) this.emit({ e: 'sfx', kind: 'engine', x: cp.x, y: cp.y })
     return sq
   }
 
   /** A special squad that fell back home alive leaves the field and goes back into its pool. */
   returnToPool(sq: Squad, alive: Unit[]) {
-    const st = this.specials[sq.special!]; if (st) st.left++
+    this.reserves += STATS.specials[sq.special!]?.cost ?? 0
     for (const m of alive) m.alive = false
     const out = new Set(sq.members)
     this.units = this.units.filter(u => !out.has(u))
@@ -601,6 +660,8 @@ export class Sim {
     this.rocketsTick()
     this.physics(); this.captureTick(dt)
     this.script.tick(this)
+    this.autoArrive()
+    if (!this.over && this.outOfReserves()) { this.radio('CMD', 'No men left and nothing in reserve. That is the war.'); this.end('lose') }
     this.mission.tick(this, dt)
     this.planesTick(dt); this.helisTick(dt); flakTick(this, dt); this.shellsTick(); this.powersTick(dt); this.transportsTick(dt); this.requestsTick(dt)
     // forget dead special squads' units to keep loops short

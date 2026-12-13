@@ -125,7 +125,7 @@ $('add').addEventListener('click', () => {
   while (`new${newN}` in T.units) newN++
   const id = `new${newN}`, base = T.units[sel === ARMY ? 'rifle' : sel]
   T.units[id] = { ...JSON.parse(JSON.stringify(base)), name: `New unit ${newN}` }
-  T.specials[id] = { label: `New unit ${newN}`, short: `New ${newN}`, beats: 'new!', men: [id, id], pool: 2, cooldown: 40, firstReady: 0 }
+  T.specials[id] = { label: `New unit ${newN}`, short: `New ${newN}`, beats: 'new!', men: [id, id], cost: 4, cooldown: 40, firstReady: 0 }
   pane = 'recipe'; pick(id)
 })
 
@@ -240,7 +240,7 @@ function buildRecipe(box: HTMLElement) {
       text(box, 'Hint on the button', () => sp.beats, v => { sp.beats = v })
       const ds = DEFAULT.specials[id] as SpecialRow | undefined
       slider(box, 'Men per call', () => sp.men.length, v => { sp.men = Array(v).fill(id) }, 1, 6, 1, ds?.men.length)
-      slider(box, 'Calls per mission', () => sp.pool, v => { sp.pool = v }, 1, 9, 1, ds?.pool)
+      slider(box, 'Cost from the reserves', () => sp.cost, v => { sp.cost = v }, 1, 12, 1, ds?.cost)
       slider(box, 'Wait after a call (s)', () => sp.cooldown, v => { sp.cooldown = v }, 5, 180, 1, ds?.cooldown)
       slider(box, 'First ready after (s)', () => sp.firstReady, v => { sp.firstReady = v }, 0, 180, 1, ds?.firstReady)
     }
@@ -288,7 +288,7 @@ function buildFoes() {
 }
 $('foe').addEventListener('change', e => { foe = (e.target as HTMLSelectElement).value; newFight() })
 function setup(mine: string[], theirs: string[], seed: number, swap: boolean, live = false) {
-  const sim = new Sim(arena(), { seed, events: live, noRifles: true })
+  const sim = new Sim(arena(), { seed, events: live, noRifles: true, noAuto: true })
   const col = (n: number, x: number) => Array.from({ length: n }, (_, i) => ({ x, y: H0 / 2 + (i - (n - 1) / 2) * 40 }))
   const [ls, rs]: Side[] = swap ? ['olive', 'khaki'] : ['khaki', 'olive']
   const left = swap ? theirs : mine, right = swap ? mine : theirs
@@ -302,7 +302,7 @@ const rend = new Renderer(cv); rend.hud = false; rend.forceFigures = true
 let sim: Sim, overAt = 0
 // the Army look's fight: every game soldier and a tank on each side
 function armyFight() {
-  const s = new Sim(arena(), { seed: (Math.random() * 1e9) | 0, events: true, noRifles: true })
+  const s = new Sim(arena(), { seed: (Math.random() * 1e9) | 0, events: true, noRifles: true, noAuto: true })
   const line = (n: number, x: number) => Array.from({ length: n }, (_, i) => ({ x, y: 190 + (i - (n - 1) / 2) * 34 }))
   const team = ['rifle', 'rifle', 'rifle', 'mg', 'bazooka', 'flame']
   const A = s.makeSquad('khaki', 'special', 'Lab A', 'A', line(team.length, 90), team)

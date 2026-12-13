@@ -21,9 +21,9 @@ export type BootStep = BootKind | 'done'
  *  moments its hints (tips) show at, in the order they come. */
 export const BOOT_KINDS: Record<BootKind, { name: string; done: string; olive: boolean; tips: Record<string, string> }> = {
   attack: { name: 'Send a squad in', done: 'Done when its olive are all dead.', olive: true, tips: { pick: 'Nothing picked yet', order: 'A squad picked, no order yet', going: 'Attack ordered' } },
-  rifles: { name: 'Call fresh riflemen', done: 'Done when a new rifle squad is called in.', olive: false, tips: { call: 'Until they call one' } },
-  tank: { name: 'Bazookas vs a tank', done: 'Done when its olive are all dead.', olive: true, tips: { call: 'No bazookas on the field', pick: 'Bazookas out, not picked', order: 'Bazookas picked, no order yet', going: 'Bazookas sent at it' } },
-  engineer: { name: 'Engineers open a gate', done: 'Done when the first gate on the map is open. Needs a gate (+ Gate tool).', olive: false, tips: { call: 'No engineers on the field', pick: 'Engineers out, not picked', order: 'Engineers picked, no job yet', working: 'At work on the gate' } },
+  rifles: { name: 'Fresh riflemen arrive', done: 'Done when a new rifle squad has arrived.', olive: false, tips: { call: 'While they are on their way' } },
+  tank: { name: 'Bazookas vs a tank', done: 'Done when its olive are all dead.', olive: true, tips: { call: 'Bazookas not here yet', pick: 'Bazookas out, not picked', order: 'Bazookas picked, no order yet', going: 'Bazookas sent at it' } },
+  engineer: { name: 'Engineers open a gate', done: 'Done when the first gate on the map is open. Needs a gate (+ Gate tool).', olive: false, tips: { call: 'Engineers not here yet', pick: 'Engineers out, not picked', order: 'Engineers picked, no job yet', working: 'At work on the gate' } },
   nest: { name: 'Napalm a nest', done: 'Done when its olive are all dead.', olive: true, tips: { arm: 'Napalm not armed yet', aim: 'Napalm armed' } },
   flare: { name: 'Answer a flare', done: 'Done when the flare is answered. The squad nearest the olive fires it and says the order.', olive: true, tips: { arm: 'Artillery not armed yet', aim: 'Artillery armed' } },
   air: { name: 'Airstrike along a column', done: 'Done when its olive are all dead, or 10 s after the bomber comes.', olive: true, tips: { arm: 'Airstrike not armed yet', aim: 'Airstrike armed', gone: 'Bomber called' } },
@@ -80,6 +80,9 @@ export function bootcampOn(M: () => BootMap): MissionDef {
       sim.callout(at.x, at.y, 'FLARE', '#ff6a4a'); sim.emit({ e: 'sfx', kind: 'flare', x: at.x, y: at.y })
       return
     }
+    // reinforcements are held in boot camp: each drill that needs a squad sends it in itself
+    const send = (id: 'rifles' | 'bazooka' | 'engineer') => { if (id === 'rifles') { sim.rifles.readyAt = 0; sim.callRifles() } else if (sim.specials[id]) { sim.specials[id].readyAt = 0; sim.callSpecial(id) } }
+    if (d.k === 'rifles') send('rifles'); if (d.k === 'tank') send('bazooka'); if (d.k === 'engineer') send('engineer')
     if (d.k === 'air') ms.airAt = 0
     if (d.k === 'fallback') {
       ms.saved0 = sim.stats.specialsSaved
@@ -92,7 +95,7 @@ export function bootcampOn(M: () => BootMap): MissionDef {
 
   const DONE: Record<BootKind, (sim: Sim) => boolean> = {
     attack: sim => wiped(sim, sim.ms.foe),
-    rifles: sim => khakiSquads(sim).some(q => q.role === 'rifle' && q.calledAt > sim.ms.t0),
+    rifles: sim => khakiSquads(sim).some(q => q.role === 'rifle' && q.calledAt >= sim.ms.t0),
     tank: sim => wiped(sim, sim.ms.foe),
     engineer: sim => !gateJob(sim) || !!gateJob(sim)?.done,
     nest: sim => wiped(sim, sim.ms.foe),
@@ -155,6 +158,9 @@ export function bootcampOn(M: () => BootMap): MissionDef {
     get powers() { return M().powers },
     get standardPowers() { return M().standardPowers },
     get specials() { return M().specials },
+    roster: [{ id: 'rifles', start: true }, { id: 'rifles', start: true }, { id: 'rifles' }, { id: 'bazooka' }, { id: 'engineer' }],
+    reserves: 99,
+    noAuto: true,
     get medals() { return M().medals },
     ribbons: [],
     briefing: {
@@ -190,10 +196,10 @@ export function bootcampOn(M: () => BootMap): MissionDef {
           if (!sel) return { text: tip('pick'), el: card(alpha(sim)) }
           return { text: tip('order'), at: here ? sectorCenter(sim.grid, here) : foeAt }
         }
-        case 'rifles': return { text: tip('call'), el: 'call-rifles' }
+        case 'rifles': return { text: tip('call'), }
         case 'tank': {
           const baz = khakiSquads(sim).find(q => q.special === 'bazooka')
-          if (!baz) return { text: tip('call'), el: 'call-bazooka', at: foeAt }
+          if (!baz) return { text: tip('call'), at: foeAt }
           if (here && khakiSquads(sim).some(q => q.special === 'bazooka' && q.order.goal === 'attack' && sameSector(q.order.sector, here))) return { text: tip('going'), at: foeAt }
           if (sel !== baz) return { text: tip('pick'), el: card(baz) }
           return { text: tip('order'), at: foeAt }
@@ -201,7 +207,7 @@ export function bootcampOn(M: () => BootMap): MissionDef {
         case 'engineer': {
           const eng = khakiSquads(sim).find(q => q.special === 'engineer'), job = gateJob(sim), sector = sectorName(sim.sectorOf(gateMid()))
           const t = (key: string) => fill(T[key] ?? '', { sector })
-          if (!eng) return { text: t('call'), el: 'call-engineer', at: gateMid() }
+          if (!eng) return { text: t('call'), at: gateMid() }
           if (job && job.work > 0) return { text: t('working'), at: gateMid() }
           if (sel !== eng) return { text: t('pick'), el: card(eng) }
           return { text: t('order'), at: gateMid() }

@@ -358,7 +358,7 @@ const rend = new Renderer(cv)
 let sim: Sim, olive: Unit[] = [], khaki: Unit[] = []
 let snap: { k: PowerId; t: number; hp: Map<Unit, number>; alive: number; landed: number } | null = null
 function fresh() {
-  sim = new Sim(mission(), { seed: (Math.random() * 1e9) | 0, events: true, noRifles: true, powers: IDS }); sim.cp = 1e9
+  sim = new Sim(mission(), { seed: (Math.random() * 1e9) | 0, events: true, noRifles: true, noAuto: true, powers: IDS }); sim.cp = 1e9
   const t = TARGETS.find(x => x.id === target)!
   const O = sim.makeSquad('olive', 'olive', 'Olive', 'X', block(t.olive.length, OX, OY, t.olive[0] === 'tank' ? 40 : 24, t.olive.length > 6 ? 4 : 3), t.olive, { ai: 'garrison' })
   olive = O.members

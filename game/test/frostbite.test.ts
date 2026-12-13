@@ -22,7 +22,7 @@ const span = (sim: Sim) => sim.ms.spans[0]
 /** Frostbite with no olive on the map, no olive script (waves, sappers, mortars) and no rifle squads,
  *  so only what a test adds happens. */
 function quiet() {
-  const sim = new Sim(frostbite, { seed: 5, noRifles: true })
+  const sim = new Sim(frostbite, { seed: 5, noRifles: true, noAuto: true })
   for (const u of sim.units) if (u.side === 'olive') sim.kill(u, 'melt')
   sim.script = new Script()
   return sim
@@ -120,6 +120,7 @@ describe('Operation Frostbite: the convoy', () => {
     const sim = quiet(), lead = convoy(sim).lead()!
     const cp = sim.commandPosts().find(c => c.id === 'convoy')!
     expect(Math.hypot(cp.x - lead.x, cp.y - lead.y)).toBeLessThan(30)
+    sim.slots.push({ id: 'rifles', start: false })
     run(sim, STATS.riflemen.firstReady)
     const sq = sim.callRifles(lead)!
     expect(Math.hypot(sq.members[0].x - lead.x, sq.members[0].y - lead.y)).toBeLessThan(70)
@@ -186,7 +187,7 @@ describe('Operation Frostbite: the bridge', () => {
     expect(Math.min(...sim.ms.detour.pts.map((p: { x: number; y: number }) => Math.hypot(p.x - FORD.x, p.y - FORD.y)))).toBeLessThan(FORD.r + 40)
   })
   it('sapper teams come at the times on the bridge, from the entry it names, and go for it', () => {
-    const sim = new Sim(frostbite, { seed: 5, noRifles: true }), at = BRIDGE.sappers!.at[0], from = F.entries[BRIDGE.sappers!.from]
+    const sim = new Sim(frostbite, { seed: 5, noRifles: true, noAuto: true }), at = BRIDGE.sappers!.at[0], from = F.entries[BRIDGE.sappers!.from]
     run(sim, at - 0.5); expect(sim.ms.sappers).toBeUndefined()
     run(sim, 1)
     const sq = sim.ms.sappers[0]
@@ -200,7 +201,7 @@ describe('Operation Frostbite: the bridge', () => {
 
 describe('Operation Frostbite: sectors', () => {
   it('sector lines follow the pass: the bridge is C2, the ford D1, the outpost E1, and each ambush team starts inside one sector', () => {
-    const sim = new Sim(frostbite, { seed: 5, noRifles: true }), at = (p: { x: number; y: number }) => sectorName(sim.sectorOf(p))
+    const sim = new Sim(frostbite, { seed: 5, noRifles: true, noAuto: true }), at = (p: { x: number; y: number }) => sectorName(sim.sectorOf(p))
     const B = frostbite.bridges!(sim)[0]
     expect(at(BRIDGE)).toBe('C2'); expect(at({ x: B.x1, y: B.y1 })).toBe('C2'); expect(at({ x: B.x2, y: B.y2 })).toBe('C2')
     expect(at(FORD)).toBe('D1')

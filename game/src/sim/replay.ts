@@ -24,6 +24,7 @@ export type Cmd =
   | { c: 'special'; id: SpecialId; x?: number; y?: number; n?: string }
   | { c: 'power'; k: PowerId; x: number; y: number; tx?: number; ty?: number }
   | { c: 'job'; q: number; job: number; quiet?: 1; n?: string }
+  | { c: 'post'; id: string; n?: string }
   | { c: 'answer' }
 // n: the squad's name when the order was given (only for the list of orders; playing back ignores it)
 
@@ -83,6 +84,7 @@ export function describe(sim: Sim, cmd: Cmd): string {
     case 'special': return `Call in ${STATS.specials[cmd.id]?.label ?? cmd.id}${cmd.n ? ` (${cmd.n})` : ''}`
     case 'power': return `${POWERS[cmd.k]?.name ?? cmd.k} on ${sec(cmd.x, cmd.y)}`
     case 'job': return `${who}: engineer job`
+    case 'post': return 'Reinforcements go to another post'
     case 'answer': return 'OK a squad\'s flare'
   }
 }
@@ -96,6 +98,7 @@ function apply(sim: Sim, cmd: Cmd): any {
     case 'special': return sim.callSpecial(cmd.id, at(cmd.x, cmd.y))
     case 'power': return sim.callPower(cmd.k, { x: cmd.x, y: cmd.y }, at(cmd.tx, cmd.ty))
     case 'job': { const q = sq(sim, cmd.q), j = sim.jobs.find(o => o.id === cmd.job); return q && j ? sim.orderJob(q, j, !!cmd.quiet) : false }
+    case 'post': sim.setArrivePost(cmd.id); return true
     case 'answer': return sim.answerRequest()
   }
 }
@@ -112,6 +115,7 @@ export const orders = {
   special: (sim: Sim, id: SpecialId, p?: Pt): Squad | null => act(sim, { c: 'special', id, ...(p ? { x: p.x, y: p.y } : {}) }),
   power: (sim: Sim, k: PowerId, p: Pt, to?: Pt): boolean => act(sim, { c: 'power', k, x: p.x, y: p.y, ...(to ? { tx: to.x, ty: to.y } : {}) }),
   job: (sim: Sim, q: Squad, job: { id: number }, quiet = false): boolean => act(sim, { c: 'job', q: q.id, job: job.id, ...(quiet ? { quiet: 1 as const } : {}) }),
+  post: (sim: Sim, id: string): boolean => act(sim, { c: 'post', id }),
   answer: (sim: Sim): boolean => act(sim, { c: 'answer' }),
 }
 

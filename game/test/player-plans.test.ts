@@ -16,6 +16,7 @@ function testMap(over: Partial<CustomMap> = {}): CustomMap {
     id: 'c-plan', name: 'Plan map', sub: '', biome: 'desert', size: { w: 900, h: 600 },
     sectors: { xs: [300, 600], ys: [300] }, lines: [], areas: [], crossings: [], obstacles: [],
     points: [{ id: 'start', name: 'Start', x: 450, y: 540, r: 50, owner: 'khaki', base: true }, { id: 'hill', name: 'Hill', x: 450, y: 150, r: 60, owner: 'olive' }],
+    roster: [{ id: 'rifles', start: true }, { id: 'rifles', start: true }, { id: 'rifles' }, { id: 'mg' }],
     anchors: { rally: { x: 450, y: 560 }, rifles1: { x: 400, y: 550 }, rifles2: { x: 500, y: 550 } },
     tape: { x: 350, y: 500, w: 200, h: 90 },
     garrisons: [{ name: 'Hill', key: 'H', men: [{ k: 'rifle', x: 440, y: 140 }, { k: 'rifle', x: 460, y: 140 }] }],
@@ -30,7 +31,7 @@ const HILL = { i: 1, j: 0 } // sector B1, where the hill is
 const plan = (steps: Step[], over: Partial<Plan> = {}): Plan => ({ v: 1, id: 'p1', name: 'Test plan', map: 'c-plan', powers: ['arty', 'uav'], autoRifles: false, steps, ...over })
 /** A battle on the test map with the plan playing, thinking every half second like the bots. */
 function game(p: Plan, seed = 4) {
-  const m = testMap(), sim = new Sim(customMission(m.id, () => [m]), { seed, powers: p.powers }), pb = new PlanBot(sim, p)
+  const m = testMap(), sim = new Sim(customMission(m.id, () => [m]), { seed, powers: p.powers, noAuto: true }), pb = new PlanBot(sim, p)
   const until = (t: number) => { while (sim.t < t && !sim.over) { sim.tick(); if (Math.floor(sim.t * 2) !== Math.floor((sim.t - 1 / 60) * 2)) pb.think() } }
   return { sim, pb, until, map: m }
 }

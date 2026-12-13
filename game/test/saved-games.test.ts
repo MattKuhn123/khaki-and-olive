@@ -18,6 +18,7 @@ function testMap(over: Partial<CustomMap> = {}): CustomMap {
     id: 'c-replay', name: 'Replay map', sub: '', biome: 'desert', size: { w: 900, h: 600 },
     sectors: { xs: [300, 600], ys: [300] }, lines: [], areas: [], crossings: [], obstacles: [],
     points: [{ id: 'start', name: 'Start', x: 450, y: 540, r: 50, owner: 'khaki', base: true }, { id: 'hill', name: 'Hill', x: 450, y: 200, r: 60, owner: 'olive' }],
+    roster: [{ id: 'rifles', start: true }, { id: 'rifles', start: true }, { id: 'rifles' }, { id: 'mg' }],
     anchors: { rally: { x: 450, y: 560 }, rifles1: { x: 400, y: 550 }, rifles2: { x: 500, y: 550 } },
     tape: { x: 350, y: 500, w: 200, h: 90 },
     garrisons: [{ name: 'Hill', key: 'H', men: [{ k: 'rifle', x: 440, y: 190 }, { k: 'rifle', x: 460, y: 190 }, { k: 'mg', x: 450, y: 170 }] }],
@@ -48,18 +49,18 @@ describe('Saved games', () => {
     expect(p.given).toBe(r.log.length)
   })
 
-  it('your own orders are kept the same way: calls, sector orders and powers, each on its tick', () => {
+  it('your own orders are kept the same way: where reinforcements come in, sector orders and powers, each on its tick', () => {
     const map = testMap()
     const sim = new Sim(mission(map), { seed: 9, powers: ['arty', 'uav'] }); sim.log = []
     for (let i = 0; i < 60 * 25; i++) sim.tick()
     const r1 = sim.squads.find(q => q.side === 'khaki' && q.role === 'rifle')!
     orders.sector(sim, r1, 'attack', sim.sectorOf({ x: 450, y: 200 }))
-    orders.rifles(sim)
+    orders.post(sim, 'start')
     for (let i = 0; i < 60 * 5; i++) sim.tick()
     orders.power(sim, 'uav', { x: 450, y: 200 })
-    orders.special(sim, 'mg')
+    orders.post(sim, 'start')
     for (let i = 0; i < 60 * 40; i++) sim.tick()
-    expect(sim.log!.map(([, c]) => c.c)).toEqual(['sector', 'rifles', 'power', 'special'])
+    expect(sim.log!.map(([, c]) => c.c)).toEqual(['sector', 'post', 'power', 'post'])
     expect(sim.log![0][0]).toBe(60 * 25)
     const p = new Player(makeReplay(sim, map, 'You', 9, ['arty', 'uav']), false)
     while (p.step()) { /* to where it was saved */ }

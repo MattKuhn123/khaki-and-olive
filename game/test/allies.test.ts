@@ -27,7 +27,7 @@ function sim(garrisons: GarrisonSpec[], over: Partial<CustomMap> = {}) {
     ...over,
   }
   MAPS.custom = [...saved, m]
-  return new Sim(customMission('c-ally-test'), { seed: 3, noRifles: true, powers: ['arty'] })
+  return new Sim(customMission('c-ally-test'), { seed: 3, noRifles: true, noAuto: true, powers: ['arty'] })
 }
 const men = (x: number, y: number, n = 4) => Array.from({ length: n }, (_, i) => ({ k: 'rifle', x: x + i * 22, y }))
 const ally = (s: Sim) => s.squads.find(q => q.role === 'ally')!

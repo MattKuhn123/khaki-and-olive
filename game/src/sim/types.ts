@@ -138,7 +138,9 @@ export type PowerState = Record<PowerId, number>
 /** A squad's flare: it wants power `k` dropped at x,y. `from` is where the squad stood. */
 export type Trouble = 'armor' | 'losing' | 'pinned' | 'blind'
 export interface SupportRequest { k: string; x: number; y: number; from: Pt; sq: Squad; why: Trouble; t0: number; until: number }
-export interface SpecialState { left: number; readyAt: number; called: number }
+export interface SpecialState { readyAt: number; called: number }
+/** A place on the roster: one squad of this kind. start: it is on the field when the mission begins; otherwise it arrives later. */
+export interface Slot { id: 'rifles' | string; start: boolean }
 export interface RifleState { readyAt: number; called: number }
 
 /** Engineer jobs, marked on the map in the map maker. blowBridge / blowBld: blow it up. gate: open it.

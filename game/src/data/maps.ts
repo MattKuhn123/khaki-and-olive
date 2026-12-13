@@ -38,6 +38,10 @@ export interface MapBase {
   /** which specials the command post offers (keys of STATS.specials); leave out for every one.
    *  Engineers only ever come on a map with engineer jobs. */
   specials?: string[]
+  /** the squads (up to 6): each a rifle squad or a special, on the field at the start or arriving later. Leave out for two rifle squads that start plus `specials` arriving later. */
+  roster?: { id: string; start?: boolean }[]
+  /** what arrivals are paid from; leave out for STATS.reserves.start */
+  reserves?: number
   /** how hard it's meant to be (see src/sim/difficulty.ts); the bots measure what it really is */
   tier?: Tier
 }
@@ -303,7 +307,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         name: '',
         men: [],
         cp: 0,
-        say: 'Riflemen never run out. The dead stay dead, but you can always call a fresh squad. Call one now!',
+        say: 'The dead stay dead, but fresh squads come in on their own while your reserves last. One is on its way now!',
         after: '',
         tips: { call: '{Tap} the rifle button for a fresh squad.' },
       },
@@ -312,7 +316,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         name: 'Olive tank',
         men: [{ k: 'tank', x: 1110, y: 690 }],
         cp: 0,
-        say: 'Olive tank in {sector}! Bullets bounce off it. Call in bazookas and send them at it!',
+        say: 'Olive tank in {sector}! Bullets bounce off it. Bazookas are on their way. Send them at it!',
         after: 'Tank brewed up! Machine guns beat bazookas, bazookas beat tanks, tanks beat machine guns.',
         tips: {
           call: '{Tap} Bazookas to call them in.',
@@ -326,7 +330,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         name: '',
         men: [],
         cp: 0,
-        say: 'Roadblock on the track in {sector}. That\'s a job for engineers. Call them in and send them at the gate!',
+        say: 'Roadblock on the track in {sector}. That\'s a job for engineers. They are on their way. Send them at the gate!',
         after: 'Gate open! Engineers also blow bridges, rig buildings, fix bridges and clear minefields.',
         tips: {
           call: '{Tap} Engineers to call them in.',
@@ -406,7 +410,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         name: '',
         men: [],
         cp: 0,
-        say: 'Last drill. Fall back sends a squad running home, and specials that make it back go back in reserve, ready to call again. Fall back {squad}!',
+        say: 'Last drill. Fall back sends a squad running home, and specials that make it back give their cost back to the reserves. Fall back {squad}!',
         after: '',
         tips: {
           alone: 'Last drill. When a squad is in over its head, Fall back sends it running home. Try it!',

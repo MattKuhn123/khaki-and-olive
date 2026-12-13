@@ -82,8 +82,6 @@ let rec: { map: CustomMap; seed: number; powers: PowerId[]; kept: boolean } | nu
 let lastGame: Replay | null = null
 let theater: { play: Player; back: Sim; acc: number; paused: boolean; seekTo: number | null } | null = null
 let selected: Squad | null = null, allSel = false, armedPower: PowerId | null = null
-// a call-in waiting for the player to tap the command post it should arrive at
-let armedCall: SpecialId | 'rifles' | null = null
 const radio = new RadioFeed(() => hud.radio)
 let banner: { until: number; tip?: string } | null = null
 
@@ -103,7 +101,7 @@ function newGame(powers = loadout, preview = false) {
   rec = !preview && map && !mission.coach ? { map, seed, powers: powers.slice(), kept: false } : null
   if (rec) sim.log = []
   rend.setSim(sim, true)
-  selected = null; allSel = false; armedPower = null; armedCall = null; radio.clear(); tipQ = []; cancelSpot()
+  selected = null; allSel = false; armedPower = null; radio.clear(); tipQ = []; cancelSpot()
   buildCards(); buildCallIn(); drainEvents(preview); uiRadio(); ui()
 }
 function startGame(powers: PowerId[]) {
@@ -157,7 +155,7 @@ function uiRadio() {
 const TIPS: Record<string, () => [string, string]> = {
   select: () => ['Give an order', `${touchUI ? 'Tap a squad card, then drag on the ground' : 'Click a squad card, then right-click the ground'} on the map.`],
   order: () => ['Send them to a spot', `${touchUI ? 'Drag on' : 'Right-drag on'} the ground: the drag's length is how far they may roam, its direction is where they face. ${touchUI ? 'Two fingers move the map.' : ''}`],
-  callin: () => ['Call in specials', 'MGs beat bazookas, bazookas beat tanks, tanks beat MGs.'],
+  callin: () => ['Reinforcements', 'Fresh squads arrive on their own and use up your reserves. Run out with nobody left and the mission is lost.'],
   respawn: () => ['Riflemen never run out', 'The dead stay dead. Call a fresh squad with the rifle button.'],
 }
 let tipsSeen: Record<string, number> = {}; try { tipsSeen = JSON.parse(localStorage.getItem('kao2-tips') || '{}') || {} } catch (_) { /* */ }
@@ -255,12 +253,7 @@ function callButton(id: string, cls: string, title: string, onClick: () => void,
 }
 function buildCallIn() {
   const box = $('callin'); box.innerHTML = ''; if (!sim) return
-  const r = callButton('rifles', 'call', 'Riflemen: endless grunts (R)', callRifles, 'Rifles', 'Riflemen', 'rifle'); r.id = 'call-rifles'; box.appendChild(r)
-  for (const id of sim.roster) {
-    const S = STATS.specials[id], b = callButton(id, 'call', `${S.label}: ${S.beats}`, () => callIn(id), S.short, S.label, S.men[0]); b.id = 'call-' + id; box.appendChild(b)
-  }
   if (!sim.powers.length) return
-  const sep = document.createElement('span'); sep.className = 'sep'; box.appendChild(sep)
   for (const k of sim.powers) {
     const b = callButton(k, 'pw', `${powerText(k).name}: ${powerText(k).what} (${powerText(k).key.toUpperCase()})`, () => pressPower(k), powerText(k).short, powerText(k).name)
     b.id = 'sup-' + k; b.querySelector('.sub')!.id = 'cd-' + k; box.appendChild(b)
@@ -274,33 +267,17 @@ function pressPower(k: PowerId) {
   const q = sim.request
   if (q && q.k === k) {
     if (armedPower === k) { orders.answer(sim); armedPower = null; drainEvents(); ui(); return }
-    armedPower = k; armedCall = null; rend.centerOn(q.x, q.y); ui(); return
+    armedPower = k; rend.centerOn(q.x, q.y); ui(); return
   }
-  armedPower = armedPower === k ? null : k; armedCall = null; ui()
+  armedPower = armedPower === k ? null : k; ui()
 }
-// Pressing a call-in button arms it and lights up your command posts; tapping the map then
-// brings the unit in at the post nearest the tap. With only one post it comes in right away.
-function armCall(what: SpecialId | 'rifles') {
-  if (!sim || !running || sim.over) return
-  if (armedCall === what) { armedCall = null; ui(); return }
-  if (!(what === 'rifles' ? sim.riflesReady() : sim.specialReady(what))) return
-  armedPower = null
-  const cps = sim.commandPosts()
-  if (cps.length === 1) { armedCall = what; landCall(cps[0]); return }
-  armedCall = what; ui()
+// Reinforcements arrive on their own. With more than one command post you hold, tapping one sets where they come in.
+function tapPost(p: { x: number; y: number }): boolean {
+  if (!sim) return false
+  const cps = sim.commandPosts(); if (cps.length < 2) return false
+  const c = cps.find(c => Math.hypot(c.x - p.x, c.y - p.y) < Math.max(40, 30 / rend.view.sc)); if (!c) return false
+  orders.post(sim, c.id); ui(); return true
 }
-function landCall(at: { x: number; y: number }) {
-  const what = armedCall; armedCall = null
-  if (!sim || !what) return ui()
-  const sq = what === 'rifles' ? orders.rifles(sim, at) : orders.special(sim, what, at)
-  if (sq) {
-    drainEvents(); buildCards(); select(sq)
-    if (what !== 'rifles') { wheelHint = SPECIAL_HINT[what]; setTimeout(() => { if (wheelHint === SPECIAL_HINT[what]) wheelHint = '' }, 6000) }
-  }
-  ui()
-}
-function callRifles() { armCall('rifles') }
-function callIn(id: SpecialId) { armCall(id) }
 // ---------------- the HUD ----------------
 let wheelHint = ''
 let coachEl: HTMLElement | null = null
@@ -310,21 +287,8 @@ function ui() {
   updateCards()
   if (!theater) pumpTips()
   const sub = (b: HTMLElement, txt: string, cd = false) => { const e = b.querySelector('.sub')!; e.textContent = txt; e.classList.toggle('cd', cd) }
-  {
-    const b = $('call-rifles') as HTMLButtonElement, full = sim.riflesOnField() >= STATS.riflemen.cap, wait = Math.ceil(sim.rifles.readyAt - sim.t)
-    if (armedCall === 'rifles' && !sim.riflesReady()) armedCall = null
-    b.disabled = !(sim.riflesReady() && running); b.classList.toggle('on', armedCall === 'rifles')
-    if (full || sim.fieldFull()) sub(b, 'full'); else if (wait > 0) sub(b, `${wait}s`, true); else sub(b, '∞')
-  }
-  $('fieldcap').textContent = `${sim.squadsOnField()}/${STATS.fieldCap} out`
-  $('fieldcap').classList.toggle('full', sim.fieldFull())
-  for (const id of sim.roster) {
-    const b = $('call-' + id) as HTMLButtonElement, st = sim.specials[id], ready = sim.specialReady(id) && running
-    if (armedCall === id && !sim.specialReady(id)) armedCall = null
-    b.disabled = !ready; b.classList.toggle('out', st.left <= 0); b.classList.toggle('on', armedCall === id)
-    const wait = Math.ceil(st.readyAt - sim.t)
-    if (st.left > 0 && sim.fieldFull()) sub(b, 'full'); else if (st.left > 0 && wait > 0) sub(b, `${wait}s`, true); else sub(b, `×${st.left}`)
-  }
+  const sm = sim; $('fieldcap').textContent = `Reserves ${sm.reserves}`
+  $('fieldcap').classList.toggle('full', sm.reserves < Math.min(...sm.slots.map(sl => sm.costOf(sl.id)), 99))
   for (const k of sim.powers) {
     const b = $('sup-' + k) as HTMLButtonElement; if (!b) continue
     const P = STATS.powers[k] as any, left = Math.ceil(sim.powerReadyAt[k] - sim.t), ready = sim.powerReady(k) && running
@@ -341,8 +305,7 @@ function ui() {
   if (coEl !== coachEl) { coachEl?.classList.remove('coach'); coEl?.classList.add('coach'); coachEl = coEl }
   rend.coach = co?.at ?? null
   const coText = co ? co.text.replace(/\{Tap\}/g, tap).replace(/\{tap\}/g, tap.toLowerCase()).replace(/\{Hold\}/g, touchUI ? 'Hold on' : 'Right-click').replace(/\{hold\}/g, touchUI ? 'hold on' : 'right-click').replace(/\{Drag\}/g, touchUI ? 'Drag' : 'Right-drag').replace(/\{drag\}/g, touchUI ? 'drag' : 'right-drag') : ''
-  const cue = armedCall ? `<b>${tap} a lit command post</b> for the ${armedCall === 'rifles' ? 'riflemen' : STATS.specials[armedCall].label}. ${tap} its button again to cancel.`
-    : armedPower && sim.request?.k === armedPower ? `<b>Flare up!</b> ${tap} ${powerText(armedPower).name} again to hit the flare, or ${tap.toLowerCase()} the map to aim it yourself.`
+  const cue = armedPower && sim.request?.k === armedPower ? `<b>Flare up!</b> ${tap} ${powerText(armedPower).name} again to hit the flare, or ${tap.toLowerCase()} the map to aim it yourself.`
     : coText ? `<b>Drill:</b> ${coText}`
     : armedPower ? powerText(armedPower).hint
     : flareCue() ? `<b>${sim.request!.sq.name} wants ${powerText(sim.request!.k as PowerId).name}.</b> ${tap} the flashing button to see the flare.`
@@ -375,7 +338,7 @@ function endGame(result: 'win' | 'lose') {
   keepGame()
   lastGame = rec && sim.log ? makeReplay(sim, rec.map, 'You', rec.seed, rec.powers) : null
   $('watchBtn').hidden = !lastGame
-  selected = null; allSel = false; armedPower = null; armedCall = null; musicSting(result === 'win')
+  selected = null; allSel = false; armedPower = null; musicSting(result === 'win')
   const win = result === 'win', c = fileNo(mission)
   $('stTime').textContent = fmtT(sim.t); $('stK').textContent = String(sim.stats.specialsLost); $('stO').textContent = String(sim.stats.oLost)
   $('endEyebrow').textContent = mission.coach ? 'Training' : c == null ? `${mission.biome} · Field test` : `${CAMPAIGNS[c].tab} · Chapter ${roman(c + 1)}`
@@ -537,7 +500,7 @@ cv.addEventListener('pointermove', e => {
     // one finger, no power armed: a drag on open ground is an order (see finishSpot), never a pan
     if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 9) {
       drag.moved = true; lpCancel()
-      if (!sim || !running || sim.over || armedCall) { drag.lock = true; return }
+      if (!sim || !running || sim.over) { drag.lock = true; return }
       if (!(selected && selected.members.some(m => m.alive))) {
         drag.lock = true; wheelHint = 'Pick a squad to give orders. Two fingers move the map.'
         setTimeout(() => { if (wheelHint.startsWith('Pick a squad')) { wheelHint = ''; ui() } }, 4000); ui(); return
@@ -576,7 +539,6 @@ cv.addEventListener('wheel', e => {
 function tapAt(e: PointerEvent) {
   if (!sim || !running || sim.over) return
   const p = toWorld(e.clientX, e.clientY), l = localXY(e.clientX, e.clientY)
-  if (armedCall) { landCall(sim.nearestCp(p)); return }
   if (armedPower) { orders.power(sim, armedPower, p); armedPower = null; drainEvents(); ui(); return }
   const tag = rend.tagRects.find(t => l.x >= t.x - 4 && l.x <= t.x + t.w + 4 && l.y >= t.y - 6 && l.y <= t.y + t.h + 6)
   // a chip on the map edge stands for a squad off screen: tapping it also brings the map round to that squad
@@ -584,6 +546,7 @@ function tapAt(e: PointerEvent) {
   let best: Squad | null = null, bd = Math.max(16, 26 / rend.view.sc)
   for (const u of sim.units) if (u.alive && u.side === 'khaki' && u.squad.role !== 'convoy' && u.squad.role !== 'ally') { const d = dist(u, p) - (u.armored ? 12 : 0); if (d < bd) { bd = d; best = u.squad } }
   if (best) { select(best); return }
+  if (tapPost(p)) return
   // open ground (or an enemy): a tap or left-click unpicks. Orders are the long-press / right-click (Matt's ask)
   if (selected) deselect()
 }
@@ -599,7 +562,7 @@ let lp: { cx: number; cy: number; id: number; raf: number } | null = null
 const lpRing = document.createElement('div'); lpRing.className = 'lpring'; lpRing.hidden = true; mapwrap.appendChild(lpRing)
 const wrapXY = (cx: number, cy: number) => { const r = mapwrap.getBoundingClientRect(); return { x: cx - r.left, y: cy - r.top } }
 function lpStart(cx: number, cy: number, id: number) {
-  lpCancel(); if (!sim || !running || sim.over || armedPower || armedCall) return
+  lpCancel(); if (!sim || !running || sim.over || armedPower) return
   const t0 = performance.now(), w = wrapXY(cx, cy)
   lp = { cx, cy, id, raf: 0 }
   const step = (now: number) => {
@@ -629,7 +592,7 @@ function pressContext(p: { x: number; y: number }, mine: Set<Squad>): PressCtx {
 function pressOrder(cx: number, cy: number, pid: number) {
   if (!sim || !running || sim.over) return
   const p = toWorld(cx, cy)
-  armedPower = null; armedCall = null
+  armedPower = null
   if (!(selected && selected.members.some(m => m.alive))) { selectAll(); if (!selected) return }
   const squads = allSel ? liveSquads() : [selected!]
   // engineers picked and the press is on a bridge, gate, building or minefield marked for them: do the job
@@ -693,12 +656,9 @@ window.addEventListener('keydown', e => {
   if (sim.over) return
   if (k === '0') return selectAll()
   if (k >= '1' && k <= '9') return select(sim.squads.find(s => s.side === 'khaki' && s.role !== 'convoy' && s.role !== 'ally' && s.num === +k && s.members.some(m => m.alive)) ?? null)
-  const ck: Record<string, SpecialId> = { g: 'mg', b: 'bazooka', t: 'tank', f: 'flame', e: 'engineer' }
-  if (ck[k] && sim.roster.includes(ck[k])) return callIn(ck[k])
-  if (k === 'r') return callRifles()
   for (const pk of sim.powers) if (powerText(pk).key === k && sim.powerReady(pk)) { pressPower(pk); return }
   if (k === 'h') { for (const q of selSquads()) fallBack(q); return }
-  if (k === 'escape') { if (!armedPower && !armedCall && !spotDrag) return deselect(); armedPower = null; armedCall = null; cancelSpot(); ui(); return }
+  if (k === 'escape') { if (!armedPower && !spotDrag) return deselect(); armedPower = null; cancelSpot(); ui(); return }
 })
 
 // ---------------- briefing: the orders folder ----------------
@@ -784,8 +744,8 @@ function renderQM() {
     return `<div class="qrow"><span><b>${powerText(k).name}</b><small>${powerText(k).what}</small></span><span class="iss">${P.kind === 'timer' ? `timer ${P.cooldown}s` : `${P.cost} CP`}</span></div>`
   }).join('') : `<div class="qrow"><span><b>None</b><small>No support this time.</small></span><span></span></div>`
   const ids = (mission.specials ?? Object.keys(STATS.specials)).filter(k => sim?.roster.includes(k))
-  $('qmSquads').innerHTML = `<div class="qrow"><span><b>Riflemen</b><small>Cheap grunts, called in from a command post</small></span><span class="iss">endless</span></div>`
-    + ids.map(k => { const S = STATS.specials[k]; return `<div class="qrow"><span><b>${S.label}</b><small>${S.beats}</small></span><span class="iss">${S.pool} ready</span></div>` }).join('')
+  $('qmSquads').innerHTML = `<div class="qrow"><span><b>Riflemen</b><small>Cheap grunts, arrive on their own</small></span><span class="iss">costs ${STATS.riflemen.cost}</span></div>`
+    + ids.map(k => { const S = STATS.specials[k]; return `<div class="qrow"><span><b>${S.label}</b><small>${S.beats}</small></span><span class="iss">costs ${S.cost}</span></div>` }).join('')
 }
 $('qmDeploy').addEventListener('click', () => startGame(loadout))
 $('qmBack').addEventListener('click', () => { $('qm').hidden = true; $('brief').hidden = false; briefQuick() })
@@ -904,7 +864,7 @@ function frame(now: number) {
   // The title, the operations desk (all screens) and, on a laptop, the other desk menus cover the map completely: skip drawing it,
   // so phones spend their time on the music synth instead (it crackled while the map kept redrawing).
   const covered = !$('title').hidden || (!running && !$('ms').hidden) || (!phoneQ() && !running && ['brief', 'qm'].some(id => !$(id).hidden))
-  if (!covered) part('map', () => rend.render({ squads: selSquads(), all: allSel }, armedPower, !!armedCall))
+  if (!covered) part('map', () => rend.render({ squads: selSquads(), all: allSel }, armedPower, (sim?.commandPosts().length ?? 0) > 1))
   if (rend.screenLost > lostSeen) { lostSeen = rend.screenLost; glitch('map', 'the browser dropped the map picture; redrawn') }
   if (sim) part('music', () => { let hot = false; for (const s of sim!.units) if (s.alive && ((s.side === 'olive' && sim!.visK.has(s)) || sim!.t - s.lastFired < 3)) { hot = true; break } musicTick(hot, sim!.t, theater ? !theater.paused && !theater.play.done : running && !paused && !sim!.over) })
   uiT -= dt; if (uiT <= 0) { uiT = 0.25; part('screen', ui) }
@@ -921,7 +881,6 @@ if (hudLab) {
     const d = e.data || {}
     if (d.hud) { hud = d.hud; applyHud(hud); rend.tagStyle = hud.map.squadTags; rend.zoomCfg = hud.zoom ?? HUD.zoom; buildCards(); buildCallIn(); uiRadio(); ui(); rend.resize() }
     if (d.restart) { startGame(mission.standardPowers); const q = liveSquads()[0]; if (q) select(q) }
-    if (d.call) { armCall(d.call) }
   })
   window.parent?.postMessage({ hudReady: true }, '*')
 } else if (labMap && missionById(labMap)) { pickMission(labMap); $('brandSub').textContent += ' · draft' }
