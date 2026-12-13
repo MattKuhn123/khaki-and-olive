@@ -397,6 +397,8 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     get powers() { return M().powers },
     get standardPowers() { return M().standardPowers },
     get specials() { return M().specials },
+    get roster() { return M().roster },
+    get reserves() { return M().reserves },
     get medals() { return M().medals },
     get tier() { return M().tier },
     get ribbons() { return goalRibbons(M()) },
@@ -414,7 +416,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
         if (g === 'destroy') out.push(`Blow up ${words(m.goal.targets.length, 'target')}: shell them, or get men onto one with no olive close by and they set a charge (${STATS.targets.charge} seconds).`)
         if (g === 'survive') out.push(`Hold out for ${mmss(m.goal.survive)}.`)
         if (m.points.some(p => p.base)) out.push('If olive takes your start area, you lose.')
-        out.push('Your riflemen never run out. Specials come from a small pool: fall back to save them for later.')
+        out.push('Reserves: every squad that arrives uses some. Fall back a special to save its cost for later. Run out with nobody left and the mission is lost.')
         for (const p of m.points) {
           if (p.reveal) out.push(`Taking the ${esc(p.name)} reads the olive radio net: every olive soldier shows for ${p.reveal} seconds.`)
           if (p.shelled) out.push(`Olive mortars are zeroed on the ${esc(p.name)}: spread out once you take it.`)

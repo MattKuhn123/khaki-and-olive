@@ -20,41 +20,37 @@ describe('Riflemen: cheap, endless grunts', () => {
     run(sim, 60)
     expect(man.alive).toBe(false)
   })
-  it(`riflemen never run out: a fresh squad of ${STATS.riflemen.squadSize} can be called every ${STATS.riflemen.cooldown} s, as often as you like`, () => {
+  it(`a lost rifle squad's replacement of ${STATS.riflemen.squadSize} men can arrive ${STATS.riflemen.cooldown} s after the last, and takes ${STATS.riflemen.cost} from the reserves`, () => {
     const sim = arena({ rifles: true })
-    for (let round = 0; round < 5; round++) {
-      for (const q of sim.squads) for (const m of q.members) sim.kill(m, 'melt')
-      run(sim, STATS.riflemen.cooldown + 3)
-      const sq = sim.callRifles()
-      expect(sq).not.toBeNull()
-      expect(sim.aliveOf(sq!).length).toBe(STATS.riflemen.squadSize)
-    }
+    expect(sim.callRifles()).toBeNull() // both rifle places are filled
+    for (const m of sim.squads[0].members) sim.kill(m, 'melt')
+    const before = sim.reserves
+    run(sim, STATS.riflemen.cooldown + 3)
+    const sq = sim.callRifles()
+    expect(sq).not.toBeNull()
+    expect(sim.aliveOf(sq!).length).toBe(STATS.riflemen.squadSize)
+    expect(sim.reserves).toBe(before - STATS.riflemen.cost)
   })
   it('fresh rifle squads arrive at the command post nearest where you want them', () => {
     const sim = arena({ rifles: true, points: [{ id: 'hill', name: 'Hill', x: 450, y: 150, r: 60, owner: 'khaki' }] })
+    for (const m of sim.squads[0].members) sim.kill(m, 'melt')
     run(sim, STATS.riflemen.firstReady + 0.1)
     const sq = sim.callRifles({ x: 450, y: 150 })!
     expect(sq.members[0].y).toBeLessThan(220)
   })
-  it(`at most ${STATS.riflemen.cap} rifle squads can be on the field at once`, () => {
+  it('a rifle squad comes only for an empty rifle place on the map\'s roster: two places, two squads', () => {
     const sim = arena({ rifles: true })
-    let n = sim.riflesOnField()
-    for (let i = 0; i < 6; i++) { sim.rifles.readyAt = 0; if (sim.callRifles()) n++ }
-    expect(n).toBe(STATS.riflemen.cap)
+    expect(sim.vacancies('rifles')).toBe(0)
+    sim.rifles.readyAt = 0
     expect(sim.riflesReady()).toBe(false)
+    for (const m of sim.squads[0].members) sim.kill(m, 'melt')
+    expect(sim.vacancies('rifles')).toBe(1)
+    expect(sim.riflesReady()).toBe(true)
   })
-  it(`at most ${STATS.fieldCap} squads can be out at once, riflemen and specials together: full means lose one or fall one back first`, () => {
-    const sim = arena({ rifles: true })
-    for (let i = 0; i < 4; i++) { sim.rifles.readyAt = 0; sim.callRifles() }
-    for (const id of ['mg', 'bazooka', 'tank', 'mg'] as const) { sim.specials[id].readyAt = 0; sim.callSpecial(id) }
+  it(`a roster holds at most ${STATS.fieldCap} squads, riflemen and specials together; the rest are dropped`, () => {
+    const sim = arena({ roster: Array.from({ length: 9 }, (_, i) => ({ id: i % 2 ? 'mg' : 'rifles', start: true })) })
+    expect(sim.slots.length).toBe(STATS.fieldCap)
     expect(sim.squadsOnField()).toBe(STATS.fieldCap)
-    sim.specials.bazooka.readyAt = 0
-    expect(sim.specialReady('bazooka')).toBe(false)
-    expect(sim.callSpecial('bazooka')).toBeNull()
-    // a squad wiped out frees its slot
-    const rifles = sim.squads.find(q => q.role === 'rifle')!
-    for (const m of rifles.members) sim.kill(m, 'melt')
-    expect(sim.specialReady('bazooka')).toBe(true)
   })
   it('every squad is named by its type and a number: Rifles 1, Rifles 2... tagged R1, R2... on the map, like MG 1 (G1) or Tank 1 (T1)', () => {
     const sim = arena({ rifles: true })
@@ -98,22 +94,35 @@ describe('Special units: called in from a command post', () => {
     expect(arena({ specials: ['mg', 'tank'] }).callSpecial('bazooka')).toBeNull()
     expect(arena().roster).toEqual(Object.keys(STATS.specials).filter(k => k !== 'engineer'))
   })
-  it('each special comes from a small pool; once it is empty, no more can be called', () => {
-    const sim = arena()
-    const pool = STATS.specials.mg.pool
-    for (let i = 0; i < pool; i++) { sim.specials.mg.readyAt = 0; expect(sim.callSpecial('mg')).not.toBeNull() }
-    sim.specials.mg.readyAt = 0
-    expect(sim.callSpecial('mg')).toBeNull()
+  it('a special costs its price in reserves when it arrives: an MG team, a bazooka team, a tank, a flamer, engineers', () => {
+    const sim = arena({ reserves: 100 })
+    for (const id of ['mg', 'bazooka', 'tank', 'flame'] as const) {
+      sim.specials[id].readyAt = 0
+      const before = sim.reserves
+      expect(sim.callSpecial(id)).not.toBeNull()
+      expect(before - sim.reserves).toBe(STATS.specials[id].cost)
+    }
+    expect(STATS.specials.engineer.cost).toBeGreaterThan(0)
   })
-  it('after a call, that special is on cooldown', () => {
+  it('a squad the reserves cannot pay for does not come', () => {
+    const sim = arena({ reserves: STATS.specials.tank.cost - 1 })
+    sim.specials.tank.readyAt = 0
+    expect(sim.specialReady('tank')).toBe(false)
+    expect(sim.callSpecial('tank')).toBeNull()
+  })
+  it('after one arrives, the next of its kind waits out the cooldown', () => {
     const sim = arena()
-    expect(sim.callSpecial('bazooka')).not.toBeNull()
+    sim.specials.bazooka.readyAt = 0
+    const sq = sim.callSpecial('bazooka')!
+    expect(sq).not.toBeNull()
+    for (const m of sq.members) sim.kill(m, 'melt')
     expect(sim.specialReady('bazooka')).toBe(false)
     run(sim, STATS.specials.bazooka.cooldown + 0.1)
     expect(sim.specialReady('bazooka')).toBe(true)
   })
   it('specials arrive at the command post nearest where you need them', () => {
     const sim = arena({ points: [{ id: 'hill', name: 'Hill', x: 450, y: 100, r: 60, owner: 'khaki' }, { id: 'base', name: 'Trucks', x: 450, y: 550, r: 60, owner: 'khaki', base: true }] })
+    sim.specials.mg.readyAt = 0
     const sq = sim.callSpecial('mg', { x: 450, y: 150 })!
     expect(sq.members[0].y).toBeLessThan(200)
   })
@@ -638,7 +647,7 @@ describe('Report card', () => {
     sim.end('win')
     expect(reportData(sim).medals.find(m => m.id === 'thrift')!.rank).toBe(3)
     const sim2 = arena()
-    for (let i = 0; i < 6; i++) { sim2.specials.mg.readyAt = 0; sim2.specials.mg.left = 9; const q = sim2.callSpecial('mg')!; for (const m of q.members) sim2.kill(m, 'melt') }
+    for (let i = 0; i < 6; i++) { sim2.specials.mg.readyAt = 0; sim2.reserves = 99; sim2.slots.push({ id: 'mg', start: false }); const q = sim2.callSpecial('mg')!; for (const m of q.members) sim2.kill(m, 'melt') }
     sim2.end('win')
     expect(reportData(sim2).medals.find(m => m.id === 'thrift')!.rank).toBe(0)
   })
@@ -661,4 +670,64 @@ describe('Whole games', () => {
   })
   // A riflemen-only win is a bonus, not a rule (Matt, 2026-12-05), and how the grunt bot does next
   // to the triangle bot is balance: the balance report keeps both as gauges, not as tests.
+})
+
+describe('Reserves: reinforcements arrive on their own', () => {
+  it(`a map starts with ${STATS.reserves.start} reserves unless it sets its own`, () => {
+    expect(arena().reserves).toBe(STATS.reserves.start)
+    expect(arena({ reserves: 7 }).reserves).toBe(7)
+  })
+  it('squads marked "starts on the field" are there at the beginning, for free; the others are not', () => {
+    const sim = arena({ roster: [{ id: 'rifles', start: true }, { id: 'mg', start: true }, { id: 'tank' }] })
+    expect(sim.squadsOnField()).toBe(2)
+    expect(sim.specialsOnField('mg')).toBe(1)
+    expect(sim.reserves).toBe(STATS.reserves.start)
+  })
+  it(`a squad that does not start arrives by itself once its wait is over, ${STATS.reserves.gap} s apart, and pays its cost`, () => {
+    const sim = arena({ auto: true, roster: [{ id: 'mg' }, { id: 'bazooka' }] })
+    run(sim, STATS.specials.mg.firstReady + 1)
+    expect(sim.specialsOnField('mg')).toBe(1)
+    expect(sim.specialsOnField('bazooka')).toBe(0)
+    run(sim, STATS.specials.bazooka.firstReady - STATS.specials.mg.firstReady + STATS.reserves.gap)
+    expect(sim.specialsOnField('bazooka')).toBe(1)
+    expect(sim.reserves).toBe(STATS.reserves.start - STATS.specials.mg.cost - STATS.specials.bazooka.cost)
+  })
+  it('a lost squad is replaced by one of its kind, after its wait, while the reserves last', () => {
+    const sim = arena({ auto: true, roster: [{ id: 'mg', start: true }] })
+    for (const m of sim.squads[0].members) sim.kill(m, 'melt')
+    expect(sim.specialsOnField('mg')).toBe(0)
+    run(sim, STATS.specials.mg.cooldown + STATS.reserves.gap + 1)
+    expect(sim.specialsOnField('mg')).toBe(1)
+    expect(sim.reserves).toBe(STATS.reserves.start - STATS.specials.mg.cost)
+  })
+  it('a special that falls back home alive hands its cost back to the reserves', () => {
+    const sim = arena({ reserves: 50 })
+    sim.specials.mg.readyAt = 0
+    const sq = sim.callSpecial('mg')!
+    const paid = sim.reserves
+    sim.issue(sq, 'fallback', 0, 0)
+    run(sim, 30)
+    expect(sim.reserves).toBe(paid + STATS.specials.mg.cost)
+  })
+  it('nobody left on the field and no reserves to pay for another squad: the mission is lost', () => {
+    const sim = arena({ auto: true, reserves: STATS.riflemen.cost - 1, roster: [{ id: 'rifles', start: true }] })
+    run(sim, 1)
+    expect(sim.over).toBeNull()
+    for (const m of sim.squads[0].members) sim.kill(m, 'melt')
+    run(sim, 2)
+    expect(sim.over?.result).toBe('lose')
+  })
+  it('with reserves left, losing the whole field is not the end: the next squad comes', () => {
+    const sim = arena({ auto: true, roster: [{ id: 'rifles', start: true }] })
+    for (const m of sim.squads[0].members) sim.kill(m, 'melt')
+    run(sim, STATS.riflemen.cooldown + STATS.reserves.gap + 2)
+    expect(sim.over).toBeNull()
+    expect(sim.riflesOnField()).toBe(1)
+  })
+  it('you pick where they come in when you hold more than one command post: tap one', () => {
+    const sim = arena({ auto: true, roster: [{ id: 'mg' }], points: [{ id: 'hill', name: 'Hill', x: 450, y: 100, r: 60, owner: 'khaki' }, { id: 'base', name: 'Trucks', x: 450, y: 550, r: 60, owner: 'khaki', base: true }] })
+    sim.setArrivePost('hill')
+    run(sim, STATS.specials.mg.firstReady + 1)
+    expect(sim.squads.find(q => q.special === 'mg')!.members[0].y).toBeLessThan(200)
+  })
 })

@@ -365,6 +365,12 @@ describe('Crowds', () => {
 })
 
 describe('Riflemen: cheap, endless grunts', () => {
+  it(`a replacement rifle squad costs ${STATS.riflemen.cost} reserves and a late-starting one arrives ${STATS.riflemen.firstReady} s in`, () => {
+    const sim = arena({ rifles: true, roster: [{ id: 'rifles' }], reserves: 10 })
+    run(sim, STATS.riflemen.firstReady - 0.5); expect(sim.riflesReady()).toBe(false)
+    run(sim, 0.6); expect(sim.riflesReady()).toBe(true)
+    sim.callRifles(); expect(sim.reserves).toBe(10 - STATS.riflemen.cost)
+  })
   it(`you start with ${STATS.riflemen.squads} rifle squads`, () => {
     expect(arena({ rifles: true }).riflesOnField()).toBe(STATS.riflemen.squads)
   })
@@ -372,28 +378,28 @@ describe('Riflemen: cheap, endless grunts', () => {
 
 describe('Special units: called in from a command post', () => {
   const IDS = Object.keys(STATS.specials) as SpecialId[]
-  it(`pool, cooldown and first call: ${table(IDS, id => `${STATS.specials[id as SpecialId].pool} / ${STATS.specials[id as SpecialId].cooldown} s / ${STATS.specials[id as SpecialId].firstReady} s`)}`, () => {
+  it(`cost, cooldown and first arrival: ${table(IDS, id => `${STATS.specials[id as SpecialId].cost} / ${STATS.specials[id as SpecialId].cooldown} s / ${STATS.specials[id as SpecialId].firstReady} s`)}`, () => {
     for (const id of IDS) {
       // (a gate in the corner gives the engineers a job, so they can be called)
-      const sim = arena({ obstacles: [{ k: 'gate', x: 10, y: 10, w: 40, h: 8 }] }), sp = STATS.specials[id]
+      const sim = arena({ obstacles: [{ k: 'gate', x: 10, y: 10, w: 40, h: 8 }], roster: [{ id }, { id }], reserves: 100 }), sp = STATS.specials[id]
       run(sim, sp.firstReady - 0.5); expect(sim.specialReady(id), id).toBe(false === sp.firstReady > 0 ? true : false)
       run(sim, 0.6); expect(sim.specialReady(id)).toBe(true)
-      for (let i = 0; i < sp.pool; i++) {
-        expect(sim.callSpecial(id), `${id} call ${i + 1}`).not.toBeNull()
-        run(sim, sp.cooldown - 0.5); expect(sim.specialReady(id)).toBe(false)
-        run(sim, 0.6)
-      }
-      expect(sim.specialReady(id)).toBe(false)
+      const before = sim.reserves
+      expect(sim.callSpecial(id), `${id} call`).not.toBeNull()
+      expect(before - sim.reserves).toBe(sp.cost)
+      run(sim, sp.cooldown - 0.5); expect(sim.specialReady(id)).toBe(false)
+      run(sim, 0.6); expect(sim.specialReady(id)).toBe(true)
     }
   })
-  it(`a special that falls back and makes it home alive goes back into its pool (fall back saves specials: ${STATS.fallBackRefund})`, () => {
+  it(`a special that falls back and makes it home alive gives its cost back to the reserves (fall back saves specials: ${STATS.fallBackRefund})`, () => {
     const sim = arena()
+    sim.specials.mg.readyAt = 0
     const sq = sim.callSpecial('mg')!
-    expect(sim.specials.mg.left).toBe(STATS.specials.mg.pool - 1)
+    expect(sim.reserves).toBe(STATS.reserves.start - STATS.specials.mg.cost)
     sim.issue(sq, 'fallback', 0, 0)
     for (let i = 0; i < 60 && sim.squads.includes(sq); i++) run(sim, 1)
     expect(sim.squads.includes(sq)).toBe(false)
-    expect(sim.specials.mg.left).toBe(STATS.specials.mg.pool)
+    expect(sim.reserves).toBe(STATS.reserves.start)
     expect(sim.stats.specialsSaved).toBe(1); expect(sim.stats.specialsLost).toBe(0)
   })
   it(`command calls out the first olive tank, MG, bazooka or flamer it sees and what beats it: the same kind at most every ${STATS.threatCall.sameKind} s, any kind ${STATS.threatCall.anyKind} s apart`, () => {

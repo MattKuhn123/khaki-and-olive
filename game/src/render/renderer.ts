@@ -1019,9 +1019,9 @@ export class Renderer {
       ctx.globalAlpha = a; ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(20,22,16,.85)'; ctx.strokeText(co.text, p.x, yy); ctx.fillStyle = co.col; ctx.fillText(co.text, p.x, yy); ctx.globalAlpha = 1
     }
     this.callouts = this.callouts.filter(c => sim.t - c.t0 < 2.4)
-    // a call-in is waiting: light every command post, brightest the one a tap here would pick
+    // more than one command post: light them all, solid on the one reinforcements come in at (tap another to change it)
     if (calling) {
-      const cps = sim.commandPosts(), pick = this.mouse ? sim.nearestCp(this.mouse) : null, pulse = 0.5 + 0.5 * Math.sin(performance.now() / 180)
+      const cps = sim.commandPosts(), pick = sim.arrivalPost(), pulse = 0.5 + 0.5 * Math.sin(performance.now() / 180)
       for (const c of cps) {
         const p = this.w2s(c.x, c.y), on = !!pick && pick.id === c.id, rad = 22 + pulse * 5
         ctx.setLineDash(on ? [] : [6, 5]); ctx.lineWidth = on ? 3 : 2; ctx.strokeStyle = on ? '#f4e8c4' : 'rgba(230,211,158,.85)'

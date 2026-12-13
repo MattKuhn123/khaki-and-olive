@@ -52,6 +52,12 @@ const KIND_NAME: Record<string, string> = { rifle: 'Rifle', mg: 'MG', bazooka: '
 const POWER_IDS = Object.keys(STATS.powers) as PowerId[]
 /** The call-in specials, in the game's order (STATS.specials). */
 const SPECIAL_IDS = Object.keys(STATS.specials)
+/** The squads a map brings: its own roster, else two rifle squads that start and every special it offers arriving later. */
+function effectiveRoster(d: { roster?: { id: string; start?: boolean }[]; specials?: string[] }): { id: string; start?: boolean }[] {
+  if (d.roster) return d.roster
+  const sp = (d.specials ?? SPECIAL_IDS).filter(k => STATS.specials[k] && !isEngineers(k))
+  return [{ id: 'rifles', start: true }, { id: 'rifles', start: true }, ...sp.map(id => ({ id }))].slice(0, STATS.fieldCap)
+}
 const isEngineers = (k: string) => STATS.specials[k].men.every(m => STATS.units[m]?.engineer)
 
 // ---------------- the data being edited ----------------
@@ -64,7 +70,7 @@ const SAVE = 'kao2-maplab'
 let mid: Mid = MAPS.custom[0]?.id ?? 'bootcamp', tab = 'picked'
 try {
   const s = JSON.parse(localStorage.getItem(SAVE) || 'null')
-  if (s?.changes) for (const m of MIDS) for (const [k, v] of Object.entries(s.changes[m] ?? {})) if (k in (MAPS as any)[m] || k === 'tier' || k === 'specials') (MAPS as any)[m][k] = v
+  if (s?.changes) for (const m of MIDS) for (const [k, v] of Object.entries(s.changes[m] ?? {})) if (k in (MAPS as any)[m] || k === 'tier' || k === 'specials' || k === 'roster' || k === 'reserves') (MAPS as any)[m][k] = v
   // every other map: the lab keeps its whole list
   const list = labMaps(s); if (list) MAPS.custom = list
   // maps kept here from before olive steps: their waves become steps
@@ -818,13 +824,13 @@ function changed(ground: boolean) {
 }
 function markChanges() {
   const d = diff(), here = d[mid] ?? {}
-  const names: Record<string, string> = { lines: 'roads and rivers', areas: 'marsh, lakes, town ground', crossings: 'fords and bridges', goal: 'goal', entries: 'wave entries', briefing: 'briefing', name: 'name', sub: 'name', biome: 'ground', size: 'size', id: 'new map', obstacles: 'cover', points: 'objectives', sectors: 'sector lines', anchors: 'rally spots', tape: 'start area', garrisons: 'olive squads', patrol: 'patrol', waves: 'waves', lanes: 'wave lanes', mastReveal: 'Mast reveal', medals: 'medals', tier: 'difficulty', powers: 'powers', standardPowers: 'standard powers', specials: 'call-ins', ski: 'ski waves', sappers: 'sappers', armorAt: 'olive tank', armorFrom: 'olive tank', mortarsFrom: 'mortars', drills: 'drills', hello: 'opening line', first: 'drill timing', gap: 'drill timing', bye: 'closing line', banner: 'closing banner', end: 'end screen' }
+  const names: Record<string, string> = { lines: 'roads and rivers', areas: 'marsh, lakes, town ground', crossings: 'fords and bridges', goal: 'goal', entries: 'wave entries', briefing: 'briefing', name: 'name', sub: 'name', biome: 'ground', size: 'size', id: 'new map', obstacles: 'cover', points: 'objectives', sectors: 'sector lines', anchors: 'rally spots', tape: 'start area', garrisons: 'olive squads', patrol: 'patrol', waves: 'waves', lanes: 'wave lanes', mastReveal: 'Mast reveal', medals: 'medals', tier: 'difficulty', powers: 'powers', standardPowers: 'standard powers', specials: 'call-ins', roster: 'squads', reserves: 'reserves', ski: 'ski waves', sappers: 'sappers', armorAt: 'olive tank', armorFrom: 'olive tank', mortarsFrom: 'mortars', drills: 'drills', hello: 'opening line', first: 'drill timing', gap: 'drill timing', bye: 'closing line', banner: 'closing banner', end: 'end screen' }
   const bd = briefDiff()
   const list = [...new Set(Object.keys(here).map(k => names[k] ?? k)), ...(bd[mid] ? ['briefing folder'] : [])]
   const other = allMids().filter(m => m !== mid && (d[m] || bd[m])).map(m => missionOf(m).name.replace('Operation ', ''))
   const gone = deleted()
   $('changed').textContent = (!DEFof() ? 'New map, not in the game yet' : list.length ? `Changed: ${list.join(', ')}` : 'No changes yet') + (other.length ? ` · also changed: ${other.join(', ')}` : '') + (gone.length ? ` · deleted: ${gone.join(', ')}` : '')
-  const tabDirty: Record<string, string[]> = { olive: ['garrisons', 'patrol', 'waves', 'lanes', 'ski', 'sappers', 'armorAt', 'armorFrom', 'mortarsFrom', 'entries'], drills: ['drills', 'hello', 'first', 'gap', 'bye'], mission: ['tier', 'medals', 'powers', 'standardPowers', 'specials', 'mastReveal', 'sectors', 'goal', 'briefing', 'name', 'sub', 'biome', 'size', 'banner', 'end'] }
+  const tabDirty: Record<string, string[]> = { olive: ['garrisons', 'patrol', 'waves', 'lanes', 'ski', 'sappers', 'armorAt', 'armorFrom', 'mortarsFrom', 'entries'], drills: ['drills', 'hello', 'first', 'gap', 'bye'], mission: ['tier', 'medals', 'powers', 'standardPowers', 'specials', 'roster', 'reserves', 'mastReveal', 'sectors', 'goal', 'briefing', 'name', 'sub', 'biome', 'size', 'banner', 'end'] }
   document.querySelectorAll<HTMLElement>('#tabs button').forEach(b => { const keys = tabDirty[b.dataset.tab!]; b.querySelector('.dot')?.remove(); if (keys?.some(k => k in here) || (b.dataset.tab === 'brief' && bd[mid])) b.insertAdjacentHTML('beforeend', '<span class="dot">•</span>') })
   document.querySelectorAll<HTMLElement>('#missions button[data-m]').forEach(b => { const m = b.dataset.m as Mid; b.querySelector('small')!.textContent = !DEFof(m) ? 'new, only in the lab' : d[m] || bd[m] ? 'changed in the lab' : 'as in the game' })
 }
@@ -1329,9 +1335,16 @@ function missionPane() {
   h += ['gold', 'silver', 'bronze'].map((m, i) => num(`mt${i}`, `Thrift: ${m} with specials lost under`, M.thrift[i], { was: was.medals.thrift[i] })).join('')
   h += `<h3>Powers</h3><p class="note">Issued: the powers the player gets on this map. The requisition form just shows them. The bots use them too.</p><div class="pw" style="grid-template-columns:1fr auto"><span class="hd">Power</span><span class="hd">Issued</span>`
   h += POWER_IDS.map(k => `<span>${esc(POWERS[k].name)}</span><input type="checkbox" data-pw="${k}" ${d.powers.includes(k) ? 'checked' : ''} aria-label="${esc(POWERS[k].name)} issued">`).join('') + `</div>`
-  const callIns = d.specials ?? SPECIAL_IDS, noJobs = !sim.jobs.length
-  h += `<h3>Call-ins</h3><p class="note">The specials the command post offers on this map. Riflemen always come.${noJobs ? ' Engineers only come on a map with engineer jobs (gates, mines, wire, tank traps, bridges, buildings to blow), and this one has none.' : ''}</p><div class="pw" style="grid-template-columns:1fr auto"><span class="hd">Squad</span><span class="hd">Offered</span>`
-  h += SPECIAL_IDS.map(k => { const eng = isEngineers(k), off = eng && noJobs; return `<span style="${off ? 'color:var(--muted)' : ''}">${esc(STATS.specials[k].label)}</span><input type="checkbox" data-sp="${k}" ${callIns.includes(k) && !off ? 'checked' : ''} ${off ? 'disabled' : ''} aria-label="${esc(STATS.specials[k].label)} offered">` }).join('') + `</div>`
+  const noJobs = !sim.jobs.length
+  const ros = effectiveRoster(d)
+  h += `<h3>Squads and reserves</h3><p class="note">Up to ${STATS.fieldCap} squads. A squad that starts is on the field at the beginning; the others arrive on their own. When a squad is lost, a new one of its kind comes from the reserves (each kind has a cost). Out of reserves with nobody left on the field: mission lost.${noJobs ? ' Engineers only come on a map with engineer jobs, and this one has none.' : ''}</p>`
+  h += num('rsv', `Reserves (default ${STATS.reserves.start})`, d.reserves ?? STATS.reserves.start, { help: 'riflemen cost ' + STATS.riflemen.cost + ', ' + SPECIAL_IDS.map(k => `${STATS.specials[k].short} ${STATS.specials[k].cost}`).join(', ') })
+  h += `<div class="pw" style="grid-template-columns:1fr auto"><span class="hd">Squad</span><span class="hd">Starts on field</span>`
+  for (let i = 0; i < STATS.fieldCap; i++) {
+    const r = ros[i]
+    h += `<select data-ri="${i}" aria-label="Squad ${i + 1}"><option value="">(none)</option>${opt('rifles', 'Riflemen', r?.id === 'rifles')}${SPECIAL_IDS.filter(k => !(isEngineers(k) && noJobs)).map(k => opt(k, STATS.specials[k].label, r?.id === k)).join('')}</select><input type="checkbox" data-rs="${i}" ${r?.start ? 'checked' : ''} ${r ? '' : 'disabled'} aria-label="Squad ${i + 1} starts on the field">`
+  }
+  h += `</div>`
   pane.innerHTML = h
   if (isCustom()) wireCustomMission()
   ;($('mtier') as HTMLSelectElement).addEventListener('change', e => { const v = (e.target as HTMLSelectElement).value as Tier | ''; if (v) d.tier = v; else delete d.tier; changed(false) })
@@ -1345,13 +1358,13 @@ function missionPane() {
     d.standardPowers = d.powers.slice()
     changed(false); buildPane()
   }))
-  pane.querySelectorAll<HTMLInputElement>('[data-sp]').forEach(c => c.addEventListener('change', () => {
-    const k = c.dataset.sp!, now = (d.specials ?? SPECIAL_IDS).filter(x => x !== k)
-    const next = SPECIAL_IDS.filter(x => x === k ? c.checked : now.includes(x))
-    // every one ticked on a map the game lets offer them all: the list goes away
-    if (next.length === SPECIAL_IDS.length && !(DEFof() as MapBase | undefined)?.specials) delete d.specials; else d.specials = next
+  onNum('rsv', v => { if (v === STATS.reserves.start && !(DEFof() as MapBase | undefined)?.reserves) delete d.reserves; else d.reserves = v })
+  const writeRoster = () => {
+    const rows = [...pane.querySelectorAll<HTMLSelectElement>('[data-ri]')].map(se => ({ id: se.value, start: (pane.querySelector<HTMLInputElement>(`[data-rs="${se.dataset.ri}"]`)?.checked ?? false) })).filter(r => r.id)
+    d.roster = rows.map(r => ({ id: r.id, ...(r.start ? { start: true } : {}) }))
     changed(false); buildPane()
-  }))
+  }
+  pane.querySelectorAll<HTMLElement>('[data-ri],[data-rs]').forEach(c => c.addEventListener('change', writeRoster))
   pane.querySelectorAll<HTMLInputElement>('[data-std]').forEach(c => c.addEventListener('change', () => {
     const k = c.dataset.std as PowerId
     d.standardPowers = c.checked ? order([...d.standardPowers, k]) : d.standardPowers.filter(x => x !== k)
@@ -1687,10 +1700,10 @@ function newDo(k: Do['k']): Do {
 /** Every "who" a step can name: groups first, then squads by name. */
 function whoOptions(): [string, string][] {
   const out: [string, string][] = [['all', 'All squads'], ['rifles', 'All riflemen'], ['specials', 'All specials']]
-  const roster = (mission().specials ?? SPECIAL_IDS).filter(k => STATS.specials[k])
+  const roster = [...new Set(effectiveRoster(mission()).map(r => r.id).filter(k => k !== 'rifles' && STATS.specials[k]))]
   for (const k of roster) out.push([`kind:${k}`, `All ${STATS.specials[k].label}`])
   for (let n = 1; n <= 8; n++) out.push([`name:Rifles ${n}`, `Rifles ${n}`])
-  for (const k of roster) for (let n = 1; n <= STATS.specials[k].pool; n++) out.push([`name:${STATS.specials[k].short} ${n}`, `${STATS.specials[k].short} ${n}`])
+  for (const k of roster) for (let n = 1; n <= 4; n++) out.push([`name:${STATS.specials[k].short} ${n}`, `${STATS.specials[k].short} ${n}`])
   return out
 }
 const opt = (v: string, label: string, on: boolean) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(label)}</option>`
@@ -1704,7 +1717,7 @@ function stepRow(pl: Plan, st: Step, i: number) {
   else if (w.k === 'targets' || w.k === 'wave' || w.k === 'lost') wp = `<input class="n" type="number" min="1" data-f="n" value="${w.n}" aria-label="How many">`
   let dp = ''
   if (d.k === 'attack' || d.k === 'defend') dp = pick('do', 'sector', secWord(d))
-  else if (d.k === 'call') dp = `<input class="n" type="number" min="1" max="9" data-f="n" value="${d.n}" aria-label="How many"> × <select data-f="what">${opt('rifles', 'Riflemen', d.what === 'rifles')}${(mission().specials ?? SPECIAL_IDS).filter(k => STATS.specials[k]).map(k => opt(k, STATS.specials[k].label, d.what === k)).join('')}</select>`
+  else if (d.k === 'call') dp = `<input class="n" type="number" min="1" max="9" data-f="n" value="${d.n}" aria-label="How many"> × <select data-f="what">${opt('rifles', 'Riflemen', d.what === 'rifles')}${[...new Set(effectiveRoster(mission()).map(r => r.id).filter(k => k !== 'rifles' && STATS.specials[k]))].map(k => opt(k, STATS.specials[k].label, d.what === k)).join('')}</select>`
   else if (d.k === 'power') dp = `<select data-f="p">${pl.powers.map(k => opt(k, POWERS[k]?.name ?? k, d.p === k)).join('')}</select> ${pick('do', 'spot', `at ${secWord(sectorAtP(d))}`)}`
   else if (d.k === 'job') dp = pick('do', 'spot', `nearest ${secWord(sectorAtP(d))}`)
   else if (d.k === 'bot') dp = `<select data-f="style">${(['commander', 'army', 'grunts'] as BotStyle[]).map(k => opt(k, BOT_SHORT[k], d.style === k)).join('')}</select>`

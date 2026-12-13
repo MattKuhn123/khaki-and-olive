@@ -146,8 +146,8 @@ export class PlanBot {
         if (!sq) break
         this.called[i]++
       }
-      // a pool that's run dry: nothing more to wait for
-      return this.called[i] >= d.n || (d.what !== 'rifles' && (s.specials[d.what]?.left ?? 0) <= 0)
+      // reserves that can't pay for another: nothing more to wait for
+      return this.called[i] >= d.n || s.reserves < s.costOf(d.what)
     }
     if (d.k === 'power') return s.powerReady(d.p) && orders.power(s, d.p, { x: d.x, y: d.y }, d.tx != null && d.ty != null ? { x: d.tx, y: d.ty } : undefined)
     if (d.k === 'bot') { this.bot = new Bot(s, d.style); this.bot.think(); return true }

@@ -77,6 +77,12 @@ export interface MissionDef {
   points: PointSpec[]
   /** which specials can be called in; leave out for all of them */
   specials?: string[]
+  /** the roster: up to 6 squads (rifles or a special), each on the field at the start or arriving later. Leave out for two rifle squads that start and every special in `specials` arriving later. */
+  roster?: { id: string; start?: boolean }[]
+  /** the reserves: what arrivals are paid from. Leave out for STATS.reserves.start. */
+  reserves?: number
+  /** reinforcements do not arrive on their own (boot camp sends them itself) */
+  noAuto?: boolean
   /** Named spawn anchors, so nothing hard-codes coordinates. */
   anchors: Record<string, Pt>
   terrain: TerrainSpec

@@ -19,7 +19,7 @@ const arena: MissionDef = {
 
 /** Khaki `a` fights olive `b`. Returns 'a', 'b' or 'draw'. */
 export function duel(a: UnitKind[], b: UnitKind[], seed: number, limit = 150): 'a' | 'b' | 'draw' {
-  const sim = new Sim(arena, { seed, events: false, noRifles: true })
+  const sim = new Sim(arena, { seed, events: false, noRifles: true, noAuto: true })
   const line = (n: number, y: number) => Array.from({ length: n }, (_, i) => ({ x: 450 + (i - (n - 1) / 2) * 30, y }))
   const A = sim.makeSquad('khaki', 'special', 'A', 'A', line(a.length, 450), a)
   const B = sim.makeSquad('olive', 'olive', 'B', 'B', line(b.length, 150), b, { ai: 'assault' })

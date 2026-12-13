@@ -145,7 +145,6 @@ function send(msg: any) { for (const f of [phone, lap]) f.contentWindow?.postMes
 // each game frame says when it's ready; give it the current settings
 window.addEventListener('message', e => { if (e.data?.hudReady) (e.source as Window)?.postMessage(JSON.parse(JSON.stringify({ hud: H })), '*') })
 $('restart').addEventListener('click', () => send({ restart: true }))
-$('armCall').addEventListener('click', () => send({ call: 'mg' }))
 
 // ---------------- copy / reset ----------------
 wireSend('hud', 'HUD lab', () => Object.entries(diff()).flatMap(([g, keys]) =>

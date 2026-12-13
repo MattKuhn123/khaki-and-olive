@@ -411,12 +411,13 @@ Regenerate with `npm run rulebook`.
 
 ## Riflemen: cheap, endless grunts
 
+- ✓ A replacement rifle squad costs 2 reserves and a late-starting one arrives 10 s in
 - ✓ You start with 2 rifle squads
 - ✓ Nobody respawns: a fallen rifleman stays down
-- ✓ Riflemen never run out: a fresh squad of 6 can be called every 10 s, as often as you like
+- ✓ A lost rifle squad's replacement of 6 men can arrive 10 s after the last, and takes 2 from the reserves
 - ✓ Fresh rifle squads arrive at the command post nearest where you want them
-- ✓ At most 4 rifle squads can be on the field at once
-- ✓ At most 6 squads can be out at once, riflemen and specials together: full means lose one or fall one back first
+- ✓ A rifle squad comes only for an empty rifle place on the map's roster: two places, two squads
+- ✓ A roster holds at most 6 squads, riflemen and specials together; the rest are dropped
 - ✓ Every squad is named by its type and a number: Rifles 1, Rifles 2... tagged R1, R2... on the map, like MG 1 (G1) or Tank 1 (T1)
 - ✓ A wiped-out rifle squad is gone for good: its card disappears
 - ✓ Losing riflemen does not count against Thrift
@@ -424,15 +425,16 @@ Regenerate with `npm run rulebook`.
 
 ## Special units: called in from a command post
 
-- ✓ Pool, cooldown and first call: mg 5 / 15 s / 0 s, bazooka 5 / 15 s / 0 s, tank 3 / 40 s / 20 s, flame 2 / 70 s / 40 s, engineer 2 / 45 s / 0 s
-- ✓ A special that falls back and makes it home alive goes back into its pool (fall back saves specials: true)
+- ✓ Cost, cooldown and first arrival: mg 3 / 15 s / 30 s, bazooka 3 / 15 s / 50 s, tank 6 / 40 s / 80 s, flame 5 / 70 s / 120 s, engineer 3 / 45 s / 0 s
+- ✓ A special that falls back and makes it home alive gives its cost back to the reserves (fall back saves specials: true)
 - ✓ Command calls out the first olive tank, MG, bazooka or flamer it sees and what beats it: the same kind at most every 20 s, any kind 6 s apart
 - ✓ Each map picks which specials its command post offers (map lab Mission tab); a map that picks none offers them all
-- ✓ Each special comes from a small pool; once it is empty, no more can be called
-- ✓ After a call, that special is on cooldown
+- ✓ A special costs its price in reserves when it arrives: an MG team, a bazooka team, a tank, a flamer, engineers
+- ✓ A squad the reserves cannot pay for does not come
+- ✓ After one arrives, the next of its kind waits out the cooldown
 - ✓ Specials arrive at the command post nearest where you need them
 - ✓ Every special lost counts against Thrift
-- ✓ The tank is the first special that isn't ready at the start: it arrives after 20 s
+- ✓ The tank is the first special that isn't ready at the start: it arrives after 80 s
 
 ## Support powers
 
@@ -644,10 +646,21 @@ Regenerate with `npm run rulebook`.
 - ✓ Thrift counts only special units lost
 - ✓ Grunt work: winning with riflemen only, never calling a special, earns its own commendation
 
+## Reserves: reinforcements arrive on their own
+
+- ✓ A map starts with 100 reserves unless it sets its own
+- ✓ Squads marked "starts on the field" are there at the beginning, for free; the others are not
+- ✓ A squad that does not start arrives by itself once its wait is over, 3 s apart, and pays its cost
+- ✓ A lost squad is replaced by one of its kind, after its wait, while the reserves last
+- ✓ A special that falls back home alive hands its cost back to the reserves
+- ✓ Nobody left on the field and no reserves to pay for another squad: the mission is lost
+- ✓ With reserves left, losing the whole field is not the end: the next squad comes
+- ✓ You pick where they come in when you hold more than one command post: tap one
+
 ## Saved games
 
 - ✓ A saved bot game plays back exactly the same, order for order, to the same end
-- ✓ Your own orders are kept the same way: calls, sector orders and powers, each on its tick
+- ✓ Your own orders are kept the same way: where reinforcements come in, sector orders and powers, each on its tick
 - ✓ A call that was not ready yet changes nothing, so it is not kept
 - ✓ A replay keeps its own copy of the map: editing the map later does not change what you watch
 - ✓ A replay notes the battle code it was played with: a change to the rules shows, a change to a map doesn't

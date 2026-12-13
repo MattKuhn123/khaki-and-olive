@@ -26,7 +26,7 @@ export interface UnitRow {
   grenades?: boolean // lobs grenades at tanks that come close (STATS.grenade)
   engineer?: boolean // does engineer jobs on the map: blow bridges and buildings, open gates, rebuild bridges, clear mines (STATS.engineers)
 }
-export interface SpecialRow { label: string; short: string; beats: string; men: string[]; pool: number; cooldown: number; firstReady: number }
+export interface SpecialRow { label: string; short: string; beats: string; men: string[]; cost: number; cooldown: number; firstReady: number }
 /** A weapon row. Only the fields that apply to a weapon appear on it. */
 export interface Weapon {
   fires: Family
@@ -130,31 +130,35 @@ export const STATS = {
     squads: 2,               // Rifles 1 and Rifles 2
     squadSize: 6,
     // Nobody respawns. Instead you call fresh rifle squads from a command post, as many as you like:
-    cooldown: 10,            // wait between calls
-    firstReady: 10,          // first call available this far in
-    cap: 4,                  // most rifle squads on the field at once (the starting two count)
+    cooldown: 10,            // wait before a lost squad's replacement can arrive
+    firstReady: 10,          // a rifle squad that starts later arrives this far in
+    cost: 2,                 // what a replacement rifle squad takes from the reserves
   },
 
   // ---------------- Special units: the triangle ----------------
   // Machine gunners beat bazookas, bazookas beat tanks, tanks beat machine gunners.
-  // Called from a command post mid-battle. `pool`: how many you can call per
-  // mission. `cooldown`: wait after a call. `firstReady`: when the first one is
-  // available. Losing specials is what costs you; riflemen never run out.
+  // Arrive on their own at a command post. `cost`: what an arrival takes from the reserves.
+  // `cooldown`: wait before a replacement can come after one arrives or is lost. `firstReady`: when
+  // the first one can arrive. Losing specials is what costs you.
   // beats: the hint on the call-in button.
   specials: {
-    mg:      { label: 'MG team',  short: 'MG',      beats: 'beats bazookas', men: ['mg', 'mg'],           pool: 5, cooldown: 15, firstReady: 0 },
-    bazooka: { label: 'Bazookas', short: 'Bazooka', beats: 'beats tanks',    men: ['bazooka', 'bazooka'], pool: 5, cooldown: 15, firstReady: 0 },
-    tank:    { label: 'Tank',     short: 'Tank',    beats: 'beats MGs',      men: ['tank'],               pool: 3, cooldown: 40, firstReady: 20 },
+    mg:      { label: 'MG team',  short: 'MG',      beats: 'beats bazookas', men: ['mg', 'mg'],           cost: 3, cooldown: 15, firstReady: 30 },
+    bazooka: { label: 'Bazookas', short: 'Bazooka', beats: 'beats tanks',    men: ['bazooka', 'bazooka'], cost: 3, cooldown: 15, firstReady: 50 },
+    tank:    { label: 'Tank',     short: 'Tank',    beats: 'beats MGs',      men: ['tank'],               cost: 6, cooldown: 40, firstReady: 80 },
     // The flamethrower: a panic button that burns out defenders in cover.
-    flame:   { label: 'Flamer',   short: 'Flame',   beats: 'burns cover',    men: ['flame'],              pool: 2, cooldown: 70, firstReady: 40 },
+    flame:   { label: 'Flamer',   short: 'Flame',   beats: 'burns cover',    men: ['flame'],              cost: 5, cooldown: 70, firstReady: 120 },
     // Engineers: only on maps with engineer jobs (a special whose men are all engineers is left out everywhere else).
-    engineer: { label: 'Engineers', short: 'Eng',   beats: 'map jobs',       men: ['engineer', 'engineer'], pool: 2, cooldown: 45, firstReady: 0 },
+    engineer: { label: 'Engineers', short: 'Eng',   beats: 'map jobs',       men: ['engineer', 'engineer'], cost: 3, cooldown: 45, firstReady: 0 },
   } as Record<string, SpecialRow>,
   // Field cap: the most squads you can have out at once, riflemen and specials together
   // (paratroopers and convoys don't count). Full means: lose a squad or fall one back to call another.
   fieldCap: 6,
-  // A special squad that falls back and reaches home alive goes back into its pool: call it again later, at full strength.
+  // A special squad that falls back and reaches home alive gives its cost back to the reserves, and a fresh squad can arrive later.
   fallBackRefund: true,
+  // Reserves: every mission has a number of them. Each arrival (a replacement for a squad that was lost or fell back) pays its
+  // cost out of the reserves. When the field is empty and the reserves can't pay for another squad, the mission is lost.
+  // `start`: reserves when the mission sets none. `gap`: seconds between one arrival and the next.
+  reserves: { start: 100, gap: 3 },
   // When khaki first spots an olive tank, MG, bazooka or flamer, command calls it out and names the counter:
   // at most once per `sameKind` seconds for each kind, and `anyKind` seconds apart for any kind.
   threatCall: { sameKind: 20, anyKind: 6 },

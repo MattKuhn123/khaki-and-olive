@@ -44,9 +44,9 @@ function playThrough(sim: Sim) {
     let each: (() => void) | undefined
     switch (d.k) {
       case 'attack': sim.sectorOrder(mine(sim)[0], 'attack', sec(sim, spot(d))); each = every20(() => allAttack(sim, spot(d))); break
-      case 'rifles': sim.tick(DT); wait(sim, () => sim.riflesReady()); expect(sim.callRifles()).toBeTruthy(); break
-      case 'tank': { wait(sim, () => (room(sim), sim.specialReady('bazooka') && !sim.fieldFull())); const baz = sim.callSpecial('bazooka')!; sim.sectorOrder(baz, 'attack', sec(sim, spot(d))); each = every20(() => allAttack(sim, spot(d))); break }
-      case 'engineer': { wait(sim, () => (room(sim), sim.specialReady('engineer') && !sim.fieldFull())); const eng = sim.callSpecial('engineer')!; sim.orderJob(eng, sim.jobs.find(j => j.k === 'gate')!); break }
+      case 'rifles': sim.tick(DT); expect(sim.riflesOnField()).toBe(3); break
+      case 'tank': { const baz = sim.squads.find(q => q.special === 'bazooka')!; sim.sectorOrder(baz, 'attack', sec(sim, spot(d))); each = every20(() => allAttack(sim, spot(d))); break }
+      case 'engineer': { const eng = sim.squads.find(q => q.special === 'engineer')!; sim.orderJob(eng, sim.jobs.find(j => j.k === 'gate')!); break }
       case 'nest': { const n = spot(d); expect(sim.callPower('napalm', { x: n.x - 40, y: n.y }, { x: n.x + 60, y: n.y })).toBe(true); each = every20(() => allAttack(sim, n)); break }
       case 'flare': expect(sim.request?.k).toBe('arty'); expect(sim.answerRequest()).toBe(true); break
       case 'air': expect(sim.callPower('air', d.men[0], d.men[d.men.length - 1])).toBe(true); break
@@ -54,7 +54,7 @@ function playThrough(sim: Sim) {
       case 'fallback': {
         // with a special out, it's done once they make it home and back into reserve
         const sp = mine(sim).find(q => q.role === 'special')
-        if (sp) { const left = sim.specials[sp.special!].left; sim.issue(sp, 'fallback', 0, 0); expect(past(sim, di)).toBe(true); expect(sim.specials[sp.special!].left).toBe(left + 1) }
+        if (sp) { const left = sim.reserves; sim.issue(sp, 'fallback', 0, 0); expect(past(sim, di)).toBe(true); expect(sim.reserves).toBe(left + STATS.specials[sp.special!].cost) }
         else sim.issue(mine(sim)[0], 'fallback', 0, 0)
         break
       }

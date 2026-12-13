@@ -155,7 +155,7 @@ function mission(live = false): MissionDef {
 const kinds = (a: Partial<Record<UnitKind, number>>) => KINDS.flatMap(k => Array(a[k] ?? 0).fill(k) as UnitKind[])
 /** Set up a fight. `left` stands on the left in khaki; swap puts the olive army on the left. */
 function setup(seed: number, swap = false, live = false) {
-  const sim = new Sim(mission(live), { seed, events: live, noRifles: true })
+  const sim = new Sim(mission(live), { seed, events: live, noRifles: true, noAuto: true })
   const left = kinds(armies[swap ? 'olive' : 'khaki']), right = kinds(armies[swap ? 'khaki' : 'olive'])
   const col = (list: UnitKind[], x: number, dir: number) => list.map((_, i) => {
     const per = 8, c = Math.floor(i / per), r = i % per, n = Math.min(per, list.length - c * per)
