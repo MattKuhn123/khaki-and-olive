@@ -161,6 +161,7 @@ const TIPS: Record<string, () => [string, string]> = {
   select: () => ['Give an order', `${touchUI ? 'Tap a squad card, then drag on the ground' : 'Click a squad card, then right-click the ground'} on the map.`],
   order: () => ['Send them to a spot', `${touchUI ? 'Drag on' : 'Right-drag on'} the ground: the drag's length is how far they may roam, its direction is where they face. ${touchUI ? 'Two fingers move the map.' : ''}`],
   callin: () => ['Reinforcements', 'Fresh squads arrive on their own and use up your reserves. Run out with nobody left and the mission is lost.'],
+  posts: () => ['Pick where they arrive', `${touchUI ? 'Tap' : 'Click'} a command post's name tag to send fresh squads there.`],
   respawn: () => ['Riflemen never run out', 'The dead stay dead. Call a fresh squad with the rifle button.'],
 }
 let tipsSeen: Record<string, number> = {}; try { tipsSeen = JSON.parse(localStorage.getItem('kao2-tips') || '{}') || {} } catch (_) { /* */ }
@@ -296,6 +297,8 @@ function ui() {
   if (!sim) return
   const phone = phoneQ()
   updateCards()
+  // a second command post: teach the name tags once
+  if (!theater && !tipsSeen.posts && sim.commandPosts().length > 1) queueTip('posts')
   if (!theater) pumpTips()
   const sub = (b: HTMLElement, txt: string, cd = false) => { const e = b.querySelector('.sub')!; e.textContent = txt; e.classList.toggle('cd', cd) }
   const sm = sim; $('fieldcap').textContent = `Reserves ${sm.reserves}`

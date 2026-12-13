@@ -414,6 +414,15 @@ export const RANGE: { sandbox: CustomMap; frost: CustomMap; bootcamp: BootMap } 
         tips: { call: '{Tap} the rifle button for a fresh squad.' },
       },
       {
+        k: 'post',
+        name: '',
+        men: [],
+        cp: 0,
+        say: 'The mast is ours. Pick where fresh squads come in.',
+        after: 'Good.',
+        tips: { tap: 'Tap the mast tag.', going: 'On their way to the mast.' },
+      },
+      {
         k: 'tank',
         name: 'Olive tank',
         men: [{ k: 'tank', x: 1110, y: 690 }],
