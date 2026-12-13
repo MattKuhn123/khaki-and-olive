@@ -309,7 +309,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         cp: 0,
         say: 'The dead stay dead, but fresh squads come in on their own while your reserves last. One is on its way now!',
         after: '',
-        tips: { call: '{Tap} the rifle button for a fresh squad.' },
+        tips: { call: 'Fresh riflemen on their way. Hang tight.' },
       },
       {
         k: 'tank',
@@ -319,7 +319,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         say: 'Olive tank in {sector}! Bullets bounce off it. Bazookas are on their way. Send them at it!',
         after: 'Tank brewed up! Machine guns beat bazookas, bazookas beat tanks, tanks beat machine guns.',
         tips: {
-          call: '{Tap} Bazookas to call them in.',
+          call: 'More bazookas on their way. Hang tight.',
           pick: '{Tap} the bazooka card to pick it.',
           order: '{Drag} out a circle on the tank.',
           going: 'Bazookas going in. Kill that tank!',
@@ -333,7 +333,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         say: 'Roadblock on the track in {sector}. That\'s a job for engineers. They are on their way. Send them at the gate!',
         after: 'Gate open! Engineers also blow bridges, rig buildings, fix bridges and clear minefields.',
         tips: {
-          call: '{Tap} Engineers to call them in.',
+          call: 'More engineers on their way. Hang tight.',
           pick: '{Tap} the engineer card to pick it.',
           order: '{Hold} the gate to send them to work.',
           working: 'Engineers at work. Cover them!',
@@ -424,9 +424,9 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
     banner: ['Boot camp complete', 'The campaigns are waiting.'],
     end: ['Boot camp complete', 'You know the drill. The campaigns are waiting.'],
     briefing: {
-      pitch: 'A live-fire drill. Command walks you through every order, call-in and power, one at a time.',
+      pitch: 'A live-fire drill. Command walks you through every order, squad and power, one at a time.',
       short: 'A short live-fire drill. Command talks you through it on the radio, one step at a time. The lit-up button or map spot is your next move.',
-      intro: 'A short live-fire drill. Command talks you through orders, call-ins, support powers and flares. Each step waits until you have done it.',
+      intro: 'A short live-fire drill. Command talks you through orders, reinforcements, support powers and flares. Each step waits until you have done it.',
       tip: 'You cannot lose boot camp. Take your time.',
       rules: [
         'Follow the radio. The glowing button or map ring shows where to press next.',
