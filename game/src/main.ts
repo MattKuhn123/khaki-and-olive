@@ -155,8 +155,8 @@ function uiRadio() {
 
 // ---------------- tips (each shows once ever) ----------------
 const TIPS: Record<string, () => [string, string]> = {
-  select: () => ['Give an order', `${touchUI ? 'Tap a squad card, then hold on the ground' : 'Click a squad card, then right-click the ground'} on the map.`],
-  order: () => ['Send them to a spot', `${touchUI ? 'Hold on' : 'Right-click'} the ground, then drag: the drag's length is how far they may roam, its direction is where they face.`],
+  select: () => ['Give an order', `${touchUI ? 'Tap a squad card, then drag on the ground' : 'Click a squad card, then right-click the ground'} on the map.`],
+  order: () => ['Send them to a spot', `${touchUI ? 'Drag on' : 'Right-drag on'} the ground: the drag's length is how far they may roam, its direction is where they face. ${touchUI ? 'Two fingers move the map.' : ''}`],
   callin: () => ['Call in specials', 'MGs beat bazookas, bazookas beat tanks, tanks beat MGs.'],
   respawn: () => ['Riflemen never run out', 'The dead stay dead. Call a fresh squad with the rifle button.'],
 }
@@ -340,7 +340,7 @@ function ui() {
   const coEl = co?.el ? document.getElementById(co.el) : null
   if (coEl !== coachEl) { coachEl?.classList.remove('coach'); coEl?.classList.add('coach'); coachEl = coEl }
   rend.coach = co?.at ?? null
-  const coText = co ? co.text.replace(/\{Tap\}/g, tap).replace(/\{tap\}/g, tap.toLowerCase()).replace(/\{Hold\}/g, touchUI ? 'Hold on' : 'Right-click').replace(/\{hold\}/g, touchUI ? 'hold on' : 'right-click') : ''
+  const coText = co ? co.text.replace(/\{Tap\}/g, tap).replace(/\{tap\}/g, tap.toLowerCase()).replace(/\{Hold\}/g, touchUI ? 'Hold on' : 'Right-click').replace(/\{hold\}/g, touchUI ? 'hold on' : 'right-click').replace(/\{Drag\}/g, touchUI ? 'Drag' : 'Right-drag').replace(/\{drag\}/g, touchUI ? 'drag' : 'right-drag') : ''
   const cue = armedCall ? `<b>${tap} a lit command post</b> for the ${armedCall === 'rifles' ? 'riflemen' : STATS.specials[armedCall].label}. ${tap} its button again to cancel.`
     : armedPower && sim.request?.k === armedPower ? `<b>Flare up!</b> ${tap} ${powerText(armedPower).name} again to hit the flare, or ${tap.toLowerCase()} the map to aim it yourself.`
     : coText ? `<b>Drill:</b> ${coText}`
@@ -510,7 +510,12 @@ cv.addEventListener('pointerdown', e => {
     // a power is armed: this press is its aim point; dragging shapes it (plane direction) instead of panning
     if (armedPower && running && !sim.over) { const w = toWorld(e.clientX, e.clientY); rend.aim = { k: armedPower, from: w, to: w } }
   }
-  else if (ptrs.size === 2) { lpCancel(); rend.aim = null; drag = { pinch: true, moved: true } }
+  else if (ptrs.size === 2) {
+    // two fingers always move the map; one finger acts (tap picks, drag orders)
+    lpCancel(); rend.aim = null; cancelSpot()
+    const [a, b] = [...ptrs.values()]
+    drag = { two: true, moved: true, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, camX: rend.view.camX, camY: rend.view.camY }
+  }
 })
 cv.addEventListener('pointermove', e => {
   if (!sim) return
@@ -521,9 +526,27 @@ cv.addEventListener('pointermove', e => {
   }
   const pt = ptrs.get(e.pointerId); if (!pt || !drag) return
   pt.x = e.clientX; pt.y = e.clientY
-  if (drag.pinch) { /* a second finger: no pinch zoom, it only stops the pan */ }
+  if (drag.two) {
+    const v = [...ptrs.values()]; if (v.length < 2) return
+    const dx = (v[0].x + v[1].x) / 2 - drag.cx, dy = (v[0].y + v[1].y) / 2 - drag.cy
+    rend.view.camX = drag.camX - dx / rend.view.sc; rend.view.camY = drag.camY - dy / rend.view.sc; rend.updateView()
+  }
+  else if (drag.lock) { /* a finger left over from a two-finger pan, or an order that has been handled: does nothing */ }
   else if (rend.aim) { rend.aim.to = toWorld(e.clientX, e.clientY); if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 9) drag.moved = true }
-  else if (!drag.pinch) {
+  else if (e.pointerType !== 'mouse') {
+    // one finger, no power armed: a drag on open ground is an order (see finishSpot), never a pan
+    if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 9) {
+      drag.moved = true; lpCancel()
+      if (!sim || !running || sim.over || armedCall) { drag.lock = true; return }
+      if (!(selected && selected.members.some(m => m.alive))) {
+        drag.lock = true; wheelHint = 'Pick a squad to give orders. Two fingers move the map.'
+        setTimeout(() => { if (wheelHint.startsWith('Pick a squad')) { wheelHint = ''; ui() } }, 4000); ui(); return
+      }
+      drag.lpFired = true; pressOrder(drag.sx, drag.sy, e.pointerId)
+      if (spotDrag) { spotDrag.to = toWorld(e.clientX, e.clientY); spotDrag.moved = true; updateSpotAim() } else drag.lock = true
+    }
+  }
+  else {
     const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy
     if (!drag.moved && Math.hypot(dx, dy) > 9) { drag.moved = true; lpCancel() }
     if (drag.moved) { rend.view.camX = drag.camX - dx / rend.view.sc; rend.view.camY = drag.camY - dy / rend.view.sc; rend.updateView() }
@@ -532,7 +555,7 @@ cv.addEventListener('pointermove', e => {
 function endPtr(e: PointerEvent) {
   if (spotDrag && e.pointerId === spotDrag.id) { if (e.type === 'pointerup') finishSpot(); else cancelSpot(); lpCancel(); ptrs.delete(e.pointerId); if (ptrs.size === 0) drag = null; return }
   if (!ptrs.has(e.pointerId)) return
-  const tap = drag && !drag.moved && !drag.pinch && !drag.lpFired && ptrs.size === 1 && e.type === 'pointerup'
+  const tap = drag && !drag.moved && !drag.two && !drag.lpFired && ptrs.size === 1 && e.type === 'pointerup'
   const aim = rend.aim; if (ptrs.size <= 1) rend.aim = null
   lpCancel(); ptrs.delete(e.pointerId)
   // aimed power: fire on release at the press point, toward wherever the finger ended up
@@ -540,7 +563,7 @@ function endPtr(e: PointerEvent) {
     drag = null; orders.power(sim, armedPower, aim.from, aim.to); armedPower = null; drainEvents(); ui(); return
   }
   if (ptrs.size === 0) { drag = null; if (tap) tapAt(e) }
-  else if (ptrs.size === 1) { const [r] = [...ptrs.values()]; drag = { moved: true, sx: r.x, sy: r.y, camX: rend.view.camX, camY: rend.view.camY } }
+  else if (ptrs.size === 1) { const [r] = [...ptrs.values()]; drag = { moved: true, lock: true, sx: r.x, sy: r.y, camX: rend.view.camX, camY: rend.view.camY } }
 }
 cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr)
 // mouse wheel: one notch = one level, about the pointer (a touchpad's stream of small scrolls counts once per glide)
@@ -696,7 +719,7 @@ function briefShow(i: number) {
 }
 document.querySelectorAll<HTMLElement>('.btab').forEach(el => el.addEventListener('click', () => { if ($('pf').hidden) briefShow(+el.dataset.p!); else { manualPage(+el.dataset.p!); $('pfSheet').scrollTop = 0 } }))
 $('bPrev').addEventListener('click', () => (bPage ? briefShow(bPage - 1) : briefQuick()))
-document.querySelectorAll('.order-word').forEach(el => { const w = touchUI ? 'hold on' : 'right-click'; el.textContent = el.classList.contains('cap') ? w[0].toUpperCase() + w.slice(1) : w })
+document.querySelectorAll('.order-word').forEach(el => { const w = touchUI ? 'drag on' : 'right-drag on'; el.textContent = el.classList.contains('cap') ? w[0].toUpperCase() + w.slice(1) : w })
 if (!touchUI) document.querySelectorAll('.tap-word').forEach(el => (el.textContent = el.textContent === 'tap' ? 'click' : 'Click'))
 document.querySelectorAll<HTMLElement>('[data-stat]').forEach(el => { el.textContent = String(el.dataset.stat!.split('.').reduce((o: any, k) => o?.[k], STATS)) })
 function fitVV() { try { const h = window.visualViewport ? window.visualViewport.height : window.innerHeight; document.documentElement.style.setProperty('--vvh', Math.round(Math.min(h, window.innerHeight)) + 'px') } catch (_) { /* */ } }

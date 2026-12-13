@@ -290,11 +290,11 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
           { k: 'rifle', x: 790, y: 660 },
         ],
         cp: 0,
-        say: 'Welcome to boot camp, troops. Olive scouts in {sector}. Pick Rifles 1, then hold on them and drag out a circle!',
+        say: 'Welcome to boot camp, troops. Olive scouts in {sector}. Pick Rifles 1, then drag out a circle on them!',
         after: 'Clear. A squad hunts inside its circle, then holds there.',
         tips: {
           pick: '{Tap} Rifles 1 to pick it.',
-          order: '{Hold} {sector}, then drag out a circle.',
+          order: '{Drag} out a circle on {sector}.',
           going: 'Rifles 1 is on its way. Clear {sector}.',
         },
       },
@@ -317,7 +317,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         tips: {
           call: '{Tap} Bazookas to call them in.',
           pick: '{Tap} the bazooka card to pick it.',
-          order: '{Hold} the tank, then drag out a circle.',
+          order: '{Drag} out a circle on the tank.',
           going: 'Bazookas going in. Kill that tank!',
         },
       },
@@ -397,7 +397,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         after: 'Good. That squad will hold that spot and never stray from your circle.',
         tips: {
           pick: '{Tap} a squad to pick it.',
-          order: '{Hold} the ground and drag.',
+          order: '{Drag} out a circle on the ground.',
           going: '{squad} is on its way.',
         },
       },
