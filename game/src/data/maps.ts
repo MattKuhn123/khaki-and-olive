@@ -153,7 +153,7 @@ export interface CustomMap extends MapBase {
 }
 
 /** What a boot camp drill teaches (src/missions/bootcamp.ts says when each one is done). */
-export type BootKind = 'controls' | 'attack' | 'rifles' | 'tank' | 'engineer' | 'nest' | 'flare' | 'air' | 'defend' | 'fallback'
+export type BootKind = 'controls' | 'attack' | 'rifles' | 'post' | 'tank' | 'engineer' | 'nest' | 'flare' | 'air' | 'defend' | 'fallback'
 /** One boot camp drill. Text can use {sector} (where the drill's olive, or the gate, is),
  *  {squad} (the squad it's about), {secs} (seconds left), and {Tap} / {Hold} / {Drag} / {Pan} / {Zoom}
  *  (the right words for a phone or a mouse). */
@@ -324,6 +324,18 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         say: 'The dead stay dead, but fresh squads come in on their own while your reserves last. One is on its way now!',
         after: '',
         tips: { call: 'Fresh riflemen on their way. Hang tight.' },
+      },
+      {
+        k: 'post',
+        name: '',
+        men: [],
+        cp: 0,
+        say: 'We hold the Radio Mast now, so it is a command post too. You pick where fresh squads come in.',
+        after: 'Good. They come in at that post until you pick another.',
+        tips: {
+          tap: '{Tap} the RADIO MAST name tag to send fresh squads there.',
+          going: 'Fresh riflemen on their way to the Radio Mast.',
+        },
       },
       {
         k: 'tank',

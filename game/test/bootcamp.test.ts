@@ -47,6 +47,7 @@ function playThrough(sim: Sim) {
       case 'controls': for (const k of ['pan', 'zoom', 'pick', 'unpick'] as const) bootSaw(sim, k); break
       case 'attack': { const at = spot(d); sim.spotOrder(mine(sim)[0], at.x, at.y, 120) } each = every20(() => allAttack(sim, spot(d))); break
       case 'rifles': sim.tick(DT); expect(sim.riflesOnField()).toBe(3); break
+      case 'post': sim.setArrivePost('drillpost'); break
       case 'tank': { const baz = sim.squads.find(q => q.special === 'bazooka')!, at = spot(d); sim.spotOrder(baz, at.x, at.y, 120); each = every20(() => allAttack(sim, spot(d))); break }
       case 'engineer': { const eng = sim.squads.find(q => q.special === 'engineer')!; sim.orderJob(eng, sim.jobs.find(j => j.k === 'gate')!); break }
       case 'nest': { const n = spot(d); expect(sim.callPower('napalm', { x: n.x - 40, y: n.y }, { x: n.x + 60, y: n.y })).toBe(true); each = every20(() => allAttack(sim, n)); break }
@@ -101,6 +102,24 @@ describe('Boot camp: the tutorial', () => {
     expect(rangeBootcamp.coach!(sim, { picked: null, armed: null })?.text).toBe(def.tips.pick)
     const c = centroid(sim.aliveOf(q)); sim.spotOrder(q, c.x + 30, c.y, 80)
     expect(past(sim, 1, 60)).toBe(true)
+  })
+  it('"Choose where they arrive": the mast becomes a second post, and fresh riflemen come in there only once you tap its tag', () => {
+    bootFrom.drill = drills().findIndex(d => d.k === 'post')
+    const sim = boot(); until(sim, 'post', 5)
+    const cps = sim.commandPosts(), mast = cps.find(c => c.id === 'drillpost')!
+    expect(cps.length).toBe(2)
+    expect(sim.arrivalPost().id).toBe('rally') // until you pick, they still come to the trucks
+    const T = drills().find(d => d.k === 'post')!.tips
+    expect(rangeBootcamp.coach!(sim, { picked: null, armed: null })?.text).toBe(T.tap)
+    const before = sim.riflesOnField()
+    for (let t = 0; t < 10; t += DT) sim.tick(DT)
+    expect(step(sim)).toBe('post'); expect(sim.riflesOnField()).toBe(before) // nobody sent yet
+    sim.setArrivePost('drillpost')
+    expect(rangeBootcamp.coach!(sim, { picked: null, armed: null })?.text).toBe(T.going)
+    for (let t = 0; t < 10 && !sim.ms.postSq; t += DT) sim.tick(DT)
+    const c = centroid(sim.aliveOf(sim.ms.postSq))
+    expect(Math.hypot(c.x - mast.x, c.y - mast.y)).toBeLessThan(80) // they came in at the mast
+    expect(past(sim, sim.ms.di, 30)).toBe(true)
   })
   it('bazookas lost to the tank are replaced, so the drill can never get stuck', () => {
     bootFrom.drill = drills().findIndex(d => d.k === 'tank')

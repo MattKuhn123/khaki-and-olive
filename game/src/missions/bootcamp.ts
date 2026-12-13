@@ -14,7 +14,7 @@ import type { Squad } from '../sim/types'
 import type { Chip, Coach, MissionDef } from './types'
 
 /** Every kind of drill, in the game's own order. */
-export const BOOT_STEPS: BootKind[] = ['controls', 'attack', 'rifles', 'tank', 'engineer', 'nest', 'flare', 'air', 'defend', 'fallback']
+export const BOOT_STEPS: BootKind[] = ['controls', 'attack', 'rifles', 'post', 'tank', 'engineer', 'nest', 'flare', 'air', 'defend', 'fallback']
 export type BootStep = BootKind | 'done'
 
 /** Each kind of drill for the map lab: its name, when it's done, whether it brings olive, and the
@@ -23,6 +23,7 @@ export const BOOT_KINDS: Record<BootKind, { name: string; done: string; olive: b
   controls: { name: 'Move the map and pick', done: 'Done once the map has been moved and zoomed, and a squad picked and then unpicked.', olive: false, tips: { pan: 'Map not moved yet', zoom: 'Not zoomed yet', pick: 'Nothing picked yet', unpick: 'A squad picked, not unpicked yet' } },
   attack: { name: 'Send a squad in', done: 'Done when its olive are all dead.', olive: true, tips: { pick: 'Nothing picked yet', order: 'A squad picked, no order yet', going: 'Sent at the olive' } },
   rifles: { name: 'Fresh riflemen arrive', done: 'Done when a new rifle squad has arrived.', olive: false, tips: { call: 'While they are on their way' } },
+  post: { name: 'Choose where they arrive', done: 'Done when fresh riflemen come in at the new post. Makes the first radio mast, well or flag on the map a second command post of yours.', olive: false, tips: { tap: 'Arrivals still go to the base', going: 'Post picked, squad on its way' } },
   tank: { name: 'Bazookas vs a tank', done: 'Done when its olive are all dead.', olive: true, tips: { call: 'Bazookas lost, more on the way', pick: 'Bazookas out, not picked', order: 'Bazookas picked, no order yet', going: 'Bazookas sent at it' } },
   engineer: { name: 'Engineers open a gate', done: 'Done when the first gate on the map is open. Needs a gate (+ Gate tool).', olive: false, tips: { call: 'Engineers lost, more on the way', pick: 'Engineers out, not picked', order: 'Engineers picked, no job yet', working: 'At work on the gate' } },
   nest: { name: 'Napalm a nest', done: 'Done when its olive are all dead.', olive: true, tips: { arm: 'Napalm not armed yet', aim: 'Napalm armed' } },
@@ -61,6 +62,10 @@ const sentAt = (sim: Sim, p: Pt, s: Sector | null, only?: (q: Squad) => boolean)
 const specialSquad = (sim: Sim) => khakiSquads(sim).find(q => q.role === 'special' && sim.aliveOf(q).length)
 /** The middle of a drill's olive. */
 const spot = (d: BootDrill): Pt => centroid(d.men.length ? d.men : [{ x: 0, y: 0 }])
+/** The post the 'Choose where they arrive' drill hands you (once it has started). */
+const drillPost = (sim: Sim) => sim.points.find(p => p.id === 'drillpost')
+/** Its landmark on the map: the first radio mast, well or flag (not a flak gun). */
+const LANDMARK_NAMES: Record<string, string> = { mast: 'Radio Mast', well: 'Well', flag: 'Flag' }
 const gateJob = (sim: Sim) => sim.jobs.find(j => j.k === 'gate')
 /** Fill in a line's {sector}, {squad} and {secs}. */
 const fill = (s: string, v: { sector?: string; squad?: string; secs?: number }) =>
@@ -107,6 +112,12 @@ export function bootcampOn(M: () => BootMap): MissionDef {
       return
     }
     if (d.k === 'rifles') send(sim, 'rifles')
+    if (d.k === 'post') {
+      const lm = M().obstacles.find(o => o.k === 'post' && !!LANDMARK_NAMES[(o as { post?: string }).post ?? '']) as { post: string; x: number; y: number } | undefined
+      if (lm && !drillPost(sim)) sim.points.push({ id: 'drillpost', name: LANDMARK_NAMES[lm.post], x: lm.x, y: lm.y + 32, r: 75, owner: 'khaki', base: false, prog: 100, k: 0, o: 0 } as Sim['points'][number])
+      // arrivals go to the trucks until you pick the new post
+      const base = sim.points.find(p => p.base); if (base) sim.arrivePost = base.id
+    }
     const need = needs(d.k); if (need) send(sim, need)
     if (d.k === 'air') ms.airAt = 0
     if (d.k === 'fallback') {
@@ -122,6 +133,8 @@ export function bootcampOn(M: () => BootMap): MissionDef {
     controls: sim => CONTROLS.every(k => sim.ms.did?.[k]),
     attack: sim => wiped(sim, sim.ms.foe),
     rifles: sim => khakiSquads(sim).some(q => q.role === 'rifle' && q.calledAt >= sim.ms.t0),
+    // a rifle squad sent since the drill began, standing at the post you picked
+    post: sim => { const pt = drillPost(sim); return !pt || !!sim.ms.postSq && sim.aliveOf(sim.ms.postSq).length > 0 },
     tank: sim => wiped(sim, sim.ms.foe),
     engineer: sim => !gateJob(sim) || !!gateJob(sim)?.done,
     nest: sim => wiped(sim, sim.ms.foe),
@@ -144,7 +157,7 @@ export function bootcampOn(M: () => BootMap): MissionDef {
       ms.wait = null
       const i = ms.step == null ? Math.min(bootFrom.drill, D.length) : ms.di + 1
       if (i >= D.length) { ms.step = 'done'; ms.doneAt = sim.t; sim.radio('CMD', M().bye, { kind: 'good' }); sim.banner(M().banner[0], M().banner[1]); return }
-      ms.di = i; ms.step = D[i].k; ms.t0 = sim.t; ms.foe = null
+      ms.di = i; ms.step = D[i].k; ms.t0 = sim.t; ms.foe = null; ms.postSq = undefined
       start(sim, D[i])
       return
     }
@@ -152,6 +165,10 @@ export function bootcampOn(M: () => BootMap): MissionDef {
     // the squad the drill needs got killed (bazookas lost to the tank, say): send another so the drill can't get stuck
     const need = d && needs(d.k)
     if (need && !khakiSquads(sim).some(q => q.special === need) && sim.t - (ms.sentAt ?? -99) > 4) { ms.sentAt = sim.t; send(sim, need) }
+    // the post drill: once you've picked the new post, fresh riflemen are sent there
+    if (d?.k === 'post' && !ms.postSq && sim.arrivePost === drillPost(sim)?.id && sim.t - (ms.sentAt ?? -99) > 4) {
+      ms.sentAt = sim.t; sim.rifles.readyAt = 0; ms.postSq = sim.callRifles() ?? undefined
+    }
     if (d && DONE[d.k](sim)) {
       sim.emit({ e: 'radioDone', key: 'drill' })
       if (d.after) sim.radio('CMD', d.after)
@@ -187,7 +204,7 @@ export function bootcampOn(M: () => BootMap): MissionDef {
     get powers() { return M().powers },
     get standardPowers() { return M().standardPowers },
     get specials() { return M().specials },
-    roster: [{ id: 'rifles', start: true }, { id: 'rifles', start: true }, { id: 'rifles' }, { id: 'bazooka' }, { id: 'engineer' }],
+    roster: [{ id: 'rifles', start: true }, { id: 'rifles', start: true }, { id: 'rifles' }, { id: 'rifles' }, { id: 'bazooka' }, { id: 'engineer' }],
     reserves: 99,
     noAuto: true,
     get medals() { return M().medals },
@@ -232,6 +249,11 @@ export function bootcampOn(M: () => BootMap): MissionDef {
           return { text: tip('order'), at: here ? sectorCenter(sim.grid, here) : foeAt }
         }
         case 'rifles': return { text: tip('call'), }
+        case 'post': {
+          const pt = drillPost(sim), at = pt ? { x: pt.x, y: pt.y - pt.r } : undefined
+          if (pt && sim.arrivePost === pt.id) return { text: tip('going'), at: { x: pt.x, y: pt.y } }
+          return { text: tip('tap'), at }
+        }
         case 'tank': {
           const baz = khakiSquads(sim).find(q => q.special === 'bazooka')
           if (!baz) return { text: tip('call'), at: foeAt }
