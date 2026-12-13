@@ -657,6 +657,11 @@ Regenerate with `npm run rulebook`.
 - ✓ With reserves left, losing the whole field is not the end: the next squad comes
 - ✓ You pick where they come in when you hold more than one command post: tap one
 
+## Reserves: what is on its way
+
+- ✓ Each empty place on the roster shows as incoming, with how long until it can come and why it is held back
+- ✓ Nothing is incoming once the roster is full
+
 ## Saved games
 
 - ✓ A saved bot game plays back exactly the same, order for order, to the same end

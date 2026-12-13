@@ -480,6 +480,26 @@ export class Sim {
       if (got) { this.lastArrive = this.t; return }
     }
   }
+  /** What is on its way: one entry per empty place on the roster, in roster order. `secs` is the wait until it can come
+   *  (0 when it is ready now); `blocked` says why it can't come at all right now. */
+  incoming(): { id: 'rifles' | SpecialId; label: string; secs: number; blocked: 'reserves' | 'full' | null }[] {
+    if (this.over || this.noAuto) return []
+    const out: { id: 'rifles' | SpecialId; label: string; secs: number; blocked: 'reserves' | 'full' | null }[] = []
+    const seen = new Set<string>()
+    for (const sl of this.slots) {
+      if (seen.has(sl.id)) continue
+      seen.add(sl.id)
+      const n = this.vacancies(sl.id as 'rifles' | SpecialId)
+      const ready = sl.id === 'rifles' ? this.rifles.readyAt : this.specials[sl.id as SpecialId]?.readyAt ?? 0
+      const label = sl.id === 'rifles' ? 'Rifles' : STATS.specials[sl.id as SpecialId]?.short ?? sl.id
+      for (let i = 0; i < n; i++) {
+        const at = Math.max(ready, this.lastArrive + STATS.reserves.gap)
+        const blocked = this.fieldFull() ? 'full' : this.reserves < this.costOf(sl.id as 'rifles' | SpecialId) ? 'reserves' : null
+        out.push({ id: sl.id as 'rifles' | SpecialId, label, secs: Math.max(0, Math.ceil(at - this.t)), blocked })
+      }
+    }
+    return out
+  }
   /** Lost for good: nobody of yours left on the field and the reserves can't pay for another squad. */
   private outOfReserves() {
     if (!this.everFielded || this.squadsOnField() > 0) return false
