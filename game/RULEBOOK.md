@@ -32,7 +32,6 @@ Regenerate with `npm run rulebook`.
 - ✓ A drill taken out of the list is skipped, and the drill counter counts what is left
 - ✓ Command says the drill's own lines, with {sector} filled in where its olive stand
 - ✓ The radio strip's hints are the drill's own tips, with {Tap} and {Hold} left for the screen to fill in
-- ✓ A drill marked dug in starts with its olive already in their foxholes
 - ✓ "Play from this drill" starts boot camp at that drill
 - ✓ The engineer drill needs a gate on the map; with none it is skipped
 - ✓ Every drill has a hint for each moment the lab names, and no others
@@ -474,7 +473,6 @@ Regenerate with `npm run rulebook`.
 - ✓ 3 gunships (5 CP) fly out from HQ at 240 px/s and hover in a ring 40 px round the mark
 - ✓ They shoot olive men within 75 px of the mark for 7 s, then fly back to HQ
 - ✓ Each heli fires a round every 0.12 s; a round hits 50% of the time for 12 damage (x0.1 on tanks) and pins by 0.12
-- ✓ Foxholes and cover don't help against gunships: they shoot from above
 - ✓ Olive machine guns and bazookas shoot back: they hit a heli 40% of the time; bullets do x0.35, rockets hit in full; each heli has 320 health
 - ✓ A heli down to 40% health breaks off and flies home early
 - ✓ A wrecked heli spins down for 1.6 s, then crashes: 120 damage across 50 px, never to khaki
@@ -586,7 +584,6 @@ Regenerate with `npm run rulebook`.
 
 - ✓ A squad with an olive tank within 230 px asks for air, or else arty, and the flare lands on the tank
 - ✓ Enemies farther than 230 px don't count
-- ✓ At least 2 dug-in enemies nearby: it asks for napalm, or else arty
 - ✓ Down to 50% of its men with enemies near, it asks for heli, or else smoke, or else supply
 - ✓ Half its men pinned with enemies near: it asks for arty, or else smoke
 - ✓ Shot at in the last 3 s with no enemy in sight: it asks for uav over itself
@@ -633,14 +630,14 @@ Regenerate with `npm run rulebook`.
 - ✓ The radio speaks in sectors: first contact names the sector the enemy is in
 - ✓ Fall back (the ↩ next to the squad cards) sends the squad running back to where it came in
 
-## Digging in: sit still 20 s and you get tougher
+## Spot orders: press a spot, drag
 
-- ✓ A soldier who hasn't walked for 20 s is dug in; walking anywhere loses it
-- ✓ Either side digs in; tanks never do
-- ✓ Dug-in men take x0.6 damage from bullets, rockets, shells and grenades
-- ✓ Dug-in men get x0.5 of the pinning from fire landing near them
-- ✓ Flames, artillery and airstrikes ignore it
-- ✓ A squad that is mostly dug in shows "Dug in" and says so on the radio
+- ✓ A squad goes to the spot, and the circle is the drag's length, between 60 and 320 px
+- ✓ Once there, the men face the way the drag pointed
+- ✓ With no drag they face the nearest enemy they know of, else the way they walked
+- ✓ A squad hunts known enemies inside the circle and ignores the walk-by beyond it
+- ✓ The sector holding the spot is its name on the radio
+- ✓ Men never dig in: sitting still changes nothing
 
 ## Report card
 

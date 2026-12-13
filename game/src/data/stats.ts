@@ -94,7 +94,7 @@ export const STATS = {
     still: 0.9,              // standing still
     scrub: 0.55,             // in scrub
     smoke: 0.35,             // in smoke
-    lyingLow: 0.6,           // his squad has settled quietly in cover (a Move or a dig-in that's done, and nobody has shot at them lately)
+    lyingLow: 0.6,           // his squad has settled quietly in cover (a Move or a spot order that's done, and nobody has shot at them lately)
     tank: 1.15,              // tanks are big and loud: seen from further, and nothing hides them
   },
   // A bullet that misses keeps flying. It can hit the first other soldier
@@ -116,10 +116,10 @@ export const STATS = {
     escort:   { speed: 1.0, ring: 38 }, // follow a friendly unit, spread round it at `ring`
   },
 
-  // ---------------- Digging in ----------------
-  // Any soldier (either side, not tanks) who hasn't walked for `time` seconds is dug in:
-  // he takes x`damage` damage and x`suppression` pinning. Flames, artillery and airstrikes ignore it.
-  digIn: { time: 20, damage: 0.6, suppression: 0.5 },
+  // ---------------- Spot orders ----------------
+  // The player presses a spot and drags: the squad goes to the spot, may roam up to the drag's length from it
+  // (never under `minRadius`, which is also what a plain tap gets, never over `maxRadius`) and faces the drag's way.
+  spot: { minRadius: 60, maxRadius: 320 },
 
   // Jams: a man who can't make headway (crowd, tank in the way) skips a waypoint that's within `near`
   // after `skip` seconds, and settles where he is after `giveUp` seconds.
@@ -145,7 +145,7 @@ export const STATS = {
     mg:      { label: 'MG team',  short: 'MG',      beats: 'beats bazookas', men: ['mg', 'mg'],           pool: 5, cooldown: 15, firstReady: 0 },
     bazooka: { label: 'Bazookas', short: 'Bazooka', beats: 'beats tanks',    men: ['bazooka', 'bazooka'], pool: 5, cooldown: 15, firstReady: 0 },
     tank:    { label: 'Tank',     short: 'Tank',    beats: 'beats MGs',      men: ['tank'],               pool: 3, cooldown: 40, firstReady: 20 },
-    // The flamethrower: a panic button that burns out dug-in defenders.
+    // The flamethrower: a panic button that burns out defenders in cover.
     flame:   { label: 'Flamer',   short: 'Flame',   beats: 'burns cover',    men: ['flame'],              pool: 2, cooldown: 70, firstReady: 40 },
     // Engineers: only on maps with engineer jobs (a special whose men are all engineers is left out everywhere else).
     engineer: { label: 'Engineers', short: 'Eng',   beats: 'map jobs',       men: ['engineer', 'engineer'], pool: 2, cooldown: 45, firstReady: 0 },
@@ -198,16 +198,15 @@ export const STATS = {
   // A khaki squad in trouble pops a red flare and radios for the power that fits its trouble.
   // You get one tap to jump to the flare and a second to send the power there (normal cost).
   // Every `check` s each squad looks at the enemies it knows of within `range` px. Its trouble,
-  // first match wins: armor (an olive tank), dug (at least `dug` dug-in enemies), losing (down to
+  // first match wins: armor (an olive tank), losing (down to
   // `losing` of its men with enemies near), pinned (half its men pinned, enemies near), blind
   // (shot at in the last `blind` s with no enemy in sight). It asks for the first power in
   // `wants` that you brought and can pay for right now. The flare burns `expire` s.
   // One request at a time; none sooner than `gap` s after the last, a squad waits `squadGap` s.
   requests: {
-    check: 1, range: 230, expire: 12, gap: 20, squadGap: 45, dug: 2, losing: 0.5, blind: 3,
+    check: 1, range: 230, expire: 12, gap: 20, squadGap: 45, losing: 0.5, blind: 3,
     wants: {
       armor: ['air', 'arty'],
-      dug: ['napalm', 'arty'],
       losing: ['heli', 'smoke', 'supply'],
       pinned: ['arty', 'smoke'],
       blind: ['uav'],

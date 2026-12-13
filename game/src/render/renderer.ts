@@ -87,8 +87,8 @@ export class Renderer {
   orderFlash: { x: number; y: number; t0: number } | null = null
   shake = 0; flash = 0
   tagRects: { sq: Squad; x: number; y: number; w: number; h: number; edge?: boolean }[] = [] // edge: a chip for a squad off screen
-  /** the sector the Attack / Defend pop-up is open on */
-  pickSector: Sector | null = null
+  /** A spot order being given: pressed at `from`, finger now at `to` (world px); r is the circle's radius so far. */
+  spotAim: { from: { x: number; y: number }; to: { x: number; y: number }; r: number; face: number | null } | null = null
   mouse: { x: number; y: number } | null = null; armedPreview = false
   /** The power being aimed right now: pressed at `from`, finger now at `to` (world px). */
   aim: { k: string; from: { x: number; y: number }; to: { x: number; y: number } } | null = null
@@ -561,6 +561,7 @@ export class Renderer {
     for (const sh of sim.shells) { const left = sh.land - sim.t; if (left < 1.6) { const f = 1 - left / 1.6; ctx.strokeStyle = rgba(sh.run?.k === 'arty' ? POWERS.arty.ring! : '#e27a3b', 0.3 + 0.6 * f); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sh.x, sh.y, 48 * (1 - f * 0.6), 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(sh.x, sh.y, 3, 0, 7); ctx.stroke() } }
     const selSet = new Set(sel.squads)
     if (this.hud) this.drawSectors(selSet)
+    this.drawSpotAim()
     if (this.hud) for (const sq of sim.squads) if (sq.side === 'khaki' && sq.role !== 'ally') this.drawOrder(sq, selSet.has(sq))
     const showAll = !!sim.over || this.reveal
     ctx.font = '600 10px "IBM Plex Mono", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
@@ -598,7 +599,6 @@ export class Renderer {
       else ctx.ellipse(m.x, m.y, 11 * fk, 5 * fk, 0, 0, 7)
       ctx.stroke()
     }
-    for (const s of shown) if (sim.dugIn(s)) this.drawFoxhole(s, fig)
     if (fig) {
       for (const s of shown) this.drawShadow(s)
       const list: { y: number; f: () => void }[] = []
@@ -821,6 +821,7 @@ export class Renderer {
     const tint = new Map<string, { s: Sector; atk: boolean; sel: boolean }>()
     for (const sq of sim.squads) {
       const o = sq.order; if (sq.side !== 'khaki' || sq.role === 'ally' || !o.sector || !sq.members.some(m => m.alive)) continue
+      if (o.sector.spot) { this.drawSpot(o.sector.spot, selSet.has(sq) ? 0.85 : 0.45); continue }
       const k = sectorName(o.sector) + '/' + (o.sector.part ?? ''), t = tint.get(k), atk = o.goal === 'attack'
       tint.set(k, { s: o.sector, atk: atk || !!t?.atk, sel: selSet.has(sq) || !!t?.sel })
     }
@@ -839,26 +840,33 @@ export class Renderer {
     for (let i = 1; i < g.cols; i++) if (g.xs[i] >= x0 && g.xs[i] <= x1) { ctx.moveTo(g.xs[i], a0(y0)); ctx.lineTo(g.xs[i], y1) }
     for (let j = 1; j < g.rows; j++) if (g.ys[j] >= y0 && g.ys[j] <= y1) { ctx.moveTo(a0(x0), g.ys[j]); ctx.lineTo(x1, g.ys[j]) }
     ctx.stroke(); ctx.setLineDash([])
-    if (this.pickSector) {
-      const r = sectorRect(g, this.pickSector), half = this.pickSector.part != null
-      ctx.fillStyle = `rgba(244,232,196,${half ? 0.3 : 0.12})`; for (const q of sim.secRects(this.pickSector)) ctx.fillRect(q.x, q.y, q.w, q.h)
-      // a sector split by a cliff: the side you didn't press goes dim, so it's plain which side they'll go to
-      if (half) { ctx.fillStyle = 'rgba(24,22,14,.3)'; for (let k = 0; k < sim.parts(this.pickSector).n; k++) if (k !== this.pickSector.part) for (const q of sim.secRects({ ...this.pickSector, part: k })) ctx.fillRect(q.x, q.y, q.w, q.h) }
-      ctx.strokeStyle = `rgba(244,232,196,${half ? 0.45 : 0.9})`; ctx.lineWidth = 2 / sc; ctx.strokeRect(r.x, r.y, r.w, r.h)
-    }
   }
-  /** A dug-in man: a low ring of sandbags round him, open at the back. */
-  private drawFoxhole(s: Unit, fig: boolean) {
-    const ctx = this.ctx, k = fig ? this.FS * this.own(s.kind) : Math.max(1, LOOK.iconSize / this.view.sc / 9), r = (fig ? 11 : 9) * k
-    ctx.save(); ctx.translate(s.x, s.y + (fig ? 1 * k : 0)); if (fig) ctx.scale(1, 0.6)
-    ctx.fillStyle = 'rgba(70,48,18,.28)'; ctx.beginPath(); ctx.arc(0, 0, r + 3 * k, 0, 7); ctx.fill()
-    for (let a = -2.1; a <= 2.11; a += 0.6) {
-      const ang = s.face + a, x = Math.cos(ang) * r, y = Math.sin(ang) * r
-      ctx.save(); ctx.translate(x, y); ctx.rotate(ang + Math.PI / 2)
-      ctx.fillStyle = '#6e5c3a'; rr(ctx, -4 * k, -2.3 * k, 8 * k, 4.6 * k, 1.8 * k); ctx.fill()
-      ctx.fillStyle = 'rgba(222,204,158,.6)'; rr(ctx, -3.3 * k, -2 * k, 6.6 * k, 1.9 * k, 1 * k); ctx.fill()
-      ctx.restore()
-    }
+  /** A spot order's circle: where they go, how far they may roam from it, the way they face. */
+  private drawSpot(sp: { x: number; y: number; r: number; face: number }, a: number) {
+    const ctx = this.ctx, sc = this.view.sc, col = '226,122,59'
+    ctx.save()
+    ctx.fillStyle = `rgba(${col},${a * 0.16})`; ctx.beginPath(); ctx.arc(sp.x, sp.y, sp.r, 0, 7); ctx.fill()
+    ctx.strokeStyle = `rgba(${col},${a})`; ctx.lineWidth = 1.6 / sc; ctx.setLineDash([7 / sc, 5 / sc]); ctx.stroke(); ctx.setLineDash([])
+    this.drawFacing(sp.x, sp.y, sp.r, sp.face, `rgba(${col},${Math.min(1, a + 0.1)})`)
+    ctx.fillStyle = `rgba(${col},${Math.min(1, a + 0.1)})`; ctx.beginPath(); ctx.arc(sp.x, sp.y, 3.2 / sc, 0, 7); ctx.fill()
+    ctx.restore()
+  }
+  /** An arrow from the spot to the circle's edge, pointing the way they face. */
+  private drawFacing(x: number, y: number, r: number, face: number, col: string) {
+    const ctx = this.ctx, sc = this.view.sc, ex = x + Math.cos(face) * r, ey = y + Math.sin(face) * r, h = 9 / sc
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2 / sc
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke()
+    ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex - Math.cos(face - 0.5) * h, ey - Math.sin(face - 0.5) * h); ctx.lineTo(ex - Math.cos(face + 0.5) * h, ey - Math.sin(face + 0.5) * h); ctx.closePath(); ctx.fill()
+  }
+  /** While the player presses and drags to give a spot order: the circle and the facing arrow. */
+  private drawSpotAim() {
+    const a = this.spotAim; if (!a) return
+    const ctx = this.ctx, sc = this.view.sc
+    ctx.save()
+    ctx.fillStyle = 'rgba(244,232,196,.14)'; ctx.beginPath(); ctx.arc(a.from.x, a.from.y, a.r, 0, 7); ctx.fill()
+    ctx.strokeStyle = 'rgba(244,232,196,.95)'; ctx.lineWidth = 2 / sc; ctx.stroke()
+    if (a.face != null) this.drawFacing(a.from.x, a.from.y, a.r, a.face, 'rgba(244,232,196,.95)')
+    ctx.fillStyle = 'rgba(244,232,196,.95)'; ctx.beginPath(); ctx.arc(a.from.x, a.from.y, 3.5 / sc, 0, 7); ctx.fill()
     ctx.restore()
   }
   private drawPoint(pt: Sim['points'][number]) {
@@ -950,7 +958,7 @@ export class Renderer {
     if (sq.status) { const h: Heat = /HALTED/.test(sq.status) ? 'hot' : 'calm'; return [sq.status, h === 'hot' ? '#e27a3b' : /WAITING/.test(sq.status) ? '#f3e3a6' : '#ebe4cf', h] }
     const sim = this.sim!, a = sim.activity(sq), h = heatOf(a)
     const t = ACT_LABEL[a].toUpperCase()
-    const col = h === 'hot' ? '#e27a3b' : h === 'busy' ? '#f3e3a6' : a === 'cover' || a === 'dugin' ? '#9fb7c9' : a === 'waiting' ? '#a29c86' : '#ebe4cf'
+    const col = h === 'hot' ? '#e27a3b' : h === 'busy' ? '#f3e3a6' : a === 'cover' ? '#9fb7c9' : a === 'waiting' ? '#a29c86' : '#ebe4cf'
     return [t, col, h]
   }
   /** A squad's red flare: it arcs out from the squad, then burns and smokes on the spot until it's answered or burns out. */

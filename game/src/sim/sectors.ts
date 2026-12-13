@@ -1,10 +1,13 @@
 // The map is split into a grid of sectors, named like a field map: letters across
 // the top (A, B, C...), numbers down the side (1, 2, 3...). A1 is the top-left.
-// Every order the player gives is "Attack C3" or "Defend A2".
+// The player orders a spot (press, drag: see Spot); sectors name the places on the radio and in briefings,
+// and map scripts can still order "Attack C3" or "Defend A2".
 import type { Pt } from './geom'
 
+/** A spot order's circle: the squad goes to (x, y), may roam up to r from it, and faces `face` (radians) once there. */
+export interface Spot { x: number; y: number; r: number; face: number }
 /** part: when a cliff or water cuts the sector, which side of it (see sector-parts.ts). Left out = all of it. */
-export interface Sector { i: number; j: number; part?: number }
+export interface Sector { i: number; j: number; part?: number; spot?: Spot }
 /** xs / ys: where each column and row starts and ends, so xs has cols + 1 entries (0 ... map width).
  *  Lines can be uneven, so a map's sectors can follow its ground (a whole village in one sector). */
 export interface Grid { cols: number; rows: number; xs: number[]; ys: number[] }

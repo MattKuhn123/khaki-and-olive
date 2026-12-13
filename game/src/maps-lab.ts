@@ -345,7 +345,7 @@ const TOOLS: { id: Tool; label: string; help: string }[] = [
   { id: 'scrub', label: '+ Scrub', help: 'Click the map to drop scrub: soft cover that hides men, walk-through.' },
   { id: 'bld', label: '+ Building', help: 'Click the map to drop a building: hard cover, blocks sight and movement.' },
   { id: 'bags', label: '+ Sandbags', help: 'Click the map to drop a sandbag wall: hard cover, low, see over it.' },
-  { id: 'squad', label: '+ Olive squad', help: 'Click the map to drop a new olive squad (3 riflemen, dug in).' },
+  { id: 'squad', label: '+ Olive squad', help: 'Click the map to drop a new olive squad (3 riflemen).' },
   { id: 'ally', label: '+ Ally squad', help: 'Click the map to drop a friendly squad (4 riflemen, blue-gray) that fights on its own: the player can\'t order it. Pick it to cut it off, give it a route or a time to turn up.' },
   { id: 'pill', label: '+ Pillbox', help: 'Click the map to drop a concrete pillbox with an olive crew that never leaves it. Pick it to choose MG or bazookas. Send a tank at an MG, pin bazookas with MGs and rush them; flamers burn out either.' },
   { id: 'flak', label: '+ Flak gun', help: 'Click the map to drop a flak gun. While its crew lives, planes, drops and gunships inside its red circle may be shot down. Artillery still works. Drag the dot on the circle to size it.' },
@@ -908,7 +908,7 @@ function pickedPane() {
   } else if (s.t === 'man' || s.t === 'gar') {
     const G = gar(s.g)!
     const dr = drillOf(s.g)
-    if (dr) h += `<p class="note">Drill ${s.g - DRILL + 1}: ${esc(BOOT_KINDS[dr.k].name)}. They turn up when the drill starts${dr.dug ? ', already dug in' : ''}. Their name and the rest of the drill are on the Drills tab.</p><div class="btns"><button id="toDrill">Open it on the Drills tab</button></div>`
+    if (dr) h += `<p class="note">Drill ${s.g - DRILL + 1}: ${esc(BOOT_KINDS[dr.k].name)}. They turn up when the drill starts. Their name and the rest of the drill are on the Drills tab.</p><div class="btns"><button id="toDrill">Open it on the Drills tab</button></div>`
     else h += `<div class="row"><label for="fname">Name</label><input id="fname" value="${esc(G.name)}" style="width:150px"></div><div class="row"><label for="fkey">Map letter</label><input id="fkey" value="${esc(G.key)}" maxlength="2" style="width:84px"></div>`
     h += `<h3>Men (${G.men.length})</h3>` + KINDS.map(k => `<div class="men"><span>${KIND_NAME[k]}</span><button data-add="${k}" aria-label="Add a ${KIND_NAME[k]}">+</button><button data-rem="${k}" aria-label="Remove a ${KIND_NAME[k]}">−</button><b>${G.men.filter(m => m.k === k).length}</b></div>`).join('')
     if (s.t === 'man') {
@@ -916,14 +916,14 @@ function pickedPane() {
       h += `<h3>This man</h3><div class="row"><label for="fkind">Type</label><select id="fkind">${KINDS.map(k => `<option value="${k}" ${k === m.k ? 'selected' : ''}>${KIND_NAME[k]}</option>`).join('')}</select></div>`
     }
     const route = !dr ? D().garrisons[s.g]?.route : undefined
-    if (dr || !G.ally) h += `<p class="note" style="margin-top:6px">${dr ? 'Drag the squad’s tag to move them all, or one man to move just him.' : route ? `A patrol: it walks its ${route.length} stops round and round until it runs into khaki, then fights where it is. Drag the stops on the map (show Olive plan).` : 'Dug in where it stands. Drag the squad’s tag to move them all, or one man to move just him.'}</p>`
+    if (dr || !G.ally) h += `<p class="note" style="margin-top:6px">${dr ? 'Drag the squad’s tag to move them all, or one man to move just him.' : route ? `A patrol: it walks its ${route.length} stops round and round until it runs into khaki, then fights where it is. Drag the stops on the map (show Olive plan).` : 'Holds where it stands. Drag the squad’s tag to move them all, or one man to move just him.'}</p>`
     const AL = !dr && G.ally ? D().garrisons[s.g] : null
     if (AL) {
       h += `<p class="note" style="margin-top:6px">An ally: khaki in blue-gray plastic, no squad card, never takes orders. ${AL.cut ? 'Cut off: it holds where it stands until the player’s men reach it with no olive close; that frees it (+' + STATS.allies.reward + ' command points) and then ' : 'It '}${route ? `pushes through its ${route.length} stops once, fighting as it goes, and holds the last (show Olive plan to drag them).` : 'digs in where it stands and holds.'}</p>`
       h += `<div class="row"><label for="fcut">Cut off<small>Needs rescuing: a side bonus, never the goal.</small></label><input type="checkbox" id="fcut" ${AL.cut ? 'checked' : ''}></div>`
       h += `<div class="row"><label for="fat">Turns up at<small>Minutes:seconds in, where it's placed (say, the map's edge). Empty: there from the start.</small></label><input id="fat" value="${AL.at ? mmss(AL.at) : ''}" placeholder="from the start" style="width:84px"></div>`
       h += `<div class="btns"><button id="patrol">${route ? 'No route: hold here' : 'Give it a route'}</button></div>`
-    } else if (!dr) h += `<div class="btns"><button id="patrol">${route ? 'Stop patrolling: dig in' : 'Make it a patrol'}</button></div>`
+    } else if (!dr) h += `<div class="btns"><button id="patrol">${route ? 'Stop patrolling: hold here' : 'Make it a patrol'}</button></div>`
     if (dr) { if (s.t === 'man' && G.men.length > 1) h += del('Delete this man') }
     else h += del(s.t === 'man' ? 'Delete this man' : 'Delete the squad')
     pane.innerHTML = h
@@ -955,7 +955,7 @@ function pickedPane() {
     const r = d.garrisons[s.g].route!
     const ally = !!d.garrisons[s.g].ally
     h += `<p class="note">${esc(d.garrisons[s.g].name)} ${ally ? 'pushes from stop to stop once and holds the last.' : 'walks from stop to stop and round again.'}</p><div class="btns"><button id="addStop">Add a stop after this one</button></div>`
-    h += del(r.length > 2 ? 'Delete this stop' : ally ? 'No route: hold here' : 'Stop patrolling: dig in')
+    h += del(r.length > 2 ? 'Delete this stop' : ally ? 'No route: hold here' : 'Stop patrolling: hold here')
     pane.innerHTML = h
     $('addStop').addEventListener('click', () => { const a = r[s.i], b = r[(s.i + 1) % r.length]; r.splice(s.i + 1, 0, { x: clampX((a.x + b.x) / 2 + 30), y: clampY((a.y + b.y) / 2 + 30) }); sel = { t: 'route', g: s.g, i: s.i + 1 }; changed(false); buildPane() })
   } else if (s.t === 'rally') {
@@ -1221,7 +1221,7 @@ function blankDrill(k: BootKind): BootDrill {
   const was = (DEF.bootcamp as BootMap).drills.find(d => d.k === k)
   if (was) return clone(was)
   const c = { x: round(W() / 2), y: round(H() / 2) }
-  return { k, name: BOOT_KINDS[k].olive ? 'Olive squad' : '', men: BOOT_KINDS[k].olive ? [{ k: k === 'tank' ? 'tank' : 'rifle', ...c }] : [], dug: false, cp: 0, say: '', after: '', tips: Object.fromEntries(Object.keys(BOOT_KINDS[k].tips).map(t => [t, ''])) }
+  return { k, name: BOOT_KINDS[k].olive ? 'Olive squad' : '', men: BOOT_KINDS[k].olive ? [{ k: k === 'tank' ? 'tank' : 'rifle', ...c }] : [], cp: 0, say: '', after: '', tips: Object.fromEntries(Object.keys(BOOT_KINDS[k].tips).map(t => [t, ''])) }
 }
 function drillsPane() {
   const B = BC(), was = DEF.bootcamp as BootMap, pane = $('pane')
@@ -1241,7 +1241,6 @@ function drillsPane() {
       h += `<div class="row txt"><label for="dname${i}">Olive squad</label><input id="dname${i}" value="${esc(d.name)}"></div>`
       const count = KINDS.map(k => [k, d.men.filter(m => m.k === k).length] as const).filter(([, n]) => n).map(([k, n]) => `${n} ${KIND_NAME[k]}`).join(', ')
       h += `<div class="btns"><button data-show="${i}">Show them on the map</button><span class="note">${count || 'nobody'}</span></div>`
-      h += `<div class="row"><label for="ddug${i}">Start dug in<small>As if they'd sat there a while: bullets do less. Fire, artillery and bombs ignore it.</small></label><input type="checkbox" id="ddug${i}" ${d.dug ? 'checked' : ''}></div>`
     }
     h += num(`dcp${i}`, 'Top up command points to', d.cp, { min: 0, max: STATS.commandPoints.max, was: w?.cp, help: '0: leave them as they are' })
     h += `<h3>Hints on the radio strip</h3>`
@@ -1260,8 +1259,6 @@ function drillsPane() {
     for (const key of Object.keys(BOOT_KINDS[d.k].tips)) text(`dtip${i}-${key}`, v => { d.tips[key] = v })
     const nm = document.getElementById(`dname${i}`) as HTMLInputElement | null
     nm?.addEventListener('change', () => { d.name = nm.value.trim() || d.name; changed(false); buildPane() })
-    const dug = document.getElementById(`ddug${i}`) as HTMLInputElement | null
-    dug?.addEventListener('change', () => { d.dug = dug.checked; changed(false); buildPane() })
     onNum(`dcp${i}`, v => { d.cp = Math.max(0, Math.min(STATS.commandPoints.max, Math.round(v))) })
   })
   pane.querySelectorAll<HTMLDetailsElement>('details.drill').forEach(el => el.addEventListener('toggle', () => { const i = +el.dataset.d!; if (el.open) openDrills.add(i); else openDrills.delete(i) }))

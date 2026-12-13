@@ -30,18 +30,6 @@ describe('Squads call for support with a flare', () => {
     for (const m of sq.members) m.y += STATS.requests.range - 150 + 20 // the squad backs off out of range
     expect(sim.trouble(sq)).toBeNull()
   })
-  it(`at least ${STATS.requests.dug} dug-in enemies nearby: it asks for ${STATS.requests.wants.dug.join(', or else ')}`, () => {
-    const { sim, sq } = setup()
-    const ol = place(sim, 'olive', Array(STATS.requests.dug).fill('rifle'), 420, 260)
-    run(sim, 0.5)
-    expect(sim.trouble(sq)?.why).not.toBe('dug')
-    for (const m of ol.members) m.stillSince = sim.t - STATS.digIn.time - 1
-    const one = ol.members[0]; one.stillSince = sim.t
-    if (STATS.requests.dug > 1) expect(sim.trouble(sq)?.why).not.toBe('dug')
-    one.stillSince = sim.t - STATS.digIn.time - 1
-    expect(sim.trouble(sq)?.why).toBe('dug')
-    expect(STATS.requests.wants.dug.find(k => sim.powerReady(k as any))).toBe('napalm')
-  })
   it(`down to ${STATS.requests.losing * 100}% of its men with enemies near, it asks for ${STATS.requests.wants.losing.join(', or else ')}`, () => {
     const { sim, sq } = setup()
     place(sim, 'olive', ['rifle'], 420, 260)
