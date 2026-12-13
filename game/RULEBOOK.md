@@ -425,7 +425,7 @@ Regenerate with `npm run rulebook`.
 
 ## Special units: called in from a command post
 
-- ✓ Cost, cooldown and first arrival: mg 3 / 15 s / 0 s, bazooka 3 / 15 s / 0 s, tank 6 / 40 s / 20 s, flame 5 / 70 s / 40 s, engineer 3 / 45 s / 0 s
+- ✓ Cost, cooldown and first arrival: mg 3 / 15 s / 30 s, bazooka 3 / 15 s / 50 s, tank 6 / 40 s / 80 s, flame 5 / 70 s / 120 s, engineer 3 / 45 s / 0 s
 - ✓ A special that falls back and makes it home alive gives its cost back to the reserves (fall back saves specials: true)
 - ✓ Command calls out the first olive tank, MG, bazooka or flamer it sees and what beats it: the same kind at most every 20 s, any kind 6 s apart
 - ✓ Each map picks which specials its command post offers (map lab Mission tab); a map that picks none offers them all
@@ -434,7 +434,7 @@ Regenerate with `npm run rulebook`.
 - ✓ After one arrives, the next of its kind waits out the cooldown
 - ✓ Specials arrive at the command post nearest where you need them
 - ✓ Every special lost counts against Thrift
-- ✓ The tank is the first special that isn't ready at the start: it arrives after 20 s
+- ✓ The tank is the first special that isn't ready at the start: it arrives after 80 s
 
 ## Support powers
 
@@ -648,7 +648,7 @@ Regenerate with `npm run rulebook`.
 
 ## Reserves: reinforcements arrive on their own
 
-- ✓ A map starts with 60 reserves unless it sets its own
+- ✓ A map starts with 100 reserves unless it sets its own
 - ✓ Squads marked "starts on the field" are there at the beginning, for free; the others are not
 - ✓ A squad that does not start arrives by itself once its wait is over, 3 s apart, and pays its cost
 - ✓ A lost squad is replaced by one of its kind, after its wait, while the reserves last

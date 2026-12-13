@@ -393,6 +393,7 @@ describe('Special units: called in from a command post', () => {
   })
   it(`a special that falls back and makes it home alive gives its cost back to the reserves (fall back saves specials: ${STATS.fallBackRefund})`, () => {
     const sim = arena()
+    sim.specials.mg.readyAt = 0
     const sq = sim.callSpecial('mg')!
     expect(sim.reserves).toBe(STATS.reserves.start - STATS.specials.mg.cost)
     sim.issue(sq, 'fallback', 0, 0)

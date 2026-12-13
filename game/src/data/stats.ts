@@ -142,11 +142,11 @@ export const STATS = {
   // the first one can arrive. Losing specials is what costs you.
   // beats: the hint on the call-in button.
   specials: {
-    mg:      { label: 'MG team',  short: 'MG',      beats: 'beats bazookas', men: ['mg', 'mg'],           cost: 3, cooldown: 15, firstReady: 0 },
-    bazooka: { label: 'Bazookas', short: 'Bazooka', beats: 'beats tanks',    men: ['bazooka', 'bazooka'], cost: 3, cooldown: 15, firstReady: 0 },
-    tank:    { label: 'Tank',     short: 'Tank',    beats: 'beats MGs',      men: ['tank'],               cost: 6, cooldown: 40, firstReady: 20 },
+    mg:      { label: 'MG team',  short: 'MG',      beats: 'beats bazookas', men: ['mg', 'mg'],           cost: 3, cooldown: 15, firstReady: 30 },
+    bazooka: { label: 'Bazookas', short: 'Bazooka', beats: 'beats tanks',    men: ['bazooka', 'bazooka'], cost: 3, cooldown: 15, firstReady: 50 },
+    tank:    { label: 'Tank',     short: 'Tank',    beats: 'beats MGs',      men: ['tank'],               cost: 6, cooldown: 40, firstReady: 80 },
     // The flamethrower: a panic button that burns out defenders in cover.
-    flame:   { label: 'Flamer',   short: 'Flame',   beats: 'burns cover',    men: ['flame'],              cost: 5, cooldown: 70, firstReady: 40 },
+    flame:   { label: 'Flamer',   short: 'Flame',   beats: 'burns cover',    men: ['flame'],              cost: 5, cooldown: 70, firstReady: 120 },
     // Engineers: only on maps with engineer jobs (a special whose men are all engineers is left out everywhere else).
     engineer: { label: 'Engineers', short: 'Eng',   beats: 'map jobs',       men: ['engineer', 'engineer'], cost: 3, cooldown: 45, firstReady: 0 },
   } as Record<string, SpecialRow>,
@@ -158,7 +158,7 @@ export const STATS = {
   // Reserves: every mission has a number of them. Each arrival (a replacement for a squad that was lost or fell back) pays its
   // cost out of the reserves. When the field is empty and the reserves can't pay for another squad, the mission is lost.
   // `start`: reserves when the mission sets none. `gap`: seconds between one arrival and the next.
-  reserves: { start: 60, gap: 3 },
+  reserves: { start: 100, gap: 3 },
   // When khaki first spots an olive tank, MG, bazooka or flamer, command calls it out and names the counter:
   // at most once per `sameKind` seconds for each kind, and `anyKind` seconds apart for any kind.
   threatCall: { sameKind: 20, anyKind: 6 },

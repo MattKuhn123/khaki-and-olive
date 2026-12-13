@@ -112,6 +112,7 @@ describe('Special units: called in from a command post', () => {
   })
   it('after one arrives, the next of its kind waits out the cooldown', () => {
     const sim = arena()
+    sim.specials.bazooka.readyAt = 0
     const sq = sim.callSpecial('bazooka')!
     expect(sq).not.toBeNull()
     for (const m of sq.members) sim.kill(m, 'melt')
@@ -121,6 +122,7 @@ describe('Special units: called in from a command post', () => {
   })
   it('specials arrive at the command post nearest where you need them', () => {
     const sim = arena({ points: [{ id: 'hill', name: 'Hill', x: 450, y: 100, r: 60, owner: 'khaki' }, { id: 'base', name: 'Trucks', x: 450, y: 550, r: 60, owner: 'khaki', base: true }] })
+    sim.specials.mg.readyAt = 0
     const sq = sim.callSpecial('mg', { x: 450, y: 150 })!
     expect(sq.members[0].y).toBeLessThan(200)
   })
@@ -683,10 +685,10 @@ describe('Reserves: reinforcements arrive on their own', () => {
   })
   it(`a squad that does not start arrives by itself once its wait is over, ${STATS.reserves.gap} s apart, and pays its cost`, () => {
     const sim = arena({ auto: true, roster: [{ id: 'mg' }, { id: 'bazooka' }] })
-    run(sim, 1)
+    run(sim, STATS.specials.mg.firstReady + 1)
     expect(sim.specialsOnField('mg')).toBe(1)
     expect(sim.specialsOnField('bazooka')).toBe(0)
-    run(sim, STATS.reserves.gap + 1)
+    run(sim, STATS.specials.bazooka.firstReady - STATS.specials.mg.firstReady + STATS.reserves.gap)
     expect(sim.specialsOnField('bazooka')).toBe(1)
     expect(sim.reserves).toBe(STATS.reserves.start - STATS.specials.mg.cost - STATS.specials.bazooka.cost)
   })
@@ -700,6 +702,7 @@ describe('Reserves: reinforcements arrive on their own', () => {
   })
   it('a special that falls back home alive hands its cost back to the reserves', () => {
     const sim = arena({ reserves: 50 })
+    sim.specials.mg.readyAt = 0
     const sq = sim.callSpecial('mg')!
     const paid = sim.reserves
     sim.issue(sq, 'fallback', 0, 0)
@@ -724,7 +727,7 @@ describe('Reserves: reinforcements arrive on their own', () => {
   it('you pick where they come in when you hold more than one command post: tap one', () => {
     const sim = arena({ auto: true, roster: [{ id: 'mg' }], points: [{ id: 'hill', name: 'Hill', x: 450, y: 100, r: 60, owner: 'khaki' }, { id: 'base', name: 'Trucks', x: 450, y: 550, r: 60, owner: 'khaki', base: true }] })
     sim.setArrivePost('hill')
-    run(sim, 1)
+    run(sim, STATS.specials.mg.firstReady + 1)
     expect(sim.squads.find(q => q.special === 'mg')!.members[0].y).toBeLessThan(200)
   })
 })
