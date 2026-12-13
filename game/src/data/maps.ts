@@ -153,10 +153,10 @@ export interface CustomMap extends MapBase {
 }
 
 /** What a boot camp drill teaches (src/missions/bootcamp.ts says when each one is done). */
-export type BootKind = 'attack' | 'rifles' | 'tank' | 'engineer' | 'nest' | 'flare' | 'air' | 'defend' | 'fallback'
+export type BootKind = 'controls' | 'attack' | 'rifles' | 'tank' | 'engineer' | 'nest' | 'flare' | 'air' | 'defend' | 'fallback'
 /** One boot camp drill. Text can use {sector} (where the drill's olive, or the gate, is),
- *  {squad} (the squad it's about), {secs} (seconds left), and {Tap} / {Hold} (the right words for
- *  a phone or a mouse). */
+ *  {squad} (the squad it's about), {secs} (seconds left), and {Tap} / {Hold} / {Drag} / {Pan} / {Zoom}
+ *  (the right words for a phone or a mouse). */
 export interface BootDrill {
   k: BootKind
   /** the drill's olive squad, placed when the drill starts (attack, tank, nest, flare and air drills) */
@@ -286,6 +286,20 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
     gap: 2.5,
     drills: [
       {
+        k: 'controls',
+        name: '',
+        men: [],
+        cp: 0,
+        say: 'First the basics: look around the map, get in close, then pick a squad and let it go.',
+        after: 'Good. Now let\'s put that to work.',
+        tips: {
+          pan: '{Pan} to look around the map.',
+          zoom: '{Zoom} to get in closer.',
+          pick: '{Tap} Rifles 1 to pick it.',
+          unpick: '{Tap} open ground to unpick it.',
+        },
+      },
+      {
         k: 'attack',
         name: 'Olive scouts',
         men: [
@@ -294,7 +308,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
           { k: 'rifle', x: 790, y: 660 },
         ],
         cp: 0,
-        say: 'Welcome to boot camp, troops. Olive scouts in {sector}. Pick Rifles 1, then drag out a circle on them!',
+        say: 'Olive scouts in {sector}. Pick Rifles 1, then drag out a circle on them!',
         after: 'Clear. A squad hunts inside its circle, then holds there.',
         tips: {
           pick: '{Tap} Rifles 1 to pick it.',
@@ -309,7 +323,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         cp: 0,
         say: 'The dead stay dead, but fresh squads come in on their own while your reserves last. One is on its way now!',
         after: '',
-        tips: { call: '{Tap} the rifle button for a fresh squad.' },
+        tips: { call: 'Fresh riflemen on their way. Hang tight.' },
       },
       {
         k: 'tank',
@@ -319,7 +333,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         say: 'Olive tank in {sector}! Bullets bounce off it. Bazookas are on their way. Send them at it!',
         after: 'Tank brewed up! Machine guns beat bazookas, bazookas beat tanks, tanks beat machine guns.',
         tips: {
-          call: '{Tap} Bazookas to call them in.',
+          call: 'More bazookas on their way. Hang tight.',
           pick: '{Tap} the bazooka card to pick it.',
           order: '{Drag} out a circle on the tank.',
           going: 'Bazookas going in. Kill that tank!',
@@ -333,7 +347,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         say: 'Roadblock on the track in {sector}. That\'s a job for engineers. They are on their way. Send them at the gate!',
         after: 'Gate open! Engineers also blow bridges, rig buildings, fix bridges and clear minefields.',
         tips: {
-          call: '{Tap} Engineers to call them in.',
+          call: 'More engineers on their way. Hang tight.',
           pick: '{Tap} the engineer card to pick it.',
           order: '{Hold} the gate to send them to work.',
           working: 'Engineers at work. Cover them!',
@@ -424,9 +438,9 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
     banner: ['Boot camp complete', 'The campaigns are waiting.'],
     end: ['Boot camp complete', 'You know the drill. The campaigns are waiting.'],
     briefing: {
-      pitch: 'A live-fire drill. Command walks you through every order, call-in and power, one at a time.',
+      pitch: 'A live-fire drill. Command walks you through the controls and every order, squad and power, one at a time.',
       short: 'A short live-fire drill. Command talks you through it on the radio, one step at a time. The lit-up button or map spot is your next move.',
-      intro: 'A short live-fire drill. Command talks you through orders, call-ins, support powers and flares. Each step waits until you have done it.',
+      intro: 'A short live-fire drill. Command talks you through orders, reinforcements, support powers and flares. Each step waits until you have done it.',
       tip: 'You cannot lose boot camp. Take your time.',
       rules: [
         'Follow the radio. The glowing button or map ring shows where to press next.',

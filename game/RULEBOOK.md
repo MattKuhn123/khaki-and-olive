@@ -21,8 +21,11 @@ Regenerate with `npm run rulebook`.
 ## Boot camp: the tutorial
 
 - ✓ Each drill waits for the player: nothing happens until the order is given
-- ✓ A player who does as Command says gets through all 9 drills in order (attack, rifles, tank, engineer, nest, flare, air, defend, fallback) and wins
+- ✓ A player who does as Command says gets through all 10 drills in order (controls, attack, rifles, tank, engineer, nest, flare, air, defend, fallback) and wins
 - ✓ The coach points at the right button: Rifles 1 first, then the sector to attack
+- ✓ "Hold a spot" wants a fresh order: the circle Rifles 1 already holds from the first drill does not count
+- ✓ Bazookas lost to the tank are replaced, so the drill can never get stuck
+- ✓ The first drill teaches the controls: move the map, zoom, pick a squad, unpick it, in that order of hints
 - ✓ No surprise flares: the only flare is the drill's own
 - ✓ It cannot be lost, and it has no quartermaster: the powers it teaches are issued
 

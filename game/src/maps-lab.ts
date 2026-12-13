@@ -1219,7 +1219,7 @@ function garrisonList(ally = false) {
 /** Which drills are opened up on the Drills tab. */
 const openDrills = new Set<number>()
 const KIND_ORDER = (k: BootKind) => BOOT_STEPS.indexOf(k)
-const TOKENS = `<b>{sector}</b> where the drill's olive (or the gate) are · <b>{squad}</b> the squad it's about · <b>{secs}</b> seconds left · <b>{Tap}</b> / <b>{Hold}</b> / <b>{Drag}</b> become “Tap” / “Hold on” / “Drag” on a phone and “Click” / “Right-click” / “Right-drag” with a mouse (lower case <b>{tap}</b> / <b>{hold}</b> / <b>{drag}</b> too)`
+const TOKENS = `<b>{sector}</b> where the drill's olive (or the gate) are · <b>{squad}</b> the squad it's about · <b>{secs}</b> seconds left · <b>{Tap}</b> / <b>{Hold}</b> / <b>{Drag}</b> / <b>{Pan}</b> / <b>{Zoom}</b> become “Tap” / “Hold on” / “Drag” / “Drag two fingers” / “Tap + or −” on a phone and “Click” / “Right-click” / “Right-drag” / “Click and drag” / “Roll the mouse wheel or click + / −” with a mouse (lower case <b>{tap}</b> / <b>{hold}</b> / <b>{drag}</b> / <b>{pan}</b> / <b>{zoom}</b> too)`
 const area = (id: string, label: string, v: string, was: string | undefined, rows = 2, help = '') =>
   `<div class="row ${was !== undefined && was !== v ? 'changed' : ''}"><label for="${id}" class="wide">${label}${help ? `<small>${help}</small>` : ''}</label><textarea id="${id}" class="wide" rows="${rows}">${esc(v)}</textarea></div>`
 /** A fresh drill of a kind: the game's own version of it if it has one. */

@@ -3,12 +3,13 @@
 // same buttons. They play the frozen boot camp on the test range (test/test-range.ts), so
 // rewording or moving drills in the map lab never breaks them.
 import { afterEach, describe, expect, it } from 'vitest'
-import { BOOT_KINDS, BOOT_STEPS, bootFrom } from '../src/missions/bootcamp'
+import { BOOT_KINDS, BOOT_STEPS, bootFrom, bootSaw } from '../src/missions/bootcamp'
 import { RANGE, rangeBootcamp } from './test-range'
 import { MAPS, type BootDrill } from '../src/data/maps'
 import { centroid, DT, Sim } from '../src/sim/sim'
 import type { Squad } from '../src/sim/types'
 import { STATS } from '../src/data/stats'
+import { sectorName } from '../src/sim/sectors'
 
 const keep = JSON.parse(JSON.stringify(RANGE.bootcamp))
 afterEach(() => { RANGE.bootcamp = JSON.parse(JSON.stringify(keep)); bootFrom.drill = 0 })
@@ -43,9 +44,10 @@ function playThrough(sim: Sim) {
     const every20 = (f: () => void) => () => { if (sim.t % 20 < DT) f() }
     let each: (() => void) | undefined
     switch (d.k) {
-      case 'attack': sim.sectorOrder(mine(sim)[0], 'attack', sec(sim, spot(d))); each = every20(() => allAttack(sim, spot(d))); break
+      case 'controls': for (const k of ['pan', 'zoom', 'pick', 'unpick'] as const) bootSaw(sim, k); break
+      case 'attack': { const at = spot(d); sim.spotOrder(mine(sim)[0], at.x, at.y, 120) } each = every20(() => allAttack(sim, spot(d))); break
       case 'rifles': sim.tick(DT); expect(sim.riflesOnField()).toBe(3); break
-      case 'tank': { const baz = sim.squads.find(q => q.special === 'bazooka')!; sim.sectorOrder(baz, 'attack', sec(sim, spot(d))); each = every20(() => allAttack(sim, spot(d))); break }
+      case 'tank': { const baz = sim.squads.find(q => q.special === 'bazooka')!, at = spot(d); sim.spotOrder(baz, at.x, at.y, 120); each = every20(() => allAttack(sim, spot(d))); break }
       case 'engineer': { const eng = sim.squads.find(q => q.special === 'engineer')!; sim.orderJob(eng, sim.jobs.find(j => j.k === 'gate')!); break }
       case 'nest': { const n = spot(d); expect(sim.callPower('napalm', { x: n.x - 40, y: n.y }, { x: n.x + 60, y: n.y })).toBe(true); each = every20(() => allAttack(sim, n)); break }
       case 'flare': expect(sim.request?.k).toBe('arty'); expect(sim.answerRequest()).toBe(true); break
@@ -68,9 +70,9 @@ function playThrough(sim: Sim) {
 describe('Boot camp: the tutorial', () => {
   it('each drill waits for the player: nothing happens until the order is given', () => {
     const sim = boot()
-    until(sim, 'attack', 5)
+    until(sim, 'controls', 5)
     for (let t = 0; t < 60; t += DT) sim.tick(DT)
-    expect(step(sim)).toBe('attack')
+    expect(step(sim)).toBe('controls')
   })
   it(`a player who does as Command says gets through all ${BOOT_STEPS.length} drills in order (${BOOT_STEPS.join(', ')}) and wins`, () => {
     expect(drills().map(d => d.k)).toEqual(BOOT_STEPS)
@@ -80,10 +82,47 @@ describe('Boot camp: the tutorial', () => {
     expect(sim.over?.result).toBe('win')
   })
   it('the coach points at the right button: Rifles 1 first, then the sector to attack', () => {
+    bootFrom.drill = drills().findIndex(d => d.k === 'attack')
     const sim = boot(); until(sim, 'attack', 5)
     const alpha = mine(sim)[0] as Squad
     expect(rangeBootcamp.coach!(sim, { picked: null, armed: null })?.el).toBe(`sq-${alpha.num}`)
     expect(rangeBootcamp.coach!(sim, { picked: alpha, armed: null })?.at).toBeTruthy()
+  })
+  it('"Hold a spot" wants a fresh order: the circle Rifles 1 already holds from the first drill does not count', () => {
+    const D = drills(), att = D.find(d => d.k === 'attack')!, def = D.find(d => d.k === 'defend')!
+    RANGE.bootcamp.drills = [att, def]
+    const sim = boot(); until(sim, 'attack', 5)
+    const at = spot(att), q = mine(sim)[0]
+    sim.spotOrder(q, at.x, at.y, 120)
+    expect(rangeBootcamp.coach!(sim, { picked: q, armed: null })?.text).toBe(att.tips.going.replace('{sector}', sectorName(sim.sectorOf(at))))
+    expect(until(sim, 'defend', 120, () => { if (sim.t % 20 < DT) allAttack(sim, at) })).toBe('defend')
+    for (let t = 0; t < 10; t += DT) sim.tick(DT)
+    expect(step(sim)).toBe('defend') // still waiting, though Rifles 1 stands in its old circle
+    expect(rangeBootcamp.coach!(sim, { picked: null, armed: null })?.text).toBe(def.tips.pick)
+    const c = centroid(sim.aliveOf(q)); sim.spotOrder(q, c.x + 30, c.y, 80)
+    expect(past(sim, 1, 60)).toBe(true)
+  })
+  it('bazookas lost to the tank are replaced, so the drill can never get stuck', () => {
+    bootFrom.drill = drills().findIndex(d => d.k === 'tank')
+    const sim = boot(); until(sim, 'tank', 5)
+    const baz = mine(sim).find(q => q.special === 'bazooka')!
+    for (const u of sim.aliveOf(baz)) sim.kill(u, 'burst')
+    for (let t = 0; t < 8; t += DT) sim.tick(DT)
+    expect(mine(sim).some(q => q.special === 'bazooka')).toBe(true)
+    expect(step(sim)).toBe('tank')
+  })
+  it('the first drill teaches the controls: move the map, zoom, pick a squad, unpick it, in that order of hints', () => {
+    const sim = boot(); until(sim, 'controls', 5)
+    const T = drills().find(d => d.k === 'controls')!.tips, hint = () => rangeBootcamp.coach!(sim, { picked: null, armed: null })
+    expect(hint()?.text).toBe(T.pan)
+    bootSaw(sim, 'unpick') // an unpick before any pick doesn't count
+    bootSaw(sim, 'pan'); expect(hint()).toMatchObject({ text: T.zoom, el: 'zin' })
+    bootSaw(sim, 'zoom'); expect(hint()).toMatchObject({ text: T.pick, el: `sq-${mine(sim)[0].num}` })
+    bootSaw(sim, 'pick'); expect(hint()?.text).toBe(T.unpick)
+    for (let t = 0; t < 10; t += DT) sim.tick(DT)
+    expect(step(sim)).toBe('controls')
+    bootSaw(sim, 'unpick')
+    expect(until(sim, 'attack', 10)).toBe('attack')
   })
   it('no surprise flares: the only flare is the drill\'s own', () => {
     const sim = boot(); until(sim, 'attack', 5)
@@ -115,7 +154,8 @@ describe('Boot camp is made of data the map lab edits', () => {
     expect(rangeBootcamp.hud(sim)[0].text).toBe('Drill 2 of 2')
   })
   it("Command says the drill's own lines, with {sector} filled in where its olive stand", () => {
-    const D = drills()[0]
+    const D = drills().find(d => d.k === 'attack')!
+    bootFrom.drill = drills().indexOf(D)
     D.say = 'Hey you lot, go clear {sector}.'; D.men = [{ k: 'mg', x: 200, y: 450 }]
     const sim = boot(), heard: string[] = []
     const was = sim.alert.bind(sim); (sim as any).alert = (who: string, text: string, ...r: any[]) => { heard.push(text); return (was as any)(who, text, ...r) }
@@ -124,7 +164,8 @@ describe('Boot camp is made of data the map lab edits', () => {
     expect(sim.units.filter(u => u.side === 'olive' && u.alive).map(u => u.kind)).toEqual(['mg'])
   })
   it("the radio strip's hints are the drill's own tips, with {Tap} and {Hold} left for the screen to fill in", () => {
-    drills()[0].tips.pick = '{Tap} the first card, rookie.'
+    const D = drills().find(d => d.k === 'attack')!
+    bootFrom.drill = drills().indexOf(D); D.tips.pick = '{Tap} the first card, rookie.'
     const sim = boot(); until(sim, 'attack', 5)
     expect(rangeBootcamp.coach!(sim, { picked: null, armed: null })?.text).toBe('{Tap} the first card, rookie.')
   })
