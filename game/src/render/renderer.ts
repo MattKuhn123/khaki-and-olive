@@ -86,6 +86,8 @@ export class Renderer {
   pings: { x: number; y: number; t0: number }[] = []
   orderFlash: { x: number; y: number; t0: number } | null = null
   shake = 0; flash = 0
+  /** name tags of the command posts you can send reinforcements to (only with more than one), in screen space */
+  postTags: { id: string; x: number; y: number; w: number; h: number }[] = []
   tagRects: { sq: Squad; x: number; y: number; w: number; h: number; edge?: boolean }[] = [] // edge: a chip for a squad off screen
   /** A spot order being given: pressed at `from`, finger now at `to` (world px); r is the circle's radius so far. */
   spotAim: { from: { x: number; y: number }; to: { x: number; y: number }; r: number; face: number | null } | null = null
@@ -992,6 +994,17 @@ export class Renderer {
     }
     const flashAge = this.orderFlash ? sim.t - this.orderFlash.t0 : -1
     if (this.orderFlash && flashAge >= 0 && flashAge < 0.6) { const f = flashAge / 0.6, p = this.w2s(this.orderFlash.x, this.orderFlash.y); ctx.strokeStyle = `rgba(244,232,196,${1 - f})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 8 + f * 26, 0, 7); ctx.stroke() }
+    // more than one command post: each post's name tag is a button that sets where reinforcements arrive;
+    // the post they come in at wears a lit edge and a pointer (posts with no tag of their own, like a convoy, get one)
+    this.postTags = []
+    const cps = calling ? sim.commandPosts() : [], pick = calling ? sim.arrivalPost() : null
+    const postTag = (id: string, x: number, y: number, w: number) => {
+      this.postTags.push({ id, x: x - w / 2, y: y - 12, w, h: 24 })
+      if (!pick || pick.id !== id) return
+      const a = 0.65 + 0.35 * Math.sin(performance.now() / 220)
+      ctx.strokeStyle = `rgba(244,232,196,${a})`; ctx.lineWidth = 2; rr(ctx, x - w / 2 - 2, y - 14, w + 4, 28, 4); ctx.stroke()
+      ctx.fillStyle = `rgba(244,232,196,${a})`; ctx.beginPath(); ctx.moveTo(x, y - 16); ctx.lineTo(x - 7, y - 26); ctx.lineTo(x + 7, y - 26); ctx.closePath(); ctx.fill()
+    }
     for (const pt of sim.points) {
       const own = pt.owner, col = own === 'khaki' ? PAL.khaki : own === 'olive' ? '#8fa052' : '#c9bfa4'
       const q = this.w2s(pt.x, pt.y - pt.r), x = q.x, y = q.y - 14
@@ -1002,6 +1015,15 @@ export class Renderer {
       const cx = x - tw / 2 - 13, f = (pt.prog + 100) / 200
       ctx.strokeStyle = 'rgba(255,255,255,.15)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, y, 6, 0, 7); ctx.stroke()
       ctx.strokeStyle = PAL.khaki; ctx.beginPath(); ctx.arc(cx, y, 6, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); ctx.stroke()
+      if (cps.some(c => c.id === pt.id)) postTag(pt.id, x - 8, y, tw + 36)
+    }
+    for (const c of cps) if (!sim.points.some(pt => pt.id === c.id)) {
+      const q = this.w2s(c.x, c.y), x = q.x, y = q.y - 34
+      ctx.font = `400 ${narrow ? 12 : 15}px "Saira Stencil One", Impact, sans-serif`
+      const lbl = c.name.toUpperCase() + ' · CP', tw = ctx.measureText(lbl).width
+      ctx.fillStyle = 'rgba(27,29,22,.85)'; rr(ctx, x - tw / 2 - 10, y - 12, tw + 20, 24, 3); ctx.fill()
+      ctx.fillStyle = PAL.khaki; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(lbl, x, y + 1)
+      postTag(c.id, x, y, tw + 20)
     }
     // sector names along the top and left edges of what's on screen
     { const g = sim.grid; ctx.font = `600 ${fs}px "IBM Plex Mono", monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
@@ -1019,16 +1041,6 @@ export class Renderer {
       ctx.globalAlpha = a; ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(20,22,16,.85)'; ctx.strokeText(co.text, p.x, yy); ctx.fillStyle = co.col; ctx.fillText(co.text, p.x, yy); ctx.globalAlpha = 1
     }
     this.callouts = this.callouts.filter(c => sim.t - c.t0 < 2.4)
-    // more than one command post: light them all, solid on the one reinforcements come in at (tap another to change it)
-    if (calling) {
-      const cps = sim.commandPosts(), pick = sim.arrivalPost(), pulse = 0.5 + 0.5 * Math.sin(performance.now() / 180)
-      for (const c of cps) {
-        const p = this.w2s(c.x, c.y), on = !!pick && pick.id === c.id, rad = 22 + pulse * 5
-        ctx.setLineDash(on ? [] : [6, 5]); ctx.lineWidth = on ? 3 : 2; ctx.strokeStyle = on ? '#f4e8c4' : 'rgba(230,211,158,.85)'
-        ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, 7); ctx.stroke(); ctx.setLineDash([])
-        ctx.fillStyle = on ? '#f4e8c4' : 'rgba(230,211,158,.85)'; ctx.beginPath(); ctx.moveTo(p.x, p.y - rad + 2); ctx.lineTo(p.x - 7, p.y - rad - 10); ctx.lineTo(p.x + 7, p.y - rad - 10); ctx.closePath(); ctx.fill()
-      }
-    }
     const at = this.aim ? this.aim.from : armed ? this.mouse : null
     if (armed && at) { const p = this.w2s(at.x, at.y); ctx.strokeStyle = '#e27a3b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 14, 0, 7); ctx.moveTo(p.x - 20, p.y); ctx.lineTo(p.x + 20, p.y); ctx.moveTo(p.x, p.y - 20); ctx.lineTo(p.x, p.y + 20); ctx.stroke() }
     // an air power is armed: show the reach of every flak gun still shooting, in red

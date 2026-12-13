@@ -278,12 +278,16 @@ function pressPower(k: PowerId) {
   }
   armedPower = armedPower === k ? null : k; ui()
 }
-// Reinforcements arrive on their own. With more than one command post you hold, tapping one sets where they come in.
-function tapPost(p: { x: number; y: number }): boolean {
+// Reinforcements arrive on their own. With more than one command post you hold, tapping a post's name tag
+// sets where they come in (the tag, not the ground: your squads often stand right on the post).
+function tapPost(l: { x: number; y: number }): boolean {
   if (!sim) return false
-  const cps = sim.commandPosts(); if (cps.length < 2) return false
-  const c = cps.find(c => Math.hypot(c.x - p.x, c.y - p.y) < Math.max(40, 30 / rend.view.sc)); if (!c) return false
-  orders.post(sim, c.id); ui(); return true
+  const t = rend.postTags.find(t => l.x >= t.x - 6 && l.x <= t.x + t.w + 6 && l.y >= t.y - 8 && l.y <= t.y + t.h + 8); if (!t) return false
+  const c = sim.commandPosts().find(c => c.id === t.id); if (!c) return false
+  orders.post(sim, c.id)
+  rend.callouts = rend.callouts.filter(o => o.text !== 'Reinforcements here')
+  rend.callouts.push({ x: c.x, y: c.y - 30, text: 'Reinforcements here', col: '#f4e8c4', t0: sim.t })
+  ui(); return true
 }
 // ---------------- the HUD ----------------
 let wheelHint = ''
@@ -561,13 +565,13 @@ function tapAt(e: PointerEvent) {
   if (!sim || !running || sim.over) return
   const p = toWorld(e.clientX, e.clientY), l = localXY(e.clientX, e.clientY)
   if (armedPower) { orders.power(sim, armedPower, p); armedPower = null; drainEvents(); ui(); return }
+  if (tapPost(l)) return
   const tag = rend.tagRects.find(t => l.x >= t.x - 4 && l.x <= t.x + t.w + 4 && l.y >= t.y - 6 && l.y <= t.y + t.h + 6)
   // a chip on the map edge stands for a squad off screen: tapping it also brings the map round to that squad
   if (tag) { select(tag.sq); if (tag.edge) { const c = centroid(tag.sq.members.filter(m => m.alive)); rend.centerOn(c.x, c.y) } return }
   let best: Squad | null = null, bd = Math.max(16, 26 / rend.view.sc)
   for (const u of sim.units) if (u.alive && u.side === 'khaki' && u.squad.role !== 'convoy' && u.squad.role !== 'ally') { const d = dist(u, p) - (u.armored ? 12 : 0); if (d < bd) { bd = d; best = u.squad } }
   if (best) { select(best); return }
-  if (tapPost(p)) return
   // open ground (or an enemy): a tap or left-click unpicks. Orders are the long-press / right-click (Matt's ask)
   if (selected) deselect()
 }
