@@ -14,12 +14,13 @@ import type { Squad } from '../sim/types'
 import type { Chip, Coach, MissionDef } from './types'
 
 /** Every kind of drill, in the game's own order. */
-export const BOOT_STEPS: BootKind[] = ['attack', 'rifles', 'tank', 'engineer', 'nest', 'flare', 'air', 'defend', 'fallback']
+export const BOOT_STEPS: BootKind[] = ['controls', 'attack', 'rifles', 'tank', 'engineer', 'nest', 'flare', 'air', 'defend', 'fallback']
 export type BootStep = BootKind | 'done'
 
 /** Each kind of drill for the map lab: its name, when it's done, whether it brings olive, and the
  *  moments its hints (tips) show at, in the order they come. */
 export const BOOT_KINDS: Record<BootKind, { name: string; done: string; olive: boolean; tips: Record<string, string> }> = {
+  controls: { name: 'Move the map and pick', done: 'Done once the map has been moved and zoomed, and a squad picked and then unpicked.', olive: false, tips: { pan: 'Map not moved yet', zoom: 'Not zoomed yet', pick: 'Nothing picked yet', unpick: 'A squad picked, not unpicked yet' } },
   attack: { name: 'Send a squad in', done: 'Done when its olive are all dead.', olive: true, tips: { pick: 'Nothing picked yet', order: 'A squad picked, no order yet', going: 'Sent at the olive' } },
   rifles: { name: 'Fresh riflemen arrive', done: 'Done when a new rifle squad has arrived.', olive: false, tips: { call: 'While they are on their way' } },
   tank: { name: 'Bazookas vs a tank', done: 'Done when its olive are all dead.', olive: true, tips: { call: 'Bazookas lost, more on the way', pick: 'Bazookas out, not picked', order: 'Bazookas picked, no order yet', going: 'Bazookas sent at it' } },
@@ -30,6 +31,17 @@ export const BOOT_KINDS: Record<BootKind, { name: string; done: string; olive: b
   defend: { name: 'Hold a spot', done: 'Done when a squad reaches a spot you sent it to in this drill (an older circle does not count).', olive: false, tips: { pick: 'Nothing picked yet', order: 'A squad picked, no order yet', going: 'On its way ({squad})' } },
   fallback: { name: 'Fall back', done: 'Done when a special makes it home, or (with no special out) when any squad falls back.', olive: false, tips: { alone: 'The order instead, when no special is out', pick: 'Nothing picked yet', order: 'A squad picked', going: 'Falling back ({squad})' } },
 }
+
+/** The screen tells the controls drill what the player just did: moved the map, zoomed, picked a squad, unpicked it.
+ *  Counted only while that drill runs; an unpick counts only after a pick. */
+export type BootSaw = 'pan' | 'zoom' | 'pick' | 'unpick'
+export function bootSaw(sim: Sim, k: BootSaw) {
+  if (sim.ms.step !== 'controls' || sim.ms.wait != null) return
+  const did = (sim.ms.did ??= {}) as Partial<Record<BootSaw, boolean>>
+  if (k === 'unpick' && !did.pick) return
+  did[k] = true
+}
+const CONTROLS: BootSaw[] = ['pan', 'zoom', 'pick', 'unpick']
 
 /** "Play from this drill" in the map lab: the game starts at this drill (0 = the first). */
 export const bootFrom = { drill: 0 }
@@ -78,6 +90,7 @@ export function bootcampOn(M: () => BootMap): MissionDef {
 
   function start(sim: Sim, d: BootDrill) {
     const ms = sim.ms
+    ms.did = {}
     ms.spots0 = Object.fromEntries(khakiSquads(sim).map(q => [q.num, spotKey(q)]))
     ms.foe = placeDrillOlive(sim, d)
     // at least what the drill's power costs, so tuning a power's price can't leave a drill stuck
@@ -106,6 +119,7 @@ export function bootcampOn(M: () => BootMap): MissionDef {
   }
 
   const DONE: Record<BootKind, (sim: Sim) => boolean> = {
+    controls: sim => CONTROLS.every(k => sim.ms.did?.[k]),
     attack: sim => wiped(sim, sim.ms.foe),
     rifles: sim => khakiSquads(sim).some(q => q.role === 'rifle' && q.calledAt >= sim.ms.t0),
     tank: sim => wiped(sim, sim.ms.foe),
@@ -206,6 +220,12 @@ export function bootcampOn(M: () => BootMap): MissionDef {
       const sel = ui.picked, here = d.men.length ? sim.sectorOf(spot(d)) : null, sector = here ? sectorName(here) : ''
       const tip = (key: string, v: { squad?: string; secs?: number } = {}) => fill(T[key] ?? '', { sector, ...v })
       switch (d.k) {
+        case 'controls': {
+          const next = CONTROLS.find(k => !ms.did?.[k]) ?? 'unpick'
+          if (next === 'zoom') return { text: tip('zoom'), el: 'zin' }
+          if (next === 'pick') return { text: tip('pick'), el: card(alpha(sim)) }
+          return { text: tip(next) }
+        }
         case 'attack': {
           if (sentAt(sim, foeAt ?? spot(d), here)) return { text: tip('going'), at: foeAt }
           if (!sel) return { text: tip('pick'), el: card(alpha(sim)) }

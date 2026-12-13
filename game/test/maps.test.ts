@@ -107,9 +107,10 @@ describe('Sending map changes to the game (tried on a copy of the test range fil
   })
   it("boot camp's drills go back to the game too: a reworded line, two drills swapped, a man moved", () => {
     const was = JSON.parse(JSON.stringify(RANGE.bootcamp)), now = JSON.parse(JSON.stringify(RANGE.bootcamp))
-    now.drills[0].tips.pick = "{Tap} Rifles 1, it's the card on the left."
+    const att = now.drills.find((d: { k: string }) => d.k === 'attack')
+    att.tips.pick = "{Tap} Rifles 1, it's the card on the left."
     ;[now.drills[2], now.drills[3]] = [now.drills[3], now.drills[2]]
-    now.drills[0].men[1].x = 777; now.gap = 4
+    att.men[1].x = 777; now.gap = 4
     const edits = smallEdits(RANGE_FILE, ['RANGE', 'bootcamp'], now, was)
     expect(issueFor('maps', 'Map lab', edits).onClipboard).toBe(false)
     let text = readFileSync(RANGE_FILE, 'utf8')

@@ -379,6 +379,15 @@ export const RANGE: { sandbox: CustomMap; frost: CustomMap; bootcamp: BootMap } 
     gap: 2.5,
     drills: [
       {
+        k: 'controls',
+        name: '',
+        men: [],
+        cp: 0,
+        say: 'First the basics.',
+        after: '',
+        tips: { pan: '{Pan} the map.', zoom: '{Zoom} in.', pick: '{Tap} Rifles 1.', unpick: '{Tap} open ground.' },
+      },
+      {
         k: 'attack',
         name: 'Olive scouts',
         men: [

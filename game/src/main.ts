@@ -5,7 +5,7 @@ import { hasEngineers, jobAt } from './sim/jobs'
 import { powerText } from './data/powers'
 import { STATS, type PowerId, type SpecialId } from './data/stats'
 import { allMissions } from './missions'
-import { bootcamp, bootFrom } from './missions/bootcamp'
+import { bootcamp, bootFrom, bootSaw, type BootSaw } from './missions/bootcamp'
 import { MAPS, type CustomMap } from './data/maps'
 import { labMaps } from './data/maplab-save'
 import type { MissionDef } from './missions/types'
@@ -180,9 +180,11 @@ function flareCue() {
 // ---------------- selection ----------------
 const liveSquads = () => sim ? sim.squads.filter(q => q.side === 'khaki' && q.role !== 'convoy' && q.role !== 'ally' && q.members.some(m => m.alive)) : []
 const selSquads = () => !selected ? [] : allSel ? liveSquads() : [selected]
-function select(sq: Squad | null) { if (!sq || !sq.members.some(m => m.alive)) return; const first = !selected; selected = sq; allSel = false; armedPower = null; doneTip('select'); if (first) queueTip('order'); ui() }
+/** boot camp's controls drill hears what the player did (nothing else listens) */
+const saw = (k: BootSaw) => { if (sim && mission === bootcamp) bootSaw(sim, k) }
+function select(sq: Squad | null) { if (!sq || !sq.members.some(m => m.alive)) return; saw('pick'); const first = !selected; selected = sq; allSel = false; armedPower = null; doneTip('select'); if (first) queueTip('order'); ui() }
 /** Unpick: nobody selected, so map taps no longer open the Attack/Defend pop-up. */
-function deselect() { selected = null; allSel = false; cancelSpot(); ui() }
+function deselect() { if (selected) saw('unpick'); selected = null; allSel = false; cancelSpot(); ui() }
 function selectAll() { if (!sim || sim.over) return; const l = liveSquads(); if (!l.length) return; const first = !selected; selected = l[0]; allSel = true; armedPower = null; doneTip('select'); if (first) queueTip('order'); ui() }
 
 // ---------------- squad cards ----------------
@@ -315,7 +317,9 @@ function ui() {
   const coEl = co?.el ? document.getElementById(co.el) : null
   if (coEl !== coachEl) { coachEl?.classList.remove('coach'); coEl?.classList.add('coach'); coachEl = coEl }
   rend.coach = co?.at ?? null
-  const coText = co ? co.text.replace(/\{Tap\}/g, tap).replace(/\{tap\}/g, tap.toLowerCase()).replace(/\{Hold\}/g, touchUI ? 'Hold on' : 'Right-click').replace(/\{hold\}/g, touchUI ? 'hold on' : 'right-click').replace(/\{Drag\}/g, touchUI ? 'Drag' : 'Right-drag').replace(/\{drag\}/g, touchUI ? 'drag' : 'right-drag') : ''
+  const coText = co ? co.text.replace(/\{Tap\}/g, tap).replace(/\{tap\}/g, tap.toLowerCase()).replace(/\{Hold\}/g, touchUI ? 'Hold on' : 'Right-click').replace(/\{hold\}/g, touchUI ? 'hold on' : 'right-click').replace(/\{Drag\}/g, touchUI ? 'Drag' : 'Right-drag').replace(/\{drag\}/g, touchUI ? 'drag' : 'right-drag')
+    .replace(/\{Pan\}/g, touchUI ? 'Drag two fingers' : 'Click and drag').replace(/\{pan\}/g, touchUI ? 'drag two fingers' : 'click and drag')
+    .replace(/\{Zoom\}/g, touchUI ? 'Tap + or −' : 'Roll the mouse wheel or click + / −').replace(/\{zoom\}/g, touchUI ? 'tap + or −' : 'roll the mouse wheel or click + / −') : ''
   const cue = armedPower && sim.request?.k === armedPower ? `<b>Flare up!</b> ${tap} ${powerText(armedPower).name} again to hit the flare, or ${tap.toLowerCase()} the map to aim it yourself.`
     : coText ? `<b>Drill:</b> ${coText}`
     : armedPower ? powerText(armedPower).hint
@@ -504,7 +508,7 @@ cv.addEventListener('pointermove', e => {
   if (drag.two) {
     const v = [...ptrs.values()]; if (v.length < 2) return
     const dx = (v[0].x + v[1].x) / 2 - drag.cx, dy = (v[0].y + v[1].y) / 2 - drag.cy
-    rend.view.camX = drag.camX - dx / rend.view.sc; rend.view.camY = drag.camY - dy / rend.view.sc; rend.updateView()
+    rend.view.camX = drag.camX - dx / rend.view.sc; rend.view.camY = drag.camY - dy / rend.view.sc; rend.updateView(); saw('pan')
   }
   else if (drag.lock) { /* a finger left over from a two-finger pan, or an order that has been handled: does nothing */ }
   else if (rend.aim) { rend.aim.to = toWorld(e.clientX, e.clientY); if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 9) drag.moved = true }
@@ -524,7 +528,7 @@ cv.addEventListener('pointermove', e => {
   else {
     const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy
     if (!drag.moved && Math.hypot(dx, dy) > 9) { drag.moved = true; lpCancel() }
-    if (drag.moved) { rend.view.camX = drag.camX - dx / rend.view.sc; rend.view.camY = drag.camY - dy / rend.view.sc; rend.updateView() }
+    if (drag.moved) { rend.view.camX = drag.camX - dx / rend.view.sc; rend.view.camY = drag.camY - dy / rend.view.sc; rend.updateView(); saw('pan') }
   }
 })
 function endPtr(e: PointerEvent) {
@@ -546,7 +550,7 @@ let wheelAt = 0
 cv.addEventListener('wheel', e => {
   e.preventDefault(); if (!e.deltaY || performance.now() - wheelAt < 1000 * Math.max(0.2, rend.zoomCfg.glide)) return
   const to = stepLevel(rend.level, e.deltaY < 0 ? 1 : -1); if (to === rend.level) return
-  wheelAt = performance.now(); const m = localXY(e.clientX, e.clientY); rend.goLevel(to, null, m.x, m.y)
+  wheelAt = performance.now(); const m = localXY(e.clientX, e.clientY); rend.goLevel(to, null, m.x, m.y); saw('zoom')
 }, { passive: false })
 function tapAt(e: PointerEvent) {
   if (!sim || !running || sim.over) return
@@ -565,9 +569,9 @@ function tapAt(e: PointerEvent) {
 // + steps one level in (Far, Middle, Close), onto the picked squad if there is one; − steps one level out
 $('zin').addEventListener('click', () => {
   const to = stepLevel(rend.level, 1), al = selected && !allSel ? selected.members.filter(m => m.alive) : []
-  if (to !== rend.level || al.length) rend.goLevel(to, al.length ? centroid(al) : null)
+  if (to !== rend.level || al.length) { rend.goLevel(to, al.length ? centroid(al) : null); saw('zoom') }
 })
-$('zout').addEventListener('click', () => { const to = stepLevel(rend.level, -1); if (to !== rend.level) rend.goLevel(to) })
+$('zout').addEventListener('click', () => { const to = stepLevel(rend.level, -1); if (to !== rend.level) { rend.goLevel(to); saw('zoom') } })
 
 const LP_MS = 420, LP_SHOW = 110
 let lp: { cx: number; cy: number; id: number; raf: number } | null = null
