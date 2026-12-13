@@ -1,7 +1,9 @@
 // The sound lab: hear every sound effect and the radio voice, and tune their recipes with
 // sliders. It plays through the game's own audio code (audio/audio.ts) and edits the same
 // SOUNDS / RADIO / MASTER objects (data/sounds.ts) the game reads, so what you hear ships.
-import { applyRadio, audioInit, AUD, radioAlarm, radioKey, radioVoice, sfx } from './audio/audio'
+import { applyRadio, audioInit, AUD, radioAlarm, radioKey, radioTag, radioVoice, sfx } from './audio/audio'
+import { RADIO_ICON } from './ui/radio-icons'
+import type { RadioKind } from './sim/types'
 import { guardSliders } from './lab-touch'
 import { MASTER, RADIO, SOUNDS, type Layer } from './data/sounds'
 import { radioLength } from './audio/radio-length'
@@ -37,7 +39,7 @@ function changedAny() {
 }
 
 // ---------------- sliders ----------------
-const PITCH = new Set(['freq', 'f0', 'f1', 'sweep', 'lowpass', 'low', 'high'])
+const PITCH = new Set(['freq', 'f0', 'f1', 'sweep', 'lowpass', 'low', 'high', 'pitch'])
 const LABEL: Record<string, string> = {
   dur: 'Length (s)', at: 'Starts after (s)', freq: 'Pitch', jitter: 'Random extra pitch', q: 'Narrowness', vol: 'Loudness', sweep: 'Slides to pitch',
   f0: 'Start pitch', f1: 'End pitch', slide: 'Slide time (s)', attack: 'Swell time (s)', lowpass: 'Muffle above', volume: 'Volume',
@@ -120,7 +122,7 @@ function buildCards() {
   who.innerHTML = Object.keys(RADIO.voices).map(k => `<option>${k}</option>`).join('')
   const lines: [string, string][] = [['▶ Line', 'Moving out, holding the ridge.'], ['Urgent', "We're pinned down!"], ['Chatter', 'Contact, C3!'], ['Red line', 'Armor in D2! Bazookas up front!']]
   plays.appendChild(who)
-  for (const [l, t] of lines) { const b = document.createElement('button'); if (l.startsWith('▶')) b.className = 'primary'; b.textContent = l; b.addEventListener('click', () => { unlock(); if (l === 'Red line') radioAlarm(); else radioKey(); setTimeout(() => radioVoice(who.value, t, false, l === 'Chatter' ? RADIO.chatVolume : 1), 60) }); plays.appendChild(b) }
+  for (const [l, t] of lines) { const b = document.createElement('button'); if (l.startsWith('▶')) b.className = 'primary'; b.textContent = l; b.addEventListener('click', () => { unlock(); if (l === 'Red line') radioAlarm(); else if (l === 'Chatter') radioTag('contact', RADIO.chatVolume); else radioKey(); setTimeout(() => radioVoice(who.value, t, false, l === 'Chatter' ? RADIO.chatVolume : 1), 60) }); plays.appendChild(b) }
   const d = document.createElement('details'); d.innerHTML = '<summary>Tune<span class="dot" hidden>changed</span></summary>'
   const body = document.createElement('div'); body.className = 'rows'; d.appendChild(body)
   const mark = () => { applyRadio(); (d.querySelector('.dot') as HTMLElement).hidden = !Object.keys(diff()).some(k => k.startsWith('radio.')) }
@@ -130,6 +132,7 @@ function buildCards() {
   body.appendChild(row(['radio', 'otherVoice'], LABEL.otherVoice, mark))
   mark(); card.appendChild(d); box.appendChild(card)
   box.appendChild(talkCard(who))
+  box.appendChild(tagsCard())
   // master volume
   const mbox = $('master'); mbox.innerHTML = ''; mbox.appendChild(row(['master', 'volume'], 'All sound effects', applyRadio))
   changedAny()
@@ -167,6 +170,54 @@ function talkCard(who: HTMLSelectElement) {
   refresh(); return card
 }
 
+// ---------------- radio tags: what kind of line it is ----------------
+// Each kind of line opens with its own little sound and carries its own icon, so you know what it is
+// about before it is said. Each button plays the sound, then a line of that kind, as the game would.
+const TAGS: [RadioKind | 'alert', string, string, string][] = [
+  ['order', 'Order taken', 'Rifles 1', 'Moving to the spot!'],
+  ['contact', 'Contact', 'Rifles 2', 'Contact, C3!'],
+  ['loss', 'Loss', 'MG 1', 'Man down. 2 left.'],
+  ['arrive', 'Help arriving', 'Bazooka 1', 'Bazookas up. Show us the armor.'],
+  ['good', 'Good news', 'CMD', 'The well is ours! Hold it!'],
+  ['alert', 'Needs you (red line)', 'CMD', 'Armor in D2! Bazookas up front!'],
+]
+function sayKind(kind: RadioKind | 'alert', from: string, text: string) {
+  if (kind === 'alert') radioAlarm(); else radioTag(kind)
+  radioVoice(from, text, kind === 'order')
+}
+function tagsCard() {
+  const card = document.createElement('section'); card.className = 'card radio tags'
+  card.innerHTML = `<div class="head"><div><h3>Radio tags: what each line is about</h3><p>A short sound before each kind of line, and a matching icon on the radio strip, so you can tell them apart without reading. Lines with no kind (plain talk) play just the voice.</p></div></div>
+    <div class="plays tagplays"></div><div class="plays"><button class="primary" id="tagmix">▶ Half a minute of radio</button></div>`
+  const plays = card.querySelector('.tagplays')!
+  for (const [kind, name, from, text] of TAGS) {
+    const b = document.createElement('button'); b.className = 'tagbtn'
+    b.innerHTML = `<i class="rk k-${kind}">${RADIO_ICON[kind]}</i>${name}`; b.title = `${from}: ${text}`
+    b.addEventListener('click', () => { unlock(); setTimeout(() => sayKind(kind, from, text), 30) }); plays.appendChild(b)
+  }
+  card.querySelector('#tagmix')!.addEventListener('click', () => {
+    unlock(); let t = 0.05
+    const seq: [RadioKind | 'alert', string, string][] = [
+      ['order', 'Rifles 1', 'Moving to the spot!'], ['contact', 'Rifles 1', 'Contact, C3!'], ['contact', 'Rifles 2', 'Pinned in C4!'],
+      ['loss', 'Rifles 2', 'Man down. 3 left.'], ['order', 'Tank 1', 'Rolling out!'], ['alert', 'CMD', 'Armor in D2! Bazookas up front!'],
+      ['arrive', 'Bazooka 1', 'Bazookas up. Show us the armor.'], ['good', 'CMD', 'Olive tank brewed up! Nice shooting, bazookas!'],
+      ['loss', 'CMD', 'We lost Rifles 2. Send the next squad in!'], ['arrive', 'Rifles 3', 'Fresh squad, reporting in.'], ['good', 'CMD', 'The well is ours! Hold it!'],
+    ]
+    for (const [kind, from, text] of seq) { setTimeout(() => sayKind(kind, from, text), t * 1000); t += radioLength(text).seconds + 0.9 + Math.random() * 0.8 }
+  })
+  const d = document.createElement('details'); d.innerHTML = '<summary>Tune<span class="dot" hidden>changed</span></summary>'
+  const body = document.createElement('div'); body.className = 'rows'; d.appendChild(body)
+  const mark = () => { (d.querySelector('.dot') as HTMLElement).hidden = !Object.keys(diff()).some(k => k.startsWith('radio.tags.')) }
+  for (const [kind, name] of TAGS) {
+    if (kind === 'alert') continue
+    const h = document.createElement('div'); h.className = 'lh'; h.textContent = name; body.appendChild(h)
+    body.appendChild(row(['radio', 'tags', kind, 'pitch'], 'Pitch', mark)); body.appendChild(row(['radio', 'tags', kind, 'volume'], 'Loudness (0 = off)', mark))
+  }
+  const h = document.createElement('div'); h.className = 'lh'; h.textContent = 'Needs you (red line): the alarm'; body.appendChild(h)
+  body.appendChild(row(['radio', 'alarm'], LABEL.alarm, mark)); body.appendChild(row(['radio', 'alarmVolume'], LABEL.alarmVolume, mark))
+  mark(); card.appendChild(d); return card
+}
+
 // ---------------- a few seconds of battle ----------------
 $('mix').addEventListener('click', () => {
   unlock()
@@ -177,7 +228,7 @@ $('mix').addEventListener('click', () => {
   at(1.2, () => sfx('cannon')); at(1.6, () => sfx('boom', 1, 30)); at(2.1, () => sfx('spark'))
   at(2.4, () => sfx('rocket')); at(3.2, () => sfx('boom', 1, 22)); at(3.4, () => sfx('sizzle', 0.8))
   at(3.0, () => sfx('whistle')); at(4.05, () => sfx('boom', 1, 44)); at(4.6, () => sfx('flame')); at(4.85, () => sfx('flame'))
-  at(1.5, () => { radioKey(); radioVoice('Rifles 1', 'Contact north! Taking fire!') })
+  at(1.5, () => { radioTag('contact'); radioVoice('Rifles 1', 'Contact north! Taking fire!') })
   at(4.0, () => radioVoice('CMD', 'Artillery on the way. Heads down.'))
 })
 

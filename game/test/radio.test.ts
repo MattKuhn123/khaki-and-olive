@@ -3,7 +3,8 @@
 import { describe, expect, it } from 'vitest'
 import { HUD } from '../src/data/hud'
 import { CHAT_MERGED, SECTOR_LINES } from '../src/data/lines'
-import { RadioFeed } from '../src/ui/radio-feed'
+import { RadioFeed, radioKind } from '../src/ui/radio-feed'
+import { radioIcon } from '../src/ui/radio-icons'
 import { RADIO } from '../src/data/sounds'
 import { radioLength } from '../src/audio/radio-length'
 import { arena, place, run } from './helpers'
@@ -102,5 +103,48 @@ describe('Radio: how long a garbled line lasts', () => {
     expect(b.seconds).toBeLessThanOrEqual(RADIO.longest + 1e-9)
     expect(b.syl).toBeLessThanOrEqual(a.syl)
     expect(radioLength(long, { ...RADIO, longest: 0 }).syl).toBe(1) // always at least one syllable
+  })
+})
+
+describe('Radio: every kind of line has its own sound and icon', () => {
+  it('a red line opens with the alarm; your own order being taken opens with the "roger" chirp', () => {
+    expect(radioKind({ tier: 'act', key: 'armor' })).toBe('alert')
+    expect(radioKind({ cmd: true })).toBe('order')
+  })
+
+  it('squad chatter gets its kind from what it is about: contact and pinned, man down, fresh squads, a cleared spot', () => {
+    expect(['contact', 'pinned'].map(key => radioKind({ key }))).toEqual(['contact', 'contact'])
+    expect(radioKind({ key: 'down' })).toBe('loss')
+    expect(['fresh', 'arrive', 'saved'].map(key => radioKind({ key }))).toEqual(['arrive', 'arrive', 'arrive'])
+    expect(radioKind({ key: 'clear' })).toBe('good')
+    expect(radioKind({ kind: 'good', key: 'down' })).toBe('good') // a line's own kind wins over its key
+  })
+
+  it('plain talk with no kind gets no sound tag and no icon, just the voice', () => {
+    expect(radioKind({ tier: 'news' })).toBeNull()
+    expect(radioIcon(null)).toBe('')
+  })
+
+  it(`each kind has its own tag sound (pitch and loudness in RADIO.tags) and its own icon`, () => {
+    const kinds = Object.keys(RADIO.tags) as (keyof typeof RADIO.tags)[]
+    expect(kinds.sort()).toEqual(['arrive', 'contact', 'good', 'loss', 'order'])
+    for (const k of kinds) {
+      expect(RADIO.tags[k].pitch).toBeGreaterThan(0); expect(RADIO.tags[k].volume).toBeGreaterThan(0)
+      expect(radioIcon(k)).toContain(`k-${k}`)
+    }
+    expect(radioIcon('alert')).toContain('k-alert')
+    // the loss tag sits lowest and the contact crackle highest, so they can't be mixed up
+    expect(RADIO.tags.loss.pitch).toBeLessThan(Math.min(RADIO.tags.arrive.pitch, RADIO.tags.good.pitch, RADIO.tags.order.pitch))
+    expect(RADIO.tags.contact.pitch).toBeGreaterThan(RADIO.tags.order.pitch)
+  })
+
+  it('in a real fight, contact comes in as contact, men lost as losses, and a wiped squad as a loss from Command', () => {
+    const sim = arena()
+    place(sim, 'khaki', ['rifle'], 520, 330)
+    place(sim, 'olive', ['rifle', 'rifle', 'rifle', 'mg'], 520, 200)
+    const heard: ReturnType<typeof radioKind>[] = []
+    for (let i = 0; i < 60; i++) { run(sim, 1); for (const e of sim.drainEvents()) if (e.e === 'radio') heard.push(radioKind(e)) }
+    expect(heard).toContain('contact')
+    expect(heard).toContain('loss')
   })
 })

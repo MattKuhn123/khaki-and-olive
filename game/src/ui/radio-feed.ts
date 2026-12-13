@@ -4,16 +4,35 @@
 //   chat: squads talking. The same kind of line soon after folds into one ("Contact, C3, D4!"),
 //         and anything else that comes too soon after the last chatter line is skipped.
 // Your own orders being acknowledged always show: they answer what you just pressed.
+// Each line also has a kind (your order taken, contact, a loss, help arriving, good news, or a red alarm),
+// so it opens with its own little sound and carries its own icon: you can tell what it is without reading.
 import { CHAT_MERGED } from '../data/lines'
-import type { RadioTags, RadioTier } from '../sim/types'
+import type { RadioKind, RadioTags, RadioTier } from '../sim/types'
 
 export interface RadioKnobs { actHold: number; chatGap: number; chatMerge: number }
 export interface RadioIn extends RadioTags { from: string; text: string; cmd?: boolean }
-export interface RadioLine { from: string; text: string; tier: RadioTier; key?: string; t: number; until: number; names: string[]; secs: string[]; n: number }
+export interface RadioLine { from: string; text: string; tier: RadioTier; kind: Kind; key?: string; t: number; until: number; names: string[]; secs: string[]; n: number }
 /** What happened to a line, so the sound can match: alarm, voice, quiet voice, or nothing. */
 export type Heard = 'act' | 'news' | 'chat' | 'merged' | 'skipped'
 
 const LOG_MAX = 12
+
+/** A line's kind, for its sound tag and icon. 'alert' = a red line. null = no tag (plain talk). */
+export type Kind = RadioKind | 'alert' | null
+/** Squad chatter gets its kind from what it is about, so nobody has to tag it twice. */
+export const KEY_KIND: Record<string, RadioKind> = {
+  contact: 'contact', pinned: 'contact',
+  down: 'loss',
+  fresh: 'arrive', arrive: 'arrive', saved: 'arrive',
+  clear: 'good', clearArmor: 'good',
+  capture: 'order', inAttack: 'order', inDefend: 'order',
+}
+/** Red lines are alarms; your own orders being taken are 'order'; then the line's own kind, then its key's. */
+export function radioKind(m: RadioTags & { cmd?: boolean }): Kind {
+  if (m.tier === 'act') return 'alert'
+  if (m.cmd) return 'order'
+  return m.kind ?? (m.key ? KEY_KIND[m.key] ?? null : null)
+}
 
 export class RadioFeed {
   log: RadioLine[] = []
@@ -30,7 +49,7 @@ export class RadioFeed {
       if (last) { fold(last, m, t); return 'merged' }
     }
     if (tier === 'chat' && !m.cmd && t - this.lastChat < K.chatGap) return 'skipped'
-    const line: RadioLine = { from: m.from, text: m.text, tier, key: m.key, t, until: tier === 'act' ? (m.sticky ? Infinity : t + K.actHold) : t, names: [m.from], secs: m.s ? [m.s] : [], n: 1 }
+    const line: RadioLine = { from: m.from, text: m.text, tier, kind: radioKind({ ...m, tier }), key: m.key, t, until: tier === 'act' ? (m.sticky ? Infinity : t + K.actHold) : t, names: [m.from], secs: m.s ? [m.s] : [], n: 1 }
     if (tier === 'chat' && !m.cmd) this.lastChat = t
     this.log.push(line); if (this.log.length > LOG_MAX) this.log.shift()
     if (tier === 'act') {

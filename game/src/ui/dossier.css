@@ -145,6 +145,15 @@
 .radio div.hq b{color:var(--pencil-o);font-weight:400}
 .radio div.old{opacity:1;background:var(--manila);color:#3a3020}
 .radio div.cue{background:var(--khaki);color:var(--ink);border-left:0}
+/* Each line's kind stamp: a tiny picture in its own ink, so you know what a line is about without reading it. */
+.radio .rk{display:inline-block;width:1.05em;height:1.05em;margin-right:.4em;vertical-align:-.17em;font-style:normal}
+.radio .rk svg{display:block;width:100%;height:100%}
+.radio .k-order{color:var(--pencil-k)}
+.radio .k-contact{color:#c25e0e}
+.radio .k-loss{color:#2a2418}
+.radio .k-arrive{color:#4f6b22}
+.radio .k-good{color:#b08510}
+.radio div.act .k-alert{color:#fff6e6}
 /* Red lines: the ones that need you now (a flare, armor, an objective slipping). They stick on top until dealt with. */
 .radio div.act,.box-radio .radio div.act{background:var(--pencil-o);color:#fff6e6}
 .radio div.act.fresh{animation:radio-act .35s ease-out 2}
