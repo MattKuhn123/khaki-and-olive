@@ -567,6 +567,14 @@ Regenerate with `npm run rulebook`.
 - ✓ Each syllable takes about 0.105 s (0.085 s when the line ends in "!"), and 20% of them run 1.45x long for a pause
 - ✓ No line talks for more than about 1.9 s: slower speech says fewer syllables instead of running long
 
+## Radio: every kind of line has its own sound and icon
+
+- ✓ A red line opens with the alarm; your own order being taken opens with the "roger" chirp
+- ✓ Squad chatter gets its kind from what it is about: contact and pinned, man down, fresh squads, a cleared spot
+- ✓ Plain talk with no kind gets no sound tag and no icon, just the voice
+- ✓ Each kind has its own tag sound (pitch and loudness in RADIO.tags) and its own icon
+- ✓ In a real fight, contact comes in as contact, men lost as losses, and a wiped squad as a loss from Command
+
 ## Playing a mission again
 
 - ✓ Starting the same mission again paints its ground fresh, so a wiped picture never shows as a black map

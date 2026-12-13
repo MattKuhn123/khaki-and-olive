@@ -34,6 +34,13 @@ h1{margin:0;font:400 22px var(--f-display);letter-spacing:.05em;color:var(--khak
 .card{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:10px 12px}
 .card.radio{border-color:var(--khaki-deep,#8f7a48)}
 .card.talk{grid-column:span 2}
+.card.tags{grid-column:span 2}
+.tags .plays{max-width:none;justify-content:flex-start;margin-top:6px}
+.tagbtn{display:inline-flex;align-items:center;gap:6px}
+/* the same icon stamps as the game's radio strip, on a scrap of paper so their inks read */
+.rk{display:inline-block;width:18px;height:18px;padding:2px;background:#f3ecd6;border-radius:2px;flex:none}
+.rk svg{display:block;width:100%;height:100%}
+.k-order{color:#2f5d8a}.k-contact{color:#c25e0e}.k-loss{color:#2a2418}.k-arrive{color:#4f6b22}.k-good{color:#b08510}.k-alert{color:#b0362a;background:#f1d3c6;--rk-cut:#f1d3c6}
 .talkgrid{display:grid;grid-template-columns:minmax(220px,1fr) 1.4fr;gap:14px;margin-top:8px}
 .lines{width:100%;border-collapse:collapse;font-size:14px}
 .lines th{text-align:left;color:var(--muted);font-weight:600;font-size:12px;letter-spacing:.06em;text-transform:uppercase;padding:2px 4px}
@@ -65,7 +72,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
   .top{grid-template-columns:1fr}
   .btns{justify-content:flex-start}
   #master{max-width:none}
-  .card.talk{grid-column:auto}
+  .card.talk,.card.tags{grid-column:auto}
   .talkgrid{grid-template-columns:1fr}
 }
 </style>

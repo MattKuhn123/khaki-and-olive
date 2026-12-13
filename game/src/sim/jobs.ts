@@ -139,7 +139,7 @@ export function jobsTick(sim: Sim, dt: number) {
     if (job.mines) { minesTick(sim, job); if (job.done) continue }
     const crew = sim.units.filter(u => u.alive && u.side === 'khaki' && u.squad.order.job === job.id && isEngineer(u) && !u.path && u.supp < STATS.pinnedAt && jobDist(job, u) < E.reach)
     if (!crew.length) continue
-    if (job.work === 0) sim.radio(crew[0].squad.name, START_LINE[job.k])
+    if (job.work === 0) sim.radio(crew[0].squad.name, START_LINE[job.k], { kind: 'order' })
     job.work += dt * (1 + E.helper * (crew.length - 1))
     for (const m of crew) { m.workAt = sim.t; if (!m.target) m.face = Math.atan2(job.y - m.y, job.x - m.x) }
     if (job.work >= E.work) finishJob(sim, job)
@@ -199,7 +199,7 @@ export function finishJob(sim: Sim, job: Job, quiet = false) {
   for (const u of sim.units) if (u.alive && u.path && u.spot && ((job.k === 'cut' && !u.armored) || (job.k === 'traps' && u.armored) || u.path.some(p => Math.hypot(p.x - job.x, p.y - job.y) < job.r + 90))) { u.path = W.findPath(u.x, u.y, u.spot.x, u.spot.y, u.squad.order.stance, u.armored); u.pi = 0 }
   if (!quiet && !job.flak) { const [c, line] = DONE_LINE[job.k]; sim.callout(job.x, job.y - job.r - 10, c, '#e6d39e'); if (!job.k.startsWith('blow')) sim.emit({ e: 'sfx', kind: job.k === 'cut' ? 'spark' : 'grenade', x: job.x, y: job.y })
     const crew = sim.squads.find(q => q.order.job === job.id && sim.aliveOf(q).length)
-    sim.radio(crew?.name ?? 'Engineers', line) }
+    sim.radio(crew?.name ?? 'Engineers', line, { kind: 'good' }) }
   // the crew takes cover where it stands
   for (const sq of sim.squads) if (sq.order.job === job.id && sim.aliveOf(sq).length) { const c = mid(sim.aliveOf(sq)); sim.issue(sq, 'defend', c.x, c.y, true, null, { sector: null }) }
 }

@@ -143,7 +143,7 @@ export function bootcampOn(M: () => BootMap): MissionDef {
       if (sim.t < ms.wait) return
       ms.wait = null
       const i = ms.step == null ? Math.min(bootFrom.drill, D.length) : ms.di + 1
-      if (i >= D.length) { ms.step = 'done'; ms.doneAt = sim.t; sim.radio('CMD', M().bye); sim.banner(M().banner[0], M().banner[1]); return }
+      if (i >= D.length) { ms.step = 'done'; ms.doneAt = sim.t; sim.radio('CMD', M().bye, { kind: 'good' }); sim.banner(M().banner[0], M().banner[1]); return }
       ms.di = i; ms.step = D[i].k; ms.t0 = sim.t; ms.foe = null
       start(sim, D[i])
       return

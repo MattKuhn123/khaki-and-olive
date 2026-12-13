@@ -117,6 +117,15 @@ export const RADIO = {
   chatVolume: 0.55,     // squad chatter is quieter than Command and the red lines that need you
   alarm: 1250,          // pitch of the two-tone alarm before a red line (a flare, armor, an objective slipping)
   alarmVolume: 0.14,
+  // A short sound before each kind of line, so you hear what it is about before it is said.
+  // pitch = its main note in Hz, volume = how loud (0 = off). A red line opens with the alarm above.
+  tags: {
+    order:   { pitch: 1050, volume: 0.10 },  // your order taken: a quick rising "roger" chirp
+    contact: { pitch: 1900, volume: 0.16 },  // contact, under fire: a crackle of gunfire behind the call
+    loss:    { pitch: 330,  volume: 0.14 },  // man down, squad lost: a low thud and a falling tone
+    arrive:  { pitch: 523,  volume: 0.09 },  // help arriving (reinforcements, air drop, gunship): a bugle call
+    good:    { pitch: 659,  volume: 0.09 },  // good news (taken, destroyed, cleared): a little fanfare
+  } as Record<'order' | 'contact' | 'loss' | 'arrive' | 'good', { pitch: number; volume: number }>,
 }
 
 /** Loudness of all sound effects together. */

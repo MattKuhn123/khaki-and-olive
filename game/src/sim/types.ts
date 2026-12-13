@@ -171,5 +171,9 @@ export interface Job {
  *  chat: squads talking, merged and thinned so it can't bury the rest. */
 export type RadioTier = 'act' | 'news' | 'chat'
 /** key: what kind of line, so repeats merge and sticky lines can be cleared. s: the sector it names.
- *  sticky: an act line that stays until a radioDone with its key (not just for a while). */
-export interface RadioTags { tier?: RadioTier; key?: string; s?: string; sticky?: boolean }
+ *  sticky: an act line that stays until a radioDone with its key (not just for a while).
+ *  kind: what it is about, for its sound and icon (most squad lines get theirs from their key). */
+/** What a line is about, so it opens with its own little sound and icon: your order taken, contact,
+ *  a loss, help arriving, good news. A red 'act' line is its own kind: the alarm. */
+export type RadioKind = 'order' | 'contact' | 'loss' | 'arrive' | 'good'
+export interface RadioTags { tier?: RadioTier; key?: string; s?: string; sticky?: boolean; kind?: RadioKind }

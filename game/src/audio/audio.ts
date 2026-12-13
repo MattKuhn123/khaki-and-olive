@@ -4,6 +4,7 @@ import { MusicDirector } from './music-director'
 import songs from './songs.json'
 import { MASTER, RADIO, SOUNDS, type HumLayer } from '../data/sounds'
 import { radioLength } from './radio-length'
+import type { RadioKind } from '../sim/types'
 
 type Song = { hash: string; layers?: Record<string, number[]> }
 const SONGS = songs as Record<string, Song>
@@ -119,6 +120,32 @@ export function radioAlarm() {
     const c = AUD.ctx!, now = c.currentTime, t0 = Math.max(now, Math.min(AUD.radioBusy, now + 0.3)), f = RADIO.alarm, v = RADIO.alarmVolume
     for (let i = 0; i < 2; i++) { tn(t0 + i * 0.2, 0.08, f * 1.25, f * 1.25, v, 'square', AUD.master!); tn(t0 + i * 0.2 + 0.09, 0.08, f, f, v, 'square', AUD.master!) }
     AUD.radioBusy = Math.max(AUD.radioBusy, t0 + 0.42)
+  } catch (_) { /* best effort */ }
+}
+/** The little sound that opens each kind of radio line, so you know what it is before it is said.
+ *  Plays where the radio is free and pushes the voice back until it is done. */
+export function radioTag(kind: RadioKind, vol = 1) {
+  if (!ok() || !AUD.master) return
+  const T = RADIO.tags[kind]; if (!T || T.volume <= 0) return
+  try {
+    const c = AUD.ctx!, now = c.currentTime, t0 = Math.max(now, Math.min(AUD.radioBusy, now + 0.4)), p = T.pitch, v = T.volume * vol, out = AUD.master
+    let end = t0
+    if (kind === 'order') { // "roger": two quick notes going up
+      tn(t0, 0.05, p, p, v, 'square', out); tn(t0 + 0.06, 0.07, p * 1.5, p * 1.5, v, 'square', out); end = t0 + 0.14
+    } else if (kind === 'contact') { // a short burst of far-off gunfire: four cracks, a little uneven
+      for (let i = 0; i < 4; i++) { const t = t0 + i * 0.065 + (i % 2) * 0.012; nz(t, 0.05, p * (0.85 + (i % 3) * 0.12), 1.2, v, 'bandpass', p * 0.4, out); tn(t, 0.03, 140, 70, v * 0.6, 'sine', out) }
+      end = t0 + 0.3
+    } else if (kind === 'loss') { // a low thud, then a tone that sinks
+      tn(t0, 0.2, 150, 55, v * 1.6, 'sine', out); nz(t0, 0.12, 300, 0.8, v * 0.7, 'lowpass', 120, out)
+      tn(t0 + 0.12, 0.3, p, p * 0.7, v * 0.8, 'triangle', out); end = t0 + 0.44
+    } else if (kind === 'arrive') { // a bugle call: da-da-DAA, up a fourth
+      tn(t0, 0.06, p, p, v, 'square', out); tn(t0 + 0.08, 0.06, p, p, v, 'square', out); tn(t0 + 0.16, 0.2, p * 4 / 3, p * 4 / 3, v, 'square', out)
+      end = t0 + 0.38
+    } else { // good news: ta-daa, a jump up and a held bright note
+      tn(t0, 0.07, p, p, v, 'square', out); tn(t0 + 0.08, 0.07, p * 1.25, p * 1.25, v, 'square', out); tn(t0 + 0.16, 0.24, p * 1.5, p * 1.5, v, 'square', out); tn(t0 + 0.16, 0.24, p * 0.75, p * 0.75, v * 0.5, 'triangle', out)
+      end = t0 + 0.42
+    }
+    AUD.radioBusy = Math.max(AUD.radioBusy, end + 0.04)
   } catch (_) { /* best effort */ }
 }
 /** The commander keys the handset: a short chirp before the squad answers. */

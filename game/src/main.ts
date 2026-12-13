@@ -1,5 +1,5 @@
 // The browser game: wires the simulation to the screen, the controls and the sound.
-import { AUD, audioInit, cycleMusic, MUS, musicOutro, musicSting, musicStop, musicTheme, musicTick, musicTitle, radioAlarm, radioKey, radioVoice, sfx, toggleSound } from './audio/audio'
+import { AUD, audioInit, cycleMusic, MUS, musicOutro, musicSting, musicStop, musicTheme, musicTick, musicTitle, radioAlarm, radioTag, radioVoice, sfx, toggleSound } from './audio/audio'
 import { ACT_LABEL, SPECIAL_HINT } from './data/lines'
 import { hasEngineers, jobAt } from './sim/jobs'
 import { powerText } from './data/powers'
@@ -16,7 +16,8 @@ import { HUD, type HudSettings } from './data/hud'
 import { applyHud } from './ui/hud-apply'
 import { stepLevel } from './ui/zoom-levels'
 import { radioHome } from './ui/map-tags'
-import { RadioFeed } from './ui/radio-feed'
+import { radioIcon } from './ui/radio-icons'
+import { RadioFeed, radioKind, type Heard, type RadioIn } from './ui/radio-feed'
 import { RADIO } from './data/sounds'
 import { clamp, dist } from './sim/geom'
 import { fmtT, reportData } from './sim/report'
@@ -110,16 +111,20 @@ function startGame(powers: PowerId[]) {
 }
 
 // ---------------- events from the sim ----------------
+/** A line that made it onto the radio: its kind's sound (the alarm for a red line), then the voice. Folded or skipped chatter stays quiet. */
+function speak(ev: RadioIn, heard: Heard) {
+  if (heard === 'merged' || heard === 'skipped') return
+  const kind = radioKind(ev), vol = heard === 'chat' && !ev.cmd ? RADIO.chatVolume : 1
+  if (kind === 'alert') radioAlarm(); else if (kind) radioTag(kind, vol)
+  radioVoice(ev.from, ev.text, ev.cmd, vol)
+}
 function play(kind: string, x?: number, y?: number, r?: number) { sfx(kind, x == null ? 1 : rend.onScreen(x, y!) ? 1 : 0.35, r) }
 function drainEvents(quiet = false) {
   if (!sim) return
   for (const ev of sim.drainEvents()) {
     if (quiet && (ev.e === 'radio' || ev.e === 'radioDone')) continue
     if (ev.e === 'radio') {
-      const heard = radio.hear(ev, sim.t)
-      if (ev.cmd) radioKey()
-      if (heard === 'act') radioAlarm()
-      if (heard === 'act' || heard === 'news' || heard === 'chat') radioVoice(ev.from, ev.text, ev.cmd, heard === 'chat' && !ev.cmd ? RADIO.chatVolume : 1)
+      speak(ev, radio.hear(ev, sim.t))
       uiRadio()
     }
     else if (ev.e === 'radioDone') { radio.done(ev.key); uiRadio() }
@@ -144,8 +149,8 @@ function uiRadio() {
   const max = phoneQ() ? hud.radio.phoneLines : hud.radio.laptopLines
   const lines = Math.max(0, max - (radioCue ? 1 : 0)), { pinned, log } = radio.view(lines, phoneQ() ? hud.radio.pinPhone : hud.radio.pinLaptop)
   const el = $('radio')
-  el.innerHTML = pinned.map((m, i) => `<div class="act${i === pinned.length - 1 ? ' lastact' : ''}${sim && sim.t - m.t < 0.7 ? ' fresh' : ''}"><b>${m.from}:</b> ${m.text}</div>`).join('')
-    + log.map((m, i) => `<div class="${m.from === 'CMD' ? 'hq' : ''} ${i < log.length - 3 ? 'old' : ''}"><b>${m.from}:</b> ${m.text}</div>`).join('') + (radioCue ? `<div class="cue">${radioCue}</div>` : '')
+  el.innerHTML = pinned.map((m, i) => `<div class="act${i === pinned.length - 1 ? ' lastact' : ''}${sim && sim.t - m.t < 0.7 ? ' fresh' : ''}">${radioIcon(m.kind)}<b>${m.from}:</b> ${m.text}</div>`).join('')
+    + log.map((m, i) => `<div class="${m.from === 'CMD' ? 'hq' : ''} ${i < log.length - 3 ? 'old' : ''}">${radioIcon(m.kind)}<b>${m.from}:</b> ${m.text}</div>`).join('') + (radioCue ? `<div class="cue">${radioCue}</div>` : '')
   fitRadioLog(el)
   const shown = el.children.length
   el.classList.toggle('empty', !shown); el.classList.toggle('hasact', pinned.length > 0); el.classList.toggle('hascue', !!radioCue); el.style.setProperty('--radio-lines', String(Math.max(max, radioCue ? 1 : 0)))
@@ -445,7 +450,7 @@ function theaterFrame(dt: number) {
     if (T.play.done) { T.paused = true; ui(); uiTheater() }
   }
   for (const ev of s.drainEvents()) {
-    if (ev.e === 'radio') { const heard = radio.hear(ev, s.t); if (heard === 'act' || heard === 'news' || heard === 'chat') radioVoice(ev.from, ev.text, ev.cmd, heard === 'chat' && !ev.cmd ? RADIO.chatVolume : 1); uiRadio() }
+    if (ev.e === 'radio') { speak(ev, radio.hear(ev, s.t)); uiRadio() }
     else if (ev.e === 'radioDone') { radio.done(ev.key); uiRadio() }
     else if (ev.e !== 'banner' && ev.e !== 'end') rend.apply(ev, play)
   }

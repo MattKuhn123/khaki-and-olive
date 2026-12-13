@@ -576,16 +576,16 @@ export class Sim {
     p = { x: clamp(p.x, 20, this.W - 20), y: clamp(p.y, 20, this.H - 20) }
     const L = POWERS[k]
     const head = heading(p, to)
-    this.radio('CMD', fill(k, L.radio, { from: compass(-head.x, -head.y) })); this.callout(p.x, p.y, L.callout, L.color)
+    this.radio('CMD', fill(k, L.radio, { from: compass(-head.x, -head.y) }), { kind: 'order' }); this.callout(p.x, p.y, L.callout, L.color)
     if (L.sound) this.emit({ e: 'sfx', kind: L.sound }) // HQ sounds play at full volume wherever you look
     if (k === 'uav') {
       const down = dropShotDown(this, p)
       this.uavs.push({ x: p.x, y: p.y, r: P.radius, t0: this.t, until: this.t + (down ? STATS.flak.uavLife : P.duration) }); this.visTimer = 0
-      if (down) { this.callout(p.x, p.y - 20, 'UAV SHOT DOWN', '#e27a3b'); this.radio('CMD', 'Flak got the UAV! Lost the picture.') }
+      if (down) { this.callout(p.x, p.y - 20, 'UAV SHOT DOWN', '#e27a3b'); this.radio('CMD', 'Flak got the UAV! Lost the picture.', { kind: 'loss' }) }
     } else if (k === 'smoke') {
       this.smokes.push({ x: p.x, y: p.y, R: P.radius, t0: this.t + P.fadeIn, until: this.t + P.fadeIn + P.duration, seed: this.rand() * 100 })
     } else if (k === 'supply') {
-      if (dropShotDown(this, p)) { this.callout(p.x, p.y - 20, 'SUPPLY PLANE DOWN', '#e27a3b'); this.radio('CMD', 'Flak got the supply plane! No drop.'); this.emit({ e: 'explosion', x: p.x, y: p.y, r: 30, small: true, air: true }) }
+      if (dropShotDown(this, p)) { this.callout(p.x, p.y - 20, 'SUPPLY PLANE DOWN', '#e27a3b'); this.radio('CMD', 'Flak got the supply plane! No drop.', { kind: 'loss' }); this.emit({ e: 'explosion', x: p.x, y: p.y, r: 30, small: true, air: true }) }
       else this.crates.push({ x: p.x, y: p.y, t0: this.t, land: this.t + P.fall })
     } else if (k === 'napalm') {
       this.planes.push(this.plane('napalm', p, head, P.planeSpeed, line(P.fires, P.fireGap)))
@@ -681,7 +681,7 @@ export class Sim {
     this.physics(); this.captureTick(dt)
     this.script.tick(this)
     this.autoArrive()
-    if (!this.over && this.outOfReserves()) { this.radio('CMD', 'No men left and nothing in reserve. That is the war.'); this.end('lose') }
+    if (!this.over && this.outOfReserves()) { this.radio('CMD', 'No men left and nothing in reserve. That is the war.', { kind: 'loss' }); this.end('lose') }
     this.mission.tick(this, dt)
     this.planesTick(dt); this.helisTick(dt); flakTick(this, dt); this.shellsTick(); this.powersTick(dt); this.transportsTick(dt); this.requestsTick(dt)
     // forget dead special squads' units to keep loops short
@@ -1042,17 +1042,17 @@ export class Sim {
     if (t.armored) {
       this.emit({ e: 'decal', k: 'wreck', x: t.x, y: t.y, face: t.face, side: t.side }); this.emit({ e: 'explosion', x: t.x, y: t.y, r: 50 })
       this.callout(t.x, t.y, khaki ? 'TANK DESTROYED' : 'OLIVE TANK DESTROYED', khaki ? '#e27a3b' : '#e6d39e')
-      if (khaki) this.radio('CMD', 'Tank down! Get another one rolling!')
-      else this.radio('CMD', src && fam(src) === 'rocket' ? 'Olive tank brewed up! Nice shooting, bazookas!' : 'Olive tank is scrap! Keep pushing!')
+      if (khaki) this.radio('CMD', 'Tank down! Get another one rolling!', { kind: 'loss' })
+      else this.radio('CMD', src && fam(src) === 'rocket' ? 'Olive tank brewed up! Nice shooting, bazookas!' : 'Olive tank is scrap! Keep pushing!', { kind: 'good' })
       return
     }
     if (khaki) this.callout(t.x, t.y, sq.role === 'special' ? `${rowOf(t.kind).name.toUpperCase()} LOST` : 'MAN DOWN', '#e27a3b')
     else if (this.visK.has(t)) this.callout(t.x, t.y, 'OLIVE DOWN', '#e6d39e')
     if (khaki) {
       const left = this.aliveOf(sq).length
-      if (sq.role === 'ally') { if (left === 0) this.radio('CMD', `We lost ${sq.name}.`) }
-      else if (sq.role === 'special') { if (left === 0) this.radio('CMD', `We lost ${sq.name}. Make it count.`); else this.say(sq, 'down', `Lost one! ${left} left.`, 3) }
-      else if (left === 0) { this.stats.squadsWiped++; this.radio('CMD', `We lost ${sq.name}. Send the next squad in!`) }
+      if (sq.role === 'ally') { if (left === 0) this.radio('CMD', `We lost ${sq.name}.`, { kind: 'loss' }) }
+      else if (sq.role === 'special') { if (left === 0) this.radio('CMD', `We lost ${sq.name}. Make it count.`, { kind: 'loss' }); else this.say(sq, 'down', `Lost one! ${left} left.`, 3) }
+      else if (left === 0) { this.stats.squadsWiped++; this.radio('CMD', `We lost ${sq.name}. Send the next squad in!`, { kind: 'loss' }) }
       else this.say(sq, 'down', how === 'burst' ? `Shell hit! ${left} left.` : how === 'burn' ? 'They\'re burning us!' : `Man down. ${left} left.`, 3)
     }
   }
@@ -1090,7 +1090,7 @@ export class Sim {
     this.addCp(1 + n * STATS.commandPoints.perKill)
     this.emit({ e: 'decal', k: 'wreck', x: wx, y: wy, face: Math.PI / 2, side: 'olive' }); this.emit({ e: 'explosion', x: wx, y: wy, r: 46 })
     this.callout(wx, wy, n ? `TRUCK DESTROYED · ${n} ABOARD` : 'TRUCK DESTROYED', '#e6d39e')
-    this.radio('CMD', n ? `Truck down! ${n} olive never made it off.` : 'Truck down!')
+    this.radio('CMD', n ? `Truck down! ${n} olive never made it off.` : 'Truck down!', { kind: 'good' })
   }
 
   // ---------------- squads ----------------
@@ -1103,7 +1103,7 @@ export class Sim {
     if (arrived && !sq.arrived) {
       sq.arrived = true
       if (o.type === 'fallback' && sq.side === 'khaki' && sq.special && STATS.fallBackRefund) { this.returnToPool(sq, alive); return }
-      if (sq.side === 'khaki' && !o.quiet) this.radio(sq.name, o.type === 'fallback' ? 'Back at the command post.' : o.type === 'move' || o.type === 'defend' ? 'In cover, eyes open.' : 'In position.')
+      if (sq.side === 'khaki' && !o.quiet) this.radio(sq.name, o.type === 'fallback' ? 'Back at the command post.' : o.type === 'move' || o.type === 'defend' ? 'In cover, eyes open.' : 'In position.', { kind: 'order' })
       else if (sq.side === 'khaki' && o.sector && o.loud) this.radio(sq.name, SECTOR_LINES[o.goal === 'attack' ? 'arriveAttack' : 'arriveDefend'].replace('{s}', sectorName(o.sector)), { key: o.goal === 'attack' ? 'inAttack' : 'inDefend', s: sectorName(o.sector) })
     }
     if (sq.side === 'khaki') {
@@ -1124,13 +1124,13 @@ export class Sim {
     const tg = o.target
     if (tg && !tg.alive) {
       o.target = null
-      if (o.type === 'escort') { if (sq.side === 'khaki') this.radio(sq.name, "We lost who we were guarding. Holding here."); this.issue(sq, 'defend', o.x, o.y, true) }
+      if (o.type === 'escort') { if (sq.side === 'khaki') this.radio(sq.name, "We lost who we were guarding. Holding here.", { kind: 'loss' }); this.issue(sq, 'defend', o.x, o.y, true) }
       else if (o.sector && o.goal) { sq.lastReeval = -99; this.sectorThink(sq, alive, arrived) }
-      else { if (sq.side === 'khaki') this.radio(sq.name, 'Target down.'); const c = centroid(alive); this.issue(sq, 'defend', c.x, c.y, true) }
+      else { if (sq.side === 'khaki') this.radio(sq.name, 'Target down.', { kind: 'good' }); const c = centroid(alive); this.issue(sq, 'defend', c.x, c.y, true) }
       return
     }
     if (tg) {
-      if (o.type === 'flank' && arrived) { if (sq.side === 'khaki') this.radio(sq.name, 'On their flank. Hitting them now!'); this.issue(sq, 'attack', tg.x, tg.y, true, tg); return }
+      if (o.type === 'flank' && arrived) { if (sq.side === 'khaki') this.radio(sq.name, 'On their flank. Hitting them now!', { kind: 'contact' }); this.issue(sq, 'attack', tg.x, tg.y, true, tg); return }
       if (this.t - sq.lastReeval > (o.type === 'escort' ? 1.2 : 2.5) && o.type !== 'flank') {
         sq.lastReeval = this.t
         const moved = Math.hypot(tg.x - o.x, tg.y - o.y)
@@ -1244,7 +1244,7 @@ export class Sim {
       if (pt.owner === 'khaki') {
         if (this.units.every(u => !u.alive || u.side !== 'khaki' || u.armored || Math.hypot(u.x - pt.x, u.y - pt.y) >= pt.r)) this.stats.tankCap = true
         if (!pt.base) { this.addCp(STATS.commandPoints.perCapture); this.callout(pt.x, pt.y + 18, `+${STATS.commandPoints.perCapture} CP`, '#e6d39e') }
-        this.radio('CMD', `${pt.name} is ours! Hold it!`); this.callout(pt.x, pt.y, 'CAPTURED', '#e6d39e')
+        this.radio('CMD', `${pt.name} is ours! Hold it!`, { kind: 'good' }); this.callout(pt.x, pt.y, 'CAPTURED', '#e6d39e')
       } else if (pt.owner === 'olive') this.alert('CMD', pt.base ? 'They overran the trucks!' : `They took back the ${pt.name}! Take it again!`, 'obj')
       else if (before === 'khaki') this.alert('CMD', pt.base ? 'Olive at the trucks! Get back there!' : `We're losing the ${pt.name}! Hold on!`, 'obj')
       this.ms.onCapture?.(pt, before)
@@ -1295,7 +1295,7 @@ export class Sim {
         if (d <= mv) {
           h.x = to.x; h.y = to.y
           if (h.state === 'out') h.gone = true
-          else { h.state = 'hover'; h.until = this.t + P.duration; if (h.lead) this.radio('Gunship', POWERS.heli.landedRadio!) }
+          else { h.state = 'hover'; h.until = this.t + P.duration; if (h.lead) this.radio('Gunship', POWERS.heli.landedRadio!, { kind: 'arrive' }) }
         } else { h.x += (dx / d) * mv; h.y += (dy / d) * mv }
         continue
       }
@@ -1358,10 +1358,10 @@ export class Sim {
     h.hp -= amt
     if (h.hp <= 0) {
       h.state = 'down'; h.downAt = this.t
-      this.radio('Gunship', "We're hit! Going down!"); this.callout(h.x, h.y, 'GUNSHIP DOWN', '#e27a3b')
+      this.radio('Gunship', "We're hit! Going down!", { kind: 'loss' }); this.callout(h.x, h.y, 'GUNSHIP DOWN', '#e27a3b')
     } else if (!h.hurt && h.hp <= P.hp * P.smokeAt) {
       h.hurt = true
-      if (h.state !== 'out') { h.state = 'out'; this.radio('Gunship', 'Taking fire! Breaking off!') }
+      if (h.state !== 'out') { h.state = 'out'; this.radio('Gunship', 'Taking fire! Breaking off!', { kind: 'contact' }) }
     }
   }
   private shellsTick() {
@@ -1408,7 +1408,7 @@ export class Sim {
     for (const s of Object.values(this.specials)) s.readyAt = Math.max(this.t, s.readyAt - P.specialCooldownCut)
     const L = POWERS.supply
     this.callout(c.x, c.y, L.landed!, L.color)
-    this.radio('CMD', healed ? L.landedRadio! : 'Supplies down. Nobody was there to grab them.')
+    this.radio('CMD', healed ? L.landedRadio! : 'Supplies down. Nobody was there to grab them.', { kind: 'arrive' })
   }
   private paraLand(g: ParaDrop) {
     const men = STATS.powers.para.men as UnitKind[]
@@ -1422,7 +1422,7 @@ export class Sim {
       sq.dead = false
     }
     const c = centroid(g.pts); this.issue(sq, 'defend', c.x, c.y, true)
-    this.radio('Para', POWERS.para.landedRadio!); this.callout(c.x, c.y, POWERS.para.landed!, POWERS.para.color)
+    this.radio('Para', POWERS.para.landedRadio!, { kind: 'arrive' }); this.callout(c.x, c.y, POWERS.para.landed!, POWERS.para.color)
   }
 
   // ---------------- olive transports ----------------

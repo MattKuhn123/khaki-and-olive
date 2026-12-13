@@ -19,7 +19,7 @@ import type { Squad } from '../sim/types'
 /** Put the map's allies on it (now, or at their time). */
 export function allies(sim: Sim, list: GarrisonSpec[]) {
   for (const g of list.filter(q => q.ally)) {
-    if (g.at && g.at > 0) sim.script.after(g.at, () => { const sq = placeAlly(sim, g); sim.radio('CMD', `${sq.name} coming in at ${sectorName(sim.sectorOf(centroid(sq.members)))}. They're with us.`) }, `${g.name} arrives`)
+    if (g.at && g.at > 0) sim.script.after(g.at, () => { const sq = placeAlly(sim, g); sim.radio('CMD', `${sq.name} coming in at ${sectorName(sim.sectorOf(centroid(sq.members)))}. They're with us.`, { kind: 'arrive' }) }, `${g.name} arrives`)
     else placeAlly(sim, g)
   }
 }
@@ -60,7 +60,7 @@ export function alliesTick(sim: Sim, moreArmor: () => boolean = () => false) {
       if (!mine || olive) continue
       sq.cutOff = false; sim.stats.rescued++; sim.addCp(A.reward)
       sim.callout(c.x, c.y - 20, `${sq.name.toUpperCase()} FREED · +${A.reward} CP`, '#e6d39e')
-      sim.radio(sq.name, sq.route ? 'Good to see you! We\'re back in the fight. Moving out!' : 'Good to see you! We\'re back in the fight!')
+      sim.radio(sq.name, sq.route ? 'Good to see you! We\'re back in the fight. Moving out!' : 'Good to see you! We\'re back in the fight!', { kind: 'arrive' })
       go(sim, sq); continue
     }
     if (sq.leaving) { leave(sim, sq, al); continue }
@@ -83,7 +83,7 @@ function hunt(sim: Sim, sq: Squad, al: Squad['members'], c: { x: number; y: numb
     if (!moreArmor()) {
       const r = sim.mission.anchors.rally ?? { x: c.x, y: sim.H - 4 }
       sq.leaving = { x: r.x, y: r.y }
-      sim.radio(sq.name, 'Their armor is scrap. Hatchet Team pulling out. Good hunting!'.replace('Hatchet Team', sq.name))
+      sim.radio(sq.name, 'Their armor is scrap. Hatchet Team pulling out. Good hunting!'.replace('Hatchet Team', sq.name), { kind: 'good' })
       sim.issue(sq, 'move', sq.leaving.x, sq.leaving.y, true)
       return true
     }

@@ -8,7 +8,7 @@ import { STATS } from '../data/stats'
 import { edgeDist } from '../sim/world'
 import type { Pt } from '../sim/geom'
 import { isCargo, type Sim } from '../sim/sim'
-import type { Squad, Unit } from '../sim/types'
+import type { RadioKind, Squad, Unit } from '../sim/types'
 
 export type Halt = 'escort' | 'contact' | 'traps' | 'outpost' | 'arrived' | null
 export interface Route { pts: Pt[]; len: number; slow: number }
@@ -33,6 +33,8 @@ const SAY: Record<string, string> = {
   arrived: 'Convoy is in. Supplies delivered!',
   go: 'Road is clear. Moving.',
 }
+/** The convoy's lines that open with a sound and icon: contact, delivered, rolling again. */
+const KIND: Record<string, RadioKind | undefined> = { contact: 'contact', arrived: 'good', go: 'order' }
 const TAG: Record<string, string> = { contact: 'HALTED: CONTACT', escort: 'WAITING FOR ESCORT', traps: 'HALTED: TANK TRAPS', outpost: 'WAITING: TAKE THE OUTPOST', arrived: 'DELIVERED', go: 'ROLLING' }
 
 export class Convoy {
@@ -90,7 +92,7 @@ export class Convoy {
     if (why !== this.why) {
       if (sim.t - this.lastSay > 6 || why === 'arrived') {
         this.lastSay = sim.t
-        sim.radio('Convoy', SAY[why ?? 'go'])
+        sim.radio('Convoy', SAY[why ?? 'go'], { kind: KIND[why ?? 'go'] })
         const l = this.lead(); if (why === 'contact' && l) sim.callout(l.x, l.y, 'CONVOY HALTED', '#e27a3b')
       }
       this.why = why

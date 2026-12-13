@@ -304,7 +304,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     sim.emit({ e: 'explosion', x: t.x, y: t.y, r: 60 })
     sim.callout(t.x, t.y, `${t.name.toUpperCase()} DESTROYED`, '#e6d39e')
     const left = targetsOf(sim).filter(q => !q.dead).length
-    sim.radio('CMD', left ? `${t.name} is burning! ${cap(words(left, 'target'))} left.` : `${t.name} is burning! That was the last one!`)
+    sim.radio('CMD', left ? `${t.name} is burning! ${cap(words(left, 'target'))} left.` : `${t.name} is burning! That was the last one!`, { kind: 'good' })
   }
   function targetsTick(sim: Sim, dt: number) {
     const C = STATS.targets
@@ -331,7 +331,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     const shared = sharedStart(main.pts, D.pts)
     // trucks short of the gap (or caught on the deck) go back to where the roads part, and round
     cv.reroute(main, D, on.at + BRIDGE_END * 0.4, shared)
-    sim.radio('CMD', 'Convoy, the bridge is gone! Take the long way round!')
+    sim.radio('CMD', 'Convoy, the bridge is gone! Take the long way round!', { kind: 'loss' })
   }
   function blowSpan(sim: Sim, s: Span, by: Side | undefined) {
     if (s.blown) return
@@ -340,7 +340,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     for (const u of sim.units) if (u.alive && !isCargo(u) && segPointDist(E.x1, E.y1, E.x2, E.y2, u.x, u.y) < 24) sim.kill(u, 'burst')
     sim.emit({ e: 'explosion', x: s.x, y: s.y, r: 70 }); sim.callout(s.x, s.y, 'BRIDGE BLOWN', '#e27a3b')
     sim.world.addObstacles(waterPieces(m, s.i))
-    sim.radio('CMD', by === 'khaki' ? "Bridge is down! Olive can't cross there now." : 'They blew the bridge! Find another way over!')
+    sim.radio('CMD', by === 'khaki' ? "Bridge is down! Olive can't cross there now." : 'They blew the bridge! Find another way over!', { kind: by === 'khaki' ? 'good' : 'loss' })
     detour(sim, s.i)
     // everyone already on the move finds a new way round
     for (const sq of sim.squads) if (sq.role !== 'convoy' && sim.aliveOf(sq).length && !sq.order.initial) { const o = sq.order; sim.issue(sq, o.type, o.x, o.y, true, o.target ?? null) }
@@ -476,7 +476,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       if (T.length) S.every(timeGap, () => { const q = timed()[ms.timedN++]; if (q) go(sim, q.i) }, { from: timeOf(T[0]), until: () => ms.timedN >= timed().length || stopped(sim), name: 'wave' })
       // objectives that matter when khaki takes them
       for (const p of m.points) {
-        if (p.reveal) S.onCapture(p.id, 'khaki', () => { sim.revealUntil = sim.t + p.reveal!; sim.radio('CMD', `We're in their net! Olive marked for ${p.reveal} seconds. Make it count!`) }, `${p.id} reveal`)
+        if (p.reveal) S.onCapture(p.id, 'khaki', () => { sim.revealUntil = sim.t + p.reveal!; sim.radio('CMD', `We're in their net! Olive marked for ${p.reveal} seconds. Make it count!`, { kind: 'good' }) }, `${p.id} reveal`)
         if (p.shelled) S.onCapture(p.id, 'khaki', () => {
           sim.banner(`Mortars on the ${p.name}`, 'Olive artillery is zeroing in. Spread out.'); sim.alert('CMD', `Mortars on the ${p.name}! Spread out!`, 'mortars')
           S.after(sim.t + 4, () => { const q = sim.point(p.id); shell(sim, q, 5, 1.6, 1.8, 90, 80) }, `${p.id} mortars`)
@@ -555,7 +555,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     },
     onCargoLost(sim) {
       const m = M(), left = convoyOf(sim)!.alive().length
-      sim.radio('CMD', left >= m.goal.need ? `Truck down! ${left} left. We need ${m.goal.need}!` : 'Another truck gone. The convoy is finished.')
+      sim.radio('CMD', left >= m.goal.need ? `Truck down! ${left} left. We need ${m.goal.need}!` : 'Another truck gone. The convoy is finished.', { kind: 'loss' })
     },
     bridges(sim) {
       const m = M()
