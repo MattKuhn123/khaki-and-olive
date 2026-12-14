@@ -3,6 +3,7 @@
 // except through `rebuildRegion` (cheap partial grid updates for future missions).
 import { clamp, mulberry32, segPointDist, segRect, type Pt } from './geom'
 import type { ObstacleSpec } from '../missions/types'
+import type { Side } from './types'
 import { STATS } from '../data/stats'
 
 export type ObstacleKind = 'rock' | 'bld' | 'bags' | 'scrub' | 'post' | 'gorge' | 'water' | 'cliff' | 'gate' | 'mines' | 'wire' | 'traps'
@@ -24,6 +25,10 @@ export interface Obstacle {
   reach?: number
   /** barbed wire or tank traps: which stretch (src/sim/wire.ts) */
   ch?: number
+  /** a minefield olive doesn't know about: olive men walk straight in */
+  secret?: boolean
+  /** a minefield's number of mines (left out: from its size, STATS.mines.per) */
+  n?: number
   poly?: [number, number][]           // rock outline (visual)
   blobs?: [number, number, number][]  // scrub bushes (visual)
 }
@@ -46,7 +51,8 @@ export class World {
   marshG: Uint8Array
   /** Cells only men can use: inside and round buildings that can be entered. Tanks path round them. */
   heavyG: Uint8Array
-  /** Minefield cells: men pick routes round them where they can (STATS.mines.pathCost). */
+  /** Minefield cells: men pick routes round them where they can (STATS.mines.pathCost). 1: everyone
+   *  knows the field; 2: a secret field, only khaki knows it (olive paths walk straight in). */
   mineG: Uint8Array
   /** Barbed wire cells: men can't go there, tanks and trucks can. */
   wireG: Uint8Array
@@ -89,7 +95,7 @@ export class World {
       let b = p.x > W - 4 || p.y > H - 4 ? 1 : 0, sc = 0, cv = 0, hv = 0, mn = 0, wr = 0, tr = 0
       for (const o of this.ob) {
         const d = edgeDist(p, o)
-        if (o.k === 'mines') { if (d < 6) mn = 1; continue }
+        if (o.k === 'mines') { if (d < 6) mn = o.secret && mn !== 1 ? 2 : 1; continue }
         if (o.k === 'wire') { if (d < 7) wr = 1; continue }
         if (o.k === 'traps') { if (d < 9) tr = 1; continue }
         if (o.block && d < 7) b = 1
@@ -206,7 +212,7 @@ export class World {
 
   // ---------------- Pathfinding ----------------
   cellCost(i: number, st: StanceCost, heavy = false) {
-    const bog = (this.marshG[i] ? (heavy ? STATS.marsh.tankPathCost : STATS.marsh.pathCost) : 1) * (this.mineG[i] ? STATS.mines.pathCost : 1)
+    const mn = this.mineG[i], bog = (this.marshG[i] && !this.roadG[i] ? (heavy ? STATS.marsh.tankPathCost : STATS.marsh.pathCost) : 1) * (mn === 1 || (mn === 2 && this.pathSide !== 'olive') ? STATS.mines.pathCost : 1)
     if (st === 'fallback') return (this.roadG[i] ? 1 : this.offRoadCost) * bog
     let c = (this.roadG[i] ? 1 : this.offRoadCost) * bog; const sc = this.scrubG[i], cv = this.coverG[i]
     if (st === 'cautious') { if (cv) c *= 0.8; else if (sc) c *= 0.9 }
@@ -250,12 +256,18 @@ export class World {
     hIdx[k] = li; hF[k] = lf; return top
   }
   /** heavy: a tank, which can't go into buildings and hates marsh. */
-  findPath(sx: number, sy: number, tx: number, ty: number, st: StanceCost, heavy = false): Pt[] {
+  /** whose path is being found: olive doesn't know secret minefields */
+  private pathSide: Side | null = null
+  /** did the last findPath get there? (it returns [the end] both when the way is straight and when there is none) */
+  pathFound = true
+  findPath(sx: number, sy: number, tx: number, ty: number, st: StanceCost, heavy = false, side: Side | null = null): Pt[] {
+    this.pathSide = side
     const { GW, GH, blocked, gS, came, seen, done } = this
     const gen = ++this.gen; this.hN = 0
     const end = this.openPoint(tx, ty, heavy)
     const s = this.nearestOpen(this.cellOf(sx, sy), heavy), g = this.nearestOpen(this.cellOf(end.x, end.y), heavy)
     const wire = heavy ? this.trapG : this.wireG
+    this.pathFound = true
     if (s === g) return [end]
     const gx = g % GW, gy = (g / GW) | 0
     const hh = (i: number) => { const dx = Math.abs((i % GW) - gx), dy = Math.abs(((i / GW) | 0) - gy); return (Math.max(dx, dy) + 0.4142 * Math.min(dx, dy)) * 0.42 }
@@ -278,6 +290,7 @@ export class World {
         if (seen[ni] !== gen || ng < gS[ni]) { seen[ni] = gen; gS[ni] = ng; came[ni] = cur; this.hPush(ni, ng + hh(ni)) }
       }
     }
+    this.pathFound = found
     if (!found) return [end]
     const cells: number[] = []
     for (let c = g; c !== -1; c = came[c]) cells.push(c)
@@ -394,7 +407,7 @@ function makeObstacle(s: ObstacleSpec, rng: () => number): Obstacle {
     case 'wire': return { ...base, k: 'wire', c: true, r: s.r, block: false, los: false, cover: null, ch: s.ch }
     // tank traps (steel hedgehogs): tanks and trucks can't get through, men walk through; you see and shoot across them
     case 'traps': return { ...base, k: 'traps', c: true, r: s.r, block: false, los: false, cover: null, ch: s.ch }
-    case 'mines': return { ...base, k: 'mines', c: true, r: s.r, block: false, los: false, cover: null }
+    case 'mines': { const b: Obstacle = { ...base, k: 'mines', c: true, r: s.r, block: false, los: false, cover: null }; if (s.secret) b.secret = true; if (s.n) b.n = s.n; return b }
     case 'bags': return { ...base, k: 'bags', c: false, w: s.w, h: s.h, block: true, los: false, cover: 'hard' }
     case 'scrub': {
       const blobs: [number, number, number][] = [], n = 5 + Math.floor(s.r / 4)

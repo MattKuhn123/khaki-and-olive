@@ -52,9 +52,9 @@ export function buildJobs(sim: Sim): Job[] {
   })
   return jobs
 }
-/** A minefield's mines: STATS.mines.per for every 10,000 square px, spread at random (the same every game). */
+/** A minefield's mines: STATS.mines.per for every 10,000 square px (or the map's own count), spread at random (the same every game). */
 function layMines(o: Obstacle): Pt[] {
-  const M = STATS.mines, rng = mulberry32(Math.round(o.x * 13 + o.y * 7 + o.r * 3)), n = Math.max(M.min, Math.round((Math.PI * o.r * o.r / 10000) * M.per))
+  const M = STATS.mines, rng = mulberry32(Math.round(o.x * 13 + o.y * 7 + o.r * 3)), n = o.n ?? Math.max(M.min, Math.round((Math.PI * o.r * o.r / 10000) * M.per))
   return Array.from({ length: n }, () => { const a = rng() * Math.PI * 2, d = Math.sqrt(rng()) * Math.max(4, o.r - 6); return { x: o.x + Math.cos(a) * d, y: o.y + Math.sin(a) * d } })
 }
 
@@ -124,7 +124,7 @@ export function orderJob(sim: Sim, sq: Squad, job: Job, quiet = false): boolean 
   // the crew forms up tight on the spot (a plain move would spread them out into cover)
   al.forEach((m, i) => {
     const p = sim.world.openPoint(sp.x + ((i % 3) - 1) * 11, sp.y + Math.floor(i / 3) * 11)
-    m.path = sim.world.findPath(m.x, m.y, p.x, p.y, 'aggressive', m.armored); m.pi = 0; m.spot = p; m.post = p
+    m.path = sim.world.findPath(m.x, m.y, p.x, p.y, 'aggressive', m.armored, m.side); m.pi = 0; m.spot = p; m.post = p
   })
   if (!quiet && sq.side === 'khaki') { sim.emit({ e: 'radio', from: sq.name, text: ORDER_LINE[job.k], cmd: true }); sim.emit({ e: 'orderFlash', x: job.x, y: job.y }) }
   return true
@@ -196,7 +196,7 @@ export function finishJob(sim: Sim, job: Job, quiet = false) {
   // anyone whose route ran through here picks a new one
   // (a gap in the wire: every man still on his way looks again, since men held up at the wire had no way through;
   //  a gap in the tank traps: every tank the same)
-  for (const u of sim.units) if (u.alive && u.path && u.spot && ((job.k === 'cut' && !u.armored) || (job.k === 'traps' && u.armored) || u.path.some(p => Math.hypot(p.x - job.x, p.y - job.y) < job.r + 90))) { u.path = W.findPath(u.x, u.y, u.spot.x, u.spot.y, u.squad.order.stance, u.armored); u.pi = 0 }
+  for (const u of sim.units) if (u.alive && u.path && u.spot && ((job.k === 'cut' && !u.armored) || (job.k === 'traps' && u.armored) || u.path.some(p => Math.hypot(p.x - job.x, p.y - job.y) < job.r + 90))) { u.path = W.findPath(u.x, u.y, u.spot.x, u.spot.y, u.squad.order.stance, u.armored, u.side); u.pi = 0 }
   if (!quiet && !job.flak) { const [c, line] = DONE_LINE[job.k]; sim.callout(job.x, job.y - job.r - 10, c, '#e6d39e'); if (!job.k.startsWith('blow')) sim.emit({ e: 'sfx', kind: job.k === 'cut' ? 'spark' : 'grenade', x: job.x, y: job.y })
     const crew = sim.squads.find(q => q.order.job === job.id && sim.aliveOf(q).length)
     sim.radio(crew?.name ?? 'Engineers', line, { kind: 'good' }) }

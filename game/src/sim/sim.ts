@@ -363,7 +363,7 @@ export class Sim {
     if (sector) spots = spots.map(p2 => this.inSec(sector, p2, 6) ? p2 : this.intoSec(sector, p2))
     W.buildDanger(this.knownEnemies(sq.side), type === 'fallback' ? 'fallback' : stance)
     const a = assign(alive, spots)
-    for (const m of alive) { const sp = a.get(m)!; m.path = W.findPath(m.x, m.y, sp.x, sp.y, type === 'fallback' ? 'fallback' : stance, m.armored); m.pi = 0; m.spot = sp; m.post = sp }
+    for (const m of alive) { const sp = a.get(m)!; m.path = W.findPath(m.x, m.y, sp.x, sp.y, type === 'fallback' ? 'fallback' : stance, m.armored, m.side); m.pi = 0; m.spot = sp; m.post = sp }
     if (sq.side === 'khaki' && !quiet) { this.emit({ e: 'radio', from: sq.name, text: type === 'defend' && alive.every(m => m.armored) ? ORDER_ACK_ARMOR.defend : ORDER_ACK[type], cmd: true }); this.emit({ e: 'orderFlash', x, y }) }
   }
   private visible(side: Side, u: Unit) { return (side === 'khaki' ? this.visK : this.visO).has(u) }
@@ -385,7 +385,7 @@ export class Sim {
       if (d <= R * 0.9 && this.world.los(m, e) && (type === 'suppress' || d >= this.band(m, e)[0])) { m.path = null; m.spot = { x: m.x, y: m.y }; taken.push(m.spot); continue }
       const [lo, hi] = type === 'suppress' ? [R * 0.5, R * 0.85] : this.band(m, e)
       const p = this.firePosition(m, e, lo, hi, taken) ?? this.world.openPoint(e.x, e.y)
-      m.path = this.world.findPath(m.x, m.y, p.x, p.y, st, m.armored); m.pi = 0; m.spot = p; taken.push(p)
+      m.path = this.world.findPath(m.x, m.y, p.x, p.y, st, m.armored, m.side); m.pi = 0; m.spot = p; taken.push(p)
     }
     if (sq.side === 'khaki' && !quiet) { this.emit({ e: 'radio', from: sq.name, text: ORDER_ACK[type], cmd: true }); this.emit({ e: 'orderFlash', x: e.x, y: e.y }) }
   }
@@ -408,11 +408,11 @@ export class Sim {
     W.buildDanger(known, 'cautious'); W.addSightDanger(known, F.sightWeight)
     const dir = { x: (e.x - best.x) / d, y: (e.y - best.y) / d }
     const spots = this.formation(best.x, best.y, alive.length, -dir.y, dir.x, 16), a = assign(alive, spots)
-    for (const m of alive) { const sp = a.get(m)!; m.path = W.findPath(m.x, m.y, sp.x, sp.y, 'cautious', m.armored); m.pi = 0; m.spot = sp; m.target = null }
+    for (const m of alive) { const sp = a.get(m)!; m.path = W.findPath(m.x, m.y, sp.x, sp.y, 'cautious', m.armored, m.side); m.pi = 0; m.spot = sp; m.target = null }
     if (sq.side === 'khaki' && !quiet) { this.emit({ e: 'radio', from: sq.name, text: ORDER_ACK.flank, cmd: true }); this.emit({ e: 'orderFlash', x: best.x, y: best.y }) }
     return true
   }
-  private setPath(m: Unit, p: Pt, st: Stance) { this.world.buildDanger(this.knownEnemies(m.side), st); m.path = this.world.findPath(m.x, m.y, p.x, p.y, st, m.armored); m.pi = 0; m.spot = p }
+  private setPath(m: Unit, p: Pt, st: Stance) { this.world.buildDanger(this.knownEnemies(m.side), st); m.path = this.world.findPath(m.x, m.y, p.x, p.y, st, m.armored, m.side); m.pi = 0; m.spot = p }
   formation(x: number, y: number, n: number, dx: number, dy: number, sp = 20) {
     const px = -dy, py = dx, per = Math.min(n, 4), out: Pt[] = []
     for (let i = 0; i < n; i++) {
@@ -438,7 +438,9 @@ export class Sim {
   // ---------------- command posts and specials ----------------
   commandPosts() {
     const cps: { name: string; x: number; y: number; id: string }[] = []
-    for (const pt of this.points) if (pt.owner === 'khaki') cps.push({ id: pt.id, name: pt.base ? 'trucks' : pt.name, x: pt.x, y: pt.y + 20 })
+    // the start area's trucks park at the map's arrival spot, if it has one (out in the open, say), else at the start area
+    const arrive = this.mission.anchors.arrive
+    for (const pt of this.points) if (pt.owner === 'khaki') cps.push({ id: pt.id, name: pt.base ? 'trucks' : pt.name, x: pt.base && arrive ? arrive.x : pt.x, y: pt.base && arrive ? arrive.y : pt.y + 20 })
     if (this.mission.extraPosts) cps.push(...this.mission.extraPosts(this))
     if (!cps.length) { const r = this.mission.anchors.rally; cps.push({ id: 'rally', name: 'trucks', x: r.x, y: r.y }) }
     return cps

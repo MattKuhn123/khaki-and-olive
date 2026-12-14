@@ -27,12 +27,15 @@ export type ObstacleSpec =
   | { k: 'traps'; x: number; y: number; r: number; ch: number }
   // a gate or roadblock across a road: nobody gets past until engineers open it (low: see and shoot over it)
   | { k: 'gate'; x: number; y: number; w: number; h: number }
-  // a minefield: hidden mines that blow up whoever walks in, until engineers clear it
-  | { k: 'mines'; x: number; y: number; r: number }
+  // a minefield: hidden mines that blow up whoever walks in, until engineers clear it.
+  // secret: khaki laid it and olive doesn't know: olive men walk straight in. n: how many mines (left out: from its size)
+  | { k: 'mines'; x: number; y: number; r: number; secret?: boolean; n?: number }
 
 /** An objective (or the khaki base). reveal: taking it reads the olive radio net, so every olive soldier
- *  shows for this many seconds. shelled: olive mortars come down on it just after khaki takes it. */
-export interface PointSpec { id: string; name: string; x: number; y: number; r: number; owner: 'khaki' | 'olive'; base?: boolean; reveal?: number; shelled?: boolean }
+ *  shows for this many seconds. shelled: olive mortars come down on it just after khaki takes it.
+ *  later: phase two. It isn't on the map at first: it shows up once every other objective has been khaki
+ *  for this many seconds in a row, and then it must be taken too. */
+export interface PointSpec { id: string; name: string; x: number; y: number; r: number; owner: 'khaki' | 'olive'; base?: boolean; reveal?: number; shelled?: boolean; later?: number }
 
 /** Painted ground features, drawn once into the terrain layer. */
 export interface TerrainSpec {

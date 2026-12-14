@@ -206,6 +206,7 @@ Regenerate with `npm run rulebook`.
 - ✓ Bogs men down to x0.55 and nearly stops tanks (x0.2)
 - ✓ So routes go round it: a marsh step counts x1.8 for men and x6 for tanks
 - ✓ A road across the marsh is a causeway: full speed on it
+- ✓ And routes take the causeway: a road step across the marsh costs no more than one on dry ground
 
 ## Buildings men can go into
 
@@ -289,6 +290,28 @@ Regenerate with `npm run rulebook`.
 - ✓ With no detour road the trucks stay on theirs
 - ✓ A late tank comes in at its entry once the lead truck is far enough along
 - ✓ With no khaki base, the rally point stays a command post until every objective is khaki
+
+## Our own minefields (olive does not know them)
+
+- ✓ Olive men walk straight into a secret minefield; khaki men still go round it
+- ✓ An ordinary minefield: everyone goes round it where they can
+- ✓ A map can set how many mines a field holds
+
+## Phase two: an objective that shows up later
+
+- ✓ It is not on the map at first
+- ✓ It shows up (olive holds it) once every other objective has been khaki that long in a row, and holding them alone no longer wins
+- ✓ Losing an objective starts the clock again
+
+## Blowing the bridges cuts olive off
+
+- ✓ A fresh force comes in while there is a way over
+- ✓ Once the bridge is down, a force with no way from its entry to the fight stays away
+
+## Convoy speed and where reinforcements arrive
+
+- ✓ A map can set its trucks' speed (left out: 4 px a second)
+- ✓ With an arrival spot, the start area's reinforcements turn up there instead
 
 ## Mission ground plans: the missions do what the plan says (on the test range)
 

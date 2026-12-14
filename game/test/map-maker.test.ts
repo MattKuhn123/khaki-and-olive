@@ -20,6 +20,7 @@ import { applyEdit } from '../scripts/lab-patch'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { arena, place, run } from './helpers'
+import { segPointDist } from '../src/sim/geom'
 
 const P = (a: number[][]) => a.map(([x, y]) => ({ x, y }))
 /** A small blank test map (900 x 600), khaki start in the south; `over` changes any part of it. */
@@ -94,6 +95,10 @@ describe('Marsh', () => {
     const s = sim({ ...MARSH, lines: [{ k: 'road', w: 18, pts: P([[450, 0], [450, 600]]) }] })
     const onRoad = place(s, 'khaki', ['rifle'], 450, 200).members[0], dry = place(s, 'khaki', ['rifle'], 100, 450).members[0]
     expect(speed(s, onRoad)).toBeCloseTo(speed(s, dry), 6)
+  })
+  it('and routes take the causeway: a road step across the marsh costs no more than one on dry ground', () => {
+    const W = sim({ ...MARSH, lines: [{ k: 'road', w: 18, pts: P([[450, 0], [450, 600]]) }] }).world
+    expect(W.cellCost(W.cellOf(450, 200), 'aggressive')).toBeCloseTo(W.cellCost(W.cellOf(450, 450), 'aggressive'), 6)
   })
 })
 
@@ -448,5 +453,81 @@ describe("A convoy's detour and late tank", () => {
     expect(s.commandPosts().some(c => c.id === 'rally')).toBe(true)
     s.point('end').owner = 'khaki'
     expect(s.commandPosts().some(c => c.id === 'rally')).toBe(false)
+  })
+})
+
+describe('Our own minefields (olive does not know them)', () => {
+  const FIELD = { k: 'mines' as const, x: 450, y: 300, r: 90 }
+  /** does a path from (450, 120) go through the field? */
+  const crosses = (path: { x: number; y: number }[]) => [{ x: 450, y: 120 }, ...path].some((p, i, a) => i > 0 && segPointDist(a[i - 1].x, a[i - 1].y, p.x, p.y, 450, 300) < 80)
+  it('olive men walk straight into a secret minefield; khaki men still go round it', () => {
+    const s = sim({ obstacles: [{ ...FIELD, secret: true }] })
+    const cut = (side: 'khaki' | 'olive') => crosses(s.world.findPath(450, 120, 450, 480, 'aggressive', false, side))
+    expect(cut('olive')).toBe(true)
+    expect(cut('khaki')).toBe(false)
+  })
+  it('an ordinary minefield: everyone goes round it where they can', () => {
+    const s = sim({ obstacles: [FIELD] })
+    for (const side of ['khaki', 'olive'] as const) expect(crosses(s.world.findPath(450, 120, 450, 480, 'aggressive', false, side))).toBe(false)
+  })
+  it('a map can set how many mines a field holds', () => {
+    expect(sim({ obstacles: [{ ...FIELD, n: 23 }] }).jobs[0].mines!.length).toBe(23)
+  })
+})
+
+describe('Phase two: an objective that shows up later', () => {
+  const pts = [...testMap().points, { id: 'hill', name: 'Hill', x: 450, y: 200, r: 60, owner: 'olive' as const }, { id: 'hall', name: 'Hall', x: 200, y: 200, r: 60, owner: 'olive' as const, later: 20 }]
+  const take = (s: Sim, id: string) => { const p = s.point(id); p.owner = 'khaki'; p.prog = 100 }
+  it('it is not on the map at first', () => {
+    const s = sim({ points: pts })
+    expect(s.points.some(p => p.id === 'hall')).toBe(false)
+  })
+  it('it shows up (olive holds it) once every other objective has been khaki that long in a row, and holding them alone no longer wins', () => {
+    const s = sim({ points: pts })
+    take(s, 'hill')
+    expect(s.mission.checkEnd(s)).toBeNull()
+    run(s, 19); expect(s.points.some(p => p.id === 'hall')).toBe(false)
+    run(s, 1.5)
+    expect(s.point('hall').owner).toBe('olive')
+    expect(s.mission.checkEnd(s)).toBeNull()
+    take(s, 'hall')
+    expect(s.mission.checkEnd(s)).toBe('win')
+  })
+  it('losing an objective starts the clock again', () => {
+    const s = sim({ points: pts })
+    take(s, 'hill'); run(s, 15)
+    Object.assign(s.point('hill'), { owner: 'olive', prog: -100 }); run(s, 1)
+    take(s, 'hill'); run(s, 15)
+    expect(s.points.some(p => p.id === 'hall')).toBe(false)
+  })
+})
+
+describe('Blowing the bridges cuts olive off', () => {
+  // a ravine straight across the map with one blowable bridge: olive comes in from the north
+  const CUT = { lines: RAVINE.lines, crossings: [{ ...RAVINE.crossings[1], blow: true }], waves: [{ at: 5, rifles: 2, mg: 0, bazooka: 0, tanks: 1, from: 0 }] }
+  it('a fresh force comes in while there is a way over', () => {
+    const s = sim(CUT)
+    run(s, 6)
+    expect(s.units.filter(u => u.side === 'olive').map(u => u.kind).sort()).toEqual(['rifle', 'rifle', 'tank'])
+  })
+  it('once the bridge is down, a force with no way from its entry to the fight stays away', () => {
+    const s = sim(CUT)
+    finishJob(s, s.jobs.find(j => j.k === 'blowBridge')!)
+    run(s, 6)
+    expect(s.units.filter(u => u.side === 'olive').length).toBe(0)
+  })
+})
+
+describe('Convoy speed and where reinforcements arrive', () => {
+  it(`a map can set its trucks' speed (left out: ${STATS.convoy.speed} px a second)`, () => {
+    const road = { k: 'road' as const, w: 18, pts: P([[450, 560], [450, 100]]) }
+    const go = (speed?: number) => sim({ lines: [road], goal: { ...testMap().goal, type: 'escort', road: 0, trucks: 1, need: 1, ...(speed ? { speed } : {}) } }).ms.convoy.speed
+    expect(go()).toBe(STATS.convoy.speed)
+    expect(go(STATS.convoy.speed * 2)).toBe(STATS.convoy.speed * 2)
+  })
+  it("with an arrival spot, the start area's reinforcements turn up there instead", () => {
+    const s = sim({ anchors: { ...testMap().anchors, arrive: { x: 800, y: 560 } } })
+    const post = s.commandPosts().find(c => c.id === 'start')!
+    expect([post.x, post.y]).toEqual([800, 560])
   })
 })

@@ -881,13 +881,20 @@ function pickedPane() {
     if (o.k === 'bld') h += `<div class="row"><label for="fenter">Can be entered<small>Men go in, shoot out of the windows and are hard to hit. Tanks can't go in. Flamers and shells hurt them more.</small></label><input type="checkbox" id="fenter" ${o.enter ? 'checked' : ''}></div>`
     if (o.k === 'bld') h += `<div class="row"><label for="fblow">Engineers can blow it up<small>Pick engineers and hold on it: it goes up with everyone inside, and leaves rubble.</small></label><input type="checkbox" id="fblow" ${o.blow ? 'checked' : ''}></div>`
     if (o.k === 'gate') h += `<p class="note">Nobody gets past until engineers open it (pick them, hold on it). Put it across a road between buildings or rocks so there's no way round.</p>`
-    if (o.k === 'mines') h += `<p class="note">About ${Math.max(STATS.mines.min, Math.round((Math.PI * o.r * o.r / 10000) * STATS.mines.per))} hidden mines. They blow up anyone who walks in, either side. Engineers clear them.</p>`
+    if (o.k === 'mines') {
+      h += `<p class="note">${o.n ? o.n : `About ${Math.max(STATS.mines.min, Math.round((Math.PI * o.r * o.r / 10000) * STATS.mines.per))}`} hidden mines. They blow up anyone who walks in, either side. Engineers clear them.</p>`
+      h += num('fmines', 'Number of mines', o.n ?? 0, { min: 0, help: '0: from its size' })
+      h += `<div class="row"><label for="fsecret">Olive doesn't know it's there<small>Our own minefield: khaki men go round it, olive men walk straight in.</small></label><input type="checkbox" id="fsecret" ${o.secret ? 'checked' : ''}></div>`
+    }
     h += del('Delete it')
     pane.innerHTML = h
     const fe = document.getElementById('fenter') as HTMLInputElement | null
     fe?.addEventListener('change', () => { if (fe.checked) (o as any).enter = true; else delete (o as any).enter; changed(true); buildPane() })
     const fb = document.getElementById('fblow') as HTMLInputElement | null
     fb?.addEventListener('change', () => { if (fb.checked) (o as any).blow = true; else delete (o as any).blow; changed(true); buildPane() })
+    const fs = document.getElementById('fsecret') as HTMLInputElement | null
+    fs?.addEventListener('change', () => { if (fs.checked) (o as any).secret = true; else delete (o as any).secret; changed(true); buildPane() })
+    onNum('fmines', v => { if (v > 0) (o as any).n = Math.round(v); else delete (o as any).n }, true)
     const fc = document.getElementById('fcrew') as HTMLSelectElement | null
     fc?.addEventListener('change', () => { (o as any).crew = fc.value; changed(true); buildPane() })
     onNum('fx', v => { o.x = v }, true); onNum('fy', v => { o.y = v }, true)
@@ -899,6 +906,7 @@ function pickedPane() {
     h += num('fx', 'Across (x)', p.x, { was: was?.x }) + num('fy', 'Down (y)', p.y, { was: was?.y }) + num('fr', 'Capture circle radius', p.r, { min: 20, was: was?.r })
     if (isCustom() && !p.base) {
       h += num('freveal', 'Taking it shows every olive for (s)', p.reveal ?? 0, { min: 0, was: was?.reveal ?? 0, help: 'It reads the olive radio net. 0: it doesn\'t' })
+      h += num('flater', 'Phase two: shows up after (s)', p.later ?? 0, { min: 0, was: was?.later ?? 0, help: 'Not on the map at first. It shows up once every other objective has been khaki this long in a row (take & hold). 0: there from the start' })
       h += `<div class="row"><label for="fshell">Olive mortars on it once taken<small>Five shells come down on it a few seconds after khaki takes it.</small></label><input type="checkbox" id="fshell" ${p.shelled ? 'checked' : ''}></div>`
       h += del('Delete this objective')
     }
@@ -906,6 +914,7 @@ function pickedPane() {
     const fpn = document.getElementById('fpname') as HTMLInputElement | null
     fpn?.addEventListener('change', () => { p.name = fpn.value.trim() || p.name; changed(false) })
     onNum('freveal', v => { if (v > 0) p.reveal = Math.round(v); else delete p.reveal })
+    onNum('flater', v => { if (v > 0) p.later = Math.round(v); else delete p.later })
     const fsh = document.getElementById('fshell') as HTMLInputElement | null
     fsh?.addEventListener('change', () => { if (fsh.checked) p.shelled = true; else delete p.shelled; changed(false); buildPane() })
     onNum('fx', v => { beginDrag(s, false, { x: 0, y: 0 }); dragTo({ x: v - p.x, y: 0 }); drag = null }, true)
@@ -1396,6 +1405,7 @@ function customMission() {
   if (g.type === 'escort') {
     h += roads.length ? `<div class="row txt"><label for="croad">Convoy road</label><select id="croad">${roads.map((_, i) => `<option value="${i}" ${i === g.road ? 'selected' : ''}>Road ${i + 1}</option>`).join('')}</select></div>` : `<p class="note" style="color:var(--alert)">Draw a road first: the convoy drives it from its first dot to its last. Until then this plays as Take & hold.</p>`
     h += num('ctrucks', 'Trucks', g.trucks, { min: 1, max: 8 }) + num('cneed', 'Trucks that must arrive', g.need, { min: 1, max: g.trucks })
+    h += num('cspeed', 'Truck speed (px a second)', g.speed ?? STATS.convoy.speed, { min: 1, max: 30, help: `Left at ${STATS.convoy.speed}: the usual` })
     h += `<p class="note">If an objective sits near the end of the road, the trucks wait short of it until khaki takes it.</p>`
     if (roads.length > 1) h += `<div class="row txt"><label for="cdetour">Detour road<small>If a bridge on the convoy road goes down, trucks short of it take this road instead. It must start on the same dots as the convoy road.</small></label><select id="cdetour"><option value="">none</option>${roads.map((_, i) => i === g.road ? '' : `<option value="${i}" ${i === g.detour ? 'selected' : ''}>Road ${i + 1}</option>`).join('')}</select></div>`
     h += `<div class="row txt"><label for="ctank">Late olive tank<small>It comes once the lead truck is this far along the road. Empty: none.</small></label><span><input id="ctank" type="number" min="0" max="100" step="1" value="${g.tankAt != null ? Math.round(g.tankAt * 100) : ''}" placeholder="none" style="width:64px"> %</span></div>`
@@ -1426,6 +1436,7 @@ function wireCustomMission() {
   tk?.addEventListener('change', () => { const v = Number(tk.value); if (tk.value.trim() === '' || !Number.isFinite(v)) { delete g.tankAt; delete g.tankFrom } else { g.tankAt = Math.max(0, Math.min(100, Math.round(v))) / 100; g.tankFrom ??= Math.max(0, c.entries.length - 1) } changed(false); buildPane() })
   document.getElementById('ctankfrom')?.addEventListener('change', e => { g.tankFrom = Number((e.target as HTMLSelectElement).value); changed(false); buildPane() })
   onNum('csurv', v => { g.survive = Math.max(30, Math.round(v)) })
+  onNum('cspeed', v => { const k = Math.max(1, Math.min(30, v)); if (k === STATS.convoy.speed) delete g.speed; else g.speed = k })
   onNum('ctrucks', v => { g.trucks = Math.max(1, Math.min(8, Math.round(v))); g.need = Math.min(g.need, g.trucks) })
   onNum('cneed', v => { g.need = Math.max(1, Math.min(g.trucks, Math.round(v))) })
   $('cdel').addEventListener('click', () => {

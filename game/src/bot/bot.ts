@@ -109,6 +109,12 @@ export class Bot {
       const open = objs.filter(p => p.owner !== 'khaki')
       goal = targets.length ? near(front, targets) : open.length ? near(front, open) : null
       if (threatAt(base, 300) >= 3) goal = base
+      // a straggler or two slipping in to take the base: the nearest two squads go home for them
+      else if ('prog' in base && base.prog < 100 && rifles.length + specials.length > 1) {
+        const home = [...rifles, ...specials].sort((a, b) => { const p = centroid(s.aliveOf(a)), q = centroid(s.aliveOf(b)); return Math.hypot(p.x - base.x, p.y - base.y) - Math.hypot(q.x - base.x, q.y - base.y) }).slice(0, 2)
+        for (const q of home) this.order(q, 'attack', base.x, base.y)
+        rifles = rifles.filter(q => !home.includes(q)); specials = specials.filter(q => !home.includes(q))
+      }
       // a bridge olive sappers want, still up: one rifle squad holds it (the briefing's advice)
       const span = (s.mission.bridges?.(s) ?? []).map(b => ({ x: (b.x1 + b.x2) / 2, y: (b.y1 + b.y2) / 2, blown: b.blown })).find(b => !b.blown)
       const keeper = span && rifles.length >= 2 ? rifles[0] : null
@@ -160,10 +166,11 @@ export class Bot {
   /** Nothing left to open: engineers wait by a bridge they can blow, on our side of it, and blow it once
    *  an olive tank is close to it (the river takes whoever is on it). */
   private bridgeTrap(q: Squad, base: { x: number; y: number }): boolean {
-    const s = this.sim, job = s.jobs.find(j => j.k === 'blowBridge' && !j.done)
+    // the bridge olive armor is nearing; else wait by the first one still standing
+    const s = this.sim, jobs = s.jobs.filter(j => j.k === 'blowBridge' && !j.done), armor = s.knownEnemies('khaki').filter(e => e.e.armored)
+    const hot = jobs.find(j => armor.some(e => Math.hypot(e.x - j.x, e.y - j.y) < TRAP_AT)), job = hot ?? jobs[0]
     if (!job) return false
-    const near = s.knownEnemies('khaki').some(e => e.e.armored && Math.hypot(e.x - job.x, e.y - job.y) < TRAP_AT)
-    if (near) { orders.job(s, q, job, true); this.lastOrder.delete(q); return true }
+    if (hot) { orders.job(s, q, hot, true); this.lastOrder.delete(q); return true }
     const d = Math.hypot(base.x - job.x, base.y - job.y) || 1, k = Math.min(1, TRAP_WAIT / d)
     const key = `trap:${job.id}`
     if (this.lastOrder.get(q) !== key) { this.lastOrder.set(q, key); s.spotOrder(q, job.x + (base.x - job.x) * k, job.y + (base.y - job.y) * k, 60, undefined, true) }
