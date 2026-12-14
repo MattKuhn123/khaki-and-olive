@@ -97,6 +97,8 @@ export class Renderer {
   postTags: { id: string; x: number; y: number; w: number; h: number }[] = []
   tagRects: { sq: Squad; x: number; y: number; w: number; h: number; edge?: boolean }[] = [] // edge: a chip for a squad off screen
   /** A spot order being given: pressed at `from`, finger now at `to` (world px); r is the circle's radius so far. */
+  /** Area select in progress: the painted trail of circles (map units). */
+  sweepAim: { pts: { x: number; y: number }[]; r: number } | null = null
   spotAim: { from: { x: number; y: number }; to: { x: number; y: number }; r: number; face: number | null } | null = null
   mouse: { x: number; y: number } | null = null; armedPreview = false
   /** The power being aimed right now: pressed at `from`, finger now at `to` (world px). */
@@ -595,6 +597,7 @@ export class Renderer {
     const selSet = new Set(sel.squads)
     if (this.hud) this.drawSectors(selSet)
     this.drawSpotAim()
+    this.drawSweep()
     if (this.hud) for (const sq of sim.squads) if (sq.side === 'khaki' && sq.role !== 'ally') this.drawOrder(sq, selSet.has(sq))
     const showAll = !!sim.over || this.reveal
     ctx.font = '600 10px "IBM Plex Mono", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
@@ -909,6 +912,27 @@ export class Renderer {
     ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2 / sc
     ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke()
     ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex - Math.cos(face - 0.5) * h, ey - Math.sin(face - 0.5) * h); ctx.lineTo(ex - Math.cos(face + 0.5) * h, ey - Math.sin(face + 0.5) * h); ctx.closePath(); ctx.fill()
+  }
+  /** Area select: one soft blue-gray blob for the whole painted trail (orders are manila, so it never reads as one). */
+  private drawSweep() {
+    const a = this.sweepAim; if (!a || !a.pts.length) return
+    const ctx = this.ctx, sc = this.view.sc
+    ctx.save()
+    ctx.beginPath(); for (const p of a.pts) { ctx.moveTo(p.x + a.r, p.y); ctx.arc(p.x, p.y, a.r, 0, 7) }
+    ctx.fillStyle = 'rgba(159,183,201,.24)'; ctx.fill('nonzero')
+    // outline only the outer edge: walk each circle and draw the bits that no other circle covers
+    ctx.strokeStyle = 'rgba(200,220,235,.9)'; ctx.lineWidth = 2 / sc; ctx.beginPath()
+    const N = 48, r2 = (a.r - 0.5 / sc) ** 2
+    for (const p of a.pts) {
+      let pen = false
+      for (let i = 0; i <= N; i++) {
+        const t = (i / N) * Math.PI * 2, x = p.x + Math.cos(t) * a.r, y = p.y + Math.sin(t) * a.r
+        const hid = a.pts.some(q => q !== p && (x - q.x) ** 2 + (y - q.y) ** 2 < r2)
+        if (hid) pen = false; else if (pen) ctx.lineTo(x, y); else { ctx.moveTo(x, y); pen = true }
+      }
+    }
+    ctx.stroke()
+    ctx.restore()
   }
   /** While the player presses and drags to give a spot order: the circle and the facing arrow. */
   private drawSpotAim() {
