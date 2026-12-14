@@ -409,7 +409,7 @@ export const RANGE: { sandbox: CustomMap; frost: CustomMap; bootcamp: BootMap } 
         name: '',
         men: [],
         cp: 0,
-        say: 'Riflemen never run out. The dead stay dead, but you can always call a fresh squad. Call one now!',
+        say: 'Fresh squads come in on their own while your reserves last. One is on its way now!',
         after: '',
         tips: { call: '{Tap} the rifle button for a fresh squad.' },
       },

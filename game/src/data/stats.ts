@@ -129,7 +129,7 @@ export const STATS = {
   riflemen: {
     squads: 2,               // Rifles 1 and Rifles 2
     squadSize: 6,
-    // Nobody respawns. Instead you call fresh rifle squads from a command post, as many as you like:
+    // Nobody respawns. Fresh rifle squads arrive on their own at a command post while reserves last:
     cooldown: 10,            // wait before a lost squad's replacement can arrive
     firstReady: 10,          // a rifle squad that starts later arrives this far in
     cost: 2,                 // what a replacement rifle squad takes from the reserves

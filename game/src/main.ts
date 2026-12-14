@@ -130,7 +130,7 @@ function drainEvents(quiet = false) {
     else if (ev.e === 'radioDone') { radio.done(ev.key); uiRadio() }
     else if (ev.e === 'banner') showBanner(ev.t, ev.p)
     else if (ev.e === 'end') endGame(ev.result)
-    else { if (ev.e === 'death' && ev.side === 'khaki' && ev.kind === 'rifle') queueTip('respawn'); rend.apply(ev, play) }
+    else rend.apply(ev, play)
   }
 }
 // Laptop log: lines keep their full height (no squashing), so when the box is short the oldest whole lines
@@ -153,7 +153,7 @@ function uiRadio() {
     + log.map((m, i) => `<div class="${m.from === 'CMD' ? 'hq' : ''} ${i < log.length - 3 ? 'old' : ''}">${radioIcon(m.kind)}<b>${m.from}:</b> ${m.text}</div>`).join('') + (radioCue ? `<div class="cue">${radioCue}</div>` : '')
   fitRadioLog(el)
   const shown = el.children.length
-  el.classList.toggle('empty', !shown); el.classList.toggle('hasact', pinned.length > 0); el.classList.toggle('hascue', !!radioCue); el.style.setProperty('--radio-lines', String(Math.max(max, radioCue ? 1 : 0)))
+  el.classList.toggle('empty', !shown); el.classList.toggle('hasact', pinned.length > 0); el.classList.toggle('hascue', !!radioCue); el.classList.toggle('wrapall', !!mission.coach); el.style.setProperty('--radio-lines', String(Math.max(max, radioCue ? 1 : 0)))
 }
 
 // ---------------- tips (each shows once ever) ----------------
@@ -162,7 +162,6 @@ const TIPS: Record<string, () => [string, string]> = {
   order: () => ['Send them to a spot', `${touchUI ? 'Drag on' : 'Right-drag on'} the ground: the drag's length is how far they may roam, its direction is where they face. ${touchUI ? 'Two fingers move the map.' : ''}`],
   callin: () => ['Reinforcements', 'Fresh squads arrive on their own and use up your reserves. Run out with nobody left and the mission is lost.'],
   posts: () => ['Pick where they arrive', `${touchUI ? 'Tap' : 'Click'} a command post's name tag to send fresh squads there.`],
-  respawn: () => ['Riflemen never run out', 'The dead stay dead. Call a fresh squad with the rifle button.'],
 }
 let tipsSeen: Record<string, number> = {}; try { tipsSeen = JSON.parse(localStorage.getItem('kao2-tips') || '{}') || {} } catch (_) { /* */ }
 let tipQ: string[] = []

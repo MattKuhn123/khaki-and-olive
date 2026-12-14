@@ -321,7 +321,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         name: '',
         men: [],
         cp: 0,
-        say: 'The dead stay dead, but fresh squads come in on their own while your reserves last. One is on its way now!',
+        say: 'Fresh squads come in on their own while your reserves last. One is on its way now!',
         after: '',
         tips: { call: 'Fresh riflemen on their way. Hang tight.' },
       },
