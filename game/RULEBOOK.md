@@ -774,6 +774,7 @@ Regenerate with `npm run rulebook`.
 
 - ✓ A saved bot game plays back exactly the same, order for order, to the same end
 - ✓ Your own orders are kept the same way: where reinforcements come in, sector orders and powers, each on its tick
+- ✓ Watching a battle back (Watch it back on the report) is view only: no order, pick-up power or Fall back changes it
 - ✓ A call that was not ready yet changes nothing, so it is not kept
 - ✓ A replay keeps its own copy of the map: editing the map later does not change what you watch
 - ✓ A replay notes the battle code it was played with: a change to the rules shows, a change to a map doesn't
@@ -790,6 +791,20 @@ Regenerate with `npm run rulebook`.
 ## The stats file
 
 - ✓ Every number in src/data/stats.ts is checked by at least one rule
+
+## Area select: hold to sweep up several squads
+
+- ✓ The circle starts at 34px on screen and grows to 120px over 0.6s of holding, then stops growing
+- ✓ With grow time 0 the circle is full size at once
+- ✓ A squad is caught when any one of its living men is inside the circle
+- ✓ Dead men do not count: a squad whose only man in the circle is dead is not caught
+- ✓ Sliding paints the circle along the way: squads anywhere on the trail are caught
+
+## Double-tap a squad: pick every squad of its type
+
+- ✓ Double-tapping a rifle squad picks every rifle squad
+- ✓ Each special is its own type: MG teams pick MG teams, not tanks
+- ✓ The second tap counts only on the same squad, within 350 ms; slower, it is an ordinary tap (a picked card unpicks)
 
 ## Tank traps
 

@@ -15,6 +15,7 @@ import { unitIconCanvas } from './ui/unit-icon'
 import { HUD, type HudSettings } from './data/hud'
 import { applyHud } from './ui/hud-apply'
 import { stepLevel } from './ui/zoom-levels'
+import { isDoubleTap, sameType, sweepRadius, sweptSquads } from './ui/sweep'
 import { radioHome } from './ui/map-tags'
 import { radioIcon } from './ui/radio-icons'
 import { RadioFeed, radioKind, type Heard, type RadioIn } from './ui/radio-feed'
@@ -84,8 +85,8 @@ let rec: { map: CustomMap; seed: number; powers: PowerId[]; kept: boolean } | nu
 /** theater (watching the battle just played back): see the theater section */
 /** the battle just finished, as a replay (null for boot camp, or before a battle ends) */
 let lastGame: Replay | null = null
-let theater: { play: Player; back: Sim; acc: number; paused: boolean; seekTo: number | null } | null = null
-let selected: Squad | null = null, allSel = false, armedPower: PowerId | null = null
+let theater: { play: Player; back: Sim; acc: number; paused: boolean; seekTo: number | null; wasRunning: boolean } | null = null
+let selected: Squad | null = null, allSel = false, group: Squad[] | null = null, armedPower: PowerId | null = null
 const radio = new RadioFeed(() => hud.radio)
 let banner: { until: number; tip?: string } | null = null
 
@@ -105,7 +106,7 @@ function newGame(powers = loadout, preview = false) {
   rec = !preview && map && !mission.coach ? { map, seed, powers: powers.slice(), kept: false } : null
   if (rec) sim.log = []
   rend.setSim(sim, true)
-  selected = null; allSel = false; armedPower = null; radio.clear(); tipQ = []; cancelSpot()
+  selected = null; allSel = false; group = null; armedPower = null; radio.clear(); tipQ = []; cancelSpot()
   buildCards(); buildCallIn(); drainEvents(preview); uiRadio(); ui()
 }
 function startGame(powers: PowerId[]) {
@@ -187,13 +188,35 @@ function flareCue() {
 
 // ---------------- selection ----------------
 const liveSquads = () => sim ? sim.squads.filter(q => q.side === 'khaki' && q.role !== 'convoy' && q.role !== 'ally' && q.members.some(m => m.alive)) : []
-const selSquads = () => !selected ? [] : allSel ? liveSquads() : [selected]
+// a swept group (area select) is a handful of squads picked together: orders and Fall back go to each, like All
+const selSquads = () => !selected ? [] : group ? group.filter(q => q.members.some(m => m.alive)) : allSel ? liveSquads() : [selected]
 /** boot camp's controls drill hears what the player did (nothing else listens) */
 const saw = (k: BootSaw) => { if (sim && mission === bootcamp) bootSaw(sim, k) }
-function select(sq: Squad | null) { if (!sq || !sq.members.some(m => m.alive)) return; saw('pick'); const first = !selected; selected = sq; allSel = false; armedPower = null; doneTip('select'); if (first) queueTip('order'); ui() }
+function select(sq: Squad | null) { if (theater || !sq || !sq.members.some(m => m.alive)) return; saw('pick'); const first = !selected; selected = sq; allSel = false; group = null; armedPower = null; doneTip('select'); if (first) queueTip('order'); ui() }
 /** Unpick: nobody selected, so map taps no longer open the Attack/Defend pop-up. */
-function deselect() { if (selected) saw('unpick'); selected = null; allSel = false; cancelSpot(); ui() }
-function selectAll() { if (!sim || sim.over) return; const l = liveSquads(); if (!l.length) return; const first = !selected; selected = l[0]; allSel = true; armedPower = null; doneTip('select'); if (first) queueTip('order'); ui() }
+function deselect() { if (selected) saw('unpick'); selected = null; allSel = false; group = null; cancelSpot(); ui() }
+/** Pick several squads at once (what a sweep caught). One squad is a plain pick, every squad is All. */
+function pickGroup(list: Squad[], quiet = false) {
+  if (theater) return
+  const l = list.filter(q => q.members.some(m => m.alive)), live = liveSquads()
+  if (!l.length) { if (quiet && selected) { selected = null; allSel = false; group = null; ui() } return }
+  if (!quiet) {
+    if (l.length === 1) return select(l[0])
+    if (l.length === live.length) return selectAll()
+    saw('pick'); doneTip('select'); if (!selected) queueTip('order')
+  }
+  selected = l[0]; allSel = false; group = l.length > 1 ? l : null; armedPower = null; ui()
+}
+/** A tap on a squad (card or men): the second quick tap on the same squad picks every squad of its type.
+ *  Returns true when it was that second tap. */
+let lastPick: { key: Squad; t: number } | null = null
+function typeTap(sq: Squad) {
+  const now = performance.now(), dbl = isDoubleTap(lastPick, sq, now)
+  lastPick = dbl ? null : { key: sq, t: now }
+  if (dbl) pickGroup(sameType(liveSquads(), sq))
+  return dbl
+}
+function selectAll() { if (!sim || theater || sim.over) return; const l = liveSquads(); if (!l.length) return; const first = !selected; selected = l[0]; allSel = true; group = null; armedPower = null; doneTip('select'); if (first) queueTip('order'); ui() }
 
 // ---------------- squad cards ----------------
 const cardEls = new Map<Squad, HTMLButtonElement>()
@@ -207,7 +230,7 @@ function buildCards() {
     const role = sq.role === 'rifle' ? 'Riflemen' : sq.role === 'para' ? 'Paratroopers' : STATS.specials[sq.special!].label
     b.id = 'sq-' + sq.num
     b.innerHTML = `<span class="sq-key">${sq.num}</span><span class="sq-name">${sq.name}</span><span class="sq-tag">${sq.key}</span><span class="sq-role">${role}</span><span class="pips"></span><span class="sq-order"></span>`
-    b.addEventListener('click', () => { if (sq === selected && !allSel) return deselect(); select(sq); const al = sq.members.filter(m => m.alive); if (al.length && rend.view.zoom > 1.05) { const c = centroid(al); rend.centerOn(c.x, c.y - 60) } })
+    b.addEventListener('click', () => { if (typeTap(sq)) return; if (sq === selected && !allSel && !group) return deselect(); select(sq); const al = sq.members.filter(m => m.alive); if (al.length && rend.view.zoom > 1.05) { const c = centroid(al); rend.centerOn(c.x, c.y - 60) } })
     box.appendChild(b); cardEls.set(sq, b)
   }
   // the field cap as empty slots: the grid keeps its shape and you watch it fill up
@@ -230,7 +253,7 @@ function fitCards() {
 }
 new ResizeObserver(() => fitCards()).observe($('squads').parentElement!)
 $('fallBtn').innerHTML = icon('fallback', 22)
-$('fallBtn').addEventListener('click', () => { if (selected) for (const q of allSel ? liveSquads() : [selected]) fallBack(q) })
+$('fallBtn').addEventListener('click', () => { for (const q of selSquads()) fallBack(q) })
 function fallBack(sq: Squad) {
   if (!sim || !running || sim.over || !sq.members.some(m => m.alive)) return
   orders.issue(sim, sq, 'fallback', 0, 0); drainEvents(); ui()
@@ -242,7 +265,7 @@ function updateCards() {
   if (want.length !== cardEls.size || want.some(s => !cardEls.has(s))) buildCards()
   for (const [sq, b] of cardEls) {
     const al = sq.members.filter(m => m.alive)
-    b.classList.toggle('sel', allSel ? al.length > 0 : sq === selected)
+    b.classList.toggle('sel', group ? group.includes(sq) && al.length > 0 : allSel ? al.length > 0 : sq === selected)
     b.querySelector('.pips')!.innerHTML = sq.members.map(m => `<span class="pip ${!m.alive ? 'gone' : m.hp < m.maxHp * 0.6 ? 'hurt' : ''}"></span>`).join('')
     const oe = b.querySelector('.sq-order')!
     b.classList.toggle('dead', !al.length)
@@ -327,7 +350,7 @@ function ui() {
   ;($('fallBtn') as HTMLButtonElement).disabled = !has
   const tap = touchUI ? 'Tap' : 'Click'
   // a tutorial's pointer: its line on the radio strip, a glow on the button, a ring on the map
-  const co = mission.coach?.(sim, { picked: allSel ? null : selected, armed: armedPower }) ?? null
+  const co = mission.coach?.(sim, { picked: allSel || group ? null : selected, armed: armedPower }) ?? null
   const coEl = co?.el ? document.getElementById(co.el) : null
   if (coEl !== coachEl) { coachEl?.classList.remove('coach'); coEl?.classList.add('coach'); coachEl = coEl }
   rend.coach = co?.at ?? null
@@ -368,7 +391,7 @@ function endGame(result: 'win' | 'lose') {
   keepGame()
   lastGame = rec && sim.log ? makeReplay(sim, rec.map, 'You', rec.seed, rec.powers) : null
   $('watchBtn').hidden = !lastGame
-  selected = null; allSel = false; armedPower = null; musicSting(result === 'win')
+  selected = null; allSel = false; group = null; armedPower = null; musicSting(result === 'win')
   const win = result === 'win', c = fileNo(mission)
   $('stTime').textContent = fmtT(sim.t); $('stK').textContent = String(sim.stats.specialsLost); $('stO').textContent = String(sim.stats.oLost)
   $('endEyebrow').textContent = mission.coach ? 'Training' : c == null ? `${mission.biome} · Field test` : `${CAMPAIGNS[c].tab} · Chapter ${roman(c + 1)}`
@@ -408,16 +431,19 @@ const thScrub = $('thScrub') as HTMLInputElement
 function openTheater() {
   if (!lastGame || !sim) return
   const p = new Player(lastGame)
-  theater = { play: p, back: sim, acc: 0, paused: false, seekTo: null }
+  theater = { play: p, back: sim, acc: 0, paused: false, seekTo: null, wasRunning: running }
   sim = p.sim; rend.setSim(sim, true); rend.reveal = true
-  speedMul = 1; radio.clear(); cancelSpot(); selected = null; allSel = false; tipQ = []; banner = null; $('banner').hidden = true
+  // view only: with the battle not "running", every pick, order, power, sweep and Fall back path does nothing
+  // (they all check it); pan and zoom don't. The sim itself refuses orders too (watchOnly, see sim/replay.ts).
+  running = false; lpCancel(); cancelSweep(); rend.aim = null; armedPower = null
+  speedMul = 1; radio.clear(); cancelSpot(); selected = null; allSel = false; group = null; tipQ = []; banner = null; $('banner').hidden = true
   thScrub.max = String(Math.ceil(lastGame.time)); thScrub.value = '0'
   $('end').hidden = true; app.classList.add('theater'); rend.resize(); uiRadio(); ui(); uiTheater()
 }
 /** Back to the report (or, starting a new game, just drop the theater). */
 function leaveTheater(toReport = true) {
   const T = theater; if (!T) return
-  theater = null; sim = T.back; rend.setSim(sim, true); rend.reveal = false; speedMul = 1
+  theater = null; sim = T.back; rend.setSim(sim, true); rend.reveal = false; speedMul = 1; running = T.wasRunning
   radio.clear(); app.classList.remove('theater'); rend.resize(); uiRadio(); ui()
   if (toReport) $('end').hidden = false
 }
@@ -505,7 +531,7 @@ cv.addEventListener('pointerdown', e => {
   }
   else if (ptrs.size === 2) {
     // two fingers always move the map; one finger acts (tap picks, drag orders)
-    lpCancel(); rend.aim = null; cancelSpot()
+    lpCancel(); rend.aim = null; cancelSpot(); cancelSweep()
     const [a, b] = [...ptrs.values()]
     drag = { two: true, moved: true, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, camX: rend.view.camX, camY: rend.view.camY }
   }
@@ -513,6 +539,7 @@ cv.addEventListener('pointerdown', e => {
 cv.addEventListener('pointermove', e => {
   if (!sim) return
   if (e.pointerType === 'mouse') rend.mouse = toWorld(e.clientX, e.clientY)
+  if (sweep && e.pointerId === sweep.id) { sweepTo(e.clientX, e.clientY); return }
   if (spotDrag && e.pointerId === spotDrag.id) {
     spotDrag.to = toWorld(e.clientX, e.clientY); if (Math.hypot(e.clientX - spotDrag.sx, e.clientY - spotDrag.sy) > 9) spotDrag.moved = true
     updateSpotAim(); return
@@ -532,7 +559,7 @@ cv.addEventListener('pointermove', e => {
       drag.moved = true; lpCancel()
       if (!sim || !running || sim.over) { drag.lock = true; return }
       if (!(selected && selected.members.some(m => m.alive))) {
-        drag.lock = true; wheelHint = 'Pick a squad to give orders. Two fingers move the map.'
+        drag.lock = true; wheelHint = 'Pick a squad to give orders, or hold to sweep up several. Two fingers move the map.'
         setTimeout(() => { if (wheelHint.startsWith('Pick a squad')) { wheelHint = ''; ui() } }, 4000); ui(); return
       }
       drag.lpFired = true; pressOrder(drag.sx, drag.sy, e.pointerId)
@@ -546,6 +573,7 @@ cv.addEventListener('pointermove', e => {
   }
 })
 function endPtr(e: PointerEvent) {
+  if (sweep && e.pointerId === sweep.id) { if (e.type === 'pointerup') finishSweep(); else cancelSweep(); lpCancel(); ptrs.delete(e.pointerId); if (ptrs.size === 0) drag = null; return }
   if (spotDrag && e.pointerId === spotDrag.id) { if (e.type === 'pointerup') finishSpot(); else cancelSpot(); lpCancel(); ptrs.delete(e.pointerId); if (ptrs.size === 0) drag = null; return }
   if (!ptrs.has(e.pointerId)) return
   const tap = drag && !drag.moved && !drag.two && !drag.lpFired && ptrs.size === 1 && e.type === 'pointerup'
@@ -573,16 +601,16 @@ function tapAt(e: PointerEvent) {
   if (tapPost(l)) return
   const tag = rend.tagRects.find(t => l.x >= t.x - 4 && l.x <= t.x + t.w + 4 && l.y >= t.y - 6 && l.y <= t.y + t.h + 6)
   // a chip on the map edge stands for a squad off screen: tapping it also brings the map round to that squad
-  if (tag) { select(tag.sq); if (tag.edge) { const c = centroid(tag.sq.members.filter(m => m.alive)); rend.centerOn(c.x, c.y) } return }
+  if (tag) { if (typeTap(tag.sq)) return; select(tag.sq); if (tag.edge) { const c = centroid(tag.sq.members.filter(m => m.alive)); rend.centerOn(c.x, c.y) } return }
   let best: Squad | null = null, bd = Math.max(16, 26 / rend.view.sc)
   for (const u of sim.units) if (u.alive && u.side === 'khaki' && u.squad.role !== 'convoy' && u.squad.role !== 'ally') { const d = dist(u, p) - (u.armored ? 12 : 0); if (d < bd) { bd = d; best = u.squad } }
-  if (best) { select(best); return }
+  if (best) { if (!typeTap(best)) select(best); return }
   // open ground (or an enemy): a tap or left-click unpicks. Orders are the long-press / right-click (Matt's ask)
   if (selected) deselect()
 }
 // + steps one level in (Far, Middle, Close), onto the picked squad if there is one; − steps one level out
 $('zin').addEventListener('click', () => {
-  const to = stepLevel(rend.level, 1), al = selected && !allSel ? selected.members.filter(m => m.alive) : []
+  const to = stepLevel(rend.level, 1), al = selected && !allSel && !group ? selected.members.filter(m => m.alive) : []
   if (to !== rend.level || al.length) { rend.goLevel(to, al.length ? centroid(al) : null); saw('zoom') }
 })
 $('zout').addEventListener('click', () => { const to = stepLevel(rend.level, -1); if (to !== rend.level) { rend.goLevel(to); saw('zoom') } })
@@ -598,7 +626,7 @@ function lpStart(cx: number, cy: number, id: number) {
   const step = (now: number) => {
     if (!lp) return; const el = now - t0
     if (el > LP_SHOW) { lpRing.hidden = false; lpRing.style.left = w.x + 'px'; lpRing.style.top = w.y + 'px'; lpRing.style.setProperty('--p', Math.min(1, (el - LP_SHOW) / (LP_MS - LP_SHOW)).toFixed(3)) }
-    if (el >= LP_MS) { const { cx: x, cy: y, id } = lp; lpCancel(); if (drag) drag.lpFired = true; try { navigator.vibrate?.(12) } catch (_) { /* */ } pressOrder(x, y, id); return }
+    if (el >= LP_MS) { const { cx: x, cy: y, id } = lp; lpCancel(); if (drag) drag.lpFired = true; try { navigator.vibrate?.(12) } catch (_) { /* */ } if (nobodyPicked()) startSweep(x, y, id); else pressOrder(x, y, id); return }
     lp.raf = requestAnimationFrame(step)
   }
   lp.raf = requestAnimationFrame(step)
@@ -618,13 +646,13 @@ function pressContext(p: { x: number; y: number }, mine: Set<Squad>): PressCtx {
   return { kind: 'ground' }
 }
 /** A long press (or right-click): on one of your tanks or trucks, escort it. Anywhere else: pick a spot, then
- *  drag for its circle and facing. With nobody picked, the order goes to everyone. */
+ *  drag for its circle and facing. With nobody picked (only a right-click gets here then), the order goes to everyone. */
 function pressOrder(cx: number, cy: number, pid: number) {
   if (!sim || !running || sim.over) return
   const p = toWorld(cx, cy)
   armedPower = null
   if (!(selected && selected.members.some(m => m.alive))) { selectAll(); if (!selected) return }
-  const squads = allSel ? liveSquads() : [selected!]
+  const squads = selSquads()
   // engineers picked and the press is on a bridge, gate, building or minefield marked for them: do the job
   const crews = squads.filter(hasEngineers), job = crews.length ? jobAt(sim, p, Math.max(10, 18 / rend.view.sc)) : null
   if (job) {
@@ -639,6 +667,40 @@ function pressOrder(cx: number, cy: number, pid: number) {
   // open ground (or an enemy): the press stays down while they choose the circle and the facing, then lets go
   const w = toWorld(cx, cy)
   spotDrag = { id: pid, from: w, to: w, sx: cx, sy: cy, squads, moved: false }; updateSpotAim()
+}
+
+// ---------------- area select: hold with nobody picked, a circle grows; slide to paint; let go ----------------
+// (Halo Wars style, Matt's pick.) The squads the circle touches light up as it goes; letting go picks them.
+const nobodyPicked = () => !(selected && selected.members.some(m => m.alive))
+let sweep: { id: number; t0: number; pts: { x: number; y: number }[]; tip: boolean; raf: number } | null = null
+const sweepR = () => sweep ? sweepRadius((performance.now() - sweep.t0) / 1000) / rend.view.sc : 0
+function sweepShow() {
+  if (!sweep) return
+  const r = sweepR(); rend.sweepAim = { pts: sweep.pts, r }
+  pickGroup(sweptSquads(liveSquads(), sweep.pts, r), true)
+}
+function startSweep(cx: number, cy: number, id: number) {
+  if (!sim || !running || sim.over) return
+  sweep = { id, t0: performance.now(), pts: [toWorld(cx, cy)], tip: false, raf: 0 }
+  const grow = () => { if (!sweep) return; sweepShow(); sweep.raf = requestAnimationFrame(grow) }
+  grow()
+}
+function sweepTo(cx: number, cy: number) {
+  if (!sweep) return
+  // the trail keeps a circle every quarter radius (solid paint without piling up points); in between, the last one rides the finger
+  const p = toWorld(cx, cy), pts = sweep.pts
+  if (sweep.tip) pts.pop()
+  const fixed = pts[pts.length - 1]
+  pts.push(p); sweep.tip = Math.hypot(p.x - fixed.x, p.y - fixed.y) <= sweepR() / 4
+  sweepShow()
+}
+function cancelSweep() { if (!sweep) return; cancelAnimationFrame(sweep.raf); sweep = null; rend.sweepAim = null; if (group || selected) deselect() }
+function finishSweep() {
+  const sw = sweep; if (!sw) return
+  const r = sweepR(); cancelAnimationFrame(sw.raf); sweep = null; rend.sweepAim = null
+  selected = null; allSel = false; group = null
+  const caught = sweptSquads(liveSquads(), sw.pts, r)
+  if (caught.length) pickGroup(caught); else ui()
 }
 
 // ---------------- spot orders: hold, drag, let go ----------------
@@ -693,7 +755,7 @@ window.addEventListener('keydown', e => {
   if (k >= '1' && k <= '9') return select(sim.squads.find(s => s.side === 'khaki' && s.role !== 'convoy' && s.role !== 'ally' && s.num === +k && s.members.some(m => m.alive)) ?? null)
   for (const pk of sim.powers) if (powerText(pk).key === k && sim.powerReady(pk)) { pressPower(pk); return }
   if (k === 'h') { for (const q of selSquads()) fallBack(q); return }
-  if (k === 'escape') { if (!armedPower && !spotDrag) return deselect(); armedPower = null; cancelSpot(); ui(); return }
+  if (k === 'escape') { if (sweep) return cancelSweep(); if (!armedPower && !spotDrag) return deselect(); armedPower = null; cancelSpot(); ui(); return }
 })
 
 // ---------------- briefing: the orders folder ----------------
