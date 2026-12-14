@@ -60,6 +60,8 @@ export class Sim {
   steps = 0
   /** while recording: every order a player gave, with its tick (sim/replay.ts act()) */
   log: Logged[] | null = null
+  /** a battle being watched back (Player): it only plays its own saved orders, and refuses any new one */
+  watchOnly = false
   private rng: () => number
   private nextId = 1
   readonly keepEvents: boolean

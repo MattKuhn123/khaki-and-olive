@@ -751,6 +751,7 @@ Regenerate with `npm run rulebook`.
 
 - ✓ A saved bot game plays back exactly the same, order for order, to the same end
 - ✓ Your own orders are kept the same way: where reinforcements come in, sector orders and powers, each on its tick
+- ✓ Watching a battle back (Watch it back on the report) is view only: no order, pick-up power or Fall back changes it
 - ✓ A call that was not ready yet changes nothing, so it is not kept
 - ✓ A replay keeps its own copy of the map: editing the map later does not change what you watch
 - ✓ A replay notes the battle code it was played with: a change to the rules shows, a change to a map doesn't

@@ -85,7 +85,7 @@ let rec: { map: CustomMap; seed: number; powers: PowerId[]; kept: boolean } | nu
 /** theater (watching the battle just played back): see the theater section */
 /** the battle just finished, as a replay (null for boot camp, or before a battle ends) */
 let lastGame: Replay | null = null
-let theater: { play: Player; back: Sim; acc: number; paused: boolean; seekTo: number | null } | null = null
+let theater: { play: Player; back: Sim; acc: number; paused: boolean; seekTo: number | null; wasRunning: boolean } | null = null
 let selected: Squad | null = null, allSel = false, group: Squad[] | null = null, armedPower: PowerId | null = null
 const radio = new RadioFeed(() => hud.radio)
 let banner: { until: number; tip?: string } | null = null
@@ -192,11 +192,12 @@ const liveSquads = () => sim ? sim.squads.filter(q => q.side === 'khaki' && q.ro
 const selSquads = () => !selected ? [] : group ? group.filter(q => q.members.some(m => m.alive)) : allSel ? liveSquads() : [selected]
 /** boot camp's controls drill hears what the player did (nothing else listens) */
 const saw = (k: BootSaw) => { if (sim && mission === bootcamp) bootSaw(sim, k) }
-function select(sq: Squad | null) { if (!sq || !sq.members.some(m => m.alive)) return; saw('pick'); const first = !selected; selected = sq; allSel = false; group = null; armedPower = null; doneTip('select'); if (first) queueTip('order'); ui() }
+function select(sq: Squad | null) { if (theater || !sq || !sq.members.some(m => m.alive)) return; saw('pick'); const first = !selected; selected = sq; allSel = false; group = null; armedPower = null; doneTip('select'); if (first) queueTip('order'); ui() }
 /** Unpick: nobody selected, so map taps no longer open the Attack/Defend pop-up. */
 function deselect() { if (selected) saw('unpick'); selected = null; allSel = false; group = null; cancelSpot(); ui() }
 /** Pick several squads at once (what a sweep caught). One squad is a plain pick, every squad is All. */
 function pickGroup(list: Squad[], quiet = false) {
+  if (theater) return
   const l = list.filter(q => q.members.some(m => m.alive)), live = liveSquads()
   if (!l.length) { if (quiet && selected) { selected = null; allSel = false; group = null; ui() } return }
   if (!quiet) {
@@ -215,7 +216,7 @@ function typeTap(sq: Squad) {
   if (dbl) pickGroup(sameType(liveSquads(), sq))
   return dbl
 }
-function selectAll() { if (!sim || sim.over) return; const l = liveSquads(); if (!l.length) return; const first = !selected; selected = l[0]; allSel = true; group = null; armedPower = null; doneTip('select'); if (first) queueTip('order'); ui() }
+function selectAll() { if (!sim || theater || sim.over) return; const l = liveSquads(); if (!l.length) return; const first = !selected; selected = l[0]; allSel = true; group = null; armedPower = null; doneTip('select'); if (first) queueTip('order'); ui() }
 
 // ---------------- squad cards ----------------
 const cardEls = new Map<Squad, HTMLButtonElement>()
@@ -430,8 +431,11 @@ const thScrub = $('thScrub') as HTMLInputElement
 function openTheater() {
   if (!lastGame || !sim) return
   const p = new Player(lastGame)
-  theater = { play: p, back: sim, acc: 0, paused: false, seekTo: null }
+  theater = { play: p, back: sim, acc: 0, paused: false, seekTo: null, wasRunning: running }
   sim = p.sim; rend.setSim(sim, true); rend.reveal = true
+  // view only: with the battle not "running", every pick, order, power, sweep and Fall back path does nothing
+  // (they all check it); pan and zoom don't. The sim itself refuses orders too (watchOnly, see sim/replay.ts).
+  running = false; lpCancel(); cancelSweep(); rend.aim = null; armedPower = null
   speedMul = 1; radio.clear(); cancelSpot(); selected = null; allSel = false; group = null; tipQ = []; banner = null; $('banner').hidden = true
   thScrub.max = String(Math.ceil(lastGame.time)); thScrub.value = '0'
   $('end').hidden = true; app.classList.add('theater'); rend.resize(); uiRadio(); ui(); uiTheater()
@@ -439,7 +443,7 @@ function openTheater() {
 /** Back to the report (or, starting a new game, just drop the theater). */
 function leaveTheater(toReport = true) {
   const T = theater; if (!T) return
-  theater = null; sim = T.back; rend.setSim(sim, true); rend.reveal = false; speedMul = 1
+  theater = null; sim = T.back; rend.setSim(sim, true); rend.reveal = false; speedMul = 1; running = T.wasRunning
   radio.clear(); app.classList.remove('theater'); rend.resize(); uiRadio(); ui()
   if (toReport) $('end').hidden = false
 }
