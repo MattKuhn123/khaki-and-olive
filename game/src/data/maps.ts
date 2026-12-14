@@ -906,6 +906,8 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       goal: { type: 'destroy', survive: 600, road: 0, trucks: 3, need: 2, targets: [{ name: 'Fuel barge', x: 680, y: 160 }, { name: 'Ammo barge', x: 840, y: 120 }] },
       briefing: { pitch: 'Get engineers over the river and blow the olive fuel and ammo barges in their walled depot.', intro: 'Olive has blown the road bridge and walled in its barge depot behind a gate. The west ford is mined, and the east bridge is the only way olive armor gets at you from the south-east. Bring engineers: rebuild the road bridge, clear the mines, open the gate, or blow the east bridge out from under them. Keep the landing: if olive takes it, you lose.', tip: 'Pick the engineers and hold on a bridge, gate or minefield. Keep riflemen round them: they only have pistols.' },
       medals: { speed: [480, 720], carnage: [900, 600, 350], thrift: [1, 3, 5] },
+      // engineers for the map jobs, in place of one rifle squad
+      roster: [{ id: 'rifles', start: true }, { id: 'engineer', start: true }, { id: 'mg' }, { id: 'bazooka' }, { id: 'tank' }, { id: 'flame' }],
       powers: ['uav', 'smoke', 'supply', 'arty', 'napalm', 'air', 'heli'],
       standardPowers: ['uav', 'smoke', 'arty'],
     },
