@@ -28,7 +28,7 @@ import { sectorName } from './sim/sectors'
 import { BRIEFINGS, CAMPAIGNS } from './data/briefings'
 import { campaignState, isWon, newlyOpened } from './sim/campaign'
 import { briefingFor, drawBriefMap } from './ui/dossier'
-import { paintTitleScene, stopTitleScene } from './ui/title'
+import { applyTitleLook, paintTitleScene, setTitleSettings, stopTitleScene, titleSettings } from './ui/title'
 import './ui/dossier.css'
 import { makeGuard } from './ui/glitch'
 
@@ -786,22 +786,22 @@ $('qmDeploy').addEventListener('click', () => startGame(loadout))
 $('qmBack').addEventListener('click', () => { $('qm').hidden = true; $('brief').hidden = false; briefQuick() })
 
 // ---------------- title screen: painted scene, opens silent; first press = Theme 5 + title, Start = outro ----------------
-const TITLE_SONG = 'theme5', TITLE_OUTRO: [number, number] = [9, 10]
+// the look, words and music come from src/data/title.ts (tuned in /title/)
 let titleAwake = false
 function openTitle() {
   titleAwake = false; const t = $('title'); t.hidden = false; t.classList.remove('awake', 'leaving')
-  $('titleStart').hidden = true; $('titlePress').hidden = false
+  $('titleStart').hidden = true; $('titlePress').hidden = false; applyTitleLook(t)
   requestAnimationFrame(() => paintTitleScene($('titleCv')))
 }
 function wakeTitle() {
   if (titleAwake) return; titleAwake = true
-  audioInit(); musicTitle(TITLE_SONG)
+  audioInit(); musicTitle(titleSettings().music.theme)
   $('title').classList.add('awake'); $('titlePress').hidden = true; $('titleStart').hidden = false
   setTimeout(() => $('titleStart').focus({ preventScroll: true }), 50)
 }
 function leaveTitle() {
   if (!titleAwake || $('title').classList.contains('leaving')) return
-  musicOutro(...TITLE_OUTRO); openMissions()
+  const m = titleSettings().music; musicOutro(m.outroFrom, m.outroTo); openMissions()
   $('title').classList.add('leaving'); setTimeout(() => { $('title').hidden = true; stopTitleScene() }, 450)
 }
 // wake on click (a finger lift), not pointerdown: phones only allow sound to start on the lift
@@ -908,6 +908,7 @@ newGame(loadout, true); fillBrief()
 // Inside the HUD lab (/hud/ loads this page with ?hudlab): skip the menus, start Sandbox quietly
 // with Rifles 1 picked, and take new HUD settings from the lab as they change.
 const hudLab = new URLSearchParams(location.search).has('hudlab')
+const titleLab = new URLSearchParams(location.search).has('titlelab')
 if (hudLab) {
   AUD.on = false; tipsSeen = Object.fromEntries(Object.keys(TIPS).map(k => [k, 1]))
   startGame(mission.standardPowers)
@@ -918,6 +919,18 @@ if (hudLab) {
     if (d.restart) { startGame(mission.standardPowers); const q = liveSquads()[0]; if (q) select(q) }
   })
   window.parent?.postMessage({ hudReady: true }, '*')
+} else if (titleLab) {
+  // Inside the title lab (/title/ loads this page with ?titlelab): the title screen, repainted as
+  // the lab's settings change; "sleep" puts it back to its silent first look. ?quiet = no sound.
+  if (new URLSearchParams(location.search).has('quiet')) AUD.on = false
+  openTitle()
+  window.addEventListener('message', e => {
+    const d = e.data || {}
+    if (d.title) { setTitleSettings(d.title); applyTitleLook($('title')); if (!$('title').hidden) paintTitleScene($('titleCv')) }
+    if (d.sleep) { musicStop(); for (const id of ['ms', 'brief', 'qm']) $(id).hidden = true; openTitle() }
+    if (d.wake) { if ($('title').hidden || titleAwake) { musicStop(); openTitle(); requestAnimationFrame(() => requestAnimationFrame(wakeTitle)) } else wakeTitle() }
+  })
+  window.parent?.postMessage({ titleReady: true }, '*')
 } else if (labMap && missionById(labMap)) { pickMission(labMap); $('brandSub').textContent += ' · draft' }
 else openTitle()
 requestAnimationFrame(frame)
