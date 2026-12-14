@@ -127,6 +127,17 @@ describe('Who it is for, and what they do', () => {
     run(s, 5.1); expect(fresh(s)[0].order.sector ?? null).toBeNull()
     run(s, 15); expect(fresh(s)[0].order.sector).toEqual(C1)
   })
+  it('and back again: a force holding a sector, sent for the goal later, leaves the sector behind (move in, then push)', () => {
+    const s = sim({ olive: [at(5, { do: { k: 'defend', ...A2 } }), { when: { k: 'after', step: 0, wait: 10 }, who: { k: 'step', step: 0 }, do: { k: 'goal' } }] })
+    run(s, 5.1); expect(fresh(s)[0].order.sector).toEqual(A2)
+    run(s, 10); expect(fresh(s)[0].order.sector ?? null).toBeNull(); expect(fresh(s)[0].order.type).toBe('attack')
+  })
+  it('a force on trucks going for the goal of a destroy map heads for a target, like one that walks in', () => {
+    const s = sim({ points: [testMap().points[0]], goal: { type: 'destroy', survive: 600, road: 0, trucks: 3, need: 2, targets: [{ name: 'Dump', x: 150, y: 150 }] },
+      olive: [at(5, { who: { k: 'new', from: 0, rifles: 4, mg: 0, bazooka: 0, tanks: 0, truck: true } })] })
+    run(s, 20); const q = fresh(s)[0]
+    expect(Math.hypot(q.order.x - 150, q.order.y - 150)).toBeLessThan(60)
+  })
   it('mortars: five shells in the sector (or on the goal), no men', () => {
     const s = sim({ olive: [{ when: { k: 'time', t: 5 }, do: { k: 'mortar', ...C1 } }] }); run(s, 5.1)
     expect(s.shells).toHaveLength(5); expect(s.shells.every(p => p.x > 500)).toBe(true); expect(fresh(s)).toHaveLength(0)

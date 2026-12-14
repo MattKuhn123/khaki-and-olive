@@ -348,6 +348,76 @@ Regenerate with `npm run rulebook`.
 - ✓ Everything sits on the map, and every olive step points at things the map has
 - ✓ Standard issue only picks powers the quartermaster offers
 
+## The game's own maps (whatever the map lab makes of them) › Operation Tripwire
+
+- ✓ Loads and plays: nobody has won or lost at the start, and it runs a minute without a hitch
+- ✓ Has a goal: an objective to take or a job to do, and a khaki start
+- ✓ Everything sits on the map, and every olive step points at things the map has
+- ✓ Standard issue only picks powers the quartermaster offers
+
+## The game's own maps (whatever the map lab makes of them) › Operation Lantern
+
+- ✓ Loads and plays: nobody has won or lost at the start, and it runs a minute without a hitch
+- ✓ Has a goal: an objective to take or a job to do, and a khaki start
+- ✓ Everything sits on the map, and every olive step points at things the map has
+- ✓ Standard issue only picks powers the quartermaster offers
+
+## The game's own maps (whatever the map lab makes of them) › Operation Undertow
+
+- ✓ Loads and plays: nobody has won or lost at the start, and it runs a minute without a hitch
+- ✓ Has a goal: an objective to take or a job to do, and a khaki start
+- ✓ Everything sits on the map, and every olive step points at things the map has
+- ✓ Standard issue only picks powers the quartermaster offers
+
+## The game's own maps (whatever the map lab makes of them) › Operation Breakwire
+
+- ✓ Loads and plays: nobody has won or lost at the start, and it runs a minute without a hitch
+- ✓ Has a goal: an objective to take or a job to do, and a khaki start
+- ✓ Everything sits on the map, and every olive step points at things the map has
+- ✓ Standard issue only picks powers the quartermaster offers
+
+## The game's own maps (whatever the map lab makes of them) › Operation Turnstile
+
+- ✓ Loads and plays: nobody has won or lost at the start, and it runs a minute without a hitch
+- ✓ Has a goal: an objective to take or a job to do, and a khaki start
+- ✓ Everything sits on the map, and every olive step points at things the map has
+- ✓ Standard issue only picks powers the quartermaster offers
+
+## The game's own maps (whatever the map lab makes of them) › Operation Boardwalk
+
+- ✓ Loads and plays: nobody has won or lost at the start, and it runs a minute without a hitch
+- ✓ Has a goal: an objective to take or a job to do, and a khaki start
+- ✓ Everything sits on the map, and every olive step points at things the map has
+- ✓ Standard issue only picks powers the quartermaster offers
+
+## The game's own maps (whatever the map lab makes of them) › Operation Stopwatch
+
+- ✓ Loads and plays: nobody has won or lost at the start, and it runs a minute without a hitch
+- ✓ Has a goal: an objective to take or a job to do, and a khaki start
+- ✓ Everything sits on the map, and every olive step points at things the map has
+- ✓ Standard issue only picks powers the quartermaster offers
+
+## The game's own maps (whatever the map lab makes of them) › Operation Gully
+
+- ✓ Loads and plays: nobody has won or lost at the start, and it runs a minute without a hitch
+- ✓ Has a goal: an objective to take or a job to do, and a khaki start
+- ✓ Everything sits on the map, and every olive step points at things the map has
+- ✓ Standard issue only picks powers the quartermaster offers
+
+## The game's own maps (whatever the map lab makes of them) › Operation Alleycat
+
+- ✓ Loads and plays: nobody has won or lost at the start, and it runs a minute without a hitch
+- ✓ Has a goal: an objective to take or a job to do, and a khaki start
+- ✓ Everything sits on the map, and every olive step points at things the map has
+- ✓ Standard issue only picks powers the quartermaster offers
+
+## The game's own maps (whatever the map lab makes of them) › Operation Kingfisher
+
+- ✓ Loads and plays: nobody has won or lost at the start, and it runs a minute without a hitch
+- ✓ Has a goal: an objective to take or a job to do, and a khaki start
+- ✓ Everything sits on the map, and every olive step points at things the map has
+- ✓ Standard issue only picks powers the quartermaster offers
+
 ## Soldiers and vehicles
 
 - ✓ Health: rifle 100, mg 110, bazooka 100, flame 130, tank 520, engineer 90
@@ -532,6 +602,8 @@ Regenerate with `npm run rulebook`.
 - ✓ A placed squad, by name: a patrol stops walking its route and goes
 - ✓ Every placed olive squad at once
 - ✓ Another step's olive: a force that went for the goal can be sent somewhere else later
+- ✓ And back again: a force holding a sector, sent for the goal later, leaves the sector behind (move in, then push)
+- ✓ A force on trucks going for the goal of a destroy map heads for a target, like one that walks in
 - ✓ Mortars: five shells in the sector (or on the goal), no men
 
 ## Winning a hold map with olive steps (Matt, 2026-12-10)

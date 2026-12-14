@@ -210,7 +210,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     if (d.k === 'attack' || d.k === 'defend') { ms.ordered.add(sq.id); sim.sectorOrder(sq, d.k, { i: d.i, j: d.j }, true); return }
     ms.ordered.delete(sq.id)
     if (!ms.waveSquads.includes(sq) && !ms.goalSquads.includes(sq)) ms.goalSquads.push(sq)
-    const tp = aim(sim, from); sim.issue(sq, 'attack', tp.x, tp.y, true)
+    const tp = aim(sim, from); sim.issue(sq, 'attack', tp.x, tp.y, true, null, { sector: null })
   }
   /** A fresh force walks (or rides) in at its entry: the old olive wave. */
   function launch(sim: Sim, st: OliveStep, w: OliveForce, i: number) {
@@ -225,7 +225,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       for (let k = 0; k * 5 < kinds.length; k++) {
         sim.sendTransport(at.x + sim.R(-30, 30), kinds.slice(k * 5, k * 5 + 5), `Olive wave ${n}`, k)
         const tr = sim.transports[sim.transports.length - 1]; tr.step = i
-        tr.go = sq => { (ms.stepSquads[i] ??= []).push(sq); if (goal) { const tp = sim.waveTarget(); sim.issue(sq, 'attack', tp.x, tp.y, true) } else order(sim, sq, st, at, i) }
+        tr.go = sq => { (ms.stepSquads[i] ??= []).push(sq); if (goal) { const tp = aim(sim, at); sim.issue(sq, 'attack', tp.x, tp.y, true) } else order(sim, sq, st, at, i) }
       }
     } else {
       const groups: UnitKind[][] = []

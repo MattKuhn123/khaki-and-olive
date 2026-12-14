@@ -38,6 +38,9 @@ export function runBotGame(mission: MissionDef, seed: number, style: BotStyle, m
   }
 }
 
+/** How close an olive tank gets to a bridge before bot engineers start blowing it, and how far back they wait. */
+const TRAP_AT = 360, TRAP_WAIT = 140
+
 export class Bot {
   private lastOrder = new Map<Squad, string>()
   constructor(private sim: Sim, private style: BotStyle) {}
@@ -142,8 +145,20 @@ export class Bot {
       if (cur && s.aliveOf(q).every(m => !m.path && jobDist(cur, m) >= STATS.engineers.reach)) { orders.job(s, q, cur, true); continue }
       if (cur) continue
       const c = centroid(s.aliveOf(q)), next = pin && !crews.some(o => o.order.job === pin.id) ? pin : road && !crews.some(o => o.order.job === road.id) ? road : open.slice().sort((a, b) => (line(a.k) ? 1 : 0) - (line(b.k) ? 1 : 0) || Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0]
-      if (next) { orders.job(s, q, next, true); this.lastOrder.delete(q) } else this.order(q, 'defend', base.x, base.y - 40)
+      if (next) { orders.job(s, q, next, true); this.lastOrder.delete(q) } else if (!this.bridgeTrap(q, base)) this.order(q, 'defend', base.x, base.y - 40)
     }
+  }
+  /** Nothing left to open: engineers wait by a bridge they can blow, on our side of it, and blow it once
+   *  an olive tank is close to it (the river takes whoever is on it). */
+  private bridgeTrap(q: Squad, base: { x: number; y: number }): boolean {
+    const s = this.sim, job = s.jobs.find(j => j.k === 'blowBridge' && !j.done)
+    if (!job) return false
+    const near = s.knownEnemies('khaki').some(e => e.e.armored && Math.hypot(e.x - job.x, e.y - job.y) < TRAP_AT)
+    if (near) { orders.job(s, q, job, true); this.lastOrder.delete(q); return true }
+    const d = Math.hypot(base.x - job.x, base.y - job.y) || 1, k = Math.min(1, TRAP_WAIT / d)
+    const key = `trap:${job.id}`
+    if (this.lastOrder.get(q) !== key) { this.lastOrder.set(q, key); s.spotOrder(q, job.x + (base.x - job.x) * k, job.y + (base.y - job.y) * k, 60, undefined, true) }
+    return true
   }
   /** Get a cut-off ally out: clear the olive round it, then walk in to it (through a gap, if it's fenced in). */
   private rescue(squads: Squad[], pen: { x: number; y: number }, known: ReturnType<Sim['knownEnemies']>) {
