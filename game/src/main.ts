@@ -920,13 +920,13 @@ try { Object.assign(skFilter, JSON.parse(localStorage.getItem('kao2-skirmish') |
 let skRecent: string[] = []
 try { skRecent = JSON.parse(localStorage.getItem('kao2-skirmish') || '{}').recent ?? [] } catch (_) { /* */ }
 const skSave = () => { try { localStorage.setItem('kao2-skirmish', JSON.stringify({ filter: skFilter, recent: skRecent.slice(-12) })) } catch (_) { /* */ } }
-const SK_WORD: Record<string, string> = { desert: 'Desert', alpine: 'Alpine', swamp: 'Swamp', urban: 'Town', hold: 'Hold', destroy: 'Destroy', escort: 'Escort', survive: 'Survive', easy: 'Easy', medium: 'Medium', hard: 'Hard' }
+const SK_WORD: Record<string, string> = { desert: 'Desert', alpine: 'Alpine', swamp: 'Swamp', urban: 'Town', hold: 'Hold', destroy: 'Destroy', escort: 'Escort', survive: 'Survive', easy: 'Light', medium: 'Normal', hard: 'Heavy' }
 function renderSkirmish() {
   const row = (label: string, k: keyof SkFilter, opts: readonly string[]) =>
     `<div class="skrow"><span class="tsmall">${label}</span><div class="skchips" role="group" aria-label="${label}">${['', ...opts].map(o => `<button type="button" class="skchip" data-k="${k}" data-v="${o}" aria-pressed="${(skFilter[k] ?? '') === o}">${o ? SK_WORD[o] : 'Any'}</button>`).join('')}</div></div>`
   const n = dealCode(SKIRMISH_CODES, skFilter, Math.random) ? 1 : 0
   $('msSheet').innerHTML = `<div class="tsmall"><button type="button" class="dlink skback" id="skBack">‹ Campaign</button></div><h2 class="stencil camp-h">Skirmish</h2>`
-    + row('Ground', 'biome', SK_BIOMES) + row('Goal', 'goal', SK_GOALS) + row('Difficulty', 'tier', SK_TIERS)
+    + row('Ground', 'biome', SK_BIOMES) + row('Goal', 'goal', SK_GOALS) + row('Olive forces', 'tier', SK_TIERS)
     + `<button type="button" class="skgo" id="skGo"${n ? '' : ' disabled'}>${n ? 'Random battle' : 'No maps like that yet'}</button>`
     + `<form class="skcode" id="skForm"><input id="skCode" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="Battle code, e.g. DUNE-0042" aria-label="Battle code"><button type="submit">Play</button></form>`
     + `<div class="sheet-foot"><span id="skNote">${skRecent.length ? `Last: ${skRecent[skRecent.length - 1]}` : 'One tap, one fight. Nothing is saved.'}</span><span class="pencil-w">no medals kept</span></div>`
