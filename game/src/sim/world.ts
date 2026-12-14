@@ -266,7 +266,7 @@ export class World {
       if (done[cur] === gen) continue
       done[cur] = gen
       if (cur === g) { found = true; break }
-      if (++iter > 9000) break
+      if (++iter > GW * GH) break
       const x = cur % GW, y = (cur / GW) | 0
       for (const [dx, dy, m] of DIRS) {
         const nx = x + dx, ny = y + dy
