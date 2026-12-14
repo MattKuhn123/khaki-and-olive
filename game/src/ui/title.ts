@@ -11,17 +11,35 @@
 // when the map kept redrawing) and a laptop without a graphics chip only moves pictures around.
 import * as F from '../render/figures'
 import { rgba } from '../render/renderer'
+import { TITLE, type TitleSettings } from '../data/title'
 
 const TAU = Math.PI * 2
-/** One sweep of the camera, in ms; it eases back and forth. */
-const PAN_MS = 38000
+/** The settings in use: src/data/title.ts, or the title lab's while it tunes them. */
+let T: TitleSettings = TITLE
+export function setTitleSettings(t: TitleSettings) { T = t }
+export const titleSettings = () => T
+
+/** The title's lettering, slam, shake and words (CSS variables on #title, read by dossier.css). */
+export function applyTitleLook(el: HTMLElement) {
+  const v = (k: string, val: string) => el.style.setProperty(k, val)
+  v('--t-size', String(T.logo.size)); v('--t-khaki', T.logo.khaki); v('--t-olive', T.logo.olive)
+  v('--t-top', T.logo.top + 'vh'); v('--t-faint', String(T.logo.faint))
+  v('--t-slam', T.slam.seconds + 's'); v('--t-from', String(T.slam.from)); v('--t-shake', String(T.slam.shake))
+  v('--t-start-delay', T.slam.startDelay + 's'); v('--t-blink', T.words.blink + 's')
+  const words: [string, string][] = [['.t-k', T.logo.first], ['.t-amp', T.logo.and], ['.t-o', T.logo.second]]
+  for (const [sel, text] of words) { const e = el.querySelector<HTMLElement>(sel); if (e) { e.textContent = text; e.hidden = !text } }
+  el.querySelector('.t-logo')?.setAttribute('aria-label', [T.logo.first, T.logo.and === '&' ? 'and' : T.logo.and, T.logo.second].filter(Boolean).join(' '))
+  const press = el.querySelector('.t-press'), start = el.querySelector('.t-start')
+  if (press) press.textContent = T.words.press
+  if (start) start.textContent = T.words.start
+}
 // A fixed seed per layer, so the scene is the same picture every time.
 function rng(seed: number) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 } }
 
 type G = CanvasRenderingContext2D
 /** What a layer painter knows: its own width Lw (screen width + how far it travels), the screen. */
 interface Ctx { g: G; Lw: number; W: number; H: number; u: number; hz: number; portrait: boolean }
-interface Layer { travel: number; top: (c: Omit<Ctx, 'g' | 'Lw'>) => number; bottom: (c: Omit<Ctx, 'g' | 'Lw'>) => number; paint: (c: Ctx) => void }
+interface Layer { depth: keyof TitleSettings['depth']; top: (c: Omit<Ctx, 'g' | 'Lw'>) => number; bottom: (c: Omit<Ctx, 'g' | 'Lw'>) => number; paint: (c: Ctx) => void }
 
 let anims: Animation[] = []
 
@@ -34,19 +52,19 @@ export function paintTitleScene(host: HTMLElement) {
   const portrait = H > W
   // u = one figure-scale unit; the scene is laid out in fractions of the screen
   const u = Math.min(W / 1000, H / 620) * (portrait ? 1.55 : 1)
-  const hz = H * (portrait ? 0.5 : 0.56) // horizon
+  const hz = H * (portrait ? T.ground.horizonPhone : T.ground.horizon) // horizon
   const base = { W, H, u, hz, portrait }
   // how far the nearest layers travel: a share of the screen width (a narrow phone still gets a fair sweep)
-  const sweep = Math.max(W, 560)
+  const sweep = Math.max(W, 560) * T.pan.sweep
   // Sharpness: device pixels up to 2x, but keep the total pixel count modest (phones, GPU-less laptops)
   let area = 0
-  for (const L of LAYERS) area += (W + L.travel * sweep) * Math.max(1, L.bottom(base) - L.top(base))
+  for (const L of LAYERS) area += (W + T.depth[L.depth] * sweep) * Math.max(1, L.bottom(base) - L.top(base))
   const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1, Math.sqrt(9e6 / area)))
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
   const t0 = document.timeline?.currentTime ?? null
 
   for (const L of LAYERS) {
-    const travel = Math.round(L.travel * sweep), Lw = W + travel
+    const travel = Math.max(0, Math.round(T.depth[L.depth] * sweep)), Lw = W + travel
     const y0 = Math.max(0, Math.floor(L.top(base))), y1 = Math.min(H, Math.ceil(L.bottom(base)))
     const cv = document.createElement('canvas'); cv.className = 't-layer'
     cv.width = Math.round(Lw * dpr); cv.height = Math.round((y1 - y0) * dpr)
@@ -56,7 +74,7 @@ export function paintTitleScene(host: HTMLElement) {
     L.paint({ g, Lw, ...base })
     host.appendChild(cv)
     if (travel && !still && cv.animate) {
-      const a = cv.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${-travel}px)` }], { duration: PAN_MS, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' })
+      const a = cv.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${-travel}px)` }], { duration: T.pan.seconds * 1000, iterations: Infinity, direction: 'alternate', easing: T.pan.ease })
       if (t0 !== null) a.startTime = t0 // every layer on the same clock
       anims.push(a)
     }
@@ -67,9 +85,9 @@ export function paintTitleScene(host: HTMLElement) {
   ov.width = Math.round(W * od); ov.height = Math.round(H * od); ov.style.width = W + 'px'; ov.style.height = H + 'px'; ov.style.top = '0'
   const g = ov.getContext('2d')!; g.setTransform(od, 0, 0, od, 0, 0)
   const R = rng(99)
-  for (let i = 0; i < 2400; i++) { g.fillStyle = R() < 0.5 ? 'rgba(0,0,0,.07)' : 'rgba(255,240,210,.05)'; g.fillRect(R() * W, R() * H, 1.4, 1.4) }
+  for (let i = 0; i < 2400 * T.scene.grain; i++) { g.fillStyle = R() < 0.5 ? 'rgba(0,0,0,.07)' : 'rgba(255,240,210,.05)'; g.fillRect(R() * W, R() * H, 1.4, 1.4) }
   const vg = g.createRadialGradient(W / 2, H * 0.55, Math.min(W, H) * 0.3, W / 2, H * 0.55, Math.max(W, H) * 0.75)
-  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(10,9,6,.7)'); g.fillStyle = vg; g.fillRect(0, 0, W, H)
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, `rgba(10,9,6,${T.scene.vignette})`); g.fillStyle = vg; g.fillRect(0, 0, W, H)
   host.appendChild(ov)
 }
 
@@ -85,28 +103,29 @@ const put = (g: G, x: number, y: number, k: number, flip: boolean, draw: () => v
 const LAYERS: Layer[] = [
   // ---- sky: a hot dusk, dust in the air; barely moves ----
   {
-    travel: 0.03, top: () => 0, bottom: c => c.hz + 2,
+    depth: 'sky', top: () => 0, bottom: c => c.hz + 2,
     paint: ({ g, Lw, u, hz, portrait }) => {
       const sky = g.createLinearGradient(0, 0, 0, hz)
-      sky.addColorStop(0, '#1d1b14'); sky.addColorStop(0.45, '#4a2f1a'); sky.addColorStop(0.82, '#a5582a'); sky.addColorStop(1, '#d9924a')
+      sky.addColorStop(0, T.sky.top); sky.addColorStop(0.45, T.sky.mid); sky.addColorStop(0.82, T.sky.low); sky.addColorStop(1, T.sky.horizon)
       g.fillStyle = sky; g.fillRect(0, 0, Lw, hz + 2)
-      const sunX = Lw * (portrait ? 0.68 : 0.64), sunY = hz - 40 * u
+      // the phone's narrower sky keeps the sun a little further right
+      const sunX = Lw * Math.min(0.97, T.sky.sunAcross + (portrait ? 0.04 : 0)), sunY = hz - T.sky.sunHeight * u
       const glow = g.createRadialGradient(sunX, sunY, 0, sunX, sunY, 360 * u)
-      glow.addColorStop(0, 'rgba(255,214,140,.55)'); glow.addColorStop(1, 'rgba(255,170,90,0)')
+      glow.addColorStop(0, `rgba(255,214,140,${T.sky.sunGlow})`); glow.addColorStop(1, 'rgba(255,170,90,0)')
       g.fillStyle = glow; g.fillRect(0, 0, Lw, hz + 2)
-      g.fillStyle = '#f3d79a'; g.beginPath(); g.arc(sunX, sunY, 46 * u, 0, TAU); g.fill()
+      g.fillStyle = T.sky.sun; g.beginPath(); g.arc(sunX, sunY, T.sky.sunSize * u, 0, TAU); g.fill()
     },
   },
   // ---- far mesas, smoke columns from the fighting beyond, bombers frozen overhead ----
   {
-    travel: 0.08, top: c => c.hz - 440 * c.u, bottom: c => c.hz + 44 * c.u,
+    depth: 'mesas', top: c => c.hz - 440 * c.u, bottom: c => c.hz + 44 * c.u,
     paint: ({ g, Lw, u, hz }) => {
-      ridge(g, Lw, hz + 44 * u, hz, 70 * u, '#5a3a24', 3, true, u)
-      ridge(g, Lw, hz + 44 * u, hz + 14 * u, 30 * u, '#7a5232', 11, false, u)
+      ridge(g, Lw, hz + 44 * u, hz, 70 * u, T.ground.mesaFar, 3, true, u)
+      ridge(g, Lw, hz + 44 * u, hz + 14 * u, 30 * u, T.ground.mesaNear, 11, false, u)
       const R = rng(21)
       for (const [fx, h, w, d, fire] of [[0.1, 300, 34, 1, 1], [0.33, 220, 24, 2, 0], [0.55, 260, 28, 1, 1], [0.8, 340, 40, 0, 1], [0.95, 200, 22, 2, 0]] as const)
-        smoke(g, Lw * fx, hz + (2 + R() * 6) * u, h * u, w * u, d, !!fire)
-      for (const [fx, fy, s] of [[0.3, 0.28, 1], [0.37, 0.24, 0.8], [0.72, 0.18, 0.9]] as const) plane(g, Lw * fx, hz * fy, 9 * u * s)
+      { const y = hz + (2 + R() * 6) * u; if (T.scene.smoke) smoke(g, Lw * fx, y, h * u, w * u, d, !!fire) }
+      if (T.scene.bombers) for (const [fx, fy, s] of [[0.3, 0.28, 1], [0.37, 0.24, 0.8], [0.72, 0.18, 0.9]] as const) plane(g, Lw * fx, hz * fy, 9 * u * s)
       // a far shell burst on the skyline and flak puffs, all hanging still
       flash(g, Lw * 0.46, hz + 4 * u, 18 * u)
       g.fillStyle = 'rgba(40,32,26,.55)'
@@ -118,9 +137,9 @@ const LAYERS: Layer[] = [
   },
   // ---- the olive ridge: armor and dug-in riflemen firing back, a burning wreck ----
   {
-    travel: 0.16, top: c => c.hz - 120 * c.u, bottom: c => c.hz + 150 * c.u,
+    depth: 'ridge', top: c => c.hz - 120 * c.u, bottom: c => c.hz + 150 * c.u,
     paint: ({ g, Lw, u, hz, portrait }) => {
-      dune(g, Lw, hz + 30 * u, hz + 150 * u, '#a77a46', '#8a6236', 2, u)
+      dune(g, Lw, hz + 30 * u, hz + 150 * u, T.ground.ridgeSand, T.ground.ridgeShade, 2, u)
       const tk = 3.4 * u
       // a burning olive wreck, sagging
       const wx = Lw * 0.22, wy = hz + 40 * u
@@ -146,10 +165,10 @@ const LAYERS: Layer[] = [
   },
   // ---- mid dune: khaki working forward, tracers both ways, a rocket in flight, a blast ----
   {
-    travel: 0.3, top: c => c.hz - 40 * c.u, bottom: c => c.H,
+    depth: 'dune', top: c => c.hz - 40 * c.u, bottom: c => c.H,
     paint: ({ g, Lw, H, u, hz, portrait }) => {
       const dy = hz + (portrait ? 120 : 95) * u
-      dune(g, Lw, dy, H, '#c49a5e', '#9c7444', 5, u)
+      dune(g, Lw, dy, H, T.ground.duneSand, T.ground.duneShade, 5, u)
       const R = rng(31)
       for (let i = 0; i < 70; i++) {
         const x = R() * Lw, y = dy + 20 * u + R() * (H - dy), r = (1 + R() * 3) * u * (y / H)
@@ -167,7 +186,7 @@ const LAYERS: Layer[] = [
       g.fillStyle = 'rgba(220,210,190,.5)'; for (let i = 0; i < 9; i++) { g.beginPath(); g.arc(rx - i * 12 * u, ry + i * 4 * u, (3 + i * 1.3) * u, 0, TAU); g.fill() }
       g.fillStyle = '#4a4a3a'; g.beginPath(); g.ellipse(rx, ry, 7 * u, 2.6 * u, -0.3, 0, TAU); g.fill()
       // khaki at the middle distance
-      const k = (portrait ? 4 : 3.5) * u, gy = portrait ? Math.max(dy + 46 * u, H * 0.72) : dy + 30 * u
+      const k = (portrait ? 4 : 3.5) * u * T.scene.duneSize, gy = portrait ? Math.max(dy + 46 * u, H * 0.72) : dy + 30 * u
       const men: [number, number, F.FigKind, boolean][] = [[0.08, 4, 'rifle', false], [0.2, -6, 'mg', true], [0.34, 2, 'rifleAim', false], [0.48, -4, 'rifle', false], [0.66, 6, 'bazooka', false], [0.76, -2, 'rifle', false], [0.9, 4, 'rifleAim', false]]
       for (const [fx, d, kind, prone] of men) {
         const x = Lw * fx, y = gy + d * u
@@ -183,16 +202,16 @@ const LAYERS: Layer[] = [
   },
   // ---- the near charge: big khaki figures storming left to right, a blast beside them ----
   {
-    travel: 0.5, top: c => c.H * (c.portrait ? 0.66 : 0.62), bottom: c => c.H,
+    depth: 'charge', top: c => c.H * (c.portrait ? 0.66 : 0.62), bottom: c => c.H,
     paint: ({ g, Lw, H, u, portrait }) => {
       const gy = H * (portrait ? 0.9 : 0.93), lip = gy - 22 * u
-      dune(g, Lw, lip, H, 'rgba(150,108,62,1)', '#7a5634', 8, u, 12)
+      dune(g, Lw, lip, H, T.ground.chargeSand, T.ground.chargeShade, 8, u, 12)
       const R = rng(51)
       for (let i = 0; i < 40; i++) {
         const x = R() * Lw, y = lip + 18 * u + R() * (H - lip), r = (2 + R() * 3) * u
         g.fillStyle = R() < 0.5 ? 'rgba(60,40,20,.3)' : 'rgba(240,214,160,.2)'; g.beginPath(); g.ellipse(x, y, r * 1.6, r, 0, 0, TAU); g.fill()
       }
-      const fk = 6.4 * u
+      const fk = 6.4 * u * T.scene.chargeSize
       const men: [number, number, F.FigKind, boolean, number][] = portrait
         ? [[0.12, 0, 'rifle', false, 1], [0.34, -14, 'bazooka', false, 0.92], [0.52, 6, 'rifle', false, 1.05], [0.72, -10, 'rifleAim', false, 0.95], [0.9, 2, 'rifle', false, 1]]
         : [[0.05, 0, 'rifle', false, 1], [0.19, -14, 'rifleAim', false, 0.95], [0.33, 4, 'bazooka', false, 1.04], [0.47, -8, 'rifle', false, 0.98], [0.7, -12, 'mg', true, 0.95], [0.84, 6, 'rifle', false, 1.06], [0.97, -10, 'rifleAim', false, 0.94]]
@@ -211,7 +230,7 @@ const LAYERS: Layer[] = [
   },
   // ---- foreground: wire and dark stones sliding past close to the lens ----
   {
-    travel: 0.75, top: c => c.H * 0.8, bottom: c => c.H,
+    depth: 'wire', top: c => c.H * 0.8, bottom: c => c.H,
     paint: ({ g, Lw, H, u }) => {
       const R = rng(61)
       // dark stones and a crater lip along the bottom edge
