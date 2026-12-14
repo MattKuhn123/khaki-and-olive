@@ -74,7 +74,7 @@ export const POWERS: Record<PowerId, PowerLook> = {
   para: {
     name: 'Paratroopers', short: 'Paras', key: 'p',
     what: '{men} men drop in where you tap',
-    hint: '<b>Paratroopers:</b> tap the map. {men} men drop there and hold it. They never respawn.',
+    hint: '<b>Paratroopers:</b> tap the map. {men} men drop there and hold it.',
     radio: 'Paratroopers inbound. Five men, no reinforcements for them.', callout: 'PARATROOPERS', color: '#e6d39e', sound: 'plane',
     icon: 'M3 11a9 7 0 0118 0zM3 11l9 7 9-7M12 11v7M12 18v4',
     canopy: '#ece4cc', plane: '#cdb47b', landed: 'PARAS LANDED', landedRadio: 'On the ground! Holding here.',
