@@ -30,6 +30,12 @@ export const HUD = {
     laptopClose: 2.2,
     glide: 0.25,        // seconds a step takes
   },
+  // Area select: with nobody picked, hold on the map and a circle grows; slide to paint it; let go to pick every squad it touched.
+  sweep: {
+    startPx: 34,        // px on screen: the circle when it first appears (after the same hold as an order)
+    maxPx: 120,         // px on screen: as big as it grows
+    growSec: 0.6,       // seconds of holding to grow from start to full size (0 = full at once)
+  },
   // Radio chatter. On phones it sits in a strip under the map, on laptops in the side panel under Call in.
   radio: {
     phoneLines: 2,      // lines of chatter kept on screen (0 hides the strip; where-to-tap cues still show)
