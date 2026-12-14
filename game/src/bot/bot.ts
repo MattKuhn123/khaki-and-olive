@@ -43,6 +43,7 @@ const TRAP_AT = 360, TRAP_WAIT = 140
 
 export class Bot {
   private lastOrder = new Map<Squad, string>()
+  private bridgesDown = 0
   constructor(private sim: Sim, private style: BotStyle) {}
 
   /** Like a player: "Attack C3" or "Defend A2" on the sector holding (x, y). Repeating the same order does nothing. */
@@ -60,7 +61,11 @@ export class Bot {
    *  the nearest target; hold takes the objectives one by one, then splits to hold them; survive digs in
    *  round the base. Everyone comes home when the base is threatened. */
   private thinkCustom() {
-    const s = this.sim, base = s.points.find(p => p.base) ?? { ...s.mission.anchors.rally, base: true, owner: 'khaki', k: 0, o: 0 }
+    const s = this.sim
+    // a bridge just went down: every squad picks its way again (a player would re-send them too)
+    const down = (s.mission.bridges?.(s) ?? []).filter(b => b.blown).length
+    if (down !== this.bridgesDown) { this.bridgesDown = down; this.lastOrder.clear() }
+    const base = s.points.find(p => p.base) ?? { ...s.mission.anchors.rally, base: true, owner: 'khaki', k: 0, o: 0 }
     const squads = s.khakiSquads().filter(q => s.aliveOf(q).length)
     let rifles = squads.filter(q => q.role === 'rifle' || q.role === 'para'); const allSpecials = squads.filter(q => q.role === 'special' && !hasEngineers(q)); let specials = allSpecials
     const known = s.knownEnemies('khaki')
@@ -104,6 +109,10 @@ export class Bot {
       const open = objs.filter(p => p.owner !== 'khaki')
       goal = targets.length ? near(front, targets) : open.length ? near(front, open) : null
       if (threatAt(base, 300) >= 3) goal = base
+      // a bridge olive sappers want, still up: one rifle squad holds it (the briefing's advice)
+      const span = (s.mission.bridges?.(s) ?? []).map(b => ({ x: (b.x1 + b.x2) / 2, y: (b.y1 + b.y2) / 2, blown: b.blown })).find(b => !b.blown)
+      const keeper = span && rifles.length >= 2 ? rifles[0] : null
+      if (keeper) { this.order(keeper, 'defend', span!.x, span!.y); rifles = rifles.filter(q => q !== keeper) }
       if (goal) {
         const guard = goal !== base && rifles.length >= 3 && (s.ms.wave ?? 0) >= 1 ? rifles[rifles.length - 1] : null
         ;[...rifles, ...specials].forEach(q => q === guard ? this.order(q, 'defend', base.x, base.y - 40) : this.order(q, 'attack', goal!.x, goal!.y))
