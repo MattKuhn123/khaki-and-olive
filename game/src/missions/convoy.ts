@@ -45,7 +45,7 @@ export class Convoy {
 
   /** n trucks lined up at the start of `main`, heading for point `dest` (they wait short of it until it's khaki).
    *  park: where trucks stand once they've arrived. */
-  constructor(private sim: Sim, readonly main: Route, n: number, private dest: string, private park: Pt[], start = 40) {
+  constructor(private sim: Sim, readonly main: Route, n: number, private dest: string, private park: Pt[], start = 40, readonly speed = STATS.convoy.speed) {
     const C = STATS.convoy, spots: Pt[] = []
     for (let i = 0; i < n; i++) spots.push(polyAt(main.pts, start + (n - 1 - i) * C.gap))
     this.squad = sim.makeSquad('khaki', 'convoy', 'Convoy', 'V', spots, spots.map(() => 'truck'))
@@ -107,7 +107,7 @@ export class Convoy {
       if (tr.some(o => o !== t && o.route === t.route && !o.arrived && o.s > t.s && o.s - t.s < C.gap)) continue
       if (this.trapAhead(t)) continue
       const stop = open ? t.route.len : t.route.len - C.outpostStop
-      t.s = Math.min(stop, t.s + C.speed * t.route.slow * dt); t.u.moving = true
+      t.s = Math.min(stop, t.s + this.speed * t.route.slow * dt); t.u.moving = true
       if (t.s >= t.route.len - 0.5) t.arrived = true
       this.place(t)
     }

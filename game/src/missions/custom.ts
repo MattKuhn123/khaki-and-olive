@@ -185,6 +185,21 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
   const convoyOf = (sim: Sim): Convoy | null => sim.ms.convoy ?? null
   const targetsOf = (sim: Sim): { name: string; x: number; y: number; hp: number; charge: number; dead: boolean; warned: boolean }[] => sim.ms.targets ?? []
   const spansOf = (sim: Sim): Span[] => sim.ms.spans ?? []
+  /** phase-two objectives still to show up, soonest first */
+  const laterOf = (sim: Sim): { p: CustomMap['points'][number]; held: number }[] => sim.ms.later ?? []
+  /** Phase two: while every objective on the map is khaki, the clock runs; lose one and it starts again.
+   *  When it runs out the next phase-two objective shows up (olive holds it) and must be taken too. */
+  function laterTick(sim: Sim, dt: number) {
+    const L = laterOf(sim), q = L[0]
+    if (!q) return
+    if (!objectives(sim).every(p => p.owner === 'khaki')) { q.held = 0; return }
+    q.held += dt
+    if (q.held < q.p.later!) return
+    L.shift()
+    sim.points.push({ ...q.p, base: false, prog: -100, k: 0, o: 0 })
+    sim.banner(`Take the ${q.p.name}`, `Ground held. Now take the ${q.p.name} in ${sectorName(sim.sectorOf(q.p))}.`)
+    sim.radio('CMD', `Good work holding. Next objective: the ${q.p.name}, ${sectorName(sim.sectorOf(q.p))}. Move!`, { kind: 'good' })
+  }
   /** The sector a spot is in, by the map's own grid (for briefing lines, before there is a sim). */
   const sectorWord = (p: Pt) => { const m = M(); return sectorName(sectorAt(gridFor(m.size.w, m.size.h, m.sectors), p)) }
   /** Olive mortars: n shells round p, the first landing `wait` seconds from now. */
@@ -216,7 +231,16 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
   function launch(sim: Sim, st: OliveStep, w: OliveForce, i: number) {
     const ms = sim.ms, n = ++ms.wave, E = M().entries
     const at = E[w.from] ?? E[0] ?? { x: sim.W / 2, y: 15 }
-    const kinds = waveKinds(w), goal = st.do.k === 'goal'
+    const goal = st.do.k === 'goal'
+    // only what can get from the entry to the fight comes: blow the bridges and the far bank's armor stays there
+    const tp0 = aim(sim, at), cut = (heavy: boolean) => { sim.world.findPath(at.x, at.y, tp0.x, tp0.y, 'aggressive', heavy, 'olive'); return !sim.world.pathFound }
+    const noTanks = w.tanks > 0 && cut(true), noMen = waveKinds({ ...w, tanks: 0 }).length > 0 && cut(false)
+    if (noTanks || noMen) {
+      w = { ...w, tanks: noTanks ? 0 : w.tanks, ...(noMen ? { rifles: 0, mg: 0, bazooka: 0 } : {}) }
+      sim.radio('CMD', noTanks && noMen ? `Olive at ${sectorName(sim.sectorOf(at))} can't get across. They're cut off!` : noTanks ? `Their armor at ${sectorName(sim.sectorOf(at))} can't get across. It's cut off!` : `Olive infantry at ${sectorName(sim.sectorOf(at))} can't get across.`, { kind: 'good' })
+      if (!waveKinds(w).length && !w.tanks) return
+    }
+    const kinds = waveKinds(w)
     // which way into the map from the entry: away from the nearest edge
     const inX = at.x < 60 ? 1 : at.x > sim.W - 60 ? -1 : 0, inY = inX ? 0 : at.y > sim.H / 2 ? -1 : 1
     const add = (sq: Squad) => { ms.waveSquads.push(sq); if (goal) { (ms.stepSquads[i] ??= []).push(sq); const tp = aim(sim, at); sim.issue(sq, 'attack', tp.x, tp.y, true) } else order(sim, sq, st, at, i) }
@@ -378,7 +402,8 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     /** the river (or ravine) under a bridge, once it goes */
     crossingWater(i) { return waterPieces(M(), i) },
     onCrossingDown(sim, i) { detour(sim, i) },
-    get points() { return M().points },
+    // phase-two objectives (later) aren't on the map until their moment (see tick)
+    get points() { return M().points.filter(p => !p.later || p.base) },
     get anchors() { return M().anchors },
     get terrain() {
       const m = M()
@@ -420,7 +445,10 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
         for (const p of m.points) {
           if (p.reveal) out.push(`Taking the ${esc(p.name)} reads the olive radio net: every olive soldier shows for ${p.reveal} seconds.`)
           if (p.shelled) out.push(`Olive mortars are zeroed on the ${esc(p.name)}: spread out once you take it.`)
+          if (p.later && !p.base && g === 'hold') out.push(`Hold every objective for ${mmss(p.later)} and a new one shows up: the ${esc(p.name)}. Take that too.`)
         }
+        if (m.obstacles.some(o => o.k === 'mines' && o.secret)) out.push('Olive doesn\'t know where our own mines are. They walk straight in.')
+        if (m.crossings.some(c => c.k === 'bridge' && c.blow) && oliveSteps(m).some(st => st.who?.k === 'new' && st.who.tanks > 0)) out.push('Olive can only come the ways that are open. Blow the bridges and their armor stays on the far side.')
         if (oliveSteps(m).some(st => st.who?.k === 'new' && st.who.truck)) out.push('Some waves ride in on trucks from the north. Wreck the trucks before they unload.')
         for (const c of m.crossings.filter(sapped)) out.push(`Olive sappers will try to blow the bridge in ${sectorWord(c)}. Defend it${g === 'escort' && detourRoad(m) ? ', or the convoy takes the long way round' : ''}. Heavy shelling can bring it down too.`)
         if (m.barrage != null) out.push(`Olive mortars range on ${g === 'escort' ? 'the convoy' : 'what you hold'} every minute and a half or so.`)
@@ -451,11 +479,12 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       for (const r of roads) sim.world.paveRoads([r.pts], r.w / 2 + 4)
       if (m.biome === 'alpine') sim.world.offRoadCost = STATS.snow.pathCost
       ms.placed = garrisons(sim, m.garrisons); allies(sim, m.garrisons)
+      ms.later = m.points.filter(p => p.later && !p.base).map(p => ({ p, held: 0 }))
       if (g === 'escort') {
         const R = escortRoad(m)!, end = R[R.length - 1]
         const dest = objectives(sim).sort((a, b) => Math.hypot(a.x - end.x, a.y - end.y) - Math.hypot(b.x - end.x, b.y - end.y))[0]
         const n = Math.max(1, m.goal.trucks), park = Array.from({ length: n }, (_, i) => ({ x: end.x - 20 + (i % 2) * 40, y: end.y - 16 + Math.floor(i / 2) * 32 }))
-        ms.convoy = new Convoy(sim, route(R), n, dest?.id ?? '', park, Math.min(40, polyLen(R) / 4))
+        ms.convoy = new Convoy(sim, route(R), n, dest?.id ?? '', park, Math.min(40, polyLen(R) / 4), m.goal.speed ?? STATS.convoy.speed)
         const D = detourRoad(m); if (D) ms.detour = route(D, STATS.convoy.trackSpeed)
         S.every(12, () => {
           const l = convoyOf(sim)?.lead(); if (!l) return
@@ -510,6 +539,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       const cv = convoyOf(sim); if (cv) { cv.tick(dt); cv.settle() }
       if (sim.ms.targets) targetsTick(sim, dt)
       if (sim.ms.spans?.length) spansTick(sim, dt)
+      if (sim.ms.later?.length) laterTick(sim, dt)
     },
     checkEnd(sim) {
       const m = M(), g = goalOf(m), b = base(sim)
@@ -517,7 +547,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       const quiet = (pts: Pt[]) => !sim.units.some(s => s.alive && s.side === 'olive' && pts.some(p => Math.hypot(s.x - p.x, s.y - p.y) < 230))
       if (g === 'hold') {
         const obj = objectives(sim)
-        if (obj.every(p => p.owner === 'khaki') && oliveDone(sim) && quiet(obj)) return 'win'
+        if (!laterOf(sim).length && obj.every(p => p.owner === 'khaki') && oliveDone(sim) && quiet(obj)) return 'win'
       } else if (g === 'escort') {
         const cv = convoyOf(sim)!, alive = cv.alive().length, need = Math.min(m.goal.need, m.goal.trucks), arrived = cv.arrived()
         if (alive < need) return 'lose'
@@ -575,6 +605,11 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
         const contested = p.k > 0 && p.o > 0
         if (p.base && !contested && p.owner === 'khaki') continue
         chips.push({ text: `${p.name}: ${contested ? 'contested' : p.owner}`, short: pointShort(p.name.length <= 10 ? p.name : p.name.split(' ').at(-1)!, p.owner, contested), own: contested || (p.base && p.owner !== 'khaki') ? 'alert' : p.owner === 'neutral' ? '' : p.owner })
+      }
+      const nx2 = laterOf(sim)[0]
+      if (nx2) {
+        const held = objectives(sim).every(p => p.owner === 'khaki'), left = Math.max(0, nx2.p.later! - nx2.held)
+        chips.push(held ? { text: `Hold every objective: ${mmss(left)}`, short: `Hold ${mmss(left)}`, own: 'khaki' } : { text: 'Take every objective', short: 'Take them all', own: '' })
       }
       if (g === 'escort') {
         const cv = convoyOf(sim)!, al = cv.alive().length, ar = cv.arrived(), pc = Math.round(100 * cv.progress())
