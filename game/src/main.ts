@@ -36,7 +36,10 @@ const $ = (id: string) => document.getElementById(id)!
 const touchUI = window.matchMedia?.('(pointer: coarse)').matches
 const phoneQ = () => window.matchMedia('(max-width:820px)').matches
 const cv = $('cv') as HTMLCanvasElement, mapwrap = $('mapwrap')
-const rend = new Renderer(cv); rend.useLevels = true // three fixed zoom levels (src/ui/zoom-levels.ts)
+const SHARP = [{ dpr: 2, label: 'sharp' }, { dpr: 1.5, label: 'medium' }, { dpr: 1, label: 'fast' }] as const
+let sharpAt = 0 // index into SHARP: how many canvas pixels the map spends per screen pixel (Settings, saved on this device)
+try { const v = localStorage.getItem('kao-sharp'); const i = SHARP.findIndex(o => o.label === v); if (i >= 0) sharpAt = i } catch (_) { /* private mode */ }
+const rend = new Renderer(cv); rend.maxDpr = SHARP[sharpAt].dpr; rend.useLevels = true // three fixed zoom levels (src/ui/zoom-levels.ts)
 // how the controls are laid out (src/data/hud.ts); the HUD lab swaps in its own copy live
 let hud: HudSettings = HUD
 applyHud(hud); rend.tagStyle = hud.map.squadTags
@@ -345,7 +348,7 @@ function ui() {
   const t = Math.floor(sim.t); if (!theater) $('clock').textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
   $('pauseBtn').textContent = (theater ? theater.paused : paused) ? (phone ? 'Play' : theater ? 'Play' : 'Resume') : 'Pause'
   const sp = speedMul === 0.5 ? '½' : String(speedMul); $('speedBtn').textContent = phone ? `${sp}×` : `Speed ${sp}×`; $('soundBtn').textContent = AUD.on ? 'Sound on' : 'Sound off'
-  const ml = { hi: 'loud', lo: 'quiet', off: 'off' }[MUS.level]; $('musicBtn').textContent = `Music ${ml}`; ($('musicBtn') as HTMLButtonElement).disabled = !AUD.on
+  const ml = { hi: 'loud', lo: 'quiet', off: 'off' }[MUS.level]; $('musicBtn').textContent = `Music ${ml}`; $('sharpBtn').textContent = `Sharpness: ${SHARP[sharpAt].label}`; ($('musicBtn') as HTMLButtonElement).disabled = !AUD.on
   if (banner && performance.now() > banner.until) { $('banner').hidden = true; banner = null }
   uiTheater()
 }
@@ -672,6 +675,11 @@ $('restartBtn').addEventListener('click', () => { if (armed('restartBtn', 'Resta
 $('speedBtn').addEventListener('click', () => { if (theater) return theaterSpeed(); speedMul = speedMul === 1 ? 2 : speedMul === 2 ? 0.5 : 1; ui() })
 $('soundBtn').addEventListener('click', () => { toggleSound(); ui() })
 $('musicBtn').addEventListener('click', () => { cycleMusic(); ui() })
+$('sharpBtn').addEventListener('click', () => {
+  sharpAt = (sharpAt + 1) % SHARP.length; rend.maxDpr = SHARP[sharpAt].dpr; rend.resize()
+  try { localStorage.setItem('kao-sharp', SHARP[sharpAt].label) } catch (_) { /* */ }
+  ui()
+})
 // Browsers only let sound start inside a real press: a mouse button down, or a finger LIFTING (touchend/click).
 // A finger's pointerdown doesn't count, so phones need the touchend/click listeners too.
 for (const ev of ['pointerdown', 'touchend', 'click']) window.addEventListener(ev, () => { if (AUD.on) audioInit() }, { capture: true })

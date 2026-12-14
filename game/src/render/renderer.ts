@@ -70,6 +70,8 @@ export class Renderer {
   static FOG_RES = 0.5
   /** Rough (unsmoothed) ground while zooming, about half the cost of a zoom frame; see render().
    *  Off: while moving, the sand shows a faint grain and the fog can lag at the edges for a moment. */
+  /** How sharp the picture is drawn, in canvas pixels per screen pixel (at most). Lower is faster on weak phones: the game's Sharpness setting. */
+  maxDpr = 2
   static QUICK_ZOOM = false; static QUICK_ZOOM_REST = 0.15
   private lastSc = 0; private zoomedAt = -1
   parts: Part[] = []; decals: Decal[] = []; flyers: Flyer[] = []
@@ -229,7 +231,7 @@ export class Renderer {
     v.ox = v.cw / 2 - v.camX * sc; v.oy = v.ch / 2 - v.camY * sc
   }
   resize() {
-    const r = this.cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1), v = this.view
+    const r = this.cv.getBoundingClientRect(), dpr = Math.min(this.maxDpr, window.devicePixelRatio || 1), v = this.view
     const W = this.sim?.W ?? 1500, H = this.sim?.H ?? 950
     this.cv.width = Math.max(1, Math.round(r.width * dpr)); this.cv.height = Math.max(1, Math.round(r.height * dpr)); this.screenDrawn = false
     v.dpr = dpr; v.cw = r.width; v.ch = r.height; v.sc0 = Math.min(r.width / W, r.height / H) || 1
