@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "balance": "tsx src/bot/balance.ts",
-    "rulebook": "node scripts/rulebook.mjs"
+    "rulebook": "node scripts/rulebook.mjs",
+    "skirmish": "tsx scripts/skirmish-check.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",

@@ -5,6 +5,9 @@ import { hasEngineers, jobAt } from './sim/jobs'
 import { powerText } from './data/powers'
 import { STATS, type PowerId, type SpecialId } from './data/stats'
 import { allMissions } from './missions'
+import { customMission } from './missions/custom'
+import { checkedTime, codeOfId, codeText, dealCode, isSkirmishId, parseCode, skirmishBriefing, skirmishMap, SK_BIOMES, SK_GOALS, SK_TIERS, type SkCode, type SkFilter } from './missions/skirmish'
+import { SKIRMISH_CODES } from './data/skirmish-codes'
 import { bootcamp, bootFrom, bootSaw, type BootSaw } from './missions/bootcamp'
 import { MAPS, type CustomMap } from './data/maps'
 import { labMaps } from './data/maplab-save'
@@ -73,7 +76,24 @@ const roman = (n: number) => [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I'
 const playtest = new URLSearchParams(location.search).has('playtest') || !!labMap || (campLab && new URLSearchParams(location.search).has('open'))
 const progress = () => campaignState(CAMPAIGNS, new Set(MISSIONS.map(m => m.id)), id => isWon(bestOf(id)), playtest)
 // Boot camp (the tutorial) sits above the campaigns, outside every campaign and the Field tests list.
-const missionById = (id: string) => (id === bootcamp.id ? bootcamp : MISSIONS.find(m => m.id === id))
+const missionById = (id: string) => (id === bootcamp.id ? bootcamp : isSkirmishId(id) ? skirmishMission(codeOfId(id)) : MISSIONS.find(m => m.id === id))
+
+// ---------------- skirmish: a random battle on a map made on the spot (src/missions/skirmish.ts) ----------------
+/** the skirmish map being played (made from its battle code) */
+let skMap: CustomMap | null = null, skMission: MissionDef | null = null
+function skirmishMission(c: SkCode | null): MissionDef | undefined {
+  if (!c) return undefined
+  const m = skirmishMap(c)
+  if (skMap?.id === m.id && skMission) return skMission
+  // speed medals from the bot's own win on this map
+  const t = checkedTime(SKIRMISH_CODES, c)
+  if (t) m.medals.speed = [Math.round(t * 0.85 / 10) * 10, Math.round(t * 1.2 / 10) * 10]
+  skMap = m; BRIEFINGS[m.id] = skirmishBriefing(m)
+  skMission = customMission(m.id, () => [m])
+  return skMission
+}
+const isSk = (M: MissionDef) => isSkirmishId(M.id)
+const skLabel = (M: MissionDef) => { const c = codeOfId(M.id); return c ? `Skirmish · ${codeText(c)}` : 'Skirmish' }
 let mission: MissionDef = (labMap && missionById(labMap)) || MISSIONS[0]
 // the map lab's "Play from this drill" (/play/?maplab=bootcamp&drill=4): boot camp starts at that drill
 const fromDrill = Number(new URLSearchParams(location.search).get('drill'))
@@ -102,7 +122,7 @@ function newGame(powers = loadout, preview = false) {
   const seed = (Math.random() * 1e9) | 0
   sim = new Sim(mission, { seed, powers })
   // every battle on a map is recorded (the orders only), so the map lab can play it back: see sim/replay.ts
-  const map = MAPS.custom.find(c => c.id === mission.id)
+  const map = MAPS.custom.find(c => c.id === mission.id) ?? (skMap?.id === mission.id ? skMap : undefined)
   rec = !preview && map && !mission.coach ? { map, seed, powers: powers.slice(), kept: false } : null
   if (rec) sim.log = []
   rend.setSim(sim, true)
@@ -394,12 +414,13 @@ function endGame(result: 'win' | 'lose') {
   selected = null; allSel = false; group = null; armedPower = null; musicSting(result === 'win')
   const win = result === 'win', c = fileNo(mission)
   $('stTime').textContent = fmtT(sim.t); $('stK').textContent = String(sim.stats.specialsLost); $('stO').textContent = String(sim.stats.oLost)
-  $('endEyebrow').textContent = mission.coach ? 'Training' : c == null ? `${mission.biome} · Field test` : `${CAMPAIGNS[c].tab} · Chapter ${roman(c + 1)}`
+  $('endEyebrow').textContent = mission.coach ? 'Training' : isSk(mission) ? skLabel(mission) : c == null ? `${mission.biome} · Field test` : `${CAMPAIGNS[c].tab} · Chapter ${roman(c + 1)}`
   $('endOp').textContent = mission.name
   $('endStamp').textContent = win ? 'Secured' : 'Failed'; $('endStamp').classList.toggle('lost', !win)
   const et = mission.endText(sim, result); $('endText').textContent = `${et.title}. ${et.text}`
   const d = mission.coach ? { medals: [], ribbons: [], score: 0 } as unknown as ReturnType<typeof reportData> : reportData(sim)
-  const before = progress(), best = bestOf(mission.id), news: string[] = []
+  // a skirmish keeps nothing: medals for fun, measured against nothing saved
+  const before = progress(), best = isSk(mission) ? {} as any : bestOf(mission.id), news: string[] = []
   if (win) best.won = true
   // ribbon colours for each medal, so the three read apart at a glance
   const MC: Record<string, string> = { speed: '#2f5d8a', carnage: '#b0362a', thrift: '#4a5629' }
@@ -411,14 +432,15 @@ function endGame(result: 'win' | 'lose') {
   const RIB = [['#b0362a', '#d9b44a'], ['#2a2418', '#c9c9c0'], ['#4a5629', '#d9b44a'], ['#2f5d8a', '#ece0bd'], ['#8f7a48', '#231f12'], ['#b0362a', '#2f5d8a']]
   $('ribbons').innerHTML = d.ribbons.map((r, i) => { if (r.on && !best.ribbons.includes(r.id)) best.ribbons.push(r.id); const [r1, r2] = RIB[i % RIB.length]; return `<div class="drib ${r.on ? 'on' : ''}" style="--r1:${r1};--r2:${r2}"><i></i><span><b>${r.name}</b> · <small>${r.how}</small></span></div>` }).join('')
   $('ribCount').textContent = `Commendations · ${d.ribbons.filter(r => r.on).length} of ${d.ribbons.length}`
-  try { localStorage.setItem(`kao2-best-${mission.id}`, JSON.stringify(best)) } catch (_) { /* */ }
+  if (!isSk(mission)) try { localStorage.setItem(`kao2-best-${mission.id}`, JSON.stringify(best)) } catch (_) { /* */ }
   // what this win opened in the campaign
   const opened = newlyOpened(before, progress()).map(id => {
     const ci = CAMPAIGNS.findIndex(c => c.slots.some(s => 'mission' in s && s.mission === id)), M = MISSIONS.find(m => m.id === id)!
     return ci > 0 && before.chapters[ci] === 'locked' ? `Chapter ${roman(ci + 1)}, ${CAMPAIGNS[ci].tab}, open` : `${M.name.replace(/^Operation\s+/i, '')} open`
   })
   if (mission.coach) { $('medals').innerHTML = ''; $('ribbons').innerHTML = ''; $('ribCount').textContent = '' }
-  $('bestNote').textContent = [news.length ? `new best: ${news.join(', ')}!` : '', ...opened.map(o => o + '!')].filter(Boolean).join(' · ')
+  $('bestNote').textContent = isSk(mission) ? '' : [news.length ? `new best: ${news.join(', ')}!` : '', ...opened.map(o => o + '!')].filter(Boolean).join(' · ')
+  $('endMissions').textContent = isSk(mission) ? 'Skirmish' : 'Operations'; $('skNew').hidden = !isSk(mission); $('skLab').classList.toggle('on', isSk(mission))
   setTimeout(() => { $('end').hidden = false }, 1500)
   ui()
 }
@@ -796,13 +818,14 @@ function where(M: MissionDef) {
 }
 function fillBrief() {
   const B = briefingFor(mission), name = mission.name.replace(/^Operation\s+/i, '')
-  $('bWhere').textContent = `${mission.biome} · ${where(mission)}`
+  $('bWhere').textContent = `${mission.biome} · ${where(mission)}${isSk(mission) ? ' · ' + codeText(codeOfId(mission.id)!) : ''}`
   $('bName').innerHTML = /^Operation\s/i.test(mission.name) ? `Operation<br>${name.replace(/[&<>]/g, '')}` : name.replace(/[&<>]/g, '')
   $('bOrders').textContent = B.orders
   if (sim) drawBriefMap($('bMap'), mission, sim, [rend.terrain, rend.scrubLayer], B.marks)
   $('bMission').innerHTML = mission.briefing.intro + (mission.briefing.tip ? `<p class="sub">Tip: ${mission.briefing.tip}</p>` : '')
   const c = fileNo(mission)
-  $('briefEyebrow').textContent = mission.coach ? 'Training · Boot camp' : c == null ? `${mission.biome} · Field test` : `Chapter ${roman(c + 1)} · ${CAMPAIGNS[c].tab}`
+  $('briefEyebrow').textContent = mission.coach ? 'Training · Boot camp' : isSk(mission) ? skLabel(mission) : c == null ? `${mission.biome} · Field test` : `Chapter ${roman(c + 1)} · ${CAMPAIGNS[c].tab}`
+  $('toMissions').textContent = isSk(mission) ? '‹ Skirmish' : '‹ Operations'
   $('brandSub').textContent = `${mission.name} · ${mission.sub.toLowerCase()}`
   $('bPowers').innerHTML = '<tr><th>Power</th><th>Cost</th><th>What it does</th></tr>' + mission.powers.map(k => { const P = STATS.powers[k] as any; return `<tr><td>${powerText(k).name}</td><td>${P.kind === 'timer' ? P.cooldown + ' s' : P.cost + ' CP'}</td><td>${powerText(k).what}</td></tr>` }).join('')
 }
@@ -886,13 +909,49 @@ const medalDots = (best: any) => `<span class="dmedals">${['speed', 'carnage', '
 function openMissions() {
   musicStop(); running = false; ['brief', 'qm', 'end', 'pf'].forEach(id => ($(id).hidden = true))
   const c0 = fileNo(mission); if (c0 != null) msTab = c0
+  skOpen = isSk(mission)
   renderMissions(); $('ms').hidden = false
+}
+/** the skirmish sheet is open in place of the campaign index */
+let skOpen = false
+const skFilter: SkFilter = { biome: null, goal: null, tier: null }
+try { Object.assign(skFilter, JSON.parse(localStorage.getItem('kao2-skirmish') || '{}').filter ?? {}) } catch (_) { /* */ }
+/** codes played lately (so Random doesn't deal the same map twice running) */
+let skRecent: string[] = []
+try { skRecent = JSON.parse(localStorage.getItem('kao2-skirmish') || '{}').recent ?? [] } catch (_) { /* */ }
+const skSave = () => { try { localStorage.setItem('kao2-skirmish', JSON.stringify({ filter: skFilter, recent: skRecent.slice(-12) })) } catch (_) { /* */ } }
+const SK_WORD: Record<string, string> = { desert: 'Desert', alpine: 'Alpine', swamp: 'Swamp', urban: 'Town', hold: 'Hold', destroy: 'Destroy', escort: 'Escort', survive: 'Survive', easy: 'Easy', medium: 'Medium', hard: 'Hard' }
+function renderSkirmish() {
+  const row = (label: string, k: keyof SkFilter, opts: readonly string[]) =>
+    `<div class="skrow"><span class="tsmall">${label}</span><div class="skchips" role="group" aria-label="${label}">${['', ...opts].map(o => `<button type="button" class="skchip" data-k="${k}" data-v="${o}" aria-pressed="${(skFilter[k] ?? '') === o}">${o ? SK_WORD[o] : 'Any'}</button>`).join('')}</div></div>`
+  const n = dealCode(SKIRMISH_CODES, skFilter, Math.random) ? 1 : 0
+  $('msSheet').innerHTML = `<div class="tsmall"><button type="button" class="dlink skback" id="skBack">‹ Campaign</button></div><h2 class="stencil camp-h">Skirmish</h2>`
+    + row('Ground', 'biome', SK_BIOMES) + row('Goal', 'goal', SK_GOALS) + row('Difficulty', 'tier', SK_TIERS)
+    + `<button type="button" class="skgo" id="skGo"${n ? '' : ' disabled'}>${n ? 'Random battle' : 'No maps like that yet'}</button>`
+    + `<form class="skcode" id="skForm"><input id="skCode" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="Battle code, e.g. DUNE-0042" aria-label="Battle code"><button type="submit">Play</button></form>`
+    + `<div class="sheet-foot"><span id="skNote">${skRecent.length ? `Last: ${skRecent[skRecent.length - 1]}` : 'One tap, one fight. Nothing is saved.'}</span><span class="pencil-w">no medals kept</span></div>`
+  $('msSheet').querySelectorAll<HTMLElement>('.skchip').forEach(b => b.addEventListener('click', () => { (skFilter as any)[b.dataset.k!] = b.dataset.v || null; skSave(); renderSkirmish() }))
+  $('skBack').addEventListener('click', () => { skOpen = false; renderMissions() })
+  $('skGo').addEventListener('click', () => { const c = dealCode(SKIRMISH_CODES, skFilter, Math.random, skRecent); if (c) playSkirmish(c) })
+  $('skForm').addEventListener('submit', e => {
+    e.preventDefault(); const c = parseCode(($('skCode') as HTMLInputElement).value)
+    if (c) playSkirmish(c); else $('skNote').textContent = 'That isn\'t a battle code. Try DUNE-0042.'
+  })
+}
+function playSkirmish(c: SkCode) {
+  skRecent = [...skRecent.filter(x => x !== codeText(c)), codeText(c)]; skSave()
+  // making the map takes a moment on a phone: show it's happening first
+  const go = $('msSheet').querySelector<HTMLButtonElement>('#skGo'); if (go) { go.textContent = 'Drawing up the map…'; go.disabled = true }
+  setTimeout(() => pickMission(`sk-${codeText(c).toLowerCase()}`), 30)
 }
 function renderMissions() {
   // missions made in the map lab that no campaign lists yet get a tab of their own
   const loose = MISSIONS.filter(M => fileNo(M) == null)
   const tabs = [...CAMPAIGNS.map(c => c.tab), ...(loose.length ? ['Field tests'] : [])]
   if (msTab >= tabs.length) msTab = 0
+  renderSlips()
+  $('msTabs').hidden = skOpen
+  if (skOpen) { renderSkirmish(); return }
   const P = progress()
   $('msTabs').innerHTML = tabs.map((t, i) => `<button type="button" class="ctab${P.chapters[i] === 'locked' ? ' locked' : ''}" role="tab" data-i="${i}" aria-selected="${i === msTab}">${t}</button>`).join('')
   $('msTabs').querySelectorAll<HTMLElement>('.ctab').forEach(b => b.addEventListener('click', () => { msTab = +b.dataset.i!; renderMissions() }))
@@ -920,11 +979,15 @@ function renderMissions() {
   }
   html += `<div class="sheet-foot"><span>${playtest ? '<b class="ptest">Playtest</b> · every operation open.' : 'Tap an operation to open its orders.'}</span><span class="pencil-w">${done} of ${total} done</span></div>`
   $('msSheet').innerHTML = html
-  // boot camp: its own slip above the campaign tabs, marked "start here" until it's been done once
+  $('msSheet').querySelectorAll<HTMLElement>('.op[data-m]').forEach(b => b.addEventListener('click', () => pickMission(b.dataset.m!)))
+}
+/** Boot camp and Skirmish: slips above the campaign tabs. Boot camp says "start here" until it's been done once. */
+function renderSlips() {
   const bootDone = isWon(bestOf(bootcamp.id))
   $('msBoot').innerHTML = `<button type="button" class="op" data-m="${bootcamp.id}"><span>00</span><span><b>Boot camp</b><small>${bootcamp.sub}</small></span><span>${bootDone ? '<span class="soon">done ✓</span>' : '<span class="next">start here →</span>'}</span></button>`
+    + `<button type="button" class="op skslip" id="skSlip" aria-pressed="${skOpen}"><span>?</span><span><b>Skirmish</b><small>A new fight every time</small></span><span>${skOpen ? '<span class="soon">open</span>' : '<span class="next">→</span>'}</span></button>`
   $('msBoot').querySelector<HTMLElement>('.op')!.addEventListener('click', () => pickMission(bootcamp.id))
-  $('msSheet').querySelectorAll<HTMLElement>('.op[data-m]').forEach(b => b.addEventListener('click', () => pickMission(b.dataset.m!)))
+  $('skSlip').addEventListener('click', () => { skOpen = !skOpen; renderMissions() })
 }
 function pickMission(id: string) {
   mission = missionById(id)!; loadout = loadPowers(mission)
@@ -932,6 +995,22 @@ function pickMission(id: string) {
   $('ms').hidden = true; running = false; $('brief').hidden = false; briefQuick(); ui()
 }
 $('toMissions').addEventListener('click', openMissions); $('endMissions').addEventListener('click', openMissions)
+// a skirmish's report, on a laptop: copy the map into the map lab's own list, to keep and edit as a mission
+$('skLab').addEventListener('click', () => {
+  if (!skMap) return
+  try {
+    const s = JSON.parse(localStorage.getItem('kao2-maplab') || 'null') ?? {}
+    const list: CustomMap[] = labMaps(s) ?? JSON.parse(JSON.stringify(MAPS.custom))
+    const id = 'c-' + skMap.id.replace(/^sk-/, '')
+    const copy = { ...JSON.parse(JSON.stringify(skMap)), id, briefing: { ...skMap.briefing, intro: skMap.briefing.pitch } }
+    const at = list.findIndex(c => c.id === id); if (at >= 0) list[at] = copy; else list.push(copy)
+    s.custom = list; s.mid = id; s.briefs = { ...(s.briefs ?? {}), [id]: BRIEFINGS[skMap.id] }
+    localStorage.setItem('kao2-maplab', JSON.stringify(s))
+    window.open('../maps/', '_blank')
+  } catch (_) { /* private mode */ }
+})
+// a skirmish's report: a fresh map with the same choices, straight to its briefing
+$('skNew').addEventListener('click', () => { const c = dealCode(SKIRMISH_CODES, skFilter, Math.random, skRecent); if (c) { $('end').hidden = true; playSkirmish(c) } })
 const replay = () => { $('end').hidden = true; openQM() }
 $('againBtn').addEventListener('click', replay)
 

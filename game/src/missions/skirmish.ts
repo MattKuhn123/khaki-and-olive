@@ -632,3 +632,52 @@ export function reachProblems(m: CustomMap): string[] {
   }
   return out
 }
+
+// ---------------- dealing a battle, and its briefing ----------------
+/** What the player narrowed the Random button to (null: any). */
+export interface SkFilter { biome: Biome | null; goal: SkirmishGoal | null; tier: Tier | null }
+/** The checked codes that fit the filter. */
+export function codesFor(list: Record<Biome, [number, number][]>, f: SkFilter): SkCode[] {
+  const out: SkCode[] = []
+  for (const b of SK_BIOMES) {
+    if (f.biome && f.biome !== b) continue
+    for (const [n] of list[b] ?? []) { const t = codeTraits({ biome: b, n }); if ((!f.goal || t.goal === f.goal) && (!f.tier || t.tier === f.tier)) out.push({ biome: b, n }) }
+  }
+  return out
+}
+/** One code at random from those that fit, not one of the recent ones if there's any choice. */
+export function dealCode(list: Record<Biome, [number, number][]>, f: SkFilter, rand: () => number, recent: string[] = []): SkCode | null {
+  const all = codesFor(list, f)
+  if (!all.length) return null
+  const fresh = all.filter(c => !recent.includes(codeText(c)))
+  const pool = fresh.length ? fresh : all
+  return pool[Math.floor(rand() * pool.length)]
+}
+/** The bot's win time for a checked code (null: not on the list). */
+export const checkedTime = (list: Record<Biome, [number, number][]>, c: SkCode) => list[c.biome]?.find(e => e[0] === c.n)?.[1] ?? null
+
+/** The commander's orders and grease-pencil marks for a made map: rings on what to take, arrows
+ *  where olive is likely to come from, a box round the start. Only what khaki intel could guess. */
+export function skirmishBriefing(m: CustomMap): { orders: string; marks: import('../data/briefings').Mark[] } {
+  const marks: import('../data/briefings').Mark[] = []
+  const base = m.points.find(p => p.base)!
+  marks.push({ k: 'box', side: 'khaki', x: m.tape.x, y: m.tape.y, w: m.tape.w, h: m.tape.h })
+  for (const p of m.points) if (!p.base) marks.push({ k: 'ring', side: 'olive', x: p.x, y: p.y, rx: p.r + 40, ry: p.r + 30, ...(p.later ? { dash: 'dash' as const } : {}) })
+  for (const t of m.goal.targets) marks.push({ k: 'ring', side: 'olive', x: t.x, y: t.y, rx: 90, ry: 75 })
+  const aimAt = m.goal.type === 'escort' ? lerp(m.lines[0].pts[0], m.lines[0].pts[m.lines[0].pts.length - 1], 0.5) : m.goal.type === 'survive' ? base : (m.points.find(p => !p.base && !p.later) ?? m.goal.targets[0] ?? base)
+  m.entries.slice(0, 3).forEach(e => { const a = lerp(e, aimAt, 0.08), b = lerp(e, aimAt, 0.42); marks.push({ k: 'arrow', side: 'olive', pts: [rd(a), rd(lerp(a, b, 0.5)), rd(b)] }) })
+  if (m.goal.type === 'escort') { const road = m.lines[0].pts; marks.push({ k: 'arrow', side: 'khaki', pts: [road[0], road[Math.floor(road.length / 2)], road[road.length - 1]] }) }
+  const late = m.points.find(p => p.later)
+  if (late) marks.push({ k: 'note', side: 'olive', x: late.x, y: late.y - late.r - 50, text: 'THEN THIS', size: 60 })
+  for (const o of m.obstacles) if (o.k === 'mines' && o.secret) marks.push({ k: 'note', side: 'khaki', x: o.x, y: o.y, text: 'OUR MINES', size: 48 })
+  for (const g of m.garrisons) if (g.ally && g.cut) marks.push({ k: 'note', side: 'khaki', x: g.men[0].x, y: g.men[0].y - 50, text: 'FRIENDS?', size: 52 })
+  const tank = m.garrisons.find(g => !g.ally && g.men.some(u => u.k === 'tank'))?.men[0]
+  if (tank) marks.push({ k: 'note', side: 'olive', x: tank.x, y: tank.y - 60, text: 'ARMOR?', size: 54 })
+  const LINES: Record<SkirmishGoal, string> = {
+    hold: 'Take the ground, hold it, and be ready for more.',
+    destroy: 'Get in, blow it all up, get the job done.',
+    escort: 'The trucks go through. Make sure of it.',
+    survive: 'Dig in. Nobody falls back.',
+  }
+  return { orders: `${m.briefing.pitch} ${LINES[m.goal.type as SkirmishGoal]}`, marks }
+}

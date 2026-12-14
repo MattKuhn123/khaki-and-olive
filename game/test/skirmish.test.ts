@@ -1,0 +1,93 @@
+// Skirmish: a random battle on a map made on the spot, outside the campaign (src/missions/skirmish.ts).
+// A battle code names one map; the Random button deals only codes the bot has won (src/data/skirmish-codes.ts).
+import { describe, expect, it } from 'vitest'
+import { MAPS, type Biome } from '../src/data/maps'
+import { SKIRMISH_CODES } from '../src/data/skirmish-codes'
+import { oliveProblems } from '../src/missions/custom'
+import { codeText, codeTraits, codesFor, dealCode, isSkirmishId, layoutProblems, parseCode, reachProblems, skirmishId, skirmishMap, SK_BIOMES, type SkCode } from '../src/missions/skirmish'
+
+// a few codes on every ground, the same ones every run
+const SAMPLE: SkCode[] = SK_BIOMES.flatMap(biome => [3, 17, 58].map(n => ({ biome, n })))
+
+describe('Skirmish: battle codes', () => {
+  it('a code is a ground word and a number, read however it is typed', () => {
+    expect(codeText({ biome: 'desert', n: 42 })).toBe('DUNE-0042')
+    for (const s of ['DUNE-0042', 'dune 42', 'Dune0042', ' dune-42 ']) expect(parseCode(s)).toEqual({ biome: 'desert', n: 42 })
+    expect(parseCode('PEAK-7')?.biome).toBe('alpine'); expect(parseCode('MIRE-7')?.biome).toBe('swamp'); expect(parseCode('BRICK-7')?.biome).toBe('urban')
+    expect(parseCode('TANK-0042')).toBeNull(); expect(parseCode('DUNE-12345')).toBeNull(); expect(parseCode('')).toBeNull()
+  })
+  it('the same code always makes the same map; another code makes another', () => {
+    const c = { biome: 'swamp' as Biome, n: 17 }
+    expect(JSON.stringify(skirmishMap(c))).toBe(JSON.stringify(skirmishMap({ ...c })))
+    expect(JSON.stringify(skirmishMap({ biome: 'swamp', n: 18 }))).not.toBe(JSON.stringify(skirmishMap(c)))
+  })
+  it('a skirmish is never one of the campaign\'s maps, so it keeps no progress', () => {
+    expect(isSkirmishId(skirmishId({ biome: 'urban', n: 5 }))).toBe(true)
+    for (const m of MAPS.custom) expect(isSkirmishId(m.id)).toBe(false)
+  })
+})
+
+describe('Skirmish: the maps follow the map rules', () => {
+  const maps = SAMPLE.map(c => ({ c, m: skirmishMap(c) }))
+  it('every map is big (2400 x 1600), on the code\'s ground, with the code\'s goal and difficulty', () => {
+    for (const { c, m } of maps) {
+      expect(m.size).toEqual({ w: 2400, h: 1600 })
+      expect(m.biome).toBe(c.biome)
+      expect(m.goal.type).toBe(codeTraits(c).goal); expect(m.tier).toBe(codeTraits(c).tier)
+    }
+  })
+  it('no river, ravine or cliff runs right across the map, and nothing to take sits in water or on a cliff', () => {
+    for (const { m } of maps) expect(layoutProblems(m)).toEqual([])
+  })
+  it('men and tanks can reach every objective from the start, and olive can get in from every entry', () => {
+    for (const { m } of maps) expect(reachProblems(m)).toEqual([])
+  })
+  it('olive\'s steps all point at things the map really has', () => {
+    for (const { m } of maps) expect(oliveProblems(m)).toEqual([])
+  })
+  it('khaki doesn\'t always start in the same place: edges, corners, sometimes mid-map', () => {
+    const side = (m: ReturnType<typeof skirmishMap>) => { const b = m.points.find(p => p.base)!; return b.x < 300 ? 'W' : b.x > 2100 ? 'E' : b.y < 300 ? 'N' : b.y > 1300 ? 'S' : 'mid' }
+    const sides = new Set(Array.from({ length: 40 }, (_, n) => side(skirmishMap({ biome: SK_BIOMES[n % 4], n }))))
+    expect(sides.size).toBeGreaterThanOrEqual(4)
+  })
+  it('Hold maps come in two phases: outer objectives first, then a main one shows up, and olive hits back when you take ground', () => {
+    let n = 0
+    while (codeTraits({ biome: 'desert', n }).goal !== 'hold') n++
+    const m = skirmishMap({ biome: 'desert', n })
+    const late = m.points.filter(p => p.later)
+    expect(late.length).toBe(1)
+    expect(m.points.filter(p => !p.base && !p.later).length).toBeGreaterThanOrEqual(2)
+    expect(m.olive!.some(st => st.when.k === 'captured')).toBe(true)
+  })
+  it('every map has at least two olive entries, an objective or targets or a road to drive, and a full squad roster', () => {
+    for (const { m } of maps) {
+      expect(m.entries.length).toBeGreaterThanOrEqual(2)
+      expect(m.roster!.length).toBe(6)
+      expect(m.points.some(p => p.base)).toBe(true)
+      if (m.goal.type === 'destroy') expect(m.goal.targets.length).toBe(3)
+      if (m.goal.type === 'escort') expect(m.lines[m.goal.road].k).toBe('road')
+    }
+  })
+})
+
+describe('Skirmish: the Random button', () => {
+  const list: Record<Biome, [number, number][]> = { desert: [[1, 400], [2, 500], [3, 450]], alpine: [[4, 300]], swamp: [], urban: [[9, 420]] }
+  it('deals only codes on the checked list, narrowed by ground, goal and difficulty', () => {
+    expect(codesFor(list, { biome: null, goal: null, tier: null }).length).toBe(5)
+    expect(codesFor(list, { biome: 'desert', goal: null, tier: null }).every(c => c.biome === 'desert')).toBe(true)
+    const g = codeTraits({ biome: 'desert', n: 1 }).goal
+    expect(codesFor(list, { biome: null, goal: g, tier: null }).every(c => codeTraits(c).goal === g)).toBe(true)
+    expect(dealCode(list, { biome: 'swamp', goal: null, tier: null }, Math.random)).toBeNull()
+  })
+  it('doesn\'t deal a map played lately while there are others to choose from', () => {
+    const recent = ['DUNE-0001', 'DUNE-0002']
+    for (let k = 0; k < 20; k++) expect(codeText(dealCode(list, { biome: 'desert', goal: null, tier: null }, Math.random, recent)!)).toBe('DUNE-0003')
+    expect(dealCode(list, { biome: 'alpine', goal: null, tier: null }, Math.random, ['PEAK-0004'])).toEqual({ biome: 'alpine', n: 4 })
+  })
+  it('the checked list holds only real codes, each with the bot\'s win time inside 12 minutes', () => {
+    for (const b of SK_BIOMES) for (const [n, t] of SKIRMISH_CODES[b]) {
+      expect(Number.isInteger(n) && n >= 0 && n < 10000).toBe(true)
+      expect(t).toBeGreaterThan(0); expect(t).toBeLessThanOrEqual(720)
+    }
+  })
+})
