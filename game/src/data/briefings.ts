@@ -141,7 +141,122 @@ export const BRIEFINGS: Record<string, Briefing> = {
       { k: 'note', side: 'olive', x: 1680, y: 800, text: '5 tanks?', size: 50, rot: -5 },
     ],
   },
-
+  'c-tripwire': {
+    orders: 'Troops. Our engineers mined the flats north of the pumps last night. They left lanes, and the junta knows where. Take the Pump House. Take the Signal Mast. Then make them walk through our mines.',
+    marks: [
+      { k: 'arrow', side: 'khaki', pts: [{ x: 1150, y: 1380 }, { x: 1000, y: 1100 }, { x: 880, y: 880 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 1260, y: 1380 }, { x: 1500, y: 1050 }, { x: 1680, y: 820 }] },
+      { k: 'arrow', side: 'olive', pts: [{ x: 1200, y: -20 }, { x: 1200, y: 300 }, { x: 1200, y: 560 }] },
+      { k: 'ring', side: 'khaki', x: 1200, y: 515, rx: 820, ry: 110, dash: 'dash' },
+      { k: 'note', side: 'khaki', x: 2000, y: 640, text: 'OUR MINES', size: 50, rot: -4, align: 'end' },
+      { k: 'note', side: 'olive', x: 1260, y: 260, text: 'the lane', size: 46, rot: -5 },
+      { k: 'box', side: 'khaki', x: 1030, y: 1350, w: 340, h: 190 },
+    ],
+  },
+  'c-lantern': {
+    orders: 'Troops. A market village on the north road, and the junta wants it. Take the Crossroads, the Chapel and the Mill. They will fill the houses before every push. Let them. Then bring the roof down.',
+    marks: [
+      { k: 'arrow', side: 'khaki', pts: [{ x: 1200, y: 1380 }, { x: 1200, y: 1080 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 1100, y: 1400 }, { x: 700, y: 1250 }, { x: 470, y: 1120 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 1300, y: 1400 }, { x: 1700, y: 1250 }, { x: 1940, y: 1120 }] },
+      { k: 'arrow', side: 'olive', pts: [{ x: 1200, y: -20 }, { x: 1200, y: 400 }] },
+      { k: 'ring', side: 'olive', x: 1200, y: 560, rx: 520, ry: 150, dash: 'dash' },
+      { k: 'note', side: 'olive', x: 1200, y: 340, text: 'houses fill up', size: 50, rot: -4 },
+      { k: 'note', side: 'khaki', x: 1780, y: 760, text: 'shell them!', size: 46, rot: -6 },
+    ],
+  },
+  'c-undertow': {
+    orders: 'Troops. Four trucks, one bayou road, east to the Landing Stage. Their armor has one way down to us: the bridge. Our engineers have it wired. Wait for the tanks to get on it. Then let the river have them.',
+    marks: [
+      { k: 'arrow', side: 'khaki', pts: [{ x: 420, y: 1380 }, { x: 1050, y: 1180 }, { x: 1750, y: 1130 }, { x: 2020, y: 1040 }] },
+      { k: 'arrow', side: 'olive', pts: [{ x: 1300, y: -20 }, { x: 1320, y: 400 }, { x: 1300, y: 700 }] },
+      { k: 'ring', side: 'khaki', x: 1300, y: 740, rx: 90, ry: 70 },
+      { k: 'note', side: 'khaki', x: 1420, y: 700, text: 'blow it!', size: 50, rot: -5 },
+      { k: 'note', side: 'olive', x: 1260, y: 260, text: 'armor', rot: -4, align: 'end' },
+      { k: 'ring', side: 'olive', x: 2040, y: 1000, rx: 130, ry: 110 },
+    ],
+  },
+  'c-breakwire': {
+    orders: 'Troops. Wire across the whole valley, and a gun park and a fuel dump behind it. Our tanks roll wire flat. The road gap is the easy way, and two rocket pillboxes are waiting there for anyone who takes it. Do not take it.',
+    marks: [
+      { k: 'ring', side: 'olive', x: 1200, y: 780, rx: 160, ry: 80 },
+      { k: 'note', side: 'olive', x: 1200, y: 690, text: 'ROCKETS', size: 50, rot: -4 },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 1100, y: 1380 }, { x: 700, y: 1150 }, { x: 400, y: 900 }, { x: 500, y: 450 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 1300, y: 1380 }, { x: 1700, y: 1150 }, { x: 2050, y: 900 }, { x: 1900, y: 420 }] },
+      { k: 'note', side: 'khaki', x: 160, y: 1000, text: 'roll it flat', size: 44, rot: -6 },
+      { k: 'ring', side: 'olive', x: 560, y: 320, rx: 150, ry: 110 },
+      { k: 'ring', side: 'olive', x: 1870, y: 290, rx: 150, ry: 110 },
+    ],
+  },
+  'c-turnstile': {
+    orders: 'Troops. The old steel line still runs across the flats, with one gap by the road. Their men can walk through it anywhere. Their tanks cannot. Hold the depot for seven minutes, and make that gap a turnstile with no way out.',
+    marks: [
+      { k: 'ring', side: 'khaki', x: 890, y: 760, rx: 120, ry: 90 },
+      { k: 'note', side: 'khaki', x: 760, y: 640, text: 'the gap', size: 50, rot: -5, align: 'end' },
+      { k: 'arrow', side: 'olive', pts: [{ x: 2400, y: 300 }, { x: 1600, y: 450 }, { x: 1000, y: 600 }, { x: 900, y: 720 }] },
+      { k: 'arrow', side: 'olive', pts: [{ x: 1200, y: -20 }, { x: 1000, y: 400 }, { x: 900, y: 700 }] },
+      { k: 'note', side: 'olive', x: 1700, y: 640, text: 'tanks', size: 46, rot: -4 },
+      { k: 'box', side: 'khaki', x: 1030, y: 1280, w: 340, h: 190 },
+    ],
+  },
+  'c-boardwalk': {
+    orders: 'Troops. One dry road crosses the bayou: the causeway. The Pumping Station sits at its south end. Take it, take the Boathouse, and hold. Their tanks have nowhere else to drive. Heron team is cut off in a hut to the east. Bring them home if you can.',
+    marks: [
+      { k: 'arrow', side: 'khaki', pts: [{ x: 1300, y: 1380 }, { x: 1300, y: 1150 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 1200, y: 1400 }, { x: 900, y: 1250 }, { x: 640, y: 1150 }] },
+      { k: 'arrow', side: 'olive', pts: [{ x: 1300, y: -20 }, { x: 1300, y: 500 }, { x: 1300, y: 950 }] },
+      { k: 'note', side: 'olive', x: 1360, y: 640, text: 'causeway', size: 48, rot: -4 },
+      { k: 'note', side: 'khaki', x: 600, y: 760, text: 'MARSH', size: 54, rot: -3 },
+      { k: 'ring', side: 'khaki', x: 2085, y: 1120, rx: 90, ry: 70 },
+      { k: 'note', side: 'khaki', x: 2330, y: 1260, text: 'HERON', rot: -4, align: 'end' },
+    ],
+  },
+  'c-stopwatch': {
+    orders: 'Troops. Three trucks over the pass to the Pass Station. Halfway up, the junta has dropped steel across the road, and their tanks sit behind it. Blow a gap and the road is open, both ways. Get the rockets in place first.',
+    marks: [
+      { k: 'arrow', side: 'khaki', pts: [{ x: 300, y: 1400 }, { x: 850, y: 1080 }, { x: 1300, y: 840 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 1400, y: 780 }, { x: 1650, y: 640 }, { x: 1880, y: 510 }] },
+      { k: 'ring', side: 'olive', x: 1540, y: 800, rx: 110, ry: 90 },
+      { k: 'note', side: 'olive', x: 1680, y: 900, text: 'tanks waiting', size: 46, rot: -4 },
+      { k: 'note', side: 'khaki', x: 1200, y: 640, text: 'STEEL', size: 52, rot: -6, align: 'end' },
+      { k: 'ring', side: 'olive', x: 1910, y: 490, rx: 140, ry: 110 },
+    ],
+  },
+  'c-gully': {
+    orders: 'Troops. A ravine cuts the flats in two, and there is one ford. Their tanks will come through it at us, one at a time. Make that lane a graveyard. Then cross it and blow both batteries.',
+    marks: [
+      { k: 'ring', side: 'khaki', x: 1500, y: 790, rx: 110, ry: 80 },
+      { k: 'note', side: 'khaki', x: 1650, y: 960, text: 'one ford', size: 50, rot: -5 },
+      { k: 'arrow', side: 'olive', pts: [{ x: 1700, y: -20 }, { x: 1600, y: 450 }, { x: 1500, y: 740 }, { x: 1200, y: 1150 }] },
+      { k: 'ring', side: 'olive', x: 690, y: 320, rx: 150, ry: 110 },
+      { k: 'ring', side: 'olive', x: 1970, y: 340, rx: 150, ry: 110 },
+      { k: 'note', side: 'olive', x: 1970, y: 190, text: 'guns', size: 46, rot: -4 },
+      { k: 'box', side: 'khaki', x: 730, y: 1360, w: 340, h: 190 },
+    ],
+  },
+  'c-alleycat': {
+    orders: 'Troops. Hold the telegraph office for seven minutes. Tanks are coming down the high street. No rockets, no armor. You have riflemen, grenades, and a street full of houses. Tanks cannot go in a house. You can.',
+    marks: [
+      { k: 'arrow', side: 'olive', pts: [{ x: 1200, y: -20 }, { x: 1200, y: 600 }, { x: 1200, y: 1150 }] },
+      { k: 'ring', side: 'khaki', x: 1200, y: 700, rx: 140, ry: 460, dash: 'dash' },
+      { k: 'note', side: 'khaki', x: 1060, y: 720, text: 'windows', size: 48, rot: -6, align: 'end' },
+      { k: 'note', side: 'olive', x: 1260, y: 160, text: 'tanks', size: 48, rot: -4 },
+      { k: 'box', side: 'khaki', x: 1030, y: 1320, w: 340, h: 190 },
+    ],
+  },
+  'c-kingfisher': {
+    orders: 'Troops. Two junta barges up the far bank, both behind machine-gun pillboxes. Only armor goes through those, and the main bridge is the only crossing a tank can use. Their sappers will come for it. Keep a squad on that bridge.',
+    marks: [
+      { k: 'arrow', side: 'khaki', pts: [{ x: 1200, y: 1380 }, { x: 1200, y: 900 }, { x: 1190, y: 600 }] },
+      { k: 'ring', side: 'khaki', x: 1200, y: 800, rx: 90, ry: 70 },
+      { k: 'note', side: 'khaki', x: 1330, y: 960, text: 'hold the bridge', size: 46, rot: -5 },
+      { k: 'arrow', side: 'olive', pts: [{ x: 2400, y: 1100 }, { x: 1800, y: 1000 }, { x: 1300, y: 860 }] },
+      { k: 'note', side: 'olive', x: 2300, y: 1180, text: 'sappers', size: 46, rot: -4, align: 'end' },
+      { k: 'ring', side: 'olive', x: 540, y: 330, rx: 160, ry: 120 },
+      { k: 'ring', side: 'olive', x: 1860, y: 300, rx: 160, ry: 120 },
+      { k: 'note', side: 'khaki', x: 300, y: 780, text: 'fords: men only', size: 44, rot: -4 },
+    ],
+  },
 }
 
 /** The campaign, in play order: chapters (any number), each a list of operations (any number, any biome).
