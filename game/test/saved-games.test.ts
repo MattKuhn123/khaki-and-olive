@@ -69,6 +69,33 @@ describe('Saved games', () => {
     expect(outcome(p.sim)).toEqual(outcome(sim))
   })
 
+  it('watching a battle back (Watch it back on the report) is view only: no order, pick-up power or Fall back changes it', () => {
+    const map = testMap()
+    const sim = new Sim(mission(map), { seed: 9, powers: ['arty', 'uav'] }); sim.log = []
+    for (let i = 0; i < 60 * 25; i++) sim.tick()
+    const r = makeReplay(sim, map, 'You', 9, ['arty', 'uav'])
+    // the battle as it really went, and the same battle being watched, with every kind of order tried on it
+    const real = new Player(r, false), watched = new Player(r, false)
+    const s = watched.sim, q = s.squads.find(o => o.side === 'khaki' && o.role === 'rifle')!, olive = s.units.find(u => u.side === 'olive')!
+    const before = JSON.stringify(q.order)
+    expect(orders.spot(s, q, 450, 200, 120, 0)).toBe(false)
+    expect(orders.sector(s, q, 'attack', s.sectorOf({ x: 450, y: 200 }))).toBe(false)
+    expect(orders.issue(s, q, 'attack', 450, 200, false, olive)).toBe(false)
+    expect(orders.issue(s, q, 'fallback', 0, 0)).toBe(false)
+    expect(orders.escort(s, q, 450, 540, olive)).toBe(false)
+    expect(orders.power(s, 'arty', { x: 450, y: 200 })).toBe(false)
+    expect(orders.power(s, 'uav', { x: 450, y: 200 })).toBe(false)
+    expect(orders.post(s, 'start')).toBe(false)
+    expect(orders.answer(s)).toBe(false)
+    expect(orders.rifles(s)).toBe(null)
+    expect(orders.special(s, 'mg')).toBe(null)
+    expect(JSON.stringify(q.order)).toBe(before)
+    while (real.step()) { /* run it out */ }
+    while (watched.step()) { /* run it out */ }
+    // it still plays out exactly as it went, to the same end
+    expect(outcome(watched.sim)).toEqual(outcome(real.sim))
+  })
+
   it('a call that was not ready yet changes nothing, so it is not kept', () => {
     const map = testMap()
     const sim = new Sim(mission(map), { seed: 9, powers: [] }); sim.log = []

@@ -62,6 +62,8 @@ const at = (x?: number, y?: number): Pt | undefined => (x == null || y == null ?
 /** Carry out one order on the sim, and write it down if the sim is recording. Returns what the sim's own
  *  call returns (the new squad for call-ins, true/false for powers and jobs). */
 export function act(sim: Sim, cmd: Cmd): any {
+  // watching a battle back: it plays out exactly as it went, so nobody can give it a new order
+  if (sim.watchOnly) return cmd.c === 'rifles' || cmd.c === 'special' ? null : false
   const r = apply(sim, cmd)
   // calls that did nothing (not ready yet) needn't be kept: they change nothing
   if (sim.log && r !== false && r !== null) {
@@ -150,6 +152,7 @@ export class Player {
   private next = 0
   constructor(readonly replay: Replay, events = true) {
     this.sim = new Sim(replayMission(replay), { seed: replay.seed, powers: replay.powers, events })
+    this.sim.watchOnly = true
     this.orders()
   }
   private orders() {
