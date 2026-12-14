@@ -440,7 +440,7 @@ function endGame(result: 'win' | 'lose') {
   })
   if (mission.coach) { $('medals').innerHTML = ''; $('ribbons').innerHTML = ''; $('ribCount').textContent = '' }
   $('bestNote').textContent = isSk(mission) ? '' : [news.length ? `new best: ${news.join(', ')}!` : '', ...opened.map(o => o + '!')].filter(Boolean).join(' · ')
-  $('endMissions').textContent = isSk(mission) ? 'Skirmish' : 'Operations'; $('skNew').hidden = !isSk(mission); $('skLab').classList.toggle('on', isSk(mission))
+  $('endMissions').textContent = isSk(mission) ? 'Skirmish' : 'Operations'; $('skNew').hidden = !isSk(mission)
   setTimeout(() => { $('end').hidden = false }, 1500)
   ui()
 }
@@ -995,20 +995,6 @@ function pickMission(id: string) {
   $('ms').hidden = true; running = false; $('brief').hidden = false; briefQuick(); ui()
 }
 $('toMissions').addEventListener('click', openMissions); $('endMissions').addEventListener('click', openMissions)
-// a skirmish's report, on a laptop: copy the map into the map lab's own list, to keep and edit as a mission
-$('skLab').addEventListener('click', () => {
-  if (!skMap) return
-  try {
-    const s = JSON.parse(localStorage.getItem('kao2-maplab') || 'null') ?? {}
-    const list: CustomMap[] = labMaps(s) ?? JSON.parse(JSON.stringify(MAPS.custom))
-    const id = 'c-' + skMap.id.replace(/^sk-/, '')
-    const copy = { ...JSON.parse(JSON.stringify(skMap)), id, briefing: { ...skMap.briefing, intro: skMap.briefing.pitch } }
-    const at = list.findIndex(c => c.id === id); if (at >= 0) list[at] = copy; else list.push(copy)
-    s.custom = list; s.mid = id; s.briefs = { ...(s.briefs ?? {}), [id]: BRIEFINGS[skMap.id] }
-    localStorage.setItem('kao2-maplab', JSON.stringify(s))
-    window.open('../maps/', '_blank')
-  } catch (_) { /* private mode */ }
-})
 // a skirmish's report: a fresh map with the same choices, straight to its briefing
 $('skNew').addEventListener('click', () => { const c = dealCode(SKIRMISH_CODES, skFilter, Math.random, skRecent); if (c) { $('end').hidden = true; playSkirmish(c) } })
 const replay = () => { $('end').hidden = true; openQM() }
