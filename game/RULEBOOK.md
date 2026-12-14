@@ -788,6 +788,28 @@ Regenerate with `npm run rulebook`.
 - ✓ Every lab shows the lab bar along its top: home, the game, then every lab
 - ✓ The game never mentions or links to the labs: they are dev tools, not part of the game
 
+## Skirmish: battle codes
+
+- ✓ A code is a ground word and a number, read however it is typed
+- ✓ The same code always makes the same map; another code makes another
+- ✓ A skirmish is never one of the campaign's maps, so it keeps no progress
+
+## Skirmish: the maps follow the map rules
+
+- ✓ Every map is big (2400 x 1600), on the code's ground, with the code's goal and difficulty
+- ✓ No river, ravine or cliff runs right across the map, and nothing to take sits in water or on a cliff
+- ✓ Men and tanks can reach every objective from the start, and olive can get in from every entry
+- ✓ Olive's steps all point at things the map really has
+- ✓ Khaki doesn't always start in the same place: edges, corners, sometimes mid-map
+- ✓ Hold maps come in two phases: outer objectives first, then a main one shows up, and olive hits back when you take ground
+- ✓ Every map has at least two olive entries, an objective or targets or a road to drive, and a full squad roster
+
+## Skirmish: the Random button
+
+- ✓ Deals only codes on the checked list, narrowed by ground, goal and difficulty
+- ✓ Doesn't deal a map played lately while there are others to choose from
+- ✓ The checked list holds only real codes, each with the bot's win time inside 12 minutes
+
 ## The stats file
 
 - ✓ Every number in src/data/stats.ts is checked by at least one rule
