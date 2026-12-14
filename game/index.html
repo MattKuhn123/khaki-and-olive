@@ -469,7 +469,7 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
 <div class="modal dossier" id="pf" hidden>
   <div class="dsr" role="dialog" aria-label="Paused">
     <div class="dsr-top"><span id="pfClock">Paused</span><span id="pfOp"></span></div>
-    <div class="ctabs" role="tablist"><button class="ctab" type="button" role="tab" data-t="orders">Orders</button><button class="ctab" type="button" role="tab" data-t="manual">How to Play</button><button class="ctab" type="button" role="tab" data-t="radio">Sound</button></div>
+    <div class="ctabs" role="tablist"><button class="ctab" type="button" role="tab" data-t="orders">Orders</button><button class="ctab" type="button" role="tab" data-t="manual">How to Play</button><button class="ctab" type="button" role="tab" data-t="radio">Settings</button></div>
     <div class="sheet" id="pfSheet">
       <section class="pf-sec" data-t="orders">
         <h2 class="stencil" id="pfName" style="font-size:22px;margin:0 0 8px"></h2>
@@ -481,6 +481,7 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
       <section class="pf-sec setlist" data-t="radio" hidden>
         <button id="soundBtn" type="button">Sound on</button>
         <button id="musicBtn" type="button">Music</button>
+        <button id="sharpBtn" type="button">Sharpness</button>
       </section>
     </div>
     <div class="dsr-nav"><button id="pfAbandon" type="button">Quit</button><button id="restartBtn" type="button">Restart</button><button class="go" id="pfBack" type="button">Play</button></div>

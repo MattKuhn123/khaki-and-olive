@@ -42,7 +42,12 @@ type Bit = { shape: ChunkShape | 'helmet'; kind: string; P: Pal; x: number; y: n
 
 /** A screen-sized copy of a big map layer. key: what it shows; zk: at which zoom; ox, oy: the view it was painted for;
  *  sc: at which zoom; mx, my: its margin past the screen (its own px); res: its pixels per screen pixel. */
+/** A layer's pixels: its size, and map (x, y) sits at pixel (x * k + ex, y * k + ey). */
+type LayerPx = { w: number; h: number; k: number; ex: number; ey: number }
 type Layer = { cv: HTMLCanvasElement; g: CanvasRenderingContext2D; key: string; zk: string; ox: number; oy: number; sc: number; mx: number; my: number; res: number }
+// colour text for the particles' few shades, made once each
+const colMemo = (f: (n: number) => string) => { const m = new Map<number, string>(); return (n: number) => { let c = m.get(n); if (!c) { c = f(n); m.set(n, c) } return c } }
+const smokeCol = colMemo(g => `rgb(${g},${g - 6},${g - 14})`), fireCol = colMemo(g => `rgb(255,${g},40)`)
 export interface SelState { squads: Squad[]; all: boolean }
 
 export class Renderer {
@@ -65,6 +70,8 @@ export class Renderer {
   static FOG_RES = 0.5
   /** Rough (unsmoothed) ground while zooming, about half the cost of a zoom frame; see render().
    *  Off: while moving, the sand shows a faint grain and the fog can lag at the edges for a moment. */
+  /** How sharp the picture is drawn, in canvas pixels per screen pixel (at most). Lower is faster on weak phones: the game's Sharpness setting. */
+  maxDpr = 2
   static QUICK_ZOOM = false; static QUICK_ZOOM_REST = 0.15
   private lastSc = 0; private zoomedAt = -1
   parts: Part[] = []; decals: Decal[] = []; flyers: Flyer[] = []
@@ -111,6 +118,7 @@ export class Renderer {
   repaintGround() {
     if (!this.sim) return
     for (const c of [this.terrain, this.scrubLayer]) if (c) { c.width = 0; c.height = 0 } // hand the old memory back now (phones count it)
+    this.holes.clear() // the fog's ready-made holes could have been wiped too: make them again as needed
     const t = paintTerrain(this.sim.mission, this.sim.world); this.terrain = t.terrain; this.scrubLayer = t.scrubLayer
     for (const c of [this.terrain, this.scrubLayer]) c.addEventListener?.('contextrestored', () => this.repaintGround())
     this.layerGen++
@@ -134,7 +142,7 @@ export class Renderer {
    *  (LAYER_MARGIN of the screen on each side) and from then on only shifted while the pan stays inside it,
    *  so panning costs a copy instead of a repaint. A zoom step repaints it without the margin (the next
    *  step would repaint it anyway). */
-  private layer(name: string, extra: string | number, paint: (g: CanvasRenderingContext2D) => void, res = 1, loose = false) {
+  private layer(name: string, extra: string | number, paint: (g: CanvasRenderingContext2D, px: LayerPx) => void, res = 1, loose = false) {
     const { sc, ox, oy, dpr } = this.view, w = Math.ceil(this.cv.width * res), h = Math.ceil(this.cv.height * res), k = dpr * res
     let L = this.layers.get(name)
     if (!L) { const cv = document.createElement('canvas'); L = { cv, g: cv.getContext('2d')!, key: '', zk: '', ox: 0, oy: 0, sc: 1, mx: 0, my: 0, res }; this.layers.set(name, L) }
@@ -146,10 +154,24 @@ export class Renderer {
       const mx = room ? Math.round(w * Renderer.LAYER_MARGIN) : 0, my = room ? Math.round(h * Renderer.LAYER_MARGIN) : 0
       const cw = w + 2 * mx, ch = h + 2 * my
       if (L.cv.width !== cw || L.cv.height !== ch) { L.cv.width = cw; L.cv.height = ch } else { L.g.setTransform(1, 0, 0, 1, 0, 0); L.g.clearRect(0, 0, cw, ch) }
-      L.g.setTransform(sc * k, 0, 0, sc * k, ox * k + mx, oy * k + my); paint(L.g)
+      L.g.setTransform(sc * k, 0, 0, sc * k, ox * k + mx, oy * k + my); paint(L.g, { w: cw, h: ch, k: sc * k, ex: ox * k + mx, ey: oy * k + my })
       L.key = key; L.zk = zk; L.ox = ox; L.oy = oy; L.sc = sc; L.mx = mx; L.my = my; L.res = res
     }
     return L
+  }
+  private holes = new Map<string, HTMLCanvasElement>()
+  private fogMask: { cv: HTMLCanvasElement; g: CanvasRenderingContext2D } | null = null
+  /** A soft hole for the fog: solid from the middle out to `inner` of the radius R (in layer pixels), fading to nothing at R. */
+  private hole(R: number, inner: number) {
+    const key = R + '|' + inner; let h = this.holes.get(key)
+    if (!h) {
+      if (this.holes.size > 24) this.holes.clear() // zoom levels and sight ranges only ever make a handful
+      h = document.createElement('canvas'); h.width = h.height = 2 * R + 2
+      const g = h.getContext('2d')!, c = R + 1, gr = g.createRadialGradient(c, c, R * inner, c, c, R)
+      gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(c, c, R, 0, 7); g.fill()
+      this.holes.set(key, h)
+    }
+    return h
   }
   /** Copy a screen layer onto the frame, shifted by the screen shake (in map units). */
   private blit(L: Layer, sx: number, sy: number) {
@@ -209,7 +231,7 @@ export class Renderer {
     v.ox = v.cw / 2 - v.camX * sc; v.oy = v.ch / 2 - v.camY * sc
   }
   resize() {
-    const r = this.cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1), v = this.view
+    const r = this.cv.getBoundingClientRect(), dpr = Math.min(this.maxDpr, window.devicePixelRatio || 1), v = this.view
     const W = this.sim?.W ?? 1500, H = this.sim?.H ?? 950
     this.cv.width = Math.max(1, Math.round(r.width * dpr)); this.cv.height = Math.max(1, Math.round(r.height * dpr)); this.screenDrawn = false
     v.dpr = dpr; v.cw = r.width; v.ch = r.height; v.sc0 = Math.min(r.width / W, r.height / H) || 1
@@ -521,14 +543,23 @@ export class Renderer {
   render(sel: SelState, armed: string | null, calling = false) {
     const { sc, ox, oy, dpr } = this.view, sim = this.sim
     let ctx = this.ctx
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#141510'; ctx.fillRect(0, 0, this.view.cw, this.view.ch)
-    if (!sim || !this.terrain) return
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    if (!sim || !this.terrain) { ctx.fillStyle = '#141510'; ctx.fillRect(0, 0, this.view.cw, this.view.ch); return }
     this.stepGlide()
     this.checkGround()
     this.screenDrawn = true
     this.scales()
     const W = sim.W, H = sim.H
     const sx = this.shake > 0.3 ? R(-this.shake, this.shake) : 0, sy = this.shake > 0.3 ? R(-this.shake, this.shake) : 0
+    // the dark backdrop only shows where the map doesn't reach the screen's edge (a small map, or a shake):
+    // paint just those strips, not the whole screen under the ground
+    { const v = this.view, x0 = v.ox + sx * sc, y0 = v.oy + sy * sc
+      const x1 = x0 + W * sc, y1 = y0 + H * sc, e = 0.01; ctx.fillStyle = '#141510'
+      // only the strips the ground leaves bare (1 px overlap so no seam is left behind)
+      if (y0 > e) ctx.fillRect(0, 0, v.cw, y0 + 1)
+      if (y1 < v.ch - e) ctx.fillRect(0, y1 - 1, v.cw, v.ch - y1 + 1)
+      if (x0 > e) ctx.fillRect(0, 0, x0 + 1, v.ch)
+      if (x1 < v.cw - e) ctx.fillRect(x1 - 1, 0, v.cw - x1 + 1, v.ch) }
     ctx.setTransform(sc * dpr, 0, 0, sc * dpr, (ox + sx * sc) * dpr, (oy + sy * sc) * dpr)
     // While the zoom is changing, the big pictures are scaled without smoothing (about a quarter of the cost);
     // once it rests for QUICK_ZOOM_REST seconds they are painted again, smooth.
@@ -642,16 +673,25 @@ export class Renderer {
       ctx.strokeStyle = t.mg ? `rgba(255,${t.side === 'khaki' ? 220 : 170},90,${Math.min(1, a * 1.2)})` : t.side === 'khaki' ? `rgba(255,236,170,${a})` : `rgba(255,200,140,${a})`
       ctx.lineWidth = t.heavy ? 3 : t.mg ? 1.9 : 1.3; ctx.beginPath(); ctx.moveTo(t.x1, t.y1); ctx.lineTo(t.x2, t.y2); ctx.stroke()
     }
+    const ppad = 130, px0 = vx0 - ppad, px1 = vx1 + ppad, py0 = vy0 - ppad, py1 = vy1 + ppad
     for (const p of this.parts) {
-      if (p.delay! > 0) continue; const f = p.life / p.max
+      // off-screen bits of smoke and debris aren't drawn (pad: the biggest blast's glow)
+      if (p.delay! > 0 || p.x < px0 || p.x > px1 || p.y < py0 || p.y > py1) continue; const f = p.life / p.max
+      // fade with globalAlpha on a fixed colour instead of a new rgba() string per particle: the same pixels,
+      // but no colour text to build and parse hundreds of times a frame
       if (p.k === 'flash') { ctx.fillStyle = 'rgba(255,230,150,.95)'; ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, 7); ctx.fill() }
-      else if (p.k === 'dust') { ctx.fillStyle = `rgba(200,176,128,${0.7 * f})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.r! + (1 - f) * 5, 0, 7); ctx.fill() }
-      else if (p.k === 'smoke') { const g = p.gray! | 0; ctx.fillStyle = `rgba(${g},${g - 6},${g - 14},${0.45 * f})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.r! * (1 + (1 - f) * 1.6), 0, 7); ctx.fill() }
-      else if (p.k === 'ring') { ctx.strokeStyle = `rgba(214,190,140,${0.7 * f})`; ctx.lineWidth = 6 * f + 1; ctx.beginPath(); ctx.arc(p.x, p.y, p.r! * (0.6 + (1 - f) * 1.4), 0, 7); ctx.stroke() }
+      else if (p.k === 'dust') { ctx.globalAlpha = 0.7 * f; ctx.fillStyle = 'rgb(200,176,128)'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r! + (1 - f) * 5, 0, 7); ctx.fill(); ctx.globalAlpha = 1 }
+      else if (p.k === 'smoke') { ctx.globalAlpha = 0.45 * f; ctx.fillStyle = smokeCol(p.gray! | 0); ctx.beginPath(); ctx.arc(p.x, p.y, p.r! * (1 + (1 - f) * 1.6), 0, 7); ctx.fill(); ctx.globalAlpha = 1 }
+      else if (p.k === 'ring') { ctx.globalAlpha = 0.7 * f; ctx.strokeStyle = 'rgb(214,190,140)'; ctx.lineWidth = 6 * f + 1; ctx.beginPath(); ctx.arc(p.x, p.y, p.r! * (0.6 + (1 - f) * 1.4), 0, 7); ctx.stroke(); ctx.globalAlpha = 1 }
       else if (p.k === 'boom') { const br = p.r || 46; const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, br * (1.2 - f * 0.4)); g.addColorStop(0, `rgba(255,240,190,${f})`); g.addColorStop(0.4, `rgba(240,150,60,${0.8 * f})`); g.addColorStop(1, 'rgba(240,120,40,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, br * 1.1, 0, 7); ctx.fill() }
-      else if (p.k === 'fire') { ctx.fillStyle = `rgba(255,${120 + 100 * f | 0},40,${0.85 * f})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.r! * (1.6 - f), 0, 7); ctx.fill() }
-      else if (p.k === 'spark') { ctx.strokeStyle = `rgba(255,240,170,${f})`; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx! * 0.03, p.y - p.vy! * 0.03); ctx.stroke() }
-      else if (p.k === 'shard' || p.k === 'chip') { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot!); ctx.fillStyle = p.col!; ctx.beginPath(); ctx.moveTo(-p.sz!, -p.sz! * 0.5); ctx.lineTo(p.sz!, 0); ctx.lineTo(-p.sz! * 0.4, p.sz! * 0.7); ctx.closePath(); ctx.fill(); ctx.restore() }
+      else if (p.k === 'fire') { ctx.globalAlpha = 0.85 * f; ctx.fillStyle = fireCol(120 + 100 * f | 0); ctx.beginPath(); ctx.arc(p.x, p.y, p.r! * (1.6 - f), 0, 7); ctx.fill(); ctx.globalAlpha = 1 }
+      else if (p.k === 'spark') { ctx.globalAlpha = f; ctx.strokeStyle = 'rgb(255,240,170)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx! * 0.03, p.y - p.vy! * 0.03); ctx.stroke(); ctx.globalAlpha = 1 }
+      else if (p.k === 'shard' || p.k === 'chip') {
+        // the little triangle turned by hand (no save/translate/rotate/restore per chip)
+        const c = Math.cos(p.rot!), sn = Math.sin(p.rot!), z = p.sz!, pt = (u: number, w: number) => [p.x + u * c - w * sn, p.y + u * sn + w * c]
+        const [ax, ay] = pt(-z, -z * 0.5), [bx, by] = pt(z, 0), [qx, qy] = pt(-z * 0.4, z * 0.7)
+        ctx.fillStyle = p.col!; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.lineTo(qx, qy); ctx.closePath(); ctx.fill()
+      }
     }
     for (const m of sim.smokes) {
       const age = sim.t - m.t0; if (age < 0) continue; const a = clamp(age / 1.2, 0, 1) * clamp((m.until - sim.t) / 3, 0, 1)
@@ -663,13 +703,23 @@ export class Renderer {
       // screen-sized layer: only the sight rings near the screen are cut out of it
       const now = performance.now() / 1000
       if (sim.t !== this.fogSimT && now - this.fogAt >= Renderer.FOG_EVERY) { this.fogAt = now; this.fogSimT = sim.t; this.fogGen++ }
-      this.blit(this.layer('fog', this.fogGen, f => {
+      this.blit(this.layer('fog', this.fogGen, (f, px) => {
         const m = 2 * Renderer.LAYER_MARGIN + 1, hw = this.view.cw * m / sc / 2, hh = this.view.ch * m / sc / 2, cx = (this.view.cw / 2 - ox) / sc, cy = (this.view.ch / 2 - oy) / sc
         const seen = (x: number, y: number, r: number) => Math.abs(x - cx) < hw + r && Math.abs(y - cy) < hh + r
         f.fillStyle = 'rgba(22,24,16,.36)'; f.fillRect(0, 0, W, H)
         f.globalCompositeOperation = 'destination-out'
-        for (const u of sim.uavs) { if (!seen(u.x, u.y, u.r)) continue; const g = f.createRadialGradient(u.x, u.y, u.r * 0.7, u.x, u.y, u.r); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); f.fillStyle = g; f.beginPath(); f.arc(u.x, u.y, u.r, 0, 7); f.fill() }
-        for (const s of sim.units) { if (!s.alive || s.side !== 'khaki') continue; const r = sim.sightOf(s); if (!seen(s.x, s.y, r)) continue; const g = f.createRadialGradient(s.x, s.y, r * 0.6, s.x, s.y, r); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); f.fillStyle = g; f.beginPath(); f.arc(s.x, s.y, r, 0, 7); f.fill() }
+        // The sight rings are soft holes. With a big army, painting each as a gradient was most of the frame, so
+        // they are stamped (ready-made, see hole()) into a mask at half the fog's resolution, which is then cut out
+        // of the fog in one smooth stretch. Stacked holes in the mask cut exactly what cutting them one by one did;
+        // the fade of a hole is ~40 px wide here, so the coarser mask doesn't show.
+        const mw = Math.ceil(px.w / 2), mh = Math.ceil(px.h / 2)
+        const M = this.fogMask ??= (() => { const cv = document.createElement('canvas'); return { cv, g: cv.getContext('2d')! } })()
+        if (M.cv.width !== mw || M.cv.height !== mh) { M.cv.width = mw; M.cv.height = mh } else M.g.clearRect(0, 0, mw, mh)
+        const k = px.k / 2, ex = px.ex / 2, ey = px.ey / 2
+        const stamp = (x: number, y: number, r: number, inner: number) => { const R = Math.max(1, Math.round(r * k)); M.g.drawImage(this.hole(R, inner), Math.round(x * k + ex) - R - 1, Math.round(y * k + ey) - R - 1) }
+        for (const u of sim.uavs) { if (seen(u.x, u.y, u.r)) stamp(u.x, u.y, u.r, 0.7) }
+        for (const s of sim.units) { if (!s.alive || s.side !== 'khaki') continue; const r = sim.sightOf(s); if (seen(s.x, s.y, r)) stamp(s.x, s.y, r, 0.6) }
+        f.setTransform(1, 0, 0, 1, 0, 0); f.imageSmoothingEnabled = true; f.drawImage(M.cv, 0, 0, mw * 2, mh * 2); f.setTransform(px.k, 0, 0, px.k, px.ex, px.ey)
         f.globalCompositeOperation = 'source-over'
       }, Renderer.FOG_RES, quick), sx, sy)
     }
