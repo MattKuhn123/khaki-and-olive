@@ -19,3 +19,13 @@ export function sweptSquads<S extends SquadLike>(squads: S[], pts: Pt[], r: numb
   const r2 = r * r
   return squads.filter(q => q.members.some(m => m.alive && pts.some(p => (m.x - p.x) ** 2 + (m.y - p.y) ** 2 <= r2)))
 }
+
+// Double-tap a squad (its card or its men) to pick every squad of the same type: all the rifle squads, all the MG teams...
+type Typed = { role: string; special?: string }
+/** A squad's type: riflemen, paratroopers, or which special (MG, bazooka, tank, flame, engineer...). */
+export const squadType = (q: Typed) => q.role === 'special' ? `special:${q.special}` : q.role
+/** Every squad of the same type as this one, in the order they came. */
+export const sameType = <S extends Typed>(squads: S[], q: S): S[] => squads.filter(o => squadType(o) === squadType(q))
+/** Is this tap the second of a double-tap on the same squad? (second tap within HUD.pick.doubleTapMs) */
+export const isDoubleTap = (prev: { key: unknown; t: number } | null, key: unknown, t: number, ms = HUD.pick.doubleTapMs) =>
+  !!prev && prev.key === key && t - prev.t <= ms

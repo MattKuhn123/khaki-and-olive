@@ -3,7 +3,7 @@
 // With a squad picked, the same hold still gives an order. Sizes live in src/data/hud.ts (HUD.sweep).
 import { describe, expect, it } from 'vitest'
 import { HUD } from '../src/data/hud'
-import { sweepRadius, sweptSquads } from '../src/ui/sweep'
+import { isDoubleTap, sameType, sweepRadius, sweptSquads } from '../src/ui/sweep'
 
 const man = (x: number, y: number, alive = true) => ({ x, y, alive })
 const sq = (...members: ReturnType<typeof man>[]) => ({ members })
@@ -30,5 +30,18 @@ describe('Area select: hold to sweep up several squads', () => {
     const a = sq(man(0, 0)), b = sq(man(200, 0)), c = sq(man(200, 200))
     const trail = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 200, y: 0 }]
     expect(sweptSquads([a, b, c], trail, 40)).toEqual([a, b])
+  })
+})
+
+describe('Double-tap a squad: pick every squad of its type', () => {
+  const r1 = { role: 'rifle' }, r2 = { role: 'rifle' }, mg1 = { role: 'special', special: 'mg' }, mg2 = { role: 'special', special: 'mg' }, tank = { role: 'special', special: 'tank' }
+  const all = [r1, mg1, r2, tank, mg2]
+  it('double-tapping a rifle squad picks every rifle squad', () => { expect(sameType(all, r2)).toEqual([r1, r2]) })
+  it('each special is its own type: MG teams pick MG teams, not tanks', () => { expect(sameType(all, mg1)).toEqual([mg1, mg2]); expect(sameType(all, tank)).toEqual([tank]) })
+  it(`the second tap counts only on the same squad, within ${HUD.pick.doubleTapMs} ms; slower, it is an ordinary tap (a picked card unpicks)`, () => {
+    expect(isDoubleTap({ key: r1, t: 1000 }, r1, 1000 + HUD.pick.doubleTapMs)).toBe(true)
+    expect(isDoubleTap({ key: r1, t: 1000 }, r1, 1001 + HUD.pick.doubleTapMs)).toBe(false)
+    expect(isDoubleTap({ key: r1, t: 1000 }, r2, 1100)).toBe(false)
+    expect(isDoubleTap(null, r1, 1100)).toBe(false)
   })
 })

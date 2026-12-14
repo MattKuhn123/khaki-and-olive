@@ -36,6 +36,10 @@ export const HUD = {
     maxPx: 120,         // px on screen: as big as it grows
     growSec: 0.6,       // seconds of holding to grow from start to full size (0 = full at once)
   },
+  // Double-tap (double-click) a squad or its card to pick every squad of that type.
+  pick: {
+    doubleTapMs: 350,   // the second tap must land this soon after the first (a slower re-tap on a picked card unpicks it)
+  },
   // Radio chatter. On phones it sits in a strip under the map, on laptops in the side panel under Call in.
   radio: {
     phoneLines: 2,      // lines of chatter kept on screen (0 hides the strip; where-to-tap cues still show)

@@ -776,6 +776,12 @@ Regenerate with `npm run rulebook`.
 - ✓ Dead men do not count: a squad whose only man in the circle is dead is not caught
 - ✓ Sliding paints the circle along the way: squads anywhere on the trail are caught
 
+## Double-tap a squad: pick every squad of its type
+
+- ✓ Double-tapping a rifle squad picks every rifle squad
+- ✓ Each special is its own type: MG teams pick MG teams, not tanks
+- ✓ The second tap counts only on the same squad, within 350 ms; slower, it is an ordinary tap (a picked card unpicks)
+
 ## Tank traps
 
 - ✓ Tanks and trucks can't get through anywhere along them; men can

@@ -15,7 +15,7 @@ import { unitIconCanvas } from './ui/unit-icon'
 import { HUD, type HudSettings } from './data/hud'
 import { applyHud } from './ui/hud-apply'
 import { stepLevel } from './ui/zoom-levels'
-import { sweepRadius, sweptSquads } from './ui/sweep'
+import { isDoubleTap, sameType, sweepRadius, sweptSquads } from './ui/sweep'
 import { radioHome } from './ui/map-tags'
 import { radioIcon } from './ui/radio-icons'
 import { RadioFeed, radioKind, type Heard, type RadioIn } from './ui/radio-feed'
@@ -206,6 +206,15 @@ function pickGroup(list: Squad[], quiet = false) {
   }
   selected = l[0]; allSel = false; group = l.length > 1 ? l : null; armedPower = null; ui()
 }
+/** A tap on a squad (card or men): the second quick tap on the same squad picks every squad of its type.
+ *  Returns true when it was that second tap. */
+let lastPick: { key: Squad; t: number } | null = null
+function typeTap(sq: Squad) {
+  const now = performance.now(), dbl = isDoubleTap(lastPick, sq, now)
+  lastPick = dbl ? null : { key: sq, t: now }
+  if (dbl) pickGroup(sameType(liveSquads(), sq))
+  return dbl
+}
 function selectAll() { if (!sim || sim.over) return; const l = liveSquads(); if (!l.length) return; const first = !selected; selected = l[0]; allSel = true; group = null; armedPower = null; doneTip('select'); if (first) queueTip('order'); ui() }
 
 // ---------------- squad cards ----------------
@@ -220,7 +229,7 @@ function buildCards() {
     const role = sq.role === 'rifle' ? 'Riflemen' : sq.role === 'para' ? 'Paratroopers' : STATS.specials[sq.special!].label
     b.id = 'sq-' + sq.num
     b.innerHTML = `<span class="sq-key">${sq.num}</span><span class="sq-name">${sq.name}</span><span class="sq-tag">${sq.key}</span><span class="sq-role">${role}</span><span class="pips"></span><span class="sq-order"></span>`
-    b.addEventListener('click', () => { if (sq === selected && !allSel && !group) return deselect(); select(sq); const al = sq.members.filter(m => m.alive); if (al.length && rend.view.zoom > 1.05) { const c = centroid(al); rend.centerOn(c.x, c.y - 60) } })
+    b.addEventListener('click', () => { if (typeTap(sq)) return; if (sq === selected && !allSel && !group) return deselect(); select(sq); const al = sq.members.filter(m => m.alive); if (al.length && rend.view.zoom > 1.05) { const c = centroid(al); rend.centerOn(c.x, c.y - 60) } })
     box.appendChild(b); cardEls.set(sq, b)
   }
   // the field cap as empty slots: the grid keeps its shape and you watch it fill up
@@ -588,10 +597,10 @@ function tapAt(e: PointerEvent) {
   if (tapPost(l)) return
   const tag = rend.tagRects.find(t => l.x >= t.x - 4 && l.x <= t.x + t.w + 4 && l.y >= t.y - 6 && l.y <= t.y + t.h + 6)
   // a chip on the map edge stands for a squad off screen: tapping it also brings the map round to that squad
-  if (tag) { select(tag.sq); if (tag.edge) { const c = centroid(tag.sq.members.filter(m => m.alive)); rend.centerOn(c.x, c.y) } return }
+  if (tag) { if (typeTap(tag.sq)) return; select(tag.sq); if (tag.edge) { const c = centroid(tag.sq.members.filter(m => m.alive)); rend.centerOn(c.x, c.y) } return }
   let best: Squad | null = null, bd = Math.max(16, 26 / rend.view.sc)
   for (const u of sim.units) if (u.alive && u.side === 'khaki' && u.squad.role !== 'convoy' && u.squad.role !== 'ally') { const d = dist(u, p) - (u.armored ? 12 : 0); if (d < bd) { bd = d; best = u.squad } }
-  if (best) { select(best); return }
+  if (best) { if (!typeTap(best)) select(best); return }
   // open ground (or an enemy): a tap or left-click unpicks. Orders are the long-press / right-click (Matt's ask)
   if (selected) deselect()
 }
