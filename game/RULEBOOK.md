@@ -584,6 +584,7 @@ Regenerate with `npm run rulebook`.
 - ✓ Abandoning one mission and starting another (Boot camp too) paints the new ground fresh
 - ✓ The map checks its ground about once a second and paints it again if the browser quietly wiped it
 - ✓ It also notices when the screen-sized copy of the ground was wiped, not just the full map picture
+- ✓ The fog's ready-made sight holes are made again whenever the ground is (a phone may wipe them too)
 - ✓ A phone short on canvas memory gets the ground at half detail instead of a black map
 - ✓ If the phone drops the screen canvas itself, the map asks for it again instead of staying black
 - ✓ A screen that is blank only because it was just resized is left alone

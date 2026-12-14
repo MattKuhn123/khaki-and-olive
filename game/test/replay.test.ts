@@ -83,6 +83,14 @@ describe('Playing a mission again', () => {
     ground.cv.wiped = true
     expect(rend.checkGround(1e6)).toBe(true)
   })
+  it("the fog's ready-made sight holes are made again whenever the ground is (a phone may wipe them too)", () => {
+    const rend = new Renderer(fakeCanvas() as any)
+    rend.setSim(game(), true)
+    const hole = (rend as any).hole(40, 0.6)
+    expect((rend as any).hole(40, 0.6)).toBe(hole) // kept: stamping a ready hole is the cheap part of the fog
+    for (const f of docListeners.visibilitychange ?? []) f() // back from another app: the ground is repainted
+    expect((rend as any).hole(40, 0.6)).not.toBe(hole)
+  })
   it('a phone short on canvas memory gets the ground at half detail instead of a black map', () => {
     const rend = new Renderer(fakeCanvas() as any)
     refuseNext = 1 // the full-size picture is refused
