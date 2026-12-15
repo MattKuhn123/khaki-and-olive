@@ -50,22 +50,22 @@ describe('Skirmish: the maps follow the map rules', () => {
     const sides = new Set(Array.from({ length: 40 }, (_, n) => side(skirmishMap({ biome: SK_BIOMES[n % 4], n }))))
     expect(sides.size).toBeGreaterThanOrEqual(4)
   })
-  it('Skirmish has no intentional tricks: no wire, mines, traps, pillboxes, flak, rescues, engineers or hidden objectives', () => {
+  it('Skirmish has no intentional tricks: no wire, mines, traps, pillboxes, flak, rescues or engineers', () => {
     for (let n = 0; n < 40; n++) {
       const m = skirmishMap({ biome: SK_BIOMES[n % 4], n })
       expect(m.lines.some(l => l.k === 'wire' || l.k === 'traps')).toBe(false)
       expect(m.obstacles.some(o => o.k === 'mines' || o.k === 'pill' || o.k === 'flak' || o.k === 'gate')).toBe(false)
       expect(m.garrisons.some(g => g.ally)).toBe(false)
       expect(m.roster!.some(q => q.id === 'engineer')).toBe(false)
-      expect(m.points.some(p => p.later)).toBe(false)
       expect(m.crossings.some(c => c.blow || c.broken || c.sappers)).toBe(false)
     }
   })
-  it('Hold maps ask you to take two or three objectives and olive hits back where you take ground', () => {
+  it('Hold maps come in two phases: outer objectives first, then a main one shows up, and olive hits back when you take ground', () => {
     let n = 0
     while (codeTraits({ biome: 'desert', n }).goal !== 'hold') n++
     const m = skirmishMap({ biome: 'desert', n })
-    expect(m.points.filter(p => !p.base).length).toBeGreaterThanOrEqual(3)
+    expect(m.points.filter(p => p.later).length).toBe(1)
+    expect(m.points.filter(p => !p.base && !p.later).length).toBeGreaterThanOrEqual(2)
     expect(m.olive!.some(st => st.when.k === 'captured')).toBe(true)
   })
   it('every map has at least two olive entries, an objective or targets or a road to drive, and a full squad roster', () => {

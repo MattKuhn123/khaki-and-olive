@@ -8,7 +8,7 @@
 // corner, sometimes mid-map on Hold and Survive; no river, cliff or wire runs right across the map;
 // some ways lead into dead ends; olive hits back when khaki takes ground instead of sitting still.
 // Skirmish has NO intentional tricks (Matt 2026-12-14): no wire, mines, traps, pillboxes, flak,
-// rescues, engineers or phase-two objectives (mortars and tanks are fine: they are forces). It is forces thrown at each other over open
+// rescues or engineers (a Hold map keeps its second-phase objective, Matt's call; mortars and tanks are fine: they are forces). It is forces thrown at each other over open
 // ground, rivers, cliffs, marsh and towns; a defended spot near a bridge just happens.
 //
 // Whether a code is winnable is measured by the bots ahead of time (scripts/skirmish-check.ts):
@@ -396,7 +396,7 @@ function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = fals
   const pointNames = names.slice()
   if (goal === 'hold') {
     objs.forEach((p, i) => points.push({ id: `p${i + 1}`, name: pointNames.shift()!, x: p.x, y: p.y, r: 80, owner: 'olive' }))
-    points.push({ id: 'main', name: pointNames.shift()!, x: main!.x, y: main!.y, r: 85, owner: 'olive' })
+    points.push({ id: 'main', name: pointNames.shift()!, x: main!.x, y: main!.y, r: 85, owner: 'olive', later: easy ? 45 : 60 })
   }
   if (goal === 'escort') points.push({ id: 'end', name: pointNames.shift()!, x: objs[0].x, y: objs[0].y, r: 80, owner: 'olive' })
 
@@ -416,7 +416,7 @@ function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = fals
   }
   // objective guards dug in behind sandbags, facing the start
   points.filter(p => !p.base).forEach(p => {
-    squadAt(`${p.name} guard`, toward(p, base, 30), guardKinds(p.id === 'main' ? guardN + 1 : guardN, true, hard || p.id === 'main'), base)
+    squadAt(`${p.name} guard`, toward(p, base, 30), guardKinds(p.later ? guardN + 1 : guardN, true, hard || !!p.later), base)
     if (!plain && r() < 0.8) bagsFacing(p, base)
   })
   targets.forEach(t => { squadAt(`${t.name} guard`, toward(t, base, 70), guardKinds(guardN + 1, true, !easy), base); if (!plain) bagsFacing(t, base, 110) })
@@ -436,7 +436,7 @@ function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = fals
     break
   }
   // a patrol walking between olive's places
-  const patrolStops = [...points.filter(p => !p.base), ...(main ? [main] : []), ...targets].map(rd)
+  const patrolStops = [...points.filter(p => !p.base && !p.later), ...(main ? [main] : []), ...targets].map(rd)
   if (!easy && patrolStops.length >= 2) squadAt('Olive patrol', patrolStops[0], ['rifle', 'rifle', 'rifle', ...(hard ? ['mg' as const] : [])], base, { route: patrolStops.slice(0, 3) })
   // ---- what olive does, and when
   const olive: OliveStep[] = []
@@ -452,7 +452,7 @@ function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = fals
     }
     // they hit back where you take ground
     objs.forEach((p, i) => olive.push({ when: { k: 'captured', id: `p${i + 1}` }, who: force(flank >= 0 && i === 0 ? flank : farE(i + 1), 5, 1, hard ? 1 : 0), do: { k: 'attack', ...sec(p) }, ...(i === 0 ? { banner: ['They hit back', 'Olive wants it back. Dig in.'] as [string, string] } : {}) }))
-    // when the last objective falls, olive throws what it has left
+    // phase two: the main objective, and everything they have left when it falls
     const ci = olive.length
     olive.push({ when: { k: 'captured', id: 'main' }, who: force(farE(0), 8, 1, 1, easy ? 0 : 1), do: { k: 'goal' }, banner: ['Counter-attack', `They want the ${points.find(p => p.id === 'main')!.name} back`] })
     olive.push({ when: { k: 'captured', id: 'main' }, who: { k: 'garrisons' }, do: { k: 'goal' } })
@@ -498,7 +498,7 @@ function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = fals
     obstacles.push({ k: r() < 0.5 ? 'rock' : 'scrub', ...p, r: ri(r, 16, 27) }); k++
   }
   const opName = pick(r, OP_NAMES)
-  const pitch = goal === 'hold' ? `Take the ${points.filter(p => !p.base).map(p => p.name).join(', the ').replace(/, the ([^,]*)$/, ' and the $1')}, and hold them against everything olive sends.`
+  const pitch = goal === 'hold' ? `Take the ${points.filter(p => !p.base && !p.later).map(p => p.name).join(' and the ')}. Hold them, then take the ${points.find(p => p.later)!.name}.`
     : goal === 'destroy' ? `Blow up the ${targets.map(t => t.name.toLowerCase()).join(', the ').replace(/, the ([^,]*)$/, ' and the $1')}.`
     : goal === 'escort' ? `Get two of three trucks down the road to the ${points.find(p => p.id === 'end')!.name}.`
     : `Hold the ${points[0].name} for ${Math.floor((easy ? 300 : hard ? 420 : 360) / 60)} minutes.`
@@ -606,11 +606,13 @@ export function skirmishBriefing(m: CustomMap): { orders: string; marks: import(
   const marks: import('../data/briefings').Mark[] = []
   const base = m.points.find(p => p.base)!
   marks.push({ k: 'box', side: 'khaki', x: m.tape.x, y: m.tape.y, w: m.tape.w, h: m.tape.h })
-  for (const p of m.points) if (!p.base) marks.push({ k: 'ring', side: 'olive', x: p.x, y: p.y, rx: p.r + 40, ry: p.r + 30 })
+  for (const p of m.points) if (!p.base) marks.push({ k: 'ring', side: 'olive', x: p.x, y: p.y, rx: p.r + 40, ry: p.r + 30, ...(p.later ? { dash: 'dash' as const } : {}) })
   for (const t of m.goal.targets) marks.push({ k: 'ring', side: 'olive', x: t.x, y: t.y, rx: 90, ry: 75 })
-  const aimAt = m.goal.type === 'escort' ? lerp(m.lines[0].pts[0], m.lines[0].pts[m.lines[0].pts.length - 1], 0.5) : m.goal.type === 'survive' ? base : (m.points.find(p => !p.base) ?? m.goal.targets[0] ?? base)
+  const aimAt = m.goal.type === 'escort' ? lerp(m.lines[0].pts[0], m.lines[0].pts[m.lines[0].pts.length - 1], 0.5) : m.goal.type === 'survive' ? base : (m.points.find(p => !p.base && !p.later) ?? m.goal.targets[0] ?? base)
   m.entries.slice(0, 3).forEach(e => { const a = lerp(e, aimAt, 0.08), b = lerp(e, aimAt, 0.42); marks.push({ k: 'arrow', side: 'olive', pts: [rd(a), rd(lerp(a, b, 0.5)), rd(b)] }) })
   if (m.goal.type === 'escort') { const road = m.lines[0].pts; marks.push({ k: 'arrow', side: 'khaki', pts: [road[0], road[Math.floor(road.length / 2)], road[road.length - 1]] }) }
+  const late = m.points.find(p => p.later)
+  if (late) marks.push({ k: 'note', side: 'olive', x: late.x, y: late.y - late.r - 50, text: 'THEN THIS', size: 60 })
   const tank = m.garrisons.find(g => !g.ally && g.men.some(u => u.k === 'tank'))?.men[0]
   if (tank) marks.push({ k: 'note', side: 'olive', x: tank.x, y: tank.y - 60, text: 'ARMOR?', size: 54 })
   const LINES: Record<SkirmishGoal, string> = {
