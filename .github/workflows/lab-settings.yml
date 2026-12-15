@@ -2,7 +2,7 @@ name: Lab settings to the game
 
 # A lab's "Send to game" button opens an issue titled "Lab settings: ..." holding the changes.
 # This writes them into the data files (game/scripts/apply-lab.ts), runs the rulebook tests,
-# rebuilds every page and pushes the result to the lab-settings branch. That branch is rebuilt
+# rebuilds every page (no balance run: that happens afterwards, see balance.yml) and pushes the result to the lab-settings branch. That branch is rebuilt
 # from main on every send, replaying each lab's latest waiting send (see scripts/apply-lab.ts). The Action then
 # opens the Lab settings pull request itself (needs the repo setting "Allow GitHub Actions to create and approve
 # pull requests"; if that is off, the issue gets an "Open the pull request" link instead), or, when that PR is
@@ -92,26 +92,8 @@ jobs:
       - name: Rebuild the pages
         run: npm run build > /tmp/fail.txt 2>&1
 
-      # The balance run is slow, so it only runs when a send changed something that can change a fight.
-      # Sends that touch only these files never do, so they skip it: campaign order and briefings
-      # (briefings.ts), HUD layout, title screen, songs, sounds, radio lines, look, wording, page list,
-      # power visuals, biome art. Anything else (stats, powers, maps, units...) still gets the run.
-      - name: Does this send need a balance run?
-        id: needbal
-        run: |
-          safe='^src/data/(briefings|hud|title|songs|sounds|lines|line-info|look|ui-info|ui-text|pages|power-visuals-info|biomes|measured)\.ts$'
-          other=$(git status --porcelain -- . | awk '{print $2}' | sed 's#^game/##' | grep -Ev "$safe" | grep -E '^src/' || true)
-          if [ -n "$other" ]; then echo "run=yes" >> "$GITHUB_OUTPUT"; echo "Balance-relevant files changed:"; echo "$other"
-          else echo "run=no" >> "$GITHUB_OUTPUT"; echo "Only non-balance files changed: skipping the balance run."; fi
-
-      - name: Short balance run
-        if: steps.needbal.outputs.run == 'yes'
-        continue-on-error: true
-        run: npm run balance -- 3 > /dev/null 2>&1
-
       - name: Commit and push
         run: |
-          git checkout -- balance-report.md 2>/dev/null || true  # the report goes on the PR, not in the commit
           git add -A -- . ../play ../sfx ../units ../hud ../powers ../maps ../campaign ../title ../music ../radio ../menus ../terrain
           if git diff --cached --quiet; then echo "Every one of these values is already in the game (or the open Lab settings PR)." > /tmp/fail.txt; exit 1; fi
           sends=$(for n in ${{ steps.base.outputs.earlier }} $ISSUE; do printf '#%s ' "$n"; done)
@@ -122,7 +104,6 @@ jobs:
         env:
           PR: ${{ steps.base.outputs.pr }}
           TESTS: ${{ steps.tests.outcome }}
-          BAL: ${{ steps.needbal.outputs.run }}
         run: |
           {
             cat /tmp/summary.md
@@ -130,8 +111,7 @@ jobs:
             if [ "$TESTS" = success ]; then echo "Rulebook tests pass and the pages are rebuilt."
             else printf 'Rulebook tests **fail** with these changes. Ask Claude to look, or send again.\n\n<details><summary>Test output</summary>\n\n```\n'; cat /tmp/tests.txt; printf '```\n</details>\n'; fi
             echo
-            if [ "$BAL" = yes ]; then printf '<details><summary>Balance report (3 games per bot)</summary>\n\n'; cat balance-report.md; printf '\n</details>\n'
-            else echo "Balance run skipped: nothing in this send can change a fight."; fi
+            echo "Balance badges are not re-measured here. After merging, the Balance check workflow measures them in the background and opens a Balance badges PR."
           } > /tmp/round.md
           if [ -z "$PR" ]; then
             # Open the PR. If the repo setting that lets Actions open PRs is off, fall back to a one-tap link.

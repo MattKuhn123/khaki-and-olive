@@ -1,0 +1,87 @@
+name: Balance check
+
+# The bots play every mission (about 35 minutes for the full run), so this never blocks a send or a merge.
+# It runs in the background after game changes land on main, or when started by hand (Actions tab ->
+# Balance check -> Run workflow). When done it opens (or updates) a "Balance badges" pull request that
+# holds the new src/data/measured.ts and the rebuilt lab pages, and puts the full report on it.
+# A newer run cancels an older one. Changes that cannot alter a fight (wording, art, music, HUD...) don't start it.
+
+on:
+  workflow_dispatch:
+    inputs:
+      games:
+        description: Games per bot per mission
+        default: '12'
+  push:
+    branches: [main]
+    paths:
+      - 'game/src/**'
+      - '!game/src/data/measured.ts'
+      - '!game/src/data/briefings.ts'
+      - '!game/src/data/hud.ts'
+      - '!game/src/data/title.ts'
+      - '!game/src/data/songs.ts'
+      - '!game/src/data/sounds.ts'
+      - '!game/src/data/lines.ts'
+      - '!game/src/data/line-info.ts'
+      - '!game/src/data/look.ts'
+      - '!game/src/data/ui-info.ts'
+      - '!game/src/data/ui-text.ts'
+      - '!game/src/data/pages.ts'
+      - '!game/src/data/power-visuals-info.ts'
+      - '!game/src/data/biomes.ts'
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: balance
+  cancel-in-progress: true
+
+env:
+  BRANCH: balance-badges
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  balance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: game
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: game/package-lock.json
+      - run: npm ci
+      - name: Bots play every mission
+        run: npm run balance -- "${{ github.event.inputs.games || 12 }}" > /tmp/balance.log 2>&1
+      - name: Rebuild the pages that show the badges
+        run: npm run build > /tmp/build.log 2>&1
+      - name: Open or update the Balance badges PR
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          sha=$(git rev-parse --short HEAD)
+          cp balance-report.md /tmp/report.md
+          git checkout -- balance-report.md 2>/dev/null || true
+          git checkout -B "$BRANCH"
+          git add -A -- . ../play ../sfx ../units ../hud ../powers ../maps ../campaign ../title ../music ../radio ../menus ../terrain
+          if git diff --cached --quiet; then echo "Badges unchanged."; exit 0; fi
+          git commit -q -m "Balance badges measured on $sha"
+          git push --force origin "$BRANCH"
+          { echo "Bots re-measured every mission on main at $sha. Merging only updates the badges in the campaign and map labs."; echo; echo '<details><summary>Balance report</summary>'; echo; cat /tmp/report.md; echo; echo '</details>'; } > /tmp/body.md
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=${GITHUB_REPOSITORY_OWNER}:$BRANCH" --jq '.[0].number // empty')
+          if [ -z "$pr" ]; then
+            pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f head="$BRANCH" -f base=main -f title="Balance badges" -F body=@/tmp/body.md --jq .number)
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$pr/assignees" -f "assignees[]=$GITHUB_REPOSITORY_OWNER" > /dev/null || true
+          else
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$pr" -F body=@/tmp/body.md > /dev/null
+          fi
