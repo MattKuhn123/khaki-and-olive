@@ -41,7 +41,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
       squads: 'Heading over the squad cards', support: 'Heading over the support buttons', reserves: ['Reserves count beside Support', 'n'], radio: 'Heading over the radio (laptop)',
       theater: 'Heading of the replay bar', fogLifted: 'Replay bar: running', winding: 'Replay bar: jumping about', leftHere: 'Replay bar: the battle was left unfinished',
       paused: 'Replay bar: paused', secured: 'Replay bar: ended in a win', failed: 'Replay bar: ended in a loss', report: 'Button back to the report',
-      all: 'The card that picks every squad', allSub: 'Small line on that card', riflemen: 'A rifle squad card, under its name', paratroopers: 'A paratrooper squad card, under its name',
+      all: 'The card that picks every squad', allSub: 'Small line on that card', paratroopers: 'A paratrooper squad card, under its name',
       slotNoReserves: ['An empty slot: next squad is waiting on reserves', 'label'], slotFull: ['An empty slot: the field is full', 'label'],
       slotWait: ['An empty slot: squad arrives in a few seconds', 'label', 'secs'], slotNow: ['An empty slot: squad is arriving', 'label'],
       waitNoReserves: 'Small line on an empty slot: no reserves', waitFull: 'Small line: field full', waitSecs: ['Small line: arrives soon', 'secs'], waitArriving: 'Small line: arriving',
@@ -108,7 +108,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
       top: 'Top right', back: 'Top left', form: 'Form number', from: 'Form header', title: 'Form title', operation: 'Before the operation name',
       supportHead: 'Column heading', issueHead: 'Column heading', squadsHead: 'Column heading', callHead: 'Column heading',
       timer: ['A timer power\'s line', 'n'], cp: ['A command-point power\'s line', 'n'], none: 'When no support is issued', noneSub: 'Under it',
-      riflemen: 'Riflemen line', rifleSub: 'Under it', costs: ['Reserve cost of a squad', 'n'], deploy: 'The button that starts the battle',
+      costs: ['Reserve cost of a squad', 'n'], deploy: 'The button that starts the battle',
     },
   },
   pause: {

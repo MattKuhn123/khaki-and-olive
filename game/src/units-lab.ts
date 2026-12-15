@@ -90,10 +90,14 @@ function ruleRange(v: number, key: string) {
   const max = v === 0 ? 1 : v * 3, step = max >= 300 ? 5 : max >= 30 ? 1 : max >= 3 ? 0.1 : 0.01
   return { min: 0, max: +(Math.ceil(max / step) * step).toFixed(2), step }
 }
+// Riflemen's call-in settings (STATS.riflemen), shown on the Riflemen unit like a special's, kept as dotted keys.
+const RIFLE_KEYS = ['short', 'label', 'beats', 'squadSize', 'cost', 'cooldown', 'firstReady'].map(f => `riflemen.${f}`)
+const RIFLE_DEFAULT: Obj = Object.fromEntries(RIFLE_KEYS.map(k => [k, ruleGet(k)]))
+function rifleDiff() { const out: Obj = {}; for (const k of RIFLE_KEYS) if (ruleGet(k) !== RIFLE_DEFAULT[k]) out[k] = ruleGet(k); return out }
 const RULE_STORE = 'kao-units-lab-rules'
-function loadRules() { try { for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(RULE_STORE) || '{}'))) if (k in RULE_DEFAULT) ruleSet(k, v) } catch (_) { /* */ } }
-const saveRules = () => { try { localStorage.setItem(RULE_STORE, JSON.stringify(rulesDiff())) } catch (_) { /* */ } }
-const resetRules = () => { for (const k of RULE_KEYS) ruleSet(k, RULE_DEFAULT[k]) }
+function loadRules() { try { for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(RULE_STORE) || '{}'))) if (k in RULE_DEFAULT || k in RIFLE_DEFAULT) ruleSet(k, v) } catch (_) { /* */ } }
+const saveRules = () => { try { localStorage.setItem(RULE_STORE, JSON.stringify({ ...rulesDiff(), ...rifleDiff() })) } catch (_) { /* */ } }
+const resetRules = () => { for (const k of RULE_KEYS) ruleSet(k, RULE_DEFAULT[k]); for (const k of RIFLE_KEYS) ruleSet(k, RIFLE_DEFAULT[k]) }
 
 // The battle lab folded into this one (2026-12-15): numbers tinkered there come along once,
 // unless this lab has already changed the same number.
@@ -137,10 +141,10 @@ const count = (d: Obj) => Object.values(d).reduce((n: number, v: any) => n + Obj
 // does this unit's recipe differ from the game (its row, its weapon, its call-in)?
 function recipeChanged(id: string) {
   const d = diff(), w = T.units[id]?.weapon
-  return isNew(id) || !!d.units?.[id] || !!d.specials?.[id] || !!(w && d.weapons?.[w])
+  return isNew(id) || !!d.units?.[id] || !!d.specials?.[id] || !!(w && d.weapons?.[w]) || (id === 'rifle' && Object.keys(rifleDiff()).length > 0)
 }
 function changed(repaint = false) {
-  const a = count(diff()), b = countLook(lookDiff()), nr = Object.keys(rulesDiff()).length
+  const a = count(diff()) + Object.keys(rifleDiff()).length, b = countLook(lookDiff()), nr = Object.keys(rulesDiff()).length
   const parts = [a && `${a} in recipes`, b && `${b} in looks`, nr && `${nr} in fight rules`].filter(Boolean)
   $('changed').textContent = parts.length ? `Changed from the game: ${parts.join(', ')}` : 'Same as the game'
   save(); saveLook(); saveRules()
@@ -171,7 +175,7 @@ function buildRoster() {
   for (const id of Object.keys(T.units)) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'ucard'; b.dataset.id = id; b.setAttribute('aria-pressed', String(id === sel))
     const sp = T.specials[id]
-    const tag = isNew(id) ? 'new' : id === 'rifle' ? 'endless' : sp ? 'call-in' : 'mission only'
+    const tag = isNew(id) ? 'new' : sp || id === 'rifle' ? 'call-in' : 'mission only'
     b.innerHTML = `<b></b><span class="ut ${isNew(id) ? 'new' : ''}">${tag}</span>`
     b.querySelector('b')!.textContent = nameOf(id)
     b.addEventListener('click', () => pick(id))
@@ -202,7 +206,7 @@ function slider(box: HTMLElement, label: string, get: () => number, set: (v: num
 }
 function text(box: HTMLElement, label: string, get: () => string, set: (v: string) => void, after?: () => void) {
   const id = 'c' + uid++, row = document.createElement('div'); row.className = 'srow sel'
-  row.innerHTML = `<label class="sl" for="${id}"></label><input type="text" id="${id}" maxlength="24">`
+  row.innerHTML = `<label class="sl" for="${id}"></label><input type="text" id="${id}" maxlength="48">`
   row.querySelector('label')!.textContent = label
   const inp = row.querySelector('input')!; inp.value = get()
   inp.addEventListener('input', () => { set(inp.value.trim() || get()); changed() })
@@ -290,8 +294,17 @@ function buildRecipe(box: HTMLElement) {
   if (W.fires !== 'flame') check(box, 'Stops to fire, even when attacking', () => !!W.setup, v => { if (v) W.setup = true; else delete W.setup })
 
   // --- call-in
-  if (id === 'rifle') { h(box, 'Call-in', 'Riflemen are the endless rifle squads. They always stay in.') }
-  else {
+  if (id === 'rifle') {
+    h(box, 'Call-in', 'Rifle squads arrive on their own at a command post, like every squad. Which missions start with them is set per map, on the map lab’s Mission tab.')
+    const R = STATS.riflemen, D = (f: string) => RIFLE_DEFAULT[`riflemen.${f}`] as number
+    text(box, 'Button name', () => R.short, v => { R.short = v })
+    text(box, 'Squad name', () => R.label, v => { R.label = v })
+    text(box, 'Hint on the button', () => R.beats, v => { R.beats = v })
+    slider(box, 'Men per call', () => R.squadSize, v => { R.squadSize = v }, 1, 12, 1, D('squadSize'))
+    slider(box, 'Cost from the reserves', () => R.cost, v => { R.cost = v }, 1, 12, 1, D('cost'))
+    slider(box, 'Wait after a call (s)', () => R.cooldown, v => { R.cooldown = v }, 5, 180, 1, D('cooldown'))
+    slider(box, 'First ready after (s)', () => R.firstReady, v => { R.firstReady = v }, 0, 180, 1, D('firstReady'))
+  } else {
     const sp = T.specials[id]
     h(box, 'Call-in', sp ? 'Which missions offer it is set per map, on the map lab’s Mission tab.' : 'This unit only shows up where a mission puts it (olive garrisons, paratroopers).')
     if (sp) {
@@ -642,12 +655,12 @@ function edits(): Edit[] {
     }
   }
   walk(lookDiff(), ['LOOK'])
-  out.push(...keyEdits(stats, 'STATS', rulesDiff()))
+  out.push(...keyEdits(stats, 'STATS', { ...rulesDiff(), ...rifleDiff() }))
   return out
 }
 wireSend('units', 'Unit lab', edits)
 $('copy').addEventListener('click', async () => {
-  const look = lookDiff(), rules = rulesDiff(), all = { ...diff(), ...(Object.keys(look).length ? { look } : {}), ...(Object.keys(rules).length ? { rules } : {}) }
+  const look = lookDiff(), rules = rulesDiff(), rifles = rifleDiff(), all = { ...diff(), ...(Object.keys(rifles).length ? { riflemen: rifles } : {}), ...(Object.keys(look).length ? { look } : {}), ...(Object.keys(rules).length ? { rules } : {}) }
   const text = 'Unit lab (changes from the game):\n' + JSON.stringify(all, null, 2)
   const out = $('copied')
   try { await navigator.clipboard.writeText(text); out.textContent = 'Copied. Paste it to Claude to put it in the game.' }

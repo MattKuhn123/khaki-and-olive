@@ -456,9 +456,9 @@ export class Sim {
     return cps
   }
   nearestCp(p: Pt) { let best = this.commandPosts()[0], bd = 1e9; for (const c of this.commandPosts()) { const d = Math.hypot(c.x - p.x, c.y - p.y); if (d < bd) { bd = d; best = c } } return best }
-  /** A fresh rifle squad of STATS.riflemen.squadSize, formed up at `at`. Named like every squad: type and number (Rifles 1, Rifles 2...), map tag R1, R2... */
+  /** A fresh rifle squad of STATS.riflemen.squadSize, formed up at `at`. Named like every squad: STATS.riflemen.short and a number (Rifles 1, Rifles 2...), map tag R1, R2... */
   private makeRifleSquad(at: Pt, home: Pt) {
-    const n = ++this.rifles.called, nm = `Rifles ${n}`
+    const n = ++this.rifles.called, nm = `${STATS.riflemen.short} ${n}`
     const spots: Pt[] = []
     for (let j = 0; j < STATS.riflemen.squadSize; j++) spots.push(this.world.openPoint(at.x - 30 + (j % 4) * 20, at.y - 10 + Math.floor(j / 4) * 20))
     const sq = this.makeSquad('khaki', 'rifle', nm, `R${n}`, spots, spots.map(() => 'rifle'), { home })
@@ -505,7 +505,7 @@ export class Sim {
       seen.add(sl.id)
       const n = this.vacancies(sl.id as 'rifles' | SpecialId)
       const ready = sl.id === 'rifles' ? this.rifles.readyAt : this.specials[sl.id as SpecialId]?.readyAt ?? 0
-      const label = sl.id === 'rifles' ? 'Rifles' : STATS.specials[sl.id as SpecialId]?.short ?? sl.id
+      const label = sl.id === 'rifles' ? STATS.riflemen.short : STATS.specials[sl.id as SpecialId]?.short ?? sl.id
       for (let i = 0; i < n; i++) {
         const at = Math.max(ready, this.lastArrive + STATS.reserves.gap)
         const blocked = this.fieldFull() ? 'full' : this.reserves < this.costOf(sl.id as 'rifles' | SpecialId) ? 'reserves' : null

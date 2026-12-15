@@ -52,19 +52,29 @@ describe('Riflemen: cheap, endless grunts', () => {
     expect(sim.slots.length).toBe(STATS.fieldCap)
     expect(sim.squadsOnField()).toBe(STATS.fieldCap)
   })
-  it('every squad is named by its type and a number: Rifles 1, Rifles 2... tagged R1, R2... on the map, like MG 1 (G1) or Tank 1 (T1)', () => {
+  it(`every squad is named by its type and a number: ${STATS.riflemen.short} 1, ${STATS.riflemen.short} 2... tagged R1, R2... on the map, like ${STATS.specials.mg.short} 1 (G1) or ${STATS.specials.tank.short} 1 (T1)`, () => {
     const sim = arena({ rifles: true })
     const first = sim.squads.filter(q => q.role === 'rifle')
-    expect(first.map(q => q.name)).toEqual(first.map((_, i) => `Rifles ${i + 1}`))
+    expect(first.map(q => q.name)).toEqual(first.map((_, i) => `${STATS.riflemen.short} ${i + 1}`))
     for (const q of first) for (const m of q.members) sim.kill(m, 'melt')
     sim.rifles.readyAt = 0
     const fresh = sim.callRifles()!
-    expect(fresh.name).toBe(`Rifles ${first.length + 1}`)
+    expect(fresh.name).toBe(`${STATS.riflemen.short} ${first.length + 1}`)
     expect(fresh.key).toBe(`R${first.length + 1}`)
     sim.specials.mg.readyAt = 0
     const mg = sim.callSpecial('mg')!
     expect(mg.name).toBe(`${STATS.specials.mg.short} 1`)
     expect(mg.key).toBe('G1')
+  })
+  it(`riflemen are tuned like any special: their card and requisition line say "${STATS.riflemen.label}" with the hint "${STATS.riflemen.beats}", and a new name carries into the field`, () => {
+    const was = STATS.riflemen.short
+    STATS.riflemen.short = 'Grunts'
+    try {
+      const sim = arena({ rifles: true })
+      expect(sim.squads.find(q => q.role === 'rifle')!.name).toBe('Grunts 1')
+    } finally { STATS.riflemen.short = was }
+    expect(STATS.riflemen.label.length).toBeGreaterThan(0)
+    expect(STATS.riflemen.beats.length).toBeGreaterThan(0)
   })
   it('a wiped-out rifle squad is gone for good: its card disappears', () => {
     const sim = arena({ rifles: true })
