@@ -807,7 +807,6 @@ export class Sim {
   private speedOf(u: Unit) {
     const o = u.squad.order
     let v: number = rowOf(u.kind).speed
-    if (this.mission.snow && !this.world.onRoad(u)) v *= u.armored ? STATS.snow.offRoadTank : STATS.snow.offRoad
     if (this.world.inMarsh(u) && !this.world.onRoad(u)) v *= u.armored ? STATS.marsh.tank : STATS.marsh.men
     if (u.armored) return v * (this.world.inScrub(u) ? 0.8 : 1) * (o.type === 'fallback' ? 1.15 : 1)
     v *= STATS.orders[o.type].speed

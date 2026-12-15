@@ -39,9 +39,9 @@ function info(hash: string): SongInfo | string {
 /** Everything that plays this song: the title screen and every map that picks it or falls back to it. */
 function usedBy(id: string): { name: string; picks: boolean }[] {
   const out: { name: string; picks: boolean }[] = []
-  if (themeId(TITLE.music.theme, undefined, LIVE) === id) out.push({ name: 'the title screen', picks: TITLE.music.theme === id })
+  if (themeId(TITLE.music.theme, LIVE) === id) out.push({ name: 'the title screen', picks: TITLE.music.theme === id })
   if (id === 'theme1') out.push({ name: 'Boot camp', picks: false })
-  for (const m of MAPS.custom) if (themeId(m.music, m.biome, LIVE) === id) out.push({ name: m.name, picks: m.music === id })
+  for (const m of MAPS.custom) if (themeId(m.music, LIVE) === id) out.push({ name: m.name, picks: m.music === id })
   return out
 }
 /** Places that name this song and would fall back to another one if it were removed. */

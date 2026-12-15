@@ -155,8 +155,8 @@ Regenerate with `npm run rulebook`.
 
 ## Snow
 
-- ✓ Deep snow off the road slows men to x0.7 and tanks to x0.75
-- ✓ So men keep to the roads: a step off the road counts x1.3 when they pick a route
+- ✓ The ground is looks only: on a snow map men and tanks move at the same speed on and off the road
+- ✓ And a step off the road costs the same as a step on it when men pick a route
 
 ## Whole games
 
@@ -196,6 +196,14 @@ Regenerate with `npm run rulebook`.
 - ✓ The campaign lab can also cut the campaign down to fewer chapters
 - ✓ Every lab with Copy settings also has Send to game
 - ✓ The issue link carries the changes when they fit (7500 characters); bigger sends go by clipboard
+
+## Radio lines and map words: one file the radio lab can reword
+
+- ✓ Every line has a note in the lab saying when it plays, and every note has its line
+- ✓ A line uses only the blanks the game fills in for it (anything else would show up as {braces} on screen)
+- ✓ No line is empty, and every blank the lab offers has a sample and a word of help
+- ✓ Blanks are filled by name; one the game does not give is left as it is
+- ✓ The game says what the file says: reword a line and the radio and map words change with it
 
 ## Rivers, lakes, fords and bridges
 
@@ -833,8 +841,9 @@ Regenerate with `npm run rulebook`.
 
 ## The soundtrack: which song plays
 
-- ✓ A map plays the song it names; with none named, alpine ground plays Theme 2 and any other ground Theme 1
-- ✓ A song that has been taken out never means silence: the map falls back to its ground's song, then Theme 1, then the first song there is
+- ✓ A map plays the song it names; with none named, Theme 1: the ground never picks the song
+- ✓ The snow maps keep their old Theme 2, now as the map's own choice
+- ✓ A song that has been taken out never means silence: the map falls back to Theme 1, then the first song there is
 - ✓ Every map and the title screen resolve to a song in the list
 
 ## The music lab: what it tells you about a song

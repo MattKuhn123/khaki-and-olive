@@ -248,9 +248,6 @@ export const STATS = {
   // The bridge on the pass. Blasts nearby chip at it. An olive soldier standing on it with no
   // khaki within `guard` plants a charge that blows after `charge` seconds.
   bridge: { hp: 900, reach: 50, guard: 110, charge: 12 },
-  // Deep snow off the roads slows men down (tanks too, a little less).
-  // pathCost: how much more a step off the road counts when men pick a route, so they keep to it.
-  snow: { offRoad: 0.7, offRoadTank: 0.75, pathCost: 1.3 },
 
   // ---------------- Painted ground (maps made in the map lab) ----------------
   // Marsh (and a ford across a river) bogs everyone down, tanks nearly to a stop.

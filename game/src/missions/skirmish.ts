@@ -511,6 +511,7 @@ function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = fals
     name: `Operation ${opName}`,
     sub: pick(r, PLACE[biome]),
     biome,
+    ...(biome === 'alpine' ? { music: 'theme2' } : {}),
     size: { w: W, h: H },
     sectors: { xs: SECTORS.xs.slice(), ys: SECTORS.ys.slice() },
     lines: [...roads.map(p => ({ k: 'road' as const, w: p === escort ? 18 : p === roads[0] ? 18 : 14, pts: p })), ...lines],

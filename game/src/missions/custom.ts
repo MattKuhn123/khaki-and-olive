@@ -416,8 +416,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
         paint: { lines: m.lines.map(l => (l.pts === detourRoad(m) ? { ...l, track: true } : l)), areas: m.areas, crossings: m.crossings.map(c => ({ k: c.k, x: c.x, y: c.y, r: c.r, a: crossingAngle(m, c), ...(c.blow ? { blow: true } : {}), ...(c.broken ? { broken: true } : {}), ...(sapped(c) ? { live: true } : {}) })) },
       }
     },
-    get music() { return themeId(M().music, M().biome) },
-    get snow() { return M().biome === 'alpine' },
+    get music() { return themeId(M().music) },
     // fords over a ravine are a rough track down and up: no wading
     get marsh() { const m = M(); return { areas: m.areas.filter(a => a.k === 'marsh').map(a => a.pts), fords: m.crossings.filter(c => c.k === 'ford' && crossingOn(m, c).line?.k !== 'ravine') } },
     get phoneCamera() { const m = M(); return m.anchors.rally ?? { x: m.size.w / 2, y: m.size.h / 2 } },
@@ -471,7 +470,6 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
         if (m.obstacles.some(o => o.k === 'bld' && o.enter)) out.push('Some buildings can be entered: men inside are hard to hit and shoot out of the windows. Flamers and tank shells clear them out.')
         if (m.garrisons.some(q => q.ally)) out.push(`Blue-gray squads are friendly units. They fight on their own; you can't give them orders.${m.garrisons.some(q => q.ally && q.cut) ? ' Get your men to a cut-off squad (red tag) to free it.' : ''}${m.garrisons.some(q => q.ally && !q.cut && q.every) ? ' Some keep coming, a fresh squad after each one.' : ''}`)
         if (m.garrisons.some(q => q.ally && q.men.some(x => familyOf(x.k) === 'rocket'))) out.push('Friendly bazookas go after olive tanks, wherever they are, once they\'re free. With the tanks gone, they pull out.')
-        if (m.biome === 'alpine') out.push('Deep snow slows everyone off the roads.')
         return out
       },
     },
@@ -480,7 +478,6 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       ms.wave = 0; ms.waveSquads = []; ms.goalSquads = []; ms.stepSquads = []; ms.went = []; ms.timedN = 0; ms.ordered = new Set<number>()
       const roads = m.lines.filter(l => l.k === 'road')
       for (const r of roads) sim.world.paveRoads([r.pts], r.w / 2 + 4)
-      if (m.biome === 'alpine') sim.world.offRoadCost = STATS.snow.pathCost
       ms.placed = garrisons(sim, m.garrisons); allies(sim, m.garrisons)
       ms.later = m.points.filter(p => p.later && !p.base).map(p => ({ p, held: 0 }))
       if (g === 'escort') {

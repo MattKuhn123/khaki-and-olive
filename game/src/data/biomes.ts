@@ -13,6 +13,8 @@ export type CliffTouch = 'sand' | 'snow' | 'moss' | 'brick' | 'none' // the extr
 /** Everything the painter needs to draw one kind of ground. */
 export interface BiomeLook {
   name: string
+  /** Snow drifting down over the map (looks only). */
+  snowfall: boolean
   ground: {
     base: string
     patches: number; patchSize: number; patchLightShare: number; patchLight: string; patchDark: string
@@ -38,6 +40,7 @@ export interface BiomeLook {
 export const BIOMES: Record<'desert' | 'alpine' | 'swamp' | 'urban', BiomeLook> = {
   desert: {
     name: 'Desert',
+    snowfall: false,
     ground: {
       base: '#d6bf8e',
       patches: 70, patchSize: 200, patchLightShare: 0.5,
@@ -70,6 +73,7 @@ export const BIOMES: Record<'desert' | 'alpine' | 'swamp' | 'urban', BiomeLook> 
   },
   alpine: {
     name: 'Alpine',
+    snowfall: true,
     ground: {
       base: '#e9eef2',
       patches: 70, patchSize: 200, patchLightShare: 0.55,
@@ -102,6 +106,7 @@ export const BIOMES: Record<'desert' | 'alpine' | 'swamp' | 'urban', BiomeLook> 
   },
   swamp: {
     name: 'Swamp',
+    snowfall: false,
     ground: {
       base: '#8d8c62',
       patches: 70, patchSize: 200, patchLightShare: 0.5,
@@ -134,6 +139,7 @@ export const BIOMES: Record<'desert' | 'alpine' | 'swamp' | 'urban', BiomeLook> 
   },
   urban: {
     name: 'Town',
+    snowfall: false,
     ground: {
       base: '#b3ab95',
       patches: 70, patchSize: 200, patchLightShare: 0.5,

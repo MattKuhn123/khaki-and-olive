@@ -26,8 +26,9 @@ type Ctl =
   | { kind: 'text'; path: string; label: string; help?: string }
 
 const CTLS: Ctl[] = [
-  { kind: 'head', label: 'Name' },
+  { kind: 'head', label: 'Name and weather' },
   { kind: 'text', path: 'name', label: 'Name', help: 'How the map lab and Skirmish call this ground' },
+  { kind: 'bool', path: 'snowfall', label: 'Falling snow', help: 'Looks only: it never slows anyone' },
   { kind: 'head', label: 'Bare ground', open: true },
   { kind: 'color', path: 'ground.base', label: 'Ground colour' },
   { kind: 'range', path: 'ground.patches', label: 'Patches', min: 0, max: 200, step: 1, help: 'Soft light and dark blotches' },

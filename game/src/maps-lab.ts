@@ -323,14 +323,14 @@ let tool: Tool = 'select'
 let drawing: { kind: LineKind | 'marsh' | 'water' | 'paved'; pts: Pt[] } | null = null
 type LineKind = CustomMap['lines'][number]['k']
 const LINE_TOOLS = ['road', 'river', 'ravine', 'cliff', 'wire', 'traps', 'wadi'], AREA_TOOLS = ['marsh', 'water', 'paved']
-const lineName = (k: LineKind) => k === 'road' ? (C().biome === 'urban' ? 'Street' : 'Road') : k === 'river' ? 'River' : k === 'ravine' ? 'Ravine' : k === 'cliff' ? 'Cliff' : k === 'wire' ? 'Barbed wire' : k === 'traps' ? 'Tank traps' : 'Dry wash'
+const lineName = (k: LineKind) => k === 'road' ? 'Road' : k === 'river' ? 'River' : k === 'ravine' ? 'Ravine' : k === 'cliff' ? 'Cliff' : k === 'wire' ? 'Barbed wire' : k === 'traps' ? 'Tank traps' : 'Dry wash'
 /** A new line's width, by kind. */
 const LINE_W: Record<LineKind, () => number> = { road: () => (C().biome === 'urban' ? 22 : 18), river: () => 44, ravine: () => 52, cliff: () => 26, wire: () => 14, traps: () => 16, wadi: () => 70 }
 const FINISH = ' Click to add dots. Double-click (or Enter) to finish, Esc to cancel.'
 /** Tools only maps made here have: painting the ground, objectives, targets, wave entries. */
 const CUSTOM_TOOLS: { id: Tool; label: string; help: string }[] = [
   { id: 'house', label: '+ Open building', help: 'Click the map to drop a building men can go into: they shoot out of it and are hard to hit. Flamers and tank shells clear it.' },
-  { id: 'road', label: '+ Road / street', help: 'A road (a street in town). Convoys drive along roads, and roads cross marsh without slowing anyone.' + FINISH },
+  { id: 'road', label: '+ Road', help: 'A road. Convoys drive along roads, and roads cross marsh without slowing anyone.' + FINISH },
   { id: 'river', label: '+ River', help: 'A deep river: nobody crosses except at a ford or a bridge.' + FINISH },
   { id: 'ravine', label: '+ Ravine', help: 'A rocky cut: nobody crosses except at a ford (a rough track down and up, no slower) or a bridge.' + FINISH },
   { id: 'cliff', label: '+ Cliff', help: 'A rock face: nobody climbs it, anywhere. Everyone goes round, but men still see and shoot across. The high side is on your left as you draw.' + FINISH },
@@ -1409,7 +1409,7 @@ function customMission() {
   let h = `<h3>Map</h3><div class="row txt"><label for="cname">Name</label><input id="cname" value="${esc(c.name)}"></div>`
   h += `<div class="row txt"><label for="csub">Subtitle</label><input id="csub" value="${esc(c.sub)}"></div>`
   h += `<div class="row txt"><label for="cbiome">Ground</label><select id="cbiome">${(['swamp', 'urban', 'desert', 'alpine'] as Biome[]).map(b => `<option value="${b}" ${b === c.biome ? 'selected' : ''}>${BIOME_NAME[b]}</option>`).join('')}</select></div>`
-  h += `<div class="row txt"><label for="cmusic">Music</label><select id="cmusic"><option value="">The ground's usual song (${esc(THEMES[themeId(undefined, c.biome)]?.name ?? 'none')})</option>${Object.entries(THEMES).map(([id, t]) => `<option value="${id}" ${id === c.music ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>`
+  h += `<div class="row txt"><label for="cmusic">Music</label><select id="cmusic"><option value="">The usual song (${esc(THEMES[themeId(undefined)]?.name ?? 'none')})</option>${Object.entries(THEMES).map(([id, t]) => `<option value="${id}" ${id === c.music ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>`
   const S = MAP_SIZE, wasSize = (DEFof() as CustomMap | undefined)?.size
   h += num('cw', 'Width', c.size.w, { min: S.minW, max: S.maxW, step: S.step, was: wasSize?.w, help: `${S.minW} to ${S.maxW}, up to ${S.recW} recommended` }) + num('ch', 'Height', c.size.h, { min: S.minH, max: S.maxH, step: S.step, was: wasSize?.h, help: `${S.minH} to ${S.maxH}, up to ${S.recH} recommended` })
   h += `<p class="note">Sandbox is 1500 by 950. Everything on the map moves with the edges and keeps its own size.</p>`

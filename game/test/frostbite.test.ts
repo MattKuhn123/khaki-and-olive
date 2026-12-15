@@ -188,8 +188,10 @@ describe('Operation Frostbite: the bridge', () => {
   })
   it('sapper teams come at the times on the bridge, from the entry it names, and go for it', () => {
     const sim = new Sim(frostbite, { seed: 5, noRifles: true, noAuto: true }), at = BRIDGE.sappers!.at[0], from = F.entries[BRIDGE.sappers!.from]
-    run(sim, at - 0.5); expect(sim.ms.sappers).toBeUndefined()
-    run(sim, 1)
+    // nobody is playing, so the escort is lost around 2 minutes in: keep the clock going past that to reach the sappers' times
+    const wait = (secs: number) => { const to = sim.t + secs; while (sim.t < to) { (sim as any).over = null; sim.tick() } }
+    wait(at - 0.5); expect(sim.ms.sappers).toBeUndefined()
+    wait(1)
     const sq = sim.ms.sappers[0]
     expect(Math.hypot(sq.members[0].x - from.x, sq.members[0].y - from.y)).toBeLessThan(60)
     expect(Math.hypot(sq.order.x - BRIDGE.x, sq.order.y - BRIDGE.y)).toBeLessThan(40)
@@ -214,20 +216,19 @@ describe('Operation Frostbite: sectors', () => {
 })
 
 describe('Snow', () => {
-  it(`deep snow off the road slows men to x${STATS.snow.offRoad} and tanks to x${STATS.snow.offRoadTank}`, () => {
+  it('the ground is looks only: on a snow map men and tanks move at the same speed on and off the road', () => {
     const sim = quiet()
     const on = [place(sim, 'khaki', ['rifle'], ROAD[2].x, ROAD[2].y).members[0], place(sim, 'khaki', ['tank'], ROAD[4].x, ROAD[4].y).members[0]]
     const off = place(sim, 'khaki', ['rifle', 'tank'], 200, 300, 40).members
     const v = (u: Unit) => (sim as any).speedOf(u)
-    expect(v(off[0]) / v(on[0])).toBeCloseTo(STATS.snow.offRoad, 6)
-    expect(v(off[1]) / v(on[1])).toBeCloseTo(STATS.snow.offRoadTank, 6)
+    expect(v(off[0])).toBeCloseTo(v(on[0]), 6)
+    expect(v(off[1])).toBeCloseTo(v(on[1]), 6)
   })
-  it(`so men keep to the roads: a step off the road counts x${STATS.snow.pathCost} when they pick a route`, () => {
+  it('and a step off the road costs the same as a step on it when men pick a route', () => {
     const sim = quiet(), W = sim.world
-    expect(W.cellCost(W.cellOf(200, 300), 'aggressive') / W.cellCost(W.cellOf(ROAD[2].x, ROAD[2].y), 'aggressive')).toBeCloseTo(STATS.snow.pathCost, 6)
+    expect(W.cellCost(W.cellOf(200, 300), 'aggressive')).toBeCloseTo(W.cellCost(W.cellOf(ROAD[2].x, ROAD[2].y), 'aggressive'), 6)
   })
 })
-
 describe('Whole games', () => {
   // Whether it is easy or hard to win is balance, measured by the balance report, not a rule.
   it('a bot that escorts the trucks and plays the triangle plays Operation Frostbite (on the test range) through to a win or a loss', () => {
