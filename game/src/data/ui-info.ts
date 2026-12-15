@@ -95,7 +95,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
     lines: {
       unitsTitle: 'Units page heading', unitHead: 'Table heading', counterHead: 'Table heading', rifleName: 'Table row', rifleCounters: 'Table row', mgName: 'Table row', mgCounters: 'Table row',
       bazookaName: 'Table row', bazookaCounters: 'Table row', tankName: 'Table row', tankCounters: 'Table row', flameName: 'Table row', flameCounters: 'Table row',
-      reinforcements: 'Under the units table',
+      reinforcements: ['Under the units table', 'Tap'],
       ordersTitle: 'Orders page heading', step1: ['First of the three steps', 'Tap'], step2: ['Second step', 'Drag on'], step3: 'Third step',
       ordersBody: ['Orders page text', 'tap', 'Tap', 'drag on'], orderHead: 'Table heading', whatHead: 'Table heading', spotName: 'Table row', spotWhat: 'Table row', escortName: 'Table row', escortWhat: 'Table row',
       supportTitle: 'Support page heading', supportBody: ['Support page text', 'Tap', 'tap'], aiming: 'Support page text', flares: ['Support page text', 'Tap'],
@@ -106,7 +106,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
     title: 'Requisition form', note: 'The quartermaster form QM-7: a read-only look at what the mission issues.',
     lines: {
       top: 'Top right', back: 'Top left', form: 'Form number', from: 'Form header', title: 'Form title', operation: 'Before the operation name',
-      supportHead: 'Column heading', issueHead: 'Column heading', squadsHead: 'Column heading', callHead: 'Column heading',
+      supportHead: 'Column heading', issueHead: 'Column heading', issuedNote: 'Line under the operation name', squadsHead: 'Column heading', callHead: 'Column heading',
       timer: ['A timer power\'s line', 'n'], cp: ['A command-point power\'s line', 'n'], none: 'When no support is issued', noneSub: 'Under it',
       costs: ['Reserve cost of a squad', 'n'], deploy: 'The button that starts the battle',
     },
