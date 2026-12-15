@@ -52,7 +52,7 @@ describe('Riflemen: cheap, endless grunts', () => {
     expect(sim.slots.length).toBe(STATS.fieldCap)
     expect(sim.squadsOnField()).toBe(STATS.fieldCap)
   })
-  it(`every squad is named by its type and a number: ${STATS.riflemen.short} 1, ${STATS.riflemen.short} 2... tagged R1, R2... on the map, like ${STATS.specials.mg.short} 1 (G1) or ${STATS.specials.tank.short} 1 (T1)`, () => {
+  it(`every squad is named by its type and a number: ${STATS.riflemen.short} 1, ${STATS.riflemen.short} 2... tagged R1, R2... on the map, like ${STATS.specials.mg.short} 1 (M1) or ${STATS.specials.tank.short} 1 (T1)`, () => {
     const sim = arena({ rifles: true })
     const first = sim.squads.filter(q => q.role === 'rifle')
     expect(first.map(q => q.name)).toEqual(first.map((_, i) => `${STATS.riflemen.short} ${i + 1}`))
@@ -64,7 +64,7 @@ describe('Riflemen: cheap, endless grunts', () => {
     sim.specials.mg.readyAt = 0
     const mg = sim.callSpecial('mg')!
     expect(mg.name).toBe(`${STATS.specials.mg.short} 1`)
-    expect(mg.key).toBe('G1')
+    expect(mg.key).toBe('M1')
   })
   it(`riflemen are tuned like any special: their card and requisition line say "${STATS.riflemen.label}" with the hint "${STATS.riflemen.beats}", and a new name carries into the field`, () => {
     const was = STATS.riflemen.short

@@ -220,11 +220,11 @@ function deselect() { if (selected) saw('unpick'); selected = null; allSel = fal
 /** Pick several squads at once (what a sweep caught). One squad is a plain pick, every squad is All. */
 function pickGroup(list: Squad[], quiet = false) {
   if (theater) return
-  const l = list.filter(q => q.members.some(m => m.alive)), live = liveSquads()
+  const l = list.filter(q => q.members.some(m => m.alive))
   if (!l.length) { if (quiet && selected) { selected = null; allSel = false; group = null; ui() } return }
   if (!quiet) {
     if (l.length === 1) return select(l[0])
-    if (l.length === live.length) return selectAll()
+    // a swept group that happens to be everyone stays a group: squads that arrive later are not in it
     saw('pick'); doneTip('select'); if (!selected) queueTip('order')
   }
   selected = l[0]; allSel = false; group = l.length > 1 ? l : null; armedPower = null; ui()
@@ -264,7 +264,7 @@ function buildCards() {
   }
   fitCards()
 }
-// Phone: a fixed grid of field-cap slots, All standing tall at the start: cards show their map tag (R1, G1...)
+// Phone: a fixed grid of field-cap slots, All standing tall at the start: cards show their map tag (R1, M1...)
 // in two rows, so they never resize as squads come and go. (Paratroopers, outside the cap, add a column.)
 function fitCards() {
   const box = $('squads'), n = box.querySelectorAll('.squad:not(.allcard)').length
@@ -348,8 +348,7 @@ function ui() {
   if (!theater && !tipsSeen.posts && sim.commandPosts().length > 1) queueTip('posts')
   if (!theater) pumpTips()
   const sub = (b: HTMLElement, txt: string, cd = false) => { const e = b.querySelector('.sub')!; e.textContent = txt; e.classList.toggle('cd', cd) }
-  const sm = sim; $('fieldcap').textContent = ut('panels.reserves', { n: sm.reserves })
-  $('fieldcap').classList.toggle('full', sm.reserves < Math.min(...sm.slots.map(sl => sm.costOf(sl.id)), 99))
+  const sm = sim
   // empty field slots show what is on its way: the next squads to arrive, with how long they wait
   const inc = sm.incoming()
   document.querySelectorAll<HTMLElement>('#squads .squad.slot').forEach((e, i) => {
@@ -366,7 +365,7 @@ function ui() {
     const P = STATS.powers[k] as any, left = Math.ceil(sim.powerReadyAt[k] - sim.t), ready = sim.powerReady(k) && running
     b.disabled = !ready; b.classList.toggle('on', armedPower === k)
     b.classList.toggle('req', !!ready && sim.request?.k === k)
-    if (left > 0) sub(b, `${left}s`, true); else sub(b, P.kind === 'cp' ? `${P.cost}CP` : '')
+    if (left > 0) sub(b, `${left}s`, true); else sub(b, P.kind === 'cp' ? `${P.cost}CP` : ut('panels.powerReady'))
   }
   const sq = selected, has = !!(sq && sq.members.some(m => m.alive) && !sim.over)
   ;($('fallBtn') as HTMLButtonElement).disabled = !has
@@ -386,10 +385,10 @@ function ui() {
     : wheelHint
   if (cue !== radioCue) { radioCue = cue; uiRadio() }
   const chip = (txt: string, own: string) => `<span class="chip" data-own="${own}">${txt}</span>`
-  $('chips').innerHTML = (hud.top.objectiveChips ? mission.hud(sim).map(c => chip(phone ? c.short : c.text, c.own)).join('') : '')
-    + (hud.top.cpChip ? chip(ut(phone ? 'top.cpShort' : 'top.cp', { n: Math.floor(sim.cp) }), 'khaki') : '')
-    + chip(ut(phone ? 'top.reservesShort' : 'top.reserves', { n: sim.reserves }), sim.reserves < Math.min(...sim.slots.map(sl => sim!.costOf(sl.id)), 99) ? 'alert' : 'khaki')
-    + (hud.top.lostChip ? chip(ut(phone ? 'top.lostShort' : 'top.lost', { n: sim.stats.specialsLost }), sim.stats.specialsLost ? 'alert' : '') : '')
+  $('chips').innerHTML = (hud.top.objectiveChips ? mission.hud(sim).map(c => chip(c.text, c.own)).join('') : '')
+    + (hud.top.cpChip ? chip(ut('top.cp', { n: Math.floor(sim.cp) }), 'khaki') : '')
+    + chip(ut('top.reserves', { n: sim.reserves }), sim.reserves < Math.min(...sim.slots.map(sl => sim!.costOf(sl.id)), 99) ? 'alert' : 'khaki')
+    + (hud.top.lostChip ? chip(ut('top.lost', { n: sim.stats.specialsLost }), sim.stats.specialsLost ? 'alert' : '') : '')
   const t = Math.floor(sim.t); if (!theater) $('clock').textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
   $('pauseBtn').textContent = (theater ? theater.paused : paused) ? ut(phone || theater ? 'top.play' : 'top.resume') : ut('top.pause')
   const sp = speedMul === 0.5 ? '½' : String(speedMul); $('speedBtn').textContent = ut(phone ? 'top.speedShort' : 'top.speed', { x: sp }); $('soundBtn').textContent = ut(AUD.on ? 'pause.soundOn' : 'pause.soundOff')
@@ -697,7 +696,7 @@ function pressOrder(cx: number, cy: number, pid: number) {
 // (Halo Wars style, Matt's pick.) The squads the circle touches light up as it goes; letting go picks them.
 const nobodyPicked = () => !(selected && selected.members.some(m => m.alive))
 let sweep: { id: number; t0: number; pts: { x: number; y: number }[]; tip: boolean; raf: number } | null = null
-const sweepR = () => sweep ? sweepRadius((performance.now() - sweep.t0) / 1000) / rend.view.sc : 0
+const sweepR = () => sweep ? sweepRadius((performance.now() - sweep.t0) / 1000, phoneQ() ? { ...HUD.sweep, startPx: HUD.sweep.phoneStartPx, maxPx: HUD.sweep.phoneMaxPx } : HUD.sweep) / rend.view.sc : 0
 function sweepShow() {
   if (!sweep) return
   const r = sweepR(); rend.sweepAim = { pts: sweep.pts, r }

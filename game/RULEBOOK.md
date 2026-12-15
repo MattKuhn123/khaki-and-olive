@@ -551,7 +551,7 @@ Regenerate with `npm run rulebook`.
 - ✓ Fresh rifle squads arrive at the command post nearest where you want them
 - ✓ A rifle squad comes only for an empty rifle place on the map's roster: two places, two squads
 - ✓ A roster holds at most 6 squads, riflemen and specials together; the rest are dropped
-- ✓ Every squad is named by its type and a number: Rifles 1, Rifles 2... tagged R1, R2... on the map, like MG 1 (G1) or Tank 1 (T1)
+- ✓ Every squad is named by its type and a number: Rifles 1, Rifles 2... tagged R1, R2... on the map, like MG 1 (M1) or Tank 1 (T1)
 - ✓ Riflemen are tuned like any special: their card and requisition line say "Riflemen" with the hint "Cheap grunts, arrive on their own", and a new name carries into the field
 - ✓ A wiped-out rifle squad is gone for good: its card disappears
 - ✓ Losing riflemen does not count against Thrift
