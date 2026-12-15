@@ -6,6 +6,30 @@
 // the text never drifts from the numbers. A list (the paratroopers' men) gives its length.
 import { STATS, type PowerId } from './stats'
 
+/** One drawing part of a flying machine, in its own units (before the machine's scale). Machines face up (nose at -y).
+ *  ellipse: x,y = centre, w,h = half-width, half-height. rect: x,y = top-left corner, w,h = size, r = corner rounding. */
+export interface MachinePart {
+  s: 'ellipse' | 'rect'
+  x: number; y: number; w: number; h: number
+  r?: number
+  col?: string        // fill; leave out for the machine's own colour (the Look tab's plane / drone / gunship colour)
+  line?: boolean      // outlined
+  top?: boolean       // only drawn on the machine itself, not in its shadow
+}
+export interface Shadow { x: number; y: number; alpha: number }
+/** How a power's effects are drawn and how fast they move. Numbers are pixels, seconds or 0-1 shares. Visuals only: nothing here changes damage or rules. */
+export interface Visuals {
+  machine?: { scale: number; stroke: string; lineWidth: number; shadow: Shadow; parts: MachinePart[] }   // the plane / drone / gunship
+  orbit?: { radius: number; speed: number }                                                       // UAV drone circling
+  ring?: { alpha: number; dash: number; width: number }                                           // UAV ring
+  rotor?: { radius: number; spin: number; discAlpha: number; bladeWidth: number; hub: number }    // gunship rotor
+  bob?: number                                                                                    // gunship hover bob
+  cloud?: { puffs: number; near: number; reach: number; size: number; sizeVar: number; bloom: number; fadeOut: number; alpha: number; mid: number; drift: number }
+  fire?: { flames: number; reach: number; size: number; wobble: number; flicker: number; coreAlpha: number; flameAlpha: number; fadeOut: number; turn: number }
+  chute?: { height: number; sway: number; grow: number; canopy: number; cord: number; load: number; shadow: number }
+  warn?: { lead: number; radius: number; shrink: number; width: number }          // ring that closes in on where a shell or bomb will land
+}
+
 export interface PowerLook {
   name: string        // full name: briefing, quartermaster, tooltips
   short: string       // short button label
@@ -28,6 +52,7 @@ export interface PowerLook {
   heli?: string       // the gunships
   landed?: string     // callout when it lands (supply, paras)
   landedRadio?: string
+  visuals: Visuals
 }
 
 export const POWERS: Record<PowerId, PowerLook> = {
@@ -38,6 +63,14 @@ export const POWERS: Record<PowerId, PowerLook> = {
     radio: 'UAV on station. Marking everything under it.', callout: 'UAV', color: '#9fb7c9', sound: 'drone',
     icon: 'M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6z',
     ring: '#9fb7c9',
+    visuals: {
+      machine: { scale: 1, stroke: '#4b5d6b', lineWidth: 1, shadow: { x: 16, y: 22, alpha: 0.22 }, parts: [
+        { s: 'ellipse', x: 0, y: 0, w: 3, h: 10, line: true },
+        { s: 'rect', x: -14, y: -2, w: 28, h: 4, r: 2, line: true },
+      ] },
+      orbit: { radius: 70, speed: 0.8 },
+      ring: { alpha: 0.45, dash: 6, width: 1.5 },
+    },
   },
   smoke: {
     name: 'Smoke', short: 'Smoke', key: 's',
@@ -46,6 +79,9 @@ export const POWERS: Record<PowerId, PowerLook> = {
     radio: 'Smoke out. You have cover for twenty seconds.', callout: 'SMOKE', color: '#c9c3b2', sound: 'pop',
     icon: 'M4 15a4 4 0 014-4 5 5 0 019-1 4 4 0 013 7H6a3 3 0 01-2-2zM7 20h10',
     cloud: '#dedacd',
+    visuals: {
+      cloud: { puffs: 11, near: 20, reach: 38, size: 26, sizeVar: 14, bloom: 1.2, fadeOut: 3, alpha: 0.78, mid: 0.5, drift: 0.05 },
+    },
   },
   supply: {
     name: 'Supply drop', short: 'Supply', key: 'c',
@@ -54,6 +90,9 @@ export const POWERS: Record<PowerId, PowerLook> = {
     radio: 'Supply crate on the way. Gather round it.', callout: 'SUPPLY DROP', color: '#e6d39e', sound: 'plane',
     icon: 'M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9',
     canopy: '#ece4cc', crate: '#8a6a3a', landed: 'SPECIALS SOONER', landedRadio: 'Supplies down. Patch up and reload.',
+    visuals: {
+      chute: { height: 90, sway: 3, grow: 0.8, canopy: 10, cord: 12, load: 3.4, shadow: 0.35 },
+    },
   },
   arty: {
     name: 'Artillery', short: 'Arty', key: 'z',
@@ -62,6 +101,9 @@ export const POWERS: Record<PowerId, PowerLook> = {
     radio: 'Artillery on the way. Heads down.', callout: 'ARTILLERY INBOUND', color: '#e27a3b', sound: '',
     icon: 'M12 2v6M12 16v6M2 12h6M16 12h6M12 9a3 3 0 100 6 3 3 0 000-6',
     ring: '#e27a3b',
+    visuals: {
+      warn: { lead: 1.6, radius: 48, shrink: 0.6, width: 2 },
+    },
   },
   napalm: {
     name: 'Napalm', short: 'Napalm', key: 'n',
@@ -70,6 +112,14 @@ export const POWERS: Record<PowerId, PowerLook> = {
     radio: 'Napalm run inbound from the {from}. Keep your men out of that line.', callout: 'NAPALM', color: '#e27a3b', sound: 'plane',
     icon: 'M3 20h18M6 20c-2-3 0-5 1-7 1 2 2 2 2 2 0-3 1-5 3-7 0 3 3 5 3 8 1-1 1-2 1-3 2 2 3 4 2 7',
     flame: '#f08228', core: '#ffec96', plane: '#cdb47b',
+    visuals: {
+      machine: { scale: 1.6, stroke: '#8a7444', lineWidth: 1.2, shadow: { x: 34, y: 46, alpha: 0.25 }, parts: [
+        { s: 'ellipse', x: 0, y: 0, w: 5, h: 20, line: true },
+        { s: 'rect', x: -26, y: -6, w: 52, h: 9, r: 3, line: true },
+        { s: 'rect', x: -10, y: 14, w: 20, h: 5, r: 2 },
+      ] },
+      fire: { flames: 7, reach: 0.55, size: 0.45, wobble: 0.15, flicker: 9, coreAlpha: 0.9, flameAlpha: 0.75, fadeOut: 2, turn: 0.7 },
+    },
   },
   para: {
     name: 'Paratroopers', short: 'Paras', key: 'p',
@@ -78,6 +128,14 @@ export const POWERS: Record<PowerId, PowerLook> = {
     radio: 'Paratroopers inbound. Five men, no reinforcements for them.', callout: 'PARATROOPERS', color: '#e6d39e', sound: 'plane',
     icon: 'M3 11a9 7 0 0118 0zM3 11l9 7 9-7M12 11v7M12 18v4',
     canopy: '#ece4cc', plane: '#cdb47b', landed: 'PARAS LANDED', landedRadio: 'On the ground! Holding here.',
+    visuals: {
+      machine: { scale: 1.6, stroke: '#8a7444', lineWidth: 1.2, shadow: { x: 34, y: 46, alpha: 0.25 }, parts: [
+        { s: 'ellipse', x: 0, y: 0, w: 5, h: 20, line: true },
+        { s: 'rect', x: -26, y: -6, w: 52, h: 9, r: 3, line: true },
+        { s: 'rect', x: -10, y: 14, w: 20, h: 5, r: 2 },
+      ] },
+      chute: { height: 90, sway: 3, grow: 0.8, canopy: 10, cord: 12, load: 3.4, shadow: 0.35 },
+    },
   },
   air: {
     name: 'Airstrike', short: 'Air', key: 'x',
@@ -86,6 +144,14 @@ export const POWERS: Record<PowerId, PowerLook> = {
     radio: 'Fighter-bomber inbound from the {from}.', callout: 'AIRSTRIKE', color: '#e27a3b', sound: 'plane',
     icon: 'M12 2l2 7 8 4v2l-8-2-1 6 3 2v1l-4-1-4 1v-1l3-2-1-6-8 2v-2l8-4z',
     plane: '#cdb47b',
+    visuals: {
+      machine: { scale: 1.6, stroke: '#8a7444', lineWidth: 1.2, shadow: { x: 34, y: 46, alpha: 0.25 }, parts: [
+        { s: 'ellipse', x: 0, y: 0, w: 5, h: 20, line: true },
+        { s: 'rect', x: -26, y: -6, w: 52, h: 9, r: 3, line: true },
+        { s: 'rect', x: -10, y: 14, w: 20, h: 5, r: 2 },
+      ] },
+      warn: { lead: 1.6, radius: 48, shrink: 0.6, width: 2 },
+    },
   },
   heli: {
     name: 'Gunships', short: 'Helis', key: 'v',
@@ -94,6 +160,18 @@ export const POWERS: Record<PowerId, PowerLook> = {
     radio: 'Gunships lifting off. Keep their heads down.', callout: 'GUNSHIPS', color: '#e27a3b', sound: 'rotor',
     icon: 'M3 5h18M12 5v3M7 8h7a4 4 0 010 8H9a2 2 0 01-2-2zM14 12h7M10 16v3M7 19h8',
     ring: '#e27a3b', heli: '#9c8650', landedRadio: 'Gunship on station. Lighting them up!',
+    visuals: {
+      machine: { scale: 1, stroke: '#8a7444', lineWidth: 1.1, shadow: { x: 5, y: 4, alpha: 0.25 }, parts: [
+        { s: 'ellipse', x: 0, y: 0, w: 6, h: 11, line: true },
+        { s: 'rect', x: -1.6, y: 8, w: 3.2, h: 16, r: 1.5, line: true },
+        { s: 'rect', x: -5, y: 22, w: 10, h: 2.6, r: 1 },
+        { s: 'ellipse', x: 0, y: -5, w: 4, h: 4.5, col: 'rgba(60,70,60,.75)', top: true },
+        { s: 'rect', x: -8.5, y: -2, w: 2.4, h: 7, r: 1, col: '#3a3528', top: true },
+        { s: 'rect', x: 6.1, y: -2, w: 2.4, h: 7, r: 1, col: '#3a3528', top: true },
+      ] },
+      rotor: { radius: 17, spin: 28, discAlpha: 0.12, bladeWidth: 1.8, hub: 1.8 },
+      bob: 2,
+    },
   },
 }
 

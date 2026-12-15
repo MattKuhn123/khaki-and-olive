@@ -5,6 +5,7 @@ import { badgeAlarm, edgeMarks, heatOf, placeTag, tagShowsWords, type Box, type 
 import { behaviourOf, bodyOf, rowOf, STATS } from '../data/stats'
 import { LOOK } from '../data/look'
 import { POWERS } from '../data/powers'
+import { drawParts } from './parts'
 import { artySpread, centroid, heading, heliSpot, runSpots, type Sim } from '../sim/sim'
 import { clamp } from '../sim/geom'
 import { HUD } from '../data/hud'
@@ -590,12 +591,13 @@ export class Renderer {
     if (sim.jobs.length) this.drawJobs(sel)
     for (const f of sim.flaks) drawFlakGun(ctx, f.x, f.y, f.aim, f.dead)
     // napalm fires
+    const FV = POWERS.napalm.visuals.fire!
     for (const f of sim.fires) {
-      const life = clamp((f.until - sim.t) / 2, 0, 1)
-      for (let i = 0; i < 7; i++) { const a = f.seed + i * 0.9 + sim.t * 0.7, d = (i ? 0.55 : 0) * f.r * (0.7 + 0.3 * Math.sin(sim.t * 5 + i)), x = f.x + Math.cos(a) * d, y = f.y + Math.sin(a) * d * 0.8, r = f.r * (0.45 + 0.15 * Math.sin(sim.t * 9 + i * 2)) * (0.6 + 0.4 * life)
-        const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, rgba(POWERS.napalm.core!, 0.9 * life)); g.addColorStop(0.45, rgba(POWERS.napalm.flame!, 0.75 * life)); g.addColorStop(1, rgba(POWERS.napalm.flame!, 0, -40)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill() }
+      const life = clamp((f.until - sim.t) / FV.fadeOut, 0, 1)
+      for (let i = 0; i < FV.flames; i++) { const a = f.seed + i * 0.9 + sim.t * FV.turn, d = (i ? FV.reach : 0) * f.r * (0.7 + 0.3 * Math.sin(sim.t * 5 + i)), x = f.x + Math.cos(a) * d, y = f.y + Math.sin(a) * d * 0.8, r = f.r * (FV.size + FV.wobble * Math.sin(sim.t * FV.flicker + i * 2)) * (0.6 + 0.4 * life)
+        const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, rgba(POWERS.napalm.core!, FV.coreAlpha * life)); g.addColorStop(0.45, rgba(POWERS.napalm.flame!, FV.flameAlpha * life)); g.addColorStop(1, rgba(POWERS.napalm.flame!, 0, -40)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill() }
     }
-    for (const sh of sim.shells) { const left = sh.land - sim.t; if (left < 1.6) { const f = 1 - left / 1.6; ctx.strokeStyle = rgba(sh.run?.k === 'arty' ? POWERS.arty.ring! : '#e27a3b', 0.3 + 0.6 * f); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sh.x, sh.y, 48 * (1 - f * 0.6), 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(sh.x, sh.y, 3, 0, 7); ctx.stroke() } }
+    for (const sh of sim.shells) { const kind = sh.run?.k === 'air' ? 'air' : 'arty', W = POWERS[kind].visuals.warn!, left = sh.land - sim.t; if (left < W.lead) { const f = 1 - left / W.lead; ctx.strokeStyle = rgba(sh.run?.k === 'arty' ? POWERS.arty.ring! : '#e27a3b', 0.3 + 0.6 * f); ctx.lineWidth = W.width; ctx.beginPath(); ctx.arc(sh.x, sh.y, W.radius * (1 - f * W.shrink), 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(sh.x, sh.y, 3, 0, 7); ctx.stroke() } }
     const selSet = new Set(sel.squads)
     if (this.hud) this.drawSectors(selSet)
     this.drawSpotAim()
@@ -664,11 +666,9 @@ export class Renderer {
       // shot down: it trails black smoke, spins and drops, its shadow closing in under it
       const fall = pl.downAt != null ? clamp((sim.t - pl.downAt) / STATS.flak.fall, 0, 1) : 0
       if (fall && !sh && Math.random() < 0.9) this.parts.push({ k: 'smoke', x: pl.x + R(-4, 4), y: pl.y + R(-4, 4), vx: R(-5, 5), vy: R(-5, 5), life: R(0.8, 1.4), max: 1.4, r: R(3, 6), delay: 0, gray: 60 })
-      ctx.save(); ctx.translate(pl.x + (sh ? 34 * (1 - fall) : 0), pl.y + (sh ? 46 * (1 - fall) : 0)); ctx.rotate(Math.atan2(pl.vx, -pl.vy) + fall * fall * 5); const k = 1.6 * (1 - fall * 0.35)
-      ctx.fillStyle = sh ? 'rgba(40,30,10,.25)' : POWERS[pl.kind].plane ?? PAL.khaki; ctx.strokeStyle = PAL.khakiDeep; ctx.lineWidth = 1.2
-      ctx.beginPath(); ctx.ellipse(0, 0, 5 * k, 20 * k, 0, 0, 7); ctx.fill(); if (!sh) ctx.stroke()
-      rr(ctx, -26 * k, -6 * k, 52 * k, 9 * k, 3); ctx.fill(); if (!sh) ctx.stroke()
-      rr(ctx, -10 * k, 14 * k, 20 * k, 5 * k, 2); ctx.fill()
+      const M = POWERS[pl.kind].visuals.machine!, k = M.scale * (1 - fall * 0.35)
+      ctx.save(); ctx.translate(pl.x + (sh ? M.shadow.x * (1 - fall) : 0), pl.y + (sh ? M.shadow.y * (1 - fall) : 0)); ctx.rotate(Math.atan2(pl.vx, -pl.vy) + fall * fall * 5); ctx.lineWidth = M.lineWidth
+      drawParts(ctx, M.parts, k, { fill: POWERS[pl.kind].plane ?? PAL.khaki, stroke: M.stroke, shadow: sh ? rgba('#281e0a', M.shadow.alpha) : undefined })
       ctx.restore()
     }
     for (const h of sim.helis) this.drawHeli(h, sim.t)
@@ -698,10 +698,11 @@ export class Renderer {
         ctx.fillStyle = p.col!; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.lineTo(qx, qy); ctx.closePath(); ctx.fill()
       }
     }
+    const CV = POWERS.smoke.visuals.cloud!
     for (const m of sim.smokes) {
-      const age = sim.t - m.t0; if (age < 0) continue; const a = clamp(age / 1.2, 0, 1) * clamp((m.until - sim.t) / 3, 0, 1)
-      for (let i = 0; i < 11; i++) { const ang = m.seed + i * 0.57 + age * 0.05 * (i % 3 - 1), d = i ? 20 + ((m.seed * 7 + i * 13) % 38) : 0, x = m.x + Math.cos(ang) * d * (0.6 + 0.4 * Math.min(1, age)), y = m.y + Math.sin(ang) * d * 0.8, r = (26 + ((i * 17) % 14)) * (0.7 + 0.3 * Math.min(1, age / 2))
-        const g = ctx.createRadialGradient(x, y, 0, x, y, r); const cl = POWERS.smoke.cloud!; g.addColorStop(0, rgba(cl, 0.78 * a)); g.addColorStop(0.7, rgba(cl, 0.5 * a, -22)); g.addColorStop(1, rgba(cl, 0, -32)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill() }
+      const age = sim.t - m.t0; if (age < 0) continue; const a = clamp(age / CV.bloom, 0, 1) * clamp((m.until - sim.t) / CV.fadeOut, 0, 1)
+      for (let i = 0; i < CV.puffs; i++) { const ang = m.seed + i * 0.57 + age * CV.drift * (i % 3 - 1), d = i ? CV.near + ((m.seed * 7 + i * 13) % CV.reach) : 0, x = m.x + Math.cos(ang) * d * (0.6 + 0.4 * Math.min(1, age)), y = m.y + Math.sin(ang) * d * 0.8, r = (CV.size + ((i * 17) % CV.sizeVar)) * (0.7 + 0.3 * Math.min(1, age / 2))
+        const g = ctx.createRadialGradient(x, y, 0, x, y, r); const cl = POWERS.smoke.cloud!; g.addColorStop(0, rgba(cl, CV.alpha * a)); g.addColorStop(0.7, rgba(cl, CV.mid * a, -22)); g.addColorStop(1, rgba(cl, 0, -32)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill() }
     }
     if (!showAll) {
       // the fog is repainted a few times a second (units move slowly), not every frame, straight into its
@@ -729,15 +730,16 @@ export class Renderer {
       }, Renderer.FOG_RES, quick), sx, sy)
     }
     for (const u of sim.uavs) {
-      const left = u.until - sim.t; ctx.strokeStyle = rgba(POWERS.uav.ring!, left < 3 ? 0.25 + 0.25 * Math.sin(sim.t * 12) : 0.45); ctx.lineWidth = 1.5 / Math.min(1, sc); ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.arc(u.x, u.y, u.r, 0, 7); ctx.stroke(); ctx.setLineDash([])
-      const a = (sim.t - u.t0) * 0.8, dx = u.x + Math.cos(a) * 70, dy = u.y + Math.sin(a) * 70
-      for (const sh of [true, false]) { ctx.save(); ctx.translate(dx + (sh ? 16 : 0), dy + (sh ? 22 : 0)); ctx.rotate(a + Math.PI); ctx.fillStyle = sh ? 'rgba(40,30,10,.22)' : POWERS.uav.ring!; ctx.strokeStyle = '#4b5d6b'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(0, 0, 3, 10, 0, 0, 7); ctx.fill(); if (!sh) ctx.stroke(); rr(ctx, -14, -2, 28, 4, 2); ctx.fill(); if (!sh) ctx.stroke(); ctx.restore() }
+      const V = POWERS.uav.visuals, R_ = V.ring!, O = V.orbit!, M = V.machine!
+      const left = u.until - sim.t; ctx.strokeStyle = rgba(POWERS.uav.ring!, left < 3 ? R_.alpha * (0.25 / 0.45) * (1 + Math.sin(sim.t * 12)) : R_.alpha); ctx.lineWidth = R_.width / Math.min(1, sc); ctx.setLineDash([R_.dash, R_.dash]); ctx.beginPath(); ctx.arc(u.x, u.y, u.r, 0, 7); ctx.stroke(); ctx.setLineDash([])
+      const a = (sim.t - u.t0) * O.speed, dx = u.x + Math.cos(a) * O.radius, dy = u.y + Math.sin(a) * O.radius
+      for (const sh of [true, false]) { ctx.save(); ctx.translate(dx + (sh ? M.shadow.x : 0), dy + (sh ? M.shadow.y : 0)); ctx.rotate(a + Math.PI); ctx.lineWidth = M.lineWidth; drawParts(ctx, M.parts, M.scale, { fill: POWERS.uav.ring!, stroke: M.stroke, shadow: sh ? rgba('#281e0a', M.shadow.alpha) : undefined }); ctx.restore() }
     }
-    const chute = (x: number, y: number, f: number, col: string, canopy: string) => { const z = (1 - f) * 90, k = 1 + (1 - f) * 0.8; ctx.fillStyle = `rgba(60,44,18,${0.15 + 0.2 * f})`; ctx.beginPath(); ctx.ellipse(x, y, 6, 4, 0, 0, 7); ctx.fill()
-      ctx.save(); ctx.translate(x + Math.sin(sim.t * 3 + x) * 3 * (1 - f), y - z); ctx.scale(k, k); ctx.strokeStyle = 'rgba(80,70,50,.8)'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(-9, -12); ctx.lineTo(0, 0); ctx.lineTo(9, -12); ctx.stroke()
-      ctx.fillStyle = canopy; ctx.strokeStyle = '#8f8670'; ctx.beginPath(); ctx.arc(0, -12, 10, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, 3.4, 0, 7); ctx.fill(); ctx.restore() }
-    for (const c of sim.crates) chute(c.x, c.y, clamp((sim.t - c.t0) / (c.land - c.t0), 0, 1), POWERS.supply.crate!, POWERS.supply.canopy!)
-    for (const g of sim.paraFall) for (const p of g.pts) chute(p.x, p.y, clamp((sim.t - g.t0) / (g.land - g.t0), 0, 1), PAL.khaki, POWERS.para.canopy!)
+    const chute = (x: number, y: number, f: number, col: string, canopy: string, C: NonNullable<typeof POWERS.supply.visuals.chute>) => { const z = (1 - f) * C.height, k = 1 + (1 - f) * C.grow; ctx.fillStyle = `rgba(60,44,18,${C.shadow * (0.43 + 0.57 * f)})`; ctx.beginPath(); ctx.ellipse(x, y, 6, 4, 0, 0, 7); ctx.fill()
+      ctx.save(); ctx.translate(x + Math.sin(sim.t * 3 + x) * C.sway * (1 - f), y - z); ctx.scale(k, k); ctx.strokeStyle = 'rgba(80,70,50,.8)'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(-0.9 * C.canopy, -C.cord); ctx.lineTo(0, 0); ctx.lineTo(0.9 * C.canopy, -C.cord); ctx.stroke()
+      ctx.fillStyle = canopy; ctx.strokeStyle = '#8f8670'; ctx.beginPath(); ctx.arc(0, -C.cord, C.canopy, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, C.load, 0, 7); ctx.fill(); ctx.restore() }
+    for (const c of sim.crates) chute(c.x, c.y, clamp((sim.t - c.t0) / (c.land - c.t0), 0, 1), POWERS.supply.crate!, POWERS.supply.canopy!, POWERS.supply.visuals.chute!)
+    for (const g of sim.paraFall) for (const p of g.pts) chute(p.x, p.y, clamp((sim.t - g.t0) / (g.land - g.t0), 0, 1), PAL.khaki, POWERS.para.canopy!, POWERS.para.visuals.chute!)
     if (sim.request) this.drawFlare(sim.request)
     if (this.coach) { // two gold rings closing in on the spot
       const T = performance.now() / 1000, c = this.coach
@@ -1142,25 +1144,20 @@ export class Renderer {
   private drawHeli(h: Heli, t: number) {
     const ctx = this.ctx, P = STATS.powers.heli
     const fall = h.state === 'down' ? clamp((t - h.downAt) / P.fall, 0, 1) : 0
-    const bob = h.state === 'hover' ? Math.sin(t * 2.3 + h.id) * 2 : 0, z = HELI_ALT * (1 - fall * fall) + bob
-    const col = POWERS.heli.heli ?? PAL.khaki, k = 1
+    const bob = h.state === 'hover' ? Math.sin(t * 2.3 + h.id) * POWERS.heli.visuals.bob! : 0, z = HELI_ALT * (1 - fall * fall) + bob
+    const V = POWERS.heli.visuals, M = V.machine!, RO = V.rotor!
     // smoke from a hurt or falling heli
     if ((h.hurt || h.state === 'down') && Math.random() < 0.6) this.parts.push({ k: 'smoke', x: h.x + R(-3, 3), y: h.y - z + R(-3, 3), vx: R(-8, 8), vy: R(-14, -4), life: R(0.8, 1.5), max: 1.5, r: R(2.5, 4.5), delay: 0, gray: h.state === 'down' ? 50 : 80 })
     for (const sh of [true, false]) {
-      ctx.save(); ctx.translate(h.x + (sh ? 5 : 0), h.y + (sh ? 4 : -z)); ctx.rotate(h.face + Math.PI / 2)
-      ctx.fillStyle = sh ? `rgba(40,30,10,${0.25 * (0.6 + 0.4 * fall)})` : col; ctx.strokeStyle = PAL.khakiDeep; ctx.lineWidth = 1.1
-      ctx.beginPath(); ctx.ellipse(0, 0, 6 * k, 11 * k, 0, 0, 7); ctx.fill(); if (!sh) ctx.stroke() // cabin
-      rr(ctx, -1.6 * k, 8 * k, 3.2 * k, 16 * k, 1.5); ctx.fill(); if (!sh) ctx.stroke() // tail boom
-      rr(ctx, -5 * k, 22 * k, 10 * k, 2.6 * k, 1); ctx.fill() // tail fin
+      ctx.save(); ctx.translate(h.x + (sh ? M.shadow.x : 0), h.y + (sh ? M.shadow.y : -z)); ctx.rotate(h.face + Math.PI / 2); ctx.lineWidth = M.lineWidth
+      drawParts(ctx, M.parts, M.scale, { fill: POWERS.heli.heli ?? PAL.khaki, stroke: M.stroke, shadow: sh ? rgba('#281e0a', M.shadow.alpha * (0.6 + 0.4 * fall)) : undefined })
       if (!sh) {
-        ctx.fillStyle = 'rgba(60,70,60,.75)'; ctx.beginPath(); ctx.ellipse(0, -5 * k, 4 * k, 4.5 * k, 0, 0, 7); ctx.fill() // canopy glass
-        ctx.fillStyle = '#3a3528'; rr(ctx, -8.5 * k, -2 * k, 2.4 * k, 7 * k, 1); ctx.fill(); rr(ctx, 6.1 * k, -2 * k, 2.4 * k, 7 * k, 1); ctx.fill() // gun pods
         // rotor: a faint disc with two blades
-        const spin = t * 28 + h.id
-        ctx.fillStyle = 'rgba(240,235,215,.12)'; ctx.beginPath(); ctx.arc(0, 0, 17 * k, 0, 7); ctx.fill()
-        ctx.strokeStyle = 'rgba(50,45,35,.7)'; ctx.lineWidth = 1.8
-        ctx.beginPath(); for (const a of [spin, spin + Math.PI / 2]) { ctx.moveTo(Math.cos(a) * 17 * k, Math.sin(a) * 17 * k); ctx.lineTo(-Math.cos(a) * 17 * k, -Math.sin(a) * 17 * k) } ctx.stroke()
-        ctx.fillStyle = '#3a3528'; ctx.beginPath(); ctx.arc(0, 0, 1.8, 0, 7); ctx.fill()
+        const spin = t * RO.spin + h.id, rr_ = RO.radius * M.scale
+        ctx.fillStyle = `rgba(240,235,215,${RO.discAlpha})`; ctx.beginPath(); ctx.arc(0, 0, rr_, 0, 7); ctx.fill()
+        ctx.strokeStyle = 'rgba(50,45,35,.7)'; ctx.lineWidth = RO.bladeWidth
+        ctx.beginPath(); for (const a of [spin, spin + Math.PI / 2]) { ctx.moveTo(Math.cos(a) * rr_, Math.sin(a) * rr_); ctx.lineTo(-Math.cos(a) * rr_, -Math.sin(a) * rr_) } ctx.stroke()
+        ctx.fillStyle = '#3a3528'; ctx.beginPath(); ctx.arc(0, 0, RO.hub, 0, 7); ctx.fill()
       }
       ctx.restore()
     }
