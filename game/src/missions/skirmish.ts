@@ -484,7 +484,9 @@ function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = fals
   roster.push({ id: biome === 'urban' ? 'flame' : 'tank' })
   roster.push({ id: biome === 'urban' ? 'tank' : townish ? 'flame' : 'rifles' })
   const extra = shuffle(r, ['uav', 'smoke', 'supply', 'air', 'heli', 'para'] as PowerId[])
-  const standard: PowerId[] = ['arty', townish ? 'napalm' : extra.pop()!, extra.pop()!]
+  // always in the same order, so a button never moves between missions
+  const ALL_POWERS: PowerId[] = ['uav', 'smoke', 'supply', 'arty', 'napalm', 'air', 'heli', 'para']
+  const standard: PowerId[] = (['arty', townish ? 'napalm' : extra.pop()!, extra.pop()!] as PowerId[]).sort((a, b) => ALL_POWERS.indexOf(a) - ALL_POWERS.indexOf(b))
 
   // ---- the start area, scatter, briefing
   const tape = { x: Math.round(Math.max(10, Math.min(W - 350, base.x - 170))), y: Math.round(Math.max(10, Math.min(H - 200, base.y - 95))), w: 340, h: 190 }
@@ -522,7 +524,7 @@ function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = fals
     briefing: { pitch, intro: `${pitch} Battle code ${codeText(c)}.`, tip: tips[0] ?? '' },
     roster,
     reserves: easy ? 120 : hard ? 90 : 100,
-    powers: ['uav', 'smoke', 'supply', 'arty', 'napalm', 'air', 'heli', 'para'],
+    powers: ALL_POWERS,
     standardPowers: standard,
     tier,
     seeds: { map: seedN % 100000, ground: (seedN >>> 7) % 100000 },

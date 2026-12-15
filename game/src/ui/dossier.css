@@ -336,3 +336,25 @@
   .ms-card .skcode{max-width:520px}
   .ms-card .skcode input,.ms-card .skcode button{min-height:44px;font-size:17px}
 }
+
+/* words for one kind of device: {phone:..} and {laptop:..} in the menu text */
+@media (pointer:coarse){.dev-mouse{display:none}}
+@media not all and (pointer:coarse){.dev-touch{display:none}}
+.qnote{margin:6px 0 8px;font-size:14px}
+
+/* pause folder on a phone: Play on its own full-width row, Quit and Restart apart below it */
+@media (max-width:820px){
+  #pf .dsr-nav{flex-wrap:wrap}
+  #pf .dsr-nav .go{order:-1;flex:1 1 100%;min-height:54px}
+  #pf .dsr-nav button:not(.go){flex:1 1 0;min-height:38px;font-size:14px;opacity:.8}
+}
+
+/* laptop: the operations list never scrolls. Boot camp and Skirmish sit side by side, and missions run two to a row */
+@media (min-width:821px){
+  .ms-card .bootslip{display:grid;grid-template-columns:1fr 1fr;column-gap:34px}
+  .ms-card .bootslip .op{padding:12px 0}
+  .ms-card .bootslip .skslip{border-top:0}
+  .ms-card #msSheet{display:grid;grid-template-columns:1fr 1fr;column-gap:44px;align-content:start}
+  .ms-card #msSheet > :not(.op){grid-column:1 / -1}
+  .ms-card #msSheet > .op{padding:12px 0}
+}

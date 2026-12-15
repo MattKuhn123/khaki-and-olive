@@ -133,7 +133,7 @@ function newGame(powers = loadout, preview = false) {
 }
 function startGame(powers: PowerId[]) {
   ;['brief', 'qm', 'ms', 'end'].forEach(id => ($(id).hidden = true))
-  newGame(powers); running = true; paused = false; audioInit(); musicTheme(mission.music); queueTip('select'); ui()
+  newGame(powers); speedMul = 1; running = true; paused = false; audioInit(); musicTheme(mission.music); queueTip('select'); ui()
 }
 
 // ---------------- events from the sim ----------------
@@ -220,11 +220,11 @@ function deselect() { if (selected) saw('unpick'); selected = null; allSel = fal
 /** Pick several squads at once (what a sweep caught). One squad is a plain pick, every squad is All. */
 function pickGroup(list: Squad[], quiet = false) {
   if (theater) return
-  const l = list.filter(q => q.members.some(m => m.alive)), live = liveSquads()
+  const l = list.filter(q => q.members.some(m => m.alive))
   if (!l.length) { if (quiet && selected) { selected = null; allSel = false; group = null; ui() } return }
   if (!quiet) {
     if (l.length === 1) return select(l[0])
-    if (l.length === live.length) return selectAll()
+    // a swept group that happens to be everyone stays a group: squads that arrive later are not in it
     saw('pick'); doneTip('select'); if (!selected) queueTip('order')
   }
   selected = l[0]; allSel = false; group = l.length > 1 ? l : null; armedPower = null; ui()
@@ -264,7 +264,7 @@ function buildCards() {
   }
   fitCards()
 }
-// Phone: a fixed grid of field-cap slots, All standing tall at the start: cards show their map tag (R1, G1...)
+// Phone: a fixed grid of field-cap slots, All standing tall at the start: cards show their map tag (R1, M1...)
 // in two rows, so they never resize as squads come and go. (Paratroopers, outside the cap, add a column.)
 function fitCards() {
   const box = $('squads'), n = box.querySelectorAll('.squad:not(.allcard)').length
@@ -340,6 +340,7 @@ function tapPost(l: { x: number; y: number }): boolean {
 // ---------------- the HUD ----------------
 let wheelHint = ''
 let coachEl: HTMLElement | null = null
+let coachLooked = ''
 function ui() {
   if (!sim) return
   const phone = phoneQ()
@@ -348,8 +349,7 @@ function ui() {
   if (!theater && !tipsSeen.posts && sim.commandPosts().length > 1) queueTip('posts')
   if (!theater) pumpTips()
   const sub = (b: HTMLElement, txt: string, cd = false) => { const e = b.querySelector('.sub')!; e.textContent = txt; e.classList.toggle('cd', cd) }
-  const sm = sim; $('fieldcap').textContent = ut('panels.reserves', { n: sm.reserves })
-  $('fieldcap').classList.toggle('full', sm.reserves < Math.min(...sm.slots.map(sl => sm.costOf(sl.id)), 99))
+  const sm = sim
   // empty field slots show what is on its way: the next squads to arrive, with how long they wait
   const inc = sm.incoming()
   document.querySelectorAll<HTMLElement>('#squads .squad.slot').forEach((e, i) => {
@@ -366,7 +366,7 @@ function ui() {
     const P = STATS.powers[k] as any, left = Math.ceil(sim.powerReadyAt[k] - sim.t), ready = sim.powerReady(k) && running
     b.disabled = !ready; b.classList.toggle('on', armedPower === k)
     b.classList.toggle('req', !!ready && sim.request?.k === k)
-    if (left > 0) sub(b, `${left}s`, true); else sub(b, P.kind === 'cp' ? `${P.cost}CP` : '')
+    if (left > 0) sub(b, `${left}s`, true); else sub(b, P.kind === 'cp' ? `${P.cost}CP` : ut('panels.powerReady'))
   }
   const sq = selected, has = !!(sq && sq.members.some(m => m.alive) && !sim.over)
   ;($('fallBtn') as HTMLButtonElement).disabled = !has
@@ -376,7 +376,14 @@ function ui() {
   const coEl = co?.el ? document.getElementById(co.el) : null
   if (coEl !== coachEl) { coachEl?.classList.remove('coach'); coEl?.classList.add('coach'); coachEl = coEl }
   rend.coach = co?.at ?? null
-  const coText = co ? co.text.replace(/\{Tap\}/g, tap).replace(/\{tap\}/g, tap.toLowerCase()).replace(/\{Hold\}/g, touchUI ? 'Hold on' : 'Right-click').replace(/\{hold\}/g, touchUI ? 'hold on' : 'right-click').replace(/\{Drag\}/g, touchUI ? 'Drag' : 'Right-drag').replace(/\{drag\}/g, touchUI ? 'drag' : 'right-drag')
+  // the ring goes on the post's name tag itself, and the map comes round to it if it sits near or past the edge (once per hint)
+  const ctag = co?.tag ? rend.postTags.find(t => t.id === co.tag) : null
+  if (ctag) rend.coach = { x: (ctag.x + ctag.w / 2 - rend.view.ox) / rend.view.sc, y: (ctag.y + ctag.h / 2 - rend.view.oy) / rend.view.sc }
+  if (co?.at && co.text !== coachLooked) {
+    coachLooked = co.text; const s = rend.w2s(co.at.x, co.at.y), cw = rend.view.cw, ch = rend.view.ch
+    if (s.x < cw * 0.2 || s.x > cw * 0.8 || s.y < ch * 0.2 || s.y > ch * 0.8) rend.centerOn(co.at.x, co.at.y)
+  }
+  const coText = co ? co.text.replace(/\{Tap\}/g, tap).replace(/\{tap\}/g, tap.toLowerCase()).replace(/\{Hold\}/g, touchUI ? 'Press on' : 'Right-click').replace(/\{hold\}/g, touchUI ? 'press on' : 'right-click').replace(/\{Drag\}/g, touchUI ? 'Drag' : 'Right-drag').replace(/\{drag\}/g, touchUI ? 'drag' : 'right-drag')
     .replace(/\{Pan\}/g, touchUI ? 'Drag two fingers' : 'Click and drag').replace(/\{pan\}/g, touchUI ? 'drag two fingers' : 'click and drag')
     .replace(/\{Zoom\}/g, touchUI ? 'Tap + or −' : 'Roll the mouse wheel or click + / −').replace(/\{zoom\}/g, touchUI ? 'tap + or −' : 'roll the mouse wheel or click + / −') : ''
   const cue = armedPower && sim.request?.k === armedPower ? utHtml('tips.flareUp', { Tap: tap, tap: tap.toLowerCase(), power: powerText(armedPower).name })
@@ -386,10 +393,10 @@ function ui() {
     : wheelHint
   if (cue !== radioCue) { radioCue = cue; uiRadio() }
   const chip = (txt: string, own: string) => `<span class="chip" data-own="${own}">${txt}</span>`
-  $('chips').innerHTML = (hud.top.objectiveChips ? mission.hud(sim).map(c => chip(phone ? c.short : c.text, c.own)).join('') : '')
-    + (hud.top.cpChip ? chip(ut(phone ? 'top.cpShort' : 'top.cp', { n: Math.floor(sim.cp) }), 'khaki') : '')
-    + chip(ut(phone ? 'top.reservesShort' : 'top.reserves', { n: sim.reserves }), sim.reserves < Math.min(...sim.slots.map(sl => sim!.costOf(sl.id)), 99) ? 'alert' : 'khaki')
-    + (hud.top.lostChip ? chip(ut(phone ? 'top.lostShort' : 'top.lost', { n: sim.stats.specialsLost }), sim.stats.specialsLost ? 'alert' : '') : '')
+  $('chips').innerHTML = (hud.top.objectiveChips ? mission.hud(sim).map(c => chip(c.text, c.own)).join('') : '')
+    + (hud.top.cpChip ? chip(ut('top.cp', { n: Math.floor(sim.cp) }), 'khaki') : '')
+    + chip(ut('top.reserves', { n: sim.reserves }), sim.reserves < Math.min(...sim.slots.map(sl => sim!.costOf(sl.id)), 99) ? 'alert' : 'khaki')
+    + (hud.top.lostChip ? chip(ut('top.lost', { n: sim.stats.specialsLost }), sim.stats.specialsLost ? 'alert' : '') : '')
   const t = Math.floor(sim.t); if (!theater) $('clock').textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
   $('pauseBtn').textContent = (theater ? theater.paused : paused) ? ut(phone || theater ? 'top.play' : 'top.resume') : ut('top.pause')
   const sp = speedMul === 0.5 ? '½' : String(speedMul); $('speedBtn').textContent = ut(phone ? 'top.speedShort' : 'top.speed', { x: sp }); $('soundBtn').textContent = ut(AUD.on ? 'pause.soundOn' : 'pause.soundOff')
@@ -697,7 +704,7 @@ function pressOrder(cx: number, cy: number, pid: number) {
 // (Halo Wars style, Matt's pick.) The squads the circle touches light up as it goes; letting go picks them.
 const nobodyPicked = () => !(selected && selected.members.some(m => m.alive))
 let sweep: { id: number; t0: number; pts: { x: number; y: number }[]; tip: boolean; raf: number } | null = null
-const sweepR = () => sweep ? sweepRadius((performance.now() - sweep.t0) / 1000) / rend.view.sc : 0
+const sweepR = () => sweep ? sweepRadius((performance.now() - sweep.t0) / 1000, phoneQ() ? { ...HUD.sweep, startPx: HUD.sweep.phoneStartPx, maxPx: HUD.sweep.phoneMaxPx } : HUD.sweep) / rend.view.sc : 0
 function sweepShow() {
   if (!sweep) return
   const r = sweepR(); rend.sweepAim = { pts: sweep.pts, r }
@@ -807,7 +814,8 @@ if (!touchUI) document.querySelectorAll('.tap-word').forEach(el => (el.textConte
 document.querySelectorAll<HTMLElement>('[data-stat]').forEach(el => { el.textContent = String(el.dataset.stat!.split('.').reduce((o: any, k) => o?.[k], STATS)) })
 function fitVV() { try { const h = window.visualViewport ? window.visualViewport.height : window.innerHeight; document.documentElement.style.setProperty('--vvh', Math.round(Math.min(h, window.innerHeight)) + 'px') } catch (_) { /* */ } }
 // Phones keep the radio as a strip under the map; laptops move it into the side panel under Call in.
-function placeRadio() { const r = $('radio'), onMap = radioHome(phoneQ()) === 'map', home = onMap ? $('mapwrap') : $('radioBox'); if (r.parentElement !== home) { if (onMap) home.insertBefore(r, $('banner')); else home.appendChild(r); uiRadio() } }
+function placeRadio() { const r = $('radio'), onMap = radioHome(phoneQ()) === 'map', home = onMap ? $('mapwrap') : $('radioBox'); const b = $('banner'); if (b.parentElement !== (onMap ? $('mapwrap') : home)) { if (onMap) $('mapwrap').insertBefore(b, $('mapwrap').querySelector('.mapctl')); else home.insertBefore(b, home.querySelector('h3')!.nextSibling) } // laptop: tips sit in the side panel, never over the map
+  if (r.parentElement !== home) { if (onMap) home.insertBefore(r, b); else home.appendChild(r); uiRadio() } }
 placeRadio(); window.addEventListener('resize', () => { placeRadio(); uiRadio() })
 fitVV(); window.addEventListener('resize', fitVV); window.visualViewport?.addEventListener('resize', fitVV)
 function closeBrief() {

@@ -603,7 +603,7 @@ export class Renderer {
     if (this.hud) this.drawSectors(selSet)
     this.drawSpotAim()
     this.drawSweep()
-    if (this.hud) for (const sq of sim.squads) if (sq.side === 'khaki' && sq.role !== 'ally') this.drawOrder(sq, selSet.has(sq))
+    if (this.hud) for (const sq of sim.squads) if (sq.side === 'khaki' && sq.role !== 'ally') this.drawOrder(sq, selSet.has(sq), selSet.size === 1)
     const showAll = !!sim.over || this.reveal
     ctx.font = '600 10px "IBM Plex Mono", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
     for (const v of sim.seenK.values()) { if (!v.e.alive || sim.visK.has(v.e) || showAll) continue; const age = sim.t - v.t; if (age > 20) continue; const a = 0.55 * (1 - age / 20); ctx.strokeStyle = `rgba(67,79,38,${a})`; ctx.lineWidth = 1.4; ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.arc(v.x, v.y, v.e.armored ? 14 : 6.5, 0, 7); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = `rgba(67,79,38,${a})`; ctx.fillText('?', v.x, v.y + 0.5) }
@@ -744,7 +744,9 @@ export class Renderer {
     if (sim.request) this.drawFlare(sim.request)
     if (this.coach) { // two gold rings closing in on the spot
       const T = performance.now() / 1000, c = this.coach
-      for (const k of [0, 0.5]) { const f = (T * 0.8 + k) % 1; ctx.strokeStyle = `rgba(242,210,122,${0.9 * (1 - f)})`; ctx.lineWidth = 3 / Math.min(1, this.view.sc); ctx.beginPath(); ctx.arc(c.x, c.y, 70 - f * 50, 0, 7); ctx.stroke() }
+      const R = 90 / Math.max(0.6, this.view.sc) // a screen-sized ring, so it stays easy to spot at every zoom
+      ctx.fillStyle = `rgba(242,210,122,${0.1 + 0.08 * Math.sin(T * 4)})`; ctx.beginPath(); ctx.arc(c.x, c.y, R * 0.55, 0, 7); ctx.fill()
+      for (const k of [0, 0.5]) { const f = (T * 0.8 + k) % 1; ctx.strokeStyle = `rgba(242,210,122,${0.95 * (1 - f)})`; ctx.lineWidth = 4 / Math.min(1, this.view.sc); ctx.beginPath(); ctx.arc(c.x, c.y, R - f * R * 0.65, 0, 7); ctx.stroke() }
     }
     if (this.hud) this.drawOverlay(sel, armed, calling)
     if (biomeLook(sim.mission.terrain.biome).snowfall && !reducedMotion) { // falling snow, in screen space
@@ -959,7 +961,8 @@ export class Renderer {
     if (pt.k && pt.o) { ctx.strokeStyle = `rgba(226,122,59,${0.5 + 0.4 * Math.sin(this.sim!.t * 6)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r + 4, 0, 7); ctx.stroke() }
     ctx.restore()
   }
-  private drawOrder(sq: Squad, sel: boolean) {
+  /** rings: the sight and weapon-range circles, only when ONE squad is picked (a swept group or All would fill the map with them) */
+  private drawOrder(sq: Squad, sel: boolean, rings = true) {
     const ctx = this.ctx, al = sq.members.filter(m => m.alive); if (!al.length) return
     const o = sq.order, c = centroid(al), col = sel ? 'rgba(244,232,196,.95)' : 'rgba(244,232,196,.45)'
     ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = sel ? 1.8 : 1.2
@@ -967,6 +970,7 @@ export class Renderer {
     if (sel) {
       ctx.strokeStyle = 'rgba(244,232,196,.25)'; ctx.lineWidth = 1
       for (const m of al) if (m.path) { ctx.beginPath(); ctx.moveTo(m.x, m.y); for (let i = m.pi; i < m.path.length; i++) ctx.lineTo(m.path[i].x, m.path[i].y); ctx.stroke() }
+      if (!rings) return
       const sight = this.sim!.sightOf(al[0]), range = Math.max(...al.map(m => STATS.weapons[m.weapon].range)), sc = this.view.sc
       ctx.strokeStyle = 'rgba(159,183,201,.55)'; ctx.lineWidth = 1.5 / sc; ctx.setLineDash([6 / sc, 5 / sc]); ctx.beginPath(); ctx.arc(c.x, c.y, sight, 0, 7); ctx.stroke(); ctx.setLineDash([])
       ctx.strokeStyle = 'rgba(244,232,196,.35)'; ctx.beginPath(); ctx.arc(c.x, c.y, range, 0, 7); ctx.stroke()

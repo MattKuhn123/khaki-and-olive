@@ -32,6 +32,8 @@ export const HUD = {
   sweep: {
     startPx: 34,        // px on screen: the circle when it first appears (after the same hold as an order)
     maxPx: 120,         // px on screen: as big as it grows
+    phoneStartPx: 22,   // px: the same two on a phone, where the map is small and a big circle covers it all
+    phoneMaxPx: 58,
     growSec: 0.6,       // seconds of holding to grow from start to full size (0 = full at once)
   },
   // Double-tap (double-click) a squad or its card to pick every squad of that type.
@@ -58,7 +60,7 @@ export const HUD = {
     pips: true,         // a dot per man (hollow when he's dead)
     activity: false,     // what the squad is doing: Moving, Pinned!...
     nameSize: 13,       // px, phone
-    compactHeight: 40,  // px, phone: height of the tag cards (R1, G1...) in the two-row slot grid (thumb target; taller costs map)
+    compactHeight: 40,  // px, phone: height of the tag cards (R1, M1...) in the two-row slot grid (thumb target; taller costs map)
     fallBack: 'end' as 'end' | 'start' | 'off', // where the fall back button sits in the row
   },
   // The call-in row: rifles and specials, then your powers.

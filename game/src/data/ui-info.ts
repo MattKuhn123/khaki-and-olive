@@ -30,18 +30,18 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
     lines: {
       pause: 'Pause button, while the battle runs', resume: 'The same button while paused (laptop)', play: 'The same button while paused (phone, and in theater mode)',
       speed: ['Speed button on a laptop', 'x'], speedShort: ['Speed button on a phone', 'x'],
-      cp: ['Command points chip (laptop)', 'n'], cpShort: ['Command points chip (phone)', 'n'],
-      reserves: ['Reserves chip (laptop)', 'n'], reservesShort: ['Reserves chip (phone)', 'n'],
-      lost: ['Specials lost chip (laptop)', 'n'], lostShort: ['Specials lost chip (phone)', 'n'],
+      cp: ['Command points chip', 'n'],
+      reserves: ['Reserves chip', 'n'],
+      lost: ['Specials lost chip', 'n'],
     },
   },
   panels: {
     title: 'Side panel', note: 'Squad cards, the support box and the theater bar.',
     lines: {
-      squads: 'Heading over the squad cards', support: 'Heading over the support buttons', reserves: ['Reserves count beside Support', 'n'], radio: 'Heading over the radio (laptop)',
+      squads: 'Heading over the squad cards', support: 'Heading over the support buttons', radio: 'Heading over the radio (laptop)',
       theater: 'Heading of the replay bar', fogLifted: 'Replay bar: running', winding: 'Replay bar: jumping about', leftHere: 'Replay bar: the battle was left unfinished',
       paused: 'Replay bar: paused', secured: 'Replay bar: ended in a win', failed: 'Replay bar: ended in a loss', report: 'Button back to the report',
-      all: 'The card that picks every squad', allSub: 'Small line on that card', paratroopers: 'A paratrooper squad card, under its name',
+      all: 'The card that picks every squad', allSub: 'Small line on that card', paratroopers: 'A paratrooper squad card, under its name', powerReady: 'Under a timer-only power (no cost) when it is ready',
       slotNoReserves: ['An empty slot: next squad is waiting on reserves', 'label'], slotFull: ['An empty slot: the field is full', 'label'],
       slotWait: ['An empty slot: squad arrives in a few seconds', 'label', 'secs'], slotNow: ['An empty slot: squad is arriving', 'label'],
       waitNoReserves: 'Small line on an empty slot: no reserves', waitFull: 'Small line: field full', waitSecs: ['Small line: arrives soon', 'secs'], waitArriving: 'Small line: arriving',
@@ -95,7 +95,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
     lines: {
       unitsTitle: 'Units page heading', unitHead: 'Table heading', counterHead: 'Table heading', rifleName: 'Table row', rifleCounters: 'Table row', mgName: 'Table row', mgCounters: 'Table row',
       bazookaName: 'Table row', bazookaCounters: 'Table row', tankName: 'Table row', tankCounters: 'Table row', flameName: 'Table row', flameCounters: 'Table row',
-      reinforcements: 'Under the units table',
+      reinforcements: ['Under the units table', 'Tap'],
       ordersTitle: 'Orders page heading', step1: ['First of the three steps', 'Tap'], step2: ['Second step', 'Drag on'], step3: 'Third step',
       ordersBody: ['Orders page text', 'tap', 'Tap', 'drag on'], orderHead: 'Table heading', whatHead: 'Table heading', spotName: 'Table row', spotWhat: 'Table row', escortName: 'Table row', escortWhat: 'Table row',
       supportTitle: 'Support page heading', supportBody: ['Support page text', 'Tap', 'tap'], aiming: 'Support page text', flares: ['Support page text', 'Tap'],
@@ -106,7 +106,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
     title: 'Requisition form', note: 'The quartermaster form QM-7: a read-only look at what the mission issues.',
     lines: {
       top: 'Top right', back: 'Top left', form: 'Form number', from: 'Form header', title: 'Form title', operation: 'Before the operation name',
-      supportHead: 'Column heading', issueHead: 'Column heading', squadsHead: 'Column heading', callHead: 'Column heading',
+      supportHead: 'Column heading', issueHead: 'Column heading', issuedNote: 'Line under the operation name', squadsHead: 'Column heading', callHead: 'Column heading',
       timer: ['A timer power\'s line', 'n'], cp: ['A command-point power\'s line', 'n'], none: 'When no support is issued', noneSub: 'Under it',
       costs: ['Reserve cost of a squad', 'n'], deploy: 'The button that starts the battle',
     },

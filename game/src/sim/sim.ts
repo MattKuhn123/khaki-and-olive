@@ -21,7 +21,7 @@ import type {
 
 export const DT = 1 / 60
 const ORDER_STANCE: Record<OrderType, Stance> = { move: 'cautious', attack: 'aggressive', defend: 'cautious', fallback: 'aggressive', suppress: 'cautious', flank: 'cautious', escort: 'cautious' }
-const SPECIAL_KEY: Record<SpecialId, string> = { mg: 'G', bazooka: 'Z', tank: 'T', flame: 'F', engineer: 'E' }
+
 // how each unit's weapon fires (a unit's behavior follows its weapon family, not its name)
 /** n offsets `gap` apart, centred on 0: where bombs or fire land along a plane's line. */
 const line = (n: number, gap: number) => Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * gap)
@@ -554,7 +554,7 @@ export class Sim {
     st.readyAt = this.t + S.cooldown; st.called++; this.stats.specialsCalled++
     const men = S.men as UnitKind[]
     const spots = men.map((_, i) => this.world.openPoint(cp.x - 10 + i * 20 + this.R(-4, 4), cp.y + this.R(-6, 6)))
-    const sq = this.makeSquad('khaki', 'special', `${S.short} ${st.called}`, (SPECIAL_KEY[id] ?? S.short[0].toUpperCase()) + st.called, spots, men, { special: id, home: this.mission.anchors.rally })
+    const sq = this.makeSquad('khaki', 'special', `${S.short} ${st.called}`, S.short[0].toUpperCase() + st.called, spots, men, { special: id, home: this.mission.anchors.rally })
     sq.calledAt = this.t
     this.renumber()
     return sq

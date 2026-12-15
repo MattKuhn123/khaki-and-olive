@@ -253,7 +253,7 @@ export function bootcampOn(M: () => BootMap): MissionDef {
         case 'post': {
           const pt = drillPost(sim), at = pt ? { x: pt.x, y: pt.y - pt.r } : undefined
           if (pt && sim.arrivePost === pt.id) return { text: tip('going'), at: { x: pt.x, y: pt.y } }
-          return { text: tip('tap'), at }
+          return { text: tip('tap'), at, tag: pt?.id }
         }
         case 'tank': {
           const baz = khakiSquads(sim).find(q => q.special === 'bazooka')

@@ -59,7 +59,7 @@ export interface TerrainSpec {
 
 /** A tutorial's pointer at the next thing to press: a line for the radio strip, the id of a
  *  button to light up, and a map spot to ring. {Tap} and {Hold} become the right words for the device. */
-export interface Coach { text: string; el?: string; at?: Pt }
+export interface Coach { text: string; el?: string; at?: Pt; /** a command post's id: ring its name tag, wherever the tag is drawn */ tag?: string }
 
 export interface Chip { text: string; short: string; own: '' | 'khaki' | 'olive' | 'alert' }
 /** A point's phone chip in plain words: "Well ✓" when ours, "Fight at Well" when both sides stand in it. */
