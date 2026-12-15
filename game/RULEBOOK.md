@@ -862,6 +862,17 @@ Regenerate with `npm run rulebook`.
 - ✓ Each special is its own type: MG teams pick MG teams, not tanks
 - ✓ The second tap counts only on the same squad, within 350 ms; slower, it is an ordinary tap (a picked card unpicks)
 
+## The look of each kind of ground
+
+- ✓ There are four grounds today: desert, alpine, swamp and town, each with its own name
+- ✓ Every ground sets every look setting (none can be missing or extra)
+- ✓ Every colour is #rrggbb, or #rrggbbaa when see-through
+- ✓ The drawing choices are ones the painter knows
+- ✓ Counts and sizes are never negative; the light share of patches is between 0 and 1
+- ✓ A map with an unknown ground is painted as desert rather than failing
+- ✓ Every look setting is used by the painter, so no dead setting can hide in the file
+- ✓ The terrain lab has a control for every look setting
+
 ## Tank traps
 
 - ✓ Tanks and trucks can't get through anywhere along them; men can
