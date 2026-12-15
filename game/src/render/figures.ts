@@ -44,31 +44,55 @@ const lv = (key: Shared) => K.own[key] ?? LOOK[key]
 function withKit<T>(kind: string, f: () => T): T { const was = K; K = kitOf(kind) ?? BLANK; try { return f() } finally { K = was } }
 
 // ---------- posable parts ----------
-// Head, arms and weapon can each be moved and turned in the unit lab, separately for every pose
-// (walk = standing or walking, fire = firing) and facing (side, front, back). A kit stores them
-// under keys like 'fire.side.weapon'; (px, py) is the pivot the part turns around (neck,
-// shoulder, grip). The lab asks for the pivots of the parts it just drew to place its handles.
-export type PartName = 'head' | 'weapon' | 'arm1' | 'arm2' | 'leg1' | 'leg2' | 'shin1' | 'shin2'
+// Every soldier has the same bones in every pose and facing: head, torso, both arms, both legs
+// and shins, and the weapon. Each can be moved and turned in the unit lab, separately for every
+// pose (walk = standing or walking, fire = firing) and facing (side, front, back). A kit stores
+// them under keys like 'fire.side.weapon'; (px, py) is the pivot the part turns around (neck,
+// shoulder, hip, grip). The torso carries the whole upper body. A bone the sculpt hides (a far
+// arm, a leg behind the body) is left off until it is posed. The lab asks for the pivots of the
+// parts it just drew to place its handles.
+export type PartName = 'head' | 'torso' | 'weapon' | 'arm1' | 'arm2' | 'leg1' | 'leg2' | 'shin1' | 'shin2'
 let POSE = 'walk.side'
 let partLog: { key: string; m: DOMMatrix; px: number; py: number }[] | null = null
 export function logParts() { partLog = [] }
 export function takeParts() { const l = partLog ?? []; partLog = null; return l }
 let REACH = 1 // the posed limb's length (1 = as sculpted)
-function part(name: PartName, px: number, py: number, f: () => void) {
+// the unit lab shows parts that are left off until posed (a far arm, a leg hidden behind the body) faintly
+let GHOSTS = false
+export function showHiddenParts(on: boolean) { GHOSTS = on }
+function part(name: PartName, px: number, py: number, f: () => void, hidden = false) {
   const key = `${POSE}.${name}`, fx = K.parts[key], was = REACH
+  if (hidden && !fx && !GHOSTS) return
   if (partLog && !partLog.some(p => p.key === key)) partLog.push({ key, m: ctx.getTransform(), px, py })
   REACH = fx?.len ?? 1
-  if (!fx) { try { f() } finally { REACH = was } return }
+  if (!fx) { if (hidden) { ctx.save(); ctx.globalAlpha *= 0.35 } try { f() } finally { REACH = was; if (hidden) ctx.restore() } return }
   ctx.save(); ctx.translate(px + fx.x, py + fx.y); ctx.rotate((fx.r * Math.PI) / 180); ctx.translate(-px, -py)
   try { f() } finally { ctx.restore(); REACH = was }
 }
+function mark(name: PartName, px: number, py: number) { const key = `${POSE}.${name}`; if (partLog && !partLog.some(p => p.key === key)) partLog.push({ key, m: ctx.getTransform(), px, py }) }
 // a leg from the hip: [hip, foot] or [hip, knee, foot] with widths [thigh, shin]. It turns at the
 // hip (legN); a bent leg's shin also turns at the knee (shinN) and follows the thigh.
-function leg(n: 1 | 2, p: number[][], w: number[], c: string, ink: string) {
+// A straight leg gets a knee halfway down once its shin is posed.
+function leg(n: 1 | 2, p: number[][], w: number[], c: string, ink: string, hidden = false) {
   part(`leg${n}`, p[0][0], p[0][1], () => {
     const [h, k] = p, kx = h[0] + (k[0] - h[0]) * REACH, ky = h[1] + (k[1] - h[1]) * REACH
+    if (p.length < 3) {
+      const mx = (h[0] + kx) / 2, my = (h[1] + ky) / 2
+      if (!K.parts[`${POSE}.shin${n}`]) {
+        mark(`shin${n}`, mx, my)
+        limb(h[0], h[1], kx, ky, w[0], c, ink)
+        if (K.kneepads) pad(h[0] + (kx - h[0]) * 0.48, h[1] + (ky - h[1]) * 0.48, kx - h[0], ky - h[1], w[0], c, ink)
+        return
+      }
+      limb(h[0], h[1], mx, my, w[0], c, ink)
+      part(`shin${n}`, mx, my, () => {
+        const fx = mx + (kx - mx) * REACH, fy = my + (ky - my) * REACH
+        limb(mx, my, fx, fy, w[0], c, ink)
+        if (K.kneepads) pad(mx, my, fx - mx, fy - my, w[0], c, ink)
+      })
+      return
+    }
     limb(h[0], h[1], kx, ky, w[0], c, ink)
-    if (p.length < 3) { if (K.kneepads) pad(h[0] + (kx - h[0]) * 0.48, h[1] + (ky - h[1]) * 0.48, kx - h[0], ky - h[1], w[0], c, ink); return }
     const f = p[2]; ctx.save(); ctx.translate(kx - k[0], ky - k[1])
     part(`shin${n}`, k[0], k[1], () => {
       const fx = k[0] + (f[0] - k[0]) * REACH, fy = k[1] + (f[1] - k[1]) * REACH
@@ -76,7 +100,7 @@ function leg(n: 1 | 2, p: number[][], w: number[], c: string, ink: string) {
       if (K.kneepads) pad(k[0], k[1], fx - k[0], fy - k[1], w[1] ?? w[0], c, ink)
     })
     ctx.restore()
-  })
+  }, hidden)
 }
 // a modern knee pad: a hard-shell block, wider than the leg, over the knee at (x, y), lined up with the leg (dx, dy)
 function pad(x: number, y: number, dx: number, dy: number, w: number, c: string, ink: string) {
@@ -463,6 +487,20 @@ function shine(x1: number, y1: number, x2: number, y2: number) { ctx.strokeStyle
 
 export type FigKind = 'rifle' | 'rifleAim' | 'mg' | 'bazooka' | 'flame' | 'engineer' | 'engineerWork'
 export type View = 'side' | 'front' | 'back'
+type Soldier = 'rifle' | 'mg' | 'bazooka' | 'flame' | 'engineer'
+
+// ---------- postures ----------
+// Each body stands, kneels or lies prone to move and to fire (an engineer "fires" when he works).
+// The bazooka kneels side-on but stands toward or away, and fires as it is; the flamer fires standing.
+type Posture = 'stand' | 'kneel' | 'prone'
+const BODY_POSTURE: Record<Soldier, { walk: Posture; fire: Posture }> = {
+  rifle: { walk: 'stand', fire: 'kneel' },
+  mg: { walk: 'stand', fire: 'prone' },
+  bazooka: { walk: 'kneel', fire: 'kneel' },
+  flame: { walk: 'stand', fire: 'stand' },
+  engineer: { walk: 'stand', fire: 'kneel' },
+}
+const soldierOf = (kind: FigKind): Soldier => (kind === 'rifleAim' ? 'rifle' : kind === 'engineerWork' ? 'engineer' : kind)
 
 // The whole figure. kind picks the sculpt, view the side we see, prone lays the gunner down,
 // stump draws a broken neck after the head flew off, lit shows the flamer's pilot light.
@@ -472,74 +510,138 @@ export function figure(kind: FigKind, view: View, prone: boolean, P: Pal, stump 
 }
 function figureBody(kind: FigKind, view: View, prone: boolean, P: Pal, stump: boolean, lit: boolean, grimeList: Grime | null) {
   GRIME = grimeList
-  POSE = `${prone || kind === 'rifleAim' || kind === 'engineerWork' ? 'fire' : 'walk'}.${view}`
-  const { col, deep, ink } = P, T = K.gunThick, GL = K.gunLength, sd = K.stride
-  if (kind === 'engineer' || kind === 'engineerWork') { engineerBody(kind === 'engineerWork', view, P, stump); return }
-  if (prone) {
-    if (view === 'side') {
-      baseDisc(-3, 12, 3.2, P); ctx.translate(0, -1.6)
-      leg(1, [[-8, -2.4], [-14, -1.4]], [2.8], deep, ink)
-      gearSide(-8, -2.6, Math.PI / 2 - 0.09, P, true)
-      limb(-8, -2.6, 1, -3.4, 5, col, ink); shine(-7, -4.4, 0, -5)
-      strapsTorso(-8, -2.6, 1, -3.4, 5, P)
-      part('head', 3.4, -3.7, () => headSide(3.4, -6, P))
-      part('weapon', 0.2, -2.4, () => { mgSide(0.2, -2.4, 15.5, -2.6, P); gun(11.5, -2.6, 10.4, 0, 1, ink); gun(11.5, -2.6, 12.8, 0, 1, ink) })
-      part('arm1', 1.4, -4.2, () => arm(1.4, -4.2, 5.6, -3.3, 2, col, ink))
-    } else if (view === 'front') {
-      baseDisc(0, 7.5, 3.3, P); ctx.translate(0, -1.6)
-      limb(0, -4, 0, -10.5, 5, deep, ink)
-      part('head', 0, -3.1, () => headFront(0, -5.6, P))
-      part('weapon', 0, -2.4, () => {
-        gun(0, -3.6, 0, -0.6, 2.8, ink); ctx.strokeStyle = ink; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(0, -2.4); ctx.lineTo(-4, 0.4); ctx.moveTo(0, -2.4); ctx.lineTo(4, 0.4); ctx.stroke()
-        ball(0, -0.6, 1.2 * T, '#111', null)
-      })
-    } else {
-      baseDisc(0, 7.5, 3.3, P); ctx.translate(0, -1.6)
-      part('weapon', 0, -11, () => { gun(0, -11, 0, -11 - 6.5 * GL, 2.4 * T, ink); ctx.strokeStyle = ink; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(-3, -13); ctx.moveTo(0, -15); ctx.lineTo(3, -13); ctx.stroke() })
-      limb(0, -4, 0, -9.5, 5.2, col, ink)
-      strapsFront(6.6, P, true); packBack(7.2, P)
-      part('head', 0, -8, () => headBack(0, -10.4, P))
-      leg(1, [[-2, -4], [-1.8, -0.6]], [2.4], deep, ink); leg(2, [[2, -4], [1.8, -0.6]], [2.4], deep, ink)
-    }
-    return
-  }
+  const body = soldierOf(kind), pose = prone || kind === 'rifleAim' || kind === 'engineerWork' ? 'fire' : 'walk'
+  const posture = BODY_POSTURE[body][pose]
+  POSE = `${pose}.${view}`
+  if (posture === 'prone') { proneBody(body, view, P, lit); return }
   baseDisc(0, 7, 3, P); ctx.translate(0, -1.6)
-  if (kind === 'rifleAim') {
-    // deep crouch: back knee on the ground, sitting low on the heel, rifle low across the chest
+  // the legs: standing, a deep kneel on the back heel, or the bazooka's tall kneel (side-on only)
+  const style = posture === 'stand' ? 'stand' : body === 'bazooka' ? (view === 'side' ? 'tall' : 'stand') : 'deep'
+  legs(style, view, P, body)
+  // the upper body: the unit's own sculpt for this posture, or its standing one moved to the hips
+  const kneelUpper = posture === 'kneel' && (body === 'rifle' || body === 'engineer')
+  const dy = kneelUpper ? 0 : body === 'bazooka' ? (view === 'side' && style === 'stand' ? -2 : 0) : style === 'deep' ? (view === 'side' ? 5.4 : 6.1) : 0
+  const hy = style === 'stand' ? (view === 'side' ? -10 : -10.5) : style === 'tall' ? -8 : view === 'side' ? -4.6 : -4.4
+  part('torso', 0, hy, () => {
+    if (dy) ctx.translate(0, dy)
+    if (body === 'engineer') engineerUpper(kneelUpper, view, P, stump)
+    else if (kneelUpper) rifleKneelUpper(view, P)
+    else standUpper(body, view, P, stump, lit)
+  })
+}
+function legs(style: 'stand' | 'deep' | 'tall', view: View, P: Pal, body: Soldier) {
+  const { col, deep, ink } = P, sd = K.stride
+  if (style === 'tall') { leg(2, [[-1, -8], [-5.5, -3], [-7.5, 0]], [3, 2.6], deep, ink); leg(1, [[0, -8], [4.5, -7], [4.5, 0]], [3, 3], col, ink); dirtLegs([[-7.5, 0, -6.6, -2], [4.5, 0, 4.5, -2.6], [-5.5, -3, -5.5, -3]]); return }
+  if (style === 'deep') {
     if (view === 'side') {
       leg(2, [[-1, -4.6], [-2.6, -0.9], [-7.8, -0.7]], [3, 2.6], deep, ink)
       leg(1, [[0, -4.6], [5.2, -6], [5.4, 0]], [3, 3], col, ink)
-      dirtLegs([[-7.8, -0.7, -4.5, -0.8], [5.4, 0, 5.3, -2.4], [-2.6, -0.9, -2.4, -0.9]])
-      gearSide(0, -4.6, 0.535, P, true)
-      limb(0, -4.6, 3.2, -10, 5.4, col, ink); shine(-1, -5.2, 1.6, -9.4); ctx.save(); ctx.translate(1.8, 4.2); grime(0.9); ctx.restore()
-      part('arm2', 1.8, -10, () => arm(1.8, -10, 2.4, -8.6, 2.1, col, ink))
-      strapsTorso(0, -4.6, 3.2, -10, 5.4, P) // over the far arm: the straps are on the near side
-      part('weapon', -0.5, -9.6, () => rifle(-0.5, -9.6, 15.1, -10.2, P))
-      part('arm1', 3.2, -9.8, () => arm(3.2, -9.8, 8, -9.6, 2.1, col, ink))
-      part('head', 4.6, -10.1, () => headSide(4.6, -12.4, P))
-    } else {
-      const front = view === 'front'
-      leg(1, [[-2, -4], [-3.4, 0]], [3], front ? deep : col, ink); leg(2, [[2, -4.2], [3.6, -3], [3.4, 0]], [3, 3], front ? col : deep, ink)
-      dirtLegs([[-3.4, 0, -3, -2.4], [3.4, 0, 3.4, -2.2]])
-      if (!front) part('weapon', 1.2, -9.2, () => rifle(1.2, -9.2, 1.9, -19.2, P))
-      limb(0, -4.4, 0, -9.4, 6.4, col, ink); ctx.save(); ctx.translate(0, 3.6); grime(1.4); ctx.restore()
-      strapsFront(6.6, P, !front)
-      if (front) {
-        part('head', 1.3, -9.5, () => headFront(1.3, -12, P))
-        part('arm1', -2.8, -8.8, () => arm(-2.8, -8.8, 0.4, -8.4, 2.1, col, ink)); part('arm2', 2.8, -9.2, () => arm(2.8, -9.2, 1.4, -8.6, 2.1, col, ink))
-        part('weapon', 1, -8.6, () => { ball(1, -8.6, 1.7 * T, P.deep, ink, 0.7); ball(1, -8.6, 0.8 * T, '#111') })
-      } else {
-        packBack(7.2, P)
-        part('arm1', 2.6, -9.2, () => arm(2.6, -9.2, 1.6, -10.9, 2.1, col, ink))
-        part('head', 0.3, -9.4, () => headBack(0.3, -11.8, P))
-      }
+      dirtLegs(body === 'engineer' ? [[-7.8, -0.7, -4.5, -0.8], [5.4, 0, 5.3, -2.4]] : [[-7.8, -0.7, -4.5, -0.8], [5.4, 0, 5.3, -2.4], [-2.6, -0.9, -2.4, -0.9]])
+      return
     }
+    const front = view === 'front'
+    leg(1, [[-2, -4], [-3.4, 0]], [3], front ? deep : col, ink); leg(2, [[2, -4.2], [3.6, -3], [3.4, 0]], [3, 3], front ? col : deep, ink)
+    dirtLegs([[-3.4, 0, -3, -2.4], [3.4, 0, 3.4, -2.2]])
     return
   }
+  if (view === 'side') { leg(2, [[-0.5, -10], [-4.5 * sd, 0]], [3], deep, ink); leg(1, [[0.5, -10], [4 * sd, 0]], [3], col, ink); dirtLegs([[-4.5 * sd, 0, -3.7 * sd, -2.8], [4 * sd, 0, 3.4 * sd, -2.8]]); return }
+  const front = view === 'front'
+  leg(1, [[-1.2, -10], [-3 * sd, 0]], [3], front ? deep : col, ink); leg(2, [[1.2, -10], [3 * sd, 0]], [3], front ? col : deep, ink); dirtLegs([[-3 * sd, 0, -2.6 * sd, -3], [3 * sd, 0, 2.6 * sd, -3]])
+}
+// arms behind the back (or the far arm hidden by the body) are left off until they are posed
+function backArms(y: number, col: string, ink: string, w = 2.1) {
+  part('arm1', -2.8, y, () => arm(-2.8, y, -3.6, y + 4.4, w, col, ink), true); part('arm2', 2.8, y, () => arm(2.8, y, 3.6, y + 4.4, w, col, ink), true)
+}
+// prone: lying flat on the belly, weapon out in front
+function proneBody(body: Soldier, view: View, P: Pal, lit: boolean) {
+  const { col, deep, ink } = P, T = K.gunThick, GL = K.gunLength
+  if (view === 'side') {
+    baseDisc(-3, 12, 3.2, P); ctx.translate(0, -1.6)
+    leg(2, [[-8, -3.4], [-14, -2.6]], [2.8], deep, ink, true)
+    leg(1, [[-8, -2.4], [-14, -1.4]], [2.8], deep, ink)
+    part('torso', -8, -2.6, () => {
+      gearSide(-8, -2.6, Math.PI / 2 - 0.09, P, true)
+      if (body === 'flame') { ctx.save(); ctx.translate(-5, -5.4); ctx.rotate(Math.PI / 2 - 0.09); tanksSide(0, 0, P); ctx.restore() }
+      limb(-8, -2.6, 1, -3.4, 5, col, ink); shine(-7, -4.4, 0, -5)
+      strapsTorso(-8, -2.6, 1, -3.4, 5, P)
+      part('arm2', 0.4, -4.4, () => arm(0.4, -4.4, 4.8, -3.8, 2, deep, ink), true)
+      part('head', 3.4, -3.7, () => headSide(3.4, -6, P))
+      part('weapon', 0.2, -2.4, () => {
+        if (body === 'mg') { mgSide(0.2, -2.4, 15.5, -2.6, P); gun(11.5, -2.6, 10.4, 0, 1, ink); gun(11.5, -2.6, 12.8, 0, 1, ink) }
+        else if (body === 'rifle') rifle(-1, -3, 13.5, -3.4, P)
+        else if (body === 'bazooka') tube(-6, -4.8, 10, -5.2, P)
+        else if (body === 'flame') wand(1, -2.6, 12, -2.8, P, lit)
+        else shovel(1, -2.6, 13, -1.4, P)
+      })
+      part('arm1', 1.4, -4.2, () => arm(1.4, -4.2, 5.6, -3.3, 2, col, ink))
+    })
+  } else if (view === 'front') {
+    baseDisc(0, 7.5, 3.3, P); ctx.translate(0, -1.6)
+    leg(1, [[-1.4, -10], [-1.6, -13]], [2.4], deep, ink, true); leg(2, [[1.4, -10], [1.6, -13]], [2.4], deep, ink, true)
+    part('torso', 0, -10.5, () => {
+      limb(0, -4, 0, -10.5, 5, deep, ink)
+      part('head', 0, -3.1, () => headFront(0, -5.6, P))
+      part('arm1', -2.4, -4.2, () => arm(-2.4, -4.2, -3.6, -1.4, 2, col, ink), true); part('arm2', 2.4, -4.2, () => arm(2.4, -4.2, 3.6, -1.4, 2, col, ink), true)
+      part('weapon', 0, -2.4, () => {
+        if (body === 'mg') {
+          gun(0, -3.6, 0, -0.6, 2.8, ink); ctx.strokeStyle = ink; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(0, -2.4); ctx.lineTo(-4, 0.4); ctx.moveTo(0, -2.4); ctx.lineTo(4, 0.4); ctx.stroke()
+          ball(0, -0.6, 1.2 * T, '#111', null)
+        } else if (body === 'bazooka') { ball(0, -1.6, 2.8 * T, deep, ink, 0.8); ball(0, -1.6, 1.5 * T, '#111') }
+        else if (body === 'flame') { ball(0, -1.6, 1.6, deep, ink, 0.6); ball(0, -1.6, 0.8, '#111'); if (lit) ball(0, -1.6, 1.5, 'rgba(255,170,60,.95)') }
+        else { ball(0, -1.6, 1.7 * T, deep, ink, 0.7); ball(0, -1.6, 0.8 * T, '#111') }
+      })
+    })
+  } else {
+    baseDisc(0, 7.5, 3.3, P); ctx.translate(0, -1.6)
+    part('torso', 0, -4, () => {
+      part('weapon', 0, -11, () => {
+        if (body === 'mg') { gun(0, -11, 0, -11 - 6.5 * GL, 2.4 * T, ink); ctx.strokeStyle = ink; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(-3, -13); ctx.moveTo(0, -15); ctx.lineTo(3, -13); ctx.stroke() }
+        else if (body === 'bazooka') gun(0, -11, 0, -11 - 6 * GL, 3.4 * T, ink)
+        else if (body === 'engineer') shovel(0, -10, 0, -17, P)
+        else gun(0, -11, 0, -11 - 5.5 * GL, (body === 'flame' ? 1.6 : 1.4) * T, ink)
+      })
+      if (body === 'flame') tanksBack(0, -4.4, P)
+      limb(0, -4, 0, -9.5, 5.2, col, ink)
+      strapsFront(6.6, P, true); packBack(7.2, P)
+      part('arm1', -2.6, -8.6, () => arm(-2.6, -8.6, -4, -11.6, 2, col, ink), true); part('arm2', 2.6, -8.6, () => arm(2.6, -8.6, 4, -11.6, 2, col, ink), true)
+      part('head', 0, -8, () => headBack(0, -10.4, P))
+    })
+    leg(1, [[-2, -4], [-1.8, -0.6]], [2.4], deep, ink); leg(2, [[2, -4], [1.8, -0.6]], [2.4], deep, ink)
+  }
+}
+// the rifleman's kneeling upper body: rifle low across the chest
+function rifleKneelUpper(view: View, P: Pal) {
+  const { col, ink } = P, T = K.gunThick
+  if (view === 'side') {
+    gearSide(0, -4.6, 0.535, P, true)
+    limb(0, -4.6, 3.2, -10, 5.4, col, ink); shine(-1, -5.2, 1.6, -9.4); ctx.save(); ctx.translate(1.8, 4.2); grime(0.9); ctx.restore()
+    part('arm2', 1.8, -10, () => arm(1.8, -10, 2.4, -8.6, 2.1, col, ink))
+    strapsTorso(0, -4.6, 3.2, -10, 5.4, P) // over the far arm: the straps are on the near side
+    part('weapon', -0.5, -9.6, () => rifle(-0.5, -9.6, 15.1, -10.2, P))
+    part('arm1', 3.2, -9.8, () => arm(3.2, -9.8, 8, -9.6, 2.1, col, ink))
+    part('head', 4.6, -10.1, () => headSide(4.6, -12.4, P))
+    return
+  }
+  const front = view === 'front'
+  if (!front) part('weapon', 1.2, -9.2, () => rifle(1.2, -9.2, 1.9, -19.2, P))
+  limb(0, -4.4, 0, -9.4, 6.4, col, ink); ctx.save(); ctx.translate(0, 3.6); grime(1.4); ctx.restore()
+  strapsFront(6.6, P, !front)
+  if (front) {
+    part('head', 1.3, -9.5, () => headFront(1.3, -12, P))
+    part('arm1', -2.8, -8.8, () => arm(-2.8, -8.8, 0.4, -8.4, 2.1, col, ink)); part('arm2', 2.8, -9.2, () => arm(2.8, -9.2, 1.4, -8.6, 2.1, col, ink))
+    part('weapon', 1, -8.6, () => { ball(1, -8.6, 1.7 * T, P.deep, ink, 0.7); ball(1, -8.6, 0.8 * T, '#111') })
+  } else {
+    packBack(7.2, P)
+    part('arm2', -2.6, -9.2, () => arm(-2.6, -9.2, -1.6, -6, 2.1, col, ink), true)
+    part('arm1', 2.6, -9.2, () => arm(2.6, -9.2, 1.6, -10.9, 2.1, col, ink))
+    part('head', 0.3, -9.4, () => headBack(0.3, -11.8, P))
+  }
+}
+// the standing upper body of the rifleman, gunner, bazooka (sculpted on its tall kneel) and flamer
+function standUpper(kind: Soldier, view: View, P: Pal, stump: boolean, lit: boolean) {
+  const { col, deep, ink } = P, T = K.gunThick, GL = K.gunLength
   if (view === 'side') {
     const kneel = kind === 'bazooka'
-    if (kneel) { leg(2, [[-1, -8], [-5.5, -3], [-7.5, 0]], [3, 2.6], deep, ink); leg(1, [[0, -8], [4.5, -7], [4.5, 0]], [3, 3], col, ink); dirtLegs([[-7.5, 0, -6.6, -2], [4.5, 0, 4.5, -2.6], [-5.5, -3, -5.5, -3]]) }
-    else { leg(2, [[-0.5, -10], [-4.5 * sd, 0]], [3], deep, ink); leg(1, [[0.5, -10], [4 * sd, 0]], [3], col, ink); dirtLegs([[-4.5 * sd, 0, -3.7 * sd, -2.8], [4 * sd, 0, 3.4 * sd, -2.8]]) }
     const hy = kneel ? -8 : -10, top = kneel ? -14.5 : -16.5
     // the upper body leans forward from the hip
     if (K.lean) { ctx.translate(0, hy); ctx.rotate(K.lean * Math.PI / 180); ctx.translate(0, -hy) }
@@ -559,14 +661,13 @@ function figureBody(kind: FigKind, view: View, prone: boolean, P: Pal, stump: bo
       part('weapon', -2.5, -12, () => { mgSide(-2.5, -12, 14, -13, P); const bx = -2.5 + 12.5 * GL; gun(bx, -12.8, bx - 1.5, -8.6, 1, ink); gun(bx, -12.8, bx + 1.8, -8.6, 1, ink) })
       part('arm2', 1.2, -15.6, () => arm(1.2, -15.6, -1.5, -12.2, 2.3, col, ink)); part('arm1', 1.6, -15.4, () => arm(1.6, -15.4, 6, -12.6, 2.3, col, ink))
     }
-    if (kind === 'bazooka') { hd(1.2, -17.4); part('weapon', 0.5, -16, () => tube(-8.5, -15.6, 9.5, -16.4, P)); part('arm1', 1.4, -13, () => arm(1.4, -13, 4.5, -15, 2.1, col, ink)) }
+    if (kind === 'bazooka') { hd(1.2, -17.4); part('arm2', 0.6, -13.4, () => arm(0.6, -13.4, -2.8, -15.4, 2.1, deep, ink), true); part('weapon', 0.5, -16, () => tube(-8.5, -15.6, 9.5, -16.4, P)); part('arm1', 1.4, -13, () => arm(1.4, -13, 4.5, -15, 2.1, col, ink)) }
     if (kind === 'flame') {
       hd(1.6, -19.2)
       part('weapon', 1, -11, () => { ctx.strokeStyle = ink; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(-3.4, -9.6); ctx.quadraticCurveTo(-1, -6, 2, -10.4); ctx.stroke(); wand(1, -11, 12, -10, P, lit) })
       part('arm2', 0.8, -15.4, () => arm(0.8, -15.4, 2, -11.2, 2.2, col, ink)); part('arm1', 1.4, -15.2, () => arm(1.4, -15.2, 6.4, -10.6, 2.2, col, ink))
     }
   } else if (view === 'front') {
-    leg(1, [[-1.2, -10], [-3 * sd, 0]], [3], deep, ink); leg(2, [[1.2, -10], [3 * sd, 0]], [3], col, ink); dirtLegs([[-3 * sd, 0, -2.6 * sd, -3], [3 * sd, 0, 2.6 * sd, -3]])
     if (kind === 'flame' && K.gun !== 'single' && K.gun !== 'modern') { ctx.fillStyle = STEEL; ctx.fillRect(-4.6, -16, 1.6, 5); ctx.fillRect(3, -16, 1.6, 5) }
     limb(0, -10.5, 0, -16.5, 6.2, col, ink); shine(-2.2, -11, -2.2, -15.6); grime(1.4)
     strapsFront(0, P, false)
@@ -594,13 +695,13 @@ function figureBody(kind: FigKind, view: View, prone: boolean, P: Pal, stump: bo
         else { ball(3.6, -17.2, 2.8 * T, deep, ink, 0.8); ball(3.6, -17.2, 1.5 * T, '#111') }
       })
       part('arm1', -2.8, -16, () => arm(-2.8, -16, -1.6, -13, 2.1, col, ink))
+      part('arm2', 2.8, -16, () => arm(2.8, -16, 3.4, -17.6, 2.1, col, ink), true)
     }
     if (kind === 'flame') {
       hf(0); part('arm1', -2.8, -16, () => arm(-2.8, -16, -0.6, -11.6, 2.2, col, ink)); part('arm2', 2.8, -16, () => arm(2.8, -16, 0.8, -11, 2.2, col, ink))
       part('weapon', 0.2, -10.6, () => { ball(0.2, -10.6, 1.6, P.deep, ink, 0.6); ball(0.2, -10.6, 0.8, '#111'); if (lit) ball(0.2, -10.6, 1.5, 'rgba(255,170,60,.95)') })
     }
   } else {
-    leg(1, [[-1.2, -10], [-3 * sd, 0]], [3], col, ink); leg(2, [[1.2, -10], [3 * sd, 0]], [3], deep, ink); dirtLegs([[-3 * sd, 0, -2.6 * sd, -3], [3 * sd, 0, 2.6 * sd, -3]])
     if (kind === 'rifle') part('weapon', 4.6, -15.8, () => rifle(4.6, -15.8, -8.0, -10.8, P))
     if (kind === 'mg') part('weapon', -1.5, -12, () => { const w = K.gun === 'light' ? 2.2 : K.gun === 'lmg' ? 2.8 : 3.8; gun(-1.5, -12, -1.5 + 6.3 * GL, -12 - 12.5 * GL, w * T, ink); if (K.gun !== 'light') for (let i = 0; i < 3; i++) ball(0.5 + i * 1.3, -16 - i * 2.5, 0.5, P.light) })
     limb(0, -10.5, 0, -16.5, 6.2, col, ink); grime(1.4)
@@ -608,6 +709,8 @@ function figureBody(kind: FigKind, view: View, prone: boolean, P: Pal, stump: bo
     packBack(0, P)
     if (kind === 'flame') tanksBack(0, -10.4, P)
     if (kind === 'mg' && K.gun !== 'lmg') part('weapon', -1.5, -12, () => belt([[2.8, -11], [3.6, -9.6], [4, -8]]))
+    if (kind === 'flame') part('weapon', 2.6, -11, () => wand(2.6, -11, 3.4, -17, P, false), true)
+    backArms(-16, col, ink, kind === 'mg' ? 2.3 : 2.1)
     part('head', 0, -16.8, () => headBack(0, -19.3, P))
     if (kind === 'bazooka') part('weapon', 3.8, -17.6, () => {
       limb(3.8, -17.4, 3.4, -15.2, 3.8 * T, deep, ink)
@@ -617,14 +720,10 @@ function figureBody(kind: FigKind, view: View, prone: boolean, P: Pal, stump: bo
 }
 // The engineer: shovel over the shoulder on the march; kneeling, digging with it, at a job (`work`).
 // His pistol stays in its holster: he only fights when he has to.
-function engineerBody(work: boolean, view: View, P: Pal, stump: boolean) {
-  const { col, deep, ink } = P, sd = K.stride
-  baseDisc(0, 7, 3, P); ctx.translate(0, -1.6)
+function engineerUpper(work: boolean, view: View, P: Pal, stump: boolean) {
+  const { col, ink } = P
   if (view === 'side') {
     if (work) {
-      leg(2, [[-1, -4.6], [-2.6, -0.9], [-7.8, -0.7]], [3, 2.6], deep, ink)
-      leg(1, [[0, -4.6], [5.2, -6], [5.4, 0]], [3, 3], col, ink)
-      dirtLegs([[-7.8, -0.7, -4.5, -0.8], [5.4, 0, 5.3, -2.4]])
       gearSide(0, -4.6, 0.7, P, true)
       limb(0, -4.6, 4, -9.6, 5.4, col, ink); shine(-1, -5.2, 2, -9)
       holster(-1.2, -5.6, P)
@@ -636,7 +735,6 @@ function engineerBody(work: boolean, view: View, P: Pal, stump: boolean) {
       part('head', 5.6, -9.7, () => headSide(5.6, -12, P))
       return
     }
-    leg(2, [[-0.5, -10], [-4.5 * sd, 0]], [3], deep, ink); leg(1, [[0.5, -10], [4 * sd, 0]], [3], col, ink); dirtLegs([[-4.5 * sd, 0, -3.7 * sd, -2.8], [4 * sd, 0, 3.4 * sd, -2.8]])
     packSide(-10, P)
     limb(0, -10, 1, -16.5, 5.4, col, ink); shine(-1.4, -10.5, -0.6, -15.5); ctx.save(); ctx.translate(0.5, 0); grime(0.9); ctx.restore()
     holster(-1.4, -11, P)
@@ -650,8 +748,6 @@ function engineerBody(work: boolean, view: View, P: Pal, stump: boolean) {
   }
   const front = view === 'front'
   if (work) {
-    leg(1, [[-2, -4], [-3.4, 0]], [3], front ? deep : col, ink); leg(2, [[2, -4.2], [3.6, -3], [3.4, 0]], [3, 3], front ? col : deep, ink)
-    dirtLegs([[-3.4, 0, -3, -2.4], [3.4, 0, 3.4, -2.2]])
     if (!front) part('weapon', 0.6, -8.6, () => shovel(0.6, -8.6, 0.8, 1.4, P))
     limb(0, -4.4, 0, -9.4, 6.4, col, ink); ctx.save(); ctx.translate(0, 3.6); grime(1.4); ctx.restore()
     strapsFront(6.6, P, !front)
@@ -662,12 +758,12 @@ function engineerBody(work: boolean, view: View, P: Pal, stump: boolean) {
       part('arm1', -2.8, -8.8, () => arm(-2.8, -8.8, 0, -6.4, 2.1, col, ink)); part('arm2', 2.8, -9.2, () => arm(2.8, -9.2, 1.2, -4.6, 2.1, col, ink))
     } else {
       packBack(7.2, P)
+      part('arm2', -2.6, -9.2, () => arm(-2.6, -9.2, -1, -6, 2.1, col, ink), true)
       part('arm1', 2.6, -9.2, () => arm(2.6, -9.2, 1, -6, 2.1, col, ink))
       part('head', 0.3, -9.4, () => headBack(0.3, -11.8, P))
     }
     return
   }
-  leg(1, [[-1.2, -10], [-3 * sd, 0]], [3], front ? deep : col, ink); leg(2, [[1.2, -10], [3 * sd, 0]], [3], front ? col : deep, ink); dirtLegs([[-3 * sd, 0, -2.6 * sd, -3], [3 * sd, 0, 2.6 * sd, -3]])
   if (!front) part('weapon', -2.6, -12, () => shovel(-2.2, -12.4, 3.4, -22.6, P))
   limb(0, -10.5, 0, -16.5, 6.2, col, ink); shine(-2.2, -11, -2.2, -15.6); grime(1.4)
   strapsFront(0, P, !front)
@@ -677,7 +773,7 @@ function engineerBody(work: boolean, view: View, P: Pal, stump: boolean) {
     part('head', 0, -16.8, () => headFront(0, -19.3, P))
     part('weapon', 3.4, -11.6, () => shovel(3.2, -12, -2.4, -22.4, P))
     part('arm1', -2.8, -16, () => arm(-2.8, -16, -3.4, -13.4, 2.1, col, ink)); part('arm2', 2.8, -16, () => arm(2.8, -16, 3.4, -12.6, 2.1, col, ink))
-  } else part('head', 0, -16.8, () => headBack(0, -19.3, P))
+  } else { backArms(-16, col, ink); part('head', 0, -16.8, () => headBack(0, -19.3, P)) }
 }
 // a holstered pistol on the hip, side-on
 function holster(x: number, y: number, P: Pal) { ctx.fillStyle = P.deep; ctx.strokeStyle = P.ink; ctx.lineWidth = 0.5; rr(x - 1.2, y, 2.4, 3.4, 0.6); ctx.fill(); ctx.stroke() }
