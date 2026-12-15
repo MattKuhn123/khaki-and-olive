@@ -801,6 +801,7 @@ Regenerate with `npm run rulebook`.
 - ✓ Men and tanks can reach every objective from the start, and olive can get in from every entry
 - ✓ Olive's steps all point at things the map really has
 - ✓ Khaki doesn't always start in the same place: edges, corners, sometimes mid-map
+- ✓ Skirmish has no intentional tricks: no wire, mines, traps, pillboxes, flak, rescues or engineers
 - ✓ Hold maps come in two phases: outer objectives first, then a main one shows up, and olive hits back when you take ground
 - ✓ Every map has at least two olive entries, an objective or targets or a road to drive, and a full squad roster
 
