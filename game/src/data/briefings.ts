@@ -323,7 +323,7 @@ export const CAMPAIGNS: Campaign[] = [
       { mission: 'c-breakwire', where: 'Wire belt' },
       { mission: 'c-stopwatch', where: 'Steel in the pass' },
     ] },
-  { tab: 'Capital', title: 'The capital', line: 'This is where it ends. We take back the capital, street by street.',
+  { tab: 'Town', title: 'The capital', line: 'This is where it ends. We take back the capital, street by street.',
     slots: [
       { mission: 'c-brickyard', where: 'Canal town' },
       { mission: 'c-lantern', where: 'Village' },

@@ -24,6 +24,8 @@ import { customMission } from './custom'
 
 export type SkirmishGoal = 'hold' | 'destroy' | 'escort' | 'survive'
 export const SK_BIOMES: Biome[] = ['desert', 'alpine', 'swamp', 'urban']
+/** Order the Ground chips show, the same as the campaign tabs. (SK_BIOMES keeps its order: it numbers the codes.) */
+export const SK_SHOWN: Biome[] = ['desert', 'swamp', 'alpine', 'urban']
 export const SK_GOALS: SkirmishGoal[] = ['hold', 'destroy', 'escort', 'survive']
 export const SK_TIERS: Tier[] = ['easy', 'medium', 'hard']
 /** The word at the front of a battle code, for each ground. */
@@ -500,7 +502,7 @@ function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = fals
   const opName = pick(r, OP_NAMES)
   const pitch = goal === 'hold' ? `Take the ${points.filter(p => !p.base && !p.later).map(p => p.name).join(' and the ')}. Hold them, then take the ${points.find(p => p.later)!.name}.`
     : goal === 'destroy' ? `Blow up the ${targets.map(t => t.name.toLowerCase()).join(', the ').replace(/, the ([^,]*)$/, ' and the $1')}.`
-    : goal === 'escort' ? `Get two of three trucks down the road to the ${points.find(p => p.id === 'end')!.name}.`
+    : goal === 'escort' ? `Drive two of the three trucks down the road to the ${points.find(p => p.id === 'end')!.name}.`
     : `Hold the ${points[0].name} for ${Math.floor((easy ? 300 : hard ? 420 : 360) / 60)} minutes.`
   const tips: string[] = []
   if (biome === 'urban') tips.push('Flamers clear houses fast.')
@@ -619,7 +621,7 @@ export function skirmishBriefing(m: CustomMap): { orders: string; marks: import(
   const LINES: Record<SkirmishGoal, string> = {
     hold: 'Take the ground, hold it, and be ready for more.',
     destroy: 'Get in, blow it all up, get the job done.',
-    escort: 'The trucks go through. Make sure of it.',
+    escort: 'Keep them rolling and clear the road ahead.',
     survive: 'Dig in. Nobody falls back.',
   }
   return { orders: `${m.briefing.pitch} ${LINES[m.goal.type as SkirmishGoal]}`, marks }
