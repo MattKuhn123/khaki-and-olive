@@ -23,7 +23,7 @@ const isNew = (id: string) => !(id in DEFAULT.units)
 // ---------------- the building blocks ----------------
 const BODIES: [Body, string][] = [['rifle', 'Rifleman (kneels to fire)'], ['mg', 'Machine gunner (lies down to fire)'], ['bazooka', 'Bazooka man (kneels with a tube)'], ['flame', 'Flamer (tanks on the back)'], ['engineer', 'Engineer (shovel; kneels to work)'], ['tank', 'Tank']]
 const FAMILIES: [Family, string][] = [['bullet', 'Aimed shots'], ['burst', 'Machine-gun bursts (pin men down)'], ['rocket', 'Rockets (blast, great vs tanks)'], ['flame', 'Flame cone (never misses, ignores cover)'], ['shell', 'Tank shells (blast where they land)']]
-const GAME_WEAPON: Record<string, string> = { rifle: 'Rifle', mg: 'Machine gun', bazooka: 'Bazooka rocket', cannon: 'Tank cannon', flame: 'Flamethrower' }
+const GAME_WEAPON: Record<string, string> = { rifle: 'Rifle', mg: 'Machine gun', bazooka: 'Bazooka rocket', cannon: 'Tank cannon', lcannon: 'Light tank gun', pistol: 'Pistol', flame: 'Flamethrower' }
 // a starting weapon for each family: the game's own weapon of that family
 const FAMILY_BASE: Record<Family, string> = { bullet: 'rifle', burst: 'mg', rocket: 'bazooka', flame: 'flame', shell: 'cannon' }
 // which numbers each family uses, with slider ranges

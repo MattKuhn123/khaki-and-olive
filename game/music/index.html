@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Music Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Barlow+Condensed:wght@400;500;600;700&display=swap">
+<style>
+/* The soundtrack library: a bar across the top (add a song, send), then one card per song. Same dark table look as the other labs. */
+:root{
+  --table:#1b1d16; --panel:#24271d; --panel-2:#2d3125; --line:#41463a; --text:#ebe4cf; --muted:#a29c86;
+  --khaki:#cdb47b; --ink:#231f12; --orange:#e27a3b;
+  --f-display:"Saira Stencil One","Arial Black",Impact,sans-serif;
+  --f-body:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+input[type=range]{touch-action:pan-y}
+[hidden]{display:none!important}
+body{margin:0;background:var(--table);color:var(--text);font:500 15px/1.25 var(--f-body)}
+.wrap{max-width:1100px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-right,0px)) 32px max(16px,env(safe-area-inset-left,0px))}
+.top{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:12px;margin-bottom:12px;display:flex;flex-direction:column;gap:8px}
+h1{margin:0;font:400 22px var(--f-display);letter-spacing:.05em;color:var(--khaki)}
+h2{margin:14px 0 6px;font:600 13px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.note{margin:2px 0 0;color:var(--muted);font-size:14px}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+#changed{color:var(--khaki);font-size:14px}
+#copied{color:var(--muted);font-size:14px}
+#copytext{width:100%;height:110px;background:var(--table);color:var(--text);border:1px solid var(--line);font:12px ui-monospace,monospace}
+.add{display:grid;grid-template-columns:minmax(0,1fr) 220px auto;gap:8px;align-items:start}
+.add textarea,.add input,.name{font:500 14px var(--f-body);color:var(--text);background:var(--table);border:1px solid var(--line);border-radius:4px;padding:6px 8px;min-height:34px;width:100%}
+.add textarea{height:34px;resize:vertical}
+#addmsg{font-size:14px}
+#addmsg.bad{color:var(--orange)}
+#addmsg.ok{color:var(--khaki)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:10px 12px;margin-bottom:8px}
+.card.changed{border-left:3px solid var(--orange)}
+.card.fresh{border-left:3px solid var(--khaki)}
+.head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+.head .name{font-weight:700;font-size:17px;letter-spacing:.03em}
+.facts{margin:6px 0 0;color:var(--muted);font-size:14px;display:flex;flex-wrap:wrap;gap:4px 14px}
+.facts b{color:var(--text);font-weight:600}
+.flag{color:var(--ink);background:var(--orange);border-radius:3px;padding:1px 7px;font-weight:700;font-size:12.5px;letter-spacing:.06em;text-transform:uppercase}
+.ok{color:var(--muted)}
+.play{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.mixer{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:14px}
+.mixer input{width:150px;accent-color:var(--khaki)}
+details{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
+summary{cursor:pointer;font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:13px;color:var(--muted)}
+.chan{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:3px 0}
+.seg{display:flex;flex-wrap:wrap;gap:2px}
+.seg button{letter-spacing:.02em;padding:4px 9px;min-height:30px}
+.seg button[aria-pressed=true]{background:var(--khaki);color:var(--ink);border-color:var(--khaki)}
+.used{margin:6px 0 0;font-size:14px}
+.used.none{color:var(--muted)}
+.warn{margin:6px 0 0;font-size:14px;color:var(--orange)}
+button{font:600 14px var(--f-body);letter-spacing:.04em;text-transform:uppercase;color:var(--text);background:var(--panel-2);border:1px solid var(--line);border-radius:4px;padding:7px 12px;cursor:pointer;min-height:34px}
+button:hover{border-color:var(--khaki)}
+button.primary{background:var(--khaki);color:var(--ink);border-color:var(--khaki)}
+button.danger{border-color:var(--orange);color:var(--orange)}
+button.danger.sure{background:var(--orange);color:var(--ink)}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,textarea:focus-visible{outline:2px solid var(--khaki);outline-offset:2px}
+@media (max-width:760px){ .add{grid-template-columns:1fr} .head{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Music lab</h1>
+      <p class="note">The soundtrack library. Make songs in BeepBox, paste the link here to add one, and take out the ones you don't want. This lab only decides what is available: each map's Mission tab (map lab) and the title lab pick which song plays. Changes stay in this browser until you press Send to game.</p>
+    </div>
+    <div class="add">
+      <textarea id="link" rows="1" placeholder="Paste a BeepBox link (the whole address from beepbox.co)" aria-label="BeepBox link"></textarea>
+      <input id="newname" placeholder="Name (e.g. Theme 6 · Swamp)" aria-label="Song name">
+      <button class="primary" id="add">Add song</button>
+    </div>
+    <div id="addmsg" role="status"></div>
+    <div class="btns"><button id="send" title="Opens a GitHub issue with your changes; it gets a pull request link">Send to game</button><button id="copy">Copy settings</button><button id="reset">Reset all</button></div>
+    <div><span id="changed"></span> <span id="copied" role="status"></span></div>
+    <textarea id="copytext" hidden aria-label="Settings to copy"></textarea>
+  </div>
+  <h2>Songs behind a mission or the title screen</h2>
+  <div id="themes"></div>
+  <h2>Stings (play once when a mission is won or lost)</h2>
+  <p class="note">The two stings are fixed for now: you can play them here, but not add or remove them.</p>
+  <div id="stings"></div>
+</div>
+<script type="module" src="../src/music-lab.ts"></script>
+</body>
+</html>

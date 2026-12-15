@@ -8,7 +8,7 @@ import { guardSliders } from './lab-touch'
 import { HUD } from './data/hud'
 import { fill, POWERS, type PowerLook } from './data/powers'
 import { SOUNDS } from './data/sounds'
-import { STATS, type PowerId, type UnitKind } from './data/stats'
+import { bodyOf, STATS, type PowerId, type UnitKind } from './data/stats'
 import type { MissionDef, ObstacleSpec } from './missions/types'
 import { Renderer } from './render/renderer'
 import { DT, Sim } from './sim/sim'
@@ -220,7 +220,7 @@ function buildPane() {
 
 function menRow() {
   head('Who jumps')
-  const men = P('para').men as UnitKind[], kinds = Object.keys(STATS.units).filter(u => u !== 'tank') as UnitKind[]
+  const men = P('para').men as UnitKind[], kinds = Object.keys(STATS.units).filter(u => bodyOf(u) !== 'tank') as UnitKind[]
   const row = document.createElement('div'); row.className = 'row wide' + (isChanged('stats', ['powers', 'para', 'men']) ? ' changed' : '')
   const box = document.createElement('div'); box.className = 'men'; row.appendChild(box)
   const draw = () => {

@@ -1,5 +1,6 @@
 // The title lab: every setting in src/data/title.ts as a slider, colour, switch or text box, applied
 // live to the real game's title screen in a phone frame and a laptop frame. Send to game or Copy settings.
+import { THEMES } from './data/songs'
 import { TITLE, titleDefaults, type TitleSettings } from './data/title'
 import { mountLabNav } from './ui/lab-nav'
 import { wireSend } from './ui/lab-send'
@@ -35,7 +36,7 @@ const CTLS: Ctl[] = [
   { kind: 'text', path: 'words.press', label: 'Asleep text' },
   { kind: 'text', path: 'words.start', label: 'Start button' },
   { kind: 'range', path: 'words.blink', label: 'Blink', min: 0.4, max: 4, step: 0.1, unit: 's' },
-  { kind: 'enum', path: 'music.theme', label: 'Theme', options: [['theme1', '1'], ['theme2', '2'], ['theme5', '5']], help: 'Themes in the game today' },
+  { kind: 'enum', path: 'music.theme', label: 'Theme', options: Object.entries(THEMES).map(([id, t]) => [id, t.name] as [string, string]), help: 'Songs in the soundtrack (add or remove them in the music lab)' },
   { kind: 'range', path: 'music.outroFrom', label: 'Outro from bar', min: 0, max: 40, step: 1, help: 'Start jumps here when pressed (counted from 0)' },
   { kind: 'range', path: 'music.outroTo', label: 'Outro stops at bar', min: 0, max: 40, step: 1 },
   { kind: 'head', label: 'Camera pan' },

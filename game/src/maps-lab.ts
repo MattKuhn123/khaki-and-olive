@@ -5,6 +5,8 @@
 // sections to paste to Claude; nothing is saved to the game from here.
 // Boot camp is here too (MAPS.bootcamp): its ground, plus a Drills tab for the drill order, each
 // drill's olive and every line Command says.
+import { themeId } from './audio/theme'
+import { THEMES } from './data/songs'
 import { audioInit, sfx } from './audio/audio'
 import { Bot, type BotStyle } from './bot/bot'
 import { loadPlans, needsWho, PlanBot, storePlans, type Do, type Plan, type Step, type When } from './bot/plan'
@@ -16,7 +18,7 @@ import { labMaps } from './data/maplab-save'
 import { BOOT_KINDS, BOOT_STEPS, bootcamp, placeDrillOlive } from './missions/bootcamp'
 import { MAP_SIZE, overRecommended, resizeMap, resizeMarks } from './data/map-size'
 import { POWERS } from './data/powers'
-import { STATS, type PowerId, type UnitKind } from './data/stats'
+import { bodyOf, rowOf, STATS, type PowerId, type UnitKind } from './data/stats'
 import { guardSliders } from './lab-touch'
 import { allMissions } from './missions'
 import { goalName, oliveProblems } from './missions/custom'
@@ -47,8 +49,8 @@ const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).
 const parseT = (v: string) => { const m = /^\s*(\d+)\s*:\s*(\d{1,2})\s*$/.exec(v); return m ? +m[1] * 60 + +m[2] : Number(v) }
 /** Boot camp has its own map format and its own tab; every other mission is a map in MAPS.custom. */
 const MIDS: Mid[] = ['bootcamp']
-const KINDS: UnitKind[] = ['rifle', 'mg', 'bazooka', 'flame', 'tank']
-const KIND_NAME: Record<string, string> = { rifle: 'Rifle', mg: 'MG', bazooka: 'Bazooka', flame: 'Flamer', tank: 'Tank' }
+const KINDS: UnitKind[] = ['rifle', 'mg', 'bazooka', 'flame', 'tank', 'ltank']
+const KIND_NAME: Record<string, string> = { rifle: 'Rifle', mg: 'MG', bazooka: 'Bazooka', flame: 'Flamer', tank: 'Tank', ltank: 'Light tank' }
 const POWER_IDS = Object.keys(STATS.powers) as PowerId[]
 /** The call-in specials, in the game's order (STATS.specials). */
 const SPECIAL_IDS = Object.keys(STATS.specials)
@@ -207,7 +209,7 @@ function describe(s: Sel | null): string {
   if (!s) return ''
   const d = D()
   switch (s.t) {
-    case 'ob': { const o = d.obstacles[s.i]; return o ? (o.k === 'bld' && o.enter ? 'Building (can be entered)' : ({ rock: 'Rock', scrub: 'Scrub', bld: 'Building', bags: 'Sandbags', post: 'Landmark', gorge: 'Gorge', gate: 'Gate (engineers open it)', mines: 'Minefield (engineers clear it)', pill: 'Pillbox', flak: 'Flak gun' } as any)[o.k]) + ((o.k === 'bld' || o.k === 'pill') && o.blow ? ', engineers can blow it up' : '') : '' }
+    case 'ob': { const o = d.obstacles[s.i]; return o ? (o.k === 'bld' && o.enter ? 'Building (can be entered)' : ({ rock: 'Rock', scrub: 'Scrub', bld: 'Building', bags: 'Sandbags', post: 'Landmark', gorge: 'Gorge', gate: 'Gate (engineers open it)', mines: 'Minefield (engineers clear it)', pill: 'Pillbox', flak: 'Flak gun' } as any)[o.k]) + ((o.k === 'bld' || o.k === 'pill') && o.blow ? ', engineers can blow it up' : '') + (o.k === 'pill' && o.slit ? ', fires south only' : '') : '' }
     case 'line': { const L = C().lines[s.i]; return L ? `${lineName(L.k)}${s.p !== undefined ? `, dot ${s.p + 1}` : ''}` : '' }
     case 'area': { const A = C().areas[s.i]; return A ? `${AREA_NAME[A.k]}${s.p !== undefined ? `, dot ${s.p + 1}` : ''}` : '' }
     case 'cross': { const q = C().crossings[s.i]; return q?.k === 'ford' ? 'Ford' : q?.broken ? 'Broken bridge (engineers rebuild it)' : q?.blow ? 'Bridge (engineers can blow it up)' : q?.sappers ? 'Bridge (olive sappers come for it)' : 'Bridge' }
@@ -581,6 +583,12 @@ function overlay() {
       ctx.setLineDash([8 * px, 6 * px]); ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, 7); ctx.fill(); ctx.stroke(); ctx.setLineDash([])
       label('FLAK', o.x, o.y - o.r + 12 * px, '#f4e8c4', 'rgba(150,40,30,.85)')
       ctx.beginPath(); ctx.arc(o.x, o.y, STATS.flak.size, 0, 7)
+    } else if (o.k === 'pill' && o.slit) {
+      // its field of fire out of the slit: a wedge south, out to its crew's range
+      const A = STATS.pillbox.arc, cx = o.x + o.w / 2, cy = o.y + o.h, R = STATS.weapons[rowOf(o.crew).weapon].range
+      ctx.fillStyle = on ? 'rgba(200,50,40,.12)' : 'rgba(200,50,40,.05)'; ctx.strokeStyle = on ? '#e27a3b' : 'rgba(200,50,40,.6)'
+      ctx.setLineDash([6 * px, 6 * px]); ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R, Math.PI / 2 - A, Math.PI / 2 + A); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.setLineDash([])
+      ctx.strokeStyle = on ? '#e27a3b' : 'rgba(27,29,22,.5)'; ctx.beginPath(); ctx.rect(o.x, o.y, o.w, o.h)
     } else if ('w' in o) ctx.rect(o.x, o.y, o.w, o.h); else ctx.arc(o.x, o.y, o.r, 0, 7)
     if (dragging) ctx.fill()
     ctx.stroke()
@@ -601,10 +609,10 @@ function overlay() {
     for (let m = 0; m < G.men.length; m++) {
       const man = G.men[m], mon = isSel({ t: 'man', g, m })
       ctx.strokeStyle = mon ? '#e27a3b' : on ? '#f4e8c4' : G.ally ? 'rgba(62,79,99,.85)' : 'rgba(67,79,38,.7)'; ctx.lineWidth = (mon || on ? 2 : 1) * px
-      ctx.beginPath(); ctx.arc(man.x, man.y, 8 * px + (man.k === 'tank' ? 10 : 0), 0, 7); ctx.stroke()
+      ctx.beginPath(); ctx.arc(man.x, man.y, 8 * px + (bodyOf(man.k) === 'tank' ? 10 : 0), 0, 7); ctx.stroke()
     }
     const t = tagAt(G)
-    label(`${G.key} · ${G.name}${G.ally ? (G.cut ? ' · ally, cut off' : ' · ally') + (G.at ? ` · in at ${mmss(G.at)}` : '') : ''}`, t.x, t.y, on ? '#1b1d16' : '#dfe6c8', on ? '#e27a3b' : G.ally ? (G.cut ? 'rgba(200,69,47,.92)' : 'rgba(62,79,99,.92)') : 'rgba(67,79,38,.92)')
+    label(`${G.key} · ${G.name}${G.ally ? (G.cut ? ' · ally, cut off' : ' · ally') + (G.at ? ` · in at ${mmss(G.at)}` : '') + (G.every && !G.cut ? ` · every ${mmss(G.every)}` : '') : ''}`, t.x, t.y, on ? '#1b1d16' : '#dfe6c8', on ? '#e27a3b' : G.ally ? (G.cut ? 'rgba(200,69,47,.92)' : 'rgba(62,79,99,.92)') : 'rgba(67,79,38,.92)')
   }
   // the olive plan
   if (show.olive) {
@@ -824,13 +832,13 @@ function changed(ground: boolean) {
 }
 function markChanges() {
   const d = diff(), here = d[mid] ?? {}
-  const names: Record<string, string> = { lines: 'roads and rivers', areas: 'marsh, lakes, town ground', crossings: 'fords and bridges', goal: 'goal', entries: 'wave entries', briefing: 'briefing', name: 'name', sub: 'name', biome: 'ground', size: 'size', id: 'new map', obstacles: 'cover', points: 'objectives', sectors: 'sector lines', anchors: 'rally spots', tape: 'start area', garrisons: 'olive squads', patrol: 'patrol', waves: 'waves', lanes: 'wave lanes', mastReveal: 'Mast reveal', medals: 'medals', tier: 'difficulty', powers: 'powers', standardPowers: 'standard powers', specials: 'call-ins', roster: 'squads', reserves: 'reserves', ski: 'ski waves', sappers: 'sappers', armorAt: 'olive tank', armorFrom: 'olive tank', mortarsFrom: 'mortars', drills: 'drills', hello: 'opening line', first: 'drill timing', gap: 'drill timing', bye: 'closing line', banner: 'closing banner', end: 'end screen' }
+  const names: Record<string, string> = { lines: 'roads and rivers', areas: 'marsh, lakes, town ground', crossings: 'fords and bridges', goal: 'goal', entries: 'wave entries', briefing: 'briefing', name: 'name', sub: 'name', biome: 'ground', music: 'music', size: 'size', id: 'new map', obstacles: 'cover', points: 'objectives', sectors: 'sector lines', anchors: 'rally spots', tape: 'start area', garrisons: 'olive squads', patrol: 'patrol', waves: 'waves', lanes: 'wave lanes', mastReveal: 'Mast reveal', medals: 'medals', tier: 'difficulty', powers: 'powers', standardPowers: 'standard powers', specials: 'call-ins', roster: 'squads', reserves: 'reserves', ski: 'ski waves', sappers: 'sappers', armorAt: 'olive tank', armorFrom: 'olive tank', mortarsFrom: 'mortars', drills: 'drills', hello: 'opening line', first: 'drill timing', gap: 'drill timing', bye: 'closing line', banner: 'closing banner', end: 'end screen' }
   const bd = briefDiff()
   const list = [...new Set(Object.keys(here).map(k => names[k] ?? k)), ...(bd[mid] ? ['briefing folder'] : [])]
   const other = allMids().filter(m => m !== mid && (d[m] || bd[m])).map(m => missionOf(m).name.replace('Operation ', ''))
   const gone = deleted()
   $('changed').textContent = (!DEFof() ? 'New map, not in the game yet' : list.length ? `Changed: ${list.join(', ')}` : 'No changes yet') + (other.length ? ` · also changed: ${other.join(', ')}` : '') + (gone.length ? ` · deleted: ${gone.join(', ')}` : '')
-  const tabDirty: Record<string, string[]> = { olive: ['garrisons', 'patrol', 'waves', 'lanes', 'ski', 'sappers', 'armorAt', 'armorFrom', 'mortarsFrom', 'entries'], drills: ['drills', 'hello', 'first', 'gap', 'bye'], mission: ['tier', 'medals', 'powers', 'standardPowers', 'specials', 'roster', 'reserves', 'mastReveal', 'sectors', 'goal', 'briefing', 'name', 'sub', 'biome', 'size', 'banner', 'end'] }
+  const tabDirty: Record<string, string[]> = { olive: ['garrisons', 'patrol', 'waves', 'lanes', 'ski', 'sappers', 'armorAt', 'armorFrom', 'mortarsFrom', 'entries'], drills: ['drills', 'hello', 'first', 'gap', 'bye'], mission: ['tier', 'medals', 'powers', 'standardPowers', 'specials', 'roster', 'reserves', 'mastReveal', 'sectors', 'goal', 'briefing', 'name', 'sub', 'biome', 'music', 'size', 'banner', 'end'] }
   document.querySelectorAll<HTMLElement>('#tabs button').forEach(b => { const keys = tabDirty[b.dataset.tab!]; b.querySelector('.dot')?.remove(); if (keys?.some(k => k in here) || (b.dataset.tab === 'brief' && bd[mid])) b.insertAdjacentHTML('beforeend', '<span class="dot">•</span>') })
   document.querySelectorAll<HTMLElement>('#missions button[data-m]').forEach(b => { const m = b.dataset.m as Mid; b.querySelector('small')!.textContent = !DEFof(m) ? 'new, only in the lab' : d[m] || bd[m] ? 'changed in the lab' : 'as in the game' })
 }
@@ -877,6 +885,7 @@ function pickedPane() {
     else h += num('fr', o.k === 'flak' ? 'Reach (red circle)' : 'Radius', o.r, { min: 4 })
     if (o.k === 'pill') h += `<div class="row"><label for="fcrew">Crew<small>${STATS.pillbox.crew} men who never leave it. MG: send a tank. Bazookas: pin them with MGs, then rush. Flamers burn out either.</small></label><select id="fcrew"><option value="mg" ${o.crew === 'mg' ? 'selected' : ''}>Machine gun</option><option value="bazooka" ${o.crew === 'bazooka' ? 'selected' : ''}>Bazookas</option></select></div>`
     if (o.k === 'pill') h += `<div class="row"><label for="fblow">Engineers can blow it up<small>Pick engineers and hold on it: it goes up with its crew.</small></label><input type="checkbox" id="fblow" ${o.blow ? 'checked' : ''}></div>`
+    if (o.k === 'pill') h += `<div class="row"><label for="fslit">Fires out of its slit only<small>The crew only shoot south, out of the gun slit, ${Math.round(STATS.pillbox.arc * 180 / Math.PI)}° either side. Men coming from behind or the side are safe from it. Off: it fires all round.</small></label><input type="checkbox" id="fslit" ${o.slit ? 'checked' : ''}></div>`
     if (o.k === 'flak') h += `<p class="note">${STATS.flak.crew} olive riflemen work it. While one lives, each plane, supply drop or UAV called inside the circle is shot down ${Math.round(STATS.flak.shootDown * 100)}% of the time, and gunships take fire. Artillery still works. Shells, rockets or an engineer's charge wreck it; killing the crew silences it.</p>`
     if (o.k === 'bld') h += `<div class="row"><label for="fenter">Can be entered<small>Men go in, shoot out of the windows and are hard to hit. Tanks can't go in. Flamers and shells hurt them more.</small></label><input type="checkbox" id="fenter" ${o.enter ? 'checked' : ''}></div>`
     if (o.k === 'bld') h += `<div class="row"><label for="fblow">Engineers can blow it up<small>Pick engineers and hold on it: it goes up with everyone inside, and leaves rubble.</small></label><input type="checkbox" id="fblow" ${o.blow ? 'checked' : ''}></div>`
@@ -892,6 +901,8 @@ function pickedPane() {
     fe?.addEventListener('change', () => { if (fe.checked) (o as any).enter = true; else delete (o as any).enter; changed(true); buildPane() })
     const fb = document.getElementById('fblow') as HTMLInputElement | null
     fb?.addEventListener('change', () => { if (fb.checked) (o as any).blow = true; else delete (o as any).blow; changed(true); buildPane() })
+    const fsl = document.getElementById('fslit') as HTMLInputElement | null
+    fsl?.addEventListener('change', () => { if (fsl.checked) (o as any).slit = true; else delete (o as any).slit; changed(true); buildPane() })
     const fs = document.getElementById('fsecret') as HTMLInputElement | null
     fs?.addEventListener('change', () => { if (fs.checked) (o as any).secret = true; else delete (o as any).secret; changed(true); buildPane() })
     onNum('fmines', v => { if (v > 0) (o as any).n = Math.round(v); else delete (o as any).n }, true)
@@ -937,6 +948,7 @@ function pickedPane() {
       h += `<p class="note" style="margin-top:6px">An ally: khaki in blue-gray plastic, no squad card, never takes orders. ${AL.cut ? 'Cut off: it holds where it stands until the player’s men reach it with no olive close; that frees it (+' + STATS.allies.reward + ' command points) and then ' : 'It '}${route ? `pushes through its ${route.length} stops once, fighting as it goes, and holds the last (show Olive plan to drag them).` : 'digs in where it stands and holds.'}</p>`
       h += `<div class="row"><label for="fcut">Cut off<small>Needs rescuing: a side bonus, never the goal.</small></label><input type="checkbox" id="fcut" ${AL.cut ? 'checked' : ''}></div>`
       h += `<div class="row"><label for="fat">Turns up at<small>Minutes:seconds in, where it's placed (say, the map's edge). Empty: there from the start.</small></label><input id="fat" value="${AL.at ? mmss(AL.at) : ''}" placeholder="from the start" style="width:84px"></div>`
+      if (!AL.cut) h += `<div class="row"><label for="fevery">Keeps coming every<small>Minutes:seconds: a fresh squad like it turns up there again and again (never more than ${STATS.allies.waveMax} out at once). Empty: just the one.</small></label><input id="fevery" value="${AL.every ? mmss(AL.every) : ''}" placeholder="just once" style="width:84px"></div>`
       h += `<div class="btns"><button id="patrol">${route ? 'No route: hold here' : 'Give it a route'}</button></div>`
     } else if (!dr) h += `<div class="btns"><button id="patrol">${route ? 'Stop patrolling: hold here' : 'Make it a patrol'}</button></div>`
     if (dr) { if (s.t === 'man' && G.men.length > 1) h += del('Delete this man') }
@@ -950,6 +962,8 @@ function pickedPane() {
     })
     const fcut = document.getElementById('fcut') as HTMLInputElement | null
     fcut?.addEventListener('change', () => { const A = D().garrisons[s.g]; if (fcut.checked) A.cut = true; else delete A.cut; changed(false); buildPane() })
+    const fevery = document.getElementById('fevery') as HTMLInputElement | null
+    fevery?.addEventListener('change', () => { const A = D().garrisons[s.g], t = parseT(fevery.value); if (fevery.value.trim() && Number.isFinite(t) && t > 0) A.every = Math.max(10, Math.round(t)); else delete A.every; changed(false); buildPane() })
     const fat = document.getElementById('fat') as HTMLInputElement | null
     fat?.addEventListener('change', () => { const A = D().garrisons[s.g], t = parseT(fat.value); if (fat.value.trim() && Number.isFinite(t) && t > 0) A.at = Math.round(t); else delete A.at; changed(false); buildPane() })
     document.getElementById('toDrill')?.addEventListener('click', () => { openDrills.add(s.g - DRILL); tab = 'drills'; buildTabs(); buildPane() })
@@ -1220,7 +1234,7 @@ function oliveMarks(label: (text: string, x: number, y: number, col?: string, bg
 /** "C2": the sector a spot is in, on this map. */
 const sectorOfPt = (p: Pt) => sectorName(sectorAt(gridFor(W(), H(), D().sectors), p))
 function garrisonList(ally = false) {
-  const count = (G: GarrisonSpec) => KINDS.map(k => [k, G.men.filter(m => m.k === k).length] as const).filter(([, n]) => n).map(([k, n]) => `${n} ${KIND_NAME[k]}`).join(', ') + (G.ally ? (G.cut ? ', cut off' : '') + (G.at ? `, in at ${mmss(G.at)}` : '') + (G.route ? ', with a route' : '') : G.route ? ', patrolling' : '')
+  const count = (G: GarrisonSpec) => KINDS.map(k => [k, G.men.filter(m => m.k === k).length] as const).filter(([, n]) => n).map(([k, n]) => `${n} ${KIND_NAME[k]}`).join(', ') + (G.ally ? (G.cut ? ', cut off' : '') + (G.at ? `, in at ${mmss(G.at)}` : '') + (G.every && !G.cut ? `, every ${mmss(G.every)}` : '') + (G.route ? ', with a route' : '') : G.route ? ', patrolling' : '')
   return `<div class="btns" style="flex-direction:column;align-items:stretch">` + garList().filter(g => !!gar(g)!.ally === ally).map(g => { const G = gar(g)!; return `<button data-gar="${g}" style="text-transform:none;letter-spacing:0;text-align:left"><b>${esc(G.key)} · ${esc(G.name)}</b> <small style="color:var(--muted)">${count(G)}</small></button>` }).join('') + `</div><p class="note">Add one with the + Olive squad tool.</p>`
 }
 
@@ -1394,6 +1408,7 @@ function customMission() {
   let h = `<h3>Map</h3><div class="row txt"><label for="cname">Name</label><input id="cname" value="${esc(c.name)}"></div>`
   h += `<div class="row txt"><label for="csub">Subtitle</label><input id="csub" value="${esc(c.sub)}"></div>`
   h += `<div class="row txt"><label for="cbiome">Ground</label><select id="cbiome">${(['swamp', 'urban', 'desert', 'alpine'] as Biome[]).map(b => `<option value="${b}" ${b === c.biome ? 'selected' : ''}>${BIOME_NAME[b]}</option>`).join('')}</select></div>`
+  h += `<div class="row txt"><label for="cmusic">Music</label><select id="cmusic"><option value="">The ground's usual song (${esc(THEMES[themeId(undefined, c.biome)]?.name ?? 'none')})</option>${Object.entries(THEMES).map(([id, t]) => `<option value="${id}" ${id === c.music ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>`
   const S = MAP_SIZE, wasSize = (DEFof() as CustomMap | undefined)?.size
   h += num('cw', 'Width', c.size.w, { min: S.minW, max: S.maxW, step: S.step, was: wasSize?.w, help: `${S.minW} to ${S.maxW}, up to ${S.recW} recommended` }) + num('ch', 'Height', c.size.h, { min: S.minH, max: S.maxH, step: S.step, was: wasSize?.h, help: `${S.minH} to ${S.maxH}, up to ${S.recH} recommended` })
   h += `<p class="note">Sandbox is 1500 by 950. Everything on the map moves with the edges and keeps its own size.</p>`
@@ -1428,6 +1443,7 @@ function wireCustomMission() {
     sel = null; hover = null; rend.view.init = false; changed(true); buildPane()
   }
   for (const id of ['cw', 'ch']) document.getElementById(id)?.addEventListener('change', () => resize(Number(($('cw') as HTMLInputElement).value), Number(($('ch') as HTMLInputElement).value)))
+  ;($('cmusic') as HTMLSelectElement).addEventListener('change', e => { const v = (e.target as HTMLSelectElement).value; if (v) c.music = v; else delete c.music; changed(false); buildPane() })
   ;($('cbiome') as HTMLSelectElement).addEventListener('change', e => { c.biome = (e.target as HTMLSelectElement).value as Biome; changed(true); buildPane() })
   ;($('cgoal') as HTMLSelectElement).addEventListener('change', e => { g.type = (e.target as HTMLSelectElement).value as any; changed(false); buildPane() })
   document.getElementById('croad')?.addEventListener('change', e => { g.road = Number((e.target as HTMLSelectElement).value); if (g.detour === g.road) delete g.detour; changed(false); buildPane() })

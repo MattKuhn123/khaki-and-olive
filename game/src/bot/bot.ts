@@ -213,7 +213,12 @@ export class Bot {
       if ((p === 'uav' || p === 'supply') && !clear(near)) continue
       if (p === 'uav') { if (s.t > 30) orders.power(s, p, near); continue }
       if (p === 'supply') { if (s.t > 60) orders.power(s, p, near); continue }
-      if (p === 'smoke') { if (known.some(e => Math.hypot(e.x - near.x, e.y - near.y) < 200)) orders.power(s, p, near); continue }
+      if (p === 'smoke') {
+        // an allied squad walking into fire gets the smoke first (it's how you help men you can't command)
+        const shot = s.squads.filter(q => q.role === 'ally' && !q.cutOff && q.order.type === 'attack').map(q => s.aliveOf(q)).filter(al => al.length >= 3 && al.filter(m => s.t - m.lastShotAt < 2).length >= 2)
+        if (shot.length) { orders.power(s, p, centroid(shot[0])); continue }
+        if (known.some(e => Math.hypot(e.x - near.x, e.y - near.y) < 200)) orders.power(s, p, near); continue
+      }
       let best: { x: number; y: number } | null = null, bn = 3
       for (const e of known) {
         const n = known.filter(o => Math.hypot(o.x - e.x, o.y - e.y) < 70).length

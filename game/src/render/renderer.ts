@@ -2,7 +2,7 @@
 // like puddles, flying plastic men, smoke and sparks, lives here and uses Math.random freely.
 import { ACT_LABEL } from '../data/lines'
 import { badgeAlarm, edgeMarks, heatOf, placeTag, tagShowsWords, type Box, type Heat, type TagStyle } from '../ui/map-tags'
-import { bodyOf, STATS } from '../data/stats'
+import { bodyOf, rowOf, STATS } from '../data/stats'
 import { LOOK } from '../data/look'
 import { POWERS } from '../data/powers'
 import { artySpread, centroid, heading, heliSpot, runSpots, type Sim } from '../sim/sim'
@@ -425,7 +425,8 @@ export class Renderer {
   }
   private drawTank(s: Unit, ghost = false) {
     const ctx = this.ctx, v = this.vis.get(s); if (!v) return
-    const k = this.TS, kd = s.side === 'khaki'
+    // a smaller tank (a light tank) is drawn smaller, by its body size against the standard tank's
+    const k = this.TS * (rowOf(s.kind).size / STATS.units.tank.size), kd = s.side === 'khaki'
     ctx.save(); ctx.translate(s.x - Math.cos(v.turret) * v.kick * 1.6 * k, s.y - Math.sin(v.turret) * v.kick * 0.8 * k); ctx.scale(k, k)
     if (ghost) ctx.globalAlpha = 0.62
     F.setCtx(ctx); F.tankArrow(v.hull, v.P); F.drawTank(v.hull, v.turret, v.P, v.tread, v.kick)
