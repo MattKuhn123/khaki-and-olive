@@ -8,7 +8,7 @@ import { powerText } from './data/powers'
 import { STATS, type PowerId, type SpecialId } from './data/stats'
 import { allMissions } from './missions'
 import { customMission } from './missions/custom'
-import { checkedTime, codeOfId, codeText, dealCode, isSkirmishId, parseCode, skirmishBriefing, skirmishMap, SK_BIOMES, SK_GOALS, SK_TIERS, type SkCode, type SkFilter } from './missions/skirmish'
+import { checkedTime, codeOfId, codeText, dealCode, isSkirmishId, parseCode, skirmishBriefing, skirmishMap, SK_BIOMES, SK_SHOWN, SK_GOALS, SK_TIERS, type SkCode, type SkFilter } from './missions/skirmish'
 import { SKIRMISH_CODES } from './data/skirmish-codes'
 import { bootcamp, bootFrom, bootSaw, type BootSaw } from './missions/bootcamp'
 import { MAPS, type CustomMap } from './data/maps'
@@ -938,7 +938,7 @@ function renderSkirmish() {
     `<div class="skrow"><span class="tsmall">${label}</span><div class="skchips" role="group" aria-label="${label}">${['', ...opts].map(o => `<button type="button" class="skchip" data-k="${k}" data-v="${o}" aria-pressed="${(skFilter[k] ?? '') === o}">${o ? SK_WORD[o] : ut('skirmish.any')}</button>`).join('')}</div></div>`
   const n = dealCode(SKIRMISH_CODES, skFilter, Math.random) ? 1 : 0
   $('msSheet').innerHTML = `<div class="tsmall"><button type="button" class="dlink skback" id="skBack">${ut('skirmish.back')}</button></div><h2 class="stencil camp-h">${ut('skirmish.title')}</h2>`
-    + row(ut('skirmish.ground'), 'biome', SK_BIOMES) + row(ut('skirmish.goal'), 'goal', SK_GOALS) + row(ut('skirmish.forces'), 'tier', SK_TIERS)
+    + row(ut('skirmish.ground'), 'biome', SK_SHOWN) + row(ut('skirmish.goal'), 'goal', SK_GOALS) + row(ut('skirmish.forces'), 'tier', SK_TIERS)
     + `<button type="button" class="skgo" id="skGo"${n ? '' : ' disabled'}>${ut(n ? 'skirmish.random' : 'skirmish.none')}</button>`
     + `<form class="skcode" id="skForm"><input id="skCode" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="${ut('skirmish.codeHint')}" aria-label="${ut('skirmish.codeHint')}"><button type="submit">${ut('skirmish.codePlay')}</button></form>`
     + `<div class="sheet-foot"><span id="skNote">${skRecent.length ? ut('skirmish.last', { code: skRecent[skRecent.length - 1] }) : ut('skirmish.fresh')}</span><span class="pencil-w">${ut('skirmish.noMedals')}</span></div>`

@@ -1103,7 +1103,7 @@ export class Renderer {
     for (const c of cps) if (!sim.points.some(pt => pt.id === c.id)) {
       const q = this.w2s(c.x, c.y), x = q.x, y = q.y - 34
       ctx.font = `400 ${narrow ? 12 : 15}px "Saira Stencil One", Impact, sans-serif`
-      const lbl = c.name.toUpperCase() + ' · CP', tw = ctx.measureText(lbl).width
+      const lbl = c.name.toUpperCase() + (c.id === 'convoy' ? '' : ' · CP'), tw = ctx.measureText(lbl).width
       ctx.fillStyle = 'rgba(27,29,22,.85)'; rr(ctx, x - tw / 2 - 10, y - 12, tw + 20, 24, 3); ctx.fill()
       ctx.fillStyle = PAL.khaki; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(lbl, x, y + 1)
       postTag(c.id, x, y, tw + 20)
