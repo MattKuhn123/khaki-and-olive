@@ -45,10 +45,8 @@ export class World {
   /** Goes up whenever the blocked grid may have changed (sector parts are worked out again). */
   blockRev = 0
   blocked: Uint8Array; scrubG: Uint8Array; coverG: Uint8Array; danger: Float32Array
-  /** Cells on a road (only maps with roads fill it; snow slows men off them). */
+  /** Cells on a road (only maps with roads fill it). */
   roadG: Uint8Array
-  /** Path cost multiplier off the roads (deep snow); 1 on maps without roads. */
-  offRoadCost = 1
   /** Marsh cells (and fords): everyone is slower there, tanks nearly stop (STATS.marsh). */
   marshG: Uint8Array
   /** Cells only men can use: inside and round buildings that can be entered. Tanks path round them. */
@@ -215,8 +213,8 @@ export class World {
   // ---------------- Pathfinding ----------------
   cellCost(i: number, st: StanceCost, heavy = false) {
     const mn = this.mineG[i], bog = (this.marshG[i] && !this.roadG[i] ? (heavy ? STATS.marsh.tankPathCost : STATS.marsh.pathCost) : 1) * (mn === 1 || (mn === 2 && this.pathSide !== 'olive') ? STATS.mines.pathCost : 1)
-    if (st === 'fallback') return (this.roadG[i] ? 1 : this.offRoadCost) * bog
-    let c = (this.roadG[i] ? 1 : this.offRoadCost) * bog; const sc = this.scrubG[i], cv = this.coverG[i]
+    if (st === 'fallback') return bog
+    let c = bog; const sc = this.scrubG[i], cv = this.coverG[i]
     if (st === 'cautious') { if (cv) c *= 0.8; else if (sc) c *= 0.9 }
     else if (sc) c *= 1.1
     return c + this.danger[i]

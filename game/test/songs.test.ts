@@ -44,20 +44,21 @@ describe('The soundtrack: taking a song back out to BeepBox', () => {
 })
 
 describe('The soundtrack: which song plays', () => {
-  it('a map plays the song it names; with none named, alpine ground plays Theme 2 and any other ground Theme 1', () => {
-    expect(themeId('theme5', 'desert')).toBe('theme5')
-    expect(themeId(undefined, 'alpine')).toBe('theme2')
-    expect(themeId(undefined, 'desert')).toBe('theme1')
+  it('a map plays the song it names; with none named, Theme 1: the ground never picks the song', () => {
+    expect(themeId('theme5')).toBe('theme5')
+    expect(themeId(undefined)).toBe('theme1')
   })
-  it('a song that has been taken out never means silence: the map falls back to its ground\'s song, then Theme 1, then the first song there is', () => {
+  it("the snow maps keep their old Theme 2, now as the map's own choice", () => {
+    for (const m of MAPS.custom.filter(m => m.biome === 'alpine')) expect(m.music, m.name).toBe('theme2')
+  })
+  it('a song that has been taken out never means silence: the map falls back to Theme 1, then the first song there is', () => {
     const left = { only: THEMES.theme5 }
-    expect(themeId('gone', 'alpine', { ...THEMES })).toBe('theme2')
-    expect(themeId('gone', 'desert', { theme1: THEMES.theme1 })).toBe('theme1')
-    expect(themeId('gone', 'desert', left)).toBe('only')
-    expect(themeOf('gone', 'desert')).toBe(THEMES.theme1)
+    expect(themeId('gone', { theme1: THEMES.theme1 })).toBe('theme1')
+    expect(themeId('gone', left)).toBe('only')
+    expect(themeOf('gone')).toBe(THEMES.theme1)
   })
   it('every map and the title screen resolve to a song in the list', () => {
-    for (const m of MAPS.custom) expect(THEMES[themeId(m.music, m.biome)], m.name).toBeTruthy()
+    for (const m of MAPS.custom) expect(THEMES[themeId(m.music)], m.name).toBeTruthy()
     expect(THEMES[themeId(TITLE.music.theme)]).toBeTruthy()
     for (const m of allMissions()) expect(THEMES[themeId(m.music)], m.name).toBeTruthy()
   })

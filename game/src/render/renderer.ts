@@ -744,7 +744,7 @@ export class Renderer {
       for (const k of [0, 0.5]) { const f = (T * 0.8 + k) % 1; ctx.strokeStyle = `rgba(242,210,122,${0.9 * (1 - f)})`; ctx.lineWidth = 3 / Math.min(1, this.view.sc); ctx.beginPath(); ctx.arc(c.x, c.y, 70 - f * 50, 0, 7); ctx.stroke() }
     }
     if (this.hud) this.drawOverlay(sel, armed, calling)
-    if (sim.mission.snow && !reducedMotion) { // falling snow, in screen space
+    if (biomeLook(sim.mission.terrain.biome).snowfall && !reducedMotion) { // falling snow, in screen space
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = 'rgba(255,255,255,.75)'; const T = performance.now() / 1000, cw = this.view.cw, ch = this.view.ch
       for (let i = 0; i < 70; i++) { const sp = 18 + (i % 5) * 7, x = ((i * 137.5 + T * (6 + (i % 4) * 3) + Math.sin(T + i) * 8) % cw + cw) % cw, y = (i * 91.7 + T * sp) % ch; ctx.beginPath(); ctx.arc(x, y, 0.8 + (i % 3) * 0.5, 0, 7); ctx.fill() }
     }

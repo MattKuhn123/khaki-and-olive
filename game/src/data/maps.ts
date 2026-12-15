@@ -50,7 +50,7 @@ export interface MapBase {
 
 /** Every mission's map but boot camp is made in the map lab. Ground: what the map is painted with. */
 export type Biome = 'desert' | 'alpine' | 'swamp' | 'urban'
-/** A painted line through its points: a road (a street in town; convoys drive them), a deep river,
+/** A painted line through its points: a road (convoys drive them), a deep river,
  *  a ravine (a rocky cut: blocks everyone like a river, crossed at fords and bridges the same way)
  *  a wadi (a dry wash: looks only) or a cliff (a rock face: nobody crosses it anywhere, but men see and
  *  shoot across; the high side is on the left going from the first dot to the last) or barbed wire (men
@@ -587,6 +587,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       name: 'Operation Frostbite',
       sub: 'Alpine pass',
       biome: 'alpine',
+      music: 'theme2',
       size: { w: 1500, h: 950 },
       sectors: { xs: [270, 540, 815, 1140], ys: [260, 570, 780] },
       lines: [
@@ -1618,6 +1619,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       name: 'Operation Breakwire',
       sub: 'Wire belt',
       biome: 'alpine',
+      music: 'theme2',
       size: { w: 2400, h: 1600 },
       sectors: { xs: [400, 800, 1200, 1600, 2000], ys: [400, 800, 1200] },
       lines: [
@@ -2095,6 +2097,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       name: 'Operation Stopwatch',
       sub: 'Steel in the pass',
       biome: 'alpine',
+      music: 'theme2',
       size: { w: 2400, h: 1600 },
       sectors: { xs: [400, 800, 1200, 1600, 2000], ys: [400, 800, 1200] },
       lines: [
@@ -2731,6 +2734,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       name: 'Operation Stampede',
       sub: 'The Narrows',
       biome: 'alpine',
+      music: 'theme2',
       size: { w: 2400, h: 1600 },
       sectors: { xs: [400, 800, 1150, 1500, 1900], ys: [400, 800, 1200] },
       lines: [

@@ -97,8 +97,6 @@ export interface MissionDef {
   sectorSpots?(sim: Sim): Pt[]
   /** Targets to blow up, drawn on the map. */
   targets?(sim: Sim): { name: string; x: number; y: number; hp: number; maxHp: number; charge: number; dead: boolean }[]
-  /** Deep snow: men are slower off the roads (STATS.snow). */
-  snow?: boolean
   /** Where the phone camera starts. */
   phoneCamera: Pt
   powers: PowerId[]
