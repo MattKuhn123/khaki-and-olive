@@ -25,6 +25,7 @@ import { goalName, oliveProblems } from './missions/custom'
 import { inPoly } from './sim/world'
 import { segPointDist } from './sim/geom'
 import type { ObstacleSpec } from './missions/types'
+import { BIOMES } from './data/biomes'
 import { Renderer } from './render/renderer'
 import type { Pt } from './sim/geom'
 import { gridFor, sectorAt, sectorCenter, sectorName } from './sim/sectors'
@@ -1924,7 +1925,8 @@ function pickMap(m: Mid) {
   openDrills.clear(); $('watchBox').hidden = isBoot()
   rend.view.init = false; buildTabs(); buildTools(); rebuild(true); buildPane(); markChanges()
 }
-const BIOME_NAME: Record<Biome, string> = { swamp: 'Swamp', urban: 'Town', desert: 'Desert', alpine: 'Alpine' }
+/** Each ground's name, as set in the terrain lab (src/data/biomes.ts). */
+const BIOME_NAME = Object.fromEntries(Object.entries(BIOMES).map(([k, v]) => [k, v.name])) as Record<Biome, string>
 /** A blank map: the khaki start in the south, one olive objective, one wave from the north. */
 function newMap(biome: Biome): CustomMap {
   let n = 1; while (MAPS.custom.some(c => c.id === `c-map${n}`)) n++

@@ -11,6 +11,7 @@ export const LABS: SitePage[] = [
   { id: 'maps', path: 'maps/', name: 'Maps', what: 'Move objectives, cover and olive squads, edit waves, run bot reports.' },
   { id: 'campaign', path: 'campaign/', name: 'Campaign', what: 'Put the missions in order: chapters, their names, and slots still in planning.' },
   { id: 'powers', path: 'powers/', name: 'Powers', what: 'All eight support powers: timings, costs, words, sounds and icons.' },
+  { id: 'terrain', path: 'terrain/', name: 'Terrain', what: 'How each kind of ground looks: sand, snow, mud and town; rocks, bushes, houses, water, roads and cliffs.' },
   { id: 'title', path: 'title/', name: 'Title', what: 'The title screen: the dusk battle, its pan, the lettering, the slam and the music.' },
   { id: 'hud', path: 'hud/', name: 'HUD', what: 'The buttons and panels around the map, on a phone and a laptop.' },
   { id: 'sfx', path: 'sfx/', name: 'Sound', what: 'Every sound effect and the radio voice, with sliders.' },

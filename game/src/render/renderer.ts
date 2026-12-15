@@ -14,6 +14,7 @@ import type { Heli, Job, Side, SimEvent, Squad, Unit } from '../sim/types'
 
 /** How high gunships fly above their shadows, in map px. */
 const HELI_ALT = 42
+import { biomeLook } from '../data/biomes'
 import { drawBuilding, drawCrossing, drawFlakGun, drawTraps, drawWire, paintTerrain, resFor, rr } from './terrain'
 import { flakLive } from '../sim/emplacements'
 import { hasEngineers } from '../sim/jobs'
@@ -772,7 +773,7 @@ export class Renderer {
   /** Engineer jobs: gates, buildings and bridges marked for engineers, minefields with their warning signs.
    *  While engineers are picked, every job left gets a dashed ring; one being worked on shows its progress. */
   private drawJobs(sel: SelState) {
-    const sim = this.sim!, ctx = this.ctx, biome = sim.mission.terrain.biome, t = sim.t
+    const sim = this.sim!, ctx = this.ctx, biome = biomeLook(sim.mission.terrain.biome), t = sim.t
     const eng = sel.squads.some(q => hasEngineers(q))
     const { sc, ox, oy, cw, ch } = this.view, x0 = -ox / sc - 40, y0 = -oy / sc - 40, x1 = (cw - ox) / sc + 40, y1 = (ch - oy) / sc + 40
     for (const j of sim.jobs) {
@@ -839,11 +840,11 @@ export class Renderer {
   }
   /** A bridge that's down: stumps on both banks, wreckage in the water between. */
   private drawBrokenBridge(j: Job) {
-    const ctx = this.ctx, town = this.sim!.mission.terrain.biome === 'urban', len = 78
+    const ctx = this.ctx, X = biomeLook(this.sim!.mission.terrain.biome).crossing, len = 78
     ctx.save(); ctx.translate(j.x, j.y); ctx.rotate(j.a)
-    ctx.fillStyle = town ? '#6b6964' : '#5a4430'
+    ctx.fillStyle = X.rails
     ctx.fillRect(-j.r, -len / 2, j.r * 2, 13); ctx.fillRect(-j.r, len / 2 - 13, j.r * 2, 13)
-    ctx.fillStyle = town ? '#8d8a84' : '#7a5e3e'
+    ctx.fillStyle = X.deck
     for (let i = 0; i < 5; i++) { ctx.save(); ctx.translate(-j.r + 8 + i * (j.r * 2 - 16) / 4, -len / 2 + 15 + (i % 2) * 4); ctx.rotate(0.4 - i * 0.2); ctx.fillRect(-2, 0, 4, 9 + (i % 3) * 3); ctx.restore() }
     for (let i = 0; i < 4; i++) { ctx.save(); ctx.translate(-j.r + 12 + i * (j.r * 2 - 24) / 3, len / 2 - 22 - (i % 2) * 3); ctx.rotate(-0.3 + i * 0.25); ctx.fillRect(-2, 0, 4, 8 + (i % 2) * 3); ctx.restore() }
     ctx.restore()
