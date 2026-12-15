@@ -10,6 +10,7 @@
 //   traps       a stretch of tank traps: blown, it leaves a gap tanks and trucks can get through
 // Minefields are deadly until then: anyone, either side, who walks onto a mine sets it off.
 import { rowOf, STATS } from '../data/stats'
+import { LINES } from '../data/lines'
 import { mulberry32, segPointDist, type Pt } from './geom'
 import type { Sim } from './sim'
 import type { Job, JobKind, Squad, Unit } from './types'
@@ -97,23 +98,6 @@ export function jobSpot(sim: Sim, job: Job, from: Pt): Pt {
   return sim.world.openPoint(best.x, best.y)
 }
 
-const ORDER_LINE: Record<JobKind, string> = {
-  blowBridge: 'Moving to wire the bridge!', blowBld: 'Moving to rig that building!', gate: 'On our way to the gate!',
-  rebuild: 'Moving to fix the bridge!', mines: 'Moving to sweep the minefield!', cut: 'Moving up to cut the wire!',
-  traps: 'Moving up to blow the tank traps!',
-}
-const START_LINE: Record<JobKind, string> = {
-  blowBridge: 'Charges going on the bridge. Keep them off us!', blowBld: 'Rigging the building. Cover us!', gate: 'Working the gate. Cover us!',
-  rebuild: 'Hammering the bridge back together. Cover us!', mines: 'Sweeping for mines. Nobody walk in here!', cut: 'Cutting the wire. Cover us!',
-  traps: 'Charges on the tank traps. Cover us!',
-}
-const DONE_LINE: Record<JobKind, [string, string]> = {
-  blowBridge: ['BRIDGE BLOWN', 'Fire in the hole! The bridge is gone.'], blowBld: ['BUILDING DOWN', 'Fire in the hole! That building is rubble.'],
-  gate: ['GATE OPEN', 'Gate is open. Road is clear!'], rebuild: ['BRIDGE UP', 'Bridge is up. You can cross!'], mines: ['MINES CLEARED', 'Minefield is clear. Safe to walk!'],
-  cut: ['WIRE CUT', 'Wire is cut. Go, go, go!'],
-  traps: ['TRAPS BLOWN', 'Fire in the hole! Tank traps are down. Armor can roll.'],
-}
-
 /** Send a squad's engineers to a job. Everyone in the squad goes; only the engineers work. */
 export function orderJob(sim: Sim, sq: Squad, job: Job, quiet = false): boolean {
   const al = sim.aliveOf(sq)
@@ -126,7 +110,7 @@ export function orderJob(sim: Sim, sq: Squad, job: Job, quiet = false): boolean 
     const p = sim.world.openPoint(sp.x + ((i % 3) - 1) * 11, sp.y + Math.floor(i / 3) * 11)
     m.path = sim.world.findPath(m.x, m.y, p.x, p.y, 'aggressive', m.armored, m.side); m.pi = 0; m.spot = p; m.post = p
   })
-  if (!quiet && sq.side === 'khaki') { sim.emit({ e: 'radio', from: sq.name, text: ORDER_LINE[job.k], cmd: true }); sim.emit({ e: 'orderFlash', x: job.x, y: job.y }) }
+  if (!quiet && sq.side === 'khaki') { sim.emit({ e: 'radio', from: sq.name, text: LINES.jobs[job.k].order, cmd: true }); sim.emit({ e: 'orderFlash', x: job.x, y: job.y }) }
   return true
 }
 
@@ -139,7 +123,7 @@ export function jobsTick(sim: Sim, dt: number) {
     if (job.mines) { minesTick(sim, job); if (job.done) continue }
     const crew = sim.units.filter(u => u.alive && u.side === 'khaki' && u.squad.order.job === job.id && isEngineer(u) && !u.path && u.supp < STATS.pinnedAt && jobDist(job, u) < E.reach)
     if (!crew.length) continue
-    if (job.work === 0) sim.radio(crew[0].squad.name, START_LINE[job.k], { kind: 'order' })
+    if (job.work === 0) sim.radio(crew[0].squad.name, LINES.jobs[job.k].start, { kind: 'order' })
     job.work += dt * (1 + E.helper * (crew.length - 1))
     for (const m of crew) { m.workAt = sim.t; if (!m.target) m.face = Math.atan2(job.y - m.y, job.x - m.x) }
     if (job.work >= E.work) finishJob(sim, job)
@@ -156,7 +140,7 @@ function minesTick(sim: Sim, job: Job) {
       mines.splice(i, 1)
       sim.explode(p.x, p.y, M.radius, M.damage, null, 0.6)
       sim.emit({ e: 'decal', k: 'scorch', x: p.x, y: p.y, r: 18 })
-      if (u.side === 'khaki') sim.callout(p.x, p.y - 12, 'MINE!', '#e27a3b')
+      if (u.side === 'khaki') sim.callout(p.x, p.y - 12, LINES.callouts.mine, '#e27a3b')
       break
     }
   }
@@ -197,7 +181,7 @@ export function finishJob(sim: Sim, job: Job, quiet = false) {
   // (a gap in the wire: every man still on his way looks again, since men held up at the wire had no way through;
   //  a gap in the tank traps: every tank the same)
   for (const u of sim.units) if (u.alive && u.path && u.spot && ((job.k === 'cut' && !u.armored) || (job.k === 'traps' && u.armored) || u.path.some(p => Math.hypot(p.x - job.x, p.y - job.y) < job.r + 90))) { u.path = W.findPath(u.x, u.y, u.spot.x, u.spot.y, u.squad.order.stance, u.armored, u.side); u.pi = 0 }
-  if (!quiet && !job.flak) { const [c, line] = DONE_LINE[job.k]; sim.callout(job.x, job.y - job.r - 10, c, '#e6d39e'); if (!job.k.startsWith('blow')) sim.emit({ e: 'sfx', kind: job.k === 'cut' ? 'spark' : 'grenade', x: job.x, y: job.y })
+  if (!quiet && !job.flak) { const c = LINES.jobs[job.k].callout, line = LINES.jobs[job.k].done; sim.callout(job.x, job.y - job.r - 10, c, '#e6d39e'); if (!job.k.startsWith('blow')) sim.emit({ e: 'sfx', kind: job.k === 'cut' ? 'spark' : 'grenade', x: job.x, y: job.y })
     const crew = sim.squads.find(q => q.order.job === job.id && sim.aliveOf(q).length)
     sim.radio(crew?.name ?? 'Engineers', line, { kind: 'good' }) }
   // the crew takes cover where it stands
@@ -213,7 +197,7 @@ function wireTick(sim: Sim) {
       if (jobDist(job, u) > 12 + pad) continue
       finishJob(sim, job, true)
       sim.emit({ e: 'sfx', kind: 'spark', x: job.x, y: job.y })
-      if (u.side === 'khaki') sim.callout(job.x, job.y - 16, 'WIRE DOWN', '#e6d39e')
+      if (u.side === 'khaki') sim.callout(job.x, job.y - 16, LINES.callouts.wireDown, '#e6d39e')
     }
   }
 }

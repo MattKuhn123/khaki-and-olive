@@ -6,6 +6,7 @@
 //             within its reach may be shot down, and gunships in reach take fire. Artillery still
 //             works. Blasts wreck it, engineers can blow it, and killing the crew silences it.
 import { STATS } from '../data/stats'
+import { LINES } from '../data/lines'
 import type { Pt } from './geom'
 import type { Sim } from './sim'
 import type { Heli, Plane, Squad, Unit } from './types'
@@ -53,8 +54,8 @@ export function flakPlane(sim: Sim, pl: Plane) {
     rolled.push(f.id)
     if (sim.rand() < STATS.flak.shootDown) {
       pl.downAt = sim.t
-      sim.callout(pl.x, pl.y, 'SHOT DOWN', '#e27a3b')
-      sim.radio(pl.kind === 'para' ? 'Transport' : pl.kind === 'napalm' ? 'Napalm run' : 'Bomber', pl.kind === 'para' ? "Flak! We're hit! Jump, jump!" : "Flak! We're hit! Going down!", { kind: 'loss' })
+      sim.callout(pl.x, pl.y, LINES.callouts.shotDown, '#e27a3b')
+      sim.radio(pl.kind === 'para' ? 'Transport' : pl.kind === 'napalm' ? 'Napalm run' : 'Bomber', pl.kind === 'para' ? LINES.air.transportHit : LINES.air.planeHit, { kind: 'loss' })
       return
     }
   }
@@ -66,7 +67,7 @@ export function flakTick(sim: Sim, dt: number) {
   for (const f of sim.flaks) {
     if (f.dead) continue
     if (!flakLive(sim, f)) {
-      if (!f.silent) { f.silent = true; sim.callout(f.x, f.y - 24, 'FLAK SILENCED', '#e6d39e'); sim.radio('CMD', 'Flak crew is down. The sky over there is ours.', { kind: 'good' }) }
+      if (!f.silent) { f.silent = true; sim.callout(f.x, f.y - 24, LINES.callouts.flakSilenced, '#e6d39e'); sim.radio('CMD', LINES.command.flakCrewDown, { kind: 'good' }) }
       continue
     }
     const air: (Plane | Heli)[] = [...sim.planes.filter(p => p.downAt == null), ...sim.helis.filter(h => h.state !== 'down')]
@@ -105,8 +106,8 @@ export function wreckFlak(sim: Sim, f: Flak) {
   for (const m of f.crew.members) if (m.alive) sim.kill(m, 'burst')
   sim.emit({ e: 'explosion', x: f.x, y: f.y, r: 40 })
   sim.emit({ e: 'decal', k: 'scorch', x: f.x, y: f.y, r: 30 })
-  sim.callout(f.x, f.y - 24, 'FLAK GUN DESTROYED', '#e6d39e')
-  sim.radio('CMD', 'Flak gun is scrap! Air support is clear over there.', { kind: 'good' })
+  sim.callout(f.x, f.y - 24, LINES.callouts.flakDestroyed, '#e6d39e')
+  sim.radio('CMD', LINES.command.flakScrap, { kind: 'good' })
 }
 
 /** Men in a pillbox or flak ring never walk anywhere. */

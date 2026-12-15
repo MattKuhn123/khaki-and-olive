@@ -15,6 +15,7 @@
 // They wear blue-gray plastic, get no squad card and keep off the radio but for these lines.
 // Losing them never loses the mission and never counts against you.
 import { familyOf, STATS } from '../data/stats'
+import { line, LINES } from '../data/lines'
 import type { GarrisonSpec } from '../data/maps'
 import { centroid, type Sim } from '../sim/sim'
 import { sectorName } from '../sim/sectors'
@@ -23,7 +24,7 @@ import type { Squad } from '../sim/types'
 /** Put the map's allies on it (now, or at their time). */
 export function allies(sim: Sim, list: GarrisonSpec[]) {
   for (const g of list.filter(q => q.ally)) {
-    if (g.at && g.at > 0) sim.script.after(g.at, () => { const sq = placeAlly(sim, g); sim.radio('CMD', `${sq.name} coming in at ${sectorName(sim.sectorOf(centroid(sq.members)))}. They're with us.`, { kind: 'arrive' }) }, `${g.name} arrives`)
+    if (g.at && g.at > 0) sim.script.after(g.at, () => { const sq = placeAlly(sim, g); sim.radio('CMD', line(LINES.allies.coming, { squad: sq.name, s: sectorName(sim.sectorOf(centroid(sq.members))) }), { kind: 'arrive' }) }, `${g.name} arrives`)
     else placeAlly(sim, g)
     if (g.every && g.every > 0 && !g.cut) keepComing(sim, g)
   }
@@ -52,7 +53,7 @@ export function placeAlly(sim: Sim, g: GarrisonSpec): Squad {
   if (g.cut) {
     sq.cutOff = true; sim.stats.holdouts++
     const c = centroid(sq.members); sim.issue(sq, 'defend', c.x, c.y, true)
-    sim.alert('CMD', `${sq.name} are cut off in ${sectorName(sim.sectorOf(c))}! Get to them!`, 'holdouts')
+    sim.alert('CMD', line(LINES.allies.cutOff, { squad: sq.name, s: sectorName(sim.sectorOf(c)) }), 'holdouts')
   } else go(sim, sq)
   return sq
 }
@@ -87,8 +88,8 @@ export function alliesTick(sim: Sim, moreArmor: () => boolean = () => false) {
       const olive = sim.units.some(u => u.alive && u.side === 'olive' && Math.hypot(u.x - c.x, u.y - c.y) <= A.clear)
       if (!mine || olive) continue
       sq.cutOff = false; sim.stats.rescued++; sim.addCp(A.reward)
-      sim.callout(c.x, c.y - 20, `${sq.name.toUpperCase()} FREED · +${A.reward} CP`, '#e6d39e')
-      sim.radio(sq.name, sq.route ? 'Good to see you! We\'re back in the fight. Moving out!' : 'Good to see you! We\'re back in the fight!', { kind: 'arrive' })
+      sim.callout(c.x, c.y - 20, line(LINES.callouts.allyFreed, { squad: sq.name.toUpperCase(), n: A.reward }), '#e6d39e')
+      sim.radio(sq.name, sq.route ? LINES.allies.freedMoving : LINES.allies.freed, { kind: 'arrive' })
       go(sim, sq); continue
     }
     if (sq.leaving) { leave(sim, sq, al); continue }
@@ -114,7 +115,7 @@ function hunt(sim: Sim, sq: Squad, al: Squad['members'], c: { x: number; y: numb
     if (!moreArmor()) {
       const r = sim.mission.anchors.rally ?? { x: c.x, y: sim.H - 4 }
       sq.leaving = { x: r.x, y: r.y }
-      sim.radio(sq.name, 'Their armor is scrap. Hatchet Team pulling out. Good hunting!'.replace('Hatchet Team', sq.name), { kind: 'good' })
+      sim.radio(sq.name, line(LINES.allies.huntDone, { squad: sq.name }), { kind: 'good' })
       sim.issue(sq, 'move', sq.leaving.x, sq.leaving.y, true)
       return true
     }
@@ -123,7 +124,7 @@ function hunt(sim: Sim, sq: Squad, al: Squad['members'], c: { x: number; y: numb
     return true
   }
   const t = tanks.reduce((a, b) => (Math.hypot(a.x - c.x, a.y - c.y) <= Math.hypot(b.x - c.x, b.y - c.y) ? a : b))
-  if (!sq.hunting) sim.radio(sq.name, 'Tank hunting. We\'ll take care of their armor!')
+  if (!sq.hunting) sim.radio(sq.name, LINES.allies.hunting)
   if (!sq.hunting || sq.order.target !== t || sim.t - sq.order.at >= STATS.allies.retask) sim.issue(sq, 'attack', t.x, t.y, true, t)
   sq.hunting = true
   return true
@@ -141,5 +142,5 @@ function leave(sim: Sim, sq: Squad, al: Squad['members']) {
   const out = new Set(sq.members)
   sim.units = sim.units.filter(u => !out.has(u))
   sim.squads = sim.squads.filter(q => q !== sq)
-  sim.callout(c.x, c.y, `${sq.name.toUpperCase()} OUT`, '#e6d39e')
+  sim.callout(c.x, c.y, line(LINES.callouts.allyOut, { squad: sq.name.toUpperCase() }), '#e6d39e')
 }

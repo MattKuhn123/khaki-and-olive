@@ -7,6 +7,7 @@
 // what each kind of drill sets up, when it's done, and which hint shows when.
 import { MAPS, type BootDrill, type BootKind, type BootMap } from '../data/maps'
 import { STATS } from '../data/stats'
+import { LINES } from '../data/lines'
 import type { Pt } from '../sim/geom'
 import { centroid, type Sim } from '../sim/sim'
 import { sameSector, sectorCenter, sectorName, type Sector } from '../sim/sectors'
@@ -108,7 +109,7 @@ export function bootcampOn(M: () => BootMap): MissionDef {
       // the squad's flare asks for artillery on the olive, and stays up until you answer it
       sim.request = { k: 'arty', x: at.x, y: at.y, from: where(sim, mine), sq: mine, why: 'pinned', t0: sim.t, until: sim.t + 9999 }
       sim.alert(mine.name, fill(d.say, { sector, squad: mine.name }), 'request', true)
-      sim.callout(at.x, at.y, 'FLARE', '#ff6a4a'); sim.emit({ e: 'sfx', kind: 'flare', x: at.x, y: at.y })
+      sim.callout(at.x, at.y, LINES.callouts.flare, '#ff6a4a'); sim.emit({ e: 'sfx', kind: 'flare', x: at.x, y: at.y })
       return
     }
     if (d.k === 'rifles') send(sim, 'rifles')
