@@ -301,7 +301,7 @@ function colorBox(changed: (repaint?: boolean) => void) {
 // ---------------- the pose sheet ----------------
 // The Army look shows every game soldier, one pose per row, khaki then olive across. A unit
 // shows its own figure big on a turntable beside its poses, khaki and olive on rows of their own.
-type RowKind = FigKind | 'mgProne' | 'tank' | 'death' | 'icon'
+type RowKind = FigKind | 'mgProne' | 'bazookaFire' | 'flameFire' | 'tank' | 'death' | 'icon'
 const ARMY_ROWS: { kind: RowKind; label: string }[] = [
   { kind: 'rifle', label: 'Rifleman' }, { kind: 'rifleAim', label: 'Rifle firing' },
   { kind: 'mg', label: 'Gunner' }, { kind: 'mgProne', label: 'Gunner firing' },
@@ -312,7 +312,7 @@ const ARMY_ROWS: { kind: RowKind; label: string }[] = [
 const BODY_ROWS: Record<Body, { kind: RowKind; label: string }[]> = {
   rifle: [{ kind: 'rifle', label: 'Walking' }, { kind: 'rifleAim', label: 'Firing' }],
   mg: [{ kind: 'mg', label: 'Walking' }, { kind: 'mgProne', label: 'Firing' }],
-  bazooka: [{ kind: 'bazooka', label: 'Walking' }], flame: [{ kind: 'flame', label: 'Walking' }], tank: [{ kind: 'tank', label: 'Driving' }],
+  bazooka: [{ kind: 'bazooka', label: 'Walking' }, { kind: 'bazookaFire', label: 'Firing' }], flame: [{ kind: 'flame', label: 'Walking' }, { kind: 'flameFire', label: 'Firing' }], tank: [{ kind: 'tank', label: 'Driving' }],
   engineer: [{ kind: 'engineer', label: 'Walking' }, { kind: 'engineerWork', label: 'Working' }],
 }
 const FACES = [0, Math.PI, Math.PI / 2, -Math.PI / 2] // right, left, toward you, away
@@ -321,10 +321,11 @@ const FACES = [0, Math.PI, Math.PI / 2, -Math.PI / 2] // right, left, toward you
 type Pose = 'walk' | 'fire'
 export const posing = { on: false, pose: 'walk' as Pose, view: 'side' as View, part: 'weapon' as PartName }
 // the bodies with a separate firing pose (the others fire as they stand)
-export const hasFirePose = (id: string) => ['rifle', 'mg', 'engineer'].includes(bodyOf(id))
-function poseKind(id: string): { kind: FigKind; prone: boolean } {
+// every soldier has a firing pose (the engineer's is working); the bazooka and flamer fire as they stand until posed
+export const hasFirePose = (id: string) => bodyOf(id) !== 'tank'
+function poseKind(id: string): { kind: FigKind; fire: boolean; prone: boolean } {
   const b = bodyOf(id) as Soldier, fire = posing.pose === 'fire' && hasFirePose(id)
-  return { kind: fire && b === 'rifle' ? 'rifleAim' : fire && b === 'engineer' ? 'engineerWork' : b, prone: fire && b === 'mg' }
+  return { kind: fire && b === 'rifle' ? 'rifleAim' : fire && b === 'engineer' ? 'engineerWork' : b, fire, prone: fire && b === 'mg' }
 }
 type Handle = { key: string; m: DOMMatrix; px: number; py: number }
 let hero: { id: string; parts: Handle[] } | null = null
@@ -478,7 +479,7 @@ function drawPose(ctx: CanvasRenderingContext2D, kind: RowKind, kit: string | un
     ctx.translate(-Math.cos(face) * kick * 1.6, -Math.sin(face) * kick * 0.8)
     F.tankArrow(face, P); F.drawTank(face, face, P, t * 20, kick); return
   }
-  const fk: FigKind = kind === 'death' ? (c % 4 === 3 ? 'mg' : 'rifle') : kind === 'mgProne' ? 'mg' : kind
+  const fk: FigKind = kind === 'death' ? (c % 4 === 3 ? 'mg' : 'rifle') : kind === 'mgProne' ? 'mg' : kind === 'bazookaFire' ? 'bazooka' : kind === 'flameFire' ? 'flame' : kind
   const kk = kit ?? fk
   const k = z * F.lk(kk, 'figureSize') * 0.85; ctx.scale(k, k)
   ctx.fillStyle = 'rgba(70,48,18,.3)'; ctx.beginPath(); ctx.ellipse(2.5, 0.8, kind === 'mgProne' ? 12 : 8.5, 3.2, 0, 0, 7); ctx.fill()
@@ -491,13 +492,13 @@ function drawPose(ctx: CanvasRenderingContext2D, kind: RowKind, kit: string | un
     return
   }
   F.arrowUp(face, P, 6.5, 12)
-  const firing = kind === 'rifleAim' || kind === 'mgProne'
+  const firing = kind === 'rifleAim' || kind === 'mgProne' || kind === 'bazookaFire' || kind === 'flameFire'
   const kick = firing ? Math.max(0, 1 - ((t * (kind === 'mgProne' ? 6 : 1.2) + c * 0.2) % 1) * 5) : 0
   const kb = 1.4 * F.lk(kk, 'recoil')
   ctx.translate(-Math.cos(face) * kick * kb, -Math.sin(face) * kick * kb * 0.5)
   const vw = F.viewFor(face)
   ctx.scale(F.lk(kk, 'bodyWidth') * (vw.flip ? -1 : 1), F.lk(kk, 'bodyHeight'))
-  F.figure(fk, vw.view, kind === 'mgProne', P, false, kind === 'flame' && Math.sin(t * 9) > 0, g, kit)
+  F.figure(fk, vw.view, kind === 'mgProne' || kind === 'bazookaFire' || kind === 'flameFire', P, false, (kind === 'flame' && Math.sin(t * 9) > 0) || kind === 'flameFire', g, kit)
 }
 
 export function drawSheet(sheet: HTMLCanvasElement, id: string, t: number) {
@@ -521,12 +522,12 @@ export function drawSheet(sheet: HTMLCanvasElement, id: string, t: number) {
       const face = [0, Math.PI / 2, Math.PI, -Math.PI / 2][Math.floor(t / 1.4) % 4], z = Math.min(heroW / 72, r.height / 40) / 0.75
       ctx.save(); ctx.translate(heroW / 2, r.height * 0.7); drawPose(ctx, 'tank', kit, face, 'khaki', P, g, z, t, 0, r.height); ctx.restore()
     } else {
-      const { kind, prone } = poseKind(id), face = posing.view === 'side' ? 0 : posing.view === 'front' ? Math.PI / 2 : -Math.PI / 2
+      const { kind, fire, prone } = poseKind(id), face = posing.view === 'side' ? 0 : posing.view === 'front' ? Math.PI / 2 : -Math.PI / 2
       const z = (prone ? Math.min(heroW / 34, r.height / 24) : Math.min(heroW / 28, r.height / 33)) * Math.min(1.3, F.lk(id, 'figureSize')) / 1.15
       ctx.save(); ctx.translate(heroW / 2 + (prone && posing.view === 'side' ? 0 : -z), r.height * 0.9); ctx.scale(z, z)
       ctx.fillStyle = 'rgba(70,48,18,.3)'; ctx.beginPath(); ctx.ellipse(2.5, 0.8, prone ? 12 : 8.5, 3.2, 0, 0, 7); ctx.fill()
       ctx.scale(F.lk(id, 'bodyWidth'), F.lk(id, 'bodyHeight'))
-      F.logParts(); F.showHiddenParts(posing.on); F.figure(kind, posing.view, prone, P, false, kind === 'flame', g, id); F.showHiddenParts(false); hero = { id, parts: F.takeParts() }
+      F.logParts(); F.showHiddenParts(posing.on); F.figure(kind, posing.view, fire, P, false, kind === 'flame', g, id); F.showHiddenParts(false); hero = { id, parts: F.takeParts() }
       ctx.restore()
       if (posing.on) drawHandles(ctx, dpr)
     }

@@ -502,8 +502,8 @@ const BODY_POSTURE: Record<Soldier, { walk: Posture; fire: Posture }> = {
 }
 const soldierOf = (kind: FigKind): Soldier => (kind === 'rifleAim' ? 'rifle' : kind === 'engineerWork' ? 'engineer' : kind)
 
-// The whole figure. kind picks the sculpt, view the side we see, prone lays the gunner down,
-// stump draws a broken neck after the head flew off, lit shows the flamer's pilot light.
+// The whole figure. kind picks the sculpt, view the side we see; prone puts the body in its
+// firing pose (the gunner lies down; the bazooka and flamer keep their stance), stump draws a broken neck after the head flew off, lit shows the flamer's pilot light.
 // kitKind: the unit whose gear to wear, when it isn't the sculpt's own (a new unit built on this body)
 export function figure(kind: FigKind, view: View, prone: boolean, P: Pal, stump = false, lit = false, grimeList: Grime | null = null, kitKind?: string) {
   withKit(kitKind ?? kind, () => { ctx.save(); try { figureBody(kind, view, prone, P, stump, lit, grimeList) } finally { ctx.restore(); GRIME = null } })

@@ -356,7 +356,7 @@ export class Renderer {
       if (u.lastFired !== v.fired) { v.fired = u.lastFired; v.kick = 1 }
       v.kick = Math.max(0, v.kick - dt * (u.armored ? 4 : 7))
       const busy = !!(u.target && u.target.alive) || sim.t - u.lastFired < 2
-      v.aim = clamp(v.aim + (bodyOf(u.kind) === 'rifle' && !moving && busy ? dt / 0.2 : -dt / 0.25), 0, 1)
+      v.aim = clamp(v.aim + (bodyOf(u.kind) !== 'mg' && !moving && busy ? dt / 0.2 : -dt / 0.25), 0, 1)
       v.setup = clamp(v.setup + (bodyOf(u.kind) === 'mg' && !moving && busy ? dt / 0.5 : -dt / 0.4), 0, 1)
       if (u.armored) {
         const dh = angDiff(v.hull, u.face); v.hull += clamp(dh, -2 * dt, 2 * dt)
@@ -416,7 +416,8 @@ export class Renderer {
     F.arrowUp(s.face, P, 6.5, 12)
     const c = Math.cos(s.face), sn = Math.sin(s.face), kb = (bodyOf(s.kind) === 'bazooka' ? 4 : 1.4) * F.lk(s.kind, 'recoil')
     ctx.translate(-c * v.kick * kb, -sn * v.kick * kb * 0.5)
-    const body = bodyOf(s.kind), vw = F.viewFor(s.face), prone = body === 'mg' && v.setup > 0.5
+    // prone: the body's firing pose (the gunner sets up; the bazooka and flamer aim)
+    const body = bodyOf(s.kind), vw = F.viewFor(s.face), prone = body === 'mg' ? v.setup > 0.5 : (body === 'bazooka' || body === 'flame') && v.aim > 0.5
     const working = body === 'engineer' && s.workAt !== undefined && this.sim!.t - s.workAt < 0.4
     const fk: FigKind = body === 'rifle' && v.aim > 0.5 ? 'rifleAim' : working ? 'engineerWork' : (body as FigKind)
     ctx.scale(F.lk(s.kind, 'bodyWidth') * (vw.flip ? -1 : 1), F.lk(s.kind, 'bodyHeight'))
