@@ -14,7 +14,7 @@ export const LABS: SitePage[] = [
   { id: 'title', path: 'title/', name: 'Title', what: 'The title screen: the dusk battle, its pan, the lettering, the slam and the music.' },
   { id: 'hud', path: 'hud/', name: 'HUD', what: 'The buttons and panels around the map, on a phone and a laptop.' },
   { id: 'sfx', path: 'sfx/', name: 'Sound', what: 'Every sound effect and the radio voice, with sliders.' },
-  { id: 'music', path: 'music/', name: 'Music', what: 'The soundtrack: each theme with its calm and combat layers.' },
+  { id: 'music', path: 'music/', name: 'Music', what: 'The soundtrack library: add a song from a BeepBox link, take one out, hear it, see its length.' },
 ]
 
 export const PROTOTYPE: SitePage = { id: 'prototype', path: 'prototype/', name: 'Prototype', what: 'The first playable version, kept as it was.' }

@@ -811,6 +811,24 @@ Regenerate with `npm run rulebook`.
 - ✓ Doesn't deal a map played lately while there are others to choose from
 - ✓ The checked list holds only real codes, each with the bot's win time inside 12 minutes
 
+## The soundtrack: every song can play
+
+- ✓ The game always has at least one song, and every song has a name and a BeepBox song that reads
+- ✓ Each song's layers name only channels it has, and no channel is in two layers; something plays always
+
+## The soundtrack: which song plays
+
+- ✓ A map plays the song it names; with none named, alpine ground plays Theme 2 and any other ground Theme 1
+- ✓ A song that has been taken out never means silence: the map falls back to its ground's song, then Theme 1, then the first song there is
+- ✓ Every map and the title screen resolve to a song in the list
+
+## The music lab: what it tells you about a song
+
+- ✓ Reads a pasted link whole or as just the part after the #, and says how long the song is and how much of it repeats
+- ✓ A loop shorter than 60 seconds gets a "short loop" flag, so you can see which songs get repetitive over a 5 to 10 minute mission
+- ✓ Text that is not a BeepBox song is turned down with a plain sentence
+- ✓ Lengths read as minutes and seconds
+
 ## The stats file
 
 - ✓ Every number in src/data/stats.ts is checked by at least one rule
