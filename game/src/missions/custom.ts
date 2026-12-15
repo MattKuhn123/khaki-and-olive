@@ -14,7 +14,7 @@
 // walking (or riding) in at an entry, placed squads by name, every placed squad, or another step's men.
 // Do: go for the goal (the convoy, the nearest target, what khaki holds: what waves always did), attack or
 // defend a sector, or mortars. Each step goes once. A fresh force is a "wave": it counts on the wave chip.
-import { familyOf, STATS, type UnitKind } from '../data/stats'
+import { behaviourOfKind, STATS, type UnitKind } from '../data/stats'
 import { line, LINES } from '../data/lines'
 import { CLIFF_DROP, MAPS, oliveSteps, type CustomMap, type OliveForce, type OliveStep, type OliveWhen } from '../data/maps'
 import { themeId } from '../audio/theme'
@@ -469,7 +469,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
         if (m.obstacles.some(o => o.k === 'flak')) out.push('Olive flak: planes, drops and gunships inside its red circle may be shot down. Artillery still works. Shell it, or kill the crew.')
         if (m.obstacles.some(o => o.k === 'bld' && o.enter)) out.push('Some buildings can be entered: men inside are hard to hit and shoot out of the windows. Flamers and tank shells clear them out.')
         if (m.garrisons.some(q => q.ally)) out.push(`Blue-gray squads are friendly units. They fight on their own; you can't give them orders.${m.garrisons.some(q => q.ally && q.cut) ? ' Get your men to a cut-off squad (red tag) to free it.' : ''}${m.garrisons.some(q => q.ally && !q.cut && q.every) ? ' Some keep coming, a fresh squad after each one.' : ''}`)
-        if (m.garrisons.some(q => q.ally && q.men.some(x => familyOf(x.k) === 'rocket'))) out.push('Friendly bazookas go after olive tanks, wherever they are, once they\'re free. With the tanks gone, they pull out.')
+        if (m.garrisons.some(q => q.ally && q.men.some(x => behaviourOfKind(x.k).callsAs === 'bazooka'))) out.push('Friendly bazookas go after olive tanks, wherever they are, once they\'re free. With the tanks gone, they pull out.')
         return out
       },
     },

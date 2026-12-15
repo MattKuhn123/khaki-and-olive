@@ -81,7 +81,7 @@ export interface ControlPoint {
   owner: Side | 'neutral'; prog: number; k: number; o: number
 }
 
-export interface Rocket { x: number; y: number; sx: number; sy: number; tx: number; ty: number; t0: number; land: number; side: Side; targetId: number; direct: boolean; owner: number; heli?: boolean }
+export interface Rocket { x: number; y: number; sx: number; sy: number; tx: number; ty: number; t0: number; land: number; side: Side; targetId: number; direct: boolean; owner: number; weapon: string; heli?: boolean }
 export interface Shell { x: number; y: number; land: number; r?: number; dmg?: number; bomb?: boolean; napalm?: boolean; run?: BlastRun; whistled?: boolean; done?: boolean }
 export interface BlastRun { k: 'arty' | 'air' | 'tank' | 'rocket' | 'grenade' | 'mortar'; kills: number; left: number }
 /** A plane on a bombing (or drop) run. (vx, vy) is its heading, length 1: it flies along it at `speed` px/s. */

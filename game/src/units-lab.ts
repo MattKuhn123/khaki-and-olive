@@ -4,7 +4,7 @@
 // "Copy settings" sends them to Claude.
 import { guardSliders } from './lab-touch'
 import { ARMY, attachPosing, handlesOf, buildLook, countLook, drawSheet, dropKit, fitKit, loadLook, lookChanged, lookDiff, newShades, posing, refreshPosing, resetLook, saveLook } from './look-panel'
-import { bodyOf, STATS, type Body, type Family, type SpecialRow, type UnitRow, type Weapon } from './data/stats'
+import { bodyOf, STATS, type Behaviour, type Body, type Family, type SpecialRow, type UnitRow, type Weapon } from './data/stats'
 import type { MissionDef } from './missions/types'
 import { Renderer } from './render/renderer'
 import * as F from './render/figures'
@@ -16,7 +16,7 @@ mountLabNav('units')
 
 const $ = (id: string) => document.getElementById(id)!
 type Obj = Record<string, any>
-const T = STATS as unknown as { units: Record<string, UnitRow>; weapons: Record<string, Weapon>; specials: Record<string, SpecialRow> }
+const T = STATS as unknown as { units: Record<string, UnitRow>; weapons: Record<string, Weapon>; specials: Record<string, SpecialRow>; families: Record<Family, Behaviour> }
 const DEFAULT = JSON.parse(JSON.stringify({ units: T.units, weapons: T.weapons, specials: T.specials })) as typeof T
 const isNew = (id: string) => !(id in DEFAULT.units)
 
@@ -227,6 +227,7 @@ function buildRecipe(box: HTMLElement) {
   })
   const dw = DEFAULT.weapons[u.weapon] as Obj | undefined
   for (const [f, label, min, max, step, fams] of WFIELDS) if (fams.includes(W.fires)) slider(box, label, () => (W as Obj)[f] ?? 0, v => { (W as Obj)[f] = v }, min, max, step, dw?.[f])
+  buildBehaviour(box, W)
   if (W.fires !== 'flame') check(box, 'Stops to fire, even when attacking', () => !!W.setup, v => { if (v) W.setup = true; else delete W.setup })
 
   // --- call-in
@@ -255,6 +256,40 @@ function buildRecipe(box: HTMLElement) {
     })
     box.appendChild(del)
   } else { const p = document.createElement('p'); p.className = 'note'; p.textContent = id === 'rifle' ? '' : 'Game units can’t be deleted: missions use them for olive too.'; box.appendChild(p) }
+}
+
+
+// ---------------- how a weapon behaves (STATS.families, with this weapon's own overrides) ----------------
+type BKey = keyof Behaviour
+const BENUMS: [BKey, string, [string, string][]][] = [
+  ['travel', 'How a shot travels', [['instant', 'Lands at once'], ['rocket', 'Rocket that flies and blasts'], ['cone', 'Flame cone (never misses, ignores cover)']]],
+  ['sound', 'Tracer and sound', [['rifle', 'Rifle crack'], ['mg', 'Machine-gun rattle'], ['cannon', 'Cannon boom']]],
+  ['callsAs', 'Command calls it out as', [['none', 'Nothing'], ['mg', 'Machine gun'], ['bazooka', 'Bazooka'], ['flame', 'Flamethrower']]],
+]
+const BCHECKS: [BKey, string][] = [
+  ['blast', 'Blasts where it lands'], ['strays', 'Misses keep flying and can hit the next enemy'], ['pins', 'Its squad pins enemies down'],
+  ['charges', 'Its squad charges straight in'], ['hitsHeli', 'Shoots at gunships'], ['huntsCargo', 'Olive carriers hunt supply trucks first'],
+]
+const BNUMS: [BKey, string, number, number, number][] = [
+  ['sightReach', 'Sees targets this many times its range (above 1 it walks up to them)', 1, 3, 0.05],
+  ['bandMin', 'Fights from at least (px, 0 = standard)', 0, 300, 5], ['bandMax', 'Fights from at most (px, 0 = standard)', 0, 400, 5],
+  ['bandArmorMin', 'Against tanks: at least (px)', 0, 300, 5], ['bandArmorMax', 'Against tanks: at most (px)', 0, 400, 5],
+  ['likeSoft', 'Wants men (negative = more)', -400, 400, 5], ['likeArmor', 'Wants tanks', -400, 400, 5],
+  ['likeVsMG', 'Wants machine gunners', -400, 400, 5], ['likeVsBazooka', 'Wants bazooka men', -400, 400, 5],
+]
+function buildBehaviour(box: HTMLElement, W: Weapon) {
+  h(box, 'How it behaves', 'Starts from the family above. Anything you change here belongs to this weapon alone.')
+  const base = T.families[W.fires]
+  const get = (k: BKey) => ({ ...base, ...W.behave })[k]
+  const put = (k: BKey, v: unknown) => {
+    const b: Obj = { ...(W.behave ?? {}) }
+    if (v === base[k]) delete b[k]; else b[k] = v
+    if (Object.keys(b).length) W.behave = b; else delete W.behave
+  }
+  for (const [k, label, opts] of BENUMS) select(box, label, opts, () => String(get(k)), v => put(k, v))
+  for (const [k, label] of BCHECKS) check(box, label, () => !!get(k), v => put(k, v))
+  for (const [k, label, min, max, step] of BNUMS) slider(box, label, () => get(k) as number, v => put(k, v), min, max, step, base[k] as number)
+  if (W.behave) { const r = document.createElement('button'); r.type = 'button'; r.textContent = 'Back to the family’s settings'; r.addEventListener('click', () => { delete W.behave; buildEditor(); newFight() }); box.appendChild(r) }
 }
 
 // ---------------- fights ----------------

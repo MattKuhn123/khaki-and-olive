@@ -33,6 +33,35 @@ export interface Weapon {
   range: number; cooldown: number; damage: number; vsArmor: number
   accuracy?: number; falloff?: number; vsSoftAccuracy?: number; suppress?: number
   burst?: number; burstGap?: number; splash?: number; splashDamage?: number; setup?: boolean
+  /** Settings of this one weapon that differ from its family's (STATS.families): a new kind of gun without code. */
+  behave?: Partial<Behaviour>
+}
+/** How a weapon behaves, apart from its numbers. Every family has a full set (STATS.families); a weapon can override single fields. */
+export interface Behaviour {
+  /** instant: the shot lands at once. rocket: a rocket flies (STATS.rocketSpeed) and blasts. cone: a flame spray that never misses and ignores cover. */
+  travel: 'instant' | 'rocket' | 'cone'
+  /** tracer and sound: a rifle crack, a low machine-gun rattle, or a cannon boom */
+  sound: 'rifle' | 'mg' | 'cannon'
+  /** an instant shot blasts where it lands (uses the weapon's splash and splashDamage). A rocket always blasts. */
+  blast: boolean
+  /** a miss keeps flying and can hit the next enemy on its line (STATS.stray) */
+  strays: boolean
+  /** squads with it pin an enemy down instead of rushing it (the Suppress order) */
+  pins: boolean
+  /** squads with it charge straight in; false lets a squad sneak round an enemy dug in behind cover */
+  charges: boolean
+  /** shoots at gunships in reach */
+  hitsHeli: boolean
+  /** olive carriers of it go for supply trucks first (STATS.convoy.bazookaPull) */
+  huntsCargo: boolean
+  /** what command calls it out as when first spotted on the enemy side: none, mg, bazooka or flame */
+  callsAs: 'none' | 'mg' | 'bazooka' | 'flame'
+  /** sees targets this many times its range, and walks up to reach them when above 1 */
+  sightReach: number
+  /** the distance band it likes to fight from (0 = the standard one for its range). Against tanks it uses the armor band. */
+  bandMin: number; bandMax: number; bandArmorMin: number; bandArmorMax: number
+  /** what it prefers to shoot, as a nudge to the target score (lower = more wanted, in pixels of distance) */
+  likeSoft: number; likeArmor: number; likeVsMG: number; likeVsBazooka: number
 }
 
 export const STATS = {
@@ -77,6 +106,14 @@ export const STATS = {
     flame:   { fires: 'flame', range: 90, cooldown: 0.25, damage: 11, vsArmor: 0.3, suppress: 0.35 } as Weapon,
     pistol:  { fires: 'bullet', range: 110, cooldown: 1.6, damage: 22, vsArmor: 0.01, accuracy: 0.4, falloff: 0.6, suppress: 0.08 } as Weapon,
   } as Record<string, Weapon>,
+  // Families: how a weapon behaves. A weapon's `fires` picks one; its `behave` overrides single fields.
+  families: {
+    bullet: { travel: 'instant', sound: 'rifle', blast: false, strays: true, pins: false, charges: false, hitsHeli: false, huntsCargo: false, callsAs: 'none', sightReach: 1, bandMin: 0, bandMax: 0, bandArmorMin: 0, bandArmorMax: 0, likeSoft: 0, likeArmor: 150, likeVsMG: 0, likeVsBazooka: 0 },
+    burst: { travel: 'instant', sound: 'mg', blast: false, strays: true, pins: true, charges: true, hitsHeli: true, huntsCargo: false, callsAs: 'mg', sightReach: 1, bandMin: 0, bandMax: 0, bandArmorMin: 0, bandArmorMax: 0, likeSoft: 0, likeArmor: 400, likeVsMG: 0, likeVsBazooka: -40 },
+    rocket: { travel: 'rocket', sound: 'rifle', blast: true, strays: false, pins: false, charges: true, hitsHeli: true, huntsCargo: true, callsAs: 'bazooka', sightReach: 1, bandMin: 120, bandMax: 200, bandArmorMin: 110, bandArmorMax: 190, likeSoft: 60, likeArmor: -180, likeVsMG: 0, likeVsBazooka: 0 },
+    flame: { travel: 'cone', sound: 'rifle', blast: false, strays: false, pins: false, charges: true, hitsHeli: false, huntsCargo: false, callsAs: 'flame', sightReach: 1.9, bandMin: 25, bandMax: 65, bandArmorMin: 25, bandArmorMax: 65, likeSoft: 0, likeArmor: 80, likeVsMG: 0, likeVsBazooka: 0 },
+    shell: { travel: 'instant', sound: 'cannon', blast: true, strays: false, pins: false, charges: true, hitsHeli: false, huntsCargo: false, callsAs: 'none', sightReach: 1, bandMin: 0, bandMax: 0, bandArmorMin: 0, bandArmorMax: 0, likeSoft: 0, likeArmor: -20, likeVsMG: -70, likeVsBazooka: 0 },
+  } as Record<Family, Behaviour>,
   flameCone: 0.42,           // half-angle of the flame cone, in radians
   rocketSpeed: 230,          // bazooka rocket flight speed
   // Riflemen who get close to a tank lob a grenade: how grunts can (slowly, bloodily) kill armor.
@@ -309,7 +346,17 @@ export type UnitKind = string // a key of STATS.units
 export type WeaponId = string // a key of STATS.weapons
 export type SpecialId = string // a key of STATS.specials
 /** how a unit's weapon fires */
+/** How a unit's weapon behaves (a unit with no weapon behaves as nothing). */
+export const behaviourOfKind = (kind: UnitKind): Behaviour => behaviourOf(rowOf(kind).weapon)
 export const familyOf = (kind: UnitKind): Family | 'none' => STATS.weapons[rowOf(kind).weapon]?.fires ?? 'none'
+const NO_WEAPON: Behaviour = { travel: 'instant', sound: 'rifle', blast: false, strays: false, pins: false, charges: false, hitsHeli: false, huntsCargo: false, callsAs: 'none', sightReach: 1, bandMin: 0, bandMax: 0, bandArmorMin: 0, bandArmorMax: 0, likeSoft: 0, likeArmor: 0, likeVsMG: 0, likeVsBazooka: 0 }
+/** How a weapon behaves: its family's settings, with the weapon's own overrides on top. */
+export function behaviourOf(weapon: WeaponId): Behaviour {
+  const W = STATS.weapons[weapon]
+  if (!W) return NO_WEAPON
+  const base = STATS.families[W.fires]
+  return W.behave ? { ...base, ...W.behave } : base
+}
 /** Scripted vehicles that are not in the unit roster (the labs never show them). */
 export const CARGO = ['truck']
 /** A unit's row. Convoy trucks are built from STATS.convoy; everything else is in STATS.units. */
