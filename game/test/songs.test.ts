@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { themeId, themeOf } from '../src/audio/theme'
-import { clock, hashOf, SHORT_LOOP_SECONDS, songInfo } from '../src/audio/song-info'
+import { beepboxLink, clock, hashOf, SHORT_LOOP_SECONDS, songInfo } from '../src/audio/song-info'
 import { MAPS } from '../src/data/maps'
 import { STINGS, THEMES, type Layers } from '../src/data/songs'
 import { TITLE } from '../src/data/title'
@@ -28,6 +28,17 @@ describe('The soundtrack: every song can play', () => {
       for (const ch of all) expect(Number.isInteger(ch) && ch >= 0 && ch < n, `${id} channel ${ch}`).toBe(true)
       expect(new Set(all).size, `${id}: a channel is in two layers`).toBe(all.length)
       expect(all.length, `${id}: every channel is off`).toBeGreaterThan(0)
+    }
+  })
+})
+
+describe('The soundtrack: taking a song back out to BeepBox', () => {
+  it('a song\'s BeepBox link is beepbox.co plus its text, untouched: what you copy is what was pasted, and BeepBox reads it', () => {
+    for (const [id, t] of [...Object.entries(THEMES), ...Object.entries(STINGS)]) {
+      const link = beepboxLink(t.hash)
+      expect(link, id).toBe('https://www.beepbox.co/#' + t.hash)
+      expect(hashOf(link), id).toBe(t.hash)
+      expect(() => songInfo(bb, hashOf(link)), id).not.toThrow()
     }
   })
 })
