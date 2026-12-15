@@ -7,7 +7,7 @@ type Pt = { x: number; y: number }
 type SquadLike = { members: { x: number; y: number; alive: boolean }[] }
 
 /** How big the circle is (screen px) after holding this many seconds since it appeared. */
-export function sweepRadius(heldFor: number, cfg = HUD.sweep): number {
+export function sweepRadius(heldFor: number, cfg: { startPx: number; maxPx: number; growSec: number } = HUD.sweep): number {
   if (cfg.growSec <= 0) return cfg.maxPx
   const k = Math.min(1, Math.max(0, heldFor / cfg.growSec))
   return cfg.startPx + (cfg.maxPx - cfg.startPx) * k

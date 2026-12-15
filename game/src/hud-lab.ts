@@ -33,6 +33,8 @@ const CTLS: Ctl[] = [
   { kind: 'head', label: 'Area select' },
   { kind: 'range', path: 'sweep.startPx', label: 'Circle at first', min: 10, max: 120, step: 2, unit: 'px', help: 'Hold with nobody picked: a circle grows; slide to paint, let go to pick' },
   { kind: 'range', path: 'sweep.maxPx', label: 'Circle at most', min: 30, max: 260, step: 5, unit: 'px' },
+  { kind: 'range', path: 'sweep.phoneStartPx', label: 'Phone: circle at first', min: 10, max: 120, step: 2, unit: 'px' },
+  { kind: 'range', path: 'sweep.phoneMaxPx', label: 'Phone: circle at most', min: 30, max: 260, step: 5, unit: 'px' },
   { kind: 'range', path: 'sweep.growSec', label: 'Grow time', min: 0, max: 2, step: 0.1, unit: 's', help: '0 = full size at once' },
   { kind: 'range', path: 'pick.doubleTapMs', label: 'Double-tap window', min: 150, max: 700, step: 25, unit: 'ms', help: 'Double-tap a squad or its card: every squad of that type' },
   { kind: 'head', label: 'Radio' },
