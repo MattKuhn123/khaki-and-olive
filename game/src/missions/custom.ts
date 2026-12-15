@@ -16,6 +16,7 @@
 // defend a sector, or mortars. Each step goes once. A fresh force is a "wave": it counts on the wave chip.
 import { familyOf, STATS, type UnitKind } from '../data/stats'
 import { CLIFF_DROP, MAPS, oliveSteps, type CustomMap, type OliveForce, type OliveStep, type OliveWhen } from '../data/maps'
+import { themeId } from '../audio/theme'
 import { inPoly } from '../sim/world'
 import { segPointDist, type Pt } from '../sim/geom'
 import { centroid, isCargo, type Sim } from '../sim/sim'
@@ -414,7 +415,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
         paint: { lines: m.lines.map(l => (l.pts === detourRoad(m) ? { ...l, track: true } : l)), areas: m.areas, crossings: m.crossings.map(c => ({ k: c.k, x: c.x, y: c.y, r: c.r, a: crossingAngle(m, c), ...(c.blow ? { blow: true } : {}), ...(c.broken ? { broken: true } : {}), ...(sapped(c) ? { live: true } : {}) })) },
       }
     },
-    get music() { return M().biome === 'alpine' ? 'theme2' as const : 'theme1' as const },
+    get music() { return themeId(M().music, M().biome) },
     get snow() { return M().biome === 'alpine' },
     // fords over a ravine are a rough track down and up: no wading
     get marsh() { const m = M(); return { areas: m.areas.filter(a => a.k === 'marsh').map(a => a.pts), fords: m.crossings.filter(c => c.k === 'ford' && crossingOn(m, c).line?.k !== 'ravine') } },

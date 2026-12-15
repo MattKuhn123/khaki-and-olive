@@ -315,3 +315,24 @@
   .ms-card .op{padding:11px 0} .ms-card .camp-h{font-size:32px}
   .qm-card .qrow{padding:5px 0} .qm-card .qrow b{font-size:19px} .qm-card .form h1{font-size:28px;margin:4px 0}
 }
+
+/* Skirmish: a second slip under Boot camp, and its sheet of choices in place of the campaign index */
+.bootslip .skslip{border-top:1px dashed var(--rule)}
+.skback{color:var(--pencil-k);font:inherit;letter-spacing:inherit;text-transform:uppercase;padding:0}
+.skrow{margin:10px 0 0}
+.skchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.skchip{flex:1 1 0;min-width:0;min-height:38px;padding:6px 2px;border:1px solid var(--rule);border-radius:3px;background:rgba(255,255,255,.25);color:#2a2418;font:15px var(--f-type);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.skchip[aria-pressed="true"]{background:#2a2418;color:var(--paper);border-color:#2a2418}
+.skgo{display:block;width:100%;margin:16px 0 10px;min-height:54px;border:0;border-radius:4px;background:var(--pencil-o);color:var(--paper-2);font:400 24px var(--f-display);letter-spacing:.05em;text-transform:uppercase;cursor:pointer;box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.skgo:disabled{background:#8a7d5c;cursor:default;font-size:18px}
+.skcode{display:flex;gap:6px}
+.skcode input{flex:1;min-width:0;min-height:38px;padding:4px 8px;border:1px dashed var(--rule);background:rgba(255,255,255,.35);font:15px var(--f-type);color:#2a2418;text-transform:uppercase}
+.skcode input::placeholder{text-transform:none;color:#8a7d5c}
+.skcode button{min-height:38px;padding:0 14px;border:1px solid var(--rule);border-radius:3px;background:none;font:15px var(--f-type);color:#2a2418;cursor:pointer}
+@media (min-width:821px){
+  .ms-card .skrow{margin-top:16px}
+  .ms-card .skchip{font-size:18px;min-height:46px;flex:0 1 auto;padding:8px 18px}
+  .ms-card .skgo{max-width:520px;min-height:64px;font-size:30px;margin:24px 0 14px}
+  .ms-card .skcode{max-width:520px}
+  .ms-card .skcode input,.ms-card .skcode button{min-height:44px;font-size:17px}
+}

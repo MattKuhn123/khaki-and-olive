@@ -90,7 +90,7 @@ export interface MissionDef {
   /** Named spawn anchors, so nothing hard-codes coordinates. */
   anchors: Record<string, Pt>
   terrain: TerrainSpec
-  music: 'theme1' | 'theme2'
+  music: string // the id of a song in data/songs.ts
   /** Marsh areas and fords (STATS.marsh). */
   marsh?: { areas: Pt[][]; fords: { x: number; y: number; r: number }[] }
   /** Spots a khaki squad ordered into their sector goes to (targets to blow up), like an objective. */
