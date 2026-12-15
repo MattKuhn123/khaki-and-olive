@@ -6,7 +6,8 @@
 import { audioInit, sfx } from './audio/audio'
 import { guardSliders } from './lab-touch'
 import { HUD } from './data/hud'
-import { fill, POWERS, type PowerLook } from './data/powers'
+import { fill, POWERS, type MachinePart, type PowerLook } from './data/powers'
+import { PART_FIELDS, VISUAL_FIELDS } from './data/power-visuals-info'
 import { SOUNDS } from './data/sounds'
 import { bodyOf, STATS, type PowerId, type UnitKind } from './data/stats'
 import type { MissionDef, ObstacleSpec } from './missions/types'
@@ -131,7 +132,7 @@ function changedSomething() {
 }
 
 // ---------------- tabs ----------------
-const TABS = ['Effect', 'Cost', 'Look', 'Sound', 'Words', 'Icon']
+const TABS = ['Effect', 'Cost', 'Look', 'Visuals', 'Sound', 'Words', 'Icon']
 function tabOf(path: string): string | null {
   const p = path.split('.')
   if (p[0] === 'stats') { if (p[1] !== 'powers') return 'Cost'; if (p[2] !== sel) return null; return COST_KEYS.includes(p[3]) ? 'Cost' : 'Effect' }
@@ -139,6 +140,7 @@ function tabOf(path: string): string | null {
   const f = p[2]
   if (f === 'icon') return 'Icon'
   if (f === 'sound') return 'Sound'
+  if (f === 'visuals') return 'Visuals'
   if (COLORS.some(([c]) => c === f)) return 'Look'
   return 'Words'
 }
@@ -209,13 +211,75 @@ function buildPane() {
   else if (tab === 'Look') {
     head('Colours')
     for (const [f, label] of COLORS) colorRow(k, f, f === 'ring' && k === 'arty' ? 'Warning rings where shells land' : label)
-    note('The shapes come from the game’s renderer. Ask Claude if you want a power to look different, not just a new colour.')
-  } else if (tab === 'Sound') soundPane(k)
+    note('Sizes, speeds and the shapes themselves are on the Visuals tab.')
+  } else if (tab === 'Visuals') visualsPane(k)
+  else if (tab === 'Sound') soundPane(k)
   else if (tab === 'Words') {
     const names = Object.keys(STATS.powers[k]).filter(f => f !== 'kind').map(f => `{${f}}`).join(' ')
     note(`Write a number’s name in braces and the game fills it in, so the words stay right when the numbers change: ${names}`)
     for (const [f, label, help] of WORDS) textRow(k, f, label, help)
   } else iconPane(k)
+}
+
+const GROUP_NAMES: Record<string, string> = { ring: 'Ring', orbit: 'Drone flight', rotor: 'Rotor', cloud: 'Smoke cloud', fire: 'Flames', chute: 'Parachutes', warn: 'Warning ring' }
+function machineName(k: PowerId) { return k === 'uav' ? 'The drone' : k === 'heli' ? 'The gunships' : 'The plane' }
+/** Every picture-and-timing setting of a power, with a button to fire it on the test field. */
+function visualsPane(k: PowerId) {
+  const V = POWERS[k].visuals as any
+  const fire = document.createElement('div'); fire.className = 'btns'; fire.innerHTML = '<button type="button" class="primary">Fire it</button><button type="button">Reset this power’s visuals</button>'
+  const [go, reset] = fire.querySelectorAll('button')
+  go.addEventListener('click', () => drop())
+  reset.addEventListener('click', () => { setPath('look', [k, 'visuals'], clone(DEF.look[k].visuals)); changedSomething(); buildPane() })
+  pane().appendChild(fire)
+  note('Changes show the next time it’s fired. Nothing here touches damage or any rule.')
+  for (const g of Object.keys(V)) {
+    head(g === 'machine' ? machineName(k) : g === 'bob' ? 'Hover' : GROUP_NAMES[g] ?? g)
+    if (typeof V[g] === 'number') { visualNum(k, [g]); continue }
+    for (const f of Object.keys(V[g])) {
+      if (f === 'parts') continue
+      const path = [g, f]
+      if (typeof V[g][f] === 'object') for (const f2 of Object.keys(V[g][f])) visualNum(k, [g, f, f2])
+      else if (typeof V[g][f] === 'string') visualColor(k, path)
+      else visualNum(k, path)
+    }
+    if (g === 'machine') partsEditor(k)
+  }
+}
+function visualNum(k: PowerId, sub: string[]) {
+  const info = VISUAL_FIELDS[sub.join('.')]; if (!info) return
+  numRow('look', [k, 'visuals', ...sub], { f: sub.join('.'), label: info.label, help: info.help, max: info.max, step: info.step ?? (info.max >= 30 ? 1 : 0.1), int: false })
+}
+function visualColor(k: PowerId, sub: string[]) {
+  const info = VISUAL_FIELDS[sub.join('.')]; if (!info) return
+  const p = [k, 'visuals', ...sub], id = 'c' + uid++, v = get(POWERS, p) as string
+  const row = document.createElement('div'); row.className = 'row' + (isChanged('look', p) ? ' changed' : '')
+  row.innerHTML = `<label for="${id}">${info.label}</label><input type="color" id="${id}" value="${v}">`
+  row.querySelector('input')!.addEventListener('input', e => { setPath('look', p, (e.target as HTMLInputElement).value); row.classList.toggle('changed', isChanged('look', p)); changedSomething() })
+  pane().appendChild(row)
+}
+/** The machine's small drawing parts: each is an ellipse or a rectangle. */
+function partsEditor(k: PowerId) {
+  const p = [k, 'visuals', 'machine', 'parts'], parts = get(POWERS, p) as MachinePart[]
+  const box = document.createElement('div'); box.className = 'row wide'
+  const done = () => { box.classList.toggle('changed', isChanged('look', p)); changedSomething(); draw() }
+  const draw = () => {
+    box.innerHTML = '<label>Parts<small>Ellipse: x, y = centre, width and height are half-sizes. Rectangle: x, y = top-left corner. The nose points up; the machine scale is applied on top.</small></label>'
+    parts.forEach((pt, i) => {
+      const line = document.createElement('div'); line.className = 'btns'; line.style.margin = '3px 0'
+      const num = (f: 'x' | 'y' | 'w' | 'h' | 'r') => { const n = document.createElement('input'); n.type = 'number'; n.step = '0.5'; n.style.width = '58px'; n.title = PART_FIELDS[f]; n.setAttribute('aria-label', `Part ${i + 1} ${PART_FIELDS[f]}`); n.value = String(pt[f] ?? 0); n.addEventListener('change', () => { if (Number.isFinite(+n.value)) { pt[f] = +n.value; done() } }); return n }
+      const shape = document.createElement('select'); shape.setAttribute('aria-label', `Part ${i + 1} shape`); shape.innerHTML = '<option value="ellipse">Ellipse</option><option value="rect">Rectangle</option>'; shape.value = pt.s
+      shape.addEventListener('change', () => { pt.s = shape.value as MachinePart['s']; done() })
+      line.appendChild(shape); for (const f of ['x', 'y', 'w', 'h'] as const) line.appendChild(num(f)); if (pt.s === 'rect') line.appendChild(num('r'))
+      const col = document.createElement('input'); col.type = 'text'; col.placeholder = 'own colour'; col.style.width = '86px'; col.value = pt.col ?? ''; col.setAttribute('aria-label', `Part ${i + 1} colour`)
+      col.addEventListener('change', () => { if (col.value.trim()) pt.col = col.value.trim(); else delete pt.col; done() })
+      line.appendChild(col)
+      for (const f of ['line', 'top'] as const) { const l = document.createElement('label'); l.className = 'inl'; const c = document.createElement('input'); c.type = 'checkbox'; c.checked = !!pt[f]; c.addEventListener('change', () => { if (c.checked) pt[f] = true; else delete pt[f]; done() }); l.append(c, f === 'line' ? 'outline' : 'no shadow'); line.appendChild(l) }
+      const del = document.createElement('button'); del.type = 'button'; del.textContent = '✕'; del.setAttribute('aria-label', `Remove part ${i + 1}`); del.addEventListener('click', () => { parts.splice(i, 1); done() }); line.appendChild(del)
+      box.appendChild(line)
+    })
+    const add = document.createElement('button'); add.type = 'button'; add.textContent = '+ part'; add.addEventListener('click', () => { parts.push({ s: 'rect', x: -4, y: -4, w: 8, h: 8, r: 1 }); done() }); box.appendChild(add)
+  }
+  draw(); pane().appendChild(box)
 }
 
 function menRow() {
