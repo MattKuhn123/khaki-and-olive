@@ -154,7 +154,7 @@ function unitControls(id: string, rebuild: () => void): Ctl[] {
   ]
   const k = 'kits.' + id, P = (f: string) => ['kits', id, f]
   return [
-    { t: 'h', label: 'Body and pose', note: 'Drag a part on the big figure: the round handle moves it, the small one turns it. Each pose and facing is posed on its own; facing left mirrors facing right.' },
+    { t: 'h', label: 'Body and pose', note: 'Drag a part on the big figure: the round handle moves it, the small one turns it. Each pose and facing is posed on its own; facing left mirrors facing right. Every soldier has the same bones; faint ones are hidden behind the body until you move them.' },
     { t: 'posing' },
     { t: 'sub', label: 'Whole body' },
     num(k + '.lean', 'Lean forward (degrees)', -10, 25, 1), num(k + '.stride', 'Stance width', 0.6, 1.6, 0.05),
@@ -301,7 +301,7 @@ function colorBox(changed: (repaint?: boolean) => void) {
 // ---------------- the pose sheet ----------------
 // The Army look shows every game soldier, one pose per row, khaki then olive across. A unit
 // shows its own figure big on a turntable beside its poses, khaki and olive on rows of their own.
-type RowKind = FigKind | 'mgProne' | 'tank' | 'death' | 'icon'
+type RowKind = FigKind | 'mgProne' | 'bazookaFire' | 'flameFire' | 'tank' | 'death' | 'icon'
 const ARMY_ROWS: { kind: RowKind; label: string }[] = [
   { kind: 'rifle', label: 'Rifleman' }, { kind: 'rifleAim', label: 'Rifle firing' },
   { kind: 'mg', label: 'Gunner' }, { kind: 'mgProne', label: 'Gunner firing' },
@@ -312,7 +312,7 @@ const ARMY_ROWS: { kind: RowKind; label: string }[] = [
 const BODY_ROWS: Record<Body, { kind: RowKind; label: string }[]> = {
   rifle: [{ kind: 'rifle', label: 'Walking' }, { kind: 'rifleAim', label: 'Firing' }],
   mg: [{ kind: 'mg', label: 'Walking' }, { kind: 'mgProne', label: 'Firing' }],
-  bazooka: [{ kind: 'bazooka', label: 'Walking' }], flame: [{ kind: 'flame', label: 'Walking' }], tank: [{ kind: 'tank', label: 'Driving' }],
+  bazooka: [{ kind: 'bazooka', label: 'Walking' }, { kind: 'bazookaFire', label: 'Firing' }], flame: [{ kind: 'flame', label: 'Walking' }, { kind: 'flameFire', label: 'Firing' }], tank: [{ kind: 'tank', label: 'Driving' }],
   engineer: [{ kind: 'engineer', label: 'Walking' }, { kind: 'engineerWork', label: 'Working' }],
 }
 const FACES = [0, Math.PI, Math.PI / 2, -Math.PI / 2] // right, left, toward you, away
@@ -321,10 +321,11 @@ const FACES = [0, Math.PI, Math.PI / 2, -Math.PI / 2] // right, left, toward you
 type Pose = 'walk' | 'fire'
 export const posing = { on: false, pose: 'walk' as Pose, view: 'side' as View, part: 'weapon' as PartName }
 // the bodies with a separate firing pose (the others fire as they stand)
-export const hasFirePose = (id: string) => ['rifle', 'mg', 'engineer'].includes(bodyOf(id))
-function poseKind(id: string): { kind: FigKind; prone: boolean } {
+// every soldier has a firing pose (the engineer's is working); the bazooka and flamer fire as they stand until posed
+export const hasFirePose = (id: string) => bodyOf(id) !== 'tank'
+function poseKind(id: string): { kind: FigKind; fire: boolean; prone: boolean } {
   const b = bodyOf(id) as Soldier, fire = posing.pose === 'fire' && hasFirePose(id)
-  return { kind: fire && b === 'rifle' ? 'rifleAim' : fire && b === 'engineer' ? 'engineerWork' : b, prone: fire && b === 'mg' }
+  return { kind: fire && b === 'rifle' ? 'rifleAim' : fire && b === 'engineer' ? 'engineerWork' : b, fire, prone: fire && b === 'mg' }
 }
 type Handle = { key: string; m: DOMMatrix; px: number; py: number }
 let hero: { id: string; parts: Handle[] } | null = null
@@ -333,6 +334,7 @@ const KNOB = 7 // figure units from a part's pivot to its turn handle
 const nameOfPart = (p: string) => {
   if (p === 'head') return 'Head'
   if (p === 'weapon') return 'Weapon'
+  if (p === 'torso') return 'Torso'
   const side = posing.view === 'side', one = p.endsWith('1'), what = p.slice(0, -1)
   return `${side ? (one ? 'Near' : 'Far') : (one ? 'Left' : 'Right')} ${what === 'shin' ? 'shin' : what}`
 }
@@ -401,12 +403,14 @@ export function attachPosing(canvas: HTMLCanvasElement, changed: () => void) {
   const end = () => { drag = null }
   canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end)
 }
+// the same bones for every soldier, listed in this order
+const PART_ORDER: PartName[] = ['head', 'torso', 'weapon', 'arm1', 'arm2', 'leg1', 'shin1', 'leg2', 'shin2']
 // the Posing section of the Look tab: pose and facing, the part, and its numbers
 function renderPoseBox() {
   if (!poseBox) return
   const { el, id, changed } = poseBox
   // keep focus on a slider being dragged: only rebuild when the shape changes
-  const parts = (hero?.id === id ? hero.parts.map(h => partOf(h.key)) : []).filter((p, i, a) => a.indexOf(p) === i)
+  const parts = (hero?.id === id ? hero.parts.map(h => partOf(h.key)) : []).filter((p, i, a) => a.indexOf(p) === i).sort((a, b) => PART_ORDER.indexOf(a) - PART_ORDER.indexOf(b))
   if (!parts.includes(posing.part) && parts.length) posing.part = parts.includes('weapon') ? 'weapon' : parts[0]
   const sig = [id, posing.pose, posing.view, posing.part, parts.join()].join('|')
   if (el.dataset.sig !== sig) {
@@ -421,7 +425,7 @@ function renderPoseBox() {
     chips('Part', parts.map(p => [p, nameOfPart(p)]), posing.part, v => { posing.part = v as PartName })
     const key = `${hasFirePose(id) ? posing.pose : 'walk'}.${posing.view}.${posing.part}`
     const rows: [keyof PartFix, string, number, number, number][] = [['x', 'Move across', -12, 12, 0.1], ['y', 'Move up and down', -12, 12, 0.1], ['r', 'Turn (degrees)', -180, 180, 1]]
-    if (posing.part !== 'head' && posing.part !== 'weapon') rows.push(['len', 'Length', 0.3, 2.5, 0.05])
+    if (posing.part !== 'head' && posing.part !== 'weapon' && posing.part !== 'torso') rows.push(['len', 'Length', 0.3, 2.5, 0.05])
     for (const [f, label, min, max, step] of rows) {
       const row = document.createElement('div'); row.className = 'srow'; row.dataset.f = f
       const cid = 'lk-' + uid++
@@ -475,7 +479,7 @@ function drawPose(ctx: CanvasRenderingContext2D, kind: RowKind, kit: string | un
     ctx.translate(-Math.cos(face) * kick * 1.6, -Math.sin(face) * kick * 0.8)
     F.tankArrow(face, P); F.drawTank(face, face, P, t * 20, kick); return
   }
-  const fk: FigKind = kind === 'death' ? (c % 4 === 3 ? 'mg' : 'rifle') : kind === 'mgProne' ? 'mg' : kind
+  const fk: FigKind = kind === 'death' ? (c % 4 === 3 ? 'mg' : 'rifle') : kind === 'mgProne' ? 'mg' : kind === 'bazookaFire' ? 'bazooka' : kind === 'flameFire' ? 'flame' : kind
   const kk = kit ?? fk
   const k = z * F.lk(kk, 'figureSize') * 0.85; ctx.scale(k, k)
   ctx.fillStyle = 'rgba(70,48,18,.3)'; ctx.beginPath(); ctx.ellipse(2.5, 0.8, kind === 'mgProne' ? 12 : 8.5, 3.2, 0, 0, 7); ctx.fill()
@@ -488,13 +492,13 @@ function drawPose(ctx: CanvasRenderingContext2D, kind: RowKind, kit: string | un
     return
   }
   F.arrowUp(face, P, 6.5, 12)
-  const firing = kind === 'rifleAim' || kind === 'mgProne'
+  const firing = kind === 'rifleAim' || kind === 'mgProne' || kind === 'bazookaFire' || kind === 'flameFire'
   const kick = firing ? Math.max(0, 1 - ((t * (kind === 'mgProne' ? 6 : 1.2) + c * 0.2) % 1) * 5) : 0
   const kb = 1.4 * F.lk(kk, 'recoil')
   ctx.translate(-Math.cos(face) * kick * kb, -Math.sin(face) * kick * kb * 0.5)
   const vw = F.viewFor(face)
   ctx.scale(F.lk(kk, 'bodyWidth') * (vw.flip ? -1 : 1), F.lk(kk, 'bodyHeight'))
-  F.figure(fk, vw.view, kind === 'mgProne', P, false, kind === 'flame' && Math.sin(t * 9) > 0, g, kit)
+  F.figure(fk, vw.view, kind === 'mgProne' || kind === 'bazookaFire' || kind === 'flameFire', P, false, (kind === 'flame' && Math.sin(t * 9) > 0) || kind === 'flameFire', g, kit)
 }
 
 export function drawSheet(sheet: HTMLCanvasElement, id: string, t: number) {
@@ -518,12 +522,12 @@ export function drawSheet(sheet: HTMLCanvasElement, id: string, t: number) {
       const face = [0, Math.PI / 2, Math.PI, -Math.PI / 2][Math.floor(t / 1.4) % 4], z = Math.min(heroW / 72, r.height / 40) / 0.75
       ctx.save(); ctx.translate(heroW / 2, r.height * 0.7); drawPose(ctx, 'tank', kit, face, 'khaki', P, g, z, t, 0, r.height); ctx.restore()
     } else {
-      const { kind, prone } = poseKind(id), face = posing.view === 'side' ? 0 : posing.view === 'front' ? Math.PI / 2 : -Math.PI / 2
+      const { kind, fire, prone } = poseKind(id), face = posing.view === 'side' ? 0 : posing.view === 'front' ? Math.PI / 2 : -Math.PI / 2
       const z = (prone ? Math.min(heroW / 34, r.height / 24) : Math.min(heroW / 28, r.height / 33)) * Math.min(1.3, F.lk(id, 'figureSize')) / 1.15
       ctx.save(); ctx.translate(heroW / 2 + (prone && posing.view === 'side' ? 0 : -z), r.height * 0.9); ctx.scale(z, z)
       ctx.fillStyle = 'rgba(70,48,18,.3)'; ctx.beginPath(); ctx.ellipse(2.5, 0.8, prone ? 12 : 8.5, 3.2, 0, 0, 7); ctx.fill()
       ctx.scale(F.lk(id, 'bodyWidth'), F.lk(id, 'bodyHeight'))
-      F.logParts(); F.figure(kind, posing.view, prone, P, false, kind === 'flame', g, id); hero = { id, parts: F.takeParts() }
+      F.logParts(); F.showHiddenParts(posing.on); F.figure(kind, posing.view, fire, P, false, kind === 'flame', g, id); F.showHiddenParts(false); hero = { id, parts: F.takeParts() }
       ctx.restore()
       if (posing.on) drawHandles(ctx, dpr)
     }
