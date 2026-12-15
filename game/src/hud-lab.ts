@@ -26,7 +26,7 @@ const CTLS: Ctl[] = [
   { kind: 'enum', path: 'map.squadTags', label: 'Squad tags', options: [['full', 'Full'], ['picked', 'Picked'], ['letter', 'Letter'], ['off', 'Off']], help: 'Picked: words only over the squad you picked. Letters glow orange in a fight.' },
   { kind: 'head', label: 'Zoom levels' },
   { kind: 'range', path: 'zoom.phoneOut', label: 'Phone: Out (icons)', min: 0.4, max: 1.5, step: 0.025, unit: '×', help: '1 = the map fills the phone\'s height (on a Sandbox-sized map)' },
-  { kind: 'range', path: 'zoom.phoneIn', label: 'Phone: In (figures)', min: 0.8, max: 2, step: 0.025, unit: '×' },
+  { kind: 'range', path: 'zoom.phoneIn', label: 'Phone: In (figures)', min: 0.8, max: 3, step: 0.025, unit: '×' },
   { kind: 'range', path: 'zoom.laptopOut', label: 'Laptop: Out (icons)', min: 1, max: 2, step: 0.05, unit: '×', help: '1 = the whole Sandbox-sized map on screen' },
   { kind: 'range', path: 'zoom.laptopIn', label: 'Laptop: In (figures)', min: 1.2, max: 4.5, step: 0.05, unit: '×' },
   { kind: 'range', path: 'zoom.glide', label: 'Step glide', min: 0, max: 0.6, step: 0.05, unit: 's', help: '0 = snap' },

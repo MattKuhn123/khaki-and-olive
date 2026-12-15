@@ -891,7 +891,7 @@ Regenerate with `npm run rulebook`.
 - ✓ Zoomed out shows map icons; zoomed in shows the plastic figures
 - ✓ + zooms in and − zooms out; pressing again at either end does nothing
 - ✓ A game opens zoomed out, on phone and laptop
-- ✓ Phone levels are counted from the view where a Sandbox-sized map fills the screen's height (Out ×1, In ×1.095); laptop levels from the whole Sandbox-sized map on screen (Out ×1, In ×2.2), so laptop figures come out bigger
+- ✓ Phone levels are counted from the view where a Sandbox-sized map fills the screen's height (Out ×0.8, In ×1.8); laptop levels from the whole Sandbox-sized map on screen (Out ×1, In ×2.2), so laptop figures come out bigger
 - ✓ On a bigger map every level shows soldiers at the same size as on Sandbox: you pan further, the men stay as big
 - ✓ No level zooms out past the whole map
 - ✓ A step glides over 0.25s instead of jumping (0 would snap)

@@ -22,8 +22,8 @@ export const HUD = {
   // Phone: counted from the view that fills the screen's height on a Sandbox-sized map (1).
   // Laptop: counted from the whole Sandbox-sized map on screen (1). Bigger maps keep Sandbox's soldier size at each level.
   zoom: {
-    phoneOut: 1,
-    phoneIn: 1.095,
+    phoneOut: 0.8,
+    phoneIn: 1.8,
     laptopOut: 1,
     laptopIn: 2.2,
     glide: 0.25,        // seconds a step takes
