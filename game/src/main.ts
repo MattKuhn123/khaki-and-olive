@@ -33,6 +33,7 @@ import type { Squad, Unit } from './sim/types'
 import { sectorName } from './sim/sectors'
 import { BRIEFINGS, CAMPAIGNS } from './data/briefings'
 import { campaignState, isWon, newlyOpened } from './sim/campaign'
+import { applyProgress, exportCode, parseCode as parseBackup } from './sim/progress-code'
 import { briefingFor, drawBriefMap } from './ui/dossier'
 import { applyTitleLook, paintTitleScene, setTitleSettings, stopTitleScene, titleSettings } from './ui/title'
 import './ui/dossier.css'
@@ -1006,6 +1007,28 @@ function pickMission(id: string) {
   newGame(loadout, true); fillBrief(); rend.view.init = false; rend.resize()
   $('ms').hidden = true; running = false; $('brief').hidden = false; briefQuick(); ui()
 }
+// ---------------- progress backup: copy a code out, paste one in (Operations screen and Settings) ----------------
+const bkMsg = (t: string) => { $('bkMsg').textContent = t }
+const bkCode = $('bkCode') as HTMLTextAreaElement
+function openBackup() { bkCode.value = exportCode(localStorage); bkMsg(''); $('bkCopy').textContent = ut('backup.copy'); $('bkRestore').textContent = ut('backup.restore'); $('bkRestore').classList.remove('warn'); $('bk').hidden = false }
+$('bkOpen').addEventListener('click', openBackup); $('bkOpen2').addEventListener('click', openBackup)
+$('bkClose').addEventListener('click', () => { $('bk').hidden = true })
+$('bkCopy').addEventListener('click', async () => {
+  bkCode.select()
+  let ok = false
+  try { await navigator.clipboard.writeText(bkCode.value); ok = true } catch (_) { try { ok = document.execCommand('copy') } catch (_) { /* */ } }
+  if (ok) $('bkCopy').textContent = ut('backup.copied')
+})
+let bkArm = 0
+$('bkRestore').addEventListener('click', () => {
+  const r = parseBackup(bkCode.value)
+  if (!r.ok) { bkMsg(r.why === 'empty' ? ut('backup.empty') : r.why === 'notCode' ? ut('backup.notCode') : ut('backup.broken')); return }
+  const b = $('bkRestore')
+  if (performance.now() > bkArm) { bkArm = performance.now() + 3000; b.textContent = ut('backup.sure'); b.classList.add('warn'); setTimeout(() => { b.textContent = ut('backup.restore'); b.classList.remove('warn') }, 3000); return }
+  bkArm = 0; b.textContent = ut('backup.restore'); b.classList.remove('warn')
+  try { applyProgress(localStorage, r.progress); bkMsg(ut('backup.done', { n: r.missions })) } catch (_) { bkMsg(ut('backup.broken')) }
+  if (!$('ms').hidden) renderMissions()
+})
 $('toMissions').addEventListener('click', openMissions); $('endMissions').addEventListener('click', openMissions)
 // a skirmish's report: a fresh map with the same choices, straight to its briefing
 $('skNew').addEventListener('click', () => { const c = dealCode(SKIRMISH_CODES, skFilter, Math.random, skRecent); if (c) { $('end').hidden = true; playSkirmish(c) } })

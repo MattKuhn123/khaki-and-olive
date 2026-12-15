@@ -89,6 +89,21 @@ export const UI = {
     tapToOpen: 'Tap an operation to open its orders.',
     done: '{done} of {total} done',
   },
+  /** Backing up campaign progress: one code to copy out and paste back in. */
+  backup: {
+    open: 'Backup',
+    title: 'Progress backup',
+    hint: 'Copy this code somewhere safe. Paste a code here to bring your medals to this device.',
+    copy: 'Copy code',
+    copied: 'Copied ✓',
+    restore: 'Restore',
+    sure: 'Replace this device\'s medals?',
+    done: 'Restored {n} operations.',
+    empty: 'Paste a code first.',
+    notCode: 'That is not a backup code.',
+    broken: 'That code is damaged.',
+    close: 'Close',
+  },
   /** The Skirmish sheet (a random battle). */
   skirmish: {
     back: '‹ Campaign',

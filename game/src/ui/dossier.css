@@ -358,3 +358,8 @@
   .ms-card #msSheet > :not(.op){grid-column:1 / -1}
   .ms-card #msSheet > .op{padding:12px 0}
 }
+
+/* progress backup sheet: a code box, copy / restore */
+.bk-sheet{display:flex;flex-direction:column;gap:10px}
+.bk-sheet textarea{width:100%;box-sizing:border-box;flex:1;min-height:110px;resize:none;background:var(--paper-2);color:#231f12;border:1px solid var(--rule);border-radius:3px;padding:8px;font:12px/1.3 ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+#bk .dsr-nav .warn{border-color:var(--pencil-o);color:var(--pencil-o)}
