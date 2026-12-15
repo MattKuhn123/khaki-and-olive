@@ -14,7 +14,7 @@
 //     start area (the trucks there) and leaves the field.
 // They wear blue-gray plastic, get no squad card and keep off the radio but for these lines.
 // Losing them never loses the mission and never counts against you.
-import { familyOf, STATS } from '../data/stats'
+import { behaviourOfKind, STATS } from '../data/stats'
 import { line, LINES } from '../data/lines'
 import type { GarrisonSpec } from '../data/maps'
 import { centroid, type Sim } from '../sim/sim'
@@ -106,7 +106,7 @@ export function alliesTick(sim: Sim, moreArmor: () => boolean = () => false) {
 /** Allied bazookas go after olive armor: the nearest olive tank, wherever it is, aimed afresh every
  *  STATS.allies.retask seconds. With none left they carry on with their route (or hold). */
 function hunt(sim: Sim, sq: Squad, al: Squad['members'], c: { x: number; y: number }, moreArmor: () => boolean): boolean {
-  if (!al.some(m => familyOf(m.kind) === 'rocket')) return false
+  if (!al.some(m => behaviourOfKind(m.kind).callsAs === 'bazooka')) return false
   const tanks = sim.units.filter(u => u.alive && u.side === 'olive' && u.armored)
   if (!tanks.length) {
     if (!sq.hunting) return false

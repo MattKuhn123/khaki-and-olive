@@ -117,6 +117,23 @@ Regenerate with `npm run rulebook`.
 - ✓ A bridge marked "blow" stands until engineers blow it: everyone on it goes down, and the river closes
 - ✓ A bridge marked "broken" starts down; engineers rebuild it and the river can be crossed there
 
+## Weapon families
+
+- ✓ Every weapon belongs to a family, and each family spells out every setting
+- ✓ A weapon starts with its family's settings, and its own `behave` overrides single fields
+- ✓ Travel: a weapon set to fly like a rocket sends a rocket that does ITS OWN damage and blast, not the bazooka's
+- ✓ Travel: a cone weapon burns everyone in the cone (1.9 x its sight) and never misses
+- ✓ Blast: an instant shot that blasts hurts men round where it lands; without it only the target is hurt
+- ✓ Strays: a miss can hit the next man on its line only where the weapon says so (STATS.families[f].strays)
+- ✓ Sound: the tracer and the report follow the weapon's sound (a cannon-sounding gun fires heavy rounds)
+- ✓ Pins and charges: a squad with a pinning weapon pins its enemy; one with a charging weapon never sneaks round
+- ✓ HitsHeli: only weapons set to shoot gunships do so; huntsCargo: olive carriers of it pull towards trucks
+- ✓ SightReach: above 1 a weapon picks targets that many times its range away, and walks up to them (flamers: x1.9)
+- ✓ Fight bands: a weapon with a band (120-200 px, 110-190 against tanks) fights from there; 0 means the standard one
+- ✓ Likes: a weapon scores what it wants lower, in pixels: men 60, tanks -180, machine gunners -70, bazooka men -40
+- ✓ CallsAs: command names the first olive weapon it sees as what the weapon says (STATS.families[f].callsAs)
+- ✓ The game's own weapons read their family: each family's settings reach the weapons that fire it
+
 ## Mission triggers: the building blocks every mission script is made of
 
 - ✓ After: fires once, that many seconds into the mission

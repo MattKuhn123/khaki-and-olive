@@ -2,7 +2,7 @@
 // take the objectives one by one, or ride with the convoy and clear the road ahead, or go for the
 // targets, then hold and answer what olive sends. A cut-off ally on the map comes first: a couple of
 // rifle squads clear the olive round it and walk in, and engineers cut it out of any wire.
-import { familyOf, STATS, type PowerId, type SpecialId } from '../data/stats'
+import { behaviourOfKind, STATS, type PowerId, type SpecialId } from '../data/stats'
 import { flakOver } from '../sim/emplacements'
 import { centroid, Sim } from '../sim/sim'
 import type { Squad } from '../sim/types'
@@ -191,8 +191,8 @@ export class Bot {
   private answer(known: ReturnType<Sim['knownEnemies']>, specials: Squad[], near: { x: number; y: number }, stuck: boolean) {
     const s = this.sim
     const tanks = known.filter(e => e.e.armored).length
-    const mgs = known.filter(e => familyOf(e.e.kind) === 'burst').length
-    const baz = known.filter(e => familyOf(e.e.kind) === 'rocket').length
+    const mgs = known.filter(e => behaviourOfKind(e.e.kind).callsAs === 'mg').length
+    const baz = known.filter(e => behaviourOfKind(e.e.kind).callsAs === 'bazooka').length
     const have = (id: SpecialId) => specials.filter(q => q.special === id).length
     const call = (id: SpecialId) => { if (s.specialReady(id)) orders.special(s, id, near) }
     if (tanks > have('bazooka')) call('bazooka')

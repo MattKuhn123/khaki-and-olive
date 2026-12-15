@@ -2,7 +2,7 @@
 // like puddles, flying plastic men, smoke and sparks, lives here and uses Math.random freely.
 import { ACT_LABEL } from '../data/lines'
 import { badgeAlarm, edgeMarks, heatOf, placeTag, tagShowsWords, type Box, type Heat, type TagStyle } from '../ui/map-tags'
-import { bodyOf, rowOf, STATS } from '../data/stats'
+import { behaviourOf, bodyOf, rowOf, STATS } from '../data/stats'
 import { LOOK } from '../data/look'
 import { POWERS } from '../data/powers'
 import { artySpread, centroid, heading, heliSpot, runSpots, type Sim } from '../sim/sim'
@@ -261,7 +261,7 @@ export class Renderer {
     const t = this.sim!.t
     switch (ev.e) {
       case 'shot': {
-        const burst = STATS.weapons[ev.weapon]?.fires === 'burst' // machine-gun bursts fire low (the gunner lies prone) and sound heavier
+        const burst = behaviourOf(ev.weapon).sound === 'mg' // machine-gun bursts fire low (the gunner lies prone) and sound heavier
         // gunship rounds start up in the air; rounds fired at a gunship end there
         const z1 = ev.from === 'heli' ? HELI_ALT : !this.figMode ? 0 : ev.heavy ? 11 * this.TS : burst ? 5 * this.FS : 12 * this.FS, z2 = ev.at === 'heli' ? HELI_ALT : this.figMode && ev.hit ? 10 * this.FS : 0
         this.tracers.push({ x1: ev.x1, y1: ev.y1 - z1, x2: ev.x2, y2: ev.y2 - z2, life: ev.heavy ? 0.12 : burst || ev.from === 'heli' ? 0.12 : 0.09, side: ev.side, heavy: ev.heavy, mg: burst || ev.from === 'heli' })
