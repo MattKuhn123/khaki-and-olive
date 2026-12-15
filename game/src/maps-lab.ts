@@ -13,7 +13,7 @@ import { loadPlans, needsWho, PlanBot, storePlans, type Do, type Plan, type Step
 import { inTargetLength, measuredTier, TIER_LABEL, TIERS, TOOLKIT, type Tier } from './sim/difficulty'
 import type { LabGame } from './bot/lab-games'
 import { BRIEFINGS, type Briefing, type Mark, type MarkSide } from './data/briefings'
-import { MAPS, oliveSteps, type Biome, type BootDrill, type BootKind, type BootMap, type CustomMap, type GarrisonSpec, type MapBase, type OliveDo, type OliveStep, type OliveWhen, type OliveWho } from './data/maps'
+import { MAPS, oliveSteps, PROP_KINDS, type Biome, type BootDrill, type BootKind, type BootMap, type CustomMap, type GarrisonSpec, type MapBase, type OliveDo, type OliveStep, type OliveWhen, type OliveWho, type Prop, type PropKind } from './data/maps'
 import { labMaps } from './data/maplab-save'
 import { BOOT_KINDS, BOOT_STEPS, bootcamp, placeDrillOlive } from './missions/bootcamp'
 import { MAP_SIZE, overRecommended, resizeMap, resizeMarks } from './data/map-size'
@@ -139,7 +139,7 @@ type Sel =
   | { t: 'route'; g: number; i: number } | { t: 'rally' } | { t: 'xs'; i: number } | { t: 'ys'; i: number }
   // painted ground on maps made here: a line or an outline (or one of its dots), a ford or bridge,
   // a target to blow up, a spot where olive waves come in
-  | { t: 'line'; i: number; p?: number } | { t: 'area'; i: number; p?: number } | { t: 'cross'; i: number } | { t: 'target'; i: number } | { t: 'entry'; i: number }
+  | { t: 'line'; i: number; p?: number } | { t: 'area'; i: number; p?: number } | { t: 'cross'; i: number } | { t: 'prop'; i: number } | { t: 'target'; i: number } | { t: 'entry'; i: number }
 let sel: Sel | null = null, hover: Sel | null = null
 /** In boot camp, g = DRILL + i is drill i's olive, dressed up as a squad (its men are the drill's own list). */
 const DRILL = 1000
@@ -169,7 +169,30 @@ function sizeHandle(s: Sel | null): Pt | null {
   if (s.t === 'ob') { const o = D().obstacles[s.i]; if (!o) return null; return 'w' in o ? { x: o.x + o.w, y: o.y + o.h } : { x: o.x + o.r * 0.7071, y: o.y + o.r * 0.7071 } }
   if (s.t === 'pt') { const p = D().points[s.i]; return p ? { x: p.x + p.r, y: p.y } : null }
   if (s.t === 'cross') { const c = C().crossings[s.i]; return c ? { x: c.x + c.r, y: c.y } : null }
+  if (s.t === 'prop') { const q = C().props?.[s.i]; return q ? propEnd(q) : null }
   return null
+}
+
+// ---- everyday objects (scenery) ----
+const PROP_NAME: Record<PropKind, string> = { cap: 'Bottle cap', button: 'Shirt button', match: 'Burnt match', coin: 'Coin', ring: 'Ring crater', groove: 'Straight groove', marble: 'Half-buried marble', can: 'Smooth tower' }
+const PROP_NOTE: Record<PropKind, string> = {
+  cap: 'A small relic: a bottle cap half sunk in the sand, like a bunker hatch. Best on desert.', button: 'A small relic: a shirt button in the reeds, like a drain cover. Best on swamp.',
+  match: 'A small relic: a burnt match on a ridge, like a charred log. Best on alpine.', coin: 'A small relic: a coin set in a plaza, like a worn monument disc. Best on town.',
+  ring: 'A wrong-sized shape: a perfectly round crater, like a bucket pressed into sand.', groove: 'A wrong-sized shape: a dead-straight, too-clean channel, like a hose groove.',
+  marble: 'A wrong-sized shape: a smooth ball with a seam, half buried.', can: 'A wrong-sized shape: a smooth, doorless, windowless tower, like a drinks can seen from above.',
+}
+/** [smallest, largest, first] size of each kind, in map px. */
+const PROP_SIZE: Record<PropKind, [number, number, number]> = { cap: [16, 60, 30], button: [14, 60, 26], match: [30, 160, 70], coin: [18, 80, 40], ring: [80, 320, 170], groove: [80, 400, 220], marble: [40, 200, 90], can: [40, 200, 80] }
+/** The kind that waits in the tool for each ground: its relic. */
+const PROP_DEFAULT: Record<Biome, PropKind> = { desert: 'cap', swamp: 'button', alpine: 'match', urban: 'coin' }
+const isLong = (k: PropKind) => k === 'groove' || k === 'match'
+/** The size handle: out from the middle along its turn (the end of a long thing). */
+function propEnd(q: Prop): Pt { const a = q.a * Math.PI / 180; return { x: q.x + Math.cos(a) * q.r, y: q.y + Math.sin(a) * q.r } }
+function onProp(q: Prop, p: Pt, tol: number): boolean {
+  const d = Math.hypot(p.x - q.x, p.y - q.y)
+  if (q.k === 'ring') return Math.abs(d - q.r) <= Math.max(tol, q.r * 0.14)
+  if (isLong(q.k)) { const e = propEnd(q), o = { x: 2 * q.x - e.x, y: 2 * q.y - e.y }; return segPointDist(o.x, o.y, e.x, e.y, p.x, p.y) <= Math.max(tol, q.r * 0.14) }
+  return d <= Math.max(tol, q.r)
 }
 
 function hitTest(p: Pt): { sel: Sel; resize?: boolean } | null {
@@ -197,6 +220,8 @@ function hitTest(p: Pt): { sel: Sel; resize?: boolean } | null {
     const c = C()
     for (let i = c.lines.length - 1; i >= 0; i--) { const L = c.lines[i]; for (let k = 1; k < L.pts.length; k++) if (segPointDist(L.pts[k - 1].x, L.pts[k - 1].y, L.pts[k].x, L.pts[k].y, p.x, p.y) <= Math.max(tol, L.w / 2)) return { sel: { t: 'line', i } } }
     for (let i = c.areas.length - 1; i >= 0; i--) if (c.areas[i].pts.length >= 3 && inPoly(p, c.areas[i].pts)) return { sel: { t: 'area', i } }
+    const ps = c.props ?? []
+    for (let i = ps.length - 1; i >= 0; i--) if (onProp(ps[i], p, tol)) return { sel: { t: 'prop', i } }
   }
   if (show.sectors) {
     const xs = d.sectors.xs, ys = d.sectors.ys
@@ -214,6 +239,7 @@ function describe(s: Sel | null): string {
     case 'line': { const L = C().lines[s.i]; return L ? `${lineName(L.k)}${s.p !== undefined ? `, dot ${s.p + 1}` : ''}` : '' }
     case 'area': { const A = C().areas[s.i]; return A ? `${AREA_NAME[A.k]}${s.p !== undefined ? `, dot ${s.p + 1}` : ''}` : '' }
     case 'cross': { const q = C().crossings[s.i]; return q?.k === 'ford' ? 'Ford' : q?.broken ? 'Broken bridge (engineers rebuild it)' : q?.blow ? 'Bridge (engineers can blow it up)' : q?.sappers ? 'Bridge (olive sappers come for it)' : 'Bridge' }
+    case 'prop': { const q = C().props?.[s.i]; return q ? PROP_NAME[q.k] : '' }
     case 'target': return `Target: ${C().goal.targets[s.i]?.name ?? ''}`
     case 'entry': return `Olive wave entry ${s.i + 1}`
     case 'pt': return d.points[s.i]?.base ? `${d.points[s.i].name} (khaki base)` : `${d.points[s.i]?.name} (objective)`
@@ -257,6 +283,7 @@ function beginDrag(s: Sel, resize: boolean, p: Pt) {
     case 'line': orig = clone(C().lines[s.i].pts); ground = true; break
     case 'area': orig = clone(C().areas[s.i].pts); ground = true; break
     case 'cross': orig = clone(C().crossings[s.i]); ground = true; break
+    case 'prop': orig = clone(C().props![s.i]); ground = true; break
     case 'target': orig = clone(C().goal.targets[s.i]); break
     case 'entry': orig = clone(C().entries[s.i]); break
   }
@@ -298,6 +325,7 @@ function dragTo(p: Pt) {
       break
     }
     case 'cross': { const c = C().crossings[s.i]; if (drag.resize) c.r = Math.max(20, round(Math.hypot(p.x - c.x, p.y - c.y))); else { c.x = clampX(o.x + dx); c.y = clampY(o.y + dy) } break }
+    case 'prop': { const q = C().props![s.i]; if (drag.resize) { const m = PROP_SIZE[q.k]; q.r = Math.max(m[0], Math.min(m[1], round(Math.hypot(p.x - q.x, p.y - q.y)))) } else { q.x = clampX(o.x + dx); q.y = clampY(o.y + dy) } break }
     case 'target': { const t = C().goal.targets[s.i]; t.x = clampX(o.x + dx); t.y = clampY(o.y + dy); break }
     case 'entry': C().entries[s.i] = { x: clampX(o.x + dx), y: clampY(o.y + dy) }; break
   }
@@ -317,7 +345,7 @@ function endDrag() {
 }
 
 // ---------------- adding and removing ----------------
-type Tool = 'select' | 'arrow' | 'ring' | 'box' | 'note' | 'rock' | 'scrub' | 'bld' | 'house' | 'bags' | 'squad' | 'ally' | 'road' | 'river' | 'ravine' | 'wadi' | 'cliff' | 'wire' | 'traps' | 'marsh' | 'water' | 'paved' | 'ford' | 'bridge' | 'objective' | 'target' | 'entry' | 'gate' | 'mines' | 'pill' | 'flak'
+type Tool = 'select' | 'arrow' | 'ring' | 'box' | 'note' | 'rock' | 'scrub' | 'bld' | 'house' | 'bags' | 'squad' | 'ally' | 'road' | 'river' | 'ravine' | 'wadi' | 'cliff' | 'wire' | 'traps' | 'marsh' | 'water' | 'paved' | 'ford' | 'bridge' | 'objective' | 'target' | 'entry' | 'gate' | 'mines' | 'pill' | 'flak' | 'prop'
 let tool: Tool = 'select'
 /** A line or outline being drawn, dot by dot. */
 let drawing: { kind: LineKind | 'marsh' | 'water' | 'paved'; pts: Pt[] } | null = null
@@ -342,6 +370,7 @@ const CUSTOM_TOOLS: { id: Tool; label: string; help: string }[] = [
   { id: 'paved', label: '+ Town ground', help: 'Outline paved town ground. Looks only.' + FINISH },
   { id: 'ford', label: '+ Ford', help: 'Click on a river or ravine to make a ford: wade across a river, slow like marsh; over a ravine, no slower.' },
   { id: 'bridge', label: '+ Bridge', help: 'Click on a river or ravine to put a bridge over it. Pick it to let engineers blow it up, to have it start broken for them to rebuild, or to send olive sappers for it.' },
+  { id: 'prop', label: '+ Everyday object', help: 'Click the map to drop a bottle cap, button, match, coin, or one of the big wrong-sized shapes. Scenery only: nobody sees it marked, and it changes nothing in a fight. Pick it to change its kind, size and turn.' },
   { id: 'gate', label: '+ Gate', help: 'Click the map to drop a gate or roadblock: nobody gets past until engineers open it. Low: men see and shoot over it.' },
   { id: 'mines', label: '+ Minefield', help: 'Click the map to drop a minefield: hidden mines blow up anyone who walks in, either side, until engineers clear it. Men go round it if they can.' },
   { id: 'objective', label: '+ Objective', help: 'Click the map to add an objective olive holds (take & hold; the convoy drives to the one at the end of its road).' },
@@ -371,6 +400,7 @@ function place(p: Pt) {
   if (isCustom() || isBoot()) {
     const c = C()
     if (tool === 'ford' || tool === 'bridge') { c.crossings.push({ k: tool, x, y, r: 36 }); sel = { t: 'cross', i: c.crossings.length - 1 }; done(true); return }
+    if (tool === 'prop') { const k = PROP_DEFAULT[c.biome]; (c.props ??= []).push({ k, x, y, r: PROP_SIZE[k][2], a: 0 }); sel = { t: 'prop', i: c.props.length - 1 }; done(true); return }
     if (tool === 'target') { c.goal.targets.push({ name: `Target ${c.goal.targets.length + 1}`, x, y }); sel = { t: 'target', i: c.goal.targets.length - 1 }; done(false); return }
     if (tool === 'entry') { c.entries.push({ x, y }); sel = { t: 'entry', i: c.entries.length - 1 }; done(false); return }
     if (tool === 'objective') {
@@ -425,6 +455,7 @@ function remove(s: Sel | null) {
     }
     if (s.t === 'area') { c.areas.splice(s.i, 1); sel = null; changed(true); return }
     if (s.t === 'cross') { c.crossings.splice(s.i, 1); sel = null; changed(true); return }
+    if (s.t === 'prop') { c.props!.splice(s.i, 1); if (!c.props!.length) delete c.props; sel = null; changed(true); return }
     if (s.t === 'target') { c.goal.targets.splice(s.i, 1); sel = null; changed(false); return }
     if (s.t === 'entry') {
       // waves that came in here move to the first entry; later entries shift down one
@@ -649,6 +680,7 @@ function overlay() {
       drawing.pts.forEach(q => handle(q.x, q.y, false, '#e27a3b'))
     }
     c.crossings.forEach((q, i) => { const on = isSel({ t: 'cross', i }); ctx.strokeStyle = on ? '#e27a3b' : 'rgba(235,228,207,.8)'; ctx.lineWidth = (on ? 2.2 : 1.2) * px; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 7); ctx.stroke(); if (on) label(q.k === 'ford' ? 'Ford' : 'Bridge', q.x, q.y - q.r - 10 * px); else if (q.sappers && show.olive) label(`Sappers: ${q.sappers.at.length}`, q.x, q.y - q.r - 10 * px, '#dfe6c8', 'rgba(67,79,38,.92)') })
+    ;(c.props ?? []).forEach((q, i) => { if (!isSel({ t: 'prop', i })) return; ctx.strokeStyle = '#e27a3b'; ctx.lineWidth = 2.2 * px; ctx.setLineDash([5 * px, 4 * px]); ctx.beginPath(); ctx.arc(q.x, q.y, q.k === 'groove' || q.k === 'match' ? Math.max(14, q.r * 0.25) : q.r, 0, 7); ctx.stroke(); ctx.setLineDash([]); if (q.k === 'groove' || q.k === 'match') { const e = propEnd(q), o = { x: 2 * q.x - e.x, y: 2 * q.y - e.y }; ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(e.x, e.y); ctx.stroke() } label(PROP_NAME[q.k], q.x, q.y - (q.k === 'groove' || q.k === 'match' ? 18 : q.r) - 10 * px) })
     const g = c.goal.type
     c.goal.targets.forEach((t, i) => { const on = isSel({ t: 'target', i }); ctx.strokeStyle = on ? '#e27a3b' : g === 'destroy' ? '#e6d39e' : 'rgba(235,228,207,.4)'; ctx.lineWidth = 2 * px; ctx.strokeRect(t.x - 16, t.y - 14, 32, 28); if (g !== 'destroy') label(`${t.name} (only for the destroy goal)`, t.x, t.y - 26 * px); else if (on) label(t.name, t.x, t.y - 26 * px) })
     if (show.olive) c.entries.forEach((q, i) => {
@@ -833,7 +865,7 @@ function changed(ground: boolean) {
 }
 function markChanges() {
   const d = diff(), here = d[mid] ?? {}
-  const names: Record<string, string> = { lines: 'roads and rivers', areas: 'marsh, lakes, town ground', crossings: 'fords and bridges', goal: 'goal', entries: 'wave entries', briefing: 'briefing', name: 'name', sub: 'name', biome: 'ground', music: 'music', size: 'size', id: 'new map', obstacles: 'cover', points: 'objectives', sectors: 'sector lines', anchors: 'rally spots', tape: 'start area', garrisons: 'olive squads', patrol: 'patrol', waves: 'waves', lanes: 'wave lanes', mastReveal: 'Mast reveal', medals: 'medals', tier: 'difficulty', powers: 'powers', standardPowers: 'standard powers', specials: 'call-ins', roster: 'squads', reserves: 'reserves', ski: 'ski waves', sappers: 'sappers', armorAt: 'olive tank', armorFrom: 'olive tank', mortarsFrom: 'mortars', drills: 'drills', hello: 'opening line', first: 'drill timing', gap: 'drill timing', bye: 'closing line', banner: 'closing banner', end: 'end screen' }
+  const names: Record<string, string> = { lines: 'roads and rivers', areas: 'marsh, lakes, town ground', crossings: 'fords and bridges', props: 'everyday objects', goal: 'goal', entries: 'wave entries', briefing: 'briefing', name: 'name', sub: 'name', biome: 'ground', music: 'music', size: 'size', id: 'new map', obstacles: 'cover', points: 'objectives', sectors: 'sector lines', anchors: 'rally spots', tape: 'start area', garrisons: 'olive squads', patrol: 'patrol', waves: 'waves', lanes: 'wave lanes', mastReveal: 'Mast reveal', medals: 'medals', tier: 'difficulty', powers: 'powers', standardPowers: 'standard powers', specials: 'call-ins', roster: 'squads', reserves: 'reserves', ski: 'ski waves', sappers: 'sappers', armorAt: 'olive tank', armorFrom: 'olive tank', mortarsFrom: 'mortars', drills: 'drills', hello: 'opening line', first: 'drill timing', gap: 'drill timing', bye: 'closing line', banner: 'closing banner', end: 'end screen' }
   const bd = briefDiff()
   const list = [...new Set(Object.keys(here).map(k => names[k] ?? k)), ...(bd[mid] ? ['briefing folder'] : [])]
   const other = allMids().filter(m => m !== mid && (d[m] || bd[m])).map(m => missionOf(m).name.replace('Operation ', ''))
@@ -1048,6 +1080,16 @@ function customPicked(s: Sel, h: string, del: (t: string) => string) {
     ;($('fkind') as HTMLSelectElement).addEventListener('change', e => { q.k = (e.target as HTMLSelectElement).value as any; if (q.k === 'ford') { delete q.blow; delete q.broken; delete q.sappers } changed(true); buildPane() })
     document.getElementById('feng')?.addEventListener('change', e => { const v = (e.target as HTMLSelectElement).value; delete q.blow; delete q.broken; if (v === 'blow') q.blow = true; if (v === 'broken') { q.broken = true; delete q.sappers } changed(true); buildPane() })
     onNum('fr', v => { q.r = Math.max(20, v) }, true)
+  } else if (s.t === 'prop') {
+    const q = c.props![s.i], m = PROP_SIZE[q.k]
+    h += `<div class="row"><label for="fkind">Kind</label><select id="fkind">${PROP_KINDS.map(k => `<option value="${k}" ${q.k === k ? 'selected' : ''}>${PROP_NAME[k]}</option>`).join('')}</select></div>`
+    h += num('fr', q.k === 'groove' || q.k === 'match' ? 'Half length' : 'Size (radius)', q.r, { min: m[0], max: m[1], step: 2 })
+    h += num('fa', 'Turn (degrees)', q.a, { min: 0, max: 359, step: 5 })
+    h += `<p class="note">${PROP_NOTE[q.k]} Scenery only: it never gets a marker, a radio line or a prize, and it changes nothing in a fight. Drag the small square to size it.</p>` + del('Delete it')
+    pane.innerHTML = h
+    ;($('fkind') as HTMLSelectElement).addEventListener('change', e => { q.k = (e.target as HTMLSelectElement).value as PropKind; q.r = Math.max(PROP_SIZE[q.k][0], Math.min(PROP_SIZE[q.k][1], q.r)); changed(true); buildPane() })
+    onNum('fr', v => { q.r = Math.max(m[0], Math.min(m[1], v)) }, true)
+    onNum('fa', v => { q.a = ((Math.round(v) % 360) + 360) % 360 }, true)
   } else if (s.t === 'target') {
     const t = c.goal.targets[s.i]
     h += `<div class="row"><label for="ftname">Name</label><input id="ftname" value="${esc(t.name)}" style="width:150px"></div>`
