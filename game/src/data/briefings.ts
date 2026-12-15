@@ -22,7 +22,7 @@ export interface Briefing {
 
 export const BRIEFINGS: Record<string, Briefing> = {
   sandbox: {
-    orders: 'Lieutenant, the enemy holds the wadi crossing. Take control of the control points in sectors A1 and C2. Expect heavy resistance from the north. HQ out.',
+    orders: 'Lieutenant, the enemy holds the wadi crossing. Take the Radio Mast and the Well. Expect heavy resistance from the north. HQ out.',
     marks: [
       {
         k: 'arrow',

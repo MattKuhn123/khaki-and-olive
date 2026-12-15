@@ -18,13 +18,17 @@ export const UI = {
     speed: 'Speed {x}×',
     speedShort: '{x}×',
     cp: 'CP: {n}',
+    cpShort: 'CP {n}',
     reserves: 'Reserves: {n}',
+    reservesShort: 'Res {n}',
     lost: 'Specials lost: {n}',
+    lostShort: 'Lost {n}',
   },
   /** The side panel (the strips under the map on a phone): squad cards, support, theater. */
   panels: {
     squads: 'Squads',
     support: 'Support',
+    reserves: 'Reserves {n}',
     radio: 'Radio',
     theater: 'Theater',
     fogLifted: 'Fog lifted',
@@ -37,11 +41,10 @@ export const UI = {
     all: 'All',
     allSub: 'every squad',
     paratroopers: 'Paratroopers',
-    powerReady: 'ready',
-    slotNoReserves: '{label}: no reserves',
-    slotFull: '{label}: field full',
-    slotWait: '{label} {secs}s',
-    slotNow: '{label} now',
+    slotNoReserves: '{label} · no reserves',
+    slotFull: '{label} · field full',
+    slotWait: '{label} · {secs}s',
+    slotNow: '{label} · now',
     waitNoReserves: 'no reserves',
     waitFull: 'field full',
     waitSecs: 'in {secs}s',
@@ -149,18 +152,18 @@ export const UI = {
     tankCounters: 'MG teams',
     flameName: 'Flamer',
     flameCounters: 'Men in cover',
-    reinforcements: "Reinforcements arrive on their own. Each squad that comes in uses some of your reserves (the Reserves chip along the top); a heavier squad costs more. Lose everyone with no reserves left and the mission is lost. Hold more than one command post? Tap a post's name tag to pick where they come in.",
+    reinforcements: "Reinforcements arrive on their own. Each squad that comes in uses some of your reserves (the Reserves count at the top); a heavier squad costs more. Lose everyone with no reserves left and the mission is lost. Hold more than one command post? {Tap} a post's name tag to pick where they come in.",
     ordersTitle: 'Orders',
     step1: '{Tap} a squad',
     step2: '{Drag on} the ground',
     step3: 'Let go',
-    ordersBody: "Pick a squad, then {drag on} the exact spot you want, starting the drag there: the drag's length is how far the squad may roam from the spot, and its direction is the way they face. They go there, hunt any enemy inside the circle, then hold. Holding still without dragging gives a tight circle. On a phone, two fingers move the map. {Tap} open ground (or a picked squad's card again) to unpick it. Esc works too on a laptop. To pick several squads, unpick first, then hold on the map (left button on a laptop): a circle grows; slide to paint it over them and let go. Double-{tap} a squad or its card to pick every squad of that type. The map's sectors (letters across the top, numbers down the side) are how the radio and briefings name places.",
+    ordersBody: "Pick a squad, then {drag on} the exact spot you want, starting the drag there: the drag's length is how far the squad may roam from the spot, and its direction is the way they face. They go there, hunt any enemy inside the circle, then hold. Holding still without dragging gives a tight circle. {phone:Two fingers move the map.} {Tap} open ground (or a picked squad's card again) to unpick it. {laptop:Esc works too.} To pick several squads, unpick first, then {phone:hold on the map}{laptop:hold the left button on the map}: a circle grows; slide to paint it over them and let go. Double-{tap} a squad or its card to pick every squad of that type. The map's sectors (letters across the top, numbers down the side) are how the radio and briefings name places.",
     orderHead: 'Order',
     whatHead: 'What the squad does',
     spotName: 'Spot and drag',
     spotWhat: "Runs to the spot, shooting on the move. Machine gunners pin, riflemen sneak round enemies behind cover, the rest charge anyone inside the circle. Once it's clear they hold the spot facing your arrow. The circle shows orange.",
     escortName: 'Your tank or truck',
-    escortWhat: 'Hold on it (right-click on a laptop) to escort it: the squad sticks close and shoots anything that comes near.',
+    escortWhat: '{phone:Hold your finger on it}{laptop:Right-click it} to escort it: the squad sticks close and shoots anything that comes near.',
     supportTitle: 'Support powers',
     supportBody: '{Tap} a power, then {tap} the map. Timer powers recharge. Big booms cost command points (CP), earned by killing, capturing and surviving waves. They only hurt olive.',
     aiming: '**Aiming:** for an airstrike or napalm, press and drag the way the plane should fly. For artillery, press and drag outward to spread the shells wider.',
@@ -179,15 +182,16 @@ export const UI = {
     from: 'Khaki Command · Supply',
     title: 'Requisition of support',
     operation: 'Operation:',
-    supportHead: 'SUPPORT ISSUED',
-    issueHead: 'ISSUE',
+    supportHead: 'SUPPORT',
+    issueHead: 'COST',
+    issuedNote: 'Issued for this mission. Nothing to fill in: just press Play.',
     squadsHead: 'SQUADS',
-    callHead: 'ON CALL',
-    timer: 'timer {n}s',
+    callHead: 'COST',
+    timer: '{n} s recharge',
     cp: '{n} CP',
     none: 'None',
     noneSub: 'No support this time.',
-    costs: 'costs {n}',
+    costs: '{n} reserves',
     deploy: 'Play',
   },
   /** The pause folder. */
@@ -279,10 +283,13 @@ export const ut = (path: string, blanks: Record<string, string | number> = {}): 
 
 const esc = (s: string) => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!)
 
-/** Already-filled text as HTML: **bold**, and {tap} / {Tap} / {drag on} / {Drag on} as the words main.ts swaps for the device. */
+/** Already-filled text as HTML: **bold**, {tap} / {Tap} / {drag on} / {Drag on} as the words main.ts swaps for the device,
+ *  and {phone:words} / {laptop:words}, shown only on that kind of device. */
 export function richHtml(text: string): string {
   return esc(text)
     .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+    .replace(/\{phone:([^}]*)\}/g, '<span class="dev-touch">$1</span>')
+    .replace(/\{laptop:([^}]*)\}/g, '<span class="dev-mouse">$1</span>')
     .replace(/\{(tap|Tap)\}/g, (_, w) => `<span class="tap-word">${w}</span>`)
     .replace(/\{(drag on|Drag on)\}/g, (_, w) => `<span class="order-word${w[0] === 'D' ? ' cap' : ''}">${w}</span>`)
 }

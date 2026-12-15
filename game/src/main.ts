@@ -133,7 +133,7 @@ function newGame(powers = loadout, preview = false) {
 }
 function startGame(powers: PowerId[]) {
   ;['brief', 'qm', 'ms', 'end'].forEach(id => ($(id).hidden = true))
-  newGame(powers); running = true; paused = false; audioInit(); musicTheme(mission.music); queueTip('select'); ui()
+  newGame(powers); speedMul = 1; running = true; paused = false; audioInit(); musicTheme(mission.music); queueTip('select'); ui()
 }
 
 // ---------------- events from the sim ----------------
