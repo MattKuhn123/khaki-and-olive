@@ -57,11 +57,12 @@ summary{cursor:pointer;font-weight:700;letter-spacing:.06em;text-transform:upper
 .used.none{color:var(--muted)}
 .warn{margin:6px 0 0;font-size:14px;color:var(--orange)}
 button{font:600 14px var(--f-body);letter-spacing:.04em;text-transform:uppercase;color:var(--text);background:var(--panel-2);border:1px solid var(--line);border-radius:4px;padding:7px 12px;cursor:pointer;min-height:34px}
-button:hover{border-color:var(--khaki)}
+button:hover,a.btn:hover{border-color:var(--khaki)}
+a.btn{display:inline-flex;align-items:center;font:600 14px var(--f-body);letter-spacing:.04em;text-transform:uppercase;color:var(--text);background:var(--panel-2);border:1px solid var(--line);border-radius:4px;padding:7px 12px;min-height:34px;text-decoration:none}
 button.primary{background:var(--khaki);color:var(--ink);border-color:var(--khaki)}
 button.danger{border-color:var(--orange);color:var(--orange)}
 button.danger.sure{background:var(--orange);color:var(--ink)}
-button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,textarea:focus-visible{outline:2px solid var(--khaki);outline-offset:2px}
+button:focus-visible,a.btn:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,textarea:focus-visible{outline:2px solid var(--khaki);outline-offset:2px}
 @media (max-width:760px){ .add{grid-template-columns:1fr} .head{grid-template-columns:1fr} }
 </style>
 </head>
@@ -70,7 +71,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
   <div class="top">
     <div>
       <h1>Music lab</h1>
-      <p class="note">The soundtrack library. Make songs in BeepBox, paste the link here to add one, and take out the ones you don't want. This lab only decides what is available: each map's Mission tab (map lab) and the title lab pick which song plays. Changes stay in this browser until you press Send to game.</p>
+      <p class="note">The soundtrack library. Make songs in BeepBox, paste the link here to add one, and take out the ones you don't want. Copy link or Open in BeepBox takes any song back out to BeepBox exactly as it plays here. This lab only decides what is available: each map's Mission tab (map lab) and the title lab pick which song plays. Changes stay in this browser until you press Send to game.</p>
     </div>
     <div class="add">
       <textarea id="link" rows="1" placeholder="Paste a BeepBox link (the whole address from beepbox.co)" aria-label="BeepBox link"></textarea>

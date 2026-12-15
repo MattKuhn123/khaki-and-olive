@@ -4,7 +4,7 @@
 // Mission tab) and the title lab. It plays through the game's own MusicDirector, and edits the same
 // THEMES list (data/songs.ts) the game reads, so what you hear ships.
 import { loadBeepbox, MusicDirector } from './audio/music-director'
-import { clock, hashOf, SHORT_LOOP_SECONDS, songInfo, type SongInfo } from './audio/song-info'
+import { beepboxLink, clock, hashOf, SHORT_LOOP_SECONDS, songInfo, type SongInfo } from './audio/song-info'
 import { themeId } from './audio/theme'
 import { MAPS } from './data/maps'
 import { STINGS, THEMES, type LayerName, type Layers, type Theme } from './data/songs'
@@ -72,6 +72,18 @@ function play(id: string) {
 function stop() { director?.stop(); playing = null; buildThemes(); buildStings() }
 function sting(hash: string) { unlock(); director!.stop(); playing = null; director!.playStinger(hash); buildThemes() }
 
+// ---------------- out to BeepBox ----------------
+/** Copy and Open buttons that take a song back out to BeepBox, exactly as it was pasted in. */
+const outBtns = (hash: string) => `<button data-bblink="${esc(hash)}" title="Copy this song's BeepBox link">Copy link</button>`
+  + `<a class="btn" href="${esc(beepboxLink(hash))}" target="_blank" rel="noopener" title="Open this song in BeepBox in a new tab">Open in BeepBox ↗</a>`
+function wireOut(host: HTMLElement) {
+  host.querySelectorAll<HTMLButtonElement>('[data-bblink]').forEach(b => b.addEventListener('click', async () => {
+    const link = beepboxLink(b.dataset.bblink!)
+    try { await navigator.clipboard.writeText(link); b.textContent = 'Copied ✓'; setTimeout(() => { b.textContent = 'Copy link' }, 1500); $('copied').textContent = 'BeepBox link copied. Paste it into your browser\'s address bar to open it in BeepBox.' }
+    catch (_) { const ta = $('copytext') as HTMLTextAreaElement; ta.hidden = false; ta.value = link; ta.select(); $('copied').textContent = 'Copy the BeepBox link below.' }
+  }))
+}
+
 // ---------------- what changed ----------------
 const edits = () => smallEdits('src/data/songs.ts', ['THEMES'], LIVE, DEFAULT)
 const sameTheme = (id: string) => DEFAULT[id] && JSON.stringify(DEFAULT[id]) === JSON.stringify(LIVE[id])
@@ -107,7 +119,7 @@ function buildThemes() {
       : '<p class="used none">Not used anywhere yet. Pick it in a map\'s Mission tab (map lab) or in the title lab.</p>'
     const sure = confirming.has(id)
     card.innerHTML = `<div class="head"><input class="name" data-name="${id}" value="${esc(t.name)}" aria-label="Song name" maxlength="40"><div class="btns">`
-      + `<button class="primary" data-play="${id}">${playing === id ? '■ Stop' : '▶ Play'}</button>`
+      + `<button class="primary" data-play="${id}">${playing === id ? '■ Stop' : '▶ Play'}</button>` + outBtns(t.hash)
       + `<button class="danger${sure ? ' sure' : ''}" data-remove="${id}">${sure ? 'Really remove?' : 'Remove'}</button></div></div>`
       + `<div class="facts">${facts}</div>${usedHtml}`
       + (sure && named.length ? `<p class="warn">${named.map(esc).join(', ')} pick${named.length === 1 ? 's' : ''} this song. ${named.length === 1 ? 'It plays' : 'They play'} the usual song for ${named.length === 1 ? 'its' : 'their'} ground instead until you pick again.</p>` : '')
@@ -136,6 +148,7 @@ function buildThemes() {
     }
     host.appendChild(card)
   }
+  wireOut(host)
   host.querySelectorAll<HTMLElement>('[data-play]').forEach(b => b.addEventListener('click', () => { playing === b.dataset.play ? stop() : play(b.dataset.play!) }))
   host.querySelectorAll<HTMLInputElement>('[data-name]').forEach(inp => inp.addEventListener('change', () => { LIVE[inp.dataset.name!].name = inp.value.trim() || LIVE[inp.dataset.name!].name; touched(); buildThemes() }))
   host.querySelectorAll<HTMLElement>('[data-remove]').forEach(b => b.addEventListener('click', () => {
@@ -150,10 +163,11 @@ function buildStings() {
   const host = $('stings'); host.innerHTML = ''
   for (const [k, s] of Object.entries(STINGS)) {
     const i = info(s.hash), card = document.createElement('div'); card.className = 'card'
-    card.innerHTML = `<div class="head"><b class="name" style="border:0;padding:0">${esc(s.name)}</b><div class="btns"><button data-sting="${k}">▶ Play</button></div></div>`
+    card.innerHTML = `<div class="head"><b class="name" style="border:0;padding:0">${esc(s.name)}</b><div class="btns"><button data-sting="${k}">▶ Play</button>${outBtns(s.hash)}</div></div>`
       + `<div class="facts">${typeof i === 'string' ? esc(i) : `<span>Length <b>${clock(i.seconds)}</b></span>`}</div>`
     host.appendChild(card)
   }
+  wireOut(host)
   host.querySelectorAll<HTMLElement>('[data-sting]').forEach(b => b.addEventListener('click', () => sting((STINGS as any)[b.dataset.sting!].hash)))
 }
 

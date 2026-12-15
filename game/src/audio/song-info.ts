@@ -30,6 +30,11 @@ export function songInfo(bb: any, hash: string): SongInfo {
   return { channels, bars: song.barCount, seconds: song.barCount * perBar, loopBars: song.loopLength, loopSeconds: song.loopLength * perBar, introBars: song.loopStart }
 }
 
+/** Where BeepBox lives. A song's link is this plus its text, unchanged. */
+export const BEEPBOX_URL = 'https://www.beepbox.co/#'
+/** The link that opens this song in BeepBox, exactly as it was pasted in (layer tags are kept apart, never in the song text). */
+export const beepboxLink = (hash: string) => BEEPBOX_URL + hash.trim()
+
 /** The song text from whatever was pasted: a whole link, or just the part after the #. */
 export function hashOf(pasted: string): string {
   const t = pasted.trim()
