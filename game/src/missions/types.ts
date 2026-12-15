@@ -67,6 +67,9 @@ export interface Chip { text: string; short: string; own: '' | 'khaki' | 'olive'
 /** A point's phone chip in plain words: "Well ✓" when ours, "Fight at Well" when both sides stand in it. */
 export const pointShort = (name: string, owner: string, contested: boolean) => contested ? `Fight at ${name}` : owner === 'khaki' ? `${name} ✓` : name
 
+/** The beam as the renderer sees it: where the rig is, which way it points (radians), what it's doing.
+ *  idle: waiting; wind: charging, the wedge from a0 to a1 shows (k 0..1 is how charged); fire: burning, a is where the line is now. */
+export interface BeamView { x: number; y: number; phase: 'idle' | 'wind' | 'fire' | 'dead'; a: number; a0: number; a1: number; k: number; len: number; width: number }
 export interface MissionDef {
   id: string
   number: number
@@ -98,7 +101,9 @@ export interface MissionDef {
   /** Spots a khaki squad ordered into their sector goes to (targets to blow up), like an objective. */
   sectorSpots?(sim: Sim): Pt[]
   /** Targets to blow up, drawn on the map. */
-  targets?(sim: Sim): { name: string; x: number; y: number; hp: number; maxHp: number; charge: number; dead: boolean }[]
+  targets?(sim: Sim): { name: string; x: number; y: number; hp: number; maxHp: number; charge: number; dead: boolean; rig?: boolean }[]
+  /** The light rig's beam, drawn on the map (maps with a beam only). */
+  beam?(sim: Sim): BeamView | null
   /** Where the phone camera starts. */
   phoneCamera: Pt
   powers: PowerId[]

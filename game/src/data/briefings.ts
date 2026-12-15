@@ -278,6 +278,17 @@ export const BRIEFINGS: Record<string, Briefing> = {
       { k: 'note', side: 'khaki', x: 1100, y: 1560, text: 'fords: men only', size: 40, rot: -4 },
     ],
   },
+  'c-lastlight': {
+    orders: 'Troops. The junta has bolted its objects into one rig at the far end of the field. When the ring wakes it burns a line across the ground. Watch the wedge, stay out of it. Olive will pour through the gaps in the rock walls without end. Gunships are cleared. Hold the gaps, then break the lens.',
+    marks: [
+      { k: 'arrow', side: 'khaki', pts: [{ x: 300, y: 800 }, { x: 900, y: 800 }, { x: 1300, y: 780 }] },
+      { k: 'ring', side: 'olive', x: 2000, y: 800, rx: 200, ry: 260 },
+      { k: 'note', side: 'olive', x: 1900, y: 520, text: 'the ring', size: 50, rot: -4 },
+      { k: 'ring', side: 'olive', x: 1350, y: 520, rx: 70, ry: 90, dash: 'dash' },
+      { k: 'ring', side: 'olive', x: 1350, y: 1080, rx: 70, ry: 90, dash: 'dash' },
+      { k: 'note', side: 'khaki', x: 1300, y: 700, text: 'gaps', size: 46, rot: -5, align: 'end' },
+    ],
+  },
   'c-stampede': {
     orders: 'Troops. The Lancers are going up the Narrows, wave after wave, and they will not stop. Junta pillboxes hold the pass. Blind them with smoke, or rebuild the bridge and hit them from behind. Get the Lancers through and they will take the command post.',
     marks: [

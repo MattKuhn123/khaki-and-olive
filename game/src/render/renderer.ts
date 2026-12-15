@@ -599,6 +599,7 @@ export class Renderer {
         const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, rgba(POWERS.napalm.core!, FV.coreAlpha * life)); g.addColorStop(0.45, rgba(POWERS.napalm.flame!, FV.flameAlpha * life)); g.addColorStop(1, rgba(POWERS.napalm.flame!, 0, -40)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill() }
     }
     for (const sh of sim.shells) { const kind = sh.run?.k === 'air' ? 'air' : 'arty', W = POWERS[kind].visuals.warn!, left = sh.land - sim.t; if (left < W.lead) { const f = 1 - left / W.lead; ctx.strokeStyle = rgba(sh.run?.k === 'arty' ? POWERS.arty.ring! : '#e27a3b', 0.3 + 0.6 * f); ctx.lineWidth = W.width; ctx.beginPath(); ctx.arc(sh.x, sh.y, W.radius * (1 - f * W.shrink), 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(sh.x, sh.y, 3, 0, 7); ctx.stroke() } }
+    this.drawBeam(sim)
     const selSet = new Set(sel.squads)
     if (this.hud) this.drawSectors(selSet)
     this.drawSpotAim()
@@ -854,10 +855,31 @@ export class Renderer {
     for (let i = 0; i < 4; i++) { ctx.save(); ctx.translate(-j.r + 12 + i * (j.r * 2 - 24) / 3, len / 2 - 22 - (i % 2) * 3); ctx.rotate(-0.3 + i * 0.25); ctx.fillRect(-2, 0, 4, 8 + (i % 2) * 3); ctx.restore() }
     ctx.restore()
   }
+  /** The light rig's beam: while it charges, a faint wedge shows where the line will sweep and a pulsing
+   *  line marks where it starts; while it fires, a white-hot line with a glow crawls across. */
+  private drawBeam(sim: Sim) {
+    const b = sim.mission.beam?.(sim), ctx = this.ctx
+    if (!b || b.phase === 'idle' || b.phase === 'dead') return
+    const ex = (a: number) => ({ x: b.x + Math.cos(a) * b.len, y: b.y + Math.sin(a) * b.len })
+    ctx.save(); ctx.lineCap = 'round'
+    if (b.phase === 'wind') {
+      const lo = Math.min(b.a0, b.a1), hi = Math.max(b.a0, b.a1), pulse = 0.5 + 0.5 * Math.sin(sim.t * (6 + b.k * 14))
+      ctx.fillStyle = `rgba(255,214,110,${0.09 + 0.14 * b.k})`; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.arc(b.x, b.y, b.len, lo, hi); ctx.closePath(); ctx.fill()
+      ctx.strokeStyle = `rgba(255,226,140,${0.25 + 0.4 * pulse * (0.4 + b.k)})`; ctx.lineWidth = 2; ctx.setLineDash([10, 8]); const e0 = ex(b.a0); ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(e0.x, e0.y); ctx.stroke()
+      const e1 = ex(b.a1); ctx.strokeStyle = 'rgba(255,226,140,.18)'; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(e1.x, e1.y); ctx.stroke(); ctx.setLineDash([])
+    } else {
+      const e = ex(b.a)
+      ctx.strokeStyle = 'rgba(255,200,80,.22)'; ctx.lineWidth = b.width * 1.5; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(e.x, e.y); ctx.stroke()
+      ctx.strokeStyle = 'rgba(255,236,170,.65)'; ctx.lineWidth = b.width; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(e.x, e.y); ctx.stroke()
+      ctx.strokeStyle = 'rgba(255,255,245,.95)'; ctx.lineWidth = b.width * 0.35; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(e.x, e.y); ctx.stroke()
+    }
+    ctx.restore()
+  }
   /** A target to blow up (map lab missions): a stack of olive fuel drums and crates, with its damage
    *  bar and the khaki charge fuse; a black heap once it's gone. */
   private drawTarget(T: NonNullable<ReturnType<NonNullable<Sim['mission']['targets']>>>[number]) {
     const ctx = this.ctx
+    if (T.rig) { this.drawRig(T); return }
     ctx.save(); ctx.translate(T.x, T.y)
     if (T.dead) {
       ctx.fillStyle = 'rgba(30,26,20,.75)'; ctx.beginPath(); ctx.ellipse(0, 2, 22, 15, 0.3, 0, 7); ctx.fill()
@@ -875,6 +897,39 @@ export class Renderer {
     if (T.hp < T.maxHp || T.charge > 0) {
       const f = Math.max(0, T.hp / T.maxHp); ctx.fillStyle = 'rgba(20,20,20,.6)'; ctx.fillRect(T.x - 20, T.y - 22, 40, 5); ctx.fillStyle = '#e27a3b'; ctx.fillRect(T.x - 20, T.y - 22, 40 * f, 5)
       if (T.charge > 0) { ctx.strokeStyle = '#cdb47b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(T.x, T.y, 26, -Math.PI / 2, -Math.PI / 2 + T.charge * Math.PI * 2); ctx.stroke() }
+    }
+  }
+  /** The light rig: a big smooth lens ring on a turntable, a tall can beside it and a cable between. It
+   *  turns toward where it will sweep and glows as it charges; a scorched heap once it's gone. */
+  private drawRig(T: NonNullable<ReturnType<NonNullable<Sim['mission']['targets']>>>[number]) {
+    const ctx = this.ctx, sim = this.sim!, b = sim.mission.beam?.(sim)
+    ctx.save(); ctx.translate(T.x, T.y); ctx.scale(1.5, 1.5)
+    if (T.dead) {
+      ctx.fillStyle = 'rgba(30,26,20,.75)'; ctx.beginPath(); ctx.ellipse(0, 4, 40, 26, 0.2, 0, 7); ctx.fill()
+      ctx.strokeStyle = '#4a4538'; ctx.lineWidth = 7; ctx.beginPath(); ctx.ellipse(0, 0, 22, 14, 0.5, 0.4, 5.2); ctx.stroke()
+      ctx.restore(); return
+    }
+    const glow = b?.phase === 'wind' ? b.k : b?.phase === 'fire' ? 1 : 0, a = b && b.phase !== 'idle' ? b.a : 0
+    ctx.fillStyle = 'rgba(40,34,20,.3)'; ctx.beginPath(); ctx.ellipse(2, 8, 42, 24, 0, 0, 7); ctx.fill()
+    // the can (battery) and its cable
+    ctx.fillStyle = '#7a7a72'; ctx.strokeStyle = 'rgba(30,30,24,.8)'; ctx.lineWidth = 1.2; ctx.fillRect(-46, -10, 16, 30); ctx.strokeRect(-46, -10, 16, 30)
+    ctx.fillStyle = '#b8b2a0'; ctx.beginPath(); ctx.ellipse(-38, -10, 8, 4, 0, 0, 7); ctx.fill(); ctx.stroke()
+    ctx.strokeStyle = '#2e2a22'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(-30, 6); ctx.quadraticCurveTo(-20, 18, -10, 6); ctx.stroke()
+    // turntable
+    ctx.fillStyle = '#5f5c50'; ctx.beginPath(); ctx.ellipse(0, 6, 22, 12, 0, 0, 7); ctx.fill(); ctx.stroke()
+    // the lens ring, turning with the aim: seen edge-on it narrows
+    ctx.translate(0, -6); const face = Math.abs(Math.cos(a)) * 0.75 + 0.25
+    ctx.strokeStyle = '#d9d2b4'; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(0, 0, 24 * face, 24, 0, 0, 7); ctx.stroke()
+    ctx.strokeStyle = 'rgba(40,36,26,.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(0, 0, 27 * face, 27, 0, 0, 7); ctx.stroke()
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 22); g.addColorStop(0, `rgba(255,248,210,${0.25 + 0.7 * glow})`); g.addColorStop(1, `rgba(255,200,90,${0.1 + 0.5 * glow})`)
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, 21 * face, 21, 0, 0, 7); ctx.fill()
+    ctx.restore()
+    ctx.font = '600 11px "Barlow Condensed", Arial Narrow, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(27,29,22,.85)'
+    const label = T.name.toUpperCase(), w = ctx.measureText(label).width + 8
+    ctx.fillRect(T.x - w / 2, T.y + 44, w, 13); ctx.fillStyle = '#dfe6c8'; ctx.fillText(label, T.x, T.y + 54)
+    if (T.hp < T.maxHp || T.charge > 0) {
+      const f = Math.max(0, T.hp / T.maxHp); ctx.fillStyle = 'rgba(20,20,20,.6)'; ctx.fillRect(T.x - 24, T.y - 66, 48, 5); ctx.fillStyle = '#e27a3b'; ctx.fillRect(T.x - 24, T.y - 66, 48 * f, 5)
+      if (T.charge > 0) { ctx.strokeStyle = '#cdb47b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(T.x, T.y, 52, -Math.PI / 2, -Math.PI / 2 + T.charge * Math.PI * 2); ctx.stroke() }
     }
   }
   /** The sector grid, faint, with every sector a khaki squad is ordered into tinted: red for Attack, blue for Defend. */

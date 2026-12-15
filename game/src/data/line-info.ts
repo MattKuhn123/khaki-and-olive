@@ -160,6 +160,9 @@ export const LINE_INFO: Record<string, GroupInfo> = {
       cutOff: { when: 'A wave can\'t reach the fight at all (a bridge is down).', blanks: ['s'], how: 'news', kind: 'good' },
       cutOffArmor: { when: 'A wave\'s tanks can\'t reach the fight.', blanks: ['s'], how: 'news', kind: 'good' },
       cutOffMen: { when: 'A wave\'s infantry can\'t reach the fight.', blanks: ['s'], how: 'news', kind: 'good' },
+      beamCharging: { when: 'The light rig starts to charge another sweep.' },
+      beamFirst: { when: 'The light rig charges its first sweep.' },
+      beamDown: { when: 'The light rig is destroyed.' },
       mortarsAt: { when: 'An olive step drops mortars on a spot.', blanks: ['s'] },
       mortarsOn: { when: 'You take an objective olive has zeroed in on.', blanks: ['place'] },
       mortarsConvoy: { when: 'Olive mortars walk onto the convoy.' },
@@ -181,6 +184,8 @@ export const LINE_INFO: Record<string, GroupInfo> = {
   banners: {
     title: 'Banners', note: 'A big title and a line under it across the map, at turning points. A map\'s own olive steps can set their own.', how: 'banner',
     lines: {
+      'beam.title': { when: 'The light rig charges its first sweep (title).' },
+      'beam.text': { when: 'The light rig charges its first sweep (line under it).' },
       'firstWave.title': { when: 'The first olive wave (title).' },
       'firstWave.text': { when: 'The first olive wave (line under it).', blanks: ['s'] },
       'armor.title': { when: 'The first wave with tanks (title).' },
