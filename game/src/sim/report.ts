@@ -1,6 +1,7 @@
 // End-of-mission report card: Speed, Carnage and Thrift medals plus commendations.
 // Pure functions of the finished sim, so they are easy to test.
 import type { Sim } from './sim'
+import { ut } from '../data/ui-text'
 
 export const RANKS = ['none', 'bronze', 'silver', 'gold'] as const
 export const fmtT = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
@@ -23,19 +24,22 @@ export function reportData(sim: Sim) {
   const carnRank = high(sc, ca)
   // Thrift counts only special units lost: riflemen are free.
   const thriftRank = win ? low(st.specialsLost, th) : 0
+  const goals = (k: string, [g, sv, b]: number[], mode: 'under' | 'fewer') => mode === 'under'
+    ? [ut('report.winToEarn'), ut('report.speedSilver', { t: fmtT(sv) }), ut('report.speedGold', { t: fmtT(g) }), ut('report.topMarks')]
+    : [win ? ut(`report.${k}Bronze`, { n: b }) : ut('report.winToEarn'), ut(`report.${k}Silver`, { n: sv }), ut(`report.${k}Gold`, { n: g }), ut('report.topMarks')]
   const medals: Medal[] = [
-    { id: 'speed', name: 'Speed', rank: speedRank, val: win ? fmtT(t) : 'no win', goal: ['Win to earn it', `Silver: under ${fmtT(sp[1])}`, `Gold: under ${fmtT(sp[0])}`, 'Top marks'][speedRank] },
-    { id: 'carnage', name: 'Carnage', rank: carnRank, val: `${sc} pts`, goal: [`Bronze: ${ca[2]} pts`, `Silver: ${ca[1]} pts`, `Gold: ${ca[0]} pts`, 'Top marks'][carnRank] },
-    { id: 'thrift', name: 'Thrift', rank: thriftRank, val: win ? `${st.specialsLost} specials lost` : 'no win', goal: [win ? `Bronze: ${th[2]} or fewer` : 'Win to earn it', `Silver: ${th[1]} or fewer`, `Gold: ${th[0]} or fewer`, 'Top marks'][thriftRank] },
+    { id: 'speed', name: ut('report.medalSpeed'), rank: speedRank, val: win ? fmtT(t) : ut('report.noWin'), goal: goals('speed', [sp[0], sp[1], 0], 'under')[speedRank] },
+    { id: 'carnage', name: ut('report.medalCarnage'), rank: carnRank, val: ut('report.carnagePts', { n: sc }), goal: [ut('report.carnageBronze', { n: ca[2] }), ut('report.carnageSilver', { n: ca[1] }), ut('report.carnageGold', { n: ca[0] }), ut('report.topMarks')][carnRank] },
+    { id: 'thrift', name: ut('report.medalThrift'), rank: thriftRank, val: win ? ut('report.thriftVal', { n: st.specialsLost }) : ut('report.noWin'), goal: goals('thrift', th, 'fewer')[thriftRank] },
   ]
   const all: Ribbon[] = [
-    { id: 'buster', name: 'Tank buster', on: st.bazookaTankKills >= 2, how: 'Bazookas killed 2+ tanks' },
-    { id: 'bombs', name: 'Bombs away', on: st.airBest >= 5, how: 'Airstrike melted 5+' },
-    { id: 'rain', name: 'Steel rain', on: st.artyBest >= 5, how: 'Artillery melted 5+' },
-    { id: 'biggun', name: 'Big gun', on: st.tankCap, how: 'Tank took a point alone' },
-    { id: 'road', name: 'Road closed', on: st.trucks >= 3, how: 'Wrecked 3+ trucks' },
-    { id: 'rescue', name: 'No man left behind', on: st.holdouts > 0 && st.rescued >= st.holdouts, how: 'Freed every cut-off squad' },
-    { id: 'grunt', name: 'Grunt work', on: win && st.specialsCalled === 0, how: 'Win with riflemen only' },
+    { id: 'buster', name: ut('report.busterName'), on: st.bazookaTankKills >= 2, how: ut('report.busterHow') },
+    { id: 'bombs', name: ut('report.bombsName'), on: st.airBest >= 5, how: ut('report.bombsHow') },
+    { id: 'rain', name: ut('report.rainName'), on: st.artyBest >= 5, how: ut('report.rainHow') },
+    { id: 'biggun', name: ut('report.bigGunName'), on: st.tankCap, how: ut('report.bigGunHow') },
+    { id: 'road', name: ut('report.roadName'), on: st.trucks >= 3, how: ut('report.roadHow') },
+    { id: 'rescue', name: ut('report.rescueName'), on: st.holdouts > 0 && st.rescued >= st.holdouts, how: ut('report.rescueHow') },
+    { id: 'grunt', name: ut('report.gruntName'), on: win && st.specialsCalled === 0, how: ut('report.gruntHow') },
   ]
   all.push(...(sim.mission.missionRibbons?.(sim, win) ?? []))
   const ribbons = sim.mission.ribbons.map(id => all.find(r => r.id === id)!).filter(Boolean)

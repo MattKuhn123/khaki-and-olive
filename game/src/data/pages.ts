@@ -16,6 +16,7 @@ export const LABS: SitePage[] = [
   { id: 'hud', path: 'hud/', name: 'HUD', what: 'The buttons and panels around the map, on a phone and a laptop.' },
   { id: 'sfx', path: 'sfx/', name: 'Sound', what: 'Every sound effect and the radio voice, with sliders.' },
   { id: 'radio', path: 'radio/', name: 'Radio', what: 'Every radio line and map word: when each plays. Reword them and hear them on the radio.' },
+  { id: 'menus', path: 'menus/', name: 'Menus', what: 'Every word on the menus and screens: top bar, operations, briefing, manual, requisition form, pause and report. Reword them.' },
   { id: 'music', path: 'music/', name: 'Music', what: 'The soundtrack library: add a song from a BeepBox link, take one out, hear it, see its length.' },
 ]
 
