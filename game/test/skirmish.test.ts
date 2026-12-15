@@ -50,7 +50,7 @@ describe('Skirmish: the maps follow the map rules', () => {
     const sides = new Set(Array.from({ length: 40 }, (_, n) => side(skirmishMap({ biome: SK_BIOMES[n % 4], n }))))
     expect(sides.size).toBeGreaterThanOrEqual(4)
   })
-  it('Skirmish has no intentional tricks: no wire, mines, traps, pillboxes, flak, rescues, engineers, mortars or hidden objectives', () => {
+  it('Skirmish has no intentional tricks: no wire, mines, traps, pillboxes, flak, rescues, engineers or hidden objectives', () => {
     for (let n = 0; n < 40; n++) {
       const m = skirmishMap({ biome: SK_BIOMES[n % 4], n })
       expect(m.lines.some(l => l.k === 'wire' || l.k === 'traps')).toBe(false)
@@ -59,7 +59,6 @@ describe('Skirmish: the maps follow the map rules', () => {
       expect(m.roster!.some(q => q.id === 'engineer')).toBe(false)
       expect(m.points.some(p => p.later)).toBe(false)
       expect(m.crossings.some(c => c.blow || c.broken || c.sappers)).toBe(false)
-      expect(m.olive!.some(st => st.mortars || st.do.k === 'mortar')).toBe(false)
     }
   })
   it('Hold maps ask you to take two or three objectives and olive hits back where you take ground', () => {

@@ -8,7 +8,7 @@
 // corner, sometimes mid-map on Hold and Survive; no river, cliff or wire runs right across the map;
 // some ways lead into dead ends; olive hits back when khaki takes ground instead of sitting still.
 // Skirmish has NO intentional tricks (Matt 2026-12-14): no wire, mines, traps, pillboxes, flak,
-// mortars, rescues, engineers or phase-two objectives. It is forces thrown at each other over open
+// rescues, engineers or phase-two objectives (mortars and tanks are fine: they are forces). It is forces thrown at each other over open
 // ground, rivers, cliffs, marsh and towns; a defended spot near a bridge just happens.
 //
 // Whether a code is winnable is measured by the bots ahead of time (scripts/skirmish-check.ts):
@@ -448,7 +448,7 @@ function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = fals
     const gap = easy ? 60 : hard ? 45 : 52, n = easy ? 4 : hard ? 6 : 5
     for (let k = 0; k < n; k++) {
       const tgt = objs[k % objs.length]
-      olive.push({ when: { k: 'time', t: 40 + k * gap }, who: force(farE(k), 5 + k, 1, k >= 2 && !easy ? 1 : 0, (k === 2 && !easy) || (k === 4 && hard) ? 1 : 0), do: k < 2 ? { k: 'attack', ...sec(tgt) } : { k: 'goal' } })
+      olive.push({ when: { k: 'time', t: 40 + k * gap }, who: force(farE(k), 5 + k, 1, k >= 2 && !easy ? 1 : 0, (k === 2 && !easy) || (k === 4 && hard) ? 1 : 0), do: k < 2 ? { k: 'attack', ...sec(tgt) } : { k: 'goal' }, ...(k === 3 ? { mortars: true } : {}) })
     }
     // they hit back where you take ground
     objs.forEach((p, i) => olive.push({ when: { k: 'captured', id: `p${i + 1}` }, who: force(flank >= 0 && i === 0 ? flank : farE(i + 1), 5, 1, hard ? 1 : 0), do: { k: 'attack', ...sec(p) }, ...(i === 0 ? { banner: ['They hit back', 'Olive wants it back. Dig in.'] as [string, string] } : {}) }))
@@ -459,19 +459,19 @@ function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = fals
     if (!easy) olive.push({ when: { k: 'after', step: ci, wait: 35 }, who: force(farE(1), 7, 1, 1, 0), do: { k: 'goal' }, banner: ['Last push', 'Everything they have left'] })
   } else if (goal === 'destroy') {
     const gap = easy ? 60 : hard ? 45 : 52, n = easy ? 4 : hard ? 6 : 5
-    for (let k = 0; k < n; k++) olive.push({ when: { k: 'time', t: 40 + k * gap }, who: force(farE(k), 5 + k, 1, k >= 1 && !easy ? 1 : 0, k === 2 && !easy ? 1 : 0), do: { k: 'goal' } })
+    for (let k = 0; k < n; k++) olive.push({ when: { k: 'time', t: 40 + k * gap }, who: force(farE(k), 5 + k, 1, k >= 1 && !easy ? 1 : 0, k === 2 && !easy ? 1 : 0), do: { k: 'goal' }, ...(k === 1 ? { mortars: true } : {}) })
     // the first blast wakes the whole camp up
     olive.push({ when: { k: 'targets', n: 1 }, who: { k: 'garrisons' }, do: { k: 'goal' }, banner: ['The camp is awake', 'Everyone out there is coming for you'] })
     olive.push({ when: { k: 'targets', n: 1 }, who: force(flank >= 0 ? flank : farE(1), 6, 1, hard ? 1 : 0), do: { k: 'attack', ...sec(base) } })
   } else if (goal === 'escort') {
     const gap = easy ? 65 : hard ? 45 : 55, n = easy ? 4 : hard ? 6 : 5
-    for (let k = 0; k < n; k++) olive.push({ when: { k: 'time', t: 45 + k * gap }, who: force(k === 1 && flank >= 0 ? flank : farE(k), 4 + k, 1, 0, 0), do: { k: 'goal' } })
+    for (let k = 0; k < n; k++) olive.push({ when: { k: 'time', t: 45 + k * gap }, who: force(k === 1 && flank >= 0 ? flank : farE(k), 4 + k, 1, 0, 0), do: { k: 'goal' }, ...(k === 3 ? { mortars: true } : {}) })
   } else {
     const len = easy ? 300 : hard ? 420 : 360, gap = easy ? 50 : hard ? 38 : 44
     const n = Math.floor((len - 60) / gap)
     for (let k = 0; k < n; k++) {
       const from = flank >= 0 && k % 3 === 2 ? flank : farE(k)
-      olive.push({ when: { k: 'time', t: 30 + k * gap }, who: force(from, 4 + Math.floor(k * 0.8), 1, k >= 2 ? 1 : 0, !easy && k >= 3 && k % 3 === 0 ? 1 : 0), do: { k: 'goal' } })
+      olive.push({ when: { k: 'time', t: 30 + k * gap }, who: force(from, 4 + Math.floor(k * 0.8), 1, k >= 2 ? 1 : 0, !easy && k >= 3 && k % 3 === 0 ? 1 : 0), do: { k: 'goal' }, ...(k > 0 && k % 4 === 0 ? { mortars: true } : {}) })
     }
     if (garrisons.some(g => !g.ally)) olive.push({ when: { k: 'time', t: 150 }, who: { k: 'garrisons' }, do: { k: 'goal' }, banner: ['Everyone is coming', 'The outposts are moving on you'] })
   }
