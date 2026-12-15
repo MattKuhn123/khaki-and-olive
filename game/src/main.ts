@@ -43,7 +43,7 @@ const cv = $('cv') as HTMLCanvasElement, mapwrap = $('mapwrap')
 const SHARP = [{ dpr: 2, label: 'sharp' }, { dpr: 1.5, label: 'medium' }, { dpr: 1, label: 'fast' }] as const
 let sharpAt = 0 // index into SHARP: how many canvas pixels the map spends per screen pixel (Settings, saved on this device)
 try { const v = localStorage.getItem('kao-sharp'); const i = SHARP.findIndex(o => o.label === v); if (i >= 0) sharpAt = i } catch (_) { /* private mode */ }
-const rend = new Renderer(cv); rend.maxDpr = SHARP[sharpAt].dpr; rend.useLevels = true // three fixed zoom levels (src/ui/zoom-levels.ts)
+const rend = new Renderer(cv); rend.maxDpr = SHARP[sharpAt].dpr; rend.useLevels = true // two fixed zoom levels (src/ui/zoom-levels.ts)
 // how the controls are laid out (src/data/hud.ts); the HUD lab swaps in its own copy live
 let hud: HudSettings = HUD
 applyHud(hud); rend.tagStyle = hud.map.squadTags
@@ -630,7 +630,7 @@ function tapAt(e: PointerEvent) {
   // open ground (or an enemy): a tap or left-click unpicks. Orders are the long-press / right-click (Matt's ask)
   if (selected) deselect()
 }
-// + steps one level in (Far, Middle, Close), onto the picked squad if there is one; − steps one level out
+// + zooms in (figures), onto the picked squad if there is one; − steps one level out
 $('zin').addEventListener('click', () => {
   const to = stepLevel(rend.level, 1), al = selected && !allSel && !group ? selected.members.filter(m => m.alive) : []
   if (to !== rend.level || al.length) { rend.goLevel(to, al.length ? centroid(al) : null); saw('zoom') }
