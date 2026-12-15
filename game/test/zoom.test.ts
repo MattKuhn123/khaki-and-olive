@@ -1,4 +1,4 @@
-// How zooming works in the game: three fixed levels, stepped with + and − (or one mouse-wheel notch).
+// How zooming works in the game: two fixed levels, Out (map icons) and In (plastic figures), stepped with + and − (or one mouse-wheel notch).
 // The level sizes live in src/data/hud.ts (HUD.zoom) and can be tuned in the HUD lab (/hud/).
 import { describe, expect, it } from 'vitest'
 import { HUD } from '../src/data/hud'
@@ -8,37 +8,34 @@ const PHONE = { cw: 356, ch: 622 }   // the map area of an upright phone
 const LAPTOP = { cw: 1022, ch: 646 } // the map area of a laptop screen
 const pxPerMap = (v: { cw: number; ch: number }, W: number, H: number, zoom: number) => Math.min(v.cw / W, v.ch / H) * zoom
 
-describe('Zoom: three fixed levels', () => {
-  it(`there are exactly three levels: ${LEVEL_NAMES.join(', ')}; each one is closer than the last`, () => {
-    expect(LEVEL_NAMES).toHaveLength(3)
+describe('Zoom: two fixed levels', () => {
+  it(`there are exactly two levels: ${LEVEL_NAMES.join(' and ')}; In is closer than Out`, () => {
+    expect(LEVEL_NAMES).toHaveLength(2)
     for (const v of [PHONE, LAPTOP]) {
       const z = zoomLevels(v.cw, v.ch, 1500, 950)
-      expect(z[0]).toBeLessThan(z[1]); expect(z[1]).toBeLessThan(z[2])
+      expect(z).toHaveLength(2); expect(z[0]).toBeLessThan(z[1])
     }
   })
-  it('the plastic figures show only at Close; Far and Middle show map icons', () => {
-    expect([0, 1, 2].map(figuresAt)).toEqual([false, false, true])
+  it('zoomed out shows map icons; zoomed in shows the plastic figures', () => {
+    expect([0, 1].map(figuresAt)).toEqual([false, true])
   })
-  it('+ steps one level in and − one level out, never past Far or Close', () => {
-    expect(stepLevel(0, 1)).toBe(1); expect(stepLevel(1, 1)).toBe(2); expect(stepLevel(2, 1)).toBe(2)
-    expect(stepLevel(2, -1)).toBe(1); expect(stepLevel(0, -1)).toBe(0)
+  it('+ zooms in and − zooms out; pressing again at either end does nothing', () => {
+    expect(stepLevel(0, 1)).toBe(1); expect(stepLevel(1, 1)).toBe(1)
+    expect(stepLevel(1, -1)).toBe(0); expect(stepLevel(0, -1)).toBe(0)
   })
-  it(`a phone opens on Middle, where a Sandbox-sized map fills the screen's height (×${HUD.zoom.phoneMiddle}); a laptop opens on Far`, () => {
-    expect(startLevel(PHONE.cw)).toBe(1); expect(startLevel(LAPTOP.cw)).toBe(0)
-    const z = zoomLevels(PHONE.cw, PHONE.ch, 1500, 950)
-    expect(pxPerMap(PHONE, 1500, 950, z[1])).toBeCloseTo((PHONE.ch / 950) * HUD.zoom.phoneMiddle, 6)
+  it(`a game opens zoomed out, on phone and laptop`, () => {
+    expect(startLevel(PHONE.cw)).toBe(0); expect(startLevel(LAPTOP.cw)).toBe(0)
   })
-  it(`phone levels are counted from that view (Far ×${HUD.zoom.phoneFar}, Close ×${HUD.zoom.phoneClose}); laptop levels from the whole Sandbox-sized map on screen (×${HUD.zoom.laptopFar}, ×${HUD.zoom.laptopMiddle}, ×${HUD.zoom.laptopClose}), so laptop figures come out bigger`, () => {
+  it(`phone levels are counted from the view where a Sandbox-sized map fills the screen's height (Out ×${HUD.zoom.phoneOut}, In ×${HUD.zoom.phoneIn}); laptop levels from the whole Sandbox-sized map on screen (Out ×${HUD.zoom.laptopOut}, In ×${HUD.zoom.laptopIn}), so laptop figures come out bigger`, () => {
     const p = zoomLevels(PHONE.cw, PHONE.ch, 1500, 950), l = zoomLevels(LAPTOP.cw, LAPTOP.ch, 1500, 950)
     const pBase = Math.max(PHONE.cw / 1500, PHONE.ch / 950), lBase = Math.min(LAPTOP.cw / 1500, LAPTOP.ch / 950)
-    expect(pxPerMap(PHONE, 1500, 950, p[0])).toBeCloseTo(Math.max(pBase * HUD.zoom.phoneFar, PHONE.cw / 1500), 6)
-    expect(pxPerMap(PHONE, 1500, 950, p[2])).toBeCloseTo(pBase * HUD.zoom.phoneClose, 6)
-    for (const [i, k] of [HUD.zoom.laptopFar, HUD.zoom.laptopMiddle, HUD.zoom.laptopClose].entries()) expect(pxPerMap(LAPTOP, 1500, 950, l[i])).toBeCloseTo(lBase * k, 6)
+    for (const [i, k] of [HUD.zoom.phoneOut, HUD.zoom.phoneIn].entries()) expect(pxPerMap(PHONE, 1500, 950, p[i])).toBeCloseTo(Math.max(pBase * k, PHONE.cw / 1500), 6)
+    for (const [i, k] of [HUD.zoom.laptopOut, HUD.zoom.laptopIn].entries()) expect(pxPerMap(LAPTOP, 1500, 950, l[i])).toBeCloseTo(lBase * k, 6)
   })
   it('on a bigger map every level shows soldiers at the same size as on Sandbox: you pan further, the men stay as big', () => {
     for (const v of [PHONE, LAPTOP]) {
       const small = zoomLevels(v.cw, v.ch, 1500, 950), big = zoomLevels(v.cw, v.ch, 4800, 3200)
-      for (const i of [1, 2]) expect(pxPerMap(v, 4800, 3200, big[i])).toBeCloseTo(pxPerMap(v, 1500, 950, small[i]), 6)
+      for (const i of [0, 1]) expect(pxPerMap(v, 4800, 3200, big[i])).toBeCloseTo(pxPerMap(v, 1500, 950, small[i]), 6)
     }
   })
   it('no level zooms out past the whole map', () => {

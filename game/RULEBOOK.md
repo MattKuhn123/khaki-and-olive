@@ -827,6 +827,10 @@ Regenerate with `npm run rulebook`.
 - ✓ The game always has at least one song, and every song has a name and a BeepBox song that reads
 - ✓ Each song's layers name only channels it has, and no channel is in two layers; something plays always
 
+## The soundtrack: taking a song back out to BeepBox
+
+- ✓ A song's BeepBox link is beepbox.co plus its text, untouched: what you copy is what was pasted, and BeepBox reads it
+
 ## The soundtrack: which song plays
 
 - ✓ A map plays the song it names; with none named, alpine ground plays Theme 2 and any other ground Theme 1
@@ -881,13 +885,13 @@ Regenerate with `npm run rulebook`.
 - ✓ Engineers cut a gap where they're sent: hold on the wire, 8 s of work, and that stretch is gone
 - ✓ The briefing says so
 
-## Zoom: three fixed levels
+## Zoom: two fixed levels
 
-- ✓ There are exactly three levels: Far, Middle, Close; each one is closer than the last
-- ✓ The plastic figures show only at Close; Far and Middle show map icons
-- ✓ + steps one level in and − one level out, never past Far or Close
-- ✓ A phone opens on Middle, where a Sandbox-sized map fills the screen's height (×1); a laptop opens on Far
-- ✓ Phone levels are counted from that view (Far ×0.8, Close ×1.095); laptop levels from the whole Sandbox-sized map on screen (×1, ×1.7, ×2.2), so laptop figures come out bigger
+- ✓ There are exactly two levels: Out and In; In is closer than Out
+- ✓ Zoomed out shows map icons; zoomed in shows the plastic figures
+- ✓ + zooms in and − zooms out; pressing again at either end does nothing
+- ✓ A game opens zoomed out, on phone and laptop
+- ✓ Phone levels are counted from the view where a Sandbox-sized map fills the screen's height (Out ×1, In ×1.095); laptop levels from the whole Sandbox-sized map on screen (Out ×1, In ×2.2), so laptop figures come out bigger
 - ✓ On a bigger map every level shows soldiers at the same size as on Sandbox: you pan further, the men stay as big
 - ✓ No level zooms out past the whole map
 - ✓ A step glides over 0.25s instead of jumping (0 would snap)
