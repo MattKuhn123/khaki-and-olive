@@ -5,6 +5,7 @@
 // in sight of any truck, and, at the end of the road, the point they're heading for is khaki.
 // Tank traps across the road stop them too, until engineers blow a gap.
 import { STATS } from '../data/stats'
+import { LINES } from '../data/lines'
 import { edgeDist } from '../sim/world'
 import type { Pt } from '../sim/geom'
 import { isCargo, type Sim } from '../sim/sim'
@@ -25,17 +26,8 @@ export function polyAt(P: Pt[], d: number) {
   return { x: P[0].x, y: P[0].y, a: 0 }
 }
 
-const SAY: Record<string, string> = {
-  contact: "Contact near the trucks! Holding until it's clear.",
-  escort: 'We need an escort up here before we move.',
-  outpost: 'The outpost is still olive. Take it and we roll in.',
-  traps: 'Tank traps across the road! Get engineers up here to blow them.',
-  arrived: 'Convoy is in. Supplies delivered!',
-  go: 'Road is clear. Moving.',
-}
 /** The convoy's lines that open with a sound and icon: contact, delivered, rolling again. */
 const KIND: Record<string, RadioKind | undefined> = { contact: 'contact', arrived: 'good', go: 'order' }
-const TAG: Record<string, string> = { contact: 'HALTED: CONTACT', escort: 'WAITING FOR ESCORT', traps: 'HALTED: TANK TRAPS', outpost: 'WAITING: TAKE THE OUTPOST', arrived: 'DELIVERED', go: 'ROLLING' }
 
 export class Convoy {
   readonly squad: Squad
@@ -50,7 +42,7 @@ export class Convoy {
     for (let i = 0; i < n; i++) spots.push(polyAt(main.pts, start + (n - 1 - i) * C.gap))
     this.squad = sim.makeSquad('khaki', 'convoy', 'Convoy', 'V', spots, spots.map(() => 'truck'))
     this.squad.members.forEach((u, i) => { this.trucks.push({ u, route: main, s: start + (n - 1 - i) * C.gap, arrived: false }); this.place(this.trucks[i]) })
-    this.squad.status = TAG.escort
+    this.squad.status = LINES.convoyStatus.escort
   }
   alive() { return this.trucks.filter(t => t.u.alive) }
   arrived() { return this.alive().filter(t => t.arrived).length }
@@ -92,12 +84,12 @@ export class Convoy {
     if (why !== this.why) {
       if (sim.t - this.lastSay > 6 || why === 'arrived') {
         this.lastSay = sim.t
-        sim.radio('Convoy', SAY[why ?? 'go'], { kind: KIND[why ?? 'go'] })
-        const l = this.lead(); if (why === 'contact' && l) sim.callout(l.x, l.y, 'CONVOY HALTED', '#e27a3b')
+        sim.radio('Convoy', LINES.convoy[why ?? 'go'], { kind: KIND[why ?? 'go'] })
+        const l = this.lead(); if (why === 'contact' && l) sim.callout(l.x, l.y, LINES.callouts.convoyHalted, '#e27a3b')
       }
       this.why = why
     }
-    this.squad.status = TAG[why ?? 'go']
+    this.squad.status = LINES.convoyStatus[why ?? 'go']
     for (const t of tr) t.u.moving = false
     if (why) return
     const open = this.open()

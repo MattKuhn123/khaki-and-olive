@@ -6,7 +6,7 @@ import { GAME, LABS, PROTOTYPE } from '../src/data/pages'
 
 const root = new URL('../../', import.meta.url)
 const read = (p: string) => readFileSync(new URL(p, root), 'utf8')
-const labEntry: Record<string, string> = { units: 'units-lab', battle: 'battle', maps: 'maps-lab', campaign: 'campaign-lab', powers: 'powers-lab', hud: 'hud-lab', title: 'title-lab', sfx: 'sfx-lab', music: 'music-lab' }
+const labEntry: Record<string, string> = { units: 'units-lab', battle: 'battle', maps: 'maps-lab', campaign: 'campaign-lab', powers: 'powers-lab', hud: 'hud-lab', title: 'title-lab', sfx: 'sfx-lab', music: 'music-lab', radio: 'radio-lab' }
 
 describe('Finding your way: start page and lab bar', () => {
   it('the main link opens a start page with a big Play button, every lab, and the old prototype', () => {

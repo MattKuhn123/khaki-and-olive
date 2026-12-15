@@ -15,6 +15,7 @@
 // Do: go for the goal (the convoy, the nearest target, what khaki holds: what waves always did), attack or
 // defend a sector, or mortars. Each step goes once. A fresh force is a "wave": it counts on the wave chip.
 import { familyOf, STATS, type UnitKind } from '../data/stats'
+import { line, LINES } from '../data/lines'
 import { CLIFF_DROP, MAPS, oliveSteps, type CustomMap, type OliveForce, type OliveStep, type OliveWhen } from '../data/maps'
 import { themeId } from '../audio/theme'
 import { inPoly } from '../sim/world'
@@ -198,8 +199,8 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     if (q.held < q.p.later!) return
     L.shift()
     sim.points.push({ ...q.p, base: false, prog: -100, k: 0, o: 0 })
-    sim.banner(`Take the ${q.p.name}`, `Ground held. Now take the ${q.p.name} in ${sectorName(sim.sectorOf(q.p))}.`)
-    sim.radio('CMD', `Good work holding. Next objective: the ${q.p.name}, ${sectorName(sim.sectorOf(q.p))}. Move!`, { kind: 'good' })
+    { const b = { place: q.p.name, s: sectorName(sim.sectorOf(q.p)) }; sim.banner(line(LINES.banners.nextObjective.title, b), line(LINES.banners.nextObjective.text, b)) }
+    sim.radio('CMD', line(LINES.mission.nextObjective, { place: q.p.name, s: sectorName(sim.sectorOf(q.p)) }), { kind: 'good' })
   }
   /** The sector a spot is in, by the map's own grid (for briefing lines, before there is a sim). */
   const sectorWord = (p: Pt) => { const m = M(); return sectorName(sectorAt(gridFor(m.size.w, m.size.h, m.sectors), p)) }
@@ -238,7 +239,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     const noTanks = w.tanks > 0 && cut(true), noMen = waveKinds({ ...w, tanks: 0 }).length > 0 && cut(false)
     if (noTanks || noMen) {
       w = { ...w, tanks: noTanks ? 0 : w.tanks, ...(noMen ? { rifles: 0, mg: 0, bazooka: 0 } : {}) }
-      sim.radio('CMD', noTanks && noMen ? `Olive at ${sectorName(sim.sectorOf(at))} can't get across. They're cut off!` : noTanks ? `Their armor at ${sectorName(sim.sectorOf(at))} can't get across. It's cut off!` : `Olive infantry at ${sectorName(sim.sectorOf(at))} can't get across.`, { kind: 'good' })
+      sim.radio('CMD', line(noTanks && noMen ? LINES.mission.cutOff : noTanks ? LINES.mission.cutOffArmor : LINES.mission.cutOffMen, { s: sectorName(sim.sectorOf(at)) }), { kind: 'good' })
       if (!waveKinds(w).length && !w.tanks) return
     }
     const kinds = waveKinds(w)
@@ -264,10 +265,10 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     for (let k = 0; k < w.tanks; k++) add(sim.makeSquad('olive', 'olive', `Olive armor ${n}`, 'X', [sim.world.openPoint(at.x + inX * (30 + k * 50), at.y + inY * (30 + k * 50) + (inY ? 0 : k * 40))], ['tank'], { ai: 'assault' }))
     sim.addCp(STATS.commandPoints.perWave)
     const extras = [w.tanks ? words(w.tanks, 'tank') : '', w.mg ? 'machine guns' : '', w.bazooka ? 'bazookas' : '', st.mortars ? 'mortars' : ''].filter(Boolean)
-    sim.alert('CMD', `Contact at ${sectorName(sim.sectorOf(at))}! Here they come${extras.length ? ', with ' + extras.join(', ') : ''}!`, 'wave')
+    sim.alert('CMD', line(extras.length ? LINES.mission.waveWith : LINES.mission.wave, { s: sectorName(sim.sectorOf(at)), with: extras.join(', ') }), 'wave')
     if (st.banner) sim.banner(st.banner[0], st.banner[1])
-    else if (n === 1) sim.banner('Olive is coming', `The first wave is coming in at ${sectorName(sim.sectorOf(at))}.`)
-    else if (w.tanks && !ms.tanksCame) sim.banner('Olive armor', 'Tanks are coming. Get bazookas up front.')
+    else if (n === 1) sim.banner(LINES.banners.firstWave.title, line(LINES.banners.firstWave.text, { s: sectorName(sim.sectorOf(at)) }))
+    else if (w.tanks && !ms.tanksCame) sim.banner(LINES.banners.armor.title, LINES.banners.armor.text)
     if (w.tanks) ms.tanksCame = true
     if (st.mortars) shell(sim, aim(sim, at), 5, 5, 1.6)
   }
@@ -277,7 +278,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     ms.went[i] = sim.t
     if (d.k === 'mortar') {
       const p = d.i != null && d.j != null ? sectorCenter(sim.grid, { i: d.i, j: d.j }) : aim(sim, sim.waveTarget())
-      shell(sim, p, 5, 5, 1.6); sim.alert('CMD', `Incoming mortars on ${sectorName(sim.sectorOf(p))}! Spread out!`, 'mortars')
+      shell(sim, p, 5, 5, 1.6); sim.alert('CMD', line(LINES.mission.mortarsAt, { s: sectorName(sim.sectorOf(p)) }), 'mortars')
       if (st.banner) sim.banner(st.banner[0], st.banner[1])
       return
     }
@@ -327,9 +328,9 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     if (t.dead) return
     t.dead = true; t.hp = 0
     sim.emit({ e: 'explosion', x: t.x, y: t.y, r: 60 })
-    sim.callout(t.x, t.y, `${t.name.toUpperCase()} DESTROYED`, '#e6d39e')
+    sim.callout(t.x, t.y, line(LINES.callouts.targetDestroyed, { target: t.name.toUpperCase() }), '#e6d39e')
     const left = targetsOf(sim).filter(q => !q.dead).length
-    sim.radio('CMD', left ? `${t.name} is burning! ${cap(words(left, 'target'))} left.` : `${t.name} is burning! That was the last one!`, { kind: 'good' })
+    sim.radio('CMD', line(left ? LINES.mission.targetBurning : LINES.mission.lastTarget, { target: t.name, left: cap(words(left, 'target')) }), { kind: 'good' })
   }
   function targetsTick(sim: Sim, dt: number) {
     const C = STATS.targets
@@ -339,7 +340,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       const guard = sim.units.some(u => u.alive && u.side === 'olive' && Math.hypot(u.x - t.x, u.y - t.y) < C.guard)
       if (men && !guard) {
         t.charge += dt
-        if (!t.warned) { t.warned = true; sim.alert('CMD', `Charges on the ${t.name}! Keep olive off them for ${C.charge} seconds!`, 'charges') }
+        if (!t.warned) { t.warned = true; sim.alert('CMD', line(LINES.mission.charges, { target: t.name, secs: C.charge }), 'charges') }
         if (t.charge >= C.charge) blowTarget(sim, t)
       } else t.charge = Math.max(0, t.charge - dt * 0.5)
       if (!men) t.warned = false
@@ -356,16 +357,16 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     const shared = sharedStart(main.pts, D.pts)
     // trucks short of the gap (or caught on the deck) go back to where the roads part, and round
     cv.reroute(main, D, on.at + BRIDGE_END * 0.4, shared)
-    sim.radio('CMD', 'Convoy, the bridge is gone! Take the long way round!', { kind: 'loss' })
+    sim.radio('CMD', LINES.mission.convoyBridgeGone, { kind: 'loss' })
   }
   function blowSpan(sim: Sim, s: Span, by: Side | undefined) {
     if (s.blown) return
     s.blown = true
     const m = M(), E = bridgeEnds(m, s)
     for (const u of sim.units) if (u.alive && !isCargo(u) && segPointDist(E.x1, E.y1, E.x2, E.y2, u.x, u.y) < 24) sim.kill(u, 'burst')
-    sim.emit({ e: 'explosion', x: s.x, y: s.y, r: 70 }); sim.callout(s.x, s.y, 'BRIDGE BLOWN', '#e27a3b')
+    sim.emit({ e: 'explosion', x: s.x, y: s.y, r: 70 }); sim.callout(s.x, s.y, LINES.callouts.bridgeBlown, '#e27a3b')
     sim.world.addObstacles(waterPieces(m, s.i))
-    sim.radio('CMD', by === 'khaki' ? "Bridge is down! Olive can't cross there now." : 'They blew the bridge! Find another way over!', { kind: by === 'khaki' ? 'good' : 'loss' })
+    sim.radio('CMD', by === 'khaki' ? LINES.mission.bridgeDownOurs : LINES.mission.bridgeDownTheirs, { kind: by === 'khaki' ? 'good' : 'loss' })
     detour(sim, s.i)
     // everyone already on the move finds a new way round
     for (const sq of sim.squads) if (sq.role !== 'convoy' && sim.aliveOf(sq).length && !sq.order.initial) { const o = sq.order; sim.issue(sq, o.type, o.x, o.y, true, o.target ?? null) }
@@ -378,7 +379,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       const guard = sim.units.some(u => u.alive && u.side === 'khaki' && !isCargo(u) && Math.hypot(u.x - s.x, u.y - s.y) < C.guard)
       if (sap && !guard) {
         s.charge += dt
-        if (!s.warned) { s.warned = true; sim.alert('CMD', `Sappers on the bridge in ${sectorName(sim.sectorOf(s))}! Get down there!`, 'bridge'); sim.callout(s.x, s.y, 'SAPPERS', '#e27a3b') }
+        if (!s.warned) { s.warned = true; sim.alert('CMD', line(LINES.mission.sappers, { s: sectorName(sim.sectorOf(s)) }), 'bridge'); sim.callout(s.x, s.y, LINES.callouts.sappers, '#e27a3b') }
         if (s.charge >= C.charge) blowSpan(sim, s, 'olive')
       } else s.charge = Math.max(0, s.charge - dt * 0.5)
       if (!sap) s.warned = false
@@ -498,7 +499,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
           const a = m.entries[m.goal.tankFrom ?? 0] ?? m.entries[0] ?? { x: sim.W / 2, y: 15 }, cv = convoyOf(sim)!, l = cv.lead()
           const sq = sim.makeSquad('olive', 'olive', 'Olive armor', 'X', [sim.world.openPoint(a.x, a.y)], ['tank'], { ai: 'assault' })
           ms.goalSquads.push(sq); if (l) sim.issue(sq, 'attack', l.x, l.y, true)
-          sim.banner('Olive armor', 'A tank is coming for the convoy. Get bazookas up front.')
+          sim.banner(LINES.banners.convoyArmor.title, LINES.banners.convoyArmor.text)
         }, 'olive armor')
       }
       if (g === 'destroy') ms.targets = m.goal.targets.map(t => ({ ...t, hp: STATS.targets.hp, charge: 0, dead: false, warned: false }))
@@ -507,18 +508,18 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       if (T.length) S.every(timeGap, () => { const q = timed()[ms.timedN++]; if (q) go(sim, q.i) }, { from: timeOf(T[0]), until: () => ms.timedN >= timed().length || stopped(sim), name: 'wave' })
       // objectives that matter when khaki takes them
       for (const p of m.points) {
-        if (p.reveal) S.onCapture(p.id, 'khaki', () => { sim.revealUntil = sim.t + p.reveal!; sim.radio('CMD', `We're in their net! Olive marked for ${p.reveal} seconds. Make it count!`, { kind: 'good' }) }, `${p.id} reveal`)
+        if (p.reveal) S.onCapture(p.id, 'khaki', () => { sim.revealUntil = sim.t + p.reveal!; sim.radio('CMD', line(LINES.mission.reveal, { secs: p.reveal! }), { kind: 'good' }) }, `${p.id} reveal`)
         if (p.shelled) S.onCapture(p.id, 'khaki', () => {
-          sim.banner(`Mortars on the ${p.name}`, 'Olive artillery is zeroing in. Spread out.'); sim.alert('CMD', `Mortars on the ${p.name}! Spread out!`, 'mortars')
+          sim.banner(line(LINES.banners.mortarsOn.title, { place: p.name }), line(LINES.banners.mortarsOn.text, { place: p.name })); sim.alert('CMD', line(LINES.mission.mortarsOn, { place: p.name }), 'mortars')
           S.after(sim.t + 4, () => { const q = sim.point(p.id); shell(sim, q, 5, 1.6, 1.8, 90, 80) }, `${p.id} mortars`)
         }, `${p.id} captured`)
       }
       // olive mortars walk onto the convoy (or what khaki holds) every minute and a half or so
       if (m.barrage != null) S.every(() => sim.R(80, 110), () => {
         const cv = convoyOf(sim)
-        if (cv) { const l = cv.lead(); if (!l || cv.why === 'arrived') return 'stop'; shell(sim, l, 4, 4, 1.6, 90, 80); sim.alert('CMD', 'Mortars on the convoy! Keep rolling!', 'mortars'); return }
+        if (cv) { const l = cv.lead(); if (!l || cv.why === 'arrived') return 'stop'; shell(sim, l, 4, 4, 1.6, 90, 80); sim.alert('CMD', LINES.mission.mortarsConvoy, 'mortars'); return }
         if (!sim.points.some(p => !p.base && p.owner === 'khaki')) return
-        shell(sim, sim.waveTarget(), 4, 4, 1.6, 90, 80); sim.alert('CMD', 'Incoming mortars! Spread out!', 'mortars')
+        shell(sim, sim.waveTarget(), 4, 4, 1.6, 90, 80); sim.alert('CMD', LINES.mission.mortars, 'mortars')
       }, { from: m.barrage, name: 'mortars' })
       // bridges olive sappers come for
       ms.spans = m.crossings.map((c, i) => ({ c, i })).filter(q => sapped(q.c)).map(({ c, i }) => ({ i, x: c.x, y: c.y, hp: STATS.bridge.hp, charge: 0, blown: false, warned: false, hurtSaid: false }))
@@ -530,7 +531,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
           const sq = sim.makeSquad('olive', 'olive', 'Sappers', 'X', [0, 1, 2].map(i => sim.world.openPoint(e.x + (e.x > sim.W / 2 ? -1 : 1) * i * 14, e.y + i * 12)), ['rifle', 'rifle', 'rifle'], { ai: 'assault' })
           ms.sappers = [...(ms.sappers ?? []), sq]
           sim.issue(sq, 'attack', s.x + 20, s.y + 10, true)
-          sim.alert('CMD', `Sappers moving on the bridge in ${sectorName(sim.sectorOf(s))}!`, 'bridge')
+          sim.alert('CMD', line(LINES.mission.sappersMoving, { s: sectorName(sim.sectorOf(s)) }), 'bridge')
         }, 'sappers')
       }
     },
@@ -582,12 +583,12 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
         if (d >= r + 30) continue
         s.hp -= dmg * (1 - Math.min(d, r + 30) / (r + 44)) + 10
         if (s.hp <= 0) blowSpan(sim, s, side)
-        else if (!s.hurtSaid) { s.hurtSaid = true; sim.alert('CMD', 'The bridge is taking hits! Lose it and we need another way over!', 'bridge') }
+        else if (!s.hurtSaid) { s.hurtSaid = true; sim.alert('CMD', LINES.mission.bridgeHits, 'bridge') }
       }
     },
     onCargoLost(sim) {
       const m = M(), left = convoyOf(sim)!.alive().length
-      sim.radio('CMD', left >= m.goal.need ? `Truck down! ${left} left. We need ${m.goal.need}!` : 'Another truck gone. The convoy is finished.', { kind: 'loss' })
+      sim.radio('CMD', left >= m.goal.need ? line(LINES.mission.convoyTruckDown, { n: left, need: m.goal.need }) : LINES.mission.convoyFinished, { kind: 'loss' })
     },
     bridges(sim) {
       const m = M()

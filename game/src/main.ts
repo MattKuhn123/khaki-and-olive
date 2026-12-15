@@ -1,6 +1,6 @@
 // The browser game: wires the simulation to the screen, the controls and the sound.
 import { AUD, audioInit, cycleMusic, MUS, musicOutro, musicSting, musicStop, musicTheme, musicTick, musicTitle, radioAlarm, radioTag, radioVoice, sfx, toggleSound } from './audio/audio'
-import { ACT_LABEL, SPECIAL_HINT } from './data/lines'
+import { ACT_LABEL, LINES } from './data/lines'
 import { hasEngineers, jobAt } from './sim/jobs'
 import { powerText } from './data/powers'
 import { STATS, type PowerId, type SpecialId } from './data/stats'
@@ -331,8 +331,8 @@ function tapPost(l: { x: number; y: number }): boolean {
   const t = rend.postTags.find(t => l.x >= t.x - 6 && l.x <= t.x + t.w + 6 && l.y >= t.y - 8 && l.y <= t.y + t.h + 8); if (!t) return false
   const c = sim.commandPosts().find(c => c.id === t.id); if (!c) return false
   orders.post(sim, c.id)
-  rend.callouts = rend.callouts.filter(o => o.text !== 'Reinforcements here')
-  rend.callouts.push({ x: c.x, y: c.y - 30, text: 'Reinforcements here', col: '#f4e8c4', t0: sim.t })
+  rend.callouts = rend.callouts.filter(o => o.text !== LINES.callouts.reinforcements)
+  rend.callouts.push({ x: c.x, y: c.y - 30, text: LINES.callouts.reinforcements, col: '#f4e8c4', t0: sim.t })
   ui(); return true
 }
 // ---------------- the HUD ----------------
