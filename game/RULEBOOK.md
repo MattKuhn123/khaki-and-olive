@@ -552,6 +552,7 @@ Regenerate with `npm run rulebook`.
 - ✓ A rifle squad comes only for an empty rifle place on the map's roster: two places, two squads
 - ✓ A roster holds at most 6 squads, riflemen and specials together; the rest are dropped
 - ✓ Every squad is named by its type and a number: Rifles 1, Rifles 2... tagged R1, R2... on the map, like MG 1 (G1) or Tank 1 (T1)
+- ✓ Riflemen are tuned like any special: their card and requisition line say "Riflemen" with the hint "Cheap grunts, arrive on their own", and a new name carries into the field
 - ✓ A wiped-out rifle squad is gone for good: its card disappears
 - ✓ Losing riflemen does not count against Thrift
 - ✓ Riflemen lob grenades at a tank that gets close: grunts can kill armor, slowly
@@ -618,11 +619,6 @@ Regenerate with `npm run rulebook`.
 - ✓ Each olive soldier killed earns 0.25; a tank earns 1 more
 - ✓ Each olive wave that comes in earns 1
 
-## Quartermaster: picking powers before a mission
-
-- ✓ Each power costs requisition: uav 1, smoke 1, supply 2, arty 2, napalm 2, para 3, air 3, heli 3
-- ✓ You have 7 requisition and 4 power slots
-
 ## Objectives
 
 - ✓ More than 3 men in the circle don't capture any faster
@@ -682,6 +678,25 @@ Regenerate with `npm run rulebook`.
 - ✓ A plan can hand the battle to a bot, which plays on from there
 - ✓ A step that never got its moment (or its squad) is reported as never went
 - ✓ A plan's game is saved and plays back exactly, like anyone's
+
+## Power visuals: the lab can tune every one
+
+- ✓ Every visuals setting has a label and a slider range in the powers lab
+- ✓ The lab names every field of a drawing part
+
+## Power visuals: the defaults look as they always did
+
+- ✓ Planes (napalm, paratroopers, airstrike): 1.6x, a long body, a wide wing and a tail, shadow 34 across and 46 down at 25%
+- ✓ The UAV drone circles 70 px out at 0.8 rad/s inside a dashed ring (6 px dashes, 45% strong, 1.5 px wide)
+- ✓ The gunships: cabin, tail boom and fin in the shadow; glass and two gun pods only on the machine; a 17 px rotor at 28 rad/s
+- ✓ Smoke: 11 puffs, blooming in over 1.2 s and fading out over 3 s
+- ✓ Napalm fires: 7 flames that die down over 2 s
+- ✓ Parachutes (supply, paratroopers): drop 90 px, a 10 px canopy, 3.4 px load
+- ✓ The warning ring closes in over the last 1.6 s from 48 px (artillery and airstrike)
+
+## Power visuals: drawing parts
+
+- ✓ The shadow skips parts marked top, and outlines only parts marked line
 
 ## Radio: what matters stays on screen
 

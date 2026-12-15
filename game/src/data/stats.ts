@@ -216,31 +216,31 @@ export const STATS = {
 
   // ---------------- Support powers ----------------
   // timer powers recharge on `cooldown`; cp powers cost command points.
-  // req: requisition cost on the quartermaster screen. Times are seconds, distances px.
+  // Times are seconds, distances px.
   // Names, words, colours, sounds and HUD icons live in data/powers.ts (the powers lab tunes both).
   powers: {
-    uav:    { kind: 'timer', cooldown: 50, firstReady: 0,  req: 1, radius: 240, duration: 15 },
+    uav:    { kind: 'timer', cooldown: 50, firstReady: 0,  radius: 240, duration: 15 },
     // fadeIn: the canister takes this long to bloom before it blocks sight.
-    smoke:  { kind: 'timer', cooldown: 35, firstReady: 0,  req: 1, radius: 78, duration: 22, fadeIn: 1.2 },
+    smoke:  { kind: 'timer', cooldown: 35, firstReady: 0,  radius: 78, duration: 22, fadeIn: 1.2 },
     // fall: seconds the crate hangs under its chute.
-    supply: { kind: 'timer', cooldown: 60, firstReady: 20, req: 2, radius: 100, specialCooldownCut: 15, fall: 2.6 },
+    supply: { kind: 'timer', cooldown: 60, firstReady: 20, radius: 100, specialCooldownCut: 15, fall: 2.6 },
     // delay: first shell lands this long after the call; gap: seconds between shells.
     // spread: scatter around the mark for a plain tap. Drag out from the mark to pick your own,
     // from `minSpread` (all shells on one spot) to `maxSpread` (peppering a whole area).
-    arty:   { kind: 'cp', cost: 3, req: 2, shells: 7, spread: 70, minSpread: 20, maxSpread: 180, radius: 44, damage: 130, delay: 2.2, gap: 0.45 },
+    arty:   { kind: 'cp', cost: 3, shells: 7, spread: 70, minSpread: 20, maxSpread: 180, radius: 44, damage: 130, delay: 2.2, gap: 0.45 },
     // fires: blobs of fire in a line, `fireGap` apart; tanks take `vsArmor` of the damage; each burn adds `pin` pinning.
-    napalm: { kind: 'cp', cost: 4, req: 2, burn: 9, radius: 36, damage: 9, fires: 6, fireGap: 40, vsArmor: 0.5, pin: 0.3, planeSpeed: 520 },
+    napalm: { kind: 'cp', cost: 4, burn: 9, radius: 36, damage: 9, fires: 6, fireGap: 40, vsArmor: 0.5, pin: 0.3, planeSpeed: 520 },
     // men drop in a ring `spread` px wide around the first man; fall: seconds under the chutes.
-    para:   { kind: 'cp', cost: 4, req: 3, men: ['rifle', 'rifle', 'mg', 'rifle', 'rifle'], spread: 26, fall: 2.8, planeSpeed: 520 },
+    para:   { kind: 'cp', cost: 4, men: ['rifle', 'rifle', 'mg', 'rifle', 'rifle'], spread: 26, fall: 2.8, planeSpeed: 520 },
     // bombGap: px between bombs along the line; scatter: px a bomb may drift sideways.
-    air:    { kind: 'cp', cost: 5, req: 3, bombs: 5, radius: 54, damage: 150, bombGap: 55, scatter: 14, planeSpeed: 520 },
+    air:    { kind: 'cp', cost: 5, bombs: 5, radius: 54, damage: 150, bombGap: 55, scatter: 14, planeSpeed: 520 },
     // Helicopter gunships: `helis` fly out from HQ at `speed`, hover in a ring `spread` px round the
     // mark and rake olive men within `radius` of it for `duration` s, then fly home. Each heli fires a round every
     // `rate` s: it hits with `accuracy` for `damage` (x`vsArmor` on tanks), pins by `pin`, and ignores cover and
     // foxholes. Olive MGs and bazookas shoot back: they hit a heli `aaHit` of the time, bullets do x`bulletDamage`.
     // A heli with `hp` health leaves early once it's down to `smokeAt` of it; at 0 it spins down for `fall` s
     // and crashes, blasting `crashRadius` px for `crashDamage` (it never hurts khaki).
-    heli:   { kind: 'cp', cost: 5, req: 3, helis: 3, speed: 240, spread: 40, radius: 75, duration: 7, rate: 0.12, accuracy: 0.5, damage: 12, vsArmor: 0.1, pin: 0.12,
+    heli:   { kind: 'cp', cost: 5, helis: 3, speed: 240, spread: 40, radius: 75, duration: 7, rate: 0.12, accuracy: 0.5, damage: 12, vsArmor: 0.1, pin: 0.12,
               hp: 320, aaHit: 0.4, bulletDamage: 0.35, smokeAt: 0.4, fall: 1.6, crashRadius: 50, crashDamage: 120 },
   },
   // ---------------- Squads calling for support ----------------
@@ -270,7 +270,6 @@ export const STATS = {
   // A route whose last stop is within `storm` px of an objective's circle that isn't ours ends by storming it.
   allies: { reach: 90, clear: 140, reward: 3, retask: 5, exit: 60, waveMax: 3, storm: 60 },
   commandPoints: { start: 3, perKill: 0.25, perCapture: 2, perWave: 1, max: 15, lockout: 8 },
-  quartermaster: { budget: 7, maxPowers: 4 },
 
   // ---------------- Convoy trucks (Operation Frostbite) ----------------
   // Supply trucks drive themselves along the road, unarmed. They are not soldiers you can
