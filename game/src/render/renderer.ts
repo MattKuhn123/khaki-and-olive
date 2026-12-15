@@ -79,7 +79,7 @@ export class Renderer {
   figMode = true; FS = 1; TS = 1
   /** Labs that should always show figures (the unit lab) set this. */
   forceFigures = false
-  /** The game's three fixed zoom levels (Far, Middle, Close) instead of free zoom. The labs leave this off. */
+  /** The game's two fixed zoom levels (Out = icons, In = figures) instead of free zoom. The labs leave this off. */
   useLevels = false
   /** The level settings (the HUD lab swaps in its own). */
   zoomCfg = HUD.zoom
@@ -196,7 +196,7 @@ export class Renderer {
    *  counted from the fit, so on a bigger map full zoom and the plastic figures come this much later,
    *  and a soldier is as big on screen at full zoom as on Sandbox. 1 on any map Sandbox's size or smaller. */
   get zoomK() { const v = this.view; return v.cw > 0 && v.sc0 > 0 ? Math.max(1, Math.min(v.cw / 1500, v.ch / 950) / v.sc0) : 1 }
-  get maxZoom() { return this.useLevels ? Math.max(4 * this.zoomK, this.levelZooms[2]) : 4 * this.zoomK }
+  get maxZoom() { return this.useLevels ? Math.max(4 * this.zoomK, this.levelZooms[this.levelZooms.length - 1]) : 4 * this.zoomK }
   /** The zoom of each level on this screen and map. */
   get levelZooms() { return zoomLevels(this.view.cw, this.view.ch, this.sim?.W ?? REF_W, this.sim?.H ?? REF_H, this.zoomCfg) }
   get gliding() { return !!this.glide }
