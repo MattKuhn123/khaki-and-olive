@@ -37,7 +37,7 @@ describe('Menu and screen wording: one file the menus lab can reword', () => {
     // words picked by a computed key: written out here so the check can see they are used
     for (const k of ['pause.sharp', 'pause.medium', 'pause.fast', 'pause.musicLoud', 'pause.musicQuiet', 'pause.musicOff', 'report.speedSilver']) asked.add(k)
     const mine = ['src/main.ts', 'src/sim/report.ts'].map(f => readFileSync(f, 'utf8')).join('\n')
-    for (const m of mine.matchAll(/'((?:top|panels|tips|ops|skirmish|brief|manual|qm|pause|report)\.[a-zA-Z0-9]+)'/g)) asked.add(m[1])
+    for (const m of mine.matchAll(/'((?:top|panels|tips|ops|skirmish|brief|manual|qm|pause|report|backup)\.[a-zA-Z0-9]+)'/g)) asked.add(m[1])
     const have = new Set(every().map(([g, k]) => `${g}.${k}`))
     expect([...asked].filter(a => !have.has(a)), 'asked for but missing').toEqual([])
     const medals = ['Bronze', 'Silver', 'Gold'].flatMap(r => [`carnage${r}`, `thrift${r}`])

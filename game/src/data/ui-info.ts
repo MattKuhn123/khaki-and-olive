@@ -71,6 +71,14 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
       playtestTag: 'Bottom of the sheet in playtest mode', playtestRest: 'Rest of that line', tapToOpen: 'Bottom of the sheet', done: ['Pencilled count at the bottom', 'done', 'total'],
     },
   },
+  backup: {
+    title: 'Progress backup', note: 'Copy campaign progress out as a code and paste it back in on another device.',
+    lines: {
+      open: 'Button on the operations screen and in Settings', title: 'Top of the backup sheet', hint: 'Under the code box',
+      copy: 'Button', copied: 'The copy button after copying', restore: 'Button', sure: 'What Restore asks on the first press',
+      done: ['After a restore', 'n'], empty: 'Restore with nothing pasted', notCode: 'Restore with a wrong code', broken: 'Restore with a damaged code', close: 'Bottom button',
+    },
+  },
   skirmish: {
     title: 'Skirmish sheet', note: 'The random battle sheet.',
     lines: {

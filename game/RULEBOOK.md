@@ -20,6 +20,15 @@ Regenerate with `npm run rulebook`.
 - ✓ One that keeps coming sends a fresh squad like it, there, every so often: never more than STATS.allies.waveMax (3) out at once
 - ✓ A route that ends at (or within STATS.allies.storm = 60 px of) an objective that isn't ours ends by taking it
 
+## The light rig
+
+- ✓ Waits until its first moment, then charges toward the nearest khaki man and shows its wedge
+- ✓ Burns a man standing in the line when it fires, but not one outside the wedge
+- ✓ Does not burn olive
+- ✓ Rests for its gap between sweeps, then charges again
+- ✓ Goes dark for good once the rig is destroyed
+- ✓ The rig shows up as a target marked as the rig
+
 ## Boot camp: the tutorial
 
 - ✓ Each drill waits for the player: nothing happens until the order is given
@@ -476,6 +485,13 @@ Regenerate with `npm run rulebook`.
 - ✓ Everything sits on the map, and every olive step points at things the map has
 - ✓ Standard issue only picks powers the quartermaster offers
 
+## The game's own maps (whatever the map lab makes of them) › Operation Last Light
+
+- ✓ Loads and plays: nobody has won or lost at the start, and it runs a minute without a hitch
+- ✓ Has a goal: an objective to take or a job to do, and a khaki start
+- ✓ Everything sits on the map, and every olive step points at things the map has
+- ✓ Standard issue only picks powers the quartermaster offers
+
 ## Soldiers and vehicles
 
 - ✓ Health: rifle 100, mg 110, bazooka 100, flame 130, tank 520, ltank 300, engineer 90
@@ -697,6 +713,23 @@ Regenerate with `npm run rulebook`.
 ## Power visuals: drawing parts
 
 - ✓ The shadow skips parts marked top, and outlines only parts marked line
+
+## Progress backup code
+
+- ✓ A code carries every mission result and the tips seen, and nothing else on the device
+- ✓ Restoring a code on a blank device gives back the same results
+- ✓ Restoring replaces this device's results: old ones go, and settings are left alone
+- ✓ Pasting with stray spaces or line breaks still works
+- ✓ Bad input is turned away without crashing: empty, not a code, damaged, too big
+- ✓ Only plain results get through: medal ranks 0-3, a win flag, short ribbon names; names and values that could do harm are dropped
+- ✓ A broken saved entry on the device is skipped, not fatal
+
+## Everyday objects
+
+- ✓ There are four relics and four wrong-sized shapes
+- ✓ Every object on a real map is a known kind, sized, and inside the map
+- ✓ They reach the painter, and resizing the map moves them with it
+- ✓ They change nothing in a fight: no cover, no objective, no radio
 
 ## Radio: what matters stays on screen
 
