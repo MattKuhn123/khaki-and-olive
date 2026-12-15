@@ -1362,11 +1362,11 @@ function missionPane() {
   const noJobs = !sim.jobs.length
   const ros = effectiveRoster(d)
   h += `<h3>Squads and reserves</h3><p class="note">Up to ${STATS.fieldCap} squads. A squad that starts is on the field at the beginning; the others arrive on their own. When a squad is lost, a new one of its kind comes from the reserves (each kind has a cost). Out of reserves with nobody left on the field: mission lost.${noJobs ? ' Engineers only come on a map with engineer jobs, and this one has none.' : ''}</p>`
-  h += num('rsv', `Reserves (default ${STATS.reserves.start})`, d.reserves ?? STATS.reserves.start, { help: 'riflemen cost ' + STATS.riflemen.cost + ', ' + SPECIAL_IDS.map(k => `${STATS.specials[k].short} ${STATS.specials[k].cost}`).join(', ') })
+  h += num('rsv', `Reserves (default ${STATS.reserves.start})`, d.reserves ?? STATS.reserves.start, { help: `${STATS.riflemen.short} ${STATS.riflemen.cost}` + ', ' + SPECIAL_IDS.map(k => `${STATS.specials[k].short} ${STATS.specials[k].cost}`).join(', ') })
   h += `<div class="pw" style="grid-template-columns:1fr auto"><span class="hd">Squad</span><span class="hd">Starts on field</span>`
   for (let i = 0; i < STATS.fieldCap; i++) {
     const r = ros[i]
-    h += `<select data-ri="${i}" aria-label="Squad ${i + 1}"><option value="">(none)</option>${opt('rifles', 'Riflemen', r?.id === 'rifles')}${SPECIAL_IDS.filter(k => !(isEngineers(k) && noJobs)).map(k => opt(k, STATS.specials[k].label, r?.id === k)).join('')}</select><input type="checkbox" data-rs="${i}" ${r?.start ? 'checked' : ''} ${r ? '' : 'disabled'} aria-label="Squad ${i + 1} starts on the field">`
+    h += `<select data-ri="${i}" aria-label="Squad ${i + 1}"><option value="">(none)</option>${opt('rifles', STATS.riflemen.label, r?.id === 'rifles')}${SPECIAL_IDS.filter(k => !(isEngineers(k) && noJobs)).map(k => opt(k, STATS.specials[k].label, r?.id === k)).join('')}</select><input type="checkbox" data-rs="${i}" ${r?.start ? 'checked' : ''} ${r ? '' : 'disabled'} aria-label="Squad ${i + 1} starts on the field">`
   }
   h += `</div>`
   pane.innerHTML = h
@@ -1727,10 +1727,10 @@ function newDo(k: Do['k']): Do {
 }
 /** Every "who" a step can name: groups first, then squads by name. */
 function whoOptions(): [string, string][] {
-  const out: [string, string][] = [['all', 'All squads'], ['rifles', 'All riflemen'], ['specials', 'All specials']]
+  const out: [string, string][] = [['all', 'All squads'], ['rifles', `All ${STATS.riflemen.label}`], ['specials', 'All specials']]
   const roster = [...new Set(effectiveRoster(mission()).map(r => r.id).filter(k => k !== 'rifles' && STATS.specials[k]))]
   for (const k of roster) out.push([`kind:${k}`, `All ${STATS.specials[k].label}`])
-  for (let n = 1; n <= 8; n++) out.push([`name:Rifles ${n}`, `Rifles ${n}`])
+  for (let n = 1; n <= 8; n++) out.push([`name:${STATS.riflemen.short} ${n}`, `${STATS.riflemen.short} ${n}`])
   for (const k of roster) for (let n = 1; n <= 4; n++) out.push([`name:${STATS.specials[k].short} ${n}`, `${STATS.specials[k].short} ${n}`])
   return out
 }
@@ -1745,7 +1745,7 @@ function stepRow(pl: Plan, st: Step, i: number) {
   else if (w.k === 'targets' || w.k === 'wave' || w.k === 'lost') wp = `<input class="n" type="number" min="1" data-f="n" value="${w.n}" aria-label="How many">`
   let dp = ''
   if (d.k === 'attack' || d.k === 'defend') dp = pick('do', 'sector', secWord(d))
-  else if (d.k === 'call') dp = `<input class="n" type="number" min="1" max="9" data-f="n" value="${d.n}" aria-label="How many"> × <select data-f="what">${opt('rifles', 'Riflemen', d.what === 'rifles')}${[...new Set(effectiveRoster(mission()).map(r => r.id).filter(k => k !== 'rifles' && STATS.specials[k]))].map(k => opt(k, STATS.specials[k].label, d.what === k)).join('')}</select>`
+  else if (d.k === 'call') dp = `<input class="n" type="number" min="1" max="9" data-f="n" value="${d.n}" aria-label="How many"> × <select data-f="what">${opt('rifles', STATS.riflemen.label, d.what === 'rifles')}${[...new Set(effectiveRoster(mission()).map(r => r.id).filter(k => k !== 'rifles' && STATS.specials[k]))].map(k => opt(k, STATS.specials[k].label, d.what === k)).join('')}</select>`
   else if (d.k === 'power') dp = `<select data-f="p">${pl.powers.map(k => opt(k, POWERS[k]?.name ?? k, d.p === k)).join('')}</select> ${pick('do', 'spot', `at ${secWord(sectorAtP(d))}`)}`
   else if (d.k === 'job') dp = pick('do', 'spot', `nearest ${secWord(sectorAtP(d))}`)
   else if (d.k === 'bot') dp = `<select data-f="style">${(['commander', 'army', 'grunts'] as BotStyle[]).map(k => opt(k, BOT_SHORT[k], d.style === k)).join('')}</select>`

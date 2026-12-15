@@ -167,7 +167,10 @@ export const STATS = {
   jam: { near: 30, skip: 1.2, giveUp: 4 },
 
   // ---------------- Riflemen: cheap, endless grunts ----------------
+  // label: the squad's name on its card and the requisition form. short: what each squad is called, numbered
+  // (Rifles 1, Rifles 2...). beats: the hint under it. squadSize: men per squad (riflemen, all of them).
   riflemen: {
+    label: 'Riflemen', short: 'Rifles', beats: 'Cheap grunts, arrive on their own',
     squads: 2,               // Rifles 1 and Rifles 2
     squadSize: 6,
     // Nobody respawns. Fresh rifle squads arrive on their own at a command post while reserves last:
@@ -181,7 +184,8 @@ export const STATS = {
   // Arrive on their own at a command post. `cost`: what an arrival takes from the reserves.
   // `cooldown`: wait before a replacement can come after one arrives or is lost. `firstReady`: when
   // the first one can arrive. Losing specials is what costs you.
-  // beats: the hint on the call-in button.
+  // label: the squad's name on its card and the requisition form. short: what each squad is called, numbered (MG 1, MG 2...).
+  // beats: the hint under it.
   specials: {
     mg:      { label: 'MG team',  short: 'MG',      beats: 'beats bazookas', men: ['mg', 'mg'],           cost: 3, cooldown: 15, firstReady: 30 },
     bazooka: { label: 'Bazookas', short: 'Bazooka', beats: 'beats tanks',    men: ['bazooka', 'bazooka'], cost: 3, cooldown: 15, firstReady: 50 },

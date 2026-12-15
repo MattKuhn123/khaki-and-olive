@@ -249,7 +249,7 @@ function buildCards() {
   if (!sim) return
   for (const sq of sim.squads.filter(s => s.side === 'khaki' && s.role !== 'convoy' && s.role !== 'ally' && s.members.some(m => m.alive))) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'squad' + (sq.role !== 'rifle' ? ' special' : '')
-    const role = sq.role === 'rifle' ? ut('panels.riflemen') : sq.role === 'para' ? ut('panels.paratroopers') : STATS.specials[sq.special!].label
+    const role = sq.role === 'rifle' ? STATS.riflemen.label : sq.role === 'para' ? ut('panels.paratroopers') : STATS.specials[sq.special!].label
     b.id = 'sq-' + sq.num
     b.innerHTML = `<span class="sq-key">${sq.num}</span><span class="sq-name">${sq.name}</span><span class="sq-tag">${sq.key}</span><span class="sq-role">${role}</span><span class="pips"></span><span class="sq-order"></span>`
     b.addEventListener('click', () => { if (typeTap(sq)) return; if (sq === selected && !allSel && !group) return deselect(); select(sq); const al = sq.members.filter(m => m.alive); if (al.length && rend.view.zoom > 1.05) { const c = centroid(al); rend.centerOn(c.x, c.y - 60) } })
@@ -868,7 +868,7 @@ function renderQM() {
     return `<div class="qrow"><span><b>${powerText(k).name}</b><small>${powerText(k).what}</small></span><span class="iss">${P.kind === 'timer' ? ut('qm.timer', { n: P.cooldown }) : ut('qm.cp', { n: P.cost })}</span></div>`
   }).join('') : `<div class="qrow"><span><b>${ut('qm.none')}</b><small>${ut('qm.noneSub')}</small></span><span></span></div>`
   const ids = (mission.specials ?? Object.keys(STATS.specials)).filter(k => sim?.roster.includes(k))
-  $('qmSquads').innerHTML = `<div class="qrow"><span><b>${ut('qm.riflemen')}</b><small>${ut('qm.rifleSub')}</small></span><span class="iss">${ut('qm.costs', { n: STATS.riflemen.cost })}</span></div>`
+  $('qmSquads').innerHTML = `<div class="qrow"><span><b>${STATS.riflemen.label}</b><small>${STATS.riflemen.beats}</small></span><span class="iss">${ut('qm.costs', { n: STATS.riflemen.cost })}</span></div>`
     + ids.map(k => { const S = STATS.specials[k]; return `<div class="qrow"><span><b>${S.label}</b><small>${S.beats}</small></span><span class="iss">${ut('qm.costs', { n: S.cost })}</span></div>` }).join('')
 }
 $('qmDeploy').addEventListener('click', () => startGame(loadout))
