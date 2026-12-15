@@ -1,4 +1,5 @@
 // The browser game: wires the simulation to the screen, the controls and the sound.
+import { BIOMES } from './data/biomes'
 import { AUD, audioInit, cycleMusic, MUS, musicOutro, musicSting, musicStop, musicTheme, musicTick, musicTitle, radioAlarm, radioTag, radioVoice, sfx, toggleSound } from './audio/audio'
 import { ACT_LABEL, LINES } from './data/lines'
 import { hasEngineers, jobAt } from './sim/jobs'
@@ -920,7 +921,7 @@ try { Object.assign(skFilter, JSON.parse(localStorage.getItem('kao2-skirmish') |
 let skRecent: string[] = []
 try { skRecent = JSON.parse(localStorage.getItem('kao2-skirmish') || '{}').recent ?? [] } catch (_) { /* */ }
 const skSave = () => { try { localStorage.setItem('kao2-skirmish', JSON.stringify({ filter: skFilter, recent: skRecent.slice(-12) })) } catch (_) { /* */ } }
-const SK_WORD: Record<string, string> = { desert: 'Desert', alpine: 'Alpine', swamp: 'Swamp', urban: 'Town', hold: 'Hold', destroy: 'Destroy', escort: 'Escort', survive: 'Survive', easy: 'Light', medium: 'Normal', hard: 'Heavy' }
+const SK_WORD: Record<string, string> = { ...Object.fromEntries(Object.entries(BIOMES).map(([k, v]) => [k, v.name])), hold: 'Hold', destroy: 'Destroy', escort: 'Escort', survive: 'Survive', easy: 'Light', medium: 'Normal', hard: 'Heavy' }
 function renderSkirmish() {
   const row = (label: string, k: keyof SkFilter, opts: readonly string[]) =>
     `<div class="skrow"><span class="tsmall">${label}</span><div class="skchips" role="group" aria-label="${label}">${['', ...opts].map(o => `<button type="button" class="skchip" data-k="${k}" data-v="${o}" aria-pressed="${(skFilter[k] ?? '') === o}">${o ? SK_WORD[o] : 'Any'}</button>`).join('')}</div></div>`

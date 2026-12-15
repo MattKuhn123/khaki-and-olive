@@ -18,6 +18,7 @@ import { familyOf, STATS, type UnitKind } from '../data/stats'
 import { line, LINES } from '../data/lines'
 import { CLIFF_DROP, MAPS, oliveSteps, type CustomMap, type OliveForce, type OliveStep, type OliveWhen } from '../data/maps'
 import { themeId } from '../audio/theme'
+import { biomeLook } from '../data/biomes'
 import { inPoly } from '../sim/world'
 import { segPointDist, type Pt } from '../sim/geom'
 import { centroid, isCargo, type Sim } from '../sim/sim'
@@ -33,7 +34,6 @@ import { pointShort } from './types'
 
 const GOAL_NAMES = { hold: 'Take & hold', escort: 'Escort the convoy', destroy: 'Destroy the targets', survive: 'Survive' }
 export const goalName = (t: CustomMap['goal']['type']) => GOAL_NAMES[t]
-const BIOMES = { desert: 'Desert', alpine: 'Alpine', swamp: 'Swamp', urban: 'Town' }
 const esc = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 const NUMS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve']
 const words = (n: number, one: string, many = one + 's') => `${NUMS[n] ?? n} ${n === 1 ? one : many}`
@@ -396,7 +396,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     id,
     /** Mission 1 on, in the order of the list in src/data/maps.ts. */
     get number() { return 1 + list().findIndex(c => c.id === id) },
-    get name() { return M().name }, get sub() { return M().sub }, get biome() { return BIOMES[M().biome] },
+    get name() { return M().name }, get sub() { return M().sub }, get biome() { return biomeLook(M().biome).name },
     get pitch() { return esc(M().briefing.pitch) },
     get size() { return M().size }, get mapSeed() { return M().seeds?.map ?? 3000 + this.number },
     get sectors() { return M().sectors },
