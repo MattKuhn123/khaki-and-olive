@@ -302,11 +302,31 @@ export type CampaignSlot = { mission: string; where: string } | { plan: string }
 export interface Campaign { tab: string; title: string; line: string; slots: CampaignSlot[] }
 export const CAMPAIGNS: Campaign[] = [
   { tab: 'Desert', title: 'The dry country', line: 'The junta holds every road out of the desert. We break out, we regroup, we push north.',
-    slots: [{ mission: 'sandbox', where: 'Wadi crossing' }, { mission: 'c-wellhead', where: 'Oil fields' }, { plan: 'Desert airfield' }] },
+    slots: [
+      { mission: 'sandbox', where: 'Wadi crossing' },
+      { mission: 'c-wellhead', where: 'Oil fields' },
+      { mission: 'c-turnstile', where: 'Steel ring' },
+      { mission: 'c-gully', where: 'Ravine ford' },
+      { mission: 'c-tripwire', where: 'Minefield' },
+    ] },
   { tab: 'Swamp', title: 'The bayou', line: 'They think the swamp will slow us down. It will not.',
-    slots: [{ mission: 'c-mudlark', where: 'Bayou depots' }, { plan: 'Stilt village' }, { mission: 'c-spillway', where: 'River barges' }] },
+    slots: [
+      { mission: 'c-mudlark', where: 'Bayou depots' },
+      { mission: 'c-boardwalk', where: 'Causeway' },
+      { mission: 'c-kingfisher', where: 'Main bridge' },
+      { mission: 'c-undertow', where: 'Bayou bridge' },
+      { mission: 'c-spillway', where: 'River barges' },
+    ] },
   { tab: 'Alpine', title: 'The high pass', line: 'The mountain road is the only way north. We take it, ridge by ridge.',
-    slots: [{ mission: 'frost', where: 'Convoy over the pass' }, { plan: 'Cable car line' }, { plan: 'Pine ridge' }] },
+    slots: [
+      { mission: 'frost', where: 'Convoy over the pass' },
+      { mission: 'c-breakwire', where: 'Wire belt' },
+      { mission: 'c-stopwatch', where: 'Steel in the pass' },
+    ] },
   { tab: 'Capital', title: 'The capital', line: 'This is where it ends. We take back the capital, street by street.',
-    slots: [{ mission: 'c-brickyard', where: 'Canal town' }, { plan: 'Government quarter' }, { plan: 'The plaza' }] },
+    slots: [
+      { mission: 'c-brickyard', where: 'Canal town' },
+      { mission: 'c-lantern', where: 'Village' },
+      { mission: 'c-alleycat', where: 'House to house' },
+    ] },
 ]
