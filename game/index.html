@@ -230,9 +230,9 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
   .chip{font-size:11px;padding:2px 6px;line-height:15px}
   .mapwrap{display:flex;flex-direction:column;min-height:0}
   canvas{flex:1 1 auto;height:auto;min-height:0}
-  .banner{position:absolute;left:0;right:0;bottom:0;top:auto;transform:none;max-width:none;height:calc(2.7em + 9px);box-sizing:border-box;margin:0;padding:3px 10px;border-radius:0;font-size:11px;z-index:3;display:flex;flex-direction:column;justify-content:center}
+  .banner{position:absolute;left:0;right:0;bottom:0;top:auto;transform:none;max-width:none;min-height:calc(2.7em + 9px);box-sizing:border-box;margin:0;padding:3px 10px;border-radius:0;font-size:11px;z-index:3;display:flex;flex-direction:column;justify-content:center}
   .banner[hidden]{display:none!important}
-  .banner h2,.banner p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .banner h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .banner h2{font-size:14px;line-height:1.2}
   .banner p{font-size:12px;margin-top:1px;line-height:1.2}
   .radio{position:static;max-width:none;order:2;padding:4px 6px;height:calc(var(--radio-lines,2) * 1.4em + 9px);box-sizing:border-box;flex:none;overflow:hidden;justify-content:flex-end;border-top:1px solid var(--line);font-size:var(--radio-fs,11px);line-height:1.35;gap:1px}
@@ -307,6 +307,7 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
 .box-radio{display:none}
 @media (min-width:821px){
   .box-radio{display:flex;flex-direction:column;flex:1 1 auto;min-height:90px}
+  .box-radio .banner{position:static;transform:none;max-width:none;margin:0 0 6px;text-align:left;flex:none}
   .box-radio .radio{position:static;max-width:none;flex:1 1 auto;min-height:0;overflow:hidden;justify-content:flex-end;gap:3px;line-height:1.35}
   .box-radio .radio div{white-space:normal;background:none;padding:1px 7px}
   .box-radio .radio div.cue{background:rgba(48,46,28,.92)}

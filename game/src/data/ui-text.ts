@@ -53,7 +53,7 @@ export const UI = {
     selectTouch: 'Tap a squad card, then drag on the ground on the map.',
     selectMouse: 'Click a squad card, then right-click the ground on the map.',
     orderTitle: 'Send them to a spot',
-    orderTouch: "Drag on the ground: the drag's length is how far they may roam, its direction is where they face. Two fingers move the map.",
+    orderTouch: 'Drag on the ground: length = how far they roam, direction = where they face.',
     orderMouse: "Right-drag on the ground: the drag's length is how far they may roam, its direction is where they face.",
     reinforceTitle: 'Reinforcements',
     reinforce: 'Fresh squads arrive on their own and use up your reserves. Run out with nobody left and the mission is lost.',

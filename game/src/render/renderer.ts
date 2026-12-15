@@ -744,7 +744,9 @@ export class Renderer {
     if (sim.request) this.drawFlare(sim.request)
     if (this.coach) { // two gold rings closing in on the spot
       const T = performance.now() / 1000, c = this.coach
-      for (const k of [0, 0.5]) { const f = (T * 0.8 + k) % 1; ctx.strokeStyle = `rgba(242,210,122,${0.9 * (1 - f)})`; ctx.lineWidth = 3 / Math.min(1, this.view.sc); ctx.beginPath(); ctx.arc(c.x, c.y, 70 - f * 50, 0, 7); ctx.stroke() }
+      const R = 90 / Math.max(0.6, this.view.sc) // a screen-sized ring, so it stays easy to spot at every zoom
+      ctx.fillStyle = `rgba(242,210,122,${0.1 + 0.08 * Math.sin(T * 4)})`; ctx.beginPath(); ctx.arc(c.x, c.y, R * 0.55, 0, 7); ctx.fill()
+      for (const k of [0, 0.5]) { const f = (T * 0.8 + k) % 1; ctx.strokeStyle = `rgba(242,210,122,${0.95 * (1 - f)})`; ctx.lineWidth = 4 / Math.min(1, this.view.sc); ctx.beginPath(); ctx.arc(c.x, c.y, R - f * R * 0.65, 0, 7); ctx.stroke() }
     }
     if (this.hud) this.drawOverlay(sel, armed, calling)
     if (biomeLook(sim.mission.terrain.biome).snowfall && !reducedMotion) { // falling snow, in screen space

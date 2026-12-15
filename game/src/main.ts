@@ -340,6 +340,7 @@ function tapPost(l: { x: number; y: number }): boolean {
 // ---------------- the HUD ----------------
 let wheelHint = ''
 let coachEl: HTMLElement | null = null
+let coachLooked = ''
 function ui() {
   if (!sim) return
   const phone = phoneQ()
@@ -375,7 +376,14 @@ function ui() {
   const coEl = co?.el ? document.getElementById(co.el) : null
   if (coEl !== coachEl) { coachEl?.classList.remove('coach'); coEl?.classList.add('coach'); coachEl = coEl }
   rend.coach = co?.at ?? null
-  const coText = co ? co.text.replace(/\{Tap\}/g, tap).replace(/\{tap\}/g, tap.toLowerCase()).replace(/\{Hold\}/g, touchUI ? 'Hold on' : 'Right-click').replace(/\{hold\}/g, touchUI ? 'hold on' : 'right-click').replace(/\{Drag\}/g, touchUI ? 'Drag' : 'Right-drag').replace(/\{drag\}/g, touchUI ? 'drag' : 'right-drag')
+  // the ring goes on the post's name tag itself, and the map comes round to it if it sits near or past the edge (once per hint)
+  const ctag = co?.tag ? rend.postTags.find(t => t.id === co.tag) : null
+  if (ctag) rend.coach = { x: (ctag.x + ctag.w / 2 - rend.view.ox) / rend.view.sc, y: (ctag.y + ctag.h / 2 - rend.view.oy) / rend.view.sc }
+  if (co?.at && co.text !== coachLooked) {
+    coachLooked = co.text; const s = rend.w2s(co.at.x, co.at.y), cw = rend.view.cw, ch = rend.view.ch
+    if (s.x < cw * 0.2 || s.x > cw * 0.8 || s.y < ch * 0.2 || s.y > ch * 0.8) rend.centerOn(co.at.x, co.at.y)
+  }
+  const coText = co ? co.text.replace(/\{Tap\}/g, tap).replace(/\{tap\}/g, tap.toLowerCase()).replace(/\{Hold\}/g, touchUI ? 'Press on' : 'Right-click').replace(/\{hold\}/g, touchUI ? 'press on' : 'right-click').replace(/\{Drag\}/g, touchUI ? 'Drag' : 'Right-drag').replace(/\{drag\}/g, touchUI ? 'drag' : 'right-drag')
     .replace(/\{Pan\}/g, touchUI ? 'Drag two fingers' : 'Click and drag').replace(/\{pan\}/g, touchUI ? 'drag two fingers' : 'click and drag')
     .replace(/\{Zoom\}/g, touchUI ? 'Tap + or −' : 'Roll the mouse wheel or click + / −').replace(/\{zoom\}/g, touchUI ? 'tap + or −' : 'roll the mouse wheel or click + / −') : ''
   const cue = armedPower && sim.request?.k === armedPower ? utHtml('tips.flareUp', { Tap: tap, tap: tap.toLowerCase(), power: powerText(armedPower).name })
@@ -806,7 +814,8 @@ if (!touchUI) document.querySelectorAll('.tap-word').forEach(el => (el.textConte
 document.querySelectorAll<HTMLElement>('[data-stat]').forEach(el => { el.textContent = String(el.dataset.stat!.split('.').reduce((o: any, k) => o?.[k], STATS)) })
 function fitVV() { try { const h = window.visualViewport ? window.visualViewport.height : window.innerHeight; document.documentElement.style.setProperty('--vvh', Math.round(Math.min(h, window.innerHeight)) + 'px') } catch (_) { /* */ } }
 // Phones keep the radio as a strip under the map; laptops move it into the side panel under Call in.
-function placeRadio() { const r = $('radio'), onMap = radioHome(phoneQ()) === 'map', home = onMap ? $('mapwrap') : $('radioBox'); if (r.parentElement !== home) { if (onMap) home.insertBefore(r, $('banner')); else home.appendChild(r); uiRadio() } }
+function placeRadio() { const r = $('radio'), onMap = radioHome(phoneQ()) === 'map', home = onMap ? $('mapwrap') : $('radioBox'); const b = $('banner'); if (b.parentElement !== (onMap ? $('mapwrap') : home)) { if (onMap) $('mapwrap').insertBefore(b, $('mapwrap').querySelector('.mapctl')); else home.insertBefore(b, home.querySelector('h3')!.nextSibling) } // laptop: tips sit in the side panel, never over the map
+  if (r.parentElement !== home) { if (onMap) home.insertBefore(r, b); else home.appendChild(r); uiRadio() } }
 placeRadio(); window.addEventListener('resize', () => { placeRadio(); uiRadio() })
 fitVV(); window.addEventListener('resize', fitVV); window.visualViewport?.addEventListener('resize', fitVV)
 function closeBrief() {
