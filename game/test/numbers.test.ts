@@ -154,6 +154,17 @@ describe('Weapons', () => {
     dice(sim, [0]); S(sim).shoot(s, tank)
     expect(lost(tank)).toBeGreaterThan(STATS.weapons.cannon.damage * STATS.weapons.cannon.vsArmor)
   })
+  it(`a light tank's gun bursts smaller: up to ${STATS.weapons.lcannon.splashDamage} damage within ${STATS.weapons.lcannon.splash} px (a tank's: ${STATS.weapons.cannon.splashDamage} within ${STATS.weapons.cannon.splash})`, () => {
+    const sim = arena()
+    const s = place(sim, 'olive', ['ltank'], 450, 500).members[0], man = big(place(sim, 'khaki', ['rifle'], 300, 300).members[0])
+    const inBlast = big(place(sim, 'khaki', ['rifle'], 300 + STATS.weapons.lcannon.splash! - 6, 300).members[0])
+    const outside = big(place(sim, 'khaki', ['rifle'], 300 - STATS.weapons.lcannon.splash! - 4, 300).members[0])
+    dice(sim, [0]); S(sim).shoot(s, man)
+    expect(lost(man)).toBeGreaterThanOrEqual(STATS.weapons.lcannon.splashDamage!)
+    expect(lost(inBlast)).toBeGreaterThan(0); expect(lost(outside)).toBe(0)
+    expect(STATS.weapons.lcannon.splash!).toBeLessThan(STATS.weapons.cannon.splash!)
+    expect(STATS.weapons.lcannon.splashDamage!).toBeLessThan(STATS.weapons.cannon.splashDamage!)
+  })
   it(`suppress: how much one hit pins the target (${table(WEAPONS.filter(w => STATS.weapons[w].suppress), w => STATS.weapons[w as WeaponId].suppress!)})`, () => {
     for (const w of WEAPONS) {
       if (!STATS.weapons[w].suppress) continue

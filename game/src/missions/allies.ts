@@ -5,6 +5,10 @@
 //   - cut off: they hold where they stand until one of your men reaches them with no olive close,
 //     which frees them (command points, the radio cheers) and starts their route, if they have one;
 //   - at: they turn up that many seconds in, where they were placed (say, at the map's edge);
+//   - a route ending at an objective that isn't ours (its last stop in or by the circle): they storm it,
+//     getting into the circle and staying there until it's taken;
+//   - every: they keep coming: a fresh squad like it turns up at its spot every that many seconds,
+//     for as long as the battle lasts, but never more than STATS.allies.waveMax of them out at once;
 //   - bazookas: a squad carrying them (once free) hunts olive tanks, the nearest first, wherever they
 //     are; with no olive tank left (and none still to come) its job is done: it walks back to your
 //     start area (the trucks there) and leaves the field.
@@ -21,7 +25,23 @@ export function allies(sim: Sim, list: GarrisonSpec[]) {
   for (const g of list.filter(q => q.ally)) {
     if (g.at && g.at > 0) sim.script.after(g.at, () => { const sq = placeAlly(sim, g); sim.radio('CMD', `${sq.name} coming in at ${sectorName(sim.sectorOf(centroid(sq.members)))}. They're with us.`, { kind: 'arrive' }) }, `${g.name} arrives`)
     else placeAlly(sim, g)
+    if (g.every && g.every > 0 && !g.cut) keepComing(sim, g)
   }
+}
+
+/** An ally that keeps coming: a fresh squad like it every `every` seconds after the first, numbered
+ *  (Lancer 2, Lancer 3...), while fewer than STATS.allies.waveMax of them are still standing. Only the
+ *  first one's arrival is on the radio. */
+function keepComing(sim: Sim, g: GarrisonSpec) {
+  let n = 1
+  const out: Squad[] = []
+  sim.script.every(g.every!, () => {
+    for (let i = out.length - 1; i >= 0; i--) if (!sim.aliveOf(out[i]).length) out.splice(i, 1)
+    const first = sim.squads.find(q => q.role === 'ally' && q.name === g.name && sim.aliveOf(q).length)
+    if (out.length + (first ? 1 : 0) >= STATS.allies.waveMax) return
+    n++
+    out.push(placeAlly(sim, { ...g, name: `${g.name} ${n}` }))
+  }, { from: (g.at ?? 0) + g.every!, name: `${g.name} keep coming` })
 }
 
 /** One ally squad, on its spots, starting its script. */
@@ -43,7 +63,15 @@ function go(sim: Sim, sq: Squad) {
   const r = sq.route
   if (r && sq.wp < r.length - 1) { sq.wp++; const w = r[sq.wp]; sim.issue(sq, 'attack', w.x, w.y, true); return }
   sq.wp = r ? r.length : 0
-  const c = centroid(al); sim.issue(sq, 'defend', c.x, c.y, true)
+  const c = centroid(al), pt = stormed(sim, c)
+  if (pt) { sim.issue(sq, 'attack', pt.x, pt.y, true); return }
+  sim.issue(sq, 'defend', c.x, c.y, true)
+}
+
+/** An objective that isn't ours yet at the end of an ally's route (its last stop is in or by its circle): the
+ *  squad goes into the circle and stays there until it's taken. */
+function stormed(sim: Sim, at: { x: number; y: number }) {
+  return sim.points.find(p => !p.base && p.owner !== 'khaki' && Math.hypot(p.x - at.x, p.y - at.y) <= p.r + STATS.allies.storm) ?? null
 }
 
 /** Every half second or so: free cut-off squads your men have reached, and walk the others on. */
@@ -67,7 +95,10 @@ export function alliesTick(sim: Sim, moreArmor: () => boolean = () => false) {
     if (hunt(sim, sq, al, c, moreArmor)) continue
     // a route: on to the next stop once there with nobody left to shoot at
     const r = sq.route
-    if (r && sq.wp < r.length && sq.arrived && !al.some(m => m.target?.alive)) go(sim, sq)
+    if (r && sq.wp < r.length && sq.arrived && !al.some(m => m.target?.alive)) { go(sim, sq); continue }
+    // at the end of the route by an objective still to take: back into its circle if they've drifted out
+    const pt = r && sq.wp >= r.length ? stormed(sim, r[r.length - 1]) : null
+    if (pt && sq.arrived && !al.some(m => Math.hypot(m.x - pt.x, m.y - pt.y) < pt.r)) sim.issue(sq, 'attack', pt.x, pt.y, true)
   }
 }
 

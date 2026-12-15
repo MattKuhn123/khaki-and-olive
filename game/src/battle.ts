@@ -30,7 +30,7 @@ const FIELD: Record<string, string> = {
   flameCone: 'Flame cone (radians)', rocketSpeed: 'Rocket speed', width: 'Stray: how close it passes', reach: 'Stray: x range it flies on',
   chance: 'Hit chance per man passed', still: 'Standing still', scrub: 'In scrub', smoke: 'In smoke', lyingLow: 'Lying low in cover', tank: 'Tanks',
 }
-const WEAPON_NAME: Record<string, string> = { rifle: 'Weapon: rifle', mg: 'Weapon: machine gun', bazooka: 'Weapon: bazooka rocket', cannon: 'Weapon: tank cannon', flame: 'Weapon: flame' }
+const WEAPON_NAME: Record<string, string> = { rifle: 'Weapon: rifle', mg: 'Weapon: machine gun', bazooka: 'Weapon: bazooka rocket', cannon: 'Weapon: tank cannon', lcannon: 'Weapon: light tank gun', flame: 'Weapon: flame' }
 type Row = { path: string[]; label: string }
 type Group = { title: string; rows: Row[] }
 function groups(): Group[] {

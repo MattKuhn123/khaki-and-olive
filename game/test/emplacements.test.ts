@@ -4,7 +4,7 @@
 // crew lives; artillery still works, and blasts, engineers or a dead crew take it out.
 import { afterEach, describe, expect, it } from 'vitest'
 import { STATS } from '../src/data/stats'
-import { Sim } from '../src/sim/sim'
+import { inSlit, Sim } from '../src/sim/sim'
 import { flakLive, flakOver } from '../src/sim/emplacements'
 import { arena, place, run } from './helpers'
 
@@ -45,6 +45,24 @@ describe('Pillboxes', () => {
     run(sim, 8)
     const m = sq.members[0]
     expect(sim.world.buildingAt(m)?.pill).toBe('bazooka')
+  })
+  it(`one marked "fires out of its slit only" shoots south, ${STATS.pillbox.arc} radians either side, and never behind or beside it`, () => {
+    const pill = { ...PILL('mg'), slit: true }, P = { x: pill.x + pill.w / 2, y: pill.y + pill.h / 2 }, R = STATS.weapons.mg.range * 0.8
+    expect(inSlit(P, { x: P.x, y: P.y + 100 })).toBe(true)
+    expect(inSlit(P, { x: P.x + Math.cos(Math.PI / 2 + STATS.pillbox.arc - 0.05) * 100, y: P.y + Math.sin(Math.PI / 2 + STATS.pillbox.arc - 0.05) * 100 })).toBe(true)
+    expect(inSlit(P, { x: P.x + Math.cos(Math.PI / 2 + STATS.pillbox.arc + 0.05) * 100, y: P.y + Math.sin(Math.PI / 2 + STATS.pillbox.arc + 0.05) * 100 })).toBe(false)
+    expect(inSlit(P, { x: P.x, y: P.y - 100 })).toBe(false)
+    // men behind it: the crew never shoots; the same men in front get shot at
+    const behind = arena({ obstacles: [pill] }), b = place(behind, 'khaki', ['rifle', 'rifle'], P.x, P.y - R)
+    behind.issue(b, 'defend', P.x, P.y - R, true); run(behind, 12)
+    expect(olive(behind).some(u => u.lastFired > 0)).toBe(false)
+    const front = arena({ obstacles: [pill] }), f = place(front, 'khaki', ['rifle', 'rifle'], P.x, P.y + R)
+    front.issue(f, 'defend', P.x, P.y + R, true); run(front, 12)
+    expect(olive(front).some(u => u.lastFired > 0)).toBe(true)
+    // left plain, it fires all round
+    const round = arena({ obstacles: [PILL('mg')] }), r = place(round, 'khaki', ['rifle', 'rifle'], P.x, P.y - R)
+    round.issue(r, 'defend', P.x, P.y - R, true); run(round, 12)
+    expect(olive(round).some(u => u.lastFired > 0)).toBe(true)
   })
   it('engineers can blow one up when the map maker ticks it: it goes up with its crew', () => {
     const sim = arena({ obstacles: [PILL('mg', true)] })
