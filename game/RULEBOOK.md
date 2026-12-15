@@ -17,6 +17,8 @@ Regenerate with `npm run rulebook`.
 - ✓ With every olive tank dead and none still to come, allied bazookas walk back to the start area's trucks and leave once within 60 px of them (not lost)
 - ✓ Allied bazookas stay on while olive tanks are still to come
 - ✓ A cut-off squad of bazookas holds where it is until freed, tanks or not
+- ✓ One that keeps coming sends a fresh squad like it, there, every so often: never more than STATS.allies.waveMax (3) out at once
+- ✓ A route that ends at (or within STATS.allies.storm = 60 px of) an objective that isn't ours ends by taking it
 
 ## Boot camp: the tutorial
 
@@ -75,6 +77,7 @@ Regenerate with `npm run rulebook`.
 - ✓ The crew never leaves it, whatever comes at them
 - ✓ Bullets from outside are worth x0.25 against the men inside (a plain building: x0.4)
 - ✓ Once its crew is dead it is an empty bunker: khaki men can walk in and get its cover
+- ✓ One marked "fires out of its slit only" shoots south, 1.1 radians either side, and never behind or beside it
 - ✓ Engineers can blow one up when the map maker ticks it: it goes up with its crew
 
 ## Flak guns
@@ -441,30 +444,38 @@ Regenerate with `npm run rulebook`.
 - ✓ Everything sits on the map, and every olive step points at things the map has
 - ✓ Standard issue only picks powers the quartermaster offers
 
+## The game's own maps (whatever the map lab makes of them) › Operation Stampede
+
+- ✓ Loads and plays: nobody has won or lost at the start, and it runs a minute without a hitch
+- ✓ Has a goal: an objective to take or a job to do, and a khaki start
+- ✓ Everything sits on the map, and every olive step points at things the map has
+- ✓ Standard issue only picks powers the quartermaster offers
+
 ## Soldiers and vehicles
 
-- ✓ Health: rifle 100, mg 110, bazooka 100, flame 130, tank 520, engineer 90
-- ✓ Speed in px per second (men walk x0.9 of it on a Move): rifle 26, mg 22, bazooka 25, flame 27, tank 30, engineer 26
-- ✓ Sight: an enemy standing still is spotted at x0.9 of it: rifle 200, mg 220, bazooka 210, flame 180, tank 230, engineer 190
-- ✓ Profile: how easy each one is to hit (machine gunners lie prone): rifle 1, mg 0.6, bazooka 1, flame 1.1, tank 1, engineer 1
-- ✓ Size: nobody stands closer than their two sizes added up (rifle 5, mg 5, bazooka 5, flame 5, tank 16, engineer 5)
+- ✓ Health: rifle 100, mg 110, bazooka 100, flame 130, tank 520, ltank 300, engineer 90
+- ✓ Speed in px per second (men walk x0.9 of it on a Move): rifle 26, mg 22, bazooka 25, flame 27, tank 30, ltank 38, engineer 26
+- ✓ Sight: an enemy standing still is spotted at x0.9 of it: rifle 200, mg 220, bazooka 210, flame 180, tank 230, ltank 220, engineer 190
+- ✓ Profile: how easy each one is to hit (machine gunners lie prone): rifle 1, mg 0.6, bazooka 1, flame 1.1, tank 1, ltank 1, engineer 1
+- ✓ Size: nobody stands closer than their two sizes added up (rifle 5, mg 5, bazooka 5, flame 5, tank 16, ltank 13, engineer 5)
 
 ## Weapons
 
-- ✓ Range: each weapon fires at an enemy just inside it, not just outside (rifle 210, mg 250, bazooka 245, cannon 245, flame 90, pistol 110)
-- ✓ Cooldown: seconds between shots, give or take a little (rifle 1.9, mg 2.4, bazooka 3.8, cannon 3, flame 0.25, pistol 1.6)
+- ✓ Range: each weapon fires at an enemy just inside it, not just outside (rifle 210, mg 250, bazooka 245, cannon 245, lcannon 220, flame 90, pistol 110)
+- ✓ Cooldown: seconds between shots, give or take a little (rifle 1.9, mg 2.4, bazooka 3.8, cannon 3, lcannon 3.4, flame 0.25, pistol 1.6)
 - ✓ A machine gun fires bursts of 6 rounds, 0.08 s apart
-- ✓ Accuracy and falloff: the hit chance is accuracy up close and drops by falloff at max range (rifle 0.5 / 0.6, mg 0.3 / 0.5, bazooka 0.85 / 0.25, cannon 0.55 / 0.4, pistol 0.4 / 0.6)
+- ✓ Accuracy and falloff: the hit chance is accuracy up close and drops by falloff at max range (rifle 0.5 / 0.6, mg 0.3 / 0.5, bazooka 0.85 / 0.25, cannon 0.55 / 0.4, lcannon 0.5 / 0.4, pistol 0.4 / 0.6)
 - ✓ The flamethrower never misses: everything in its cone burns
 - ✓ A bullet or flame hit does its damage to a man, and x vsArmor to a tank (rifle 38 / x0, mg 30 / x0.02, flame 11 / x0.3)
 - ✓ A bazooka rocket that hits does 190 damage (x1.4 to a tank), and its blast hurts everyone within 22 px (up to 55 more)
 - ✓ A bazooka rocket flies at 230 px per second
 - ✓ A tank shell bursts where it lands: up to 50 damage within 28 px. A direct hit on another tank adds 40 x0.45
+- ✓ A light tank's gun bursts smaller: up to 35 damage within 18 px (a tank's: 50 within 28)
 - ✓ Suppress: how much one hit pins the target (rifle 0.18, mg 0.34, flame 0.35, pistol 0.08)
 - ✓ Setup: mg and bazooka stop to fire, even on Attack; the others shoot on the move
 - ✓ The flame cone is 0.42 radians either side of where the flamer aims
 - ✓ Riflemen near a tank lob a grenade every 7 s or so; 55.00000000000001% land on it
-- ✓ Only units with grenades throw them: rifle yes, mg no, bazooka no, flame no, tank no, engineer no
+- ✓ Only units with grenades throw them: rifle yes, mg no, bazooka no, flame no, tank no, ltank no, engineer no
 - ✓ Bullets barely scratch a tank: rifles do 0% damage to armor
 - ✓ A bazooka rocket is a real projectile that takes time to fly
 - ✓ A rocket aimed at a man mostly overshoots him: accuracy against men is x0.2

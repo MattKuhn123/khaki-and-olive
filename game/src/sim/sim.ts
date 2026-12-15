@@ -51,6 +51,12 @@ export const isCargo = (u: Unit) => u.squad.role === 'convoy'
 
 export interface SimOptions { seed?: number; powers?: PowerId[]; events?: boolean; noRifles?: boolean; /** only rifle squads arrive (the grunts bot) */ onlyRifles?: boolean; /** no squads arrive on their own */ noAuto?: boolean }
 
+/** Is e in front of a pillbox gunner at s: within STATS.pillbox.arc of straight out of its front (south) slit? */
+export function inSlit(s: Pt, e: Pt) {
+  const a = Math.atan2(e.y - s.y, e.x - s.x) - Math.PI / 2
+  return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) <= STATS.pillbox.arc
+}
+
 export class Sim {
   readonly mission: MissionDef
   readonly world: World
@@ -782,9 +788,12 @@ export class Sim {
     const vis = s.side === 'khaki' ? this.visK : this.visO
     let best: Unit | null = null, bs = 1e9
     const r = STATS.weapons[s.weapon].range * (fam(s) === 'flame' ? 1.9 : 1) // flamers chase what they see
+    // a pillbox crew that fires only out of its front slit sees nothing to shoot behind or beside it
+    const slit = s.stay && this.world.buildingAt(s)?.slit
     for (const e of vis) {
       if (!e.alive) continue
       const d = dist(s, e); if (d > r) continue
+      if (slit && !inSlit(s, e)) continue
       let sc = this.targetScore(s, e, d)
       if (e === s.target) sc -= 40
       const o = s.squad.order

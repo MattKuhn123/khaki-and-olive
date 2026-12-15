@@ -278,6 +278,21 @@ export const BRIEFINGS: Record<string, Briefing> = {
       { k: 'note', side: 'khaki', x: 1100, y: 1560, text: 'fords: men only', size: 40, rot: -4 },
     ],
   },
+  'c-stampede': {
+    orders: 'Troops. The Lancers are going up the Narrows, wave after wave, and they will not stop. Junta pillboxes hold the pass. Blind them with smoke, or rebuild the bridge and hit them from behind. Get the Lancers through and they will take the command post.',
+    marks: [
+      { k: 'arrow', side: 'khaki', pts: [{ x: 1150, y: 1560 }, { x: 1150, y: 1100 }, { x: 1150, y: 720 }] },
+      { k: 'note', side: 'khaki', x: 1250, y: 1300, text: 'Lancers', size: 46, rot: -4 },
+      { k: 'ring', side: 'olive', x: 1150, y: 640, rx: 260, ry: 80 },
+      { k: 'note', side: 'olive', x: 880, y: 780, text: 'killzone', size: 46, rot: -5, align: 'end' },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 2150, y: 1100 }, { x: 1900, y: 700 }, { x: 1600, y: 240 }] },
+      { k: 'ring', side: 'khaki', x: 1555, y: 220, rx: 80, ry: 60 },
+      { k: 'note', side: 'khaki', x: 1700, y: 120, text: 'rebuild it', size: 44, rot: -4 },
+      { k: 'ring', side: 'olive', x: 760, y: 215, rx: 150, ry: 110 },
+      { k: 'note', side: 'olive', x: 560, y: 420, text: 'light tanks', size: 42, rot: -4 },
+      { k: 'box', side: 'khaki', x: 2020, y: 1080, w: 340, h: 170 },
+    ],
+  },
 }
 
 /** The campaign, in play order: chapters (any number), each a list of operations (any number, any biome).

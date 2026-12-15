@@ -47,6 +47,8 @@ export const STATS = {
     bazooka: { name: 'Bazooka',      hp: 100, speed: 25, sight: 210, weapon: 'bazooka', armor: 'soft',  size: 5, profile: 1, body: 'bazooka' },
     flame:   { name: 'Flamethrower', hp: 130, speed: 27, sight: 180, weapon: 'flame',   armor: 'soft',  size: 5, profile: 1.1, body: 'flame' },
     tank:    { name: 'Tank',         hp: 520, speed: 30, sight: 230, weapon: 'cannon',  armor: 'armor', size: 16, profile: 1, body: 'tank' },
+    // A light tank: quicker and smaller, thinner armor (a rifle squad's grenades can finish one). Olive only, placed in the map lab.
+    ltank:   { name: 'Light tank',   hp: 300, speed: 38, sight: 220, weapon: 'lcannon',  armor: 'armor', size: 13, profile: 1, body: 'tank' },
     // Engineers only fight with pistols: they need riflemen round them to get to the job.
     engineer: { name: 'Engineer',    hp: 90,  speed: 26, sight: 190, weapon: 'pistol',  armor: 'soft',  size: 5, profile: 1, body: 'engineer', engineer: true },
   } as Record<string, UnitRow>,
@@ -69,6 +71,8 @@ export const STATS = {
     bazooka: { fires: 'rocket', range: 245, cooldown: 3.8, damage: 190, vsArmor: 1.4, accuracy: 0.85, falloff: 0.25, vsSoftAccuracy: 0.2, splash: 22, splashDamage: 55, setup: true } as Weapon,
     // A tank shell blasts whatever it lands on; `damage` is the extra a direct hit does to another tank.
     cannon:  { fires: 'shell', range: 245, cooldown: 3.0, damage: 40, vsArmor: 0.45, accuracy: 0.55, falloff: 0.4, splash: 28, splashDamage: 50 } as Weapon,
+    // The light tank's smaller gun: shorter reach, a smaller blast.
+    lcannon: { fires: 'shell', range: 220, cooldown: 3.4, damage: 30, vsArmor: 0.45, accuracy: 0.5, falloff: 0.4, splash: 18, splashDamage: 35 } as Weapon,
     // The flamethrower sprays a cone every `cooldown` seconds. It never misses and ignores cover.
     flame:   { fires: 'flame', range: 90, cooldown: 0.25, damage: 11, vsArmor: 0.3, suppress: 0.35 } as Weapon,
     pistol:  { fires: 'bullet', range: 110, cooldown: 1.6, damage: 22, vsArmor: 0.01, accuracy: 0.4, falloff: 0.6, suppress: 0.08 } as Weapon,
@@ -221,7 +225,9 @@ export const STATS = {
   // command points. Freed, it goes on with its script. An ally carrying bazookas hunts olive tanks first:
   // the nearest one anywhere on the map, aiming afresh every `retask` seconds as the tank moves. With no tank
   // left and none still to come, it walks back to the start area's trucks (the rally point) and is gone once all its men are within `exit` px of them.
-  allies: { reach: 90, clear: 140, reward: 3, retask: 5, exit: 60 },
+  // An ally that keeps coming (the map lab's "Keeps coming every") sends no more fresh squads while `waveMax` of them are still out.
+  // A route whose last stop is within `storm` px of an objective's circle that isn't ours ends by storming it.
+  allies: { reach: 90, clear: 140, reward: 3, retask: 5, exit: 60, waveMax: 3, storm: 60 },
   commandPoints: { start: 3, perKill: 0.25, perCapture: 2, perWave: 1, max: 15, lockout: 8 },
   quartermaster: { budget: 7, maxPowers: 4 },
 
@@ -260,7 +266,8 @@ export const STATS = {
   // never leave it. Bullets from outside are worth `hitChance` (x) against them; shells, rockets and
   // flames hurt them like men in a building (STATS.buildings.blast / burn). Once they're dead it's an
   // empty bunker either side can use. w, h: the size a new one gets in the map lab.
-  pillbox: { crew: 2, hitChance: 0.25, w: 42, h: 32 },
+  // A pillbox the map maker marks "fires out of its slit only" has a field of fire `arc` radians either side of straight south.
+  pillbox: { crew: 2, hitChance: 0.25, w: 42, h: 32, arc: 1.1 },
   // A flak gun: an olive anti-aircraft gun in a sandbag ring with `crew` riflemen who never leave it.
   // While any of them lives, every plane (airstrike, napalm, paratroopers) that flies within its reach
   // (`reach` px unless the map maker sets another) is shot down with chance `shootDown`, once per gun;

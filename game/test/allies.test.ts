@@ -152,4 +152,25 @@ describe('Allies', () => {
     expect(a.hunting).toBeFalsy()
     expect(far(at(s, a), c0)).toBeLessThan(60)
   })
+  it(`one that keeps coming sends a fresh squad like it, there, every so often: never more than STATS.allies.waveMax (${STATS.allies.waveMax}) out at once`, () => {
+    const s = sim([{ name: 'Lancers', key: 'L', ally: true, every: 20, men: men(400, 250) }])
+    const out = () => s.squads.filter(q => q.role === 'ally' && s.aliveOf(q).length)
+    expect(out().map(q => q.name)).toEqual(['Lancers'])
+    run(s, 21)
+    expect(out().map(q => q.name)).toEqual(['Lancers', 'Lancers 2'])
+    run(s, 20 * (STATS.allies.waveMax + 2))
+    expect(out()).toHaveLength(STATS.allies.waveMax)
+    // lose one, and the next comes along in its place
+    for (const m of out()[0].members) s.kill(m, 'burst')
+    run(s, 21)
+    expect(out()).toHaveLength(STATS.allies.waveMax)
+  })
+  it(`a route that ends at (or within STATS.allies.storm = ${STATS.allies.storm} px of) an objective that isn't ours ends by taking it`, () => {
+    const route = [{ x: 420, y: 450 }, { x: 640, y: 160 }]
+    const s = sim([{ name: 'Lancers', key: 'L', ally: true, men: men(400, 450), route }], {
+      points: [{ id: 'start', name: 'Start', x: 450, y: 540, r: 50, owner: 'khaki', base: true }, { id: 'cp', name: 'Post', x: 600, y: 150, r: 40, owner: 'olive' }],
+    })
+    run(s, 90)
+    expect(s.points.find(p => p.id === 'cp')!.owner).toBe('khaki')
+  })
 })

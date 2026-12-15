@@ -21,6 +21,8 @@ export interface Obstacle {
   blow?: boolean
   /** a pillbox (an enterable building): what its crew carries */
   pill?: 'mg' | 'bazooka'
+  /** a pillbox whose crew only fire out of the slit in its front (south) wall */
+  slit?: boolean
   /** a flak gun (k 'post', post 'aa'): how far it reaches */
   reach?: number
   /** barbed wire or tank traps: which stretch (src/sim/wire.ts) */
@@ -400,7 +402,7 @@ function makeObstacle(s: ObstacleSpec, rng: () => number): Obstacle {
       return { ...base, k: 'rock', c: true, r: s.r, block: true, los: true, cover: 'hard', poly }
     }
     case 'bld': { const b: Obstacle = s.enter ? { ...base, k: 'bld', c: false, w: s.w, h: s.h, block: false, los: true, cover: 'hard', enter: true } : { ...base, k: 'bld', c: false, w: s.w, h: s.h, block: true, los: true, cover: 'hard' }; if (s.blow) b.blow = true; return b }
-    case 'pill': { const b: Obstacle = { ...base, k: 'bld', c: false, w: s.w, h: s.h, block: false, los: true, cover: 'hard', enter: true, pill: s.crew }; if (s.blow) b.blow = true; return b }
+    case 'pill': { const b: Obstacle = { ...base, k: 'bld', c: false, w: s.w, h: s.h, block: false, los: true, cover: 'hard', enter: true, pill: s.crew }; if (s.blow) b.blow = true; if (s.slit) b.slit = true; return b }
     case 'flak': return { ...base, k: 'post', post: 'aa', c: true, r: STATS.flak.size, block: true, los: false, cover: 'hard', reach: s.r }
     case 'gate': return { ...base, k: 'gate', c: false, w: s.w, h: s.h, block: true, los: false, cover: 'hard' }
     // barbed wire: men can't get through, tanks and trucks drive over it; you see and shoot across it
