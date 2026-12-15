@@ -68,6 +68,13 @@ export interface PaintArea { k: 'marsh' | 'water' | 'paved'; pts: Pt[] }
  *  sappers: olive sapper teams come for the bridge at these times (seconds in), walking in at wave entry
  *  `from`. Olive standing on it with no khaki near sets a charge; heavy shelling can bring it down too. */
 export interface Crossing { k: 'ford' | 'bridge'; x: number; y: number; r: number; blow?: boolean; broken?: boolean; sappers?: { at: number[]; from: number } }
+/** Everyday things from a yard or a house, painted into the ground as quiet scenery (looks only: nobody
+ *  can pick them out on the map, no radio or briefing mentions them, no marker, no prize).
+ *  Relics are small (cap, button, match, coin); the rest are wrong-sized landscape (ring, groove, marble, can). */
+export const PROP_KINDS = ['cap', 'button', 'match', 'coin', 'ring', 'groove', 'marble', 'can'] as const
+export type PropKind = typeof PROP_KINDS[number]
+/** One everyday object: r is its size in map px (half its length for a match or a groove), a its turn in degrees. */
+export interface Prop { k: PropKind; x: number; y: number; r: number; a: number }
 /** Something khaki has to blow up (the destroy goal). */
 export interface TargetSpec { name: string; x: number; y: number }
 /** How the map is won.
@@ -140,6 +147,8 @@ export interface CustomMap extends MapBase {
   lines: PaintLine[]
   areas: PaintArea[]
   crossings: Crossing[]
+  /** everyday objects painted into the ground (see Prop); left out: none */
+  props?: Prop[]
   goal: Goal
   /** what olive does and when (see OliveStep). Maps from before steps have `waves` instead: oliveSteps() reads either. */
   olive?: OliveStep[]
@@ -473,6 +482,8 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       sub: 'Dry wadi crossing',
       biome: 'desert',
       size: { w: 1500, h: 950 },
+      // everyday objects, scenery only (world bible: relics + wrong-sized landscape)
+      props: [{ k: 'ring', x: 200, y: 440, r: 140, a: 0 }, { k: 'cap', x: 1140, y: 830, r: 30, a: 25 }],
       sectors: { xs: [495, 985, 1280], ys: [360, 610, 800] },
       lines: [
         { k: 'wadi', w: 70, pts: [{ x: 120, y: 690 }, { x: 210, y: 659 }, { x: 298, y: 624 }, { x: 387, y: 586 }, { x: 477, y: 544 }, { x: 568, y: 498 }, { x: 660, y: 445 }, { x: 755, y: 387 }, { x: 853, y: 322 }, { x: 954, y: 250 }, { x: 1060, y: 170 }] },
@@ -589,6 +600,8 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       biome: 'alpine',
       music: 'theme2',
       size: { w: 1500, h: 950 },
+      // everyday objects, scenery only (world bible: relics + wrong-sized landscape)
+      props: [{ k: 'marble', x: 260, y: 300, r: 85, a: 0 }, { k: 'match', x: 1360, y: 440, r: 60, a: -20 }],
       sectors: { xs: [270, 540, 815, 1140], ys: [260, 570, 780] },
       lines: [
         { k: 'road', w: 17, pts: [{ x: 70, y: 940 }, { x: 200, y: 890 }, { x: 330, y: 840 }, { x: 450, y: 770 }, { x: 540, y: 690 }, { x: 610, y: 600 }, { x: 660, y: 535 }, { x: 698, y: 507 }, { x: 788, y: 553 }, { x: 870, y: 540 }, { x: 960, y: 480 }, { x: 1050, y: 410 }, { x: 1140, y: 330 }, { x: 1230, y: 250 }, { x: 1290, y: 190 }, { x: 1322, y: 160 }] },
@@ -749,6 +762,8 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       sub: 'Bayou crossing',
       biome: 'swamp',
       size: { w: 1500, h: 950 },
+      // everyday objects, scenery only (world bible: relics + wrong-sized landscape)
+      props: [{ k: 'groove', x: 1120, y: 840, r: 160, a: 0 }, { k: 'button', x: 900, y: 760, r: 26, a: 0 }],
       sectors: { xs: [300, 600, 900, 1200], ys: [240, 460, 710] },
       lines: [
         { k: 'river', w: 44, pts: [{ x: -10, y: 440 }, { x: 260, y: 475 }, { x: 520, y: 425 }, { x: 800, y: 470 }, { x: 1080, y: 430 }, { x: 1510, y: 465 }] },
@@ -922,6 +937,8 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       sub: 'Canal town',
       biome: 'urban',
       size: { w: 1500, h: 950 },
+      // everyday objects, scenery only (world bible: relics + wrong-sized landscape)
+      props: [{ k: 'can', x: 1360, y: 700, r: 80, a: 0 }, { k: 'coin', x: 750, y: 520, r: 40, a: 0 }],
       sectors: { xs: [380, 750, 1120], ys: [300, 560, 780] },
       lines: [
         { k: 'river', w: 40, pts: [{ x: 190, y: -10 }, { x: 205, y: 300 }, { x: 190, y: 600 }, { x: 205, y: 960 }] },

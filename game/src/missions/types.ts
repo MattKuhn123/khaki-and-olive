@@ -52,6 +52,8 @@ export interface TerrainSpec {
     lines: { k: 'road' | 'river' | 'ravine' | 'wadi' | 'cliff' | 'wire' | 'traps'; w: number; pts: Pt[]; track?: boolean }[]
     areas: { k: 'marsh' | 'water' | 'paved'; pts: Pt[] }[]
     crossings: { k: 'ford' | 'bridge'; x: number; y: number; r: number; a: number; blow?: boolean; broken?: boolean; live?: boolean }[]
+    /** everyday objects, scenery only (see Prop in data/maps.ts) */
+    props?: { k: 'cap' | 'button' | 'match' | 'coin' | 'ring' | 'groove' | 'marble' | 'can'; x: number; y: number; r: number; a: number }[]
   }
   /** Dashed tape around the khaki start area. */
   tape: { x: number; y: number; w: number; h: number; label: string }

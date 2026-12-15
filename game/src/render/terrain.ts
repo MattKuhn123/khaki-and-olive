@@ -5,6 +5,7 @@ import { STATS } from '../data/stats'
 import { CLIFF_DROP } from '../data/maps'
 import type { World } from '../sim/world'
 import { biomeLook, type BiomeLook } from '../data/biomes'
+import { drawProp } from './props'
 
 export const TS = 2
 export function rr(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
@@ -234,6 +235,7 @@ function paintMap(g: CanvasRenderingContext2D, r: () => number, P: Paint, B: Bio
   // cliffs over roads: a road drawn into a cliff stops at it
   for (const L of P.lines.filter(l => l.k === 'cliff')) if (L.pts.length >= 2) drawCliff(g, r, L.pts, L.w, B)
   for (const c of P.crossings) if (!c.blow && !c.broken && !c.live) drawCrossing(g, c, B)
+  for (const q of P.props ?? []) drawProp(g, q, B) // everyday objects, last: scenery only
 }
 /** A cliff: the high ground is a raised shelf, seen at the table's tilt like the upright soldiers, so its
  *  rock face hangs down the screen from a crisp lip, with ledges and cracks, a shadow and fallen boulders

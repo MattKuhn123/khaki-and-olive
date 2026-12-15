@@ -50,6 +50,7 @@ export function resizeMap(m: CustomMap, w: number, h: number): CustomMap {
     lines: m.lines.map(l => ({ ...l, pts: l.pts.map(p => M.pt(p)) })),
     areas: m.areas.map(a => ({ ...a, pts: a.pts.map(p => M.pt(p)) })),
     crossings: m.crossings.map(p => M.pt(p)),
+    ...(m.props ? { props: m.props.map(p => M.pt(p)) } : {}),
     entries: m.entries.map(p => M.pt(p)),
     goal: { ...m.goal, targets: m.goal.targets.map(p => M.pt(p)) },
   }
