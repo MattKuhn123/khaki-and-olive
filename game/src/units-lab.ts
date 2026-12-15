@@ -1,17 +1,21 @@
 // The unit lab: every unit in the game as a recipe of building blocks (body, weapon and how
 // it fires, numbers, traits, call-in) plus its look (gear, weapon style, pose; the old figure
-// lab, see look-panel.ts). Make a new unit or change one, then watch it fight with the real sim and renderer. Changes stay in this browser until
-// "Copy settings" sends them to Claude.
+// lab, see look-panel.ts). Make a new unit or change one, then watch it fight with the real sim and renderer.
+// The Fight rules card holds the numbers every unit shares, and the Test fight tab pits any two
+// armies against each other with powers to drop (both were the battle lab's). Changes stay in this
+// browser until Send to game or Copy settings.
+import { audioInit, sfx } from './audio/audio'
+import { POWERS as POWERS_LOOK } from './data/powers'
 import { guardSliders } from './lab-touch'
 import { ARMY, attachPosing, handlesOf, buildLook, countLook, drawSheet, dropKit, fitKit, loadLook, lookChanged, lookDiff, newShades, posing, refreshPosing, resetLook, saveLook } from './look-panel'
-import { bodyOf, STATS, type Behaviour, type Body, type Family, type SpecialRow, type UnitRow, type Weapon } from './data/stats'
-import type { MissionDef } from './missions/types'
+import { bodyOf, STATS, type PowerId, type Behaviour, type Body, type Family, type SpecialRow, type UnitRow, type Weapon } from './data/stats'
+import type { MissionDef, ObstacleSpec } from './missions/types'
 import { Renderer } from './render/renderer'
 import * as F from './render/figures'
 import { DT, Sim } from './sim/sim'
 import type { Side } from './sim/types'
 import { mountLabNav } from './ui/lab-nav'
-import { wireSend, type Edit } from './ui/lab-send'
+import { keyEdits, wireSend, type Edit } from './ui/lab-send'
 mountLabNav('units')
 
 const $ = (id: string) => document.getElementById(id)!
@@ -63,7 +67,56 @@ function reset() {
     Object.assign(T[t], JSON.parse(JSON.stringify((DEFAULT as Obj)[t])))
   }
 }
+
+// ---------------- fight rules: the numbers every unit shares ----------------
+const RULES = '@rules'
+const RULE_GROUPS: { title: string; rows: [string, string][] }[] = [
+  { title: 'Hitting and cover', rows: [['coverHard', 'Hit chance x behind hard cover'], ['coverScrub', 'Hit chance x in scrub'], ['movingShooter', 'Hit chance x while walking'], ['movingTarget', 'Hit chance x vs a walking target'], ['suppressedAccuracy', 'Accuracy lost when pinned'], ['pinnedAt', 'Pinned at'], ['suppressionRecovery', 'Pinning wears off per second']] },
+  { title: 'Blasts, rockets and flame', rows: [['blastPush', 'Blast shove'], ['rocketSpeed', 'Rocket speed'], ['flameCone', 'Flame cone (radians)'], ['friendlyFire', 'Friendly fire']] },
+  { title: 'Stray bullets', rows: [['stray.width', 'How close it passes'], ['stray.reach', 'x range it flies on'], ['stray.chance', 'Hit chance per man passed']] },
+  { title: 'Grenades (riflemen vs tanks)', rows: [['grenade.range', 'Range'], ['grenade.cooldown', 'Seconds between throws'], ['grenade.damage', 'Damage'], ['grenade.chance', 'Chance it lands on the tank']] },
+  { title: 'Olive mortars', rows: [['explosion.radius', 'Blast radius'], ['explosion.damage', 'Damage']] },
+  { title: 'Spotting: seen from x sight', rows: Object.keys(STATS.spotting).map(k => [`spotting.${k}`, ({ still: 'Standing still', scrub: 'In scrub', smoke: 'In smoke', lyingLow: 'Lying low in cover', tank: 'Tanks' } as Obj)[k] ?? k]) },
+]
+const RULE_KEYS = RULE_GROUPS.flatMap(g => g.rows.map(r => r[0]))
+const ruleGet = (k: string) => k.split('.').reduce((o: any, p) => o?.[p], STATS)
+const ruleSet = (k: string, v: unknown) => { const p = k.split('.'), o = p.slice(0, -1).reduce((o: any, q) => o[q], STATS); o[p[p.length - 1]] = v }
+const RULE_DEFAULT: Obj = Object.fromEntries(RULE_KEYS.map(k => [k, ruleGet(k)]))
+/** Changed fight rules, as dotted keys under STATS. */
+function rulesDiff() { const out: Obj = {}; for (const k of RULE_KEYS) if (ruleGet(k) !== RULE_DEFAULT[k]) out[k] = ruleGet(k); return out }
+/** Slider range for a rule: 0..1 for shares, else up to 3x the game's value. */
+function ruleRange(v: number, key: string) {
+  if (v <= 1 && !['flameCone'].includes(key)) return { min: 0, max: 1, step: 0.01 }
+  const max = v === 0 ? 1 : v * 3, step = max >= 300 ? 5 : max >= 30 ? 1 : max >= 3 ? 0.1 : 0.01
+  return { min: 0, max: +(Math.ceil(max / step) * step).toFixed(2), step }
+}
+const RULE_STORE = 'kao-units-lab-rules'
+function loadRules() { try { for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(RULE_STORE) || '{}'))) if (k in RULE_DEFAULT) ruleSet(k, v) } catch (_) { /* */ } }
+const saveRules = () => { try { localStorage.setItem(RULE_STORE, JSON.stringify(rulesDiff())) } catch (_) { /* */ } }
+const resetRules = () => { for (const k of RULE_KEYS) ruleSet(k, RULE_DEFAULT[k]) }
+
+// The battle lab folded into this one (2026-12-15): numbers tinkered there come along once,
+// unless this lab has already changed the same number.
+function moveBattleLab() {
+  try {
+    const old = JSON.parse(localStorage.getItem('kao-battle-lab') || 'null')
+    if (!old || localStorage.getItem('kao-battle-lab-moved')) return
+    for (const [k, v] of Object.entries((old.stats ?? {}) as Obj)) {
+      const p = k.split('.')
+      if (k in RULE_DEFAULT) { if (!(k in rulesDiff())) ruleSet(k, v) }
+      else if ((p[0] === 'units' || p[0] === 'weapons') && p.length === 3) {
+        const row = (T[p[0] as 'units' | 'weapons'] as Obj)[p[1]], def = ((DEFAULT as Obj)[p[0]] as Obj)[p[1]]
+        if (row && def && row[p[2]] === def[p[2]]) row[p[2]] = v
+      }
+    }
+    if (old.armies) localStorage.setItem('kao-units-lab-fight', JSON.stringify({ armies: old.armies }))
+    localStorage.setItem('kao-battle-lab-moved', '1'); save(); saveRules()
+  } catch (_) { /* */ }
+}
+
 load()
+loadRules()
+moveBattleLab()
 loadLook(id => id in T.units)
 
 // only what differs from the game: new units, weapons and specials in full, changed fields otherwise
@@ -87,14 +140,14 @@ function recipeChanged(id: string) {
   return isNew(id) || !!d.units?.[id] || !!d.specials?.[id] || !!(w && d.weapons?.[w])
 }
 function changed(repaint = false) {
-  const a = count(diff()), b = countLook(lookDiff())
-  const parts = [a && `${a} in recipes`, b && `${b} in looks`].filter(Boolean)
+  const a = count(diff()), b = countLook(lookDiff()), nr = Object.keys(rulesDiff()).length
+  const parts = [a && `${a} in recipes`, b && `${b} in looks`, nr && `${nr} in fight rules`].filter(Boolean)
   $('changed').textContent = parts.length ? `Changed from the game: ${parts.join(', ')}` : 'Same as the game'
-  save(); saveLook()
+  save(); saveLook(); saveRules()
   if (repaint) newShades()
   // a dot on each card and tab that holds changes
-  for (const c of $('roster').querySelectorAll<HTMLElement>('.ucard')) c.classList.toggle('dot', c.dataset.id === ARMY ? lookChanged(ARMY) : recipeChanged(c.dataset.id!) || lookChanged(c.dataset.id!))
-  if (sel !== ARMY) { $('tab-recipe').classList.toggle('dot', recipeChanged(sel)); $('tab-look').classList.toggle('dot', lookChanged(sel)) }
+  for (const c of $('roster').querySelectorAll<HTMLElement>('.ucard')) c.classList.toggle('dot', c.dataset.id === RULES ? nr > 0 : c.dataset.id === ARMY ? lookChanged(ARMY) : recipeChanged(c.dataset.id!) || lookChanged(c.dataset.id!))
+  if (sel !== ARMY && sel !== RULES) { $('tab-recipe').classList.toggle('dot', recipeChanged(sel)); $('tab-look').classList.toggle('dot', lookChanged(sel)) }
 }
 
 // ---------------- roster: one card per unit ----------------
@@ -103,13 +156,18 @@ const nameOf = (id: string) => T.units[id]?.name ?? id
 function pick(id: string) {
   // a unit's matchups belong to that unit: stop any run and clear them
   if (id !== sel) { running++; const b = $('match') as HTMLButtonElement; b.disabled = false; b.textContent = 'Run matchups'; $('matchups').innerHTML = '' }
-  sel = id; buildRoster(); buildEditor(); newFight(); changed()
+  // fight rules belong to no one unit: try them in a test fight
+  if (id === RULES && id !== sel) testMode = true
+  sel = id; buildRoster(); buildEditor(); buildArmies(); showBench(); newFight(); changed()
 }
 function buildRoster() {
   const box = $('roster'); box.innerHTML = ''
   const army = document.createElement('button'); army.type = 'button'; army.className = 'ucard army'; army.dataset.id = ARMY; army.setAttribute('aria-pressed', String(sel === ARMY))
   army.innerHTML = '<b>Army look</b><span class="ut">every soldier</span>'
   army.addEventListener('click', () => pick(ARMY)); box.appendChild(army)
+  const rules = document.createElement('button'); rules.type = 'button'; rules.className = 'ucard army'; rules.dataset.id = RULES; rules.setAttribute('aria-pressed', String(sel === RULES))
+  rules.innerHTML = '<b>Fight rules</b><span class="ut">every unit</span>'
+  rules.addEventListener('click', () => pick(RULES)); box.appendChild(rules)
   for (const id of Object.keys(T.units)) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'ucard'; b.dataset.id = id; b.setAttribute('aria-pressed', String(id === sel))
     const sp = T.specials[id]
@@ -123,7 +181,7 @@ function buildRoster() {
 let newN = 1
 $('add').addEventListener('click', () => {
   while (`new${newN}` in T.units) newN++
-  const id = `new${newN}`, base = T.units[sel === ARMY ? 'rifle' : sel]
+  const id = `new${newN}`, base = T.units[sel === ARMY || sel === RULES ? 'rifle' : sel]
   T.units[id] = { ...JSON.parse(JSON.stringify(base)), name: `New unit ${newN}` }
   T.specials[id] = { label: `New unit ${newN}`, short: `New ${newN}`, beats: 'new!', men: [id, id], cost: 4, cooldown: 40, firstReady: 0 }
   pane = 'recipe'; pick(id)
@@ -177,10 +235,11 @@ try { if (localStorage.getItem('kao-units-pane') === 'look') pane = 'look' } cat
 for (const p of ['recipe', 'look'] as const) $('tab-' + p).addEventListener('click', () => { pane = p; try { localStorage.setItem('kao-units-pane', p) } catch (_) { /* */ } buildEditor(); changed() })
 function buildEditor() {
   const box = $('editor')
-  $('tabs').hidden = sel === ARMY
-  $('edtitle').textContent = sel === ARMY ? 'Army look' : nameOf(sel)
+  $('tabs').hidden = sel === ARMY || sel === RULES
+  $('edtitle').textContent = sel === ARMY ? 'Army look' : sel === RULES ? 'Fight rules' : nameOf(sel)
   for (const p of ['recipe', 'look'] as const) $('tab-' + p).setAttribute('aria-selected', String(p === pane))
-  posing.on = sel !== ARMY && pane === 'look' && bodyOf(sel) !== 'tank'
+  posing.on = sel !== ARMY && sel !== RULES && pane === 'look' && bodyOf(sel) !== 'tank'
+  if (sel === RULES) { buildRules(box); return }
   if (sel === ARMY || pane === 'look') { buildLook(box, sel, changed); return }
   buildRecipe(box)
 }
@@ -258,6 +317,19 @@ function buildRecipe(box: HTMLElement) {
   } else { const p = document.createElement('p'); p.className = 'note'; p.textContent = id === 'rifle' ? '' : 'Game units can’t be deleted: missions use them for olive too.'; box.appendChild(p) }
 }
 
+function buildRules(box: HTMLElement) {
+  box.innerHTML = ''
+  const p = document.createElement('p'); p.className = 'note'; p.textContent = 'Numbers every unit shares. Try them in the Test fight under the fight.'; box.appendChild(p)
+  for (const g of RULE_GROUPS) {
+    h(box, g.title)
+    for (const [k, label] of g.rows) {
+      const def = RULE_DEFAULT[k]
+      if (typeof def === 'boolean') { check(box, label, () => !!ruleGet(k), v => ruleSet(k, v)); continue }
+      const R = ruleRange(def, k.split('.').pop()!)
+      slider(box, label, () => ruleGet(k), v => ruleSet(k, v), R.min, R.max, R.step, def)
+    }
+  }
+}
 
 // ---------------- how a weapon behaves (STATS.families, with this weapon's own overrides) ----------------
 type BKey = keyof Behaviour
@@ -294,16 +366,20 @@ function buildBehaviour(box: HTMLElement, W: Weapon) {
 
 // ---------------- fights ----------------
 const W0 = 640, H0 = 380, LIMIT = 150
-function arena(): MissionDef {
+const POWERS = Object.keys(STATS.powers) as PowerId[]
+/** live: a test fight on screen never ends on its own, so you can keep dropping powers. dug: olive sandbags on the right. */
+function arena(o: { live?: boolean; dug?: boolean } = {}): MissionDef {
+  const obstacles: ObstacleSpec[] = o.dug ? [{ k: 'bags', x: 470, y: 90, w: 10, h: 200 }] : []
   return {
-    id: 'unit-lab', number: 0, name: 'Unit lab', sub: '', biome: 'Desert', pitch: '', size: { w: W0, h: H0 }, mapSeed: 3, obstacles: [], points: [],
+    id: 'unit-lab', number: 0, name: 'Unit lab', sub: '', biome: 'Desert', pitch: '', size: { w: W0, h: H0 }, mapSeed: 3, obstacles, points: [],
     anchors: { rally: { x: 320, y: 360 } }, terrain: { biome: 'desert', seed: 3, wadis: [], tracks: [], tape: { x: 0, y: 0, w: 0, h: 0, label: '' } },
-    music: 'theme1', phoneCamera: { x: 320, y: 190 }, powers: [], standardPowers: [], medals: { speed: [0, 0], carnage: [0, 0, 0], thrift: [0, 0, 0] }, ribbons: [],
+    music: 'theme1', phoneCamera: { x: 320, y: 190 }, powers: POWERS, standardPowers: POWERS, medals: { speed: [0, 0], carnage: [0, 0, 0], thrift: [0, 0, 0] }, ribbons: [],
     briefing: { short: '', tip: '', intro: '', rules: [] },
     setup() {}, tick() {},
     checkEnd(sim) {
-      const k = sim.units.some(u => u.alive && u.side === 'khaki'), o = sim.units.some(u => u.alive && u.side === 'olive')
-      return !o ? 'win' : !k ? 'lose' : null
+      if (o.live) return null
+      const k = sim.units.some(u => u.alive && u.side === 'khaki'), o2 = sim.units.some(u => u.alive && u.side === 'olive')
+      return !o2 ? 'win' : !k ? 'lose' : null
     },
     hud: () => [], endText: () => ({ title: '', text: '' }),
   }
@@ -332,9 +408,76 @@ function setup(mine: string[], theirs: string[], seed: number, swap: boolean, li
   sim.issue(A, 'attack', 550, H0 / 2, true); sim.issue(B, 'attack', 90, H0 / 2, true)
   return sim
 }
+
+// ---------------- test fight: any two armies, powers to drop, 20 fights at once ----------------
+type Army = Record<string, number>
+const FIGHT_STORE = 'kao-units-lab-fight'
+let armies: { khaki: Army; olive: Army } = { khaki: { mg: 2 }, olive: { bazooka: 2 } }, dug = false, testMode = false
+try { const f = JSON.parse(localStorage.getItem(FIGHT_STORE) || 'null'); if (f?.armies) armies = f.armies; if (f?.dug) dug = true; if (f?.test) testMode = true } catch (_) { /* */ }
+const saveFight = () => { try { localStorage.setItem(FIGHT_STORE, JSON.stringify({ armies, dug, test: testMode })) } catch (_) { /* */ } }
+const PRESETS: { label: string; k: Army; o: Army }[] = [
+  { label: 'MG vs bazookas', k: { mg: 2 }, o: { bazooka: 2 } },
+  { label: 'Bazookas vs tank', k: { bazooka: 2 }, o: { tank: 1 } },
+  { label: 'Tank vs MG', k: { tank: 1 }, o: { mg: 2 } },
+  { label: 'Grunts vs tank', k: { rifle: 6 }, o: { tank: 1 } },
+  { label: 'Squad vs squad', k: { rifle: 6 }, o: { rifle: 6 } },
+]
+/** The men of an army, in roster order (units deleted since are left out). */
+const menOf = (a: Army) => Object.keys(T.units).flatMap(k => Array(a[k] ?? 0).fill(k) as string[])
+/** Set up a test fight. Khaki stands on the left; swap puts the olive army on the left. */
+function testSetup(seed: number, swap = false, live = false) {
+  const sim = new Sim(arena({ live, dug }), { seed, events: live, noRifles: true, noAuto: true })
+  const left = menOf(armies[swap ? 'olive' : 'khaki']), right = menOf(armies[swap ? 'khaki' : 'olive'])
+  const col = (list: string[], x: number, dir: number) => list.map((_, i) => {
+    const per = 8, c = Math.floor(i / per), r = i % per, n = Math.min(per, list.length - c * per)
+    return { x: x - dir * c * 34, y: H0 / 2 + (r - (n - 1) / 2) * 40 }
+  })
+  const lx = 90, rx = dug && !swap ? 494 : 550
+  if (left.length) { const A = sim.makeSquad('khaki', 'special', 'Khaki', 'A', col(left, lx, 1), left); sim.issue(A, 'attack', rx, H0 / 2, true) }
+  if (right.length) { const B = sim.makeSquad('olive', 'olive', 'Olive', 'B', col(right, rx, -1), right, { ai: dug && !swap ? 'garrison' : 'assault' }); if (!(dug && !swap)) sim.issue(B, 'attack', lx, H0 / 2, true) }
+  return sim
+}
+function buildArmies() {
+  const box = $('armies'); box.innerHTML = '<span></span><b class="k">Khaki</b><b class="o">Olive</b>'
+  for (const k of Object.keys(T.units)) {
+    const name = document.createElement('span'); name.textContent = nameOf(k); box.appendChild(name)
+    for (const side of ['khaki', 'olive'] as const) {
+      const n = armies[side][k] ?? 0, cell = document.createElement('span'); cell.className = 'count'
+      cell.innerHTML = `<button type="button">−</button><b>${n}</b><button type="button">+</button>`
+      const [minus, plus] = cell.querySelectorAll('button')
+      minus.setAttribute('aria-label', `Fewer ${side} ${nameOf(k)}`); plus.setAttribute('aria-label', `More ${side} ${nameOf(k)}`)
+      minus.addEventListener('click', () => { armies[side][k] = Math.max(0, n - 1); fightChanged() })
+      plus.addEventListener('click', () => { armies[side][k] = Math.min(10, n + 1); fightChanged() })
+      box.appendChild(cell)
+    }
+  }
+}
+const fightChanged = () => { buildArmies(); saveFight(); clearResults(); newFight() }
+for (const p of PRESETS) {
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = p.label
+  b.addEventListener('click', () => { armies = { khaki: { ...p.k }, olive: { ...p.o } }; fightChanged() })
+  $('presets').appendChild(b)
+}
+const dugBox = $('dug') as HTMLInputElement; dugBox.checked = dug
+dugBox.addEventListener('change', () => { dug = dugBox.checked; saveFight(); clearResults(); newFight() })
+
+// the box under the fight: this unit's Matchups, or the Test fight
+function setMode(test: boolean) { testMode = test; saveFight(); showBench(); newFight() }
+$('mt-match').addEventListener('click', () => setMode(false))
+$('mt-test').addEventListener('click', () => setMode(true))
+function showBench() {
+  const oneUnit = sel !== ARMY && sel !== RULES
+  $('mt-match').setAttribute('aria-selected', String(!testMode)); $('mt-test').setAttribute('aria-selected', String(testMode))
+  $('matchpane').hidden = testMode; $('testpane').hidden = !testMode
+  $('match').hidden = testMode || !oneUnit; $('run').hidden = !testMode
+  $('mnote').textContent = testMode ? 'Any two armies. Drop powers on the fight. Run 20 fights for win rates.'
+    : oneUnit ? '10 fights against each call-in squad and a rifle squad. Win rate for your unit.' : 'Matchups are for one unit: pick it on the left.'
+  $('speed').hidden = !testMode
+}
+
 const cv = $('arena') as HTMLCanvasElement
 const rend = new Renderer(cv); rend.hud = false; rend.forceFigures = true
-let sim: Sim, overAt = 0
+let sim: Sim, overAt = 0, speed = 1, startK = false, startO = false
 // the Army look's fight: every game soldier and a tank on each side
 function armyFight() {
   const s = new Sim(arena(), { seed: (Math.random() * 1e9) | 0, events: true, noRifles: true, noAuto: true })
@@ -351,16 +494,22 @@ function armyFight() {
 function newFight() {
   buildFoes()
   const army = sel === ARMY
-  $('foe').hidden = army; $('matchbox').hidden = army
-  if (army) {
-    sim = armyFight(); rend.setSim(sim); rend.view.zoom = 1; rend.centerOn(W0 / 2, H0 / 2); overAt = 0
-    $('verdict').textContent = ''; $('stagetag').textContent = 'Every soldier, khaki vs olive'; return
+  $('foe').hidden = army || testMode
+  if (testMode) {
+    sim = testSetup((Math.random() * 1e9) | 0, false, true); sim.cp = 1e9
+    startK = sim.units.some(u => u.side === 'khaki'); startO = sim.units.some(u => u.side === 'olive')
+    $('stagetag').textContent = 'Test fight: khaki vs olive'
+  } else if (army) {
+    sim = armyFight(); $('stagetag').textContent = 'Every soldier, khaki vs olive'
+  } else {
+    sim = setup(squadOf(sel), foes().find(([k]) => k === foe)![2], (Math.random() * 1e9) | 0, false, true)
+    $('stagetag').textContent = `${nameOf(sel)} (khaki) vs ${foes().find(([k]) => k === foe)![1]} (olive)`
   }
-  sim = setup(squadOf(sel), foes().find(([k]) => k === foe)![2], (Math.random() * 1e9) | 0, false, true)
   rend.setSim(sim); rend.view.zoom = 1; rend.centerOn(W0 / 2, H0 / 2); overAt = 0
-  $('verdict').textContent = ''; $('stagetag').textContent = `${nameOf(sel)} (khaki) vs ${foes().find(([k]) => k === foe)![1]} (olive)`
+  $('verdict').textContent = ''
 }
 $('again').addEventListener('click', newFight)
+$('speed').addEventListener('click', () => { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; $('speed').textContent = `${speed}x` })
 new ResizeObserver(() => { rend.resize(); rend.view.zoom = 1; rend.centerOn(W0 / 2, H0 / 2) }).observe(cv)
 
 // matchups: 10 fights against each opponent, half of them with the ends of the map swapped
@@ -388,20 +537,89 @@ $('match').addEventListener('click', () => {
   setTimeout(step, 0)
 })
 
+// test fights: 20 at once, half of them with the ends of the map swapped so neither colour gets the better start
+let testRun = 0
+function clearResults() { $('results').hidden = true; testRun++ }
+$('run').addEventListener('click', () => {
+  const N = 20, my = ++testRun, res = { k: 0, o: 0, d: 0, t: 0, kLeft: 0, oLeft: 0 }
+  const btn = $('run') as HTMLButtonElement; btn.disabled = true
+  const k0 = menOf(armies.khaki).length, o0 = menOf(armies.olive).length
+  let i = 0, s: Sim | null = null
+  const step = () => {
+    if (my !== testRun) { btn.disabled = false; btn.textContent = 'Run 20 fights'; return }
+    const swap = i % 2 === 1
+    const f = (s ??= testSetup(1000 + i * 7919, swap))
+    // a few milliseconds at a time, so the fight on screen keeps moving
+    const t0 = performance.now()
+    while (!f.over && f.t < LIMIT && performance.now() - t0 < 8) f.tick()
+    if (!f.over && f.t < LIMIT) { setTimeout(step, 0); return }
+    const kSide: Side = swap ? 'olive' : 'khaki', oSide: Side = swap ? 'khaki' : 'olive'
+    const alive = (side: Side) => f.units.filter(u => u.alive && u.side === side).length
+    if (!f.over) res.d++
+    else if ((f.over.result === 'win') !== swap) { res.k++; res.t += f.t } else { res.o++; res.t += f.t }
+    res.kLeft += alive(kSide); res.oLeft += alive(oSide)
+    i++; s = null; btn.textContent = `Fighting ${i} of ${N}…`
+    if (i < N) setTimeout(step, 0)
+    else { btn.disabled = false; btn.textContent = 'Run 20 fights'; showResults(res, N, k0, o0) }
+  }
+  setTimeout(step, 0)
+})
+function showResults(r: { k: number; o: number; d: number; t: number; kLeft: number; oLeft: number }, N: number, k0: number, o0: number) {
+  const pct = (n: number) => Math.round((n / N) * 100)
+  $('bar-k').style.flexGrow = String(r.k); $('bar-d').style.flexGrow = String(r.d); $('bar-o').style.flexGrow = String(r.o)
+  $('bar-k').textContent = r.k ? `Khaki ${pct(r.k)}%` : ''; $('bar-d').textContent = r.d ? `Draw ${pct(r.d)}%` : ''; $('bar-o').textContent = r.o ? `Olive ${pct(r.o)}%` : ''
+  const won = r.k + r.o
+  $('res-text').textContent = [
+    won ? `A fight lasts ${Math.round(r.t / won)} s on average.` : 'Every fight ran out the clock.',
+    `Khaki keeps ${(r.kLeft / N).toFixed(1)} of ${k0} alive, olive ${(r.oLeft / N).toFixed(1)} of ${o0}.`,
+  ].join(' ')
+  $('results').hidden = false
+}
+
+// powers: tap one, then tap the fight. Their numbers and looks are tuned in the powers lab.
+const POWER_NAME: [PowerId | 'mortar', string][] = [...(['arty', 'air', 'heli', 'napalm', 'smoke', 'uav', 'para', 'supply'] as PowerId[]).map(k => [k, POWERS_LOOK[k].name] as [PowerId, string]), ['mortar', 'Olive mortars']]
+let armed: PowerId | 'mortar' | null = null, soundOn = false
+function sound(kind: string, x?: number, _y?: number, r?: number) { if (soundOn && testMode) sfx(kind, x == null ? 1 : 0.8, r) }
+function arm(p: PowerId | 'mortar' | null) {
+  armed = armed === p ? null : p
+  document.querySelectorAll<HTMLElement>('#powers button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.p === armed)))
+  $('ptip').textContent = armed ? `Tap the fight to drop ${POWER_NAME.find(([k]) => k === armed)![1].toLowerCase()}` : 'Pick one, then tap the fight'
+  cv.style.cursor = armed ? 'crosshair' : ''
+}
+for (const [k, label] of POWER_NAME) {
+  const b = document.createElement('button'); b.type = 'button'; b.dataset.p = k; b.textContent = label; b.setAttribute('aria-pressed', 'false')
+  b.addEventListener('click', () => arm(k)); $('powers').appendChild(b)
+}
+$('sound').addEventListener('click', () => { soundOn = !soundOn; if (soundOn) audioInit(); $('sound').textContent = soundOn ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', String(soundOn)) })
+cv.addEventListener('click', e => {
+  if (!armed || !testMode) return
+  audioInit()
+  const r = cv.getBoundingClientRect(), v = rend.view, x = (e.clientX - r.left - v.ox) / v.sc, y = (e.clientY - r.top - v.oy) / v.sc
+  if (armed === 'mortar') { for (let j = 0; j < 5; j++) sim.shells.push({ x: x + sim.R(-80, 80), y: y + sim.R(-70, 70), land: sim.t + 1.5 + j * 1.6 }) }
+  else { sim.powerReadyAt[armed] = 0; sim.cp = 1e9; sim.callPower(armed, { x, y }) } // no cooldowns or costs in the lab
+  arm(null)
+})
+
 function verdict(s: Sim) {
   const k = s.units.filter(u => u.alive && u.side === 'khaki').length, o = s.units.filter(u => u.alive && u.side === 'olive').length
+  if (testMode) {
+    if (startK && startO && (!k || !o)) return `${o ? 'Olive' : 'Khaki'} wins in ${Math.round(s.t)} s, ${o || k} left standing`
+    if ((startK && !k) || (startO && !o)) return `Everyone's down after ${Math.round(s.t)} s`
+    return ''
+  }
   if (!k || !o) return `${o ? 'Olive' : 'Khaki'} wins in ${Math.round(s.t)} s, ${o || k} left standing`
   return ''
 }
 let last = performance.now(), acc = 0
 function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now
-  if (!document.hidden) { acc += dt; let n = 0; while (acc >= DT && n < 20) { if (!sim.over) sim.tick(DT); acc -= DT; n++ } if (n >= 20) acc = 0 }
-  for (const ev of sim.drainEvents()) if (ev.e !== 'radio' && ev.e !== 'banner' && ev.e !== 'end') rend.apply(ev, () => {})
+  if (!document.hidden) { acc += dt * (testMode ? speed : 1); let n = 0; while (acc >= DT && n < 40) { if (!sim.over) sim.tick(DT); acc -= DT; n++ } if (n >= 40) acc = 0 }
+  for (const ev of sim.drainEvents()) if (ev.e !== 'radio' && ev.e !== 'banner' && ev.e !== 'end') rend.apply(ev, sound)
   rend.step(dt); rend.render({ squads: [], all: false }, null)
-  if (!overAt) { const v = verdict(sim); if (v) { overAt = now; $('verdict').textContent = v } } else if (now - overAt > 4000) newFight()
-  drawSheet($('sheet') as HTMLCanvasElement, sel, now / 1000)
-  $('sheettag').textContent = sel === ARMY ? 'Poses · right · left · toward · away' : bodyOf(sel) === 'tank' ? `${nameOf(sel)} · turning` : posing.on ? `${nameOf(sel)} · drag to pose` : nameOf(sel)
+  // a duel starts over a few seconds after it ends; a test fight stays up for more powers
+  if (!overAt) { const v = verdict(sim); if (v) { overAt = now; $('verdict').textContent = v } } else if (!testMode && now - overAt > 4000) newFight()
+  drawSheet($('sheet') as HTMLCanvasElement, sel === RULES ? ARMY : sel, now / 1000)
+  $('sheettag').textContent = sel === ARMY || sel === RULES ? 'Poses · right · left · toward · away' : bodyOf(sel) === 'tank' ? `${nameOf(sel)} · turning` : posing.on ? `${nameOf(sel)} · drag to pose` : nameOf(sel)
   refreshPosing()
   requestAnimationFrame(frame)
 }
@@ -424,21 +642,22 @@ function edits(): Edit[] {
     }
   }
   walk(lookDiff(), ['LOOK'])
+  out.push(...keyEdits(stats, 'STATS', rulesDiff()))
   return out
 }
 wireSend('units', 'Unit lab', edits)
 $('copy').addEventListener('click', async () => {
-  const look = lookDiff(), all = { ...diff(), ...(Object.keys(look).length ? { look } : {}) }
+  const look = lookDiff(), rules = rulesDiff(), all = { ...diff(), ...(Object.keys(look).length ? { look } : {}), ...(Object.keys(rules).length ? { rules } : {}) }
   const text = 'Unit lab (changes from the game):\n' + JSON.stringify(all, null, 2)
   const out = $('copied')
   try { await navigator.clipboard.writeText(text); out.textContent = 'Copied. Paste it to Claude to put it in the game.' }
   catch (_) { const ta = $('copytext') as HTMLTextAreaElement; ta.hidden = false; ta.value = text; ta.select(); out.textContent = 'Copy the text below and paste it to Claude.' }
 })
-$('reset').addEventListener('click', () => { reset(); resetLook(); foe = 'rifle'; pick('rifle'); changed(true); $('copied').textContent = '' })
+$('reset').addEventListener('click', () => { reset(); resetLook(); resetRules(); foe = 'rifle'; pick('rifle'); changed(true); $('copied').textContent = '' })
 $('shuffle').addEventListener('click', () => newShades())
 
 pick('rifle')
 requestAnimationFrame(frame)
 guardSliders()
 attachPosing($('sheet') as HTMLCanvasElement, () => changed())
-;(window as any).__units = { T, diff, lookDiff, pick, handles: () => handlesOf($('sheet') as HTMLCanvasElement) }
+;(window as any).__units = { T, diff, lookDiff, rulesDiff, pick, setMode, get sim() { return sim }, handles: () => handlesOf($('sheet') as HTMLCanvasElement) }

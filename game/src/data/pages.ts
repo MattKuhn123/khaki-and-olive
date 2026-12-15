@@ -6,8 +6,7 @@ export interface SitePage { id: string; path: string; name: string; what: string
 export const GAME: SitePage = { id: 'play', path: 'play/', name: 'Play', what: 'The game' }
 
 export const LABS: SitePage[] = [
-  { id: 'units', path: 'units/', name: 'Units', what: 'Every unit as a recipe: numbers, weapon, kit and look. Watch it fight.' },
-  { id: 'battle', path: 'battle/', name: 'Battle', what: 'Pit two armies against each other and tune every fight number.' },
+  { id: 'units', path: 'units/', name: 'Units', what: 'Every unit as a recipe: numbers, weapon, kit and look. Fight rules, test fights of any two armies, powers to drop.' },
   { id: 'maps', path: 'maps/', name: 'Maps', what: 'Move objectives, cover and olive squads, edit waves, run bot reports.' },
   { id: 'campaign', path: 'campaign/', name: 'Campaign', what: 'Put the missions in order: chapters, their names, and slots still in planning.' },
   { id: 'powers', path: 'powers/', name: 'Powers', what: 'All eight support powers: timings, costs, words, sounds and icons.' },

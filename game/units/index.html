@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Barlow+Condensed:wght@400;500;600;700&display=swap">
 <style>
-/* Layout, made for a PC: the roster on the left; the unit's figure in every pose and its live fight in the middle, with its matchups under them; the unit's Recipe and Look on the right. Narrow screens stack it all and scroll. Same dark table look as the game. */
+/* Layout, made for a PC: the roster on the left; the unit's figure in every pose and its live fight in the middle, with its matchups or a test fight of any two armies under them; the unit's Recipe and Look on the right. Narrow screens stack it all and scroll. Same dark table look as the game. */
 :root{
   --table:#1b1d16; --panel:#24271d; --panel-2:#2d3125; --line:#41463a; --text:#ebe4cf; --muted:#a29c86;
   --khaki:#cdb47b; --olive:#93a35a; --ink:#231f12; --orange:#e27a3b;
@@ -107,6 +107,30 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #copied:empty{display:none}
 #copytext{width:100%;height:110px;background:var(--table);color:var(--text);border:1px solid var(--line);font:12px ui-monospace,monospace}
 #foe{width:auto;max-width:60vw;background:rgba(27,29,22,.9)}
+/* the fights box: this unit's Matchups, or a Test fight of any two armies with powers to drop */
+#mtabs{display:flex;gap:4px}
+#mtabs button{min-height:30px;padding:4px 12px}
+#mtabs button[aria-selected=true]{background:var(--khaki);color:var(--ink);border-color:var(--khaki)}
+#testpane{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1.2fr);gap:14px;align-items:start}
+#armies{display:grid;grid-template-columns:auto auto auto;gap:1px 10px;align-items:center;font-size:14px}
+#armies>b{font-size:12px;letter-spacing:.08em;text-transform:uppercase;text-align:center}
+#armies>b.k{color:var(--khaki)} #armies>b.o{color:var(--olive)}
+#armies .count{display:grid;grid-template-columns:24px 18px 24px;align-items:center;gap:2px}
+#armies .count b{text-align:center;font-variant-numeric:tabular-nums}
+#armies .count button{min-height:22px;padding:0;font-size:16px;line-height:1}
+.tcol{display:flex;flex-direction:column;gap:4px;min-width:0}
+.tcol h2{margin:0}
+.tcol .chips{padding-left:0}
+.tcol .srow.check{padding-left:0}
+.tcol a{color:var(--khaki)}
+.phead{display:flex;align-items:center;gap:8px}
+.phead .note{flex:1;min-width:0}
+#sound{min-height:26px;padding:2px 8px;font-size:12px}
+#powers button[aria-pressed=true]{background:var(--orange);border-color:var(--orange);color:var(--ink)}
+.tbar{display:flex;height:22px;border-radius:3px;overflow:hidden;margin:4px 0;font-weight:700;font-size:13px}
+.tbar span{display:flex;align-items:center;justify-content:center;flex-basis:0;white-space:nowrap;overflow:hidden}
+#bar-k{background:var(--khaki);color:var(--ink)} #bar-d{background:#5a5c4c} #bar-o{background:var(--olive);color:var(--ink)}
+#res-text{margin:0;font-size:14px}
 @media (max-width:1100px){
   body{overflow:auto}
   .app{height:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:auto}
@@ -114,6 +138,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
   #sheetstage{height:min(62vw,420px)}
   #arenastage{aspect-ratio:640/380}
   #roster{flex-direction:row;flex-wrap:wrap}
+  #testpane{grid-template-columns:minmax(0,1fr)}
   .ucard.army{margin-bottom:0}
 }
 </style>
@@ -143,11 +168,28 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
     <canvas id="arena" aria-label="The selected unit fighting an opponent, drawn by the game's renderer"></canvas>
     <span class="tag" id="stagetag">Live fight</span>
     <div id="verdict" role="status"></div>
-    <div class="stagebtns"><select id="foe" aria-label="Opponent"></select><button id="again">New fight</button></div>
+    <div class="stagebtns"><select id="foe" aria-label="Opponent"></select><button id="speed" aria-label="Playback speed" hidden>1x</button><button id="again">New fight</button></div>
   </div>
   <div class="box" id="matchbox">
-    <div class="mhead"><h2>Matchups</h2><p class="note">10 fights against each call-in squad and a rifle squad. Win rate for your unit.</p><button class="primary" id="match">Run matchups</button></div>
-    <div id="matchups"></div>
+    <div class="mhead"><div id="mtabs" role="tablist" aria-label="Fights"><button type="button" role="tab" id="mt-match">Matchups</button><button type="button" role="tab" id="mt-test">Test fight</button></div><p class="note" id="mnote"></p><button class="primary" id="match">Run matchups</button><button class="primary" id="run" hidden>Run 20 fights</button></div>
+    <div id="matchpane"><div id="matchups"></div></div>
+    <div id="testpane" hidden>
+      <div id="armies" aria-label="How many of each unit on each side"></div>
+      <div class="tcol">
+        <h2>Quick matchups</h2>
+        <div class="chips" id="presets"></div>
+        <div class="srow check"><input type="checkbox" id="dug"><label for="dug">Olive dug in behind sandbags</label></div>
+        <div id="results" hidden>
+          <div class="tbar"><span id="bar-k"></span><span id="bar-d"></span><span id="bar-o"></span></div>
+          <p id="res-text"></p>
+        </div>
+      </div>
+      <div class="tcol">
+        <div class="phead"><h2>Powers</h2><span id="ptip" class="note">Pick one, then tap the fight</span><button id="sound" aria-pressed="false">Sound off</button></div>
+        <div class="chips" id="powers"></div>
+        <p class="note">Tune powers in the <a href="../powers/">powers lab</a>.</p>
+      </div>
+    </div>
   </div>
   <div class="edit">
     <h1 id="edtitle"></h1>
