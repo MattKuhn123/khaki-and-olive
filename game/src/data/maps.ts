@@ -133,6 +133,8 @@ export interface CustomMap extends MapBase {
   name: string
   sub: string
   biome: Biome
+  /** the song behind the mission: an id from data/songs.ts (left out: the ground's usual song) */
+  music?: string
   size: { w: number; h: number }
   lines: PaintLine[]
   areas: PaintArea[]

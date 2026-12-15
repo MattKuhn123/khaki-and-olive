@@ -78,7 +78,7 @@ export const TITLE = {
   },
   // The music: the first press starts the theme, Start plays its outro (bar numbers counted from 0).
   music: {
-    theme: 'theme5' as 'theme1' | 'theme2' | 'theme5',
+    theme: 'theme5' as string, // the id of a song in data/songs.ts
     outroFrom: 9,
     outroTo: 10,
   },

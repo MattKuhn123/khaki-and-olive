@@ -1,13 +1,12 @@
 // Sound: everything is generated with Web Audio, nothing downloaded.
 // Ported from the prototype: retro sfx, a garbled walkie-talkie voice, and Matt's BeepBox music.
 import { MusicDirector } from './music-director'
-import songs from './songs.json'
+import { STINGS } from '../data/songs'
+import { themeOf } from './theme'
 import { MASTER, RADIO, SOUNDS, type HumLayer } from '../data/sounds'
 import { radioLength } from './radio-length'
 import type { RadioKind } from '../sim/types'
 
-type Song = { hash: string; layers?: Record<string, number[]> }
-const SONGS = songs as Record<string, Song>
 
 export const AUD = {
   ctx: null as AudioContext | null, on: true, noise: null as AudioBuffer | null, master: null as GainNode | null, rbus: null as AudioNode | null,
@@ -165,7 +164,7 @@ export function musicSync() {
     if (!musicOK()) { if (MUS.md && MUS.playing) MUS.md.stop(); MUS.playing = null; if (MUS.want === 'stinger' || MUS.want === 'outro') MUS.want = null; return }
     if (!MUS.md) MUS.md = new MusicDirector(AUD.ctx!, AUD.ctx!.destination)
     MUS.md.setVolume(MUS_VOL[MUS.level])
-    if (MUS.want && MUS.want !== 'stinger' && MUS.want !== 'outro' && MUS.playing !== MUS.want) { const s = SONGS[MUS.want]; MUS.md.playTheme(s.hash, s.layers); MUS.x = 0; MUS.md.setIntensity(0); MUS.playing = MUS.want }
+    if (MUS.want && MUS.want !== 'stinger' && MUS.want !== 'outro' && MUS.playing !== MUS.want) { const s = themeOf(MUS.want); MUS.md.playTheme(s.hash, s.layers); MUS.x = 0; MUS.md.setIntensity(0); MUS.playing = MUS.want }
     else if (!MUS.want && MUS.playing) { MUS.md.stop(); MUS.playing = null }
   } catch (_) { MUS.playing = null }
 }
@@ -176,7 +175,7 @@ export function musicStop() { if (MUS.playing === 'outro') return; MUS.want = nu
 export function musicTitle(theme: string) { musicTheme(theme); try { MUS.md?.setIntensity(1); MUS.md?._retarget(true) } catch (_) { /* */ } }
 /** End the playing theme with its own outro: finish the bar, jump to bar `from`, stop at bar `to` (0-based). */
 export function musicOutro(from: number, to: number) { if (!MUS.md || !MUS.playing || MUS.playing === 'stinger') return; try { MUS.md.playOutro(from, to); MUS.want = MUS.playing = 'outro' } catch (_) { /* */ } }
-export function musicSting(win: boolean) { if (!MUS.md || !MUS.playing) return; try { MUS.md.playStinger(SONGS[win ? 'victory' : 'defeat'].hash); MUS.want = MUS.playing = 'stinger' } catch (_) { /* */ } }
+export function musicSting(win: boolean) { if (!MUS.md || !MUS.playing) return; try { MUS.md.playStinger(STINGS[win ? 'victory' : 'defeat'].hash); MUS.want = MUS.playing = 'stinger' } catch (_) { /* */ } }
 /** hot: an olive soldier is in sight or someone fired lately. t: game time. */
 export function musicTick(hot: boolean, t: number, live: boolean) {
   const md = MUS.md; if (!md || !MUS.playing) return
