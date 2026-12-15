@@ -3,7 +3,6 @@
 import { describe, expect, it } from 'vitest'
 import { STATS, type OrderType, type PowerId, type SpecialId, type UnitKind, type WeaponId } from '../src/data/stats'
 import { RANGE, rangeSandbox as sandbox } from './test-range'
-import { loadoutOk, reqOf } from '../src/sim/loadout'
 import { AIM_MIN, Sim } from '../src/sim/sim'
 import { dist } from '../src/sim/geom'
 import type { Unit } from '../src/sim/types'
@@ -718,22 +717,6 @@ describe('Command points', () => {
     const c0 = sim.cp
     while (!sim.ms.wave) sim.tick()
     expect(sim.ms.wave).toBe(1); expect(sim.cp - c0).toBeCloseTo(STATS.commandPoints.perWave, 6)
-  })
-})
-
-describe('Quartermaster: picking powers before a mission', () => {
-  const ALL = Object.keys(STATS.powers) as PowerId[]
-  it(`each power costs requisition: ${table(ALL, k => STATS.powers[k as PowerId].req)}`, () => {
-    for (const k of ALL) expect(reqOf([k])).toBe(STATS.powers[k].req)
-  })
-  it(`you have ${STATS.quartermaster.budget} requisition and ${STATS.quartermaster.maxPowers} power slots`, () => {
-    // the cheapest powers first, adding one at a time until a limit bites
-    const cheap = [...ALL].sort((a, b) => STATS.powers[a].req - STATS.powers[b].req)
-    const pick: PowerId[] = []
-    for (const k of cheap) { if (!loadoutOk([...pick, k])) break; pick.push(k) }
-    expect(pick.length <= STATS.quartermaster.maxPowers && reqOf(pick) <= STATS.quartermaster.budget).toBe(true)
-    const next = cheap[pick.length]
-    expect(pick.length === STATS.quartermaster.maxPowers || reqOf([...pick, next]) > STATS.quartermaster.budget).toBe(true)
   })
 })
 

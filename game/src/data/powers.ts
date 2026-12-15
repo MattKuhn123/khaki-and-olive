@@ -34,7 +34,7 @@ export interface PowerLook {
   name: string        // full name: briefing, quartermaster, tooltips
   short: string       // short button label
   key: string         // keyboard shortcut
-  what: string        // one line on the quartermaster card
+  what: string        // one line under its name on the requisition form
   hint: string        // the line shown while the power is armed (may use <b>)
   radio: string       // HQ's radio line when it's called
   callout: string     // the word that floats over the map where it lands
