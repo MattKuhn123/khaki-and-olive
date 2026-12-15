@@ -26,6 +26,7 @@ import { gridFor, inSector, sectorAt, sectorCenter, sectorName } from '../sim/se
 import { BRIDGE_END } from '../sim/jobs'
 import { trapPieces, wirePieces } from '../sim/wire'
 import type { Side, Squad } from '../sim/types'
+import type { BeamView } from './types'
 import { Convoy, polyLen, route, type Route } from './convoy'
 import { garrisons } from './garrisons'
 import { allies, alliesTick } from './allies'
@@ -386,6 +387,46 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     }
   }
 
+  // ---- the light rig's beam (CustomMap.beam) ----
+  type BeamState = { phase: 'idle' | 'wind' | 'fire'; next: number; t0: number; a0: number; a1: number; fired: boolean }
+  const beamOf = (sim: Sim): BeamState => (sim.ms.beam ??= { phase: 'idle', next: M().beam!.firstAt, t0: 0, a0: 0, a1: 0, fired: false })
+  /** The rig: the target the beam comes from, while it still stands. */
+  const rigOf = (sim: Sim) => { const B = M().beam; const t = B ? targetsOf(sim)[B.target] : undefined; return t && !t.dead ? t : null }
+  /** Does the beam's line (from the rig at angle a) touch this spot? */
+  const beamHits = (rig: Pt, a: number, B: NonNullable<CustomMap['beam']>, x: number, y: number) =>
+    segPointDist(rig.x, rig.y, rig.x + Math.cos(a) * B.len, rig.y + Math.sin(a) * B.len, x, y) < B.width / 2
+  function beamTick(sim: Sim, dt: number) {
+    const B = M().beam!, st = beamOf(sim), rig = rigOf(sim)
+    if (!rig) { if (st.fired && st.phase !== 'idle') st.phase = 'idle'; if (!sim.ms.beamDown && targetsOf(sim)[B.target]?.dead) { sim.ms.beamDown = true; sim.alert('CMD', LINES.mission.beamDown, 'beam') } return }
+    if (st.phase === 'idle') {
+      if (sim.t < st.next) return
+      const k = sim.units.filter(u => u.alive && u.side === 'khaki' && !isCargo(u) && u.squad.role !== 'ally')
+      if (!k.length) { st.next = sim.t + 5; return }
+      // it turns toward the nearest khaki man, and sweeps across him
+      const near = k.reduce((a, b) => (Math.hypot(a.x - rig.x, a.y - rig.y) <= Math.hypot(b.x - rig.x, b.y - rig.y) ? a : b))
+      const aim = Math.atan2(near.y - rig.y, near.x - rig.x), half = (B.arc * Math.PI) / 360, dir = sim.R(0, 1) < 0.5 ? -1 : 1
+      st.a0 = aim - dir * half; st.a1 = aim + dir * half; st.phase = 'wind'; st.t0 = sim.t
+      sim.alert('CMD', st.fired ? LINES.mission.beamCharging : LINES.mission.beamFirst, 'beam')
+      if (!st.fired) sim.banner(LINES.banners.beam.title, LINES.banners.beam.text)
+      st.fired = true
+    } else if (st.phase === 'wind') {
+      if (sim.t - st.t0 >= B.windup) { st.phase = 'fire'; st.t0 = sim.t }
+    } else {
+      const k = Math.min(1, (sim.t - st.t0) / B.sweep), a = st.a0 + (st.a1 - st.a0) * k
+      for (const u of sim.units) if (u.alive && u.side === 'khaki' && beamHits(rig, a, B, u.x, u.y)) sim.damage(u, B.dps * dt, 'burn', null)
+      if (k >= 1) { st.phase = 'idle'; st.next = sim.t + B.gap }
+    }
+  }
+  function beamView(sim: Sim): BeamView | null {
+    const B = M().beam; if (!B) return null
+    const t = targetsOf(sim)[B.target]; if (!t) return null
+    const st = beamOf(sim)
+    if (t.dead) return { x: t.x, y: t.y, phase: 'dead', a: 0, a0: 0, a1: 0, k: 0, len: B.len, width: B.width }
+    const k = st.phase === 'wind' ? Math.min(1, (sim.t - st.t0) / B.windup) : st.phase === 'fire' ? Math.min(1, (sim.t - st.t0) / B.sweep) : 0
+    const a = st.phase === 'fire' ? st.a0 + (st.a1 - st.a0) * k : st.a0
+    return { x: t.x, y: t.y, phase: st.phase, a, a0: st.a0, a1: st.a1, k, len: B.len, width: B.width }
+  }
+
   const goalRibbons = (m: CustomMap) => {
     const g = goalOf(m)
     return [...(g === 'escort' ? ['convoy'] : []), ...(m.crossings.some(sapped) ? ['bridge'] : []), 'buster', ...(m.powers.includes('air') ? ['bombs'] : []), 'rain',
@@ -439,6 +480,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
           out.push(`Get at least ${words(m.goal.need, 'truck')} of ${m.goal.trucks} to the end of the road. They only roll with a squad beside them and no olive in sight. Hold your finger on a truck to escort it.`)
           out.push('The lead truck is a command post: fresh squads can join the convoy on the road.')
         }
+        if (g === 'destroy' && m.beam) out.push(`The lens on the ${esc(m.goal.targets[m.beam.target]?.name ?? 'rig')} burns a line across the field every ${m.beam.gap + m.beam.windup + m.beam.sweep} seconds or so. It glows and shows its wedge first: get out of it. Wreck the rig and the light goes out.`)
         if (g === 'destroy') out.push(`Blow up ${words(m.goal.targets.length, 'target')}: shell them, or get men onto one with no olive close by and they set a charge (${STATS.targets.charge} seconds).`)
         if (g === 'survive') out.push(`Hold out for ${mmss(m.goal.survive)}.`)
         if (m.points.some(p => p.base)) out.push('If olive takes your start area, you lose.')
@@ -538,6 +580,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       if ((sim.ms.allyT = (sim.ms.allyT ?? 0) - dt) <= 0) { sim.ms.allyT = 0.5; alliesTick(sim, () => steps().some((st, i) => sim.ms.went[i] == null && st.who?.k === 'new' && st.who.tanks > 0)) }
       const cv = convoyOf(sim); if (cv) { cv.tick(dt); cv.settle() }
       if (sim.ms.targets) targetsTick(sim, dt)
+      if (M().beam && sim.ms.targets) beamTick(sim, dt)
       if (sim.ms.spans?.length) spansTick(sim, dt)
       if (sim.ms.later?.length) laterTick(sim, dt)
     },
@@ -598,7 +641,8 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       return out
     },
     sectorSpots(sim) { return targetsOf(sim).filter(t => !t.dead) },
-    targets(sim) { return targetsOf(sim).map(t => ({ name: t.name, x: t.x, y: t.y, hp: t.hp, maxHp: STATS.targets.hp, charge: t.charge / STATS.targets.charge, dead: t.dead })) },
+    targets(sim) { const rig = M().beam?.target; return targetsOf(sim).map((t, i) => ({ name: t.name, x: t.x, y: t.y, hp: t.hp, maxHp: STATS.targets.hp, charge: t.charge / STATS.targets.charge, dead: t.dead, ...(i === rig ? { rig: true } : {}) })) },
+    beam(sim) { return sim.ms.targets ? beamView(sim) : null },
     hud(sim): Chip[] {
       const m = M(), g = goalOf(m), chips: Chip[] = []
       for (const p of sim.points) {

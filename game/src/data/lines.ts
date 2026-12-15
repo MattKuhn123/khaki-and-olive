@@ -123,6 +123,9 @@ export const LINES = {
     cutOffArmor: "Their armor at {s} can't get across. It's cut off!",
     cutOffMen: "Olive infantry at {s} can't get across.",
     mortarsAt: 'Incoming mortars on {s}! Spread out!',
+    beamCharging: 'The lens is lighting up! Get out of the wedge!',
+    beamFirst: 'It is turning toward us! Stay out of the light!',
+    beamDown: 'The lens is dark! The light is out!',
     mortarsOn: 'Mortars on the {place}! Spread out!',
     mortarsConvoy: 'Mortars on the convoy! Keep rolling!',
     mortars: 'Incoming mortars! Spread out!',
@@ -145,6 +148,7 @@ export const LINES = {
     armor: { title: 'Olive armor', text: 'Tanks are coming. Get bazookas up front.' },
     convoyArmor: { title: 'Olive armor', text: 'A tank is coming for the convoy. Get bazookas up front.' },
     nextObjective: { title: 'Take the {place}', text: 'Ground held. Now take the {place} in {s}.' },
+    beam: { title: 'The lens wakes', text: 'A beam sweeps the field. Stay out of the wedge.' },
     mortarsOn: { title: 'Mortars on the {place}', text: 'Olive artillery is zeroing in. Spread out.' },
   },
   /** The convoy on escort maps: what it says, and the word on its squad card. */
