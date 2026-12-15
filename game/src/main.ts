@@ -2,6 +2,7 @@
 import { BIOMES } from './data/biomes'
 import { AUD, audioInit, cycleMusic, MUS, musicOutro, musicSting, musicStop, musicTheme, musicTick, musicTitle, radioAlarm, radioTag, radioVoice, sfx, toggleSound } from './audio/audio'
 import { ACT_LABEL, LINES } from './data/lines'
+import { applyUiText, ut, utHtml } from './data/ui-text'
 import { hasEngineers, jobAt } from './sim/jobs'
 import { powerText } from './data/powers'
 import { STATS, type PowerId, type SpecialId } from './data/stats'
@@ -94,7 +95,7 @@ function skirmishMission(c: SkCode | null): MissionDef | undefined {
   return skMission
 }
 const isSk = (M: MissionDef) => isSkirmishId(M.id)
-const skLabel = (M: MissionDef) => { const c = codeOfId(M.id); return c ? `Skirmish · ${codeText(c)}` : 'Skirmish' }
+const skLabel = (M: MissionDef) => { const c = codeOfId(M.id); return c ? ut('skirmish.label', { code: codeText(c) }) : ut('skirmish.labelPlain') }
 let mission: MissionDef = (labMap && missionById(labMap)) || MISSIONS[0]
 // the map lab's "Play from this drill" (/play/?maplab=bootcamp&drill=4): boot camp starts at that drill
 const fromDrill = Number(new URLSearchParams(location.search).get('drill'))
@@ -183,10 +184,10 @@ function uiRadio() {
 
 // ---------------- tips (each shows once ever) ----------------
 const TIPS: Record<string, () => [string, string]> = {
-  select: () => ['Give an order', `${touchUI ? 'Tap a squad card, then drag on the ground' : 'Click a squad card, then right-click the ground'} on the map.`],
-  order: () => ['Send them to a spot', `${touchUI ? 'Drag on' : 'Right-drag on'} the ground: the drag's length is how far they may roam, its direction is where they face. ${touchUI ? 'Two fingers move the map.' : ''}`],
-  callin: () => ['Reinforcements', 'Fresh squads arrive on their own and use up your reserves. Run out with nobody left and the mission is lost.'],
-  posts: () => ['Pick where they arrive', `${touchUI ? 'Tap' : 'Click'} a command post's name tag to send fresh squads there.`],
+  select: () => [ut('tips.selectTitle'), ut(touchUI ? 'tips.selectTouch' : 'tips.selectMouse')],
+  order: () => [ut('tips.orderTitle'), ut(touchUI ? 'tips.orderTouch' : 'tips.orderMouse')],
+  callin: () => [ut('tips.reinforceTitle'), ut('tips.reinforce')],
+  posts: () => [ut('tips.postsTitle'), ut(touchUI ? 'tips.postsTouch' : 'tips.postsMouse')],
 }
 let tipsSeen: Record<string, number> = {}; try { tipsSeen = JSON.parse(localStorage.getItem('kao2-tips') || '{}') || {} } catch (_) { /* */ }
 let tipQ: string[] = []
@@ -244,11 +245,11 @@ const cardEls = new Map<Squad, HTMLButtonElement>()
 function buildCards() {
   const box = $('squads'); box.innerHTML = ''; cardEls.clear()
   const all = document.createElement('button'); all.type = 'button'; all.className = 'squad allcard'; all.id = 'sq-all'
-  all.innerHTML = '<span class="sq-name">All</span><span class="sq-order">every squad</span>'; all.addEventListener('click', () => (allSel ? deselect() : selectAll())); box.appendChild(all)
+  all.innerHTML = `<span class="sq-name">${ut('panels.all')}</span><span class="sq-order">${ut('panels.allSub')}</span>`; all.addEventListener('click', () => (allSel ? deselect() : selectAll())); box.appendChild(all)
   if (!sim) return
   for (const sq of sim.squads.filter(s => s.side === 'khaki' && s.role !== 'convoy' && s.role !== 'ally' && s.members.some(m => m.alive))) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'squad' + (sq.role !== 'rifle' ? ' special' : '')
-    const role = sq.role === 'rifle' ? 'Riflemen' : sq.role === 'para' ? 'Paratroopers' : STATS.specials[sq.special!].label
+    const role = sq.role === 'rifle' ? ut('panels.riflemen') : sq.role === 'para' ? ut('panels.paratroopers') : STATS.specials[sq.special!].label
     b.id = 'sq-' + sq.num
     b.innerHTML = `<span class="sq-key">${sq.num}</span><span class="sq-name">${sq.name}</span><span class="sq-tag">${sq.key}</span><span class="sq-role">${role}</span><span class="pips"></span><span class="sq-order"></span>`
     b.addEventListener('click', () => { if (typeTap(sq)) return; if (sq === selected && !allSel && !group) return deselect(); select(sq); const al = sq.members.filter(m => m.alive); if (al.length && rend.view.zoom > 1.05) { const c = centroid(al); rend.centerOn(c.x, c.y - 60) } })
@@ -347,7 +348,7 @@ function ui() {
   if (!theater && !tipsSeen.posts && sim.commandPosts().length > 1) queueTip('posts')
   if (!theater) pumpTips()
   const sub = (b: HTMLElement, txt: string, cd = false) => { const e = b.querySelector('.sub')!; e.textContent = txt; e.classList.toggle('cd', cd) }
-  const sm = sim; $('fieldcap').textContent = `Reserves ${sm.reserves}`
+  const sm = sim; $('fieldcap').textContent = ut('panels.reserves', { n: sm.reserves })
   $('fieldcap').classList.toggle('full', sm.reserves < Math.min(...sm.slots.map(sl => sm.costOf(sl.id)), 99))
   // empty field slots show what is on its way: the next squads to arrive, with how long they wait
   const inc = sm.incoming()
@@ -355,10 +356,10 @@ function ui() {
     const x = inc[i], name = e.querySelector<HTMLElement>('.sq-name'), order = e.querySelector<HTMLElement>('.sq-order')
     e.classList.toggle('next', !!x)
     // the name carries the wait (the activity line is off by default); on phone the tag does
-    const txt = !x ? '\u00a0' : x.blocked === 'reserves' ? `${x.label} · no reserves` : x.blocked === 'full' ? `${x.label} · field full` : x.secs > 0 ? `${x.label} · ${x.secs}s` : `${x.label} · now`
+    const txt = !x ? '\u00a0' : x.blocked === 'reserves' ? ut('panels.slotNoReserves', { label: x.label }) : x.blocked === 'full' ? ut('panels.slotFull', { label: x.label }) : x.secs > 0 ? ut('panels.slotWait', { label: x.label, secs: x.secs }) : ut('panels.slotNow', { label: x.label })
     if (name) name.textContent = txt
     const tag = e.querySelector<HTMLElement>('.sq-tag'); if (tag) tag.textContent = txt
-    if (order) order.textContent = !x ? '\u00a0' : x.blocked === 'reserves' ? 'no reserves' : x.blocked === 'full' ? 'field full' : x.secs > 0 ? `in ${x.secs}s` : 'arriving'
+    if (order) order.textContent = !x ? '\u00a0' : x.blocked === 'reserves' ? ut('panels.waitNoReserves') : x.blocked === 'full' ? ut('panels.waitFull') : x.secs > 0 ? ut('panels.waitSecs', { secs: x.secs }) : ut('panels.waitArriving')
   })
   for (const k of sim.powers) {
     const b = $('sup-' + k) as HTMLButtonElement; if (!b) continue
@@ -378,21 +379,21 @@ function ui() {
   const coText = co ? co.text.replace(/\{Tap\}/g, tap).replace(/\{tap\}/g, tap.toLowerCase()).replace(/\{Hold\}/g, touchUI ? 'Hold on' : 'Right-click').replace(/\{hold\}/g, touchUI ? 'hold on' : 'right-click').replace(/\{Drag\}/g, touchUI ? 'Drag' : 'Right-drag').replace(/\{drag\}/g, touchUI ? 'drag' : 'right-drag')
     .replace(/\{Pan\}/g, touchUI ? 'Drag two fingers' : 'Click and drag').replace(/\{pan\}/g, touchUI ? 'drag two fingers' : 'click and drag')
     .replace(/\{Zoom\}/g, touchUI ? 'Tap + or −' : 'Roll the mouse wheel or click + / −').replace(/\{zoom\}/g, touchUI ? 'tap + or −' : 'roll the mouse wheel or click + / −') : ''
-  const cue = armedPower && sim.request?.k === armedPower ? `<b>Flare up!</b> ${tap} ${powerText(armedPower).name} again to hit the flare, or ${tap.toLowerCase()} the map to aim it yourself.`
-    : coText ? `<b>Drill:</b> ${coText}`
+  const cue = armedPower && sim.request?.k === armedPower ? utHtml('tips.flareUp', { Tap: tap, tap: tap.toLowerCase(), power: powerText(armedPower).name })
+    : coText ? utHtml('tips.drill', { text: coText })
     : armedPower ? powerText(armedPower).hint
-    : flareCue() ? `<b>${sim.request!.sq.name} wants ${powerText(sim.request!.k as PowerId).name}.</b> ${tap} the flashing button to see the flare.`
+    : flareCue() ? utHtml('tips.flareWants', { Tap: tap, tap: tap.toLowerCase(), squad: sim.request!.sq.name, power: powerText(sim.request!.k as PowerId).name })
     : wheelHint
   if (cue !== radioCue) { radioCue = cue; uiRadio() }
   const chip = (txt: string, own: string) => `<span class="chip" data-own="${own}">${txt}</span>`
   $('chips').innerHTML = (hud.top.objectiveChips ? mission.hud(sim).map(c => chip(phone ? c.short : c.text, c.own)).join('') : '')
-    + (hud.top.cpChip ? chip(phone ? `CP ${Math.floor(sim.cp)}` : `CP: ${Math.floor(sim.cp)}`, 'khaki') : '')
-    + chip(phone ? `Res ${sim.reserves}` : `Reserves: ${sim.reserves}`, sim.reserves < Math.min(...sim.slots.map(sl => sim!.costOf(sl.id)), 99) ? 'alert' : 'khaki')
-    + (hud.top.lostChip ? chip(phone ? `Lost ${sim.stats.specialsLost}` : `Specials lost: ${sim.stats.specialsLost}`, sim.stats.specialsLost ? 'alert' : '') : '')
+    + (hud.top.cpChip ? chip(ut(phone ? 'top.cpShort' : 'top.cp', { n: Math.floor(sim.cp) }), 'khaki') : '')
+    + chip(ut(phone ? 'top.reservesShort' : 'top.reserves', { n: sim.reserves }), sim.reserves < Math.min(...sim.slots.map(sl => sim!.costOf(sl.id)), 99) ? 'alert' : 'khaki')
+    + (hud.top.lostChip ? chip(ut(phone ? 'top.lostShort' : 'top.lost', { n: sim.stats.specialsLost }), sim.stats.specialsLost ? 'alert' : '') : '')
   const t = Math.floor(sim.t); if (!theater) $('clock').textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
-  $('pauseBtn').textContent = (theater ? theater.paused : paused) ? (phone ? 'Play' : theater ? 'Play' : 'Resume') : 'Pause'
-  const sp = speedMul === 0.5 ? '½' : String(speedMul); $('speedBtn').textContent = phone ? `${sp}×` : `Speed ${sp}×`; $('soundBtn').textContent = AUD.on ? 'Sound on' : 'Sound off'
-  const ml = { hi: 'loud', lo: 'quiet', off: 'off' }[MUS.level]; $('musicBtn').textContent = `Music ${ml}`; $('sharpBtn').textContent = `Sharpness: ${SHARP[sharpAt].label}`; ($('musicBtn') as HTMLButtonElement).disabled = !AUD.on
+  $('pauseBtn').textContent = (theater ? theater.paused : paused) ? ut(phone || theater ? 'top.play' : 'top.resume') : ut('top.pause')
+  const sp = speedMul === 0.5 ? '½' : String(speedMul); $('speedBtn').textContent = ut(phone ? 'top.speedShort' : 'top.speed', { x: sp }); $('soundBtn').textContent = ut(AUD.on ? 'pause.soundOn' : 'pause.soundOff')
+  const ml = ut({ hi: 'pause.musicLoud', lo: 'pause.musicQuiet', off: 'pause.musicOff' }[MUS.level]); $('musicBtn').textContent = ut('pause.music', { level: ml }); $('sharpBtn').textContent = ut('pause.sharpness', { level: ut('pause.' + SHARP[sharpAt].label) }); ($('musicBtn') as HTMLButtonElement).disabled = !AUD.on
   if (banner && performance.now() > banner.until) { $('banner').hidden = true; banner = null }
   uiTheater()
 }
@@ -415,9 +416,9 @@ function endGame(result: 'win' | 'lose') {
   selected = null; allSel = false; group = null; armedPower = null; musicSting(result === 'win')
   const win = result === 'win', c = fileNo(mission)
   $('stTime').textContent = fmtT(sim.t); $('stK').textContent = String(sim.stats.specialsLost); $('stO').textContent = String(sim.stats.oLost)
-  $('endEyebrow').textContent = mission.coach ? 'Training' : isSk(mission) ? skLabel(mission) : c == null ? `${mission.biome} · Field test` : `${CAMPAIGNS[c].tab} · Chapter ${roman(c + 1)}`
+  $('endEyebrow').textContent = mission.coach ? ut('report.eyebrowTraining') : isSk(mission) ? skLabel(mission) : c == null ? ut('report.eyebrowFieldTest', { biome: mission.biome }) : ut('report.eyebrow', { tab: CAMPAIGNS[c].tab, num: roman(c + 1) })
   $('endOp').textContent = mission.name
-  $('endStamp').textContent = win ? 'Secured' : 'Failed'; $('endStamp').classList.toggle('lost', !win)
+  $('endStamp').textContent = ut(win ? 'report.secured' : 'report.failed'); $('endStamp').classList.toggle('lost', !win)
   const et = mission.endText(sim, result); $('endText').textContent = `${et.title}. ${et.text}`
   const d = mission.coach ? { medals: [], ribbons: [], score: 0 } as unknown as ReturnType<typeof reportData> : reportData(sim)
   // a skirmish keeps nothing: medals for fun, measured against nothing saved
@@ -432,16 +433,16 @@ function endGame(result: 'win' | 'lose') {
   best.ribbons = best.ribbons || []
   const RIB = [['#b0362a', '#d9b44a'], ['#2a2418', '#c9c9c0'], ['#4a5629', '#d9b44a'], ['#2f5d8a', '#ece0bd'], ['#8f7a48', '#231f12'], ['#b0362a', '#2f5d8a']]
   $('ribbons').innerHTML = d.ribbons.map((r, i) => { if (r.on && !best.ribbons.includes(r.id)) best.ribbons.push(r.id); const [r1, r2] = RIB[i % RIB.length]; return `<div class="drib ${r.on ? 'on' : ''}" style="--r1:${r1};--r2:${r2}"><i></i><span><b>${r.name}</b> · <small>${r.how}</small></span></div>` }).join('')
-  $('ribCount').textContent = `Commendations · ${d.ribbons.filter(r => r.on).length} of ${d.ribbons.length}`
+  $('ribCount').textContent = ut('report.commendations', { on: d.ribbons.filter(r => r.on).length, n: d.ribbons.length })
   if (!isSk(mission)) try { localStorage.setItem(`kao2-best-${mission.id}`, JSON.stringify(best)) } catch (_) { /* */ }
   // what this win opened in the campaign
   const opened = newlyOpened(before, progress()).map(id => {
     const ci = CAMPAIGNS.findIndex(c => c.slots.some(s => 'mission' in s && s.mission === id)), M = MISSIONS.find(m => m.id === id)!
-    return ci > 0 && before.chapters[ci] === 'locked' ? `Chapter ${roman(ci + 1)}, ${CAMPAIGNS[ci].tab}, open` : `${M.name.replace(/^Operation\s+/i, '')} open`
+    return ci > 0 && before.chapters[ci] === 'locked' ? ut('report.chapterOpen', { num: roman(ci + 1), tab: CAMPAIGNS[ci].tab }) : ut('report.opOpen', { name: M.name.replace(/^Operation\s+/i, '') })
   })
   if (mission.coach) { $('medals').innerHTML = ''; $('ribbons').innerHTML = ''; $('ribCount').textContent = '' }
-  $('bestNote').textContent = isSk(mission) ? '' : [news.length ? `new best: ${news.join(', ')}!` : '', ...opened.map(o => o + '!')].filter(Boolean).join(' · ')
-  $('endMissions').textContent = isSk(mission) ? 'Skirmish' : 'Operations'; $('skNew').hidden = !isSk(mission)
+  $('bestNote').textContent = isSk(mission) ? '' : [news.length ? ut('report.newBest', { list: news.join(', ') }) : '', ...opened.map(o => o + '!')].filter(Boolean).join(' · ')
+  $('endMissions').textContent = ut(isSk(mission) ? 'report.skirmish' : 'report.operations'); $('skNew').hidden = !isSk(mission)
   setTimeout(() => { $('end').hidden = false }, 1500)
   ui()
 }
@@ -489,7 +490,7 @@ function uiTheater() {
   if (document.activeElement !== thScrub || T.seekTo == null) thScrub.value = String(Math.floor(at))
   thScrub.style.setProperty('--p', `${Math.min(100, (at / Math.max(1, end)) * 100).toFixed(1)}%`)
   $('clock').textContent = `${fmtT(at)} / ${fmtT(end)}`
-  $('thTime').textContent = T.seekTo != null ? 'Winding…' : T.play.done ? (s.over ? (s.over.result === 'win' ? 'Secured' : 'Failed') : 'Left here') : T.paused ? 'Paused' : 'Fog lifted'
+  $('thTime').textContent = ut(T.seekTo != null ? 'panels.winding' : T.play.done ? (s.over ? (s.over.result === 'win' ? 'panels.secured' : 'panels.failed') : 'panels.leftHere') : T.paused ? 'panels.paused' : 'panels.fogLifted')
 }
 function theaterFrame(dt: number) {
   const T = theater!, s = T.play.sim
@@ -582,8 +583,8 @@ cv.addEventListener('pointermove', e => {
       drag.moved = true; lpCancel()
       if (!sim || !running || sim.over) { drag.lock = true; return }
       if (!(selected && selected.members.some(m => m.alive))) {
-        drag.lock = true; wheelHint = 'Pick a squad to give orders, or hold to sweep up several. Two fingers move the map.'
-        setTimeout(() => { if (wheelHint.startsWith('Pick a squad')) { wheelHint = ''; ui() } }, 4000); ui(); return
+        drag.lock = true; const hint = wheelHint = ut('tips.pickFirst')
+        setTimeout(() => { if (wheelHint === hint) { wheelHint = ''; ui() } }, 4000); ui(); return
       }
       drag.lpFired = true; pressOrder(drag.sx, drag.sy, e.pointerId)
       if (spotDrag) { spotDrag.to = toWorld(e.clientX, e.clientY); spotDrag.moved = true; updateSpotAim() } else drag.lock = true
@@ -750,12 +751,13 @@ function finishSpot() {
 $('pauseBtn').addEventListener('click', () => theater ? theaterPause() : (paused && $('pf').hidden ? (paused = false, ui()) : openPause('orders')))
 let restartArm = 0
 // a two-tap guard on the buttons that throw the operation away
-function armed(id: string, label: string, sure: string) {
+function armed(id: string, key: string) {
+  const label = ut(key), sure = ut('pause.sure')
   const b = $(id)
   if (performance.now() > restartArm) { restartArm = performance.now() + 3000; b.textContent = sure; b.classList.add('warn'); setTimeout(() => { b.textContent = label; b.classList.remove('warn') }, 3000); return false }
   restartArm = 0; b.textContent = label; b.classList.remove('warn'); return true
 }
-$('restartBtn').addEventListener('click', () => { if (armed('restartBtn', 'Restart', 'Confirm?')) { $('pf').hidden = true; startGame(loadout) } })
+$('restartBtn').addEventListener('click', () => { if (armed('restartBtn', 'pause.restart')) { $('pf').hidden = true; startGame(loadout) } })
 // normal, fast, then slow for more reaction time (Matt's ask): 1x -> 2x -> half speed -> 1x
 $('speedBtn').addEventListener('click', () => { if (theater) return theaterSpeed(); speedMul = speedMul === 1 ? 2 : speedMul === 2 ? 0.5 : 1; ui() })
 $('soundBtn').addEventListener('click', () => { toggleSound(); ui() })
@@ -792,13 +794,14 @@ function manualPage(i: number) {
   document.querySelectorAll<HTMLElement>('.bpage').forEach(el => { el.hidden = +el.dataset.p! !== bPage })
   document.querySelectorAll('.btab').forEach(el => el.setAttribute('aria-selected', String(+(el as HTMLElement).dataset.p! === bPage)))
 }
-function briefQuick() { manualTo($('briefBody')); card().classList.remove('manual-mode'); $('briefBody').scrollTop = 0; $('beginBtn').textContent = 'Okay' }
+function briefQuick() { manualTo($('briefBody')); card().classList.remove('manual-mode'); $('briefBody').scrollTop = 0; $('beginBtn').textContent = ut('brief.okay') }
 function briefShow(i: number) {
   manualTo($('briefBody')); card().classList.add('manual-mode'); manualPage(i)
-  $('briefBody').scrollTop = 0; $('beginBtn').textContent = bPage < B_PAGES - 1 ? 'Next ›' : 'Okay'
+  $('briefBody').scrollTop = 0; $('beginBtn').textContent = ut(bPage < B_PAGES - 1 ? 'brief.next' : 'brief.okay')
 }
 document.querySelectorAll<HTMLElement>('.btab').forEach(el => el.addEventListener('click', () => { if ($('pf').hidden) briefShow(+el.dataset.p!); else { manualPage(+el.dataset.p!); $('pfSheet').scrollTop = 0 } }))
 $('bPrev').addEventListener('click', () => (bPage ? briefShow(bPage - 1) : briefQuick()))
+applyUiText()
 document.querySelectorAll('.order-word').forEach(el => { const w = touchUI ? 'drag on' : 'right-drag on'; el.textContent = el.classList.contains('cap') ? w[0].toUpperCase() + w.slice(1) : w })
 if (!touchUI) document.querySelectorAll('.tap-word').forEach(el => (el.textContent = el.textContent === 'tap' ? 'click' : 'Click'))
 document.querySelectorAll<HTMLElement>('[data-stat]').forEach(el => { el.textContent = String(el.dataset.stat!.split('.').reduce((o: any, k) => o?.[k], STATS)) })
@@ -823,12 +826,12 @@ function fillBrief() {
   $('bName').innerHTML = /^Operation\s/i.test(mission.name) ? `Operation<br>${name.replace(/[&<>]/g, '')}` : name.replace(/[&<>]/g, '')
   $('bOrders').textContent = B.orders
   if (sim) drawBriefMap($('bMap'), mission, sim, [rend.terrain, rend.scrubLayer], B.marks)
-  $('bMission').innerHTML = mission.briefing.intro + (mission.briefing.tip ? `<p class="sub">Tip: ${mission.briefing.tip}</p>` : '')
+  $('bMission').innerHTML = mission.briefing.intro + (mission.briefing.tip ? `<p class="sub">${ut('brief.tip', { tip: mission.briefing.tip })}</p>` : '')
   const c = fileNo(mission)
-  $('briefEyebrow').textContent = mission.coach ? 'Training · Boot camp' : isSk(mission) ? skLabel(mission) : c == null ? `${mission.biome} · Field test` : `Chapter ${roman(c + 1)} · ${CAMPAIGNS[c].tab}`
-  $('toMissions').textContent = isSk(mission) ? '‹ Skirmish' : '‹ Operations'
+  $('briefEyebrow').textContent = mission.coach ? ut('brief.eyebrowTraining') : isSk(mission) ? skLabel(mission) : c == null ? ut('brief.eyebrowFieldTest', { biome: mission.biome }) : ut('brief.eyebrow', { num: roman(c + 1), tab: CAMPAIGNS[c].tab })
+  $('toMissions').textContent = ut(isSk(mission) ? 'brief.backSkirmish' : 'brief.back')
   $('brandSub').textContent = `${mission.name} · ${mission.sub.toLowerCase()}`
-  $('bPowers').innerHTML = '<tr><th>Power</th><th>Cost</th><th>What it does</th></tr>' + mission.powers.map(k => { const P = STATS.powers[k] as any; return `<tr><td>${powerText(k).name}</td><td>${P.kind === 'timer' ? P.cooldown + ' s' : P.cost + ' CP'}</td><td>${powerText(k).what}</td></tr>` }).join('')
+  $('bPowers').innerHTML = `<tr><th>${ut('manual.powerHead')}</th><th>${ut('manual.costHead')}</th><th>${ut('manual.doesHead')}</th></tr>` + mission.powers.map(k => { const P = STATS.powers[k] as any; return `<tr><td>${powerText(k).name}</td><td>${P.kind === 'timer' ? ut('manual.powerSecs', { n: P.cooldown }) : ut('manual.powerCp', { n: P.cost })}</td><td>${powerText(k).what}</td></tr>` }).join('')
 }
 
 // ---------------- pause: the orders folder ----------------
@@ -838,12 +841,12 @@ function openPause(tab: 'orders' | 'radio' | 'manual') {
   paused = true; if (tab === 'manual' && (pfTab !== 'manual' || $('bTabs').parentElement !== $('pfManual'))) { manualTo($('pfManual')); manualPage(0) }
   pfTab = tab
   const B = briefingFor(mission)
-  $('pfClock').textContent = `Paused · ${$('clock').textContent}`; $('pfOp').textContent = mission.biome
+  $('pfClock').textContent = ut('pause.paused', { clock: $('clock').textContent! }); $('pfOp').textContent = mission.biome
   $('pfName').textContent = mission.name; $('pfOrders').textContent = B.orders
   drawBriefMap($('pfMap'), mission, sim, [rend.terrain, rend.scrubLayer], B.marks)
   // the objectives as a checklist: ticked once khaki holds them
   // the checklist lists the points to take: chips like "Well: khaki", "Radio Mast: contested"
-  $('pfChecks').innerHTML = mission.hud(sim).map(c => /^(.+): (khaki|olive|contested|neutral)$/.exec(c.text)).filter(Boolean).map(m => { const ours = m![2] === 'khaki'; return `<div><i>${ours ? '✓' : ''}</i>${ours ? 'Hold' : 'Take'} the ${m![1]}</div>` }).join('')
+  $('pfChecks').innerHTML = mission.hud(sim).map(c => /^(.+): (khaki|olive|contested|neutral)$/.exec(c.text)).filter(Boolean).map(m => { const ours = m![2] === 'khaki'; return `<div><i>${ours ? '✓' : ''}</i>${ut(ours ? 'pause.hold' : 'pause.take', { name: m![1] })}</div>` }).join('')
   document.querySelectorAll<HTMLElement>('#pf .ctab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.t === tab)))
   document.querySelectorAll<HTMLElement>('#pf .pf-sec').forEach(s => { s.hidden = s.dataset.t !== tab })
   $('pfSheet').scrollTop = 0; $('pf').hidden = false; ui()
@@ -851,7 +854,7 @@ function openPause(tab: 'orders' | 'radio' | 'manual') {
 function closePause() { $('pf').hidden = true; paused = false; ui() }
 document.querySelectorAll<HTMLElement>('#pf .ctab').forEach(b => b.addEventListener('click', () => openPause(b.dataset.t as 'orders' | 'radio' | 'manual')))
 $('pfBack').addEventListener('click', closePause)
-$('pfAbandon').addEventListener('click', () => { if (armed('pfAbandon', 'Quit', 'Confirm?')) { $('pf').hidden = true; paused = false; openMissions() } })
+$('pfAbandon').addEventListener('click', () => { if (armed('pfAbandon', 'pause.quit')) { $('pf').hidden = true; paused = false; openMissions() } })
 
 // ---------------- quartermaster: requisition form QM-7, a read-only look at what the mission issues ----------------
 function openQM() {
@@ -862,11 +865,11 @@ function renderQM() {
   $('qmOp').textContent = mission.name.replace(/^Operation\s+/i, '')
   $('qmPowers').innerHTML = loadout.length ? loadout.map(k => {
     const P = STATS.powers[k] as any
-    return `<div class="qrow"><span><b>${powerText(k).name}</b><small>${powerText(k).what}</small></span><span class="iss">${P.kind === 'timer' ? `timer ${P.cooldown}s` : `${P.cost} CP`}</span></div>`
-  }).join('') : `<div class="qrow"><span><b>None</b><small>No support this time.</small></span><span></span></div>`
+    return `<div class="qrow"><span><b>${powerText(k).name}</b><small>${powerText(k).what}</small></span><span class="iss">${P.kind === 'timer' ? ut('qm.timer', { n: P.cooldown }) : ut('qm.cp', { n: P.cost })}</span></div>`
+  }).join('') : `<div class="qrow"><span><b>${ut('qm.none')}</b><small>${ut('qm.noneSub')}</small></span><span></span></div>`
   const ids = (mission.specials ?? Object.keys(STATS.specials)).filter(k => sim?.roster.includes(k))
-  $('qmSquads').innerHTML = `<div class="qrow"><span><b>Riflemen</b><small>Cheap grunts, arrive on their own</small></span><span class="iss">costs ${STATS.riflemen.cost}</span></div>`
-    + ids.map(k => { const S = STATS.specials[k]; return `<div class="qrow"><span><b>${S.label}</b><small>${S.beats}</small></span><span class="iss">costs ${S.cost}</span></div>` }).join('')
+  $('qmSquads').innerHTML = `<div class="qrow"><span><b>${ut('qm.riflemen')}</b><small>${ut('qm.rifleSub')}</small></span><span class="iss">${ut('qm.costs', { n: STATS.riflemen.cost })}</span></div>`
+    + ids.map(k => { const S = STATS.specials[k]; return `<div class="qrow"><span><b>${S.label}</b><small>${S.beats}</small></span><span class="iss">${ut('qm.costs', { n: S.cost })}</span></div>` }).join('')
 }
 $('qmDeploy').addEventListener('click', () => startGame(loadout))
 $('qmBack').addEventListener('click', () => { $('qm').hidden = true; $('brief').hidden = false; briefQuick() })
@@ -921,34 +924,34 @@ try { Object.assign(skFilter, JSON.parse(localStorage.getItem('kao2-skirmish') |
 let skRecent: string[] = []
 try { skRecent = JSON.parse(localStorage.getItem('kao2-skirmish') || '{}').recent ?? [] } catch (_) { /* */ }
 const skSave = () => { try { localStorage.setItem('kao2-skirmish', JSON.stringify({ filter: skFilter, recent: skRecent.slice(-12) })) } catch (_) { /* */ } }
-const SK_WORD: Record<string, string> = { ...Object.fromEntries(Object.entries(BIOMES).map(([k, v]) => [k, v.name])), hold: 'Hold', destroy: 'Destroy', escort: 'Escort', survive: 'Survive', easy: 'Light', medium: 'Normal', hard: 'Heavy' }
+const SK_WORD: Record<string, string> = { ...Object.fromEntries(Object.entries(BIOMES).map(([k, v]) => [k, v.name])), hold: ut('skirmish.hold'), destroy: ut('skirmish.destroy'), escort: ut('skirmish.escort'), survive: ut('skirmish.survive'), easy: ut('skirmish.light'), medium: ut('skirmish.normal'), hard: ut('skirmish.heavy') }
 function renderSkirmish() {
   const row = (label: string, k: keyof SkFilter, opts: readonly string[]) =>
-    `<div class="skrow"><span class="tsmall">${label}</span><div class="skchips" role="group" aria-label="${label}">${['', ...opts].map(o => `<button type="button" class="skchip" data-k="${k}" data-v="${o}" aria-pressed="${(skFilter[k] ?? '') === o}">${o ? SK_WORD[o] : 'Any'}</button>`).join('')}</div></div>`
+    `<div class="skrow"><span class="tsmall">${label}</span><div class="skchips" role="group" aria-label="${label}">${['', ...opts].map(o => `<button type="button" class="skchip" data-k="${k}" data-v="${o}" aria-pressed="${(skFilter[k] ?? '') === o}">${o ? SK_WORD[o] : ut('skirmish.any')}</button>`).join('')}</div></div>`
   const n = dealCode(SKIRMISH_CODES, skFilter, Math.random) ? 1 : 0
-  $('msSheet').innerHTML = `<div class="tsmall"><button type="button" class="dlink skback" id="skBack">‹ Campaign</button></div><h2 class="stencil camp-h">Skirmish</h2>`
-    + row('Ground', 'biome', SK_BIOMES) + row('Goal', 'goal', SK_GOALS) + row('Olive forces', 'tier', SK_TIERS)
-    + `<button type="button" class="skgo" id="skGo"${n ? '' : ' disabled'}>${n ? 'Random battle' : 'No maps like that yet'}</button>`
-    + `<form class="skcode" id="skForm"><input id="skCode" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="Battle code, e.g. DUNE-0042" aria-label="Battle code"><button type="submit">Play</button></form>`
-    + `<div class="sheet-foot"><span id="skNote">${skRecent.length ? `Last: ${skRecent[skRecent.length - 1]}` : 'One tap, one fight. Nothing is saved.'}</span><span class="pencil-w">no medals kept</span></div>`
+  $('msSheet').innerHTML = `<div class="tsmall"><button type="button" class="dlink skback" id="skBack">${ut('skirmish.back')}</button></div><h2 class="stencil camp-h">${ut('skirmish.title')}</h2>`
+    + row(ut('skirmish.ground'), 'biome', SK_BIOMES) + row(ut('skirmish.goal'), 'goal', SK_GOALS) + row(ut('skirmish.forces'), 'tier', SK_TIERS)
+    + `<button type="button" class="skgo" id="skGo"${n ? '' : ' disabled'}>${ut(n ? 'skirmish.random' : 'skirmish.none')}</button>`
+    + `<form class="skcode" id="skForm"><input id="skCode" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="${ut('skirmish.codeHint')}" aria-label="${ut('skirmish.codeHint')}"><button type="submit">${ut('skirmish.codePlay')}</button></form>`
+    + `<div class="sheet-foot"><span id="skNote">${skRecent.length ? ut('skirmish.last', { code: skRecent[skRecent.length - 1] }) : ut('skirmish.fresh')}</span><span class="pencil-w">${ut('skirmish.noMedals')}</span></div>`
   $('msSheet').querySelectorAll<HTMLElement>('.skchip').forEach(b => b.addEventListener('click', () => { (skFilter as any)[b.dataset.k!] = b.dataset.v || null; skSave(); renderSkirmish() }))
   $('skBack').addEventListener('click', () => { skOpen = false; renderMissions() })
   $('skGo').addEventListener('click', () => { const c = dealCode(SKIRMISH_CODES, skFilter, Math.random, skRecent); if (c) playSkirmish(c) })
   $('skForm').addEventListener('submit', e => {
     e.preventDefault(); const c = parseCode(($('skCode') as HTMLInputElement).value)
-    if (c) playSkirmish(c); else $('skNote').textContent = 'That isn\'t a battle code. Try DUNE-0042.'
+    if (c) playSkirmish(c); else $('skNote').textContent = ut('skirmish.badCode')
   })
 }
 function playSkirmish(c: SkCode) {
   skRecent = [...skRecent.filter(x => x !== codeText(c)), codeText(c)]; skSave()
   // making the map takes a moment on a phone: show it's happening first
-  const go = $('msSheet').querySelector<HTMLButtonElement>('#skGo'); if (go) { go.textContent = 'Drawing up the map…'; go.disabled = true }
+  const go = $('msSheet').querySelector<HTMLButtonElement>('#skGo'); if (go) { go.textContent = ut('skirmish.drawing'); go.disabled = true }
   setTimeout(() => pickMission(`sk-${codeText(c).toLowerCase()}`), 30)
 }
 function renderMissions() {
   // missions made in the map lab that no campaign lists yet get a tab of their own
   const loose = MISSIONS.filter(M => fileNo(M) == null)
-  const tabs = [...CAMPAIGNS.map(c => c.tab), ...(loose.length ? ['Field tests'] : [])]
+  const tabs = [...CAMPAIGNS.map(c => c.tab), ...(loose.length ? [ut('ops.fieldTests')] : [])]
   if (msTab >= tabs.length) msTab = 0
   renderSlips()
   $('msTabs').hidden = skOpen
@@ -964,29 +967,29 @@ function renderMissions() {
   if (msTab < CAMPAIGNS.length) {
     const c = CAMPAIGNS[msTab]
     const shut = P.chapters[msTab] === 'locked'
-    html += `<div class="tsmall">Chapter ${roman(msTab + 1)} of ${roman(CAMPAIGNS.length)} · ${c.tab}</div><h2 class="stencil camp-h">${c.title}</h2><p class="camp-line">${shut ? `Clear chapter ${roman(msTab)}, ${CAMPAIGNS[msTab - 1].tab}, first.` : c.line}</p>`
+    html += `<div class="tsmall">${ut('ops.chapter', { num: roman(msTab + 1), total: roman(CAMPAIGNS.length), tab: c.tab })}</div><h2 class="stencil camp-h">${c.title}</h2><p class="camp-line">${shut ? ut('ops.chapterShut', { num: roman(msTab), tab: CAMPAIGNS[msTab - 1].tab }) : c.line}</p>`
     let nextShown = false
     c.slots.forEach((s, i) => {
       const M = 'mission' in s ? MISSIONS.find(m => m.id === s.mission) ?? null : null
-      if (!M) { html += row(i + 1, null, '(in planning)', 'plan' in s ? s.plan : s.where, '<span class="soon">soon</span>'); return }
+      if (!M) { html += row(i + 1, null, ut('ops.planning'), 'plan' in s ? s.plan : s.where, `<span class="soon">${ut('ops.soon')}</span>`); return }
       const best = bestOf(M.id), won = isWon(best), locked = P.missions[M.id] === 'locked'; total++; if (won) done++
-      const right = locked ? '<span class="soon">locked</span>' : won || nextShown ? medalDots(best) : '<span class="next">next →</span>'
+      const right = locked ? `<span class="soon">${ut('ops.locked')}</span>` : won || nextShown ? medalDots(best) : `<span class="next">${ut('ops.next')}</span>`
       if (!won && !locked) nextShown = true
       html += row(i + 1, locked ? null : M, M.name.replace(/^Operation\s+/i, ''), 'where' in s ? s.where : M.sub, right)
     })
   } else {
-    html += `<div class="tsmall">Unassigned</div><h2 class="stencil camp-h">Field tests</h2><p class="camp-line">Operations no campaign lists yet.</p>`
+    html += `<div class="tsmall">${ut('ops.unassigned')}</div><h2 class="stencil camp-h">${ut('ops.fieldTests')}</h2><p class="camp-line">${ut('ops.fieldTestsLine')}</p>`
     loose.forEach((M, i) => { total++; if (isWon(bestOf(M.id))) done++; html += row(i + 1, M, M.name.replace(/^Operation\s+/i, ''), M.sub, medalDots(bestOf(M.id))) })
   }
-  html += `<div class="sheet-foot"><span>${playtest ? '<b class="ptest">Playtest</b> · every operation open.' : 'Tap an operation to open its orders.'}</span><span class="pencil-w">${done} of ${total} done</span></div>`
+  html += `<div class="sheet-foot"><span>${playtest ? `<b class="ptest">${ut('ops.playtestTag')}</b> · ${ut('ops.playtestRest')}` : ut('ops.tapToOpen')}</span><span class="pencil-w">${ut('ops.done', { done, total })}</span></div>`
   $('msSheet').innerHTML = html
   $('msSheet').querySelectorAll<HTMLElement>('.op[data-m]').forEach(b => b.addEventListener('click', () => pickMission(b.dataset.m!)))
 }
 /** Boot camp and Skirmish: slips above the campaign tabs. Boot camp says "start here" until it's been done once. */
 function renderSlips() {
   const bootDone = isWon(bestOf(bootcamp.id))
-  $('msBoot').innerHTML = `<button type="button" class="op" data-m="${bootcamp.id}"><span>00</span><span><b>Boot camp</b><small>${bootcamp.sub}</small></span><span>${bootDone ? '<span class="soon">done ✓</span>' : '<span class="next">start here →</span>'}</span></button>`
-    + `<button type="button" class="op skslip" id="skSlip" aria-pressed="${skOpen}"><span>?</span><span><b>Skirmish</b><small>A new fight every time</small></span><span>${skOpen ? '<span class="soon">open</span>' : '<span class="next">→</span>'}</span></button>`
+  $('msBoot').innerHTML = `<button type="button" class="op" data-m="${bootcamp.id}"><span>00</span><span><b>${ut('ops.bootCamp')}</b><small>${bootcamp.sub}</small></span><span>${bootDone ? `<span class="soon">${ut('ops.bootDone')}</span>` : `<span class="next">${ut('ops.bootStart')}</span>`}</span></button>`
+    + `<button type="button" class="op skslip" id="skSlip" aria-pressed="${skOpen}"><span>?</span><span><b>${ut('ops.skirmishSlip')}</b><small>${ut('ops.skirmishSub')}</small></span><span>${skOpen ? `<span class="soon">${ut('ops.slipOpen')}</span>` : `<span class="next">${ut('ops.slipGo')}</span>`}</span></button>`
   $('msBoot').querySelector<HTMLElement>('.op')!.addEventListener('click', () => pickMission(bootcamp.id))
   $('skSlip').addEventListener('click', () => { skOpen = !skOpen; renderMissions() })
 }

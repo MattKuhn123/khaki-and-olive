@@ -894,6 +894,17 @@ Regenerate with `npm run rulebook`.
 - ✓ A convoy halts when tank traps stand across its road 26 px ahead of a truck, and rolls on once engineers blow them
 - ✓ The briefing says so
 
+## Menu and screen wording: one file the menus lab can reword
+
+- ✓ Every word has a note in the lab saying where it shows, and every note has its word
+- ✓ A word uses only the blanks the game fills in for it (anything else would show as {braces} on screen)
+- ✓ No word is empty, and every blank the lab offers has a sample and a word of help
+- ✓ The game reads every word from the file and asks for no word that is not there
+- ✓ Blanks are filled by name, and device words become markup the game swaps for tap or click
+- ✓ The static screens are filled from the file when the page starts
+- ✓ The game says what the file says: reword a medal and the report changes with it
+- ✓ Medal goals read as they always did
+
 ## Barbed wire
 
 - ✓ Men can't get through it anywhere along it; tanks and trucks can

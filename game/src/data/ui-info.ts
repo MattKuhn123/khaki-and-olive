@@ -1,0 +1,143 @@
+// What the menus lab says about each word in ui-text.ts: where it shows, and which blanks it may use.
+// Not settings: the wording itself lives in ui-text.ts. A rulebook test (test/ui-text.test.ts) checks every
+// word has its note here, uses only its blanks, and is really read by the game.
+
+/** [where it shows, ...blanks the game fills in]; a plain string has no blanks. */
+export type UiNote = string | [string, ...string[]]
+export interface UiGroupInfo { title: string; note: string; lines: Record<string, UiNote> }
+
+/** Made-up values the lab puts in the blanks to show a word as it would read. */
+export const UI_SAMPLE: Record<string, string> = {
+  x: '2', n: '3', label: 'Rifles 2', secs: '12', num: 'II', total: 'IV', tab: 'Desert', name: 'Well', biome: 'Desert', done: '4', code: 'DUNE-0042',
+  tip: 'Keep the tank behind the MGs.', clock: '03:25', level: 'loud', list: 'speed, carnage', on: '3', t: '2:30', power: 'Airstrike',
+  squad: 'Rifles 1', text: 'Tap a squad.', Tap: 'Tap', tap: 'tap', 'drag on': 'drag on', 'Drag on': 'Drag on',
+}
+/** What each blank stands for, for the lab's help line. */
+export const UI_BLANK_HELP: Record<string, string> = {
+  x: 'the speed, like 2 or ½', n: 'a number', label: "a squad's name", secs: 'seconds', num: 'a chapter number in Roman numerals, like II',
+  total: 'how many chapters there are, in Roman numerals', tab: "a chapter's tab name, like Desert", name: 'a name', biome: "the ground's name",
+  done: 'operations done', code: 'a battle code', tip: "the mission's tip", clock: 'the battle clock', level: 'a setting, like loud',
+  list: 'the medals, comma-separated', on: 'how many are earned', t: 'a time like 2:30', power: "a support power's name", squad: "a squad's name",
+  text: "the drill's line", Tap: 'Tap or Click, by device', tap: 'tap or click, by device', 'drag on': 'drag on or right-drag on, by device',
+  'Drag on': 'Drag on or Right-drag on, by device',
+}
+/** Words the game swaps for the device, in any text, as well as the blanks each word lists. */
+export const DEVICE_WORDS = ['tap', 'Tap', 'drag on', 'Drag on']
+
+export const UI_INFO: Record<string, UiGroupInfo> = {
+  top: {
+    title: 'Top bar', note: 'The buttons and chips along the top of a battle. A phone uses the short forms.',
+    lines: {
+      pause: 'Pause button, while the battle runs', resume: 'The same button while paused (laptop)', play: 'The same button while paused (phone, and in theater mode)',
+      speed: ['Speed button on a laptop', 'x'], speedShort: ['Speed button on a phone', 'x'],
+      cp: ['Command points chip (laptop)', 'n'], cpShort: ['Command points chip (phone)', 'n'],
+      reserves: ['Reserves chip (laptop)', 'n'], reservesShort: ['Reserves chip (phone)', 'n'],
+      lost: ['Specials lost chip (laptop)', 'n'], lostShort: ['Specials lost chip (phone)', 'n'],
+    },
+  },
+  panels: {
+    title: 'Side panel', note: 'Squad cards, the support box and the theater bar.',
+    lines: {
+      squads: 'Heading over the squad cards', support: 'Heading over the support buttons', reserves: ['Reserves count beside Support', 'n'], radio: 'Heading over the radio (laptop)',
+      theater: 'Heading of the replay bar', fogLifted: 'Replay bar: running', winding: 'Replay bar: jumping about', leftHere: 'Replay bar: the battle was left unfinished',
+      paused: 'Replay bar: paused', secured: 'Replay bar: ended in a win', failed: 'Replay bar: ended in a loss', report: 'Button back to the report',
+      all: 'The card that picks every squad', allSub: 'Small line on that card', riflemen: 'A rifle squad card, under its name', paratroopers: 'A paratrooper squad card, under its name',
+      slotNoReserves: ['An empty slot: next squad is waiting on reserves', 'label'], slotFull: ['An empty slot: the field is full', 'label'],
+      slotWait: ['An empty slot: squad arrives in a few seconds', 'label', 'secs'], slotNow: ['An empty slot: squad is arriving', 'label'],
+      waitNoReserves: 'Small line on an empty slot: no reserves', waitFull: 'Small line: field full', waitSecs: ['Small line: arrives soon', 'secs'], waitArriving: 'Small line: arriving',
+    },
+  },
+  tips: {
+    title: 'Tips and hints', note: 'Teaching banners (each shows once ever on a device) and hints on the radio strip. A phone and a laptop get different wording.',
+    lines: {
+      selectTitle: 'First tip, title', selectTouch: 'First tip, on a phone', selectMouse: 'First tip, on a laptop',
+      orderTitle: 'Second tip, title', orderTouch: 'Second tip, on a phone', orderMouse: 'Second tip, on a laptop',
+      reinforceTitle: 'Reinforcements tip, title', reinforce: 'Reinforcements tip',
+      postsTitle: 'Two command posts tip, title', postsTouch: 'Two command posts tip, on a phone', postsMouse: 'Two command posts tip, on a laptop',
+      pickFirst: 'Radio strip hint when a drag starts with no squad picked (phone)',
+      flareUp: ['Radio strip hint once a power is armed on a flare', 'Tap', 'tap', 'power'],
+      flareWants: ['Radio strip hint when a squad asks for a power', 'Tap', 'squad', 'power'],
+      drill: ['Radio strip: a boot camp drill, with its line', 'text'],
+    },
+  },
+  ops: {
+    title: 'Operations list', note: 'The campaign index: a tab per chapter, with boot camp and Skirmish slips above.',
+    lines: {
+      header: 'Top of the operations screen', bootCamp: 'Boot camp slip', bootDone: 'Boot camp slip, once done', bootStart: 'Boot camp slip, until done',
+      skirmishSlip: 'Skirmish slip', skirmishSub: 'Skirmish slip, small line', slipOpen: 'Skirmish slip while its sheet is open', slipGo: 'Skirmish slip, right edge',
+      chapter: ['Small line over a chapter title', 'num', 'total', 'tab'], chapterShut: ['A chapter still locked', 'num', 'tab'],
+      planning: 'A slot with no mission built yet', soon: 'Right edge of that slot', locked: 'Right edge of a locked operation', next: 'Right edge of the operation to play next',
+      fieldTests: 'Tab for maps no campaign lists, and its title', unassigned: 'Small line over that title', fieldTestsLine: 'Line under that title',
+      playtestTag: 'Bottom of the sheet in playtest mode', playtestRest: 'Rest of that line', tapToOpen: 'Bottom of the sheet', done: ['Pencilled count at the bottom', 'done', 'total'],
+    },
+  },
+  skirmish: {
+    title: 'Skirmish sheet', note: 'The random battle sheet.',
+    lines: {
+      back: 'Back to the campaign', title: 'Sheet title', ground: 'Filter row', goal: 'Filter row', forces: 'Filter row', any: 'Chip: no filter',
+      hold: 'Goal chip', destroy: 'Goal chip', escort: 'Goal chip', survive: 'Goal chip', light: 'Forces chip', normal: 'Forces chip', heavy: 'Forces chip',
+      random: 'Big button', none: 'The big button when no map fits the filters', codeHint: 'Hint and label of the battle code box', codePlay: 'Button beside the code box',
+      last: ['Footer after a battle', 'code'], fresh: 'Footer before any battle', noMedals: 'Pencilled note, bottom right', badCode: 'When the typed code is no good', drawing: 'Button while the map is made',
+      label: ['Small line on briefing and report of a skirmish', 'code'], labelPlain: 'The same with no code',
+    },
+  },
+  brief: {
+    title: 'Briefing', note: 'The quick view of a mission and its buttons.',
+    lines: {
+      back: 'Top left, back to the operations', backSkirmish: 'Top left, in a skirmish', eyebrowTraining: 'Top right, boot camp',
+      eyebrowFieldTest: ['Top right, a map no campaign lists', 'biome'], eyebrow: ['Top right, a campaign mission', 'num', 'tab'],
+      stamp: 'Red stamp on the folder', foot: 'Typed line at the foot of the folder', tabMission: 'Manual tab', tabUnits: 'Manual tab', tabOrders: 'Manual tab', tabSupport: 'Manual tab',
+      prev: 'Bottom left', okay: 'Bottom right (quick view and last manual page)', next: 'Bottom right on the first manual pages', tip: ['Line under the mission text', 'tip'],
+    },
+  },
+  manual: {
+    title: 'Manual', note: 'The Units, Orders and Support pages, in the briefing and under Pause > How to Play. {tap} and {drag on} turn into click and right-drag on on a laptop; **stars** make bold.',
+    lines: {
+      unitsTitle: 'Units page heading', unitHead: 'Table heading', counterHead: 'Table heading', rifleName: 'Table row', rifleCounters: 'Table row', mgName: 'Table row', mgCounters: 'Table row',
+      bazookaName: 'Table row', bazookaCounters: 'Table row', tankName: 'Table row', tankCounters: 'Table row', flameName: 'Table row', flameCounters: 'Table row',
+      reinforcements: 'Under the units table',
+      ordersTitle: 'Orders page heading', step1: ['First of the three steps', 'Tap'], step2: ['Second step', 'Drag on'], step3: 'Third step',
+      ordersBody: ['Orders page text', 'tap', 'Tap', 'drag on'], orderHead: 'Table heading', whatHead: 'Table heading', spotName: 'Table row', spotWhat: 'Table row', escortName: 'Table row', escortWhat: 'Table row',
+      supportTitle: 'Support page heading', supportBody: ['Support page text', 'Tap', 'tap'], aiming: 'Support page text', flares: ['Support page text', 'Tap'],
+      powerHead: 'Powers table heading', costHead: 'Powers table heading', doesHead: 'Powers table heading', powerSecs: ['A timer power\'s cost', 'n'], powerCp: ['A command-point power\'s cost', 'n'],
+    },
+  },
+  qm: {
+    title: 'Requisition form', note: 'The quartermaster form QM-7: a read-only look at what the mission issues.',
+    lines: {
+      top: 'Top right', back: 'Top left', form: 'Form number', from: 'Form header', title: 'Form title', operation: 'Before the operation name',
+      supportHead: 'Column heading', issueHead: 'Column heading', squadsHead: 'Column heading', callHead: 'Column heading',
+      timer: ['A timer power\'s line', 'n'], cp: ['A command-point power\'s line', 'n'], none: 'When no support is issued', noneSub: 'Under it',
+      riflemen: 'Riflemen line', rifleSub: 'Under it', costs: ['Reserve cost of a squad', 'n'], deploy: 'The button that starts the battle',
+    },
+  },
+  pause: {
+    title: 'Pause folder', note: 'Pause opens the orders folder: Orders, How to Play and Settings.',
+    lines: {
+      paused: ['Top left of the folder', 'clock'], tabOrders: 'Tab', tabManual: 'Tab', tabSettings: 'Tab',
+      soundOn: 'Settings button', soundOff: 'Settings button', music: ['Settings button', 'level'], musicLoud: 'Fills the music button', musicQuiet: 'Fills the music button', musicOff: 'Fills the music button',
+      sharpness: ['Settings button', 'level'], sharp: 'Fills the sharpness button', medium: 'Fills the sharpness button', fast: 'Fills the sharpness button',
+      take: ['Objective checklist: a point not yet ours', 'name'], hold: ['Objective checklist: a point we hold', 'name'],
+      quit: 'Bottom left button', restart: 'Bottom button', sure: 'What Quit and Restart ask for on the first press', play: 'Bottom right, back to the battle',
+    },
+  },
+  report: {
+    title: 'After-action report', note: 'Form AAR-1: stamp, stats, medals and commendations.',
+    lines: {
+      top: 'Top right', form: 'Form number', title: 'Form title', eyebrowTraining: 'Top left, boot camp', eyebrowFieldTest: ['Top left, a map no campaign lists', 'biome'], eyebrow: ['Top left, a campaign mission', 'tab', 'num'],
+      secured: 'Stamp after a win', failed: 'Stamp after a loss', time: 'Stats line', specialsLost: 'Stats line', oliveLost: 'Stats line',
+      commendations: ['Heading over the ribbons', 'on', 'n'], newBest: ['Pencilled note after a better medal', 'list'], chapterOpen: ['Pencilled note: a chapter opened', 'num', 'tab'], opOpen: ['Pencilled note: an operation opened', 'name'],
+      operations: 'Button back to the operations', skirmish: 'The same button after a skirmish', watch: 'Replay button', newMap: 'Skirmish button', again: 'Replay button',
+      medalSpeed: 'Medal name', medalCarnage: 'Medal name', medalThrift: 'Medal name', noWin: 'Under a medal after a loss', winToEarn: 'Under a medal you cannot earn yet', topMarks: 'Under a gold medal',
+      speedSilver: ['Under the Speed medal', 't'], speedGold: ['Under the Speed medal', 't'],
+      carnagePts: ['Under the Carnage medal', 'n'], carnageBronze: ['Carnage goal', 'n'], carnageSilver: ['Carnage goal', 'n'], carnageGold: ['Carnage goal', 'n'],
+      thriftVal: ['Under the Thrift medal', 'n'], thriftBronze: ['Thrift goal', 'n'], thriftSilver: ['Thrift goal', 'n'], thriftGold: ['Thrift goal', 'n'],
+      busterName: 'Ribbon', busterHow: 'What it takes', bombsName: 'Ribbon', bombsHow: 'What it takes', rainName: 'Ribbon', rainHow: 'What it takes', bigGunName: 'Ribbon', bigGunHow: 'What it takes',
+      roadName: 'Ribbon', roadHow: 'What it takes', rescueName: 'Ribbon', rescueHow: 'What it takes', gruntName: 'Ribbon', gruntHow: 'What it takes',
+    },
+  },
+}
+
+export const noteWhen = (n: UiNote) => (typeof n === 'string' ? n : n[0])
+/** The blanks a word may use: its listed ones, plus the device words in the manual and tips. */
+export const noteBlanks = (n: UiNote) => (typeof n === 'string' ? [] : n.slice(1))

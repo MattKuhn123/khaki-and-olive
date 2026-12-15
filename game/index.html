@@ -370,8 +370,8 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
     <div class="brand">Khaki &amp; Olive<small id="brandSub">Operation Sandbox · dry wadi crossing</small></div>
     <div class="chips" id="chips"></div>
     <div class="clock" id="clock">00:00</div>
-    <button class="tbtn" id="pauseBtn" type="button">Pause</button>
-    <button class="tbtn" id="speedBtn" type="button">Speed 1×</button>
+    <button class="tbtn" id="pauseBtn" type="button" data-ui="top.pause"></button>
+    <button class="tbtn" id="speedBtn" type="button"></button>
   </header>
   <div class="mapwrap" id="mapwrap">
     <canvas id="cv"></canvas>
@@ -381,16 +381,16 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
     <div class="mapctl"><button type="button" id="zin" aria-label="Zoom in one level">+</button><button type="button" id="zout" aria-label="Zoom out one level">−</button></div>
   </div>
   <aside>
-    <div class="box box-squads"><h3>Squads</h3><div class="sqrow"><div class="squads" id="squads"></div><button type="button" class="fallbtn" id="fallBtn" title="Fall back (H)" aria-label="Fall back"></button></div></div>
-    <div class="box box-callin"><h3>Support <span class="fieldcap" id="fieldcap"></span></h3><div class="calls" id="callin"></div></div>
-    <div class="box box-radio" id="radioBox"><h3>Radio</h3></div>
-    <div class="box box-theater" id="theaterBox"><h3>Theater · <span id="thTime">Fog lifted</span></h3><div class="th-row"><input type="range" id="thScrub" min="0" max="60" step="1" value="0" aria-label="Timeline"><button type="button" class="th-done" id="thDone">Report</button></div></div>
+    <div class="box box-squads"><h3 data-ui="panels.squads"></h3><div class="sqrow"><div class="squads" id="squads"></div><button type="button" class="fallbtn" id="fallBtn" title="Fall back (H)" aria-label="Fall back"></button></div></div>
+    <div class="box box-callin"><h3><span data-ui="panels.support"></span> <span class="fieldcap" id="fieldcap"></span></h3><div class="calls" id="callin"></div></div>
+    <div class="box box-radio" id="radioBox"><h3 data-ui="panels.radio"></h3></div>
+    <div class="box box-theater" id="theaterBox"><h3><span data-ui="panels.theater"></span> · <span id="thTime"></span></h3><div class="th-row"><input type="range" id="thScrub" min="0" max="60" step="1" value="0" aria-label="Timeline"><button type="button" class="th-done" id="thDone" data-ui="panels.report"></button></div></div>
   </aside>
 </div>
 
 <div class="modal dossier" id="ms" hidden>
   <div class="dsr ms-card" role="dialog" aria-label="Operations">
-    <div class="dsr-top"><span></span><span>Khaki Command · Operations</span></div>
+    <div class="dsr-top"><span></span><span data-ui="ops.header"></span></div>
     <div class="sheet bootslip" id="msBoot"></div>
     <div class="ctabs" id="msTabs" role="tablist"></div>
     <div class="sheet" id="msSheet"></div>
@@ -399,77 +399,77 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
 
 <div class="modal dossier" id="brief" hidden>
   <div class="dsr brief-card" role="dialog" aria-label="Briefing">
-    <div class="dsr-top"><button class="dlink" id="toMissions" type="button">‹ Operations</button><span id="briefEyebrow">File 01 · Desert</span></div>
+    <div class="dsr-top"><button class="dlink" id="toMissions" type="button"></button><span id="briefEyebrow"></span></div>
     <div class="ftab"></div>
     <div class="sheet folder" id="briefBody">
       <section class="bquick" id="bQuick">
-        <div class="stamp">Orders</div>
+        <div class="stamp" data-ui="brief.stamp"></div>
         <div class="typed bwhere" id="bWhere"></div>
         <h1 class="stencil bname" id="bName"></h1>
         <div class="mapcell"><div class="clipmap"><div class="bmap" id="bMap"></div></div></div>
         <p class="typed borders" id="bOrders"></p>
-        <div class="typed bfoot"><span>MG › Bazooka › Tank › MG</span></div>
+        <div class="typed bfoot"><span data-ui="brief.foot"></span></div>
       </section>
-      <div class="btabs" id="bTabs" role="tablist"><button class="btab" type="button" role="tab" data-p="0" aria-selected="true">Mission</button><button class="btab" type="button" role="tab" data-p="1" aria-selected="false">Units</button><button class="btab" type="button" role="tab" data-p="2" aria-selected="false">Orders</button><button class="btab" type="button" role="tab" data-p="3" aria-selected="false">Support</button></div>
+      <div class="btabs" id="bTabs" role="tablist"><button class="btab" type="button" role="tab" data-p="0" aria-selected="true" data-ui="brief.tabMission"></button><button class="btab" type="button" role="tab" data-p="1" aria-selected="false" data-ui="brief.tabUnits"></button><button class="btab" type="button" role="tab" data-p="2" aria-selected="false" data-ui="brief.tabOrders"></button><button class="btab" type="button" role="tab" data-p="3" aria-selected="false" data-ui="brief.tabSupport"></button></div>
       <section class="bpage manual" data-p="0"><div id="bMission"></div></section>
-    <section class="bpage manual" data-p="1" hidden><h3>Units</h3><div class="tablewrap"><table>
-      <tr><th>Unit</th><th>Counters</th></tr>
-      <tr><td>Riflemen</td><td>Nobody in particular</td></tr>
-      <tr><td>MG team</td><td>Bazookas</td></tr>
-      <tr><td>Bazookas</td><td>Tanks</td></tr>
-      <tr><td>Tank</td><td>MG teams</td></tr>
-      <tr><td>Flamer</td><td>Men in cover</td></tr>
-    </table></div><p class="sub">Reinforcements arrive on their own. Each squad that comes in uses some of your reserves (the number by Support); a heavier squad costs more. Lose everyone with no reserves left and the mission is lost. Hold more than one command post? Tap a post's name tag to pick where they come in.</p></section>
-    <section class="bpage manual" data-p="2" hidden><h3>Orders</h3><div class="howto"><div><b>1</b><span class="tap-word">Tap</span> a squad</div><div><b>2</b><span class="order-word cap">Drag on</span> the ground</div><div><b>3</b>Let go</div></div><p class="sub">Pick a squad, then <span class="order-word">drag on</span> the exact spot you want, starting the drag there: the drag's length is how far the squad may roam from the spot, and its direction is the way they face. They go there, hunt any enemy inside the circle, then hold. Holding still without dragging gives a tight circle. On a phone, two fingers move the map. <span class="tap-word">Tap</span> open ground (or a picked squad's card again) to unpick it. Esc works too on a laptop. To pick several squads, unpick first, then hold on the map (left button on a laptop): a circle grows; slide to paint it over them and let go. Double-<span class="tap-word">tap</span> a squad or its card to pick every squad of that type. The map's sectors (letters across the top, numbers down the side) are how the radio and briefings name places.</p><div class="tablewrap"><table>
-      <tr><th>Order</th><th>What the squad does</th></tr>
-      <tr><td>Spot and drag</td><td>Runs to the spot, shooting on the move. Machine gunners pin, riflemen sneak round enemies behind cover, the rest charge anyone inside the circle. Once it's clear they hold the spot facing your arrow. The circle shows orange.</td></tr>
-      <tr><td>Your tank or truck</td><td>Hold on it (right-click on a laptop) to escort it: the squad sticks close and shoots anything that comes near.</td></tr>
+    <section class="bpage manual" data-p="1" hidden><h3 data-ui="manual.unitsTitle"></h3><div class="tablewrap"><table>
+      <tr><th data-ui="manual.unitHead"></th><th data-ui="manual.counterHead"></th></tr>
+      <tr><td data-ui="manual.rifleName"></td><td data-ui="manual.rifleCounters"></td></tr>
+      <tr><td data-ui="manual.mgName"></td><td data-ui="manual.mgCounters"></td></tr>
+      <tr><td data-ui="manual.bazookaName"></td><td data-ui="manual.bazookaCounters"></td></tr>
+      <tr><td data-ui="manual.tankName"></td><td data-ui="manual.tankCounters"></td></tr>
+      <tr><td data-ui="manual.flameName"></td><td data-ui="manual.flameCounters"></td></tr>
+    </table></div><p class="sub" data-ui="manual.reinforcements"></p></section>
+    <section class="bpage manual" data-p="2" hidden><h3 data-ui="manual.ordersTitle"></h3><div class="howto"><div><b>1</b><span data-ui="manual.step1"></span></div><div><b>2</b><span data-ui="manual.step2"></span></div><div><b>3</b><span data-ui="manual.step3"></span></div></div><p class="sub" data-ui="manual.ordersBody"></p><div class="tablewrap"><table>
+      <tr><th data-ui="manual.orderHead"></th><th data-ui="manual.whatHead"></th></tr>
+      <tr><td data-ui="manual.spotName"></td><td data-ui="manual.spotWhat"></td></tr>
+      <tr><td data-ui="manual.escortName"></td><td data-ui="manual.escortWhat"></td></tr>
     </table></div></section>
-    <section class="bpage manual" data-p="3" hidden><h3>Support powers</h3><p class="sub"><span class="tap-word">Tap</span> a power, then <span class="tap-word">tap</span> the map. Timer powers recharge. Big booms cost command points (CP), earned by killing, capturing and surviving waves. They only hurt olive.</p><p class="sub"><b>Aiming:</b> for an airstrike or napalm, press and drag the way the plane should fly. For artillery, press and drag outward to spread the shells wider.</p><p class="sub"><b>Flares:</b> a squad in trouble pops a red flare and asks for a power, and that power's button flashes. <span class="tap-word">Tap</span> it once to see the flare, and again to drop the power on it.</p><div class="tablewrap"><table id="bPowers"></table></div></section>
+    <section class="bpage manual" data-p="3" hidden><h3 data-ui="manual.supportTitle"></h3><p class="sub" data-ui="manual.supportBody"></p><p class="sub" data-ui="manual.aiming"></p><p class="sub" data-ui="manual.flares"></p><div class="tablewrap"><table id="bPowers"></table></div></section>
     </div>
-    <div class="dsr-nav"><button id="bPrev" type="button">‹ Back</button><button class="go" id="beginBtn" type="button">Okay</button></div>
+    <div class="dsr-nav"><button id="bPrev" type="button" data-ui="brief.prev"></button><button class="go" id="beginBtn" type="button"></button></div>
   </div>
 </div>
 
 <div class="modal dossier" id="qm" hidden>
   <div class="dsr qm-card" role="dialog" aria-label="Quartermaster">
-    <div class="dsr-top"><button class="dlink" id="qmBack" type="button">‹ Orders</button><span>Quartermaster</span></div>
+    <div class="dsr-top"><button class="dlink" id="qmBack" type="button" data-ui="qm.back"></button><span data-ui="qm.top"></span></div>
     <div class="sheet form">
-      <div class="formhead"><span>Form QM-7</span><span>Khaki Command · Supply</span></div>
-      <h1 class="stencil">Requisition of support</h1>
-      <div class="formline typed"><span>Operation: <b class="pencil-w" id="qmOp"></b></span></div>
-      <div class="qrow qhead"><span>SUPPORT ISSUED</span><span>ISSUE</span></div>
+      <div class="formhead"><span data-ui="qm.form"></span><span data-ui="qm.from"></span></div>
+      <h1 class="stencil" data-ui="qm.title"></h1>
+      <div class="formline typed"><span><span data-ui="qm.operation"></span> <b class="pencil-w" id="qmOp"></b></span></div>
+      <div class="qrow qhead"><span data-ui="qm.supportHead"></span><span data-ui="qm.issueHead"></span></div>
       <div id="qmPowers"></div>
-      <div class="qrow qhead"><span>SQUADS</span><span>ON CALL</span></div>
+      <div class="qrow qhead"><span data-ui="qm.squadsHead"></span><span data-ui="qm.callHead"></span></div>
       <div id="qmSquads"></div>
     </div>
     <div class="qm-side" aria-hidden="true"><div class="mapcell"><div class="clipmap"><div class="bmap" id="qmMap"></div></div></div></div>
-    <div class="dsr-nav"><button class="go" id="qmDeploy" type="button">Play</button></div>
+    <div class="dsr-nav"><button class="go" id="qmDeploy" type="button" data-ui="qm.deploy"></button></div>
   </div>
 </div>
 
 <div class="modal dossier" id="end" hidden>
   <div class="dsr report" role="dialog" aria-label="After-action report">
-    <div class="dsr-top"><span id="endEyebrow"></span><span>Khaki Command</span></div>
+    <div class="dsr-top"><span id="endEyebrow"></span><span data-ui="report.top"></span></div>
     <div class="sheet form">
-      <div class="formhead"><span>Form AAR-1</span><span id="endOp"></span></div>
-      <h1 class="stencil">After-action report</h1>
-      <div class="aar-stamp" id="endStamp">Secured</div>
+      <div class="formhead"><span data-ui="report.form"></span><span id="endOp"></span></div>
+      <h1 class="stencil" data-ui="report.title"></h1>
+      <div class="aar-stamp" id="endStamp"></div>
       <p class="typed aar-text" id="endText"></p>
-      <div class="typed aarstats"><span>Time <b id="stTime">0:00</b></span><span>Specials lost <b id="stK">0</b></span><span>Olive lost <b id="stO">0</b></span></div>
+      <div class="typed aarstats"><span><span data-ui="report.time"></span> <b id="stTime">0:00</b></span><span><span data-ui="report.specialsLost"></span> <b id="stK">0</b></span><span><span data-ui="report.oliveLost"></span> <b id="stO">0</b></span></div>
       <div class="medals" id="medals"></div>
-      <div class="formhead" style="border-top:1px dashed var(--rule);padding-top:8px"><span id="ribCount">Commendations</span></div>
+      <div class="formhead" style="border-top:1px dashed var(--rule);padding-top:8px"><span id="ribCount"></span></div>
       <div class="ribbons" id="ribbons"></div>
       <div class="pencil-w newbest" id="bestNote"></div>
     </div>
-    <div class="dsr-nav"><button id="endMissions" type="button">Operations</button><button id="watchBtn" type="button" hidden>Watch it back</button><button id="skNew" type="button" hidden>New map</button><button class="go" id="againBtn" type="button">Play again</button></div>
+    <div class="dsr-nav"><button id="endMissions" type="button"></button><button id="watchBtn" type="button" hidden data-ui="report.watch"></button><button id="skNew" type="button" hidden data-ui="report.newMap"></button><button class="go" id="againBtn" type="button" data-ui="report.again"></button></div>
   </div>
 </div>
 
 <div class="modal dossier" id="pf" hidden>
   <div class="dsr" role="dialog" aria-label="Paused">
-    <div class="dsr-top"><span id="pfClock">Paused</span><span id="pfOp"></span></div>
-    <div class="ctabs" role="tablist"><button class="ctab" type="button" role="tab" data-t="orders">Orders</button><button class="ctab" type="button" role="tab" data-t="manual">How to Play</button><button class="ctab" type="button" role="tab" data-t="radio">Settings</button></div>
+    <div class="dsr-top"><span id="pfClock"></span><span id="pfOp"></span></div>
+    <div class="ctabs" role="tablist"><button class="ctab" type="button" role="tab" data-t="orders" data-ui="pause.tabOrders"></button><button class="ctab" type="button" role="tab" data-t="manual" data-ui="pause.tabManual"></button><button class="ctab" type="button" role="tab" data-t="radio" data-ui="pause.tabSettings"></button></div>
     <div class="sheet" id="pfSheet">
       <section class="pf-sec" data-t="orders">
         <h2 class="stencil" id="pfName" style="font-size:22px;margin:0 0 8px"></h2>
@@ -479,12 +479,12 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
       </section>
       <section class="pf-sec" id="pfManual" data-t="manual" hidden></section>
       <section class="pf-sec setlist" data-t="radio" hidden>
-        <button id="soundBtn" type="button">Sound on</button>
-        <button id="musicBtn" type="button">Music</button>
-        <button id="sharpBtn" type="button">Sharpness</button>
+        <button id="soundBtn" type="button"></button>
+        <button id="musicBtn" type="button"></button>
+        <button id="sharpBtn" type="button"></button>
       </section>
     </div>
-    <div class="dsr-nav"><button id="pfAbandon" type="button">Quit</button><button id="restartBtn" type="button">Restart</button><button class="go" id="pfBack" type="button">Play</button></div>
+    <div class="dsr-nav"><button id="pfAbandon" type="button" data-ui="pause.quit"></button><button id="restartBtn" type="button" data-ui="pause.restart"></button><button class="go" id="pfBack" type="button" data-ui="pause.play"></button></div>
   </div>
 </div>
 <div id="title" hidden>
