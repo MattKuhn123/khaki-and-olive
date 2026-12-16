@@ -80,16 +80,30 @@ export const LOOK = {
     rifle: kit({
       pack: 'bedroll', gun: 'rifle', gunLength: 0.8, crossbelts: true, bayonet: true, lean: -1, stride: 0.7, // Matt's pick 2026-12-04; stubbier rifle 2026-12-07 to match its icon
       parts: {
-        'walk.side.weapon': { x: 0, y: 0, r: -19 },
-        'walk.side.arm1': { x: -2.3, y: -0.2, r: -15, len: 2.3 },
+        'walk.side.weapon': { x: 0, y: 0, r: 13 },
+        'walk.side.arm1': { x: -2.3, y: -0.2, r: 19, len: 1.45 },
         'walk.side.head': { x: 0, y: 0, r: 9 },
         'walk.front.weapon': { x: -8.2, y: 3.7, r: 179 },
         'fire.side.head': { x: -1.6, y: -0.7, r: 15 },
       },
     }),
-    mg: kit({ pack: 'ammo', gun: 'heavy' }),
-    bazooka: kit({ pack: 'field', gun: 'flared', pouches: true, crossbelts: true, gunLength: 0.85, gunThick: 0.65, stride: 1.1, hat: 'ballistic', plates: true }), // Matt's pick 2026-12-04
-    flame: kit({ pack: 'none', gun: 'twin' }),
+    mg: kit({ pack: 'ammo', gun: 'heavy', parts: {
+  'fire.side.leg1': { x: 4.4, y: 2, r: -83, len: 0.75 },
+  'fire.side.leg2': { x: -0.8, y: 0.9, r: 0, len: 1.55 },
+  'fire.side.shin1': { x: 0, y: -0.4, r: 98, len: 2.5 },
+} }),
+    bazooka: kit({ pack: 'field', gun: 'flared', pouches: true, crossbelts: true, gunLength: 0.85, gunThick: 0.65, stride: 1.1, hat: 'ballistic', plates: true, parts: {
+  'fire.side.leg1': { x: 0, y: 0, r: 1 },
+  'fire.side.leg2': { x: 0, y: 0, r: -18, len: 0.85 },
+  'fire.side.shin2': { x: 0, y: 0, r: 30 },
+  'walk.side.weapon': { x: -0.2, y: 2.8, r: 30 },
+  'walk.side.arm1': { x: -1.4, y: 0.1, r: 65 },
+  'walk.side.leg1': { x: 0, y: 0, r: 16, len: 0.6 },
+  'walk.side.shin1': { x: 0, y: 0, r: -26 },
+  'walk.side.leg2': { x: 0, y: 0, r: -31, len: 0.6 },
+  'walk.side.shin2': { x: 0, y: 0, r: 43 },
+} }), // Matt's pick 2026-12-04
+    flame: kit({ pack: 'none', gun: 'twin', parts: { 'walk.side.weapon': { x: -6.6, y: -1.1, r: -121 }, 'walk.side.arm1': { x: -0.4, y: -0.6, r: 18 } } }),
     engineer: kit({ pack: 'field', gun: 'shovel', pouches: true, canteen: true }),
   },
   // each unit's own map icon, by unit id (the unit lab's Look tab, Map icon)
