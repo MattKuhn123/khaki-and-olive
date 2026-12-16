@@ -61,10 +61,11 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
     },
   },
   ops: {
-    title: 'Operations list', note: 'The campaign index: a tab per chapter, with boot camp and Skirmish slips above.',
+    title: 'Operations list', note: 'The campaign index: a tab per chapter, under a row of tabs: Campaign, Skirmish, Boot camp, Medals, Theater, Music, Intel.',
     lines: {
-      header: 'Top of the operations screen', bootCamp: 'Boot camp slip', bootDone: 'Boot camp slip, once done', bootStart: 'Boot camp slip, until done',
-      skirmishSlip: 'Skirmish slip', skirmishSub: 'Skirmish slip, small line', slipOpen: 'Skirmish slip while its sheet is open', slipGo: 'Skirmish slip, right edge', medalSlip: 'Medal room slip', medalSub: 'Medal room slip, small line', theaterSlip: 'Theater slip', theaterSub: 'Theater slip, small line', musicSlip: 'Soundtrack slip', musicSub: 'Soundtrack slip, small line', intelSlip: 'Intel slip', intelSub: 'Intel slip, small line',
+      header: 'Top of the operations screen',
+      tabCampaign: 'Tab: Campaign', tabSkirmish: 'Tab: Skirmish', tabBoot: 'Tab: Boot camp (dot until done)', tabMedals: 'Tab: Medal room', tabTheater: 'Tab: Theater', tabMusic: 'Tab: Soundtrack', tabIntel: 'Tab: Intel',
+      bootCamp: 'Heading of the Boot camp tab', bootBlurb: 'Line under that heading', bootGo: 'Start button, first time', bootAgain: 'Start button, once done', bootDone: 'Bottom of that tab, once done', bootStart: 'Bottom of that tab, until done',
       chapter: ['Small line over a chapter title', 'num', 'total', 'tab'], chapterShut: ['A chapter still locked', 'num', 'tab'],
       planning: 'A slot with no mission built yet', soon: 'Right edge of that slot', locked: 'Right edge of a locked operation', next: 'Right edge of the operation to play next',
       fieldTests: 'Tab for maps no campaign lists, and its title', unassigned: 'Small line over that title', fieldTestsLine: 'Line under that title',
@@ -75,20 +76,20 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
     title: 'Medal room', note: 'The sheet opened from the Medal room slip on the operations screen: every medal and ribbon earned on this device.',
     lines: {
       title: 'Heading of the sheet', count: ['Line under the heading', 'on', 'n', 'done', 'total'], empty: 'When there is nothing to list',
-      speed: 'Medal name under its disc', carnage: 'Medal name under its disc', thrift: 'Medal name under its disc', back: 'Back link at the top of the sheet', tapRow: 'Small hint under the count',
+      speed: 'Medal name under its disc', carnage: 'Medal name under its disc', thrift: 'Medal name under its disc', tapRow: 'Small hint under the count',
     },
   },
   soundtrack: {
     title: 'Soundtrack', note: 'The sheet opened from the Soundtrack slip on the operations screen: the songs of the operations beaten on this device.',
     lines: {
-      title: 'Heading of the sheet', count: ['Line under the heading', 'on', 'n'], empty: 'When there is nothing to list', back: 'Back link at the top of the sheet', tapRow: 'Small hint at the bottom',
+      title: 'Heading of the sheet', count: ['Line under the heading', 'on', 'n'], empty: 'When there is nothing to list', tapRow: 'Small hint at the bottom',
       locked: ['Under a song not yet unlocked', 'name'], playing: 'Mark on the song that is playing',
     },
   },
   intel: {
     title: 'Intel', note: 'The sheet opened from the Intel slip on the operations screen: blueprints of odd objects, opened by winning an operation with all three medals.',
     lines: {
-      title: 'Heading of the sheet', count: ['Line under the heading', 'on', 'n'], empty: 'When there is nothing to list', back: 'Back link at the top of the sheet',
+      title: 'Heading of the sheet', count: ['Line under the heading', 'on', 'n'], empty: 'When there is nothing to list',
       hint: 'Small hint under the blueprint', reset: 'Button that turns the blueprint back to the start', locked: ['Under a file not yet opened, before its operation is won', 'name'],
       lockedLeft: ['Under a file not yet opened, once its operation is won', 'name', 'list'], guess: 'Small heading above what the Khaki think the object is', sealed: 'Name shown on a file not yet opened',
     },
@@ -96,7 +97,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
   theater: {
     title: 'Theater', note: 'The sheet opened from the Theater slip on the operations screen: the last few battles on this device, to watch back.',
     lines: {
-      title: 'Heading of the sheet', count: ['Line under the heading', 'n'], empty: 'When no battle is kept yet', back: 'Back link at the top of the sheet', tapRow: 'Small hint at the bottom',
+      title: 'Heading of the sheet', count: ['Line under the heading', 'n'], empty: 'When no battle is kept yet', tapRow: 'Small hint at the bottom',
       won: 'Stamp on a won battle', lost: 'Stamp on a lost battle', left: 'Stamp on a battle left early', old: 'Note under a battle played on older game rules', broken: 'When a battle cannot be played back',
       copy: 'Button on a battle', copied: 'The copy button after copying', codeHint: 'Hint in the paste box', add: 'Button next to the paste box',
       added: 'After adding a battle', notCode: 'Add with a wrong code', damaged: 'Add with a damaged code', full: 'When the device has no room',
@@ -124,7 +125,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
   skirmish: {
     title: 'Skirmish sheet', note: 'The random battle sheet.',
     lines: {
-      back: 'Back to the campaign', title: 'Sheet title', ground: 'Filter row', goal: 'Filter row', forces: 'Filter row', any: 'Chip: no filter',
+      title: 'Sheet title', ground: 'Filter row', goal: 'Filter row', forces: 'Filter row', any: 'Chip: no filter',
       hold: 'Goal chip', destroy: 'Goal chip', escort: 'Goal chip', survive: 'Goal chip', light: 'Forces chip', normal: 'Forces chip', heavy: 'Forces chip', locked: ['Padlock hint under a locked forces chip: the chapter to clear', 'num'], shut: 'The big button before any chapter is cleared', lockedCode: ['When a typed code needs a locked forces tier', 'num'],
       random: 'Big button', none: 'The big button when no map fits the filters', codeHint: 'Hint and label of the battle code box', codePlay: 'Button beside the code box',
       last: ['Footer after a battle', 'code'], fresh: 'Footer before any battle', noMedals: 'Pencilled note, bottom right', badCode: 'When the typed code is no good', drawing: 'Button while the map is made',
