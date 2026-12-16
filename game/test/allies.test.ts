@@ -22,7 +22,7 @@ function sim(garrisons: GarrisonSpec[], over: Partial<CustomMap> = {}) {
     anchors: { rally: { x: 450, y: 560 }, rifles1: { x: 400, y: 550 }, rifles2: { x: 500, y: 550 } },
     tape: { x: 350, y: 500, w: 200, h: 90 }, garrisons, waves: [{ at: 9999, rifles: 1, mg: 0, bazooka: 0, tanks: 0, from: 0 }], entries: [{ x: 450, y: 15 }],
     goal: { type: 'hold', survive: 6000, road: 0, trucks: 3, need: 2, targets: [] },
-    briefing: { pitch: 'Test', intro: '', tip: '' },
+    briefing: { intro: 'Test', tip: '' },
     medals: { speed: [600, 800], carnage: [1000, 500, 100], thrift: [1, 3, 5] }, powers: ['arty'], standardPowers: ['arty'],
     ...over,
   }

@@ -14,7 +14,7 @@ import { inTargetLength, measuredTier, TIER_LABEL, TIERS, TOOLKIT, type Tier } f
 import type { LabGame } from './bot/lab-games'
 import { BRIEFINGS, type Briefing, type Mark, type MarkSide } from './data/briefings'
 import { MAPS, oliveSteps, PROP_KINDS, type Biome, type BootDrill, type BootKind, type BootMap, type CustomMap, type GarrisonSpec, type MapBase, type OliveDo, type OliveStep, type OliveWhen, type OliveWho, type Prop, type PropKind } from './data/maps'
-import { labMaps } from './data/maplab-save'
+import { dropPitch, labMaps } from './data/maplab-save'
 import { BOOT_KINDS, BOOT_STEPS, bootcamp, placeDrillOlive } from './missions/bootcamp'
 import { MAP_SIZE, overRecommended, resizeMap, resizeMarks } from './data/map-size'
 import { POWERS } from './data/powers'
@@ -75,6 +75,7 @@ try {
   const s = JSON.parse(localStorage.getItem(SAVE) || 'null')
   if (s?.changes) for (const m of MIDS) for (const [k, v] of Object.entries(s.changes[m] ?? {})) if (k in (MAPS as any)[m] || k === 'tier' || k === 'specials' || k === 'roster' || k === 'reserves') (MAPS as any)[m][k] = v
   // every other map: the lab keeps its whole list
+  dropPitch(MAPS.bootcamp.briefing)
   const list = labMaps(s); if (list) MAPS.custom = list
   // maps kept here from before olive steps: their waves become steps
   for (const c of MAPS.custom) if (!c.olive) { c.olive = oliveSteps(c); delete c.waves }
@@ -718,7 +719,7 @@ let mk: number | null = null, mkHover: number | null = null
 let mkDrag: (MarkHit & { start: Pt; orig: Mark; moved: boolean }) | null = null
 /** An arrow being drawn, dot by dot. */
 let draft: Pt[] | null = null
-/** This mission's briefing as the game shows it (a map made here without one gets its one-line pitch). */
+/** This mission's briefing as the game shows it (a map made here without one gets its full briefing). */
 const folder = (): Briefing => BRIEF[mid] ?? briefingFor(mission())
 /** This mission's briefing, ready to change. */
 const folderW = (): Briefing => (BRIEF[mid] ??= clone(briefingFor(mission())))
@@ -1362,7 +1363,6 @@ function drillsPane() {
 function bootMission() {
   const B = BC(), was = DEF.bootcamp as BootMap, b = B.briefing, wb = was.briefing
   let h = `<h3>Mission list</h3><div class="row txt"><label for="bsub">Subtitle</label><input id="bsub" value="${esc(B.sub)}"></div>`
-  h += area('bpitch', 'One line (briefing folder, when it has no orders of its own)', b.pitch, wb.pitch)
   h += `<h3>Briefing</h3><p class="note">Plain text. A blank line starts a new paragraph.</p>`
   h += area('bshort', 'Short briefing', b.short, wb.short, 3) + area('bintro', 'Full briefing', b.intro, wb.intro, 4) + area('btip', 'Tip', b.tip, wb.tip)
   h += area('brules', 'Rules, one per line', b.rules.join('\n'), wb.rules.join('\n'), 3)
@@ -1373,7 +1373,7 @@ function bootMission() {
 function wireBootMission() {
   const B = BC(), b = B.briefing
   const text = (id: string, set: (v: string) => void) => { const el = document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | null; el?.addEventListener('change', () => { set(el.value.trim()); changed(false); el.closest('.row')?.classList.add('changed') }) }
-  text('bsub', v => { B.sub = v }); text('bpitch', v => { b.pitch = v }); text('bshort', v => { b.short = v }); text('bintro', v => { b.intro = v }); text('btip', v => { b.tip = v })
+  text('bsub', v => { B.sub = v }); text('bshort', v => { b.short = v }); text('bintro', v => { b.intro = v }); text('btip', v => { b.tip = v })
   text('brules', v => { b.rules = v.split('\n').map(x => x.trim()).filter(Boolean) })
   text('bban0', v => { B.banner = [v, B.banner[1]] }); text('bban1', v => { B.banner = [B.banner[0], v] })
   text('bend0', v => { B.end = [v, B.end[1]] }); text('bend1', v => { B.end = [B.end[0], v] })
@@ -1470,14 +1470,14 @@ function customMission() {
     if (g.tankAt != null) h += `<div class="row txt"><label for="ctankfrom">The tank comes in at entry</label><select id="ctankfrom">${c.entries.map((_, k) => `<option value="${k}" ${k === (g.tankFrom ?? 0) ? 'selected' : ''}>${k + 1}</option>`).join('')}</select></div>`
   }
   h += `<p class="note">Lost if olive takes the khaki start.</p>`
-  h += `<h3>Briefing</h3>` + txt('cpitch', 'One line (mission list and short briefing)', c.briefing.pitch) + txt('cintro', 'The full briefing', c.briefing.intro, 4) + txt('ctip', 'Tip', c.briefing.tip)
+  h += `<h3>Briefing</h3>` + txt('cintro', 'The full briefing (Manual tab; the briefing folder too, until the map has orders of its own)', c.briefing.intro, 4) + txt('ctip', 'Tip', c.briefing.tip)
   h += `<div class="btns" style="margin-top:6px"><button id="cdel">Delete this map</button></div>`
   return h
 }
 function wireCustomMission() {
   const c = C(), g = c.goal
   const text = (id: string, set: (v: string) => void, rebuildPane = false) => { const el = document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | null; el?.addEventListener('change', () => { set(el.value.trim()); changed(false); if (rebuildPane) { buildMissions(); buildPane() } }) }
-  text('cname', v => { if (v) c.name = v }, true); text('csub', v => { c.sub = v }); text('cpitch', v => { c.briefing.pitch = v }); text('cintro', v => { c.briefing.intro = v }); text('ctip', v => { c.briefing.tip = v })
+  text('cname', v => { if (v) c.name = v }, true); text('csub', v => { c.sub = v }); text('cintro', v => { c.briefing.intro = v }); text('ctip', v => { c.briefing.tip = v })
   const resize = (w: number, h: number) => {
     const from = c.size, next = resizeMap(c, w, h)
     if (same(next.size, from)) { buildPane(); return }
@@ -1984,7 +1984,7 @@ function newMap(biome: Biome): CustomMap {
     olive: [{ when: { k: 'time', t: 120 }, who: { k: 'new', from: 0, rifles: 4, mg: 0, bazooka: 0, tanks: 0 }, do: { k: 'goal' } }],
     entries: [{ x: 750, y: 15 }],
     goal: { type: 'hold', survive: 600, road: 0, trucks: 3, need: 2, targets: [] },
-    briefing: { pitch: 'Take the objective and hold it.', intro: '', tip: '' },
+    briefing: { intro: 'Take the objective and hold it.', tip: '' },
     medals: { speed: [600, 840], carnage: [1000, 700, 400], thrift: [1, 3, 5] },
     powers: ['uav', 'smoke', 'supply', 'arty', 'napalm', 'para', 'air', 'heli'], standardPowers: ['uav', 'arty', 'air'],
   }

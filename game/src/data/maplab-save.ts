@@ -12,6 +12,7 @@ const SAME = ['sectors', 'obstacles', 'anchors', 'tape', 'medals', 'powers', 'st
 /** The lab's list of maps from what it saved (null: it saved none, play the game's). */
 export function labMaps(saved: any): CustomMap[] | null {
   const list: CustomMap[] | null = Array.isArray(saved?.custom) ? saved.custom : null
+  list?.forEach(c => dropPitch(c.briefing))
   const old = saved?.changes ?? {}
   const lost = MAPS.custom.filter(c => (c.id === 'sandbox' || c.id === 'frost') && (list ? !list.some(x => x.id === c.id) : old[c.id]))
   if (!lost.length) return list
@@ -27,4 +28,12 @@ export function labMaps(saved: any): CustomMap[] | null {
     else out[out.findIndex(x => x.id === c.id)] = m
   }
   return out
+}
+
+/** Briefings saved before 2026-12-16 had a one-line pitch as well; it is gone (the full briefing stands
+ *  in for it), so it is dropped here, and kept as the full briefing if that was left empty. */
+export function dropPitch(b: any) {
+  if (!b || !('pitch' in b)) return
+  if (!b.intro) b.intro = b.pitch
+  delete b.pitch
 }

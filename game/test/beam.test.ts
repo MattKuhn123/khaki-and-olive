@@ -16,7 +16,7 @@ function testMap(over: Partial<CustomMap> = {}): CustomMap {
     anchors: { rally: { x: 450, y: 570 }, rifles1: { x: 400, y: 560 }, rifles2: { x: 500, y: 560 } },
     tape: { x: 350, y: 520, w: 200, h: 80 }, garrisons: [], olive: [], entries: [{ x: 450, y: 15 }],
     goal: { type: 'destroy', survive: 600, road: 0, trucks: 3, need: 2, targets: [{ name: 'Halo rig', x: 450, y: 60 }] },
-    beam: BEAM, briefing: { pitch: 'Test', intro: '', tip: '' },
+    beam: BEAM, briefing: { intro: 'Test', tip: '' },
     medals: { speed: [600, 800], carnage: [1000, 500, 100], thrift: [1, 3, 5] }, powers: ['arty'], standardPowers: ['arty'],
     ...over,
   }

@@ -76,7 +76,6 @@ export interface MissionDef {
   name: string
   sub: string
   biome: string
-  pitch: string
   size: { w: number; h: number }
   /** The sector grid (A1 top-left): even columns and rows, or the x and y of each line between
    *  sectors so they follow the ground. Leave out for about 250 px squares. */
