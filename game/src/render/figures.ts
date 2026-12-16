@@ -560,11 +560,11 @@ function proneBody(body: Soldier, view: View, P: Pal, lit: boolean) {
     leg(2, [[-8, -3.4], [-14, -2.6]], [2.8], deep, ink, true)
     leg(1, [[-8, -2.4], [-14, -1.4]], [2.8], deep, ink)
     part('torso', -8, -2.6, () => {
+      part('arm2', 0.4, -4.4, () => arm(0.4, -4.4, 4.8, -3.8, 2, deep, ink), true) // the far arm is behind the body
       gearSide(-8, -2.6, Math.PI / 2 - 0.09, P, true)
       if (body === 'flame') { ctx.save(); ctx.translate(-5, -5.4); ctx.rotate(Math.PI / 2 - 0.09); tanksSide(0, 0, P); ctx.restore() }
       limb(-8, -2.6, 1, -3.4, 5, col, ink); shine(-7, -4.4, 0, -5)
       strapsTorso(-8, -2.6, 1, -3.4, 5, P)
-      part('arm2', 0.4, -4.4, () => arm(0.4, -4.4, 4.8, -3.8, 2, deep, ink), true)
       part('head', 3.4, -3.7, () => headSide(3.4, -6, P))
       part('weapon', 0.2, -2.4, () => {
         if (body === 'mg') { mgSide(0.2, -2.4, 15.5, -2.6, P); gun(11.5, -2.6, 10.4, 0, 1, ink); gun(11.5, -2.6, 12.8, 0, 1, ink) }
@@ -613,9 +613,9 @@ function proneBody(body: Soldier, view: View, P: Pal, lit: boolean) {
 function rifleKneelUpper(view: View, P: Pal) {
   const { col, ink } = P, T = K.gunThick
   if (view === 'side') {
+    part('arm2', 1.8, -10, () => arm(1.8, -10, 2.4, -8.6, 2.1, col, ink)) // the far arm is behind the body
     gearSide(0, -4.6, 0.535, P, true)
     limb(0, -4.6, 3.2, -10, 5.4, col, ink); shine(-1, -5.2, 1.6, -9.4); ctx.save(); ctx.translate(1.8, 4.2); grime(0.9); ctx.restore()
-    part('arm2', 1.8, -10, () => arm(1.8, -10, 2.4, -8.6, 2.1, col, ink))
     strapsTorso(0, -4.6, 3.2, -10, 5.4, P) // over the far arm: the straps are on the near side
     part('weapon', -0.5, -9.6, () => rifle(-0.5, -9.6, 15.1, -10.2, P))
     part('arm1', 3.2, -9.8, () => arm(3.2, -9.8, 8, -9.6, 2.1, col, ink))
@@ -645,6 +645,13 @@ function standUpper(kind: Soldier, view: View, P: Pal, stump: boolean, lit: bool
     const hy = kneel ? -8 : -10, top = kneel ? -14.5 : -16.5
     // the upper body leans forward from the hip
     if (K.lean) { ctx.translate(0, hy); ctx.rotate(K.lean * Math.PI / 180); ctx.translate(0, -hy) }
+    // the far arm is behind the body: drawn first, then the pack and torso cover its root
+    if (!stump) {
+      if (kind === 'rifle') { part('arm2', -2.7, -16.2, () => ball(-2.7, -16.2, 1.8, col, ink, 0.7)); part('arm2', -2.7, -16.2, () => arm(0.6, -15.8, 0.2, -15, 2.1, col, ink)) }
+      if (kind === 'mg') part('arm2', 1.2, -15.6, () => arm(1.2, -15.6, -1.5, -12.2, 2.3, col, ink))
+      if (kind === 'bazooka') part('arm2', 0.6, -13.4, () => arm(0.6, -13.4, -2.8, -15.4, 2.1, deep, ink), true)
+      if (kind === 'flame') part('arm2', 0.8, -15.4, () => arm(0.8, -15.4, 2, -11.2, 2.2, col, ink))
+    }
     packSide(hy, P)
     if (kind === 'flame') tanksSide(-3, hy - 0.5, P)
     limb(0, hy, 1, top, 5.4, col, ink); shine(-1.4, hy - 0.5, -0.6, top + 1); ctx.save(); ctx.translate(0.5, hy + 10 - (kneel ? 2 : 0)); grime(0.9); ctx.restore()
@@ -652,20 +659,20 @@ function standUpper(kind: Soldier, view: View, P: Pal, stump: boolean, lit: bool
     if (stump) { ctx.fillStyle = deep; ctx.strokeStyle = ink; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(-2, top + 1); ctx.lineTo(-1, top - 1.2); ctx.lineTo(0.2, top + 0.4); ctx.lineTo(1.4, top - 1.4); ctx.lineTo(3.6, top + 0.8); ctx.closePath(); ctx.fill(); ctx.stroke(); return }
     const hd = (x: number, y: number) => part('head', x, y + 2.3, () => headSide(x, y, P))
     if (kind === 'rifle') {
-      part('arm2', -2.7, -16.2, () => ball(-2.7, -16.2, 1.8, col, ink, 0.7)); hd(1.6, -19.2)
+      hd(1.6, -19.2)
       part('weapon', -0.8, -16.4, () => rifle(-0.8, -16.4, 12.3, -11.7, P))
-      part('arm2', -2.7, -16.2, () => arm(0.6, -15.8, 0.2, -15, 2.1, col, ink)); part('arm1', 1, -15.2, () => arm(1, -15.2, 5.6, -13.9, 2.1, col, ink))
+      part('arm1', 1, -15.2, () => arm(1, -15.2, 5.6, -13.9, 2.1, col, ink))
     }
     if (kind === 'mg') {
       hd(1.6, -19.2)
       part('weapon', -2.5, -12, () => { mgSide(-2.5, -12, 14, -13, P); const bx = -2.5 + 12.5 * GL; gun(bx, -12.8, bx - 1.5, -8.6, 1, ink); gun(bx, -12.8, bx + 1.8, -8.6, 1, ink) })
-      part('arm2', 1.2, -15.6, () => arm(1.2, -15.6, -1.5, -12.2, 2.3, col, ink)); part('arm1', 1.6, -15.4, () => arm(1.6, -15.4, 6, -12.6, 2.3, col, ink))
+      part('arm1', 1.6, -15.4, () => arm(1.6, -15.4, 6, -12.6, 2.3, col, ink))
     }
-    if (kind === 'bazooka') { hd(1.2, -17.4); part('arm2', 0.6, -13.4, () => arm(0.6, -13.4, -2.8, -15.4, 2.1, deep, ink), true); part('weapon', 0.5, -16, () => tube(-8.5, -15.6, 9.5, -16.4, P)); part('arm1', 1.4, -13, () => arm(1.4, -13, 4.5, -15, 2.1, col, ink)) }
+    if (kind === 'bazooka') { hd(1.2, -17.4); part('weapon', 0.5, -16, () => tube(-8.5, -15.6, 9.5, -16.4, P)); part('arm1', 1.4, -13, () => arm(1.4, -13, 4.5, -15, 2.1, col, ink)) }
     if (kind === 'flame') {
       hd(1.6, -19.2)
       part('weapon', 1, -11, () => { ctx.strokeStyle = ink; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(-3.4, -9.6); ctx.quadraticCurveTo(-1, -6, 2, -10.4); ctx.stroke(); wand(1, -11, 12, -10, P, lit) })
-      part('arm2', 0.8, -15.4, () => arm(0.8, -15.4, 2, -11.2, 2.2, col, ink)); part('arm1', 1.4, -15.2, () => arm(1.4, -15.2, 6.4, -10.6, 2.2, col, ink))
+      part('arm1', 1.4, -15.2, () => arm(1.4, -15.2, 6.4, -10.6, 2.2, col, ink))
     }
   } else if (view === 'front') {
     if (kind === 'flame' && K.gun !== 'single' && K.gun !== 'modern') { ctx.fillStyle = STEEL; ctx.fillRect(-4.6, -16, 1.6, 5); ctx.fillRect(3, -16, 1.6, 5) }
@@ -725,22 +732,22 @@ function engineerUpper(work: boolean, view: View, P: Pal, stump: boolean) {
   if (view === 'side') {
     if (work) {
       gearSide(0, -4.6, 0.7, P, true)
+      if (!stump) part('arm2', 3, -9.6, () => arm(3, -9.6, 5.4, -6.4, 2.1, col, ink)) // the far arm is behind the body
       limb(0, -4.6, 4, -9.6, 5.4, col, ink); shine(-1, -5.2, 2, -9)
       holster(-1.2, -5.6, P)
       strapsTorso(0, -4.6, 4, -9.6, 5.4, P)
       if (stump) return
-      part('arm2', 3, -9.6, () => arm(3, -9.6, 5.4, -6.4, 2.1, col, ink))
       part('weapon', 3.6, -9.4, () => shovel(3.6, -9.4, 12.6, 0.4, P))
       part('arm1', 4, -9.4, () => arm(4, -9.4, 8.4, -5.2, 2.1, col, ink))
       part('head', 5.6, -9.7, () => headSide(5.6, -12, P))
       return
     }
+    if (!stump) part('arm2', -2.7, -16.2, () => ball(-2.7, -16.2, 1.8, col, ink, 0.7)) // the far arm is behind the body
     packSide(-10, P)
     limb(0, -10, 1, -16.5, 5.4, col, ink); shine(-1.4, -10.5, -0.6, -15.5); ctx.save(); ctx.translate(0.5, 0); grime(0.9); ctx.restore()
     holster(-1.4, -11, P)
     strapsSide(-10, -16.5, P)
     if (stump) return
-    part('arm2', -2.7, -16.2, () => ball(-2.7, -16.2, 1.8, col, ink, 0.7))
     part('head', 1.6, -16.9, () => headSide(1.6, -19.2, P))
     part('weapon', 4.8, -13.2, () => shovel(4.8, -13.2, -5.4, -21.4, P))
     part('arm1', 1, -15.2, () => arm(1, -15.2, 4.8, -13.4, 2.1, col, ink))
