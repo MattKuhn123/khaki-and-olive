@@ -30,6 +30,7 @@ import { clamp, dist } from './sim/geom'
 import { fmtT, reportData } from './sim/report'
 import { centroid, DT, Sim } from './sim/sim'
 import { keepRecent, makeReplay, orders, Player, type Replay } from './sim/replay'
+import { battleCode, importBattle, keepTheater, readBattleCode, setPinned, theaterList, theaterRows } from './sim/theater'
 import type { Squad, Unit } from './sim/types'
 import { sectorName } from './sim/sectors'
 import { BRIEFINGS, CAMPAIGNS } from './data/briefings'
@@ -113,7 +114,7 @@ let rec: { map: CustomMap; seed: number; powers: PowerId[]; kept: boolean } | nu
 /** theater (watching the battle just played back): see the theater section */
 /** the battle just finished, as a replay (null for boot camp, or before a battle ends) */
 let lastGame: Replay | null = null
-let theater: { play: Player; back: Sim; acc: number; paused: boolean; seekTo: number | null; wasRunning: boolean } | null = null
+let theater: { play: Player; back: Sim | null; from: 'report' | 'menu'; acc: number; paused: boolean; seekTo: number | null; wasRunning: boolean } | null = null
 let selected: Squad | null = null, allSel = false, group: Squad[] | null = null, armedPower: PowerId | null = null
 const radio = new RadioFeed(() => hud.radio)
 let banner: { until: number; tip?: string } | null = null
@@ -408,7 +409,8 @@ function ui() {
 function keepGame() {
   if (!sim || !rec || rec.kept || !sim.log || sim.t < 15) return
   rec.kept = true
-  keepRecent(makeReplay(sim, rec.map, 'You', rec.seed, rec.powers))
+  const r = makeReplay(sim, rec.map, 'You', rec.seed, rec.powers)
+  keepRecent(r); keepTheater(r) // the map lab's recent list, and the Theater on the operations screen
 }
 addEventListener('pagehide', keepGame)
 
@@ -477,24 +479,25 @@ document.addEventListener('click', e => { if ((e.target as HTMLElement).closest(
 // The fog is lifted, nobody can be picked or ordered: only pause, speed, and the timeline.
 const app = document.querySelector('.app')!
 const thScrub = $('thScrub') as HTMLInputElement
-function openTheater() {
-  if (!lastGame || !sim) return
-  const p = new Player(lastGame)
-  theater = { play: p, back: sim, acc: 0, paused: false, seekTo: null, wasRunning: running }
+function openTheater(game: Replay | null = lastGame, from: 'report' | 'menu' = 'report') {
+  if (!game || (from === 'report' && !sim)) return
+  let p: Player; try { p = new Player(game) } catch (_) { return false }
+  lastGame = from === 'menu' ? lastGame : game
+  theater = { play: p, back: sim, from, acc: 0, paused: false, seekTo: null, wasRunning: running }
   sim = p.sim; rend.setSim(sim, true); rend.reveal = true
   // view only: with the battle not "running", every pick, order, power and sweep path does nothing
   // (they all check it); pan and zoom don't. The sim itself refuses orders too (watchOnly, see sim/replay.ts).
   running = false; lpCancel(); cancelSweep(); rend.aim = null; armedPower = null
   speedMul = 1; radio.clear(); cancelSpot(); selected = null; allSel = false; group = null; tipQ = []; banner = null; $('banner').hidden = true
-  thScrub.max = String(Math.ceil(lastGame.time)); thScrub.value = '0'
-  $('end').hidden = true; app.classList.add('theater'); rend.resize(); uiRadio(); ui(); uiTheater()
+  thScrub.max = String(Math.ceil(game.time)); thScrub.value = '0'; $('thDone').textContent = ut(from === 'menu' ? 'panels.theaterBack' : 'panels.report')
+  $('end').hidden = true; $('ms').hidden = true; app.classList.add('theater'); rend.resize(); uiRadio(); ui(); uiTheater()
 }
 /** Back to the report (or, starting a new game, just drop the theater). */
 function leaveTheater(toReport = true) {
   const T = theater; if (!T) return
-  theater = null; sim = T.back; rend.setSim(sim, true); rend.reveal = false; speedMul = 1; running = T.wasRunning
+  theater = null; sim = T.back; if (sim) rend.setSim(sim, true); rend.reveal = false; speedMul = 1; running = T.wasRunning
   radio.clear(); app.classList.remove('theater'); rend.resize(); uiRadio(); ui()
-  if (toReport) $('end').hidden = false
+  if (T.from === 'menu') { if (toReport) { openMissions(); thOpen = true; renderMissions() } } else if (toReport) $('end').hidden = false
 }
 /** Jump to t seconds: forward winds on from here, back starts the battle over (quick: nothing drawn on the way). */
 function theaterSeek(t: number) {
@@ -541,7 +544,7 @@ function theaterFrame(dt: number) {
   if (radio.tick(s.t)) uiRadio()
   rend.step(T.paused || T.seekTo != null ? 0 : dt * speedMul)
 }
-$('watchBtn').addEventListener('click', openTheater)
+$('watchBtn').addEventListener('click', () => openTheater())
 $('thDone').addEventListener('click', () => leaveTheater())
 thScrub.addEventListener('input', () => { theaterSeek(Number(thScrub.value)); uiTheater() })
 // laptop keys: space pauses, arrows skip 10 seconds, Esc goes back to the report
@@ -941,13 +944,15 @@ const medalDots = (best: any) => `<span class="dmedals">${['speed', 'carnage', '
 function openMissions() {
   musicStop(); running = false; ['brief', 'qm', 'end', 'pf'].forEach(id => ($(id).hidden = true))
   const c0 = fileNo(mission); if (c0 != null) msTab = c0
-  skOpen = isSk(mission); mrOpen = false
+  skOpen = isSk(mission); mrOpen = false; thOpen = false
   renderMissions(); $('ms').hidden = false
 }
 /** the skirmish sheet is open in place of the campaign index */
 let skOpen = false
 /** the Medal room sheet is open in place of the campaign index */
 let mrOpen = false
+/** the Theater sheet is open in place of the campaign index */
+let thOpen = false
 const skFilter: SkFilter = { biome: null, goal: null, tier: null }
 try { Object.assign(skFilter, JSON.parse(localStorage.getItem('kao2-skirmish') || '{}').filter ?? {}) } catch (_) { /* */ }
 /** codes played lately (so Random doesn't deal the same map twice running) */
@@ -984,9 +989,10 @@ function renderMissions() {
   const tabs = [...CAMPAIGNS.map(c => c.tab), ...(loose.length ? [ut('ops.fieldTests')] : [])]
   if (msTab >= tabs.length) msTab = 0
   renderSlips()
-  $('msTabs').hidden = skOpen || mrOpen
+  $('msTabs').hidden = skOpen || mrOpen || thOpen
   if (skOpen) { renderSkirmish(); return }
   if (mrOpen) { renderMedalRoom(); return }
+  if (thOpen) { renderTheaterSheet(); return }
   const P = progress()
   $('msTabs').innerHTML = tabs.map((t, i) => `<button type="button" class="ctab${P.chapters[i] === 'locked' ? ' locked' : ''}" role="tab" data-i="${i}" aria-selected="${i === msTab}">${t}</button>`).join('')
   $('msTabs').querySelectorAll<HTMLElement>('.ctab').forEach(b => b.addEventListener('click', () => { msTab = +b.dataset.i!; renderMissions() }))
@@ -1029,15 +1035,44 @@ function renderMedalRoom() {
   $('mrBack').addEventListener('click', () => { mrOpen = false; renderMissions() })
   $('msSheet').querySelectorAll<HTMLElement>('.mrrow').forEach(b => b.addEventListener('click', () => { mrRow = mrRow === b.dataset.id ? '' : b.dataset.id!; renderMedalRoom() }))
 }
+/** The Theater: the last few battles, newest first. Tap one to watch it back (view only, fog lifted). ★ keeps one for good; a code copies one out or adds one in. */
+function renderTheaterSheet(note = '') {
+  const rows = theaterRows(theaterList()), stamp = { win: ut('theater.won'), lose: ut('theater.lost'), unfinished: ut('theater.left') }
+  const when = (ms: number) => new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  $('msSheet').innerHTML = `<div class="tsmall"><button type="button" class="dlink skback" id="thBack">${ut('theater.back')}</button></div><h2 class="stencil camp-h">${ut('theater.title')}</h2><p class="camp-line">${note || ut('theater.count', { n: rows.length })}</p>`
+    + (rows.length ? rows.map(r => `<div class="mrrow throw" data-id="${r.id}"><button type="button" class="thplay"><b class="mrname">${r.name.replace(/^Operation\s+/i, '')}</b><span class="thstamp ${r.result}">${stamp[r.result]} · ${fmtT(r.time)}</span></button><span class="thsub">${when(r.saved)}${r.old ? ' · ' + ut('theater.old') : ''}</span><span class="thbtns"><button type="button" class="thpin" aria-pressed="${r.pin}">${r.pin ? ut('theater.pinned') : ut('theater.pin')}</button><button type="button" class="thcopy">${ut('theater.copy')}</button></span></div>`).join('') : `<p class="camp-line">${ut('theater.empty')}</p>`)
+    + `<form class="skcode thcode" id="thForm"><input id="thCode" type="text" autocomplete="off" spellcheck="false" placeholder="${ut('theater.codeHint')}" aria-label="${ut('theater.codeHint')}"><button type="submit">${ut('theater.add')}</button></form>`
+    + `<div class="sheet-foot"><span>${ut('theater.tapRow')} · ${ut('theater.pinNote')}</span></div>`
+  $('thBack').addEventListener('click', () => { thOpen = false; renderMissions() })
+  $('msSheet').querySelectorAll<HTMLElement>('.throw').forEach(row => {
+    const id = row.dataset.id!, game = () => theaterList().find(r => r.id === id)
+    row.querySelector('.thplay')!.addEventListener('click', () => { const g = game(); if (!g || openTheater(g, 'menu') === false) renderTheaterSheet(ut('theater.broken')) })
+    row.querySelector('.thpin')!.addEventListener('click', () => { const on = !game()?.pin; renderTheaterSheet(setPinned(id, on) || !on ? '' : ut('theater.full')) })
+    const cp = row.querySelector<HTMLElement>('.thcopy')!
+    cp.addEventListener('click', async () => {
+      const g = game(); if (!g) return
+      const code = await battleCode(g), box = $('thCode') as HTMLInputElement; box.value = code; box.select()
+      try { await navigator.clipboard.writeText(code) } catch (_) { /* the code is in the box to copy by hand */ }
+      cp.textContent = ut('theater.copied')
+    })
+  })
+  $('thForm').addEventListener('submit', async e => {
+    e.preventDefault(); const v = ($('thCode') as HTMLInputElement).value; if (!v.trim()) return
+    const r = await readBattleCode(v)
+    renderTheaterSheet(!r.ok ? (r.why === 'notCode' ? ut('theater.notCode') : ut('theater.damaged')) : importBattle(r.battle) ? ut('theater.added') : ut('theater.full'))
+  })
+}
 /** Boot camp, Skirmish and the Medal room: slips above the campaign tabs. Boot camp says "start here" until it's been done once. */
 function renderSlips() {
   const bootDone = isWon(bestOf(bootcamp.id))
   $('msBoot').innerHTML = `<button type="button" class="op" data-m="${bootcamp.id}"><span>00</span><span><b>${ut('ops.bootCamp')}</b><small>${bootcamp.sub}</small></span><span>${bootDone ? `<span class="soon">${ut('ops.bootDone')}</span>` : `<span class="next">${ut('ops.bootStart')}</span>`}</span></button>`
     + `<button type="button" class="op skslip" id="skSlip" aria-pressed="${skOpen}"><span>?</span><span><b>${ut('ops.skirmishSlip')}</b><small>${ut('ops.skirmishSub')}</small></span><span>${skOpen ? `<span class="soon">${ut('ops.slipOpen')}</span>` : `<span class="next">${ut('ops.slipGo')}</span>`}</span></button>`
     + `<button type="button" class="op skslip" id="mrSlip" aria-pressed="${mrOpen}"><span>★</span><span><b>${ut('ops.medalSlip')}</b><small>${ut('ops.medalSub')}</small></span><span>${mrOpen ? `<span class="soon">${ut('ops.slipOpen')}</span>` : `<span class="next">${ut('ops.slipGo')}</span>`}</span></button>`
+    + `<button type="button" class="op skslip" id="thSlip" aria-pressed="${thOpen}"><span>▶</span><span><b>${ut('ops.theaterSlip')}</b><small>${ut('ops.theaterSub')}</small></span><span>${thOpen ? `<span class="soon">${ut('ops.slipOpen')}</span>` : `<span class="next">${ut('ops.slipGo')}</span>`}</span></button>`
   $('msBoot').querySelector<HTMLElement>('.op')!.addEventListener('click', () => pickMission(bootcamp.id))
-  $('skSlip').addEventListener('click', () => { skOpen = !skOpen; mrOpen = false; renderMissions() })
-  $('mrSlip').addEventListener('click', () => { mrOpen = !mrOpen; skOpen = false; renderMissions() })
+  $('skSlip').addEventListener('click', () => { skOpen = !skOpen; mrOpen = thOpen = false; renderMissions() })
+  $('mrSlip').addEventListener('click', () => { mrOpen = !mrOpen; skOpen = thOpen = false; renderMissions() })
+  $('thSlip').addEventListener('click', () => { thOpen = !thOpen; skOpen = mrOpen = false; renderMissions() })
 }
 function pickMission(id: string) {
   mission = missionById(id)!; loadout = loadPowers(mission)
