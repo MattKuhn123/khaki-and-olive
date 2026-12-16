@@ -15,7 +15,7 @@ export const UI_SAMPLE: Record<string, string> = {
 /** What each blank stands for, for the lab's help line. */
 export const UI_BLANK_HELP: Record<string, string> = {
   x: 'the speed, like 2 or ½', n: 'a number', label: "a squad's name", secs: 'seconds', num: 'a chapter number in Roman numerals, like II',
-  total: 'how many chapters there are, in Roman numerals', tab: "a chapter's tab name, like Desert", name: 'a name', biome: "the ground's name",
+  total: 'how many there are (chapters in Roman numerals, or ribbons as a number)', tab: "a chapter's tab name, like Desert", name: 'a name', biome: "the ground's name",
   done: 'operations done', code: 'a battle code', tip: "the mission's tip", clock: 'the battle clock', level: 'a setting, like loud',
   list: 'the medals, comma-separated', on: 'how many are earned', t: 'a time like 2:30', power: "a support power's name", squad: "a squad's name",
   text: "the drill's line", Tap: 'Tap or Click, by device', tap: 'tap or click, by device', 'drag on': 'drag on or right-drag on, by device',
@@ -64,11 +64,18 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
     title: 'Operations list', note: 'The campaign index: a tab per chapter, with boot camp and Skirmish slips above.',
     lines: {
       header: 'Top of the operations screen', bootCamp: 'Boot camp slip', bootDone: 'Boot camp slip, once done', bootStart: 'Boot camp slip, until done',
-      skirmishSlip: 'Skirmish slip', skirmishSub: 'Skirmish slip, small line', slipOpen: 'Skirmish slip while its sheet is open', slipGo: 'Skirmish slip, right edge',
+      skirmishSlip: 'Skirmish slip', skirmishSub: 'Skirmish slip, small line', slipOpen: 'Skirmish slip while its sheet is open', slipGo: 'Skirmish slip, right edge', medalSlip: 'Medal room slip', medalSub: 'Medal room slip, small line',
       chapter: ['Small line over a chapter title', 'num', 'total', 'tab'], chapterShut: ['A chapter still locked', 'num', 'tab'],
       planning: 'A slot with no mission built yet', soon: 'Right edge of that slot', locked: 'Right edge of a locked operation', next: 'Right edge of the operation to play next',
       fieldTests: 'Tab for maps no campaign lists, and its title', unassigned: 'Small line over that title', fieldTestsLine: 'Line under that title',
       playtestTag: 'Bottom of the sheet in playtest mode', playtestRest: 'Rest of that line', tapToOpen: 'Bottom of the sheet', done: ['Pencilled count at the bottom', 'done', 'total'],
+    },
+  },
+  medals: {
+    title: 'Medal room', note: 'The sheet opened from the Medal room slip on the operations screen: every medal and ribbon earned on this device.',
+    lines: {
+      title: 'Heading of the sheet', count: ['Line under the heading', 'on', 'n', 'done', 'total'], empty: 'When there is nothing to list',
+      speed: 'Medal name under its disc', carnage: 'Medal name under its disc', thrift: 'Medal name under its disc', back: 'Back link at the top of the sheet',
     },
   },
   backup: {
@@ -144,7 +151,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
       speedSilver: ['Under the Speed medal', 't'], speedGold: ['Under the Speed medal', 't'],
       carnagePts: ['Under the Carnage medal', 'n'], carnageBronze: ['Carnage goal', 'n'], carnageSilver: ['Carnage goal', 'n'], carnageGold: ['Carnage goal', 'n'],
       thriftVal: ['Under the Thrift medal', 'n'], thriftBronze: ['Thrift goal', 'n'], thriftSilver: ['Thrift goal', 'n'], thriftGold: ['Thrift goal', 'n'],
-      busterName: 'Ribbon', busterHow: 'What it takes', bombsName: 'Ribbon', bombsHow: 'What it takes', rainName: 'Ribbon', rainHow: 'What it takes', bigGunName: 'Ribbon', bigGunHow: 'What it takes',
+      convoyName: 'Ribbon (Medal room only)', bridgeName: 'Ribbon (Medal room only)', busterName: 'Ribbon', busterHow: 'What it takes', bombsName: 'Ribbon', bombsHow: 'What it takes', rainName: 'Ribbon', rainHow: 'What it takes', bigGunName: 'Ribbon', bigGunHow: 'What it takes',
       roadName: 'Ribbon', roadHow: 'What it takes', rescueName: 'Ribbon', rescueHow: 'What it takes', gruntName: 'Ribbon', gruntHow: 'What it takes',
     },
   },
