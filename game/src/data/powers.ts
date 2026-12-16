@@ -58,8 +58,8 @@ export interface PowerLook {
 export const POWERS: Record<PowerId, PowerLook> = {
   uav: {
     name: 'UAV', short: 'UAV', key: 'u',
-    what: 'Reveals olive in a wide circle for {duration} s',
-    hint: '<b>UAV:</b> tap the map. A drone shows every olive soldier in a wide ring for {duration} seconds.',
+    what: 'Reveals the enemy in a wide circle for {duration} s',
+    hint: '<b>UAV:</b> tap the map. A drone shows every enemy soldier in a wide ring for {duration} seconds.',
     radio: 'UAV on station. Marking everything under it.', callout: 'UAV', color: '#9fb7c9', sound: 'drone',
     icon: 'M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6z',
     ring: '#9fb7c9',
@@ -156,7 +156,7 @@ export const POWERS: Record<PowerId, PowerLook> = {
   heli: {
     name: 'Gunships', short: 'Helis', key: 'v',
     what: '{helis} helis hose a spot for {duration} s',
-    hint: '<b>Gunships:</b> tap the map. {helis} helicopters hover there and shoot every olive man in the circle, then fly home.',
+    hint: '<b>Gunships:</b> tap the map. {helis} helicopters hover there and shoot every enemy soldier in the circle, then fly home.',
     radio: 'Gunships lifting off. Keep their heads down.', callout: 'GUNSHIPS', color: '#e27a3b', sound: 'rotor',
     icon: 'M3 5h18M12 5v3M7 8h7a4 4 0 010 8H9a2 2 0 01-2-2zM14 12h7M10 16v3M7 19h8',
     ring: '#e27a3b', heli: '#9c8650', landedRadio: 'Gunship on station. Lighting them up!',

@@ -54,7 +54,7 @@ export const BRIEFINGS: Record<string, Briefing> = {
     ],
   },
   frost: {
-    orders: 'Troops. Four trucks, one mountain road, and the junta on the ridges above it. Clear the ridges ahead of the convoy. Keep that bridge standing. Get two trucks to the outpost and the pass is ours.',
+    orders: 'Lieutenant, we need to get our trucks across this hazardous road. Enemy forces are on the ridges above it. Clear the ridges ahead of the convoy. Keep that bridge standing. Get two trucks to the outpost and the pass is ours. HQ out.',
     marks: [
       { k: 'arrow', side: 'khaki', pts: [{ x: 200, y: 890 }, { x: 520, y: 700 }, { x: 690, y: 520 }] },
       { k: 'arrow', side: 'khaki', pts: [{ x: 800, y: 560 }, { x: 1060, y: 410 }, { x: 1270, y: 200 }] },
@@ -70,7 +70,7 @@ export const BRIEFINGS: Record<string, Briefing> = {
     ],
   },
   'c-mudlark': {
-    orders: 'Troops. The junta runs this bayou on a fuel dump, a radio truck and an ammo barge. Get across the water. Burn all three. And do not lose the landing.',
+    orders: 'Lieutenant, enemy forces run this bayou on a fuel dump, a radio truck and an ammo barge. Get across the water. Burn all three. And do not lose the landing. HQ out.',
     marks: [
       { k: 'arrow', side: 'khaki', pts: [{ x: 730, y: 820 }, { x: 560, y: 600 }, { x: 440, y: 300 }] },
       { k: 'arrow', side: 'khaki', pts: [{ x: 810, y: 820 }, { x: 1000, y: 600 }, { x: 1110, y: 320 }] },
@@ -88,7 +88,7 @@ export const BRIEFINGS: Record<string, Briefing> = {
     ],
   },
   'c-spillway': {
-    orders: 'Troops. The junta blew the road bridge and walled in its barges behind a gate. Engineers go with you. Fix the bridge, open the gate, burn the barges. And watch the ford: it is mined.',
+    orders: 'Lieutenant, the enemy forces blew the road bridge and walled in their barges behind a gate. You have engineers with you. Fix the bridge, open the gate, burn the barges. And watch the ford: it is mined. HQ out.',
     marks: [
       { k: 'arrow', side: 'khaki', pts: [{ x: 760, y: 820 }, { x: 765, y: 600 }, { x: 760, y: 330 }] },
       { k: 'arrow', side: 'khaki', pts: [{ x: 700, y: 820 }, { x: 420, y: 620 }, { x: 300, y: 470 }] },
@@ -103,7 +103,7 @@ export const BRIEFINGS: Record<string, Briefing> = {
     ],
   },
   'c-brickyard': {
-    orders: 'Troops. The junta has dug into a canal town on the road to the capital. Take the Square. Take the Brickworks. Then hold, because they will come at us from every side.',
+    orders: 'Lieutenant, the enemy has dug into a canal town on the road to the capital. Take the Square. Take the Brickworks. Then hold, because they will come at us from every side. HQ out.',
     marks: [
       { k: 'arrow', side: 'khaki', pts: [{ x: 760, y: 820 }, { x: 760, y: 620 }, { x: 752, y: 500 }] },
       { k: 'arrow', side: 'khaki', pts: [{ x: 700, y: 820 }, { x: 560, y: 600 }, { x: 565, y: 370 }] },
@@ -120,7 +120,7 @@ export const BRIEFINGS: Record<string, Briefing> = {
     ],
   },
   'c-wellhead': {
-    orders: 'Troops. The junta fuels its armor from these oil fields, and five tanks stand guard. We have no bazookas to send you. Two Hatchet teams do. Hatchet One is pinned down by the road, right in front of you. Hatchet Two is penned behind wire at a camp far out west, and the junta guards them well. Then burn the pumps, the fuel farm and the loading rack.',
+    orders: 'Lieutenant, the enemy fuels its armor from these oil fields, and five tanks stand guard. Allied forces are in the area to give you anti-tank support. Hatchet One is pinned down by the road, right in front of you. Hatchet Two is penned behind wire at a camp far out west, and the enemy guards them well. Then burn the pumps, the fuel farm and the loading rack. HQ out.',
     marks: [
       { k: 'arrow', side: 'khaki', pts: [{ x: 1200, y: 1380 }, { x: 760, y: 1300 }, { x: 480, y: 900 }] },
       { k: 'note', side: 'khaki', x: 820, y: 1000, text: 'cliffs', size: 44, rot: -6 },
@@ -142,7 +142,7 @@ export const BRIEFINGS: Record<string, Briefing> = {
     ],
   },
   'c-tripwire': {
-    orders: 'Troops. Our engineers sowed a belt of mines down the middle of the flats last night, and the junta has no idea. The Pump House is on our side of it. The Signal Mast is out on theirs. Take both. When they come, let them come to you, across the belt.',
+    orders: 'Lieutenant, our engineers sowed a belt of mines down the middle of the flats last night, and the enemy has no idea. The Pump House is on our side of it. The Signal Mast is out on theirs. Take both. When they come, let them come to you, across the belt. HQ out.',
     marks: [
       { k: 'arrow', side: 'khaki', pts: [{ x: 300, y: 780 }, { x: 650, y: 680 }, { x: 900, y: 600 }] },
       { k: 'arrow', side: 'khaki', pts: [{ x: 1000, y: 560 }, { x: 1500, y: 200 }, { x: 1900, y: 900 }] },
@@ -156,7 +156,7 @@ export const BRIEFINGS: Record<string, Briefing> = {
   },
 
   'c-lantern': {
-    orders: 'Troops. Two phases. First, take the Crossroads, the Chapel and the Mill on the edge of the village, and hold them. When Command gives the word, go in and take the Town Hall. They will have filled the houses by then. Bring the roofs down.',
+    orders: 'Lieutenant, we need to take the initiative. First, take the Crossroads, the Chapel and the Mill on the edge of the village, and hold them. Then, go in and take the Town Hall. HQ out.',
     marks: [
       { k: 'arrow', side: 'khaki', pts: [{ x: 2150, y: 800 }, { x: 1550, y: 800 }] },
       { k: 'arrow', side: 'khaki', pts: [{ x: 2150, y: 760 }, { x: 1700, y: 500 }, { x: 1420, y: 400 }] },
@@ -170,7 +170,7 @@ export const BRIEFINGS: Record<string, Briefing> = {
   },
 
   'c-undertow': {
-    orders: 'Troops. Four trucks, one bayou road, north-east to the Landing Stage. Their armor comes down from the north over two bridges. Both are wired, and both are guarded. Clear a bridge and blow it. Blow both, and their tanks have no way across.',
+    orders: 'Lieutenant, we have four trucks we need to transport up this bayou road, north-east to the Landing Stage. Their armor comes down from the north over two bridges. Both are wired, and both are guarded. Clear a bridge and blow it. Blow both, and their tanks have no way across. HQ out.',
     marks: [
       { k: 'arrow', side: 'khaki', pts: [{ x: 300, y: 1400 }, { x: 900, y: 1100 }, { x: 1450, y: 750 }, { x: 1880, y: 440 }] },
       { k: 'arrow', side: 'olive', pts: [{ x: 600, y: -20 }, { x: 580, y: 300 }, { x: 555, y: 600 }] },
@@ -185,7 +185,7 @@ export const BRIEFINGS: Record<string, Briefing> = {
   },
 
   'c-breakwire': {
-    orders: 'Troops. Cliffs and wire wall off the west of the valley, with a gun park and a fuel dump behind them. Our tanks roll wire flat. The road gap is the easy way, and two rocket pillboxes are waiting there for anyone who takes it. Do not take it.',
+    orders: 'Lieutenant, cliffs and wire wall off the west of the valley, with a gun park and a fuel dump behind them. We need to eliminate those targets. HQ out.',
     marks: [
       { k: 'ring', side: 'olive', x: 1120, y: 830, rx: 130, ry: 120 },
       { k: 'note', side: 'olive', x: 1120, y: 700, text: 'ROCKETS', size: 50, rot: -4, align: 'end' },
@@ -198,7 +198,7 @@ export const BRIEFINGS: Record<string, Briefing> = {
     ],
   },
   'c-turnstile': {
-    orders: 'Troops. The depot sits inside the old steel ring, with cliffs and a lake closing the rest. One gap is left, by the north road. Their men can walk through steel. Their tanks cannot. Fresh squads come up the supply track and walk in across the open. Hold the depot for seven minutes. Stay inside the steel.',
+    orders: 'Lieutenant, our men are holding a defensive position inside the old steel ring, with cliffs and a lake closing the rest. One gap is left, by the north road. We need to prevent the enemy forces from taking this position. HQ out.',
     marks: [
       { k: 'ring', side: 'khaki', x: 1430, y: 320, rx: 120, ry: 90 },
       { k: 'note', side: 'khaki', x: 1580, y: 230, text: 'the gap', size: 50, rot: -5 },
@@ -213,7 +213,7 @@ export const BRIEFINGS: Record<string, Briefing> = {
   },
 
   'c-boardwalk': {
-    orders: 'Troops. Two phases. One dry road crosses the great marsh: the causeway. Take the Pumping Station at its east end and the Boathouse, and hold them. When Command gives the word, drop the paratroopers behind their Fish Camp and go over the causeway for it. Heron team is cut off in a hut to the north. Bring them home if you can.',
+    orders: 'Lieutenant, the enemy holds key positions in this area. First, take the Pumping Station at the east end of the causeway and the Boathouse, and hold them. Then, drop the paratroopers behind the Fish Camp and cross the causeway to capture it. An allied anti-tank team is cut off in a hut to the north. Bring them home if you can. HQ out.',
     marks: [
       { k: 'arrow', side: 'khaki', pts: [{ x: 2100, y: 1000 }, { x: 1700, y: 800 }] },
       { k: 'arrow', side: 'khaki', pts: [{ x: 2100, y: 1100 }, { x: 1800, y: 1250 }, { x: 1640, y: 1280 }] },
@@ -229,7 +229,7 @@ export const BRIEFINGS: Record<string, Briefing> = {
   },
 
   'c-stopwatch': {
-    orders: 'Troops. Three trucks down the pass to the Pass Station. Halfway, the junta has dropped steel across the road from cliff to cliff, and their tanks sit behind it. Blow a gap and the road is open, both ways. Get the rockets in place first.',
+    orders: 'Lieutenant, three trucks need to proceed down the pass to the Pass Station. Halfway, the enemy has blocked the road from cliff to cliff, and their tanks sit behind it. You\'ll need to punch through their defenses to get to the objective. HQ out.',
     marks: [
       { k: 'arrow', side: 'khaki', pts: [{ x: 300, y: 280 }, { x: 750, y: 560 }, { x: 1150, y: 850 }] },
       { k: 'arrow', side: 'khaki', pts: [{ x: 1300, y: 960 }, { x: 1600, y: 1150 }, { x: 1850, y: 1310 }] },
@@ -240,7 +240,7 @@ export const BRIEFINGS: Record<string, Briefing> = {
     ],
   },
   'c-gully': {
-    orders: 'Troops. A ravine runs down from the north to the foot of the mesa, and there is one ford. Their tanks will come through it at us, one at a time. Make that lane a graveyard. Then cross it and blow both batteries.',
+    orders: 'Lieutenant, a ravine runs down from the north to the foot of the mesa, and there is one ford. That chokepoint is a key tactical consideration. First, cross it, and then blow both batteries. HQ out.',
     marks: [
       { k: 'ring', side: 'khaki', x: 1250, y: 760, rx: 110, ry: 80 },
       { k: 'note', side: 'khaki', x: 1400, y: 960, text: 'one ford', size: 50, rot: -5 },
@@ -253,7 +253,7 @@ export const BRIEFINGS: Record<string, Briefing> = {
     ],
   },
   'c-alleycat': {
-    orders: 'Troops. The junta holds the town, house by house. Men in every window, tanks and bazookas in the squares. Take the Market, the Telegraph Office and the Rail Yard, and hold them. Walls stop bullets. They do not stop fire. Flamethrowers lead.',
+    orders: 'Lieutenant, the enemy holds the town, house by house. Men in every window, tanks and bazookas in the squares. Take the Market, the Telegraph Office and the Rail Yard, and hold them. We need to assault the city and capture the command posts. HQ out.',
     marks: [
       { k: 'arrow', side: 'khaki', pts: [{ x: 300, y: 1400 }, { x: 500, y: 1150 }, { x: 900, y: 760 }] },
       { k: 'arrow', side: 'khaki', pts: [{ x: 1000, y: 700 }, { x: 1400, y: 500 }, { x: 1800, y: 340 }] },
@@ -266,7 +266,7 @@ export const BRIEFINGS: Record<string, Briefing> = {
   },
 
   'c-kingfisher': {
-    orders: 'Troops. Two junta barges on the far bank, both behind machine-gun pillboxes. Only armor goes through those, and the main bridge is the only crossing a tank can use. Their sappers will come for it. Keep a squad on that bridge.',
+    orders: 'Lieutenant, two enemy barges are on the far bank, both behind machine-gun pillboxes. Only armor can go through those, and the main bridge is the only crossing a tank can use. Their sappers will come for it. Keep a squad on that bridge. HQ out.',
     marks: [
       { k: 'arrow', side: 'khaki', pts: [{ x: 300, y: 1100 }, { x: 700, y: 1040 }, { x: 980, y: 1010 }] },
       { k: 'ring', side: 'khaki', x: 1030, y: 1010, rx: 90, ry: 70 },
@@ -279,7 +279,7 @@ export const BRIEFINGS: Record<string, Briefing> = {
     ],
   },
   'c-lastlight': {
-    orders: 'Troops. The junta has bolted its objects into one rig at the far end of the field. When the ring wakes it burns a line across the ground. Watch the wedge, stay out of it. Olive will pour through the gaps in the rock walls without end. Gunships are cleared. Hold the gaps, then break the lens.',
+    orders: 'Lieutenant, the enemy has developed a super weapon. It is in a fortified position. We need your men to assault it, and destroy it. HQ out.',
     marks: [
       { k: 'arrow', side: 'khaki', pts: [{ x: 300, y: 800 }, { x: 900, y: 800 }, { x: 1300, y: 780 }] },
       { k: 'ring', side: 'olive', x: 2000, y: 800, rx: 200, ry: 260 },
@@ -290,7 +290,7 @@ export const BRIEFINGS: Record<string, Briefing> = {
     ],
   },
   'c-stampede': {
-    orders: 'Troops. The Lancers are going up the Narrows, wave after wave, and they will not stop. Junta pillboxes hold the pass. Blind them with smoke, or rebuild the bridge and hit them from behind. Get the Lancers through and they will take the command post.',
+    orders: 'Lieutenant, our allies are mounting an assault on a key enemy defensive position. But their pillboxes hold the pass. Find a way to flank the enemy position and get our allies through. HQ out.',
     marks: [
       { k: 'arrow', side: 'khaki', pts: [{ x: 1150, y: 1560 }, { x: 1150, y: 1100 }, { x: 1150, y: 720 }] },
       { k: 'note', side: 'khaki', x: 1250, y: 1300, text: 'Lancers', size: 46, rot: -4 },
@@ -313,7 +313,7 @@ export const BRIEFINGS: Record<string, Briefing> = {
 export type CampaignSlot = { mission: string; where: string; finale?: true } | { plan: string }
 export interface Campaign { tab: string; title: string; line: string; slots: CampaignSlot[] }
 export const CAMPAIGNS: Campaign[] = [
-  { tab: 'Desert', title: 'The dry country', line: 'The junta holds every road out of the desert. We break out, we regroup, we push north.',
+  { tab: 'Desert', title: 'The dry country', line: 'The enemy holds every road out of the desert. We break out, we regroup, we push north.',
     slots: [
       { mission: 'sandbox', where: 'Wadi crossing' },
       { mission: 'c-wellhead', where: 'Oil fields' },
