@@ -411,3 +411,9 @@
 .thbtns{display:flex;gap:6px;justify-self:end}
 .thbtns button{font:600 11px var(--f-body);letter-spacing:.06em;text-transform:uppercase;background:none;border:1px dashed var(--rule);color:#5a4d34;padding:4px 8px;cursor:pointer}
 .thcode input{text-transform:none}
+
+/* Soundtrack: song rows reuse the Medal room row; a lock note under the ones not yet won */
+.murow .mustate{font-size:14px}.murow.on{background:rgba(255,255,255,.28)}.murow.on .mustate{color:#b0362a;font-weight:700}
+.murow.locked{opacity:.55;cursor:default}.musub{grid-column:1/-1;font-size:12.5px;color:#8a7d5c}
+.muviz{display:block;width:100%;height:56px;margin:2px 0 8px;border-bottom:1px dashed var(--rule)}
+@media (min-width:821px){ .ms-card .muviz{height:84px} }

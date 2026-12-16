@@ -168,6 +168,8 @@ export function musicSync() {
     else if (!MUS.want && MUS.playing) { MUS.md.stop(); MUS.playing = null }
   } catch (_) { MUS.playing = null }
 }
+/** The music's frequency tap for the Soundtrack visualizer (null before any music has played). */
+export const musicAnalyser = (): AnalyserNode | null => MUS.md?.analyser ?? null
 export function musicTheme(theme: string) { MUS.want = theme; MUS.playing = MUS.playing === MUS.want ? null : MUS.playing; MUS.combatUntil = 0; musicSync() }
 /** Leaves a closing outro ringing out: menus that open while it plays don't cut it off. */
 export function musicStop() { if (MUS.playing === 'outro') return; MUS.want = null; musicSync() }

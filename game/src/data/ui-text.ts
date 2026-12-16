@@ -80,6 +80,8 @@ export const UI = {
     medalSub: 'Every medal and ribbon you have won',
     theaterSlip: 'Theater',
     theaterSub: 'Watch your last battles back',
+    musicSlip: 'Soundtrack',
+    musicSub: 'Songs unlocked by beating operations',
     chapter: 'Chapter {num} of {total} · {tab}',
     chapterShut: 'Clear chapter {num}, {tab}, first.',
     planning: '(in planning)',
@@ -105,6 +107,16 @@ export const UI = {
     thrift: 'Thrift',
     back: '← Operations',
     tapRow: 'Tap an operation for how each is earned',
+  },
+  /** The Soundtrack: songs unlocked by beating the operation each is assigned to. */
+  soundtrack: {
+    title: 'Soundtrack',
+    count: 'Songs {on} of {n}',
+    empty: 'No songs to show.',
+    back: '← Operations',
+    tapRow: 'Tap a song to play it, tap again to stop',
+    locked: 'Beat {name} to unlock',
+    playing: 'Playing',
   },
   /** The Theater: the sheet that opens from its slip on the operations screen. */
   theater: {

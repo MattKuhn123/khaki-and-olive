@@ -1,7 +1,8 @@
 // The browser game: wires the simulation to the screen, the controls and the sound.
 import { medalRoom } from './sim/medal-room'
+import { soundtrack } from './sim/soundtrack'
 import { BIOMES } from './data/biomes'
-import { AUD, audioInit, cycleMusic, MUS, musicOutro, musicSting, musicStop, musicTheme, musicTick, musicTitle, radioAlarm, radioTag, radioVoice, sfx, toggleSound } from './audio/audio'
+import { AUD, audioInit, cycleMusic, MUS, musicAnalyser, musicOutro, musicSting, musicStop, musicTheme, musicTick, musicTitle, radioAlarm, radioTag, radioVoice, sfx, toggleSound } from './audio/audio'
 import { ACT_LABEL, LINES } from './data/lines'
 import { applyUiText, ut, utHtml } from './data/ui-text'
 import { hasEngineers, jobAt } from './sim/jobs'
@@ -944,7 +945,7 @@ const medalDots = (best: any) => `<span class="dmedals">${['speed', 'carnage', '
 function openMissions() {
   musicStop(); running = false; ['brief', 'qm', 'end', 'pf'].forEach(id => ($(id).hidden = true))
   const c0 = fileNo(mission); if (c0 != null) msTab = c0
-  skOpen = isSk(mission); mrOpen = false; thOpen = false
+  skOpen = isSk(mission); mrOpen = false; thOpen = false; muOpen = false
   renderMissions(); $('ms').hidden = false
 }
 /** the skirmish sheet is open in place of the campaign index */
@@ -953,6 +954,8 @@ let skOpen = false
 let mrOpen = false
 /** the Theater sheet is open in place of the campaign index */
 let thOpen = false
+/** the Soundtrack sheet is open in place of the campaign index, and the song playing on it */
+let muOpen = false, muPlaying = ''
 const skFilter: SkFilter = { biome: null, goal: null, tier: null }
 try { Object.assign(skFilter, JSON.parse(localStorage.getItem('kao2-skirmish') || '{}').filter ?? {}) } catch (_) { /* */ }
 /** codes played lately (so Random doesn't deal the same map twice running) */
@@ -989,10 +992,12 @@ function renderMissions() {
   const tabs = [...CAMPAIGNS.map(c => c.tab), ...(loose.length ? [ut('ops.fieldTests')] : [])]
   if (msTab >= tabs.length) msTab = 0
   renderSlips()
-  $('msTabs').hidden = skOpen || mrOpen || thOpen
+  $('msTabs').hidden = skOpen || mrOpen || thOpen || muOpen
+  if (!muOpen && muPlaying) { muPlaying = ''; musicStop() }
   if (skOpen) { renderSkirmish(); return }
   if (mrOpen) { renderMedalRoom(); return }
   if (thOpen) { renderTheaterSheet(); return }
+  if (muOpen) { renderSoundtrack(); return }
   const P = progress()
   $('msTabs').innerHTML = tabs.map((t, i) => `<button type="button" class="ctab${P.chapters[i] === 'locked' ? ' locked' : ''}" role="tab" data-i="${i}" aria-selected="${i === msTab}">${t}</button>`).join('')
   $('msTabs').querySelectorAll<HTMLElement>('.ctab').forEach(b => b.addEventListener('click', () => { msTab = +b.dataset.i!; renderMissions() }))
@@ -1061,19 +1066,61 @@ function renderTheaterSheet(note = '') {
     renderTheaterSheet(!r.ok ? (r.why === 'notCode' ? ut('theater.notCode') : ut('theater.damaged')) : importBattle(r.battle) ? ut('theater.added') : ut('theater.full'))
   })
 }
+/** The visualizer: frequency bars of the song playing, in pencil on the sheet; a flat dashed line when it is quiet. Stops once the sheet is redrawn. */
+function drawViz(cv: HTMLCanvasElement) {
+  const g = cv.getContext('2d'); if (!g) return
+  const N = 28, data = new Uint8Array(128), peak = new Array(N).fill(0)
+  const frame = () => {
+    if (!cv.isConnected) return
+    const dpr = Math.min(2, window.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr) }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h)
+    const an = muPlaying ? musicAnalyser() : null
+    if (an) an.getByteFrequencyData(data); else data.fill(0)
+    const bw = w / N
+    for (let i = 0; i < N; i++) {
+      // low bands get fewer bins and the top ones more, so the bars move evenly across the song
+      const a = Math.floor(Math.pow(i / N, 1.6) * 90), b = Math.max(a + 1, Math.floor(Math.pow((i + 1) / N, 1.6) * 90))
+      let m = 0; for (let k = a; k < b; k++) m = Math.max(m, data[k])
+      const v = m / 255; peak[i] = Math.max(v, peak[i] - 0.02)
+      const bh = Math.max(2, v * h * 0.92)
+      g.fillStyle = v > 0.7 ? '#b0362a' : '#6b6a3a'; g.fillRect(i * bw + 2, h - bh, bw - 4, bh)
+      g.fillStyle = '#2a2418'; g.fillRect(i * bw + 2, h - Math.max(2, peak[i] * h * 0.92) - 3, bw - 4, 2)
+    }
+    requestAnimationFrame(frame)
+  }
+  frame()
+}
+/** The Soundtrack: one line per song; the ones whose operation you have beaten play on a tap. */
+function renderSoundtrack() {
+  const T = soundtrack(MISSIONS, id => isWon(bestOf(id))), on = T.filter(t => t.unlocked).length
+  $('msSheet').innerHTML = `<div class="tsmall"><button type="button" class="dlink skback" id="muBack">${ut('soundtrack.back')}</button></div><h2 class="stencil camp-h">${ut('soundtrack.title')}</h2><p class="camp-line">${ut('soundtrack.count', { on, n: T.length })}</p><canvas class="muviz" id="muViz" aria-hidden="true"></canvas>`
+    + (T.length ? T.map(t => `<button type="button" class="mrrow murow${t.unlocked ? '' : ' locked'}${muPlaying === t.id ? ' on' : ''}" data-id="${t.id}"${t.unlocked ? '' : ' disabled'}><b class="mrname">${t.unlocked ? t.name : '???'}</b><span class="mustate">${t.unlocked ? (muPlaying === t.id ? '■ ' + ut('soundtrack.playing') : '▶') : '🔒'}</span>${t.unlocked ? '' : `<span class="musub">${ut('soundtrack.locked', { name: t.from.replace(/^Operation\s+/i, '') })}</span>`}</button>`).join('') : `<p class="camp-line">${ut('soundtrack.empty')}</p>`)
+    + `<div class="sheet-foot"><span>${ut('soundtrack.tapRow')}</span></div>`
+  $('muBack').addEventListener('click', () => { muOpen = false; renderMissions() })
+  drawViz($('muViz') as HTMLCanvasElement)
+  $('msSheet').querySelectorAll<HTMLButtonElement>('.murow:not(.locked)').forEach(b => b.addEventListener('click', () => {
+    const id = b.dataset.id!
+    if (muPlaying === id) { muPlaying = ''; musicStop() } else { audioInit(); muPlaying = id; musicTitle(id) }
+    renderSoundtrack()
+  }))
+}
 /** Boot camp, Skirmish and the Medal room: slips above the campaign tabs. Boot camp says "start here" until it's been done once. */
 function renderSlips() {
   const bootDone = isWon(bestOf(bootcamp.id))
   $('msBoot').innerHTML = `<button type="button" class="op" data-m="${bootcamp.id}"><span>00</span><span><b>${ut('ops.bootCamp')}</b><small>${bootcamp.sub}</small></span><span>${bootDone ? `<span class="soon">${ut('ops.bootDone')}</span>` : `<span class="next">${ut('ops.bootStart')}</span>`}</span></button>`
     + `<button type="button" class="op skslip" id="skSlip" aria-pressed="${skOpen}"><span>?</span><span><b>${ut('ops.skirmishSlip')}</b><small>${ut('ops.skirmishSub')}</small></span><span>${skOpen ? `<span class="soon">${ut('ops.slipOpen')}</span>` : `<span class="next">${ut('ops.slipGo')}</span>`}</span></button>`
     + `<button type="button" class="op skslip" id="mrSlip" aria-pressed="${mrOpen}"><span>★</span><span><b>${ut('ops.medalSlip')}</b><small>${ut('ops.medalSub')}</small></span><span>${mrOpen ? `<span class="soon">${ut('ops.slipOpen')}</span>` : `<span class="next">${ut('ops.slipGo')}</span>`}</span></button>`
+    + `<button type="button" class="op skslip" id="muSlip" aria-pressed="${muOpen}"><span>♪</span><span><b>${ut('ops.musicSlip')}</b><small>${ut('ops.musicSub')}</small></span><span>${muOpen ? `<span class="soon">${ut('ops.slipOpen')}</span>` : `<span class="next">${ut('ops.slipGo')}</span>`}</span></button>`
     + `<button type="button" class="op skslip" id="thSlip" aria-pressed="${thOpen}"><span>▶</span><span><b>${ut('ops.theaterSlip')}</b><small>${ut('ops.theaterSub')}</small></span><span>${thOpen ? `<span class="soon">${ut('ops.slipOpen')}</span>` : `<span class="next">${ut('ops.slipGo')}</span>`}</span></button>`
   $('msBoot').querySelector<HTMLElement>('.op')!.addEventListener('click', () => pickMission(bootcamp.id))
-  $('skSlip').addEventListener('click', () => { skOpen = !skOpen; mrOpen = thOpen = false; renderMissions() })
-  $('mrSlip').addEventListener('click', () => { mrOpen = !mrOpen; skOpen = thOpen = false; renderMissions() })
-  $('thSlip').addEventListener('click', () => { thOpen = !thOpen; skOpen = mrOpen = false; renderMissions() })
+  $('skSlip').addEventListener('click', () => { skOpen = !skOpen; mrOpen = thOpen = muOpen = false; renderMissions() })
+  $('mrSlip').addEventListener('click', () => { mrOpen = !mrOpen; skOpen = thOpen = muOpen = false; renderMissions() })
+  $('muSlip').addEventListener('click', () => { muOpen = !muOpen; skOpen = mrOpen = thOpen = false; renderMissions() })
+  $('thSlip').addEventListener('click', () => { thOpen = !thOpen; skOpen = mrOpen = muOpen = false; renderMissions() })
 }
 function pickMission(id: string) {
+  if (muPlaying) { muPlaying = ''; musicStop() }
   mission = missionById(id)!; loadout = loadPowers(mission)
   newGame(loadout, true); fillBrief(); rend.view.init = false; rend.resize()
   $('ms').hidden = true; running = false; $('brief').hidden = false; briefQuick(); ui()
