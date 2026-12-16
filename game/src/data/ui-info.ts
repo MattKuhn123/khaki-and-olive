@@ -64,7 +64,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
     title: 'Operations list', note: 'The campaign index: a tab per chapter, with boot camp and Skirmish slips above.',
     lines: {
       header: 'Top of the operations screen', bootCamp: 'Boot camp slip', bootDone: 'Boot camp slip, once done', bootStart: 'Boot camp slip, until done',
-      skirmishSlip: 'Skirmish slip', skirmishSub: 'Skirmish slip, small line', slipOpen: 'Skirmish slip while its sheet is open', slipGo: 'Skirmish slip, right edge', medalSlip: 'Medal room slip', medalSub: 'Medal room slip, small line', theaterSlip: 'Theater slip', theaterSub: 'Theater slip, small line',
+      skirmishSlip: 'Skirmish slip', skirmishSub: 'Skirmish slip, small line', slipOpen: 'Skirmish slip while its sheet is open', slipGo: 'Skirmish slip, right edge', medalSlip: 'Medal room slip', medalSub: 'Medal room slip, small line', theaterSlip: 'Theater slip', theaterSub: 'Theater slip, small line', musicSlip: 'Soundtrack slip', musicSub: 'Soundtrack slip, small line',
       chapter: ['Small line over a chapter title', 'num', 'total', 'tab'], chapterShut: ['A chapter still locked', 'num', 'tab'],
       planning: 'A slot with no mission built yet', soon: 'Right edge of that slot', locked: 'Right edge of a locked operation', next: 'Right edge of the operation to play next',
       fieldTests: 'Tab for maps no campaign lists, and its title', unassigned: 'Small line over that title', fieldTestsLine: 'Line under that title',
@@ -76,6 +76,13 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
     lines: {
       title: 'Heading of the sheet', count: ['Line under the heading', 'on', 'n', 'done', 'total'], empty: 'When there is nothing to list',
       speed: 'Medal name under its disc', carnage: 'Medal name under its disc', thrift: 'Medal name under its disc', back: 'Back link at the top of the sheet', tapRow: 'Small hint under the count',
+    },
+  },
+  soundtrack: {
+    title: 'Soundtrack', note: 'The sheet opened from the Soundtrack slip on the operations screen: the songs of the operations beaten on this device.',
+    lines: {
+      title: 'Heading of the sheet', count: ['Line under the heading', 'on', 'n'], empty: 'When there is nothing to list', back: 'Back link at the top of the sheet', tapRow: 'Small hint at the bottom',
+      locked: ['Under a song not yet unlocked', 'name'], playing: 'Mark on the song that is playing',
     },
   },
   theater: {

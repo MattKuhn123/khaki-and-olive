@@ -24,6 +24,8 @@ export class MusicDirector {
     this.out = ctx.createGain();
     this.out.gain.value = 0.7;
     this.out.connect(destination || ctx.destination);
+    // a side tap for the Soundtrack visualizer: it listens, it changes nothing
+    this.analyser = ctx.createAnalyser(); this.analyser.fftSize = 256; this.analyser.smoothingTimeConstant = 0.7; this.out.connect(this.analyser);
     this.layers = [];          // {name, synth, gain, target}
     this.stinger = null;       // {synth, gain, target}
     this.intensity = 0;        // 0 = maneuver, 1 = full combat
