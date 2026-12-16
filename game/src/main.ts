@@ -462,7 +462,8 @@ function endGame(result: 'win' | 'lose') {
 // ---------------- the ending (the pull-back to a sandbox, a flashlight beside it, the light switching on) ----------------
 /** a copy of the battle's last frame (the map as it looks the moment it is won) */
 function grabFrame(): HTMLCanvasElement | null {
-  try { const src = $('cv') as HTMLCanvasElement, c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d')!.drawImage(src, 0, 0); return c } catch (_) { return null }
+  const hud = rend.hud, tags = rend.tagStyle
+  try { rend.hud = false; rend.tagStyle = 'off'; rend.render({ squads: [], all: false }, null, false); const src = $('cv') as HTMLCanvasElement, c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d')!.drawImage(src, 0, 0); return c } catch (_) { return null } finally { rend.hud = hud; rend.tagStyle = tags }
 }
 /** toReport: the mission report follows (a real win); otherwise it was replayed and the operations list follows. */
 function startEnding(toReport = false, frame: HTMLCanvasElement | null = null) {

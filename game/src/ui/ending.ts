@@ -48,6 +48,7 @@ function paintFloor(cv: HTMLCanvasElement) {
     for (let k = 0; k < 7; k++) { g.strokeStyle = `rgba(20,10,0,${0.08 + R() * 0.1})`; g.lineWidth = 1; const yy = y + R() * plank; g.beginPath(); g.moveTo(0, yy); g.bezierCurveTo(W * .3, yy + (R() - .5) * 8, W * .6, yy + (R() - .5) * 8, W, yy + (R() - .5) * 6); g.stroke() }
     for (let x = ((i * 0.37) % 1) * W * 0.8 + W * 0.1; x < W; x += W * (0.5 + R() * 0.3)) { g.strokeStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + plank); g.stroke() }
   }
+  paintToys(g, W, H, L, R)
   // the flashlight: lens at L.lens, body running away behind it
   g.save(); g.translate(L.lens.x, L.lens.y); g.rotate(L.angle)
   const len = L.len, t = L.thick
@@ -63,6 +64,39 @@ function paintFloor(cv: HTMLCanvasElement) {
   const lens = g.createRadialGradient(-t * 0.04, 0, 1, -t * 0.04, 0, t * 0.6); lens.addColorStop(0, '#d9d3b0'); lens.addColorStop(1, '#6e6a52')
   g.fillStyle = lens; g.beginPath(); g.ellipse(-t * 0.04, 0, t * 0.08, t * 0.6, 0, 0, TAU); g.fill()
   g.restore()
+}
+
+
+// ---------------------------------------------------------------- toys strewn about: it is a child's sandbox
+function paintToys(g: G, W: number, H: number, L: ReturnType<typeof layout>, R: () => number) {
+  const u = Math.min(W, H) * (L.portrait ? 0.085 : 0.075)
+  const at = L.portrait
+    ? { bucket: [0.2 * W, 0.075 * H], shovel: [0.4 * W, 0.08 * H], ball: [0.62 * W, 0.07 * H], blocks: [0.84 * W, 0.085 * H], car: [0.22 * W, 0.9 * H] }
+    : { bucket: [L.cx - L.hw - 0.12 * W, L.cy + 0.06 * H], shovel: [L.cx - L.hw - 0.05 * W, L.cy + 0.22 * H], ball: [L.cx - L.hw - 0.07 * W, L.cy - 0.25 * H], blocks: [L.cx + 0.1 * W, L.cy - L.hh - 0.09 * H], car: [L.cx - 0.16 * W, L.cy + L.hh + 0.08 * H] }
+  const shadow = (x: number, y: number, rx: number, ry: number) => { g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(x + u * 0.12, y + u * 0.18, rx, ry, 0, 0, TAU); g.fill() }
+  // spilled sand
+  for (const [x, y, n] of [[at.bucket[0], at.bucket[1], 90], [L.cx, L.cy + L.hh + u * 0.5, 70], [L.cx - L.hw - u * 0.5, L.cy, 50]]) for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${196 + R() * 30 | 0},${160 + R() * 24 | 0},${100 + R() * 20 | 0},${0.5 + R() * 0.4})`; g.fillRect(x + (R() - 0.5) * u * 3.4, y + (R() - 0.5) * u * 2.4, 1.6 + R() * 1.6, 1.6 + R() * 1.6) }
+  // bucket (on its side, tipped over) and shovel
+  { const [x, y] = at.bucket; g.save(); g.translate(x, y); g.rotate(-0.5); shadow(0, 0, u * 0.9, u * 0.5)
+    g.fillStyle = '#2f7fd1'; g.beginPath(); g.moveTo(-u * 0.7, -u * 0.55); g.lineTo(u * 0.7, -u * 0.8); g.lineTo(u * 0.7, u * 0.8); g.lineTo(-u * 0.7, u * 0.55); g.closePath(); g.fill()
+    g.fillStyle = '#1a4f8c'; g.beginPath(); g.ellipse(u * 0.7, 0, u * 0.22, u * 0.8, 0, 0, TAU); g.fill(); g.fillStyle = '#c9a86a'; g.beginPath(); g.ellipse(u * 0.7, 0, u * 0.14, u * 0.62, 0, 0, TAU); g.fill()
+    g.strokeStyle = '#1a4f8c'; g.lineWidth = u * 0.1; g.beginPath(); g.arc(0, -u * 0.6, u * 0.55, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); g.restore() }
+  { const [x, y] = at.shovel; g.save(); g.translate(x, y); g.rotate(0.35); shadow(0, 0, u * 1, u * 0.3)
+    g.fillStyle = '#f0c030'; g.fillRect(-u * 1.1, -u * 0.09, u * 1.2, u * 0.18); g.beginPath(); g.roundRect(u * 0.1, -u * 0.38, u * 0.8, u * 0.76, u * 0.2); g.fill()
+    g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(-u * 1.1, u * 0.02, u * 1.2, u * 0.07); g.restore() }
+  { const [x, y] = at.ball; shadow(x, y, u * 0.6, u * 0.55)
+    const b = g.createRadialGradient(x - u * 0.2, y - u * 0.2, 1, x, y, u * 0.6); b.addColorStop(0, '#f0584a'); b.addColorStop(1, '#9a1f18'); g.fillStyle = b; g.beginPath(); g.arc(x, y, u * 0.6, 0, TAU); g.fill()
+    g.fillStyle = '#f2ead0'; g.beginPath(); g.arc(x, y, u * 0.6, -0.4, 0.5); g.lineTo(x, y); g.fill() }
+  { const [x, y] = at.blocks
+    for (const [dx, dy, c, a] of [[-u * 0.6, 0, '#e2b43a', -0.2], [u * 0.25, u * 0.15, '#3a8f4c', 0.25], [-u * 0.1, -u * 0.75, '#c8452f', 0.1]] as [number, number, string, number][]) {
+      g.save(); g.translate(x + dx, y + dy); g.rotate(a); shadow(0, 0, u * 0.55, u * 0.4); g.fillStyle = c; g.fillRect(-u * 0.4, -u * 0.4, u * 0.8, u * 0.8)
+      g.fillStyle = 'rgba(255,255,255,.28)'; g.fillRect(-u * 0.4, -u * 0.4, u * 0.8, u * 0.14); g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 1.5; g.strokeRect(-u * 0.4, -u * 0.4, u * 0.8, u * 0.8)
+      g.fillStyle = 'rgba(255,255,255,.7)'; g.fillRect(-u * 0.08, -u * 0.2, u * 0.16, u * 0.4); g.restore() } }
+  { const [x, y] = at.car; g.save(); g.translate(x, y); g.rotate(L.portrait ? -0.3 : 0.5); shadow(0, 0, u * 1.1, u * 0.55)
+    g.fillStyle = '#d6372b'; g.beginPath(); g.roundRect(-u * 1, -u * 0.35, u * 2, u * 0.7, u * 0.18); g.fill(); g.fillStyle = '#e8584a'; g.beginPath(); g.roundRect(-u * 0.4, -u * 0.3, u * 0.9, u * 0.6, u * 0.16); g.fill()
+    g.fillStyle = '#bcd7e8'; g.fillRect(-u * 0.25, -u * 0.2, u * 0.55, u * 0.4)
+    g.fillStyle = '#17181a'; for (const wx of [-0.62, 0.62]) for (const wy of [-0.42, 0.42]) { g.beginPath(); g.ellipse(u * wx, u * wy, u * 0.2, u * 0.1, 0, 0, TAU); g.fill() }
+    g.restore() }
 }
 
 // ---------------------------------------------------------------- the dark room, and the same room with the light on
