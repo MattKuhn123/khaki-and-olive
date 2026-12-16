@@ -517,7 +517,7 @@ function figureBody(kind: FigKind, view: View, prone: boolean, P: Pal, stump: bo
   baseDisc(0, 7, 3, P); ctx.translate(0, -1.6)
   // the legs: standing, a deep kneel on the back heel, or the bazooka's tall kneel (side-on only)
   const style = posture === 'stand' ? 'stand' : body === 'bazooka' ? (view === 'side' ? 'tall' : 'stand') : 'deep'
-  legs(style, view, P, body)
+  const nearLeg = legs(style, view, P, body)
   // the upper body: the unit's own sculpt for this posture, or its standing one moved to the hips
   const kneelUpper = posture === 'kneel' && (body === 'rifle' || body === 'engineer')
   const dy = kneelUpper ? 0 : body === 'bazooka' ? (view === 'side' && style === 'stand' ? -2 : 0) : style === 'deep' ? (view === 'side' ? 5.4 : 6.1) : 0
@@ -528,25 +528,30 @@ function figureBody(kind: FigKind, view: View, prone: boolean, P: Pal, stump: bo
     else if (kneelUpper) rifleKneelUpper(view, P)
     else standUpper(body, view, P, stump, lit)
   })
+  nearLeg()
 }
-function legs(style: 'stand' | 'deep' | 'tall', view: View, P: Pal, body: Soldier) {
+// Draws the far leg and returns a function that draws the near leg (side-on), to run after the torso: the near thigh is in front of the hips.
+function legs(style: 'stand' | 'deep' | 'tall', view: View, P: Pal, body: Soldier): () => void {
   const { col, deep, ink } = P, sd = K.stride
-  if (style === 'tall') { leg(2, [[-1, -8], [-5.5, -3], [-7.5, 0]], [3, 2.6], deep, ink); leg(1, [[0, -8], [4.5, -7], [4.5, 0]], [3, 3], col, ink); dirtLegs([[-7.5, 0, -6.6, -2], [4.5, 0, 4.5, -2.6], [-5.5, -3, -5.5, -3]]); return }
+  const none = () => {}
+  if (style === 'tall') { leg(2, [[-1, -8], [-5.5, -3], [-7.5, 0]], [3, 2.6], deep, ink); return () => { leg(1, [[0, -8], [4.5, -7], [4.5, 0]], [3, 3], col, ink); dirtLegs([[-7.5, 0, -6.6, -2], [4.5, 0, 4.5, -2.6], [-5.5, -3, -5.5, -3]]) } }
   if (style === 'deep') {
     if (view === 'side') {
       leg(2, [[-1, -4.6], [-2.6, -0.9], [-7.8, -0.7]], [3, 2.6], deep, ink)
-      leg(1, [[0, -4.6], [5.2, -6], [5.4, 0]], [3, 3], col, ink)
-      dirtLegs(body === 'engineer' ? [[-7.8, -0.7, -4.5, -0.8], [5.4, 0, 5.3, -2.4]] : [[-7.8, -0.7, -4.5, -0.8], [5.4, 0, 5.3, -2.4], [-2.6, -0.9, -2.4, -0.9]])
-      return
+      return () => {
+        leg(1, [[0, -4.6], [5.2, -6], [5.4, 0]], [3, 3], col, ink)
+        dirtLegs(body === 'engineer' ? [[-7.8, -0.7, -4.5, -0.8], [5.4, 0, 5.3, -2.4]] : [[-7.8, -0.7, -4.5, -0.8], [5.4, 0, 5.3, -2.4], [-2.6, -0.9, -2.4, -0.9]])
+      }
     }
     const front = view === 'front'
     leg(1, [[-2, -4], [-3.4, 0]], [3], front ? deep : col, ink); leg(2, [[2, -4.2], [3.6, -3], [3.4, 0]], [3, 3], front ? col : deep, ink)
     dirtLegs([[-3.4, 0, -3, -2.4], [3.4, 0, 3.4, -2.2]])
-    return
+    return none
   }
-  if (view === 'side') { leg(2, [[-0.5, -10], [-4.5 * sd, 0]], [3], deep, ink); leg(1, [[0.5, -10], [4 * sd, 0]], [3], col, ink); dirtLegs([[-4.5 * sd, 0, -3.7 * sd, -2.8], [4 * sd, 0, 3.4 * sd, -2.8]]); return }
+  if (view === 'side') { leg(2, [[-0.5, -10], [-4.5 * sd, 0]], [3], deep, ink); return () => { leg(1, [[0.5, -10], [4 * sd, 0]], [3], col, ink); dirtLegs([[-4.5 * sd, 0, -3.7 * sd, -2.8], [4 * sd, 0, 3.4 * sd, -2.8]]) } }
   const front = view === 'front'
   leg(1, [[-1.2, -10], [-3 * sd, 0]], [3], front ? deep : col, ink); leg(2, [[1.2, -10], [3 * sd, 0]], [3], front ? col : deep, ink); dirtLegs([[-3 * sd, 0, -2.6 * sd, -3], [3 * sd, 0, 2.6 * sd, -3]])
+  return none
 }
 // arms behind the back (or the far arm hidden by the body) are left off until they are posed
 function backArms(y: number, col: string, ink: string, w = 2.1) {
@@ -558,7 +563,6 @@ function proneBody(body: Soldier, view: View, P: Pal, lit: boolean) {
   if (view === 'side') {
     baseDisc(-3, 12, 3.2, P); ctx.translate(0, -1.6)
     leg(2, [[-8, -3.4], [-14, -2.6]], [2.8], deep, ink, true)
-    leg(1, [[-8, -2.4], [-14, -1.4]], [2.8], deep, ink)
     part('torso', -8, -2.6, () => {
       part('arm2', 0.4, -4.4, () => arm(0.4, -4.4, 4.8, -3.8, 2, deep, ink), true) // the far arm is behind the body
       gearSide(-8, -2.6, Math.PI / 2 - 0.09, P, true)
@@ -575,6 +579,7 @@ function proneBody(body: Soldier, view: View, P: Pal, lit: boolean) {
       })
       part('arm1', 1.4, -4.2, () => arm(1.4, -4.2, 5.6, -3.3, 2, col, ink))
     })
+    leg(1, [[-8, -2.4], [-14, -1.4]], [2.8], deep, ink) // the near leg is in front of the torso
   } else if (view === 'front') {
     baseDisc(0, 7.5, 3.3, P); ctx.translate(0, -1.6)
     leg(1, [[-1.4, -10], [-1.6, -13]], [2.4], deep, ink, true); leg(2, [[1.4, -10], [1.6, -13]], [2.4], deep, ink, true)
