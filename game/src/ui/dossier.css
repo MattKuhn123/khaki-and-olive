@@ -192,9 +192,14 @@
 .squad.allcard .sq-name{font-family:var(--f-display)}
 .cb .sub{font-family:var(--f-display);font-size:11px}
 
-/* Boot camp: a short slip above the campaign tabs */
-.bootslip{flex:none;padding:0 16px;margin-bottom:12px}
-.bootslip .op{border-bottom:0;padding:8px 0}
+/* Operations tabs: Campaign, Skirmish, Boot camp, Medals, Theater, Music, Intel, one row of equal tabs */
+.optabs{flex:none;display:flex;gap:3px;margin-bottom:8px}
+.optab{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 1px 4px;border:1px solid var(--rule);border-radius:6px;background:var(--manila-2);color:#231f12;font:400 10px var(--f-display);letter-spacing:0;cursor:pointer;opacity:.85;-webkit-tap-highlight-color:transparent}
+.optab i{font:normal 15px/1 var(--f-type)}
+.optab span{white-space:nowrap;position:relative}
+.optab.on{background:var(--paper);opacity:1;border-color:#231f12;box-shadow:0 2px 0 #231f12}
+.optab{position:relative}
+.optab-dot{position:absolute;top:3px;right:3px;width:6px;height:6px;border-radius:50%;background:var(--pencil-o)}
 /* Boot camp's pointer at the next button to press */
 .coach{position:relative;z-index:2;outline:3px solid #f2d27a!important;outline-offset:-3px;animation:coachGlow .7s ease-in-out infinite alternate}
 @keyframes coachGlow{to{outline-color:rgba(242,210,122,.25)}}
@@ -249,9 +254,11 @@
   #ms .sheet,#brief .sheet,#qm .sheet{box-shadow:0 2px 0 rgba(0,0,0,.25),0 14px 30px rgba(0,0,0,.55)}
 
   /* operations: one wide campaign sheet, everything a size up */
-  .ms-card{width:min(1000px,100%);justify-content:center}
+  .ms-card{width:min(1000px,100%);justify-content:flex-start;padding-top:clamp(4px,7vh,64px)}
   .ms-card #msSheet{flex:0 1 auto}
-  .ms-card .bootslip{padding:14px 24px;transform:rotate(-.4deg)}
+  .ms-card .optabs{gap:6px;margin-bottom:12px}
+  .ms-card .optab{flex-direction:row;justify-content:center;gap:7px;padding:12px 4px;font-size:16px;letter-spacing:.02em;text-transform:uppercase}
+  .ms-card .optab i{font-size:17px}
   .ms-card .ctab{font-size:17px;padding:11px 10px 8px;max-width:none}
   .ms-card .ctab[aria-selected="true"]{padding-bottom:13px}
   .ms-card #msSheet{padding:26px 34px}
@@ -317,7 +324,6 @@
 }
 
 /* Skirmish: a second slip under Boot camp, and its sheet of choices in place of the campaign index */
-.bootslip .skslip{border-top:1px dashed var(--rule)}
 .skback{color:var(--pencil-k);font:inherit;letter-spacing:inherit;text-transform:uppercase;padding:0}
 .skrow{margin:10px 0 0}
 .skchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
@@ -354,11 +360,6 @@
 
 /* laptop: the operations list never scrolls. Boot camp and Skirmish sit side by side, and missions run two to a row */
 @media (min-width:821px){
-  .ms-card .bootslip{display:grid;grid-template-columns:1fr 1fr;column-gap:40px}
-  .ms-card .bootslip .op{padding:12px 0}
-  .ms-card .bootslip .op b{font-size:23px}
-  .ms-card .bootslip .op small{font-size:13px}
-  .ms-card .bootslip .skslip{border-top:0}
   .ms-card #msSheet{display:grid;grid-template-columns:1fr 1fr;column-gap:44px;align-content:start}
   .ms-card #msSheet > :not(.op):not(.mrrow){grid-column:1 / -1}
   .ms-card #msSheet > .op{padding:12px 0}
@@ -423,7 +424,7 @@
 
 /* Intel: a blueprint panel you can spin, file chips along the top, code name and the Khaki's guess beside or below */
 .iohead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.iohead .camp-h{margin:0;font-size:24px}.iohead .camp-line{margin:0;font-size:14px}
-.iochips{display:flex;gap:6px;overflow-x:auto;padding:8px 0;scrollbar-width:thin}
+.iochips{flex:none;min-height:42px;display:flex;gap:6px;overflow-x:auto;padding:8px 0;scrollbar-width:thin}
 .ms-card .iochip{flex:none;font:600 12px var(--f-body);letter-spacing:.06em;text-transform:uppercase;background:none;border:1px dashed var(--rule);color:#5a4d34;padding:5px 9px;cursor:pointer;white-space:nowrap}
 .ms-card .iochip.on{background:rgba(255,255,255,.4);border-style:solid;color:#231f12}.ms-card .iochip.locked{opacity:.6}
 .iobody{display:block}
@@ -434,7 +435,7 @@
 .iotext{padding-top:8px}.ioname{margin:0 0 2px;font-size:22px}.iotag{margin:0 0 6px;font-size:12px;letter-spacing:.08em;color:#8a7d5c;text-transform:uppercase}
 .ioguess{margin:0;font-size:14px;line-height:1.35}.ioguess b{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#b0362a;margin-right:4px}
 .iohint{margin:8px 0 0;font-size:12px;color:#8a7d5c}
-@media (max-width:820px){ .bootslip.iohide{display:none} .ioview{height:31vh} }
+@media (max-width:820px){ .ioview{height:31vh} }
 @media (min-width:821px){
   .ms-card .iohead .camp-h{font-size:30px;margin:0}
   .ms-card .iobody{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:22px;align-items:start}
@@ -448,3 +449,15 @@
 #cl .dsr-nav{gap:10px}
 #cl .dsr-nav .cl-gap{flex:0 0 28px}
 #cl .dsr-nav .warn{border-color:var(--pencil-o);color:var(--pencil-o)}
+
+/* small laptops: keep the tab bar in one place and tighten the Skirmish sheet so its button and code box stay on screen */
+@media (min-width:821px) and (max-height:720px){
+  .ms-card .optabs{margin-bottom:8px}
+  .ms-card .optab{padding:8px 4px}
+  .ms-card #msSheet{padding:16px 30px}
+  .ms-card .skrow{margin-top:8px}
+  .ms-card .skchip{min-height:36px;padding:4px 14px;font-size:16px}
+  .ms-card .skgo{min-height:48px;font-size:24px;margin:12px 0 8px}
+  .ms-card .skcode input,.ms-card .skcode button{min-height:36px}
+  .ms-card .camp-h{font-size:28px}
+}
