@@ -441,3 +441,10 @@
   .ms-card .ioview{height:min(38vh,330px)} .ms-card .iosealed{height:min(38vh,330px)} .ms-card .iotext{padding-top:0}
   .ms-card .ioguess{font-size:16px} .ms-card .ioname{font-size:30px}
 }
+
+/* clear progress: a link beside Backup, then a warning sheet; the safe button is big, the destructive one is held apart */
+.dsr-links{display:flex;gap:16px}
+.cl-warn{color:var(--pencil-o);font-weight:700}
+#cl .dsr-nav{gap:10px}
+#cl .dsr-nav .cl-gap{flex:0 0 28px}
+#cl .dsr-nav .warn{border-color:var(--pencil-o);color:var(--pencil-o)}

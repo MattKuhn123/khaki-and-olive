@@ -66,3 +66,13 @@ export function applyProgress(s: Store, p: Progress): void {
   for (const id of Object.keys(p.best)) s.setItem(BEST + id, JSON.stringify(p.best[id]))
   s.setItem(TIPS, JSON.stringify(p.tips))
 }
+
+/** Everything the player earned on this device: results, tips seen, kept battles, skirmish picks. Settings, sound and every lab's drafts are not touched. */
+const WIPE_KEYS = [TIPS, 'kao2-theater', 'kao2-skirmish']
+/** Wipes this device's progress; returns how many missions' results went. */
+export function clearProgress(s: Store): number {
+  const gone: string[] = []
+  for (let i = 0; i < s.length; i++) { const k = s.key(i); if (k && (k.startsWith(BEST) || WIPE_KEYS.includes(k))) gone.push(k) }
+  for (const k of gone) s.removeItem(k)
+  return gone.filter(k => k.startsWith(BEST)).length
+}

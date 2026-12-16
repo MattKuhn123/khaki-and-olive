@@ -102,6 +102,13 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
       added: 'After adding a battle', notCode: 'Add with a wrong code', damaged: 'Add with a damaged code', full: 'When the device has no room',
     },
   },
+  clear: {
+    title: 'Clear progress', note: 'Wipes medals, wins, kept battles and tips on this device. Settings and lab drafts stay.',
+    lines: {
+      open: 'Link next to Backup on the operations screen', title: 'Top of the warning sheet', warn: 'What is lost', keep: 'Pointer to the backup code',
+      confirm: 'Red button that really clears', cancel: 'Safe button that closes the sheet',
+    },
+  },
   backup: {
     title: 'Progress backup', note: 'Copy campaign progress out as a code and paste it back in on another device.',
     lines: {
