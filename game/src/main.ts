@@ -1000,9 +1000,9 @@ function playSkirmish(c: SkCode) {
   setTimeout(() => pickMission(`sk-${codeText(c).toLowerCase()}`), 30)
 }
 function renderMissions() {
-  // missions made in the map lab that no campaign lists yet get a tab of their own
+  // missions made in the map lab that no campaign lists yet get a tab of their own, in playtest only
   const loose = MISSIONS.filter(M => fileNo(M) == null)
-  const tabs = [...CAMPAIGNS.map(c => c.tab), ...(loose.length ? [ut('ops.fieldTests')] : [])]
+  const tabs = [...CAMPAIGNS.map(c => c.tab), ...(loose.length && playtest ? [ut('ops.fieldTests')] : [])]
   if (msTab >= tabs.length) msTab = 0
   renderSlips(); $('msBoot').classList.toggle('iohide', ioOpen)
   $('msTabs').hidden = skOpen || mrOpen || thOpen || muOpen || ioOpen
