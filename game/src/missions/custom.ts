@@ -484,7 +484,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
         if (g === 'destroy') out.push(`Blow up ${words(m.goal.targets.length, 'target')}: shell them, or get men onto one with no enemy close by and they set a charge (${STATS.targets.charge} seconds).`)
         if (g === 'survive') out.push(`Hold out for ${mmss(m.goal.survive)}.`)
         if (m.points.some(p => p.base)) out.push('If the enemy takes your start area, you lose.')
-        out.push('Reserves: every squad that arrives uses some. Fall back a special to save its cost for later. Run out with nobody left and the mission is lost.')
+        out.push('Reserves: every squad that arrives uses some. Run out with nobody left and the mission is lost.')
         for (const p of m.points) {
           if (p.reveal) out.push(`Taking the ${esc(p.name)} reads the enemy radio net: every enemy soldier shows for ${p.reveal} seconds.`)
           if (p.shelled) out.push(`Enemy mortars are zeroed on the ${esc(p.name)}: spread out once you take it.`)

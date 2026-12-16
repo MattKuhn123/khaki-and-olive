@@ -15,7 +15,7 @@ import type { LabGame } from './bot/lab-games'
 import { BRIEFINGS, type Briefing, type Mark, type MarkSide } from './data/briefings'
 import { MAPS, oliveSteps, PROP_KINDS, type Biome, type BootDrill, type BootKind, type BootMap, type CustomMap, type GarrisonSpec, type MapBase, type OliveDo, type OliveStep, type OliveWhen, type OliveWho, type Prop, type PropKind } from './data/maps'
 import { labMaps } from './data/maplab-save'
-import { BOOT_KINDS, BOOT_STEPS, bootcamp, placeDrillOlive } from './missions/bootcamp'
+import { BOOT_KINDS, BOOT_STEPS, bootcamp, dropCutDrills, placeDrillOlive } from './missions/bootcamp'
 import { MAP_SIZE, overRecommended, resizeMap, resizeMarks } from './data/map-size'
 import { POWERS } from './data/powers'
 import { bodyOf, rowOf, STATS, type PowerId, type UnitKind } from './data/stats'
@@ -74,6 +74,7 @@ let mid: Mid = MAPS.custom[0]?.id ?? 'bootcamp', tab = 'picked'
 try {
   const s = JSON.parse(localStorage.getItem(SAVE) || 'null')
   if (s?.changes) for (const m of MIDS) for (const [k, v] of Object.entries(s.changes[m] ?? {})) if (k in (MAPS as any)[m] || k === 'tier' || k === 'specials' || k === 'roster' || k === 'reserves') (MAPS as any)[m][k] = v
+  dropCutDrills(MAPS.bootcamp)
   // every other map: the lab keeps its whole list
   const list = labMaps(s); if (list) MAPS.custom = list
   // maps kept here from before olive steps: their waves become steps
@@ -1746,7 +1747,7 @@ let planRun: { id: string; games: LabGame[]; want: number } | null = null
 const curPlan = () => plans.find(p => p.id === planId && p.map === mid) ?? null
 const savePlans = () => storePlans(plans)
 const WHEN_KINDS: [When['k'], string][] = [['time', 'At a time'], ['after', 'After another step'], ['clear', 'When a sector is clear'], ['seen', 'When olive is seen in a sector'], ['hold', 'When we hold an objective'], ['targets', 'When targets are down'], ['freed', 'When cut-off allies are free'], ['wave', 'When an olive wave comes'], ['lost', 'When squads are wiped out']]
-const DO_KINDS: [Do['k'], string][] = [['attack', 'Attack a sector'], ['defend', 'Defend a sector'], ['fallback', 'Fall back'], ['escort', 'Escort a tank or truck'], ['call', 'Call in'], ['power', 'Use a power'], ['job', 'Engineer job'], ['bot', 'Hand over to a bot']]
+const DO_KINDS: [Do['k'], string][] = [['attack', 'Attack a sector'], ['defend', 'Defend a sector'], ['escort', 'Escort a tank or truck'], ['call', 'Call in'], ['power', 'Use a power'], ['job', 'Engineer job'], ['bot', 'Hand over to a bot']]
 const sectorAtP = (p: Pt) => sectorAt(gridFor(W(), H(), D().sectors), p)
 const secWord = (o: { i: number; j: number }) => sectorName(o)
 function newWhen(k: When['k'], prev?: When): When {

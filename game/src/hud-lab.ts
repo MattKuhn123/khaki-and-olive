@@ -53,7 +53,6 @@ const CTLS: Ctl[] = [
   { kind: 'bool', path: 'squads.activity', label: 'What they’re doing', help: 'Moving, Pinned!, In cover…' },
   { kind: 'range', path: 'squads.nameSize', label: 'Name size (phone)', min: 10, max: 18, step: 0.5, unit: 'px' },
   { kind: 'range', path: 'squads.compactHeight', label: 'Tag card height (phone)', min: 26, max: 52, step: 2, unit: 'px', help: 'Taller is easier to tap but takes map' },
-  { kind: 'enum', path: 'squads.fallBack', label: 'Fall back button', options: [['start', 'Start'], ['end', 'End'], ['off', 'Off']] },
   { kind: 'head', label: 'Call-ins and powers' },
   { kind: 'enum', path: 'calls.label', label: 'Words', options: [['none', 'None'], ['short', 'Short'], ['full', 'Full']] },
   { kind: 'bool', path: 'calls.counter', label: 'Count / cooldown' },

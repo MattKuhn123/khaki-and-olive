@@ -32,8 +32,6 @@ const mine = (sim: Sim) => sim.squads.filter(q => q.side === 'khaki' && sim.aliv
 const sec = (sim: Sim, p: { x: number; y: number }) => sim.sectorOf(p)
 /** Everyone still standing goes in on the drill's target sector (what a stuck player would do). */
 const allAttack = (sim: Sim, p: { x: number; y: number }) => { for (const q of mine(sim)) sim.sectorOrder(q, 'attack', sec(sim, p), true) }
-/** Make room for a call-in the way a player would: with the field full, fall back a special (back home, it frees its slot). */
-const room = (sim: Sim) => { const q = sim.fieldFull() && mine(sim).find(q => q.role === 'special' && q.order.type !== 'fallback'); if (q) sim.issue(q, 'fallback', 0, 0) }
 const wait = (sim: Sim, ok: () => boolean) => { for (let i = 0; i < 6 * 60 * 60 && !ok(); i++) sim.tick(DT) } // however long the cooldown is
 
 /** A player who does what Command says, drill by drill, in whatever order RANGE.bootcamp lists them. */
@@ -54,13 +52,6 @@ function playThrough(sim: Sim) {
       case 'flare': expect(sim.request?.k).toBe('arty'); expect(sim.answerRequest()).toBe(true); break
       case 'air': expect(sim.callPower('air', d.men[0], d.men[d.men.length - 1])).toBe(true); break
       case 'defend': { const q = mine(sim)[0]; const c = centroid(sim.aliveOf(q)); sim.spotOrder(q, c.x, c.y, 80, 0, true); break }
-      case 'fallback': {
-        // with a special out, it's done once they make it home and back into reserve
-        const sp = mine(sim).find(q => q.role === 'special')
-        if (sp) { const left = sim.reserves; sim.issue(sp, 'fallback', 0, 0); expect(past(sim, di)).toBe(true); expect(sim.reserves).toBe(left + STATS.specials[sp.special!].cost) }
-        else sim.issue(mine(sim)[0], 'fallback', 0, 0)
-        break
-      }
     }
     expect(past(sim, di, 150, each)).toBe(true)
     if (d.k === 'engineer') expect(sim.jobs.find(j => j.k === 'gate')!.done).toBe(true)

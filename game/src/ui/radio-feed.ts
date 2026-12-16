@@ -23,7 +23,7 @@ export type Kind = RadioKind | 'alert' | null
 export const KEY_KIND: Record<string, RadioKind> = {
   contact: 'contact', pinned: 'contact',
   down: 'loss',
-  fresh: 'arrive', arrive: 'arrive', saved: 'arrive',
+  fresh: 'arrive', arrive: 'arrive',
   clear: 'good', clearArmor: 'good',
   capture: 'order', inAttack: 'order', inDefend: 'order',
 }

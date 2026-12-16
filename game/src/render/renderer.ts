@@ -1255,5 +1255,4 @@ const ICON: Record<string, (c: CanvasRenderingContext2D, x: number, y: number) =
   suppress: (c, x, y) => { c.beginPath(); for (const o of [-5, 0, 5]) { c.moveTo(x - 9, y + o); c.lineTo(x - 4, y + o - 2); c.lineTo(x + 1, y + o + 2); c.lineTo(x + 6, y + o - 2) } c.stroke(); c.beginPath(); c.arc(x + 9, y, 2.2, 0, 7); c.fill() },
   flank: (c, x, y) => { c.beginPath(); c.arc(x, y + 2, 8, Math.PI * 0.95, Math.PI * 1.9); c.stroke(); c.beginPath(); c.moveTo(x + 9, y - 6); c.lineTo(x + 7, y + 1); c.lineTo(x + 2, y - 3); c.stroke() },
   escort: (c, x, y) => { c.beginPath(); c.arc(x, y, 9, 0, 7); c.stroke(); c.beginPath(); c.arc(x, y, 2.6, 0, 7); c.fill() },
-  fallback: (c, x, y) => { c.beginPath(); c.moveTo(x, y - 8); c.lineTo(x, y + 6); c.moveTo(x - 5, y + 1); c.lineTo(x, y + 6); c.lineTo(x + 5, y + 1); c.stroke() },
 }

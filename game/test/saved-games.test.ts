@@ -69,7 +69,7 @@ describe('Saved games', () => {
     expect(outcome(p.sim)).toEqual(outcome(sim))
   })
 
-  it('watching a battle back (Watch it back on the report) is view only: no order, pick-up power or Fall back changes it', () => {
+  it('watching a battle back (Watch it back on the report) is view only: no order or pick-up power changes it', () => {
     const map = testMap()
     const sim = new Sim(mission(map), { seed: 9, powers: ['arty', 'uav'] }); sim.log = []
     for (let i = 0; i < 60 * 25; i++) sim.tick()
@@ -81,7 +81,6 @@ describe('Saved games', () => {
     expect(orders.spot(s, q, 450, 200, 120, 0)).toBe(false)
     expect(orders.sector(s, q, 'attack', s.sectorOf({ x: 450, y: 200 }))).toBe(false)
     expect(orders.issue(s, q, 'attack', 450, 200, false, olive)).toBe(false)
-    expect(orders.issue(s, q, 'fallback', 0, 0)).toBe(false)
     expect(orders.escort(s, q, 450, 540, olive)).toBe(false)
     expect(orders.power(s, 'arty', { x: 450, y: 200 })).toBe(false)
     expect(orders.power(s, 'uav', { x: 450, y: 200 })).toBe(false)

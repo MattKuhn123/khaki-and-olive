@@ -496,15 +496,6 @@ describe('Orders: pick a squad, pick a sector, Attack or Defend', () => {
     run(sim, 1.5)
     expect(sim.drainEvents().some(v => v.e === 'radio' && v.from === sq.name && v.text === SECTOR_LINES.contact.replace('{s}', 'C1'))).toBe(true)
   })
-  it('Fall back (the ↩ next to the squad cards) sends the squad running back to where it came in', () => {
-    const sim = arena()
-    const sq = place(sim, 'khaki', ['rifle', 'rifle'], 450, 200)
-    sim.sectorOrder(sq, 'attack', C2)
-    sim.issue(sq, 'fallback', 0, 0)
-    expect(sq.order.x).toBeCloseTo(sq.home.x, -1); expect(sq.order.y).toBeCloseTo(sq.home.y, -1)
-    expect(sq.order.sector).toBeNull()
-    expect(sim.activity(sq)).toBe('fallback')
-  })
 })
 
 describe('Crowds', () => {
@@ -709,15 +700,6 @@ describe('Reserves: reinforcements arrive on their own', () => {
     run(sim, STATS.specials.mg.cooldown + STATS.reserves.gap + 1)
     expect(sim.specialsOnField('mg')).toBe(1)
     expect(sim.reserves).toBe(STATS.reserves.start - STATS.specials.mg.cost)
-  })
-  it('a special that falls back home alive hands its cost back to the reserves', () => {
-    const sim = arena({ reserves: 50 })
-    sim.specials.mg.readyAt = 0
-    const sq = sim.callSpecial('mg')!
-    const paid = sim.reserves
-    sim.issue(sq, 'fallback', 0, 0)
-    run(sim, 30)
-    expect(sim.reserves).toBe(paid + STATS.specials.mg.cost)
   })
   it('nobody left on the field and no reserves to pay for another squad: the mission is lost', () => {
     const sim = arena({ auto: true, reserves: STATS.riflemen.cost - 1, roster: [{ id: 'rifles', start: true }] })

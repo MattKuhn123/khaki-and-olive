@@ -122,7 +122,7 @@ const heard: { text: string; h: Heard }[] = []
 function keyOf(r: Row): string | undefined {
   if (r.how === 'act') return r.g === 'requests' ? 'request' : r.g + '.' + r.p.split('.')[0]
   if (r.g === 'sector' || r.g === 'merged') return r.p === 'arriveAttack' ? 'inAttack' : r.p === 'arriveDefend' ? 'inDefend' : r.p
-  return ({ 'squad.fresh': 'fresh', 'squad.manDown': 'down', 'squad.shellHit': 'down', 'squad.lostOne': 'down', 'squad.burning': 'down', 'squad.saved': 'saved', 'squad.capture': 'capture' } as Record<string, string>)[id(r)]
+  return ({ 'squad.fresh': 'fresh', 'squad.manDown': 'down', 'squad.shellHit': 'down', 'squad.lostOne': 'down', 'squad.burning': 'down', 'squad.capture': 'capture' } as Record<string, string>)[id(r)]
     ?? (r.g === 'specialArrive' ? 'arrive' : undefined)
 }
 function play(r: Row, from = r.from) {
