@@ -155,7 +155,7 @@ export function radioKey() {
 }
 
 // ---------------- Music ----------------
-export const MUS = { md: null as MusicDirector | null, level: 'hi' as 'hi' | 'lo' | 'off', want: null as string | null, playing: null as string | null, x: 0, combatUntil: 0 }
+export const MUS = { md: null as MusicDirector | null, level: 'hi' as 'hi' | 'lo' | 'off', want: null as string | null, playing: null as string | null, x: 0, combatUntil: 0, fadeTok: 0 }
 const MUS_VOL = { hi: 0.7, lo: 0.35, off: 0 }
 try { const v = localStorage.getItem('kao-music'); if (v === 'hi' || v === 'lo' || v === 'off') MUS.level = v } catch (_) { /* */ }
 const musicOK = () => AUD.on && MUS.level !== 'off' && AUD.ctx && AUD.ctx.state !== 'closed'
@@ -170,11 +170,18 @@ export function musicSync() {
 }
 /** The music's frequency tap for the Soundtrack visualizer (null before any music has played). */
 export const musicAnalyser = (): AnalyserNode | null => MUS.md?.analyser ?? null
-export function musicTheme(theme: string) { MUS.want = theme; MUS.playing = MUS.playing === MUS.want ? null : MUS.playing; MUS.combatUntil = 0; musicSync() }
+export function musicTheme(theme: string) { if (MUS.fadeTok) { MUS.fadeTok++; try { MUS.md?.setVolume(MUS_VOL[MUS.level]) } catch (_) { /* */ } } MUS.want = theme; MUS.playing = MUS.playing === MUS.want ? null : MUS.playing; MUS.combatUntil = 0; musicSync() }
 /** Leaves a closing outro ringing out: menus that open while it plays don't cut it off. */
 export function musicStop() { if (MUS.playing === 'outro') return; MUS.want = null; musicSync() }
 /** Title screen: a theme at full strength (every layer in). */
 export function musicTitle(theme: string) { musicTheme(theme); try { MUS.md?.setIntensity(1); MUS.md?._retarget(true) } catch (_) { /* */ } }
+/** Fade the playing music to silence over `secs`, then stop it (the title's Start). A new theme cancels the fade. */
+export function musicFadeOut(secs: number) {
+  const md = MUS.md; if (!md || !MUS.playing) return
+  const tok = ++MUS.fadeTok, c = AUD.ctx!, g = md.out.gain
+  try { g.cancelScheduledValues(c.currentTime); g.setValueAtTime(g.value, c.currentTime); g.linearRampToValueAtTime(0, c.currentTime + secs) } catch (_) { /* */ }
+  setTimeout(() => { if (tok !== MUS.fadeTok) return; MUS.want = null; musicSync(); try { md.setVolume(MUS_VOL[MUS.level]) } catch (_) { /* */ } }, secs * 1000 + 60)
+}
 /** End the playing theme with its own outro: finish the bar, jump to bar `from`, stop at bar `to` (0-based). */
 export function musicOutro(from: number, to: number) { if (!MUS.md || !MUS.playing || MUS.playing === 'stinger') return; try { MUS.md.playOutro(from, to); MUS.want = MUS.playing = 'outro' } catch (_) { /* */ } }
 export function musicSting(win: boolean) { if (!MUS.md || !MUS.playing) return; try { MUS.md.playStinger(STINGS[win ? 'victory' : 'defeat'].hash); MUS.want = MUS.playing = 'stinger' } catch (_) { /* */ } }

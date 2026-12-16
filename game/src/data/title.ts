@@ -76,11 +76,10 @@ export const TITLE = {
     start: 'Start',
     blink: 1.2,         // seconds per blink of "Press anywhere"
   },
-  // The music: the first press starts the theme, Start plays its outro (bar numbers counted from 0).
+  // The music: the first press starts the theme, Start fades it out along with the picture.
   music: {
     theme: 'theme5' as string, // the id of a song in data/songs.ts
-    outroFrom: 9,
-    outroTo: 10,
+    fade: 1.6,         // seconds the music (and the picture) fade out when Start is pressed
   },
 }
 
