@@ -32,7 +32,9 @@ import { keepRecent, makeReplay, orders, Player, type Replay } from './sim/repla
 import type { Squad, Unit } from './sim/types'
 import { sectorName } from './sim/sectors'
 import { BRIEFINGS, CAMPAIGNS } from './data/briefings'
-import { campaignState, isWon, newlyOpened } from './sim/campaign'
+import { campaignState, finaleId, isWon, newlyOpened } from './sim/campaign'
+import { ENDING } from './data/ending'
+import { runEnding } from './ui/ending'
 import { applyProgress, exportCode, parseCode as parseBackup } from './sim/progress-code'
 import { briefingFor, drawBriefMap } from './ui/dossier'
 import { applyTitleLook, paintTitleScene, setTitleSettings, stopTitleScene, titleSettings } from './ui/title'
@@ -451,9 +453,28 @@ function endGame(result: 'win' | 'lose') {
   if (mission.coach) { $('medals').innerHTML = ''; $('ribbons').innerHTML = ''; $('ribCount').textContent = '' }
   $('bestNote').textContent = isSk(mission) ? '' : [news.length ? ut('report.newBest', { list: news.join(', ') }) : '', ...opened.map(o => o + '!')].filter(Boolean).join(' · ')
   $('endMissions').textContent = ut(isSk(mission) ? 'report.skirmish' : 'report.operations'); $('skNew').hidden = !isSk(mission)
-  setTimeout(() => { $('end').hidden = false }, 1500)
+  // winning the flagged finale plays the ending; the report follows it
+  if (win && !isSk(mission) && !mission.coach && finaleId(CAMPAIGNS) === mission.id) { const frame = grabFrame(); setTimeout(() => startEnding(true, frame), ENDING.delay * 1000) }
+  else setTimeout(() => { $('end').hidden = false }, 1500)
   ui()
 }
+
+// ---------------- the ending (the pull-back to a sandbox, a flashlight beside it, the light switching on) ----------------
+/** a copy of the battle's last frame (the map as it looks the moment it is won) */
+function grabFrame(): HTMLCanvasElement | null {
+  try { const src = $('cv') as HTMLCanvasElement, c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d')!.drawImage(src, 0, 0); return c } catch (_) { return null }
+}
+/** toReport: the mission report follows (a real win); otherwise it was replayed and the operations list follows. */
+function startEnding(toReport = false, frame: HTMLCanvasElement | null = null) {
+  ;['ms', 'brief', 'qm', 'pf', 'end', 'title'].forEach(id => ($(id).hidden = true))
+  running = false
+  runEnding($('ending'), {
+    frame,
+    music: { start: () => { audioInit(); musicTitle(ENDING.music.theme) }, outro: () => musicOutro(ENDING.music.outroFrom, ENDING.music.outroTo), stop: musicStop },
+    done: () => { if (toReport) $('end').hidden = false; else openMissions() },
+  })
+}
+document.addEventListener('click', e => { if ((e.target as HTMLElement).closest('[data-ending]')) startEnding() })
 
 // ---------------- theater: watch the battle just played back ----------------
 // The battle is deterministic, so watching it back is playing it again from its orders (sim/replay.ts).
@@ -886,6 +907,8 @@ $('qmBack').addEventListener('click', () => { $('qm').hidden = true; $('brief').
 // ---------------- title screen: painted scene, opens silent; first press = Theme 5 + title, Start = outro ----------------
 // the look, words and music come from src/data/title.ts (tuned in /title/)
 let titleAwake = false
+/** /play/?ending: the title's Start plays the ending instead of opening the operations (the press gives the sound its first gesture). */
+let replayEnding = new URLSearchParams(location.search).has('ending')
 function openTitle() {
   titleAwake = false; const t = $('title'); t.hidden = false; t.classList.remove('awake', 'leaving')
   $('titleStart').hidden = true; $('titlePress').hidden = false; applyTitleLook(t)
@@ -899,6 +922,7 @@ function wakeTitle() {
 }
 function leaveTitle() {
   if (!titleAwake || $('title').classList.contains('leaving')) return
+  if (replayEnding) { replayEnding = false; startEnding(); return }
   const m = titleSettings().music; musicOutro(m.outroFrom, m.outroTo); openMissions()
   $('title').classList.add('leaving'); setTimeout(() => { $('title').hidden = true; stopTitleScene() }, 450)
 }
@@ -990,7 +1014,7 @@ function renderMissions() {
     html += `<div class="tsmall">${ut('ops.unassigned')}</div><h2 class="stencil camp-h">${ut('ops.fieldTests')}</h2><p class="camp-line">${ut('ops.fieldTestsLine')}</p>`
     loose.forEach((M, i) => { total++; if (isWon(bestOf(M.id))) done++; html += row(i + 1, M, M.name.replace(/^Operation\s+/i, ''), M.sub, medalDots(bestOf(M.id))) })
   }
-  html += `<div class="sheet-foot"><span>${playtest ? `<b class="ptest">${ut('ops.playtestTag')}</b> · ${ut('ops.playtestRest')}` : ut('ops.tapToOpen')}</span><span class="pencil-w">${ut('ops.done', { done, total })}</span></div>`
+  html += `<div class="sheet-foot"><span>${playtest ? `<b class="ptest">${ut('ops.playtestTag')}</b> · ${ut('ops.playtestRest')} · <button type="button" class="dlink" data-ending>${ut('ending.watch')}</button>` : ut('ops.tapToOpen')}</span><span class="pencil-w">${ut('ops.done', { done, total })}</span></div>`
   $('msSheet').innerHTML = html
   $('msSheet').querySelectorAll<HTMLElement>('.op[data-m]').forEach(b => b.addEventListener('click', () => pickMission(b.dataset.m!)))
 }
@@ -1096,7 +1120,7 @@ if (hudLab) {
 } else if (labMap && missionById(labMap)) { pickMission(labMap); $('brandSub').textContent += ' · draft' }
 else openTitle()
 requestAnimationFrame(frame)
-;(window as any).__kao = { get sim() { return sim }, rend, startGame, MISSIONS }
+;(window as any).__kao = { get sim() { return sim }, rend, startGame, MISSIONS, startEnding, grabFrame }
 
 // Installed-app support: the service worker keeps a copy of this page for offline play and
 // always fetches a fresh one when online. Only on the built site (dev skips it).

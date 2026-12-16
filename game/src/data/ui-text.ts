@@ -104,6 +104,10 @@ export const UI = {
     broken: 'That code is damaged.',
     close: 'Close',
   },
+  /** The ending after the campaign's last operation has no words of its own; only the playtest link. */
+  ending: {
+    watch: 'Watch the ending',
+  },
   /** The Skirmish sheet (a random battle). */
   skirmish: {
     back: '‹ Campaign',

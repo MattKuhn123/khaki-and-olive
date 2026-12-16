@@ -88,7 +88,7 @@ function render() {
         : `<input type="text" data-plan="${c}.${i}" value="${esc(s.plan)}" placeholder="Working name" title="Shown under (in planning)">`
       return `<div class="slot ${isM ? (p ? BIOME_CLASS(p.biome) : '') : 'plan'}" draggable="true" data-slot="${c}.${i}">
         <span class="n">${String(i + 1).padStart(2, '0')}</span><span><b>${name}</b>${sub}</span>${field}
-        <span class="bar"><button type="button" class="mini" data-act="sup" data-at="${c}.${i}" title="Earlier">↑</button><button type="button" class="mini" data-act="sdown" data-at="${c}.${i}" title="Later">↓</button><button type="button" class="mini" data-act="sdel" data-at="${c}.${i}" title="Take out">×</button></span></div>`
+        <span class="bar">${isM ? `<button type="button" class="mini${(s as any).finale ? ' on' : ''}" data-act="finale" data-at="${c}.${i}" title="Finale: winning this mission plays the ending">★</button>` : ''}<button type="button" class="mini" data-act="sup" data-at="${c}.${i}" title="Earlier">↑</button><button type="button" class="mini" data-act="sdown" data-at="${c}.${i}" title="Later">↓</button><button type="button" class="mini" data-act="sdel" data-at="${c}.${i}" title="Take out">×</button></span></div>`
     }).join('')
     const changed = JSON.stringify(ch) !== JSON.stringify(DEF[c])
     return `<section class="ch${changed ? ' changed' : ''}" data-ch="${c}">
@@ -151,6 +151,7 @@ document.addEventListener('click', e => {
   else if (act === 'plan') C[c].slots.push({ plan: '' })
   else if (act === 'sup') { if (i > 0) swap(C[c].slots, i, i - 1); else if (c > 0) moveSlot(c, i, c - 1) }
   else if (act === 'sdown') { if (i < C[c].slots.length - 1) swap(C[c].slots, i, i + 1); else if (c < C.length - 1) moveSlot(c, i, c + 1, 0) }
+  else if (act === 'finale') { const was = (C[c].slots[i] as any).finale; for (const ch of C) for (const sl of ch.slots) delete (sl as any).finale; if (!was) (C[c].slots[i] as any).finale = true }
   else if (act === 'sdel') take(c, i)
   changed()
 })
