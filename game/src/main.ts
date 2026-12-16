@@ -1019,11 +1019,15 @@ function renderMissions() {
 const MR_DISC = ['', 'b', 's', 'g']
 const MR_NAME = () => [ut('medals.speed'), ut('medals.carnage'), ut('medals.thrift')]
 /** The Medal room: one line per operation, three discs (bronze, silver, gold when earned, dashed when not) and its ribbons. */
+let mrRow = ''
 function renderMedalRoom() {
-  const R = medalRoom(MISSIONS, bestOf)
+  const R = medalRoom(MISSIONS, bestOf), nm = MR_NAME()
+  const detail = (r: (typeof R.rows)[number]) => `<div class="mrdetail">${r.medals.map((k, i) => `<p class="${k ? 'on' : ''}"><b>${k ? '✓ ' : ''}${nm[i]}${k ? ` (${['', 'bronze', 'silver', 'gold'][k]})` : ''}</b><span>${r.goals[i]}</span></p>`).join('')}${r.ribbons.map(x => `<p class="${x.on ? 'on' : ''}"><b>${x.on ? '✓ ' : ''}${x.name}</b><span>${x.how}</span></p>`).join('')}</div>`
   $('msSheet').innerHTML = `<div class="tsmall"><button type="button" class="dlink skback" id="mrBack">${ut('medals.back')}</button></div><h2 class="stencil camp-h">${ut('medals.title')}</h2><p class="camp-line">${ut('medals.count', { on: R.medalsOn, n: R.medalsAll, done: R.ribbonsOn, total: R.ribbonsAll })}</p>`
-    + (R.rows.length ? R.rows.map(r => `<div class="mrrow"><b class="mrname">${r.name.replace(/^Operation\s+/i, '')}</b><span class="mrdiscs">${r.medals.map((k, i) => `<i class="mrdisc ${MR_DISC[k]}" title="${MR_NAME()[i]}"><em>${MR_NAME()[i]}</em></i>`).join('')}</span><span class="mrribs">${r.ribbons.map(x => `<i class="mrrib${x.on ? ' on' : ''}" title="${x.name}"><span>${x.name}</span></i>`).join('')}</span></div>`).join('') : `<p class="camp-line">${ut('medals.empty')}</p>`)
+    + (R.rows.length ? R.rows.map(r => `<button type="button" class="mrrow${mrRow === r.id ? ' open' : ''}" data-id="${r.id}" aria-expanded="${mrRow === r.id}"><b class="mrname">${r.name.replace(/^Operation\s+/i, '')}</b><span class="mrdiscs">${r.medals.map((k, i) => `<i class="mrdisc ${MR_DISC[k]}" title="${nm[i]}: ${r.goals[i]}"></i>`).join('')}</span><span class="mrribs">${r.ribbons.map(x => `<i class="mrrib${x.on ? ' on' : ''}" title="${x.name}: ${x.how}"><span>${x.name}</span></i>`).join('')}</span>${mrRow === r.id ? detail(r) : ''}</button>`).join('') : `<p class="camp-line">${ut('medals.empty')}</p>`)
+    + `<div class="sheet-foot"><span>${ut('medals.tapRow')}</span></div>`
   $('mrBack').addEventListener('click', () => { mrOpen = false; renderMissions() })
+  $('msSheet').querySelectorAll<HTMLElement>('.mrrow').forEach(b => b.addEventListener('click', () => { mrRow = mrRow === b.dataset.id ? '' : b.dataset.id!; renderMedalRoom() }))
 }
 /** Boot camp, Skirmish and the Medal room: slips above the campaign tabs. Boot camp says "start here" until it's been done once. */
 function renderSlips() {

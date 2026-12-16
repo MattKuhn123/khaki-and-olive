@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest'
 import { medalRoom } from '../src/sim/medal-room'
 
-const M = [{ id: 'a', name: 'Operation A', sub: '', ribbons: ['buster', 'road'] }, { id: 'b', name: 'Operation B', sub: '', ribbons: ['convoy'] }]
+const T = { speed: [150, 240], carnage: [900, 600, 300], thrift: [0, 1, 3] }
+const M = [{ id: 'a', name: 'Operation A', sub: '', ribbons: ['buster', 'road'], medals: T }, { id: 'b', name: 'Operation B', sub: '', ribbons: ['convoy'], medals: T }]
 
 describe('Medal room', () => {
   it('shows every medal and ribbon an operation offers, earned or not', () => {
@@ -19,5 +20,13 @@ describe('Medal room', () => {
     const r = medalRoom(M, () => ({ ribbons: ['bridge'] }))
     expect(r.ribbonsOn).toBe(0)
     for (const x of r.rows.flatMap(w => w.ribbons)) expect(x.name.length).toBeGreaterThan(0)
+  })
+  it('says how each medal and ribbon is earned: the next goal for a medal, the how-to for a ribbon', () => {
+    const r = medalRoom(M, id => id === 'a' ? { speed: 3, carnage: 1, thrift: 0 } : {})
+    expect(r.rows[0].goals[0]).toBe('Top marks')
+    expect(r.rows[0].goals[1]).toContain('600')
+    expect(r.rows[0].goals[2]).toContain('3')
+    expect(r.rows[1].goals[0]).toBe('Win to earn it')
+    expect(r.rows[0].ribbons.map(x => x.how).every(h => h.length > 0)).toBe(true)
   })
 })

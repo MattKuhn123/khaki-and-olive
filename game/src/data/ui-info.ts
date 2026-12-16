@@ -75,7 +75,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
     title: 'Medal room', note: 'The sheet opened from the Medal room slip on the operations screen: every medal and ribbon earned on this device.',
     lines: {
       title: 'Heading of the sheet', count: ['Line under the heading', 'on', 'n', 'done', 'total'], empty: 'When there is nothing to list',
-      speed: 'Medal name under its disc', carnage: 'Medal name under its disc', thrift: 'Medal name under its disc', back: 'Back link at the top of the sheet',
+      speed: 'Medal name under its disc', carnage: 'Medal name under its disc', thrift: 'Medal name under its disc', back: 'Back link at the top of the sheet', tapRow: 'Small hint under the count',
     },
   },
   backup: {
@@ -151,7 +151,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
       speedSilver: ['Under the Speed medal', 't'], speedGold: ['Under the Speed medal', 't'],
       carnagePts: ['Under the Carnage medal', 'n'], carnageBronze: ['Carnage goal', 'n'], carnageSilver: ['Carnage goal', 'n'], carnageGold: ['Carnage goal', 'n'],
       thriftVal: ['Under the Thrift medal', 'n'], thriftBronze: ['Thrift goal', 'n'], thriftSilver: ['Thrift goal', 'n'], thriftGold: ['Thrift goal', 'n'],
-      convoyName: 'Ribbon (Medal room only)', bridgeName: 'Ribbon (Medal room only)', busterName: 'Ribbon', busterHow: 'What it takes', bombsName: 'Ribbon', bombsHow: 'What it takes', rainName: 'Ribbon', rainHow: 'What it takes', bigGunName: 'Ribbon', bigGunHow: 'What it takes',
+      convoyHow: 'Ribbon (Medal room only)', bridgeHow: 'Ribbon (Medal room only)', convoyName: 'Ribbon (Medal room only)', bridgeName: 'Ribbon (Medal room only)', busterName: 'Ribbon', busterHow: 'What it takes', bombsName: 'Ribbon', bombsHow: 'What it takes', rainName: 'Ribbon', rainHow: 'What it takes', bigGunName: 'Ribbon', bigGunHow: 'What it takes',
       roadName: 'Ribbon', roadHow: 'What it takes', rescueName: 'Ribbon', rescueHow: 'What it takes', gruntName: 'Ribbon', gruntHow: 'What it takes',
     },
   },

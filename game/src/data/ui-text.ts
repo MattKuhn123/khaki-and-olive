@@ -101,6 +101,7 @@ export const UI = {
     carnage: 'Carnage',
     thrift: 'Thrift',
     back: '← Operations',
+    tapRow: 'Tap an operation for how each is earned',
   },
   backup: {
     open: 'Backup',
@@ -286,6 +287,8 @@ export const UI = {
     busterName: 'Tank buster',
     convoyName: 'Full convoy',
     bridgeName: 'Bridge holds',
+    convoyHow: 'Every truck arrived',
+    bridgeHow: 'Win, bridge still up',
     busterHow: 'Bazookas killed 2+ tanks',
     bombsName: 'Bombs away',
     bombsHow: 'Airstrike melted 5+',
