@@ -400,7 +400,7 @@ function mission(): MissionDef {
   const t = TARGETS.find(x => x.id === target)!
   const obstacles: ObstacleSpec[] = t.bags ? [{ k: 'bags', x: OX - 34, y: OY - 60, w: 10, h: 120 }] : []
   return {
-    id: 'powers-lab', number: 0, name: 'Powers lab', sub: '', biome: 'Desert', pitch: '', size: { w: W, h: H }, mapSeed: 5, obstacles, points: [],
+    id: 'powers-lab', number: 0, name: 'Powers lab', sub: '', biome: 'Desert', size: { w: W, h: H }, mapSeed: 5, obstacles, points: [],
     anchors: { rally: { x: KX, y: OY } }, terrain: { biome: 'desert', seed: 5, wadis: [], tracks: [], tape: { x: 0, y: 0, w: 0, h: 0, label: '' } },
     music: 'theme1', phoneCamera: { x: W / 2, y: H / 2 }, powers: IDS, standardPowers: IDS, medals: { speed: [0, 0], carnage: [0, 0, 0], thrift: [0, 0, 0] }, ribbons: [],
     briefing: { short: '', tip: '', intro: '', rules: [] },

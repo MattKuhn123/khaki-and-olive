@@ -123,7 +123,6 @@ export const RANGE: { sandbox: CustomMap; frost: CustomMap; bootcamp: BootMap } 
     entries: [{ x: 740, y: 15 }, { x: 1050, y: 15 }, { x: 1290, y: 15 }],
     goal: { type: 'hold', survive: 600, road: 0, trucks: 3, need: 2, targets: [] },
     briefing: {
-      pitch: 'Take the Radio Mast and the Well, then hold both through three olive waves.',
       intro: 'Olive holds a dry wadi crossing. Take the Radio Mast on the western ridge and the Well in the village, then hold both through three olive waves. If olive takes your trucks, you lose.',
       tip: 'MGs beat bazookas, bazookas beat tanks, tanks beat MGs.',
     },
@@ -284,7 +283,6 @@ export const RANGE: { sandbox: CustomMap; frost: CustomMap; bootcamp: BootMap } 
     barrage: 150,
     waveSquad: 12,
     briefing: {
-      pitch: 'Escort four supply trucks up a snowy pass to the hilltop outpost. At least two must make it.',
       intro: 'Four supply trucks have to get up an alpine pass to the hilltop outpost, which olive holds. Olive has dug in along the ridges above the road, and sappers will try to blow the bridge. At least two trucks must arrive, and the outpost must be khaki when they do.',
       tip: 'Attack the ridge sectors ahead of the trucks, and Defend the bridge in C2.',
     },
@@ -521,7 +519,6 @@ export const RANGE: { sandbox: CustomMap; frost: CustomMap; bootcamp: BootMap } 
     banner: ['Boot camp complete', 'The campaigns are waiting.'],
     end: ['Boot camp complete', 'You know the drill. The campaigns are waiting.'],
     briefing: {
-      pitch: 'A live-fire drill. Command walks you through every order, call-in and power, one at a time.',
       short: 'A short live-fire drill. Command talks you through it on the radio, one step at a time. The lit-up button or map spot is your next move.',
       intro: 'A short live-fire drill. Command talks you through orders, call-ins, support powers and flares. Each step waits until you have done it.',
       tip: 'You cannot lose boot camp. Take your time.',

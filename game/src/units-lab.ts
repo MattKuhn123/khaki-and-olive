@@ -384,7 +384,7 @@ const POWERS = Object.keys(STATS.powers) as PowerId[]
 function arena(o: { live?: boolean; dug?: boolean } = {}): MissionDef {
   const obstacles: ObstacleSpec[] = o.dug ? [{ k: 'bags', x: 470, y: 90, w: 10, h: 200 }] : []
   return {
-    id: 'unit-lab', number: 0, name: 'Unit lab', sub: '', biome: 'Desert', pitch: '', size: { w: W0, h: H0 }, mapSeed: 3, obstacles, points: [],
+    id: 'unit-lab', number: 0, name: 'Unit lab', sub: '', biome: 'Desert', size: { w: W0, h: H0 }, mapSeed: 3, obstacles, points: [],
     anchors: { rally: { x: 320, y: 360 } }, terrain: { biome: 'desert', seed: 3, wadis: [], tracks: [], tape: { x: 0, y: 0, w: 0, h: 0, label: '' } },
     music: 'theme1', phoneCamera: { x: 320, y: 190 }, powers: POWERS, standardPowers: POWERS, medals: { speed: [0, 0], carnage: [0, 0, 0], thrift: [0, 0, 0] }, ribbons: [],
     briefing: { short: '', tip: '', intro: '', rules: [] },

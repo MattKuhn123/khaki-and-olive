@@ -24,7 +24,7 @@ function testMap(over: Partial<CustomMap> = {}): CustomMap {
     garrisons: [{ name: 'Hill', key: 'H', men: [{ k: 'rifle', x: 440, y: 190 }, { k: 'rifle', x: 460, y: 190 }, { k: 'mg', x: 450, y: 170 }] }],
     waves: [{ at: 30, rifles: 3, mg: 1, bazooka: 0, tanks: 0, from: 0 }], entries: [{ x: 450, y: 15 }],
     goal: { type: 'hold', survive: 600, road: 0, trucks: 3, need: 2, targets: [] },
-    briefing: { pitch: 'Test', intro: '', tip: '' },
+    briefing: { intro: 'Test', tip: '' },
     medals: { speed: [600, 800], carnage: [1000, 500, 100], thrift: [1, 3, 5] }, powers: ['arty', 'uav'], standardPowers: ['arty', 'uav'],
     ...over,
   }

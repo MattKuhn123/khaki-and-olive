@@ -168,7 +168,7 @@ export interface CustomMap extends MapBase {
   barrage?: number
   /** a wave that walks in splits into squads of this many men (left out: 6) */
   waveSquad?: number
-  briefing: { pitch: string; intro: string; tip: string }
+  briefing: { intro: string; tip: string }
   /** the random seeds for the rocks' shapes and the painted ground (left out: from the map's place in the list) */
   seeds?: { map: number; ground: number }
 }
@@ -205,8 +205,8 @@ export interface BootMap extends MapBase {
   bye: string
   banner: [string, string]
   end: [string, string]
-  /** plain text: the one-liner on the mission list, the short and full briefing, the tip, the rules */
-  briefing: { pitch: string; short: string; intro: string; tip: string; rules: string[] }
+  /** plain text: the short and full briefing, the tip, the rules */
+  briefing: { short: string; intro: string; tip: string; rules: string[] }
 }
 
 /** A map's olive steps: its own list, or (a map saved before steps) its old waves read as steps. */
@@ -457,7 +457,6 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
     banner: ['Boot camp complete', 'The campaigns are waiting.'],
     end: ['Boot camp complete', 'You know the drill. The campaigns are waiting.'],
     briefing: {
-      pitch: 'A live-fire drill. Command walks you through the controls and every order, squad and power, one at a time.',
       short: 'A short live-fire drill. Command talks you through it on the radio, one step at a time. The lit-up button or map spot is your next move.',
       intro: 'A short live-fire drill. Command talks you through orders, reinforcements, support powers and flares. Each step waits until you have done it.',
       tip: 'You cannot lose boot camp. Take your time.',
@@ -578,7 +577,6 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       entries: [{ x: 740, y: 15 }, { x: 1050, y: 15 }, { x: 1290, y: 15 }],
       goal: { type: 'hold', survive: 600, road: 0, trucks: 3, need: 2, targets: [] },
       briefing: {
-        pitch: 'Take the Radio Mast and the Well, then hold both against enemy reinforcements.',
         intro: 'The enemy holds a dry wadi crossing. Take the Radio Mast on the western ridge and the Well in the village, then defend them against counter attacks.',
         tip: 'Watch for mortars and patrols.',
       },
@@ -742,7 +740,6 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       barrage: 150,
       waveSquad: 12,
       briefing: {
-        pitch: 'Escort four supply trucks up a snowy pass to the hilltop outpost. At least two must make it.',
         intro: 'Four supply trucks have to get up an alpine pass to the hilltop outpost, which the enemy holds. They have dug in along the ridges above the road, and sappers will try to blow the bridge. At least two trucks must arrive, and the outpost must be under our control when they do.',
         tip: 'Send squads to the ridges ahead of the trucks, and hold the bridge in C2.',
       },
@@ -838,7 +835,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       tape: { x: 620, y: 800, w: 300, h: 140 },
       entries: [{ x: 760, y: 15 }, { x: 15, y: 300 }, { x: 1485, y: 300 }],
       goal: { type: 'destroy', survive: 600, road: 0, trucks: 3, need: 2, targets: [{ name: 'Fuel dump', x: 410, y: 235 }, { name: 'Radio truck', x: 1130, y: 255 }, { name: 'Ammo barge', x: 690, y: 95 }] },
-      briefing: { pitch: 'Cross the bayou and blow up the enemy fuel dump, radio truck and ammo barge.', intro: 'The enemy runs this stretch of bayou from a fuel dump in the west, a radio truck in the east and an ammo barge up the road. Get over the river at the bridge or the fords and destroy all three. Hold on to the landing: if the enemy takes it, we will have to abort the mission.', tip: 'Shell the targets, or put men on them with no enemy close and they set charges.' },
+      briefing: { intro: 'The enemy runs this stretch of bayou from a fuel dump in the west, a radio truck in the east and an ammo barge up the road. Get over the river at the bridge or the fords and destroy all three. Hold on to the landing: if the enemy takes it, we will have to abort the mission.', tip: 'Shell the targets, or put men on them with no enemy close and they set charges.' },
       medals: { speed: [360, 540], carnage: [1000, 700, 400], thrift: [1, 3, 5] },
       powers: ['uav', 'smoke', 'supply', 'arty', 'napalm', 'air', 'heli'],
       standardPowers: ['uav', 'arty', 'air'],
@@ -921,7 +918,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       tape: { x: 610, y: 800, w: 300, h: 140 },
       entries: [{ x: 400, y: 15 }, { x: 1485, y: 250 }, { x: 1485, y: 700 }],
       goal: { type: 'destroy', survive: 600, road: 0, trucks: 3, need: 2, targets: [{ name: 'Fuel barge', x: 680, y: 160 }, { name: 'Ammo barge', x: 840, y: 120 }] },
-      briefing: { pitch: 'Get engineers over the river and blow the enemy fuel and ammo barges in their walled depot.', intro: 'The enemy has blown the road bridge and walled in its barge depot behind a gate. The west ford is mined, and the east bridge is the only way enemy armor gets at you from the south-east. Bring engineers: rebuild the road bridge, clear the mines, open the gate, or blow the east bridge out from under them. Keep the landing: if the enemy takes it, we will have to abort the mission.', tip: 'Pick the engineers and hold on a bridge, gate or minefield. Keep riflemen round them: they only have pistols.' },
+      briefing: { intro: 'The enemy has blown the road bridge and walled in its barge depot behind a gate. The west ford is mined, and the east bridge is the only way enemy armor gets at you from the south-east. Bring engineers: rebuild the road bridge, clear the mines, open the gate, or blow the east bridge out from under them. Keep the landing: if the enemy takes it, we will have to abort the mission.', tip: 'Pick the engineers and hold on a bridge, gate or minefield. Keep riflemen round them: they only have pistols.' },
       medals: { speed: [480, 720], carnage: [900, 600, 350], thrift: [1, 3, 5] },
       // engineers for the map jobs, in place of one rifle squad
       roster: [{ id: 'rifles', start: true }, { id: 'engineer', start: true }, { id: 'mg' }, { id: 'bazooka' }, { id: 'tank' }, { id: 'flame' }],
@@ -1033,7 +1030,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       tape: { x: 600, y: 820, w: 300, h: 125 },
       entries: [{ x: 750, y: 15 }, { x: 15, y: 430 }, { x: 1485, y: 430 }],
       goal: { type: 'hold', survive: 600, road: 0, trucks: 3, need: 2, targets: [] },
-      briefing: { pitch: 'Take the Town Square and the Brickworks, then hold both through enemy waves.', intro: 'The enemy has fortified a canal town. Take the Town Square and the Brickworks yard, then hold them while the enemy counter-attacks down the streets from the north, the east, and over the canal bridges. Keep the motor pool: if the enemy takes it, we will have to abort the mission.', tip: 'The enemy hides in the open buildings. Flamers and tanks burn and blast them out.' },
+      briefing: { intro: 'The enemy has fortified a canal town. Take the Town Square and the Brickworks yard, then hold them while the enemy counter-attacks down the streets from the north, the east, and over the canal bridges. Keep the motor pool: if the enemy takes it, we will have to abort the mission.', tip: 'The enemy hides in the open buildings. Flamers and tanks burn and blast them out.' },
       medals: { speed: [720, 960], carnage: [1200, 900, 600], thrift: [1, 3, 5] },
       powers: ['uav', 'smoke', 'supply', 'arty', 'napalm', 'para', 'air', 'heli'],
       standardPowers: ['uav', 'smoke', 'arty'],
@@ -1146,7 +1143,6 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       entries: [{ x: 1346, y: 15 }, { x: 2385, y: 198 }, { x: 1810, y: 15 }],
       goal: { type: 'destroy', survive: 600, road: 0, trucks: 3, need: 2, targets: [{ name: 'Pump station', x: 1275, y: 305 }, { name: 'Fuel farm', x: 1448, y: 248 }, { name: 'Loading rack', x: 2042, y: 314 }] },
       briefing: {
-        pitch: 'Blow up the enemy pump station, fuel farm and loading rack. Five tanks guard them, and you have no bazookas. Free the two Hatchet teams for anti-tank support.',
         intro: 'The enemy fuels its armor from the oil fields: a pump station, a fuel farm and a loading rack, with five tanks on guard. We have no bazookas and no tanks to spare. Two allied bazooka teams are cut off out there. Hatchet One is pinned down by the road, just ahead of you. Hatchet Two is penned behind barbed wire at a guarded camp far out west, past the cliffs. Free them and they will hunt the tanks for you. Then blow the targets. Keep the staging area: if the enemy takes it, we will have to abort the mission.',
         tip: 'Hatchet One alone may not be enough. For Hatchet Two, clear the camp guards first, then send engineers to cut the wire.',
       },
@@ -1297,7 +1293,6 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       entries: [{ x: 2385, y: 620 }, { x: 2385, y: 1250 }, { x: 2000, y: 15 }],
       goal: { type: 'hold', survive: 600, road: 0, trucks: 3, need: 2, targets: [] },
       briefing: {
-        pitch: 'Take the Pump House and the Signal Mast and be holding both at the end. Our mines cross the middle. The enemy does not know they are there.',
         intro: 'Our engineers sowed a belt of mines down the middle of the flats last night, with a lane round each end. The enemy has no idea. The Pump House is on our side of the belt. The Signal Mast is out past it, on their side, where nothing protects you. Take both. You must hold both when their last push is beaten. How you hold them is up to you. Keep the staging area: if the enemy takes it, we will have to abort the mission.',
         tip: 'The mines only work if the enemy has to cross them. Give up the Mast when a wave comes, let them chase you over the belt, and take it back later.',
       },
@@ -1457,7 +1452,6 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       entries: [{ x: 15, y: 800 }, { x: 15, y: 300 }, { x: 15, y: 1300 }],
       goal: { type: 'hold', survive: 600, road: 0, trucks: 3, need: 2, targets: [] },
       briefing: {
-        pitch: 'Two phases. Take the Crossroads, the Chapel and the Mill, and hold them. Then go into the village and take the Town Hall.',
         intro: 'A market village on the west road. Phase one: take the Crossroads, the Chapel and the Mill on its edge, and hold all three while the enemy throws itself at you. Phase two: once the edge is ours, we go in for the Town Hall. Be ready for the enemy to be entrenched. Keep the motor pool: if the enemy takes it, we will have to abort the mission.',
         tip: 'Men in a house shrug off rifle fire, but shells and fire hit them half again as hard. Save your napalm for the village.',
       },
@@ -1616,7 +1610,6 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       entries: [{ x: 600, y: 15 }, { x: 2385, y: 700 }, { x: 1700, y: 15 }],
       goal: { type: 'escort', survive: 600, road: 0, trucks: 4, need: 2, targets: [], speed: 8 },
       briefing: {
-        pitch: 'Get two of four trucks along the bayou road to the Landing Stage. Enemy armor comes south over two bridges. Blow both and it is cut off.',
         intro: 'Four trucks, one bayou road, north-east to the Landing Stage. North of the river the enemy has armor, and two bridges bring it down onto our road. Both are wired, and both are guarded: a pillbox on the far bank, sandbags at the near end. Clear a bridge and blow it. Blow both and their tanks have no way across.',
         tip: 'Engineers on a bridge blow it. Everyone on it goes in the river. Clear the guards first.',
       },
@@ -1769,7 +1762,6 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       entries: [{ x: 15, y: 400 }, { x: 15, y: 1200 }],
       goal: { type: 'destroy', survive: 600, road: 0, trucks: 3, need: 2, targets: [{ name: 'Gun park', x: 560, y: 380 }, { name: 'Fuel dump', x: 440, y: 1240 }] },
       briefing: {
-        pitch: 'Break the wire line and blow up the gun park and the fuel dump behind it. The road gap is a rocket trap.',
         intro: 'The enemy holds the west of the valley behind a line of cliffs, with wire strung across every gap. Behind it sit a gun park and a fuel dump. Our tanks can roll the wire flat, and the men follow through. The road gap is the easy way in. They know that too: two rocket pillboxes watch it. Keep the staging area: if the enemy takes it, we will have to abort the mission.',
         tip: 'The wired gaps hold machine-gun pillboxes. A tank shrugs those off.',
       },
@@ -1947,7 +1939,6 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       entries: [{ x: 1200, y: 15 }, { x: 2385, y: 400 }, { x: 15, y: 400 }, { x: 1200, y: 1585 }],
       goal: { type: 'survive', survive: 420, road: 0, trucks: 3, need: 2, targets: [] },
       briefing: {
-        pitch: 'Hold the depot for seven minutes. It sits inside a wide ring of tank traps, cliffs and water, with one gap. Every tank must come through it.',
         intro: 'The depot sits in the middle of the flats, inside the old steel ring. Cliffs and a lake close the rest of it. One gap is left, by the north road. Their infantry can walk through steel anywhere, but their tanks cannot. Every tank they send, from any side, has to drive round the ring to that gap. Fresh squads come up the supply track from the south-east and have to walk in across the open. Hold the depot for seven minutes. If the enemy takes it, we will have to abort the mission.',
         tip: 'The hedges outside the ring look like good cover. Their tanks drive right past them. Stay inside the steel.',
       },
@@ -2096,7 +2087,6 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       entries: [{ x: 15, y: 700 }, { x: 15, y: 250 }, { x: 15, y: 1250 }],
       goal: { type: 'hold', survive: 600, road: 0, trucks: 3, need: 2, targets: [] },
       briefing: {
-        pitch: 'Two phases. Take the Pumping Station and the Boathouse and hold them. Then cross the causeway and take their Fish Camp.',
         intro: 'The great marsh has one dry road across it, the causeway. The Pumping Station sits at its east end, and the enemy camp sits at its west end. Phase one: take the Pumping Station and the Boathouse to the south, and hold both. Phase two: once they are ours, we cross for the Fish Camp. You have a stick of paratroopers for it: drop them behind the camp while the rest go over the causeway. An allied anti-tank team is holding out in a hut to the north. Get them out if you can. Keep the staging area: if the enemy takes it, we will have to abort the mission.',
         tip: 'Every tank comes down the causeway. For phase two, drop the paratroopers on the far side of the camp, then push over the causeway.',
       },
@@ -2246,7 +2236,6 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       entries: [{ x: 2385, y: 1450 }, { x: 15, y: 900 }, { x: 2385, y: 500 }],
       goal: { type: 'escort', survive: 600, road: 0, trucks: 3, need: 2, targets: [] },
       briefing: {
-        pitch: 'Get two of three trucks down the pass. A line of tank traps blocks the road between two cliffs, and enemy tanks wait behind it. Pick your moment.',
         intro: 'Three trucks, one road down the pass to the Pass Station. Halfway, the enemy has dropped a line of steel across the road from cliff to cliff. Their tanks sit behind it. Our engineers can blow a gap in eight seconds, and the moment they do, the road is open both ways. Get the rockets ready first.',
         tip: 'Men walk through tank traps. Get bazookas through the line before the engineers start.',
       },
@@ -2400,7 +2389,6 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       entries: [{ x: 15, y: 700 }, { x: 15, y: 250 }, { x: 15, y: 1300 }],
       goal: { type: 'destroy', survive: 600, road: 0, trucks: 3, need: 2, targets: [{ name: 'North battery', x: 470, y: 440 }, { name: 'South battery', x: 530, y: 1180 }] },
       briefing: {
-        pitch: 'Blow up the two enemy batteries across the ravine. There is one ford, and their armor will come at you through it first.',
         intro: 'A deep ravine runs down from the north to the foot of the mesa, and the enemy batteries sit on the far side, north and south. There is one way over: the ford. Their tanks will come at us through it, one at a time. Make that lane a graveyard, then cross it and blow both batteries. Keep the staging area: if the enemy takes it, we will have to abort the mission.',
         tip: 'Bazookas behind the bags on our side of the ford. Then cross.',
       },
@@ -2582,7 +2570,6 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       entries: [{ x: 1400, y: 15 }, { x: 2385, y: 700 }],
       goal: { type: 'hold', survive: 600, road: 0, trucks: 3, need: 2, targets: [] },
       briefing: {
-        pitch: 'The enemy holds the town, house by house. Take the Market, the Telegraph Office and the Rail Yard, then hold them. Burn them out.',
         intro: 'The enemy has the whole town. Every house on every street has men in the windows, and they have tanks and bazookas in the squares. Take the Market, the Telegraph Office and the Rail Yard, then hold them against what comes back. Rifle fire does little against men behind walls. Fire does a great deal. Your flamethrowers lead. Keep the laundry yard: if the enemy takes it, we will have to abort the mission.',
         tip: 'Flamers on the houses, riflemen to cover them, a bazooka for each tank. Do not walk a street past a house you have not cleared.',
       },
@@ -2736,7 +2723,6 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       entries: [{ x: 2385, y: 800 }, { x: 600, y: 1585 }, { x: 2385, y: 200 }],
       goal: { type: 'destroy', survive: 600, road: 0, trucks: 3, need: 2, targets: [{ name: 'Signal barge', x: 1880, y: 470 }, { name: 'Fuel barge', x: 2040, y: 1270 }] },
       briefing: {
-        pitch: 'Get your tank over the main bridge and blow up two enemy barges. Enemy sappers will try to drop the bridge behind it.',
         intro: 'Two barges on the far bank: the enemy signal barge to the north-east and its fuel barge to the south-east. Both sit behind machine-gun pillboxes, and only armor goes through those. The main bridge is the only crossing a tank can use. The fords are for men. The enemy knows it, and its sappers will come for that bridge. Keep the landing: if the enemy takes it, we will have to abort the mission.',
         tip: 'Leave one squad on the bridge. One man there stops the sappers.',
       },
@@ -2907,7 +2893,6 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       entries: [{ x: 700, y: 15 }, { x: 2100, y: 15 }],
       goal: { type: 'hold', survive: 600, road: 0, trucks: 3, need: 2, targets: [] },
       briefing: {
-        pitch: 'The Lancers are charging the Narrows and they will not stop. Get them past the pillboxes and they will take the enemy command post.',
         intro: 'Lieutenant, an allied regimentis fighting straight up the Narrows, wave after wave, until they break through. The enemy has sealed the pass with machine-gun pillboxes, and flak guns cover the pillboxes from the air. All we have here are engineers and flame teams. Blind those guns with smoke as the Lancers go in, or get across the river and hit the pillboxes from behind. The bridge on the depot road is down: engineers rebuild it. Once the Lancers break through, their numbers will carry the command post, light tanks or not. Hold the depot: if the enemy takes it, we will have to abort the mission.',
         tip: 'The pillboxes only fire out of the slit in front. Smoke them as a Lancer wave closes in, or come at them from behind. Flak shoots down planes: blow the flak guns before you call napalm.',
       },
@@ -3154,7 +3139,6 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       goal: { type: 'destroy', survive: 600, road: 0, trucks: 3, need: 2, targets: [{ name: 'Halo rig', x: 2000, y: 800 }] },
       beam: { target: 0, firstAt: 60, gap: 22, windup: 5, sweep: 7, arc: 80, len: 1000, width: 26, dps: 220 },
       briefing: {
-        pitch: 'The last station. The enemy has raised something in the field and it is turning toward us. Take it down.',
         intro: 'Lieutenant, this is the last station. The enemy hauled its objects out here and bolted them into a rig at the far end of the field: a ring on a turntable, a can for a heart. When the ring wakes, it throws a line of light across the ground and burns whatever it touches. Two rock walls cut the field, and every enemy wave will pour through the gaps: they will not stop coming until the rig is dark. Gunships are cleared for this one. Hold the gaps, then break the lens and end it.',
         tip: 'The enemy has to squeeze through the gaps: that is where gunships and artillery pay off. The ring glows and shows its wedge before it fires: get out of the wedge.',
       },

@@ -173,7 +173,6 @@ export function bootcampOn(M: () => BootMap): MissionDef {
 
   const def: MissionDef = {
     id: 'bootcamp', number: 0, name: 'Boot camp', get sub() { return M().sub }, biome: 'Desert',
-    get pitch() { return M().briefing.pitch },
     size: { w: 1500, h: 950 }, mapSeed: 1977,
     get sectors() { return M().sectors },
     get obstacles() { return M().obstacles },

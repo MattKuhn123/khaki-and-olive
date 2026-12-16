@@ -438,7 +438,6 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     /** Mission 1 on, in the order of the list in src/data/maps.ts. */
     get number() { return 1 + list().findIndex(c => c.id === id) },
     get name() { return M().name }, get sub() { return M().sub }, get biome() { return biomeLook(M().biome).name },
-    get pitch() { return esc(M().briefing.pitch) },
     get size() { return M().size }, get mapSeed() { return M().seeds?.map ?? 3000 + this.number },
     get sectors() { return M().sectors },
     get obstacles() { return [...waterPieces(M()), ...cliffPieces(M()), ...wirePieces(M().lines), ...trapPieces(M().lines), ...M().obstacles] },
@@ -470,9 +469,9 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     get tier() { return M().tier },
     get ribbons() { return goalRibbons(M()) },
     briefing: {
-      get short() { const m = M(); return `<h2>${esc(m.name)}</h2><p>${esc(m.briefing.pitch)}</p>` },
+      get short() { const m = M(); return `<h2>${esc(m.name)}</h2><p>${esc(m.briefing.intro)}</p>` },
       get tip() { return M().briefing.tip },
-      get intro() { const m = M(); return `<h2>${esc(m.name)}</h2><p>${esc(m.briefing.intro || m.briefing.pitch)}</p>` },
+      get intro() { const m = M(); return `<h2>${esc(m.name)}</h2><p>${esc(m.briefing.intro)}</p>` },
       get rules() {
         const m = M(), g = goalOf(m), out: string[] = []
         if (g === 'hold') out.push(plainWaves(m) ? `Take ${words(m.points.filter(p => !p.base).length, 'objective')}, then hold them until ${words(forceCount(m), 'enemy wave')} ${forceCount(m) === 1 ? 'is' : 'are'} beaten.` : `Take ${words(m.points.filter(p => !p.base).length, 'objective')}, then hold them until enemy counter-attacks are beaten.`)
