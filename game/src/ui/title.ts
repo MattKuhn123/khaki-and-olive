@@ -1,6 +1,6 @@
 // Title screen (decided with Matt, 2026-12-08): a shape-drawn battle scene with the big stencil
 // title. It opens silent ("press anywhere": browsers only allow sound after a press); the first
-// press starts Theme 5 and slams the title in, Start plays Theme 5's outro and opens the
+// press starts Theme 5 and slams the title in, Start fades Theme 5 out with the picture and opens the
 // operations list.
 //
 // Parallax (Matt 2026-12-08): the battle is frozen mid-action and the camera slowly pans across

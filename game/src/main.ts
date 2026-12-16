@@ -4,7 +4,7 @@ import { soundtrack } from './sim/soundtrack'
 import { intelFile, medalsMissing } from './sim/intel'
 import { mountBlueprint, partsToSegments } from './render/blueprint'
 import { BIOMES } from './data/biomes'
-import { AUD, audioInit, cycleMusic, MUS, musicAnalyser, musicOutro, musicSting, musicStop, musicTheme, musicTick, musicTitle, radioAlarm, radioTag, radioVoice, sfx, toggleSound } from './audio/audio'
+import { AUD, audioInit, cycleMusic, MUS, musicAnalyser, musicFadeOut, musicOutro, musicSting, musicStop, musicTheme, musicTick, musicTitle, radioAlarm, radioTag, radioVoice, sfx, toggleSound } from './audio/audio'
 import { ACT_LABEL, LINES } from './data/lines'
 import { applyUiText, ut, utHtml } from './data/ui-text'
 import { hasEngineers, jobAt } from './sim/jobs'
@@ -907,7 +907,7 @@ function renderQM() {
 $('qmDeploy').addEventListener('click', () => startGame(loadout))
 $('qmBack').addEventListener('click', () => { $('qm').hidden = true; $('brief').hidden = false; briefQuick() })
 
-// ---------------- title screen: painted scene, opens silent; first press = Theme 5 + title, Start = outro ----------------
+// ---------------- title screen: painted scene, opens silent; first press = Theme 5 + title, Start = fade out ----------------
 // the look, words and music come from src/data/title.ts (tuned in /title/)
 let titleAwake = false
 /** /play/?ending: the title's Start plays the ending instead of opening the operations (the press gives the sound its first gesture). */
@@ -926,8 +926,8 @@ function wakeTitle() {
 function leaveTitle() {
   if (!titleAwake || $('title').classList.contains('leaving')) return
   if (replayEnding) { replayEnding = false; startEnding(); return }
-  const m = titleSettings().music; musicOutro(m.outroFrom, m.outroTo); openMissions()
-  $('title').classList.add('leaving'); setTimeout(() => { $('title').hidden = true; stopTitleScene() }, 450)
+  const fade = titleSettings().music.fade; musicFadeOut(fade); openMissions()
+  const t = $('title'); t.style.setProperty('--t-fade', fade + 's'); t.classList.add('leaving'); setTimeout(() => { t.hidden = true; stopTitleScene() }, fade * 1000 + 50)
 }
 // wake on click (a finger lift), not pointerdown: phones only allow sound to start on the lift
 $('title').addEventListener('click', () => { if (!titleAwake) wakeTitle() })

@@ -200,7 +200,7 @@
 @keyframes coachGlow{to{outline-color:rgba(242,210,122,.25)}}
 
 /* ---------- title screen (2026-12-08): painted scene + big stencil title ---------- */
-#title{position:fixed;inset:0;height:var(--vvh,100dvh);z-index:40;background:#1d1b14;overflow:hidden;cursor:pointer;user-select:none;-webkit-user-select:none;transition:opacity .45s}
+#title{position:fixed;inset:0;height:var(--vvh,100dvh);z-index:40;background:#1d1b14;overflow:hidden;cursor:pointer;user-select:none;-webkit-user-select:none;transition:opacity var(--t-fade,.45s) ease-in}
 #title[hidden]{display:none}
 #title.leaving{opacity:0;pointer-events:none}
 #title.awake{cursor:default}
