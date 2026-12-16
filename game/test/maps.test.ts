@@ -54,7 +54,7 @@ describe('Mission ground plans: the missions do what the plan says (on the test 
   })
   it('the Sandbox briefing rules count the waves in the table', () => {
     RANGE.sandbox.waves = [{ at: 10, rifles: 1, mg: 0, bazooka: 0, tanks: 0, from: 0 }]
-    expect(sandbox.briefing.rules.join(' ')).toContain('one olive wave is beaten')
+    expect(sandbox.briefing.rules.join(' ')).toContain('one enemy wave is beaten')
   })
   it('taking the Radio Mast shows every olive soldier for the seconds in the plan', () => {
     RANGE.sandbox.points.find(p => p.id === 'mast')!.reveal = 30

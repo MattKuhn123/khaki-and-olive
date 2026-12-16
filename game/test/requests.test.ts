@@ -93,7 +93,7 @@ describe('Squads call for support with a flare', () => {
     expect(sim.request).not.toBeNull()
     run(sim, 0.3)
     expect(sim.request).toBeNull()
-    expect(radioLines(sim)).toContain("Flare's out. We'll make do.")
+    expect(radioLines(sim)).toContain("Flare's out, we're on our own!")
   })
   it(`one flare at a time, none sooner than ${STATS.requests.gap} s after the last, and the same squad waits ${STATS.requests.squadGap} s`, () => {
     const { sim, sq } = setup()

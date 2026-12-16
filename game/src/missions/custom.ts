@@ -205,7 +205,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
   }
   /** The sector a spot is in, by the map's own grid (for briefing lines, before there is a sim). */
   const sectorWord = (p: Pt) => { const m = M(); return sectorName(sectorAt(gridFor(m.size.w, m.size.h, m.sectors), p)) }
-  /** Olive mortars: n shells round p, the first landing `wait` seconds from now. */
+  /** Enemy mortars: n shells round p, the first landing `wait` seconds from now. */
   const shell = (sim: Sim, p: Pt, n: number, wait: number, gap: number, rx = 80, ry = 70) => { for (let i = 0; i < n; i++) sim.shells.push({ x: p.x + sim.R(-rx, rx), y: p.y + sim.R(-ry, ry), land: sim.t + wait + i * gap }) }
 
   /** Where an olive wave goes: the convoy, a target to guard, or what khaki holds. */
@@ -475,27 +475,27 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       get intro() { const m = M(); return `<h2>${esc(m.name)}</h2><p>${esc(m.briefing.intro || m.briefing.pitch)}</p>` },
       get rules() {
         const m = M(), g = goalOf(m), out: string[] = []
-        if (g === 'hold') out.push(plainWaves(m) ? `Take ${words(m.points.filter(p => !p.base).length, 'objective')}, then hold them until ${words(forceCount(m), 'olive wave')} ${forceCount(m) === 1 ? 'is' : 'are'} beaten.` : `Take ${words(m.points.filter(p => !p.base).length, 'objective')}, then hold them until olive's counter-attacks are beaten.`)
+        if (g === 'hold') out.push(plainWaves(m) ? `Take ${words(m.points.filter(p => !p.base).length, 'objective')}, then hold them until ${words(forceCount(m), 'enemy wave')} ${forceCount(m) === 1 ? 'is' : 'are'} beaten.` : `Take ${words(m.points.filter(p => !p.base).length, 'objective')}, then hold them until enemy counter-attacks are beaten.`)
         if (g === 'escort') {
-          out.push(`Get at least ${words(m.goal.need, 'truck')} of ${m.goal.trucks} to the end of the road. They only roll with a squad beside them and no olive in sight. Hold your finger on a truck to escort it.`)
+          out.push(`Get at least ${words(m.goal.need, 'truck')} of ${m.goal.trucks} to the end of the road. They only roll with a squad beside them and no enemy in sight. Hold your finger on a truck to escort it.`)
           out.push('The lead truck is a command post: fresh squads can join the convoy on the road.')
         }
         if (g === 'destroy' && m.beam) out.push(`The lens on the ${esc(m.goal.targets[m.beam.target]?.name ?? 'rig')} burns a line across the field every ${m.beam.gap + m.beam.windup + m.beam.sweep} seconds or so. It glows and shows its wedge first: get out of it. Wreck the rig and the light goes out.`)
-        if (g === 'destroy') out.push(`Blow up ${words(m.goal.targets.length, 'target')}: shell them, or get men onto one with no olive close by and they set a charge (${STATS.targets.charge} seconds).`)
+        if (g === 'destroy') out.push(`Blow up ${words(m.goal.targets.length, 'target')}: shell them, or get men onto one with no enemy close by and they set a charge (${STATS.targets.charge} seconds).`)
         if (g === 'survive') out.push(`Hold out for ${mmss(m.goal.survive)}.`)
-        if (m.points.some(p => p.base)) out.push('If olive takes your start area, you lose.')
+        if (m.points.some(p => p.base)) out.push('If the enemy takes your start area, you lose.')
         out.push('Reserves: every squad that arrives uses some. Fall back a special to save its cost for later. Run out with nobody left and the mission is lost.')
         for (const p of m.points) {
-          if (p.reveal) out.push(`Taking the ${esc(p.name)} reads the olive radio net: every olive soldier shows for ${p.reveal} seconds.`)
-          if (p.shelled) out.push(`Olive mortars are zeroed on the ${esc(p.name)}: spread out once you take it.`)
+          if (p.reveal) out.push(`Taking the ${esc(p.name)} reads the enemy radio net: every enemy soldier shows for ${p.reveal} seconds.`)
+          if (p.shelled) out.push(`Enemy mortars are zeroed on the ${esc(p.name)}: spread out once you take it.`)
           if (p.later && !p.base && g === 'hold') out.push(`Hold every objective for ${mmss(p.later)} and a new one shows up: the ${esc(p.name)}. Take that too.`)
         }
-        if (m.obstacles.some(o => o.k === 'mines' && o.secret)) out.push('Olive doesn\'t know where our own mines are. They walk straight in.')
-        if (m.crossings.some(c => c.k === 'bridge' && c.blow) && oliveSteps(m).some(st => st.who?.k === 'new' && st.who.tanks > 0)) out.push('Olive can only come the ways that are open. Blow the bridges and their armor stays on the far side.')
+        if (m.obstacles.some(o => o.k === 'mines' && o.secret)) out.push('The enemy doesn\'t know where our own mines are. They walk straight in.')
+        if (m.crossings.some(c => c.k === 'bridge' && c.blow) && oliveSteps(m).some(st => st.who?.k === 'new' && st.who.tanks > 0)) out.push('The enemy can only come the ways that are open. Blow the bridges and their armor stays on the far side.')
         if (oliveSteps(m).some(st => st.who?.k === 'new' && st.who.truck)) out.push('Some waves ride in on trucks from the north. Wreck the trucks before they unload.')
-        for (const c of m.crossings.filter(sapped)) out.push(`Olive sappers will try to blow the bridge in ${sectorWord(c)}. Defend it${g === 'escort' && detourRoad(m) ? ', or the convoy takes the long way round' : ''}. Heavy shelling can bring it down too.`)
-        if (m.barrage != null) out.push(`Olive mortars range on ${g === 'escort' ? 'the convoy' : 'what you hold'} every minute and a half or so.`)
-        if (g === 'escort' && m.goal.tankAt != null) out.push('Late on, an olive tank comes for the convoy. Get bazookas up front.')
+        for (const c of m.crossings.filter(sapped)) out.push(`Enemy sappers will try to blow the bridge in ${sectorWord(c)}. Defend it${g === 'escort' && detourRoad(m) ? ', or the convoy takes the long way round' : ''}. Heavy shelling can bring it down too.`)
+        if (m.barrage != null) out.push(`Enemy mortars range on ${g === 'escort' ? 'the convoy' : 'what you hold'} every minute and a half or so.`)
+        if (g === 'escort' && m.goal.tankAt != null) out.push('Late on, an enemy tank comes for the convoy. Get bazookas up front.')
         const rivers = m.lines.some(l => l.k === 'river') || m.areas.some(a => a.k === 'water'), ravines = m.lines.some(l => l.k === 'ravine')
         if (rivers || ravines) out.push(`${rivers && ravines ? 'Deep water and ravines stop' : rivers ? 'Deep water stops' : 'Ravines stop'} everyone. Cross at the fords and bridges.${rivers ? ' Wading a ford is slow.' : ''}`)
         if (m.lines.some(l => l.k === 'cliff')) out.push('Nobody climbs the cliffs. Go round them; you can still shoot over.')
@@ -506,12 +506,12 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
         const fixes = m.crossings.some(c => c.k === 'bridge' && c.broken) || m.obstacles.some(o => o.k === 'gate')
         if (blows || fixes || m.obstacles.some(o => o.k === 'mines')) out.push(`Engineers can ${[blows ? 'blow up marked bridges and buildings' : '', m.obstacles.some(o => o.k === 'gate') ? 'open gates' : '', m.crossings.some(c => c.k === 'bridge' && c.broken) ? 'rebuild broken bridges' : '', m.obstacles.some(o => o.k === 'mines') ? 'clear minefields' : ''].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1')}: pick them, then hold on it (right-click on a laptop). They only carry pistols.`)
         if (m.obstacles.some(o => o.k === 'mines')) out.push('Minefields blow up anyone who walks in, either side.')
-        if (m.obstacles.some(o => o.k === 'pill')) out.push('Olive pillboxes: the gun in the slit tells you what to send. A tank for a machine gun; pin bazookas with MGs and rush them. Flamers burn out either.')
+        if (m.obstacles.some(o => o.k === 'pill')) out.push('Enemy pillboxes: the gun in the slit tells you what to send. A tank for a machine gun; pin bazookas with MGs and rush them. Flamers burn out either.')
         if (m.obstacles.some(o => o.k === 'pill' && o.slit)) out.push('Some pillboxes only fire out of the gun slit in their front wall. Come at them from behind or the side.')
-        if (m.obstacles.some(o => o.k === 'flak')) out.push('Olive flak: planes, drops and gunships inside its red circle may be shot down. Artillery still works. Shell it, or kill the crew.')
+        if (m.obstacles.some(o => o.k === 'flak')) out.push('Enemy flak: planes, drops and gunships inside its red circle may be shot down. Artillery still works. Shell it, or kill the crew.')
         if (m.obstacles.some(o => o.k === 'bld' && o.enter)) out.push('Some buildings can be entered: men inside are hard to hit and shoot out of the windows. Flamers and tank shells clear them out.')
         if (m.garrisons.some(q => q.ally)) out.push(`Blue-gray squads are friendly units. They fight on their own; you can't give them orders.${m.garrisons.some(q => q.ally && q.cut) ? ' Get your men to a cut-off squad (red tag) to free it.' : ''}${m.garrisons.some(q => q.ally && !q.cut && q.every) ? ' Some keep coming, a fresh squad after each one.' : ''}`)
-        if (m.garrisons.some(q => q.ally && q.men.some(x => behaviourOfKind(x.k).callsAs === 'bazooka'))) out.push('Friendly bazookas go after olive tanks, wherever they are, once they\'re free. With the tanks gone, they pull out.')
+        if (m.garrisons.some(q => q.ally && q.men.some(x => behaviourOfKind(x.k).callsAs === 'bazooka'))) out.push('Friendly bazookas go after enemy tanks, wherever they are, once they\'re free. With the tanks gone, they pull out.')
         return out
       },
     },
@@ -532,7 +532,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
           const l = convoyOf(sim)?.lead(); if (!l) return
           for (const sq of hunters(sim)) { const al = sim.aliveOf(sq); if (al.length && Math.hypot(al[0].x - l.x, al[0].y - l.y) > 260) sim.issue(sq, 'attack', l.x, l.y, true) }
         })
-        // late on, an olive tank comes for the convoy
+        // late on, an enemy tank comes for the convoy
         const T = m.goal.tankAt
         if (T != null) S.when(() => (convoyOf(sim)?.progress() ?? 0) >= T, () => {
           const a = m.entries[m.goal.tankFrom ?? 0] ?? m.entries[0] ?? { x: sim.W / 2, y: 15 }, cv = convoyOf(sim)!, l = cv.lead()
@@ -667,10 +667,10 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
         const next = nextClock(sim)
         if (!Number.isFinite(next)) {
           const left = sim.ms.waveSquads.reduce((n: number, q: Squad) => n + sim.aliveOf(q).length, 0) + sim.transports.reduce((n, t) => n + t.men.length, 0)
-          chips.push(g === 'hold' && left ? { text: `${plainWaves(m) ? 'Final wave' : 'Olive'}: ${left} left`, short: `${left} olive left`, own: 'alert' } : plainWaves(m) ? { text: 'All waves in', short: 'Waves in', own: '' } : { text: 'Olive: quiet', short: 'Quiet', own: '' })
+          chips.push(g === 'hold' && left ? { text: `${plainWaves(m) ? 'Final wave' : 'Enemy'}: ${left} left`, short: `Enemy: ${left} left`, own: 'alert' } : plainWaves(m) ? { text: 'All waves in', short: 'Waves in', own: '' } : { text: 'Enemy: quiet', short: 'Quiet', own: '' })
         } else {
           const nx = Math.max(0, Math.ceil(next - sim.t))
-          chips.push(plainWaves(m) ? { text: `Wave ${sim.ms.wave + 1} of ${forceCount(m)} in ${nx}s`, short: `Wave ${sim.ms.wave + 1} in ${nx}s`, own: nx <= 10 ? 'alert' : '' } : { text: `Olive moves in ${nx}s`, short: `Olive in ${nx}s`, own: nx <= 10 ? 'alert' : '' })
+          chips.push(plainWaves(m) ? { text: `Wave ${sim.ms.wave + 1} of ${forceCount(m)} in ${nx}s`, short: `Wave ${sim.ms.wave + 1} in ${nx}s`, own: nx <= 10 ? 'alert' : '' } : { text: `Enemy moves in ${nx}s`, short: `Enemy in ${nx}s`, own: nx <= 10 ? 'alert' : '' })
         }
       }
       return chips
@@ -682,7 +682,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
         text: g === 'escort' ? `${convoyOf(sim)!.arrived()} of ${m.goal.trucks} trucks made it.` : g === 'destroy' ? 'Every target is scrap.' : g === 'survive' ? `You kept the start area for ${mmss(m.goal.survive)}.` : 'Every objective is khaki and the waves are melted.',
       }
       const b = base(sim)
-      if (b && b.owner === 'olive') return { title: 'Overrun', text: 'Olive took your start area. Keep a squad home when the waves come.' }
+      if (b && b.owner === 'olive') return { title: 'Overrun', text: 'The enemy took your start area. Keep a squad home when the waves come.' }
       return { title: 'Convoy lost', text: 'Too many trucks burned. Keep a squad ahead of the convoy and clear the road before it rolls.' }
     },
   }

@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { themeId, themeOf } from '../src/audio/theme'
+import { skirmishMap } from '../src/missions/skirmish'
 import { beepboxLink, clock, hashOf, SHORT_LOOP_SECONDS, songInfo } from '../src/audio/song-info'
 import { MAPS } from '../src/data/maps'
 import { STINGS, THEMES, type Layers } from '../src/data/songs'
@@ -48,8 +49,21 @@ describe('The soundtrack: which song plays', () => {
     expect(themeId('theme5')).toBe('theme5')
     expect(themeId(undefined)).toBe('theme1')
   })
-  it("the snow maps keep their old Theme 2, now as the map's own choice", () => {
-    for (const m of MAPS.custom.filter(m => m.biome === 'alpine')) expect(m.music, m.name).toBe('theme2')
+  it('no two maps play the same song', () => {
+    const songs = MAPS.custom.map(m => m.music)
+    expect(new Set(songs).size, 'no song twice').toBe(songs.length)
+  })
+  it('a skirmish plays a song named for its ground, the same one every time for a code', () => {
+    for (const biome of ['desert', 'alpine', 'swamp', 'urban'] as const) {
+      const heard = new Set<string>()
+      for (let n = 1; n <= 6; n++) {
+        const id = skirmishMap({ biome, n }).music!
+        expect(THEMES[id].name.toLowerCase().startsWith(biome), id).toBe(true)
+        if (n === 1) expect(skirmishMap({ biome, n }).music).toBe(id)
+        heard.add(id)
+      }
+      expect(heard.size, biome).toBeGreaterThan(1)
+    }
   })
   it('a song that has been taken out never means silence: the map falls back to Theme 1, then the first song there is', () => {
     const left = { only: THEMES.theme5 }

@@ -201,7 +201,7 @@ export function bootcampOn(M: () => BootMap): MissionDef {
       ],
       get tape() { return { ...M().tape, label: 'KHAKI TRUCKS · COMMAND POST' } },
     },
-    music: 'theme1', phoneCamera: { x: 600, y: 700 },
+    music: 'theme3', phoneCamera: { x: 600, y: 700 },
     get powers() { return M().powers },
     get standardPowers() { return M().standardPowers },
     get specials() { return M().specials },

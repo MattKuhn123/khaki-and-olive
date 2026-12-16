@@ -15,6 +15,7 @@
 // the Random button only deals codes in src/data/skirmish-codes.ts.
 import type { Biome, CustomMap, GarrisonSpec, ManSpec, OliveStep, PaintArea, PaintLine, Crossing, TargetSpec } from '../data/maps'
 import type { PowerId } from '../data/stats'
+import { THEMES } from '../data/songs'
 import type { ObstacleSpec, PointSpec } from './types'
 import type { Tier } from '../sim/difficulty'
 import { dist, mulberry32, segPointDist, type Pt } from '../sim/geom'
@@ -139,6 +140,12 @@ const BASE_NAMES = ['Jump-off', 'Start line', 'Forward camp', 'Command post', 'A
 
 // ---------------- the map maker ----------------
 /** The whole map for a code. Always the same map for the same code. */
+/** A song named for the ground, picked by the code (not the map's own dice, so layouts stay as they are). */
+function skirmishSong(c: SkCode): string | undefined {
+  const songs = Object.keys(THEMES).filter(id => THEMES[id].name.toLowerCase().startsWith(c.biome))
+  return songs[hash(biomeNo(c.biome), c.n, 31) % songs.length]
+}
+
 export function skirmishMap(c: SkCode): CustomMap {
   const { goal, tier } = codeTraits(c)
   for (let attempt = 0; attempt < 60; attempt++) {
@@ -515,7 +522,7 @@ function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = fals
     name: `Operation ${opName}`,
     sub: pick(r, PLACE[biome]),
     biome,
-    ...(biome === 'alpine' ? { music: 'theme2' } : {}),
+    music: skirmishSong(c),
     size: { w: W, h: H },
     sectors: { xs: SECTORS.xs.slice(), ys: SECTORS.ys.slice() },
     lines: [...roads.map(p => ({ k: 'road' as const, w: p === escort ? 18 : p === roads[0] ? 18 : 14, pts: p })), ...lines],
