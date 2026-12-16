@@ -36,7 +36,7 @@ export interface Obstacle {
 }
 
 export const CELL = 15
-type StanceCost = 'aggressive' | 'cautious' | 'fallback'
+type StanceCost = 'aggressive' | 'cautious'
 
 export class World {
   readonly W: number; readonly H: number; readonly GW: number; readonly GH: number; readonly N: number
@@ -213,7 +213,6 @@ export class World {
   // ---------------- Pathfinding ----------------
   cellCost(i: number, st: StanceCost, heavy = false) {
     const mn = this.mineG[i], bog = (this.marshG[i] && !this.roadG[i] ? (heavy ? STATS.marsh.tankPathCost : STATS.marsh.pathCost) : 1) * (mn === 1 || (mn === 2 && this.pathSide !== 'olive') ? STATS.mines.pathCost : 1)
-    if (st === 'fallback') return bog
     let c = bog; const sc = this.scrubG[i], cv = this.coverG[i]
     if (st === 'cautious') { if (cv) c *= 0.8; else if (sc) c *= 0.9 }
     else if (sc) c *= 1.1
@@ -222,7 +221,7 @@ export class World {
   /** Danger map: cautious units route around enemies they know about. */
   buildDanger(known: Pt[], st: StanceCost) {
     this.danger.fill(0)
-    if (st === 'aggressive' || st === 'fallback') return
+    if (st === 'aggressive') return
     const { GW, GH } = this, w = 1.4, r = 210, rc = Math.ceil(r / CELL)
     for (const e of known) {
       const ex = Math.floor(e.x / CELL), ey = Math.floor(e.y / CELL)

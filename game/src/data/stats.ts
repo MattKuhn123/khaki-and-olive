@@ -151,7 +151,6 @@ export const STATS = {
     move:     { speed: 0.9 },
     attack:   { speed: 1.2 },
     defend:   { speed: 0.9 },
-    fallback: { speed: 1.3 },
     suppress: { speed: 0.9, suppression: 2.5, rate: 1.3 }, // pin one enemy: x2.5 suppression, fire 1.3x as often, stay put
     flank:    { speed: 1.1, sightWeight: 4, distance: 0.65 }, // circle round to a spot ~90 deg off, avoiding enemy sight lines
     escort:   { speed: 1.0, ring: 38 }, // follow a friendly unit, spread round it at `ring`
@@ -196,11 +195,9 @@ export const STATS = {
     engineer: { label: 'Engineers', short: 'Eng',   beats: 'map jobs',       men: ['engineer', 'engineer'], cost: 3, cooldown: 45, firstReady: 0 },
   } as Record<string, SpecialRow>,
   // Field cap: the most squads you can have out at once, riflemen and specials together
-  // (paratroopers and convoys don't count). Full means: lose a squad or fall one back to call another.
+  // (paratroopers and convoys don't count). Full means: a new squad waits until one is lost.
   fieldCap: 6,
-  // A special squad that falls back and reaches home alive gives its cost back to the reserves, and a fresh squad can arrive later.
-  fallBackRefund: true,
-  // Reserves: every mission has a number of them. Each arrival (a replacement for a squad that was lost or fell back) pays its
+  // Reserves: every mission has a number of them. Each arrival (a replacement for a squad that was lost) pays its
   // cost out of the reserves. When the field is empty and the reserves can't pay for another squad, the mission is lost.
   // `start`: reserves when the mission sets none. `gap`: seconds between one arrival and the next.
   reserves: { start: 100, gap: 3 },

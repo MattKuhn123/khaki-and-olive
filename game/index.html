@@ -272,15 +272,11 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
 .squad.slot.next>.sq-order{display:none!important}
 .squads.compact .squad.slot.next>.sq-name{display:none}
 @media (max-width:820px){.squad.slot.next>.sq-tag{font-size:11px}}
-/* Fall back: a one-tap button tucked in the corner of each squad card */
 .squad{position:relative}
 
-/* Squads: one row of cards, fall back at the end. */
+/* Squads: one row of cards. */
 .sqrow{display:flex;gap:6px;align-items:stretch}
 .sqrow .squads{flex:1;min-width:0}
-.fallbtn{flex:none;width:44px;display:flex;align-items:center;justify-content:center;padding:0;background:var(--panel-2);border:1px solid var(--alert);color:#f3c9a6;border-radius:3px;cursor:pointer}
-.fallbtn:disabled{opacity:.3;cursor:default;border-color:var(--line)}
-.fallbtn:hover:not(:disabled){border-color:#f3c9a6}
 .squad.allcard .sq-name{padding-right:0}
 .sq-order.flash{color:var(--khaki)}
 /* Call-ins, then powers: icons only, always in the same place. */
@@ -317,8 +313,6 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
   .calls .sep{flex-basis:100%;width:auto;height:0;margin:0}
   .cb{flex:0 0 calc((100% - (var(--call-cols,5) - 1) * var(--cb-gap,4px)) / var(--call-cols,5));height:54px}
   .sqrow{flex-direction:column}
-  .fallbtn{width:auto;height:36px;gap:6px;font:600 13px var(--f-body);letter-spacing:.06em;text-transform:uppercase}
-  .fallbtn::after{content:'Fall back'}
 }
 @media (max-width:820px){
   .box-callin{order:2}
@@ -340,10 +334,9 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
   .squads.compact .pip{width:4.5px;height:4.5px}
 }
 /* HUD lab switches (src/data/hud.ts, applied by src/ui/hud-apply.ts) */
-.hud-no-brand .brand,.hud-no-speed #speedBtn,.hud-no-chips .chips,.hud-no-zoom .mapctl,.hud-no-all .allcard,.hud-no-pips .squad .pips,.hud-no-act .squad .sq-order,.hud-fb-off .fallbtn,.hud-no-counter .cb .sub{display:none!important}
+.hud-no-brand .brand,.hud-no-speed #speedBtn,.hud-no-chips .chips,.hud-no-zoom .mapctl,.hud-no-all .allcard,.hud-no-pips .squad .pips,.hud-no-act .squad .sq-order,.hud-no-counter .cb .sub{display:none!important}
 .hud-lbl-short .cb .nm.s,.hud-lbl-full .cb .nm.f{display:block}
-.hud-fb-start .sqrow{flex-direction:row-reverse}
-@media (min-width:821px){ .hud-fb-start .sqrow{flex-direction:column-reverse} .hud-no-chips header{grid-template-rows:44px} .hud-no-chips.hud-no-brand header{grid-template-rows:36px} }
+@media (min-width:821px){ .hud-no-chips header{grid-template-rows:44px} .hud-no-chips.hud-no-brand header{grid-template-rows:36px} }
 @media (max-width:1499px) and (min-width:821px){ .hud-no-brand:not(.hud-no-chips) header .chips{grid-row:1;grid-column:1} .hud-no-brand:not(.hud-no-chips) header{grid-template-rows:40px} }
 @media (max-width:820px){
   .box-squads{order:var(--o-squads,1)} .box-callin{order:var(--o-calls,2)}
@@ -387,7 +380,7 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
     <div class="mapctl"><button type="button" id="zin" aria-label="Zoom in one level">+</button><button type="button" id="zout" aria-label="Zoom out one level">−</button></div>
   </div>
   <aside>
-    <div class="box box-squads"><h3 data-ui="panels.squads"></h3><div class="sqrow"><div class="squads" id="squads"></div><button type="button" class="fallbtn" id="fallBtn" title="Fall back (H)" aria-label="Fall back"></button></div></div>
+    <div class="box box-squads"><h3 data-ui="panels.squads"></h3><div class="sqrow"><div class="squads" id="squads"></div></div></div>
     <div class="box box-callin"><h3><span data-ui="panels.support"></span></h3><div class="calls" id="callin"></div></div>
     <div class="box box-radio" id="radioBox"><h3 data-ui="panels.radio"></h3></div>
     <div class="box box-theater" id="theaterBox"><h3><span data-ui="panels.theater"></span> · <span id="thTime"></span></h3><div class="th-row"><input type="range" id="thScrub" min="0" max="60" step="1" value="0" aria-label="Timeline"><button type="button" class="th-done" id="thDone" data-ui="panels.report"></button></div></div>

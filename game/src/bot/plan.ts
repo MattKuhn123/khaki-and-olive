@@ -38,7 +38,6 @@ export type Who = string
 /** What a step does. */
 export type Do =
   | { k: 'attack' | 'defend'; i: number; j: number }
-  | { k: 'fallback' }
   /** stay with the nearest friendly tank or convoy truck */
   | { k: 'escort' }
   /** call in n squads (riflemen or a special), at the command post nearest khaki's base */
@@ -77,7 +76,7 @@ export function squadsFor(sim: Sim, who: Who): Squad[] {
 /** Orders for a whole group stand: squads that join the group later get them too. */
 const isGroup = (who: Who) => !who.startsWith('name:')
 /** Orders that go to squads (call-ins, powers and hand-over don't). */
-export const needsWho = (d: Do) => d.k === 'attack' || d.k === 'defend' || d.k === 'fallback' || d.k === 'escort' || d.k === 'job'
+export const needsWho = (d: Do) => d.k === 'attack' || d.k === 'defend' || d.k === 'escort' || d.k === 'job'
 
 export class PlanBot {
   /** when each step went (seconds into the battle), or undefined */
@@ -161,7 +160,6 @@ export class PlanBot {
   private give(q: Squad, d: Do) {
     const s = this.sim
     if (d.k === 'attack' || d.k === 'defend') orders.sector(s, q, d.k, { i: d.i, j: d.j })
-    else if (d.k === 'fallback') orders.issue(s, q, 'fallback', 0, 0)
     else if (d.k === 'escort') {
       const c = centroid(s.aliveOf(q))
       const friend = s.units.filter(u => u.alive && u.side === 'khaki' && u.squad !== q && (u.armored || u.squad.role === 'convoy'))
@@ -182,7 +180,7 @@ export function stepWords(st: Step, at: { point: (id: string) => string; sector:
   const when = w.k === 'time' ? `At ${mm(w.t)}` : w.k === 'after' ? `${w.wait}s after step ${w.step + 1}` : w.k === 'clear' ? `When ${sectorName(w)} is clear`
     : w.k === 'seen' ? `When olive is seen in ${sectorName(w)}` : w.k === 'hold' ? `When we hold ${at.point(w.id)}` : w.k === 'targets' ? `When ${w.n} target${w.n === 1 ? '' : 's'} are down`
     : w.k === 'freed' ? 'When the cut-off allies are free' : w.k === 'wave' ? `When olive wave ${w.n} comes` : `When ${w.n} of our squads are wiped out`
-  const what = d.k === 'attack' || d.k === 'defend' ? `${d.k} ${sectorName(d)}` : d.k === 'fallback' ? 'fall back' : d.k === 'escort' ? 'escort the nearest tank or truck'
+  const what = d.k === 'attack' || d.k === 'defend' ? `${d.k} ${sectorName(d)}` : d.k === 'escort' ? 'escort the nearest tank or truck'
     : d.k === 'call' ? `call in ${d.n} × ${d.what === 'rifles' ? 'riflemen' : STATS.specials[d.what]?.label ?? d.what}` : d.k === 'power' ? `${POWERS[d.p]?.name ?? d.p} on ${at.sector(d)}` : d.k === 'job' ? 'engineer job' : d.k === 'bot' ? `hand over to the ${d.style} bot` : ''
   return `${when} · ${needsWho(d) ? whoWords(st.who) + ' · ' : ''}${what}`
 }

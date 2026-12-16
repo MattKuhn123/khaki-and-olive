@@ -15,7 +15,7 @@ import type { Squad } from '../sim/types'
 import type { Chip, Coach, MissionDef } from './types'
 
 /** Every kind of drill, in the game's own order. */
-export const BOOT_STEPS: BootKind[] = ['controls', 'attack', 'rifles', 'post', 'tank', 'engineer', 'nest', 'flare', 'air', 'defend', 'fallback']
+export const BOOT_STEPS: BootKind[] = ['controls', 'attack', 'rifles', 'post', 'tank', 'engineer', 'nest', 'flare', 'air', 'defend']
 export type BootStep = BootKind | 'done'
 
 /** Each kind of drill for the map lab: its name, when it's done, whether it brings olive, and the
@@ -31,7 +31,6 @@ export const BOOT_KINDS: Record<BootKind, { name: string; done: string; olive: b
   flare: { name: 'Answer a flare', done: 'Done when the flare is answered. The squad nearest the olive fires it and says the order.', olive: true, tips: { arm: 'Artillery not armed yet', aim: 'Artillery armed' } },
   air: { name: 'Airstrike along a column', done: 'Done when its olive are all dead, or 10 s after the bomber comes.', olive: true, tips: { arm: 'Airstrike not armed yet', aim: 'Airstrike armed', gone: 'Bomber called' } },
   defend: { name: 'Hold a spot', done: 'Done when a squad reaches a spot you sent it to in this drill (an older circle does not count).', olive: false, tips: { pick: 'Nothing picked yet', order: 'A squad picked, no order yet', going: 'On its way ({squad})' } },
-  fallback: { name: 'Fall back', done: 'Done when a special makes it home, or (with no special out) when any squad falls back.', olive: false, tips: { alone: 'The order instead, when no special is out', pick: 'Nothing picked yet', order: 'A squad picked', going: 'Falling back ({squad})' } },
 }
 
 /** The screen tells the controls drill what the player just did: moved the map, zoomed, picked a squad, unpicked it.
@@ -60,7 +59,6 @@ const sentAt = (sim: Sim, p: Pt, s: Sector | null, only?: (q: Squad) => boolean)
   freshSpots(sim).includes(q) ? Math.hypot(q.order.sector!.spot!.x - p.x, q.order.sector!.spot!.y - p.y) <= q.order.sector!.spot!.r + 60
     : !q.order.sector?.spot && !!s && sameSector(q.order.sector, s) && q.order.goal === 'attack'))
 /** A living special squad (the bazookas from the tank drill, say), if any. */
-const specialSquad = (sim: Sim) => khakiSquads(sim).find(q => q.role === 'special' && sim.aliveOf(q).length)
 /** The middle of a drill's olive. */
 const spot = (d: BootDrill): Pt => centroid(d.men.length ? d.men : [{ x: 0, y: 0 }])
 /** The post the 'Choose where they arrive' drill hands you (once it has started). */
@@ -121,12 +119,6 @@ export function bootcampOn(M: () => BootMap): MissionDef {
     }
     const need = needs(d.k); if (need) send(sim, need)
     if (d.k === 'air') ms.airAt = 0
-    if (d.k === 'fallback') {
-      ms.saved0 = sim.stats.specialsSaved
-      const sp = specialSquad(sim)
-      sim.alert('CMD', sp ? fill(d.say, { sector, squad: sp.name }) : fill(d.tips.alone ?? d.say, { sector }), 'drill', true)
-      return
-    }
     sim.alert('CMD', fill(d.say, { sector }), 'drill', true)
   }
 
@@ -145,8 +137,6 @@ export function bootcampOn(M: () => BootMap): MissionDef {
       return wiped(sim, sim.ms.foe) || (!!sim.ms.airAt && sim.t - sim.ms.airAt > 10)
     },
     defend: sim => freshSpots(sim).some(q => q.arrived),
-    // with a special on the field, the drill ends when it makes it home and back into reserve
-    fallback: sim => sim.stats.specialsSaved > (sim.ms.saved0 ?? 0) || (!specialSquad(sim) && khakiSquads(sim).some(q => q.order.type === 'fallback')),
   }
 
   /** Move the drill on: start the next one once the gap after the last has passed. */
@@ -285,12 +275,6 @@ export function bootcampOn(M: () => BootMap): MissionDef {
           if (!sel) return { text: tip('pick'), el: card(alpha(sim)) }
           return { text: tip('order') }
         }
-        case 'fallback': {
-          const sp = specialSquad(sim)
-          if (sp?.order.type === 'fallback') return { text: tip('going', { squad: sp.name }) }
-          if (!sel) return { text: tip('pick'), el: card(sp ?? alpha(sim)) }
-          return { text: tip('order'), el: 'fallBtn' }
-        }
       }
       return null
     },
@@ -300,3 +284,6 @@ export function bootcampOn(M: () => BootMap): MissionDef {
 
 /** Boot camp as the game plays it, on its plan in src/data/maps.ts. */
 export const bootcamp: MissionDef = bootcampOn(() => MAPS.bootcamp)
+
+/** Drills a saved lab copy of boot camp may still hold from before a drill was cut (Fall back): they are dropped. */
+export function dropCutDrills(m: { drills: { k: string }[] }) { m.drills = m.drills.filter(d => d.k in BOOT_KINDS) as typeof m.drills }

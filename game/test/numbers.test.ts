@@ -401,17 +401,6 @@ describe('Special units: called in from a command post', () => {
       run(sim, 0.6); expect(sim.specialReady(id)).toBe(true)
     }
   })
-  it(`a special that falls back and makes it home alive gives its cost back to the reserves (fall back saves specials: ${STATS.fallBackRefund})`, () => {
-    const sim = arena()
-    sim.specials.mg.readyAt = 0
-    const sq = sim.callSpecial('mg')!
-    expect(sim.reserves).toBe(STATS.reserves.start - STATS.specials.mg.cost)
-    sim.issue(sq, 'fallback', 0, 0)
-    for (let i = 0; i < 60 && sim.squads.includes(sq); i++) run(sim, 1)
-    expect(sim.squads.includes(sq)).toBe(false)
-    expect(sim.reserves).toBe(STATS.reserves.start)
-    expect(sim.stats.specialsSaved).toBe(1); expect(sim.stats.specialsLost).toBe(0)
-  })
   it(`command calls out the first olive tank, MG, bazooka or flamer it sees and what beats it: the same kind at most every ${STATS.threatCall.sameKind} s, any kind ${STATS.threatCall.anyKind} s apart`, () => {
     const sim = arena()
     big(place(sim, 'khaki', ['rifle'], 450, 450).members[0])

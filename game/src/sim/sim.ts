@@ -20,7 +20,7 @@ import type {
 } from './types'
 
 export const DT = 1 / 60
-const ORDER_STANCE: Record<OrderType, Stance> = { move: 'cautious', attack: 'aggressive', defend: 'cautious', fallback: 'aggressive', suppress: 'cautious', flank: 'cautious', escort: 'cautious' }
+const ORDER_STANCE: Record<OrderType, Stance> = { move: 'cautious', attack: 'aggressive', defend: 'cautious', suppress: 'cautious', flank: 'cautious', escort: 'cautious' }
 
 // how each unit's weapon fires (a unit's behavior follows its weapon family, not its name)
 /** n offsets `gap` apart, centred on 0: where bombs or fire land along a plane's line. */
@@ -114,7 +114,7 @@ export class Sim {
   arrivePost: string | null = null
   private lastArrive = -99
   stats: GameStats = {
-    kLost: 0, alliesLost: 0, holdouts: 0, rescued: 0, riflesLost: 0, specialsLost: 0, specialsSaved: 0, oLost: 0, specialsCalled: 0, respawns: 0, multi: 0, multiBonus: 0, bestBlast: 0,
+    kLost: 0, alliesLost: 0, holdouts: 0, rescued: 0, riflesLost: 0, specialsLost: 0, oLost: 0, specialsCalled: 0, respawns: 0, multi: 0, multiBonus: 0, bestBlast: 0,
     trucks: 0, tanksKilled: 0, bazookaTankKills: 0, ff: 0, squadsWiped: 0, airBest: 0, artyBest: 0, tankCap: false, oliveTanksSeen: 0,
   }
   over: { result: 'win' | 'lose'; t: number } | null = null
@@ -317,7 +317,6 @@ export class Sim {
     const al = this.aliveOf(sq), o = sq.order
     if (!al.length) return 'regroup'
     const moving = al.some(m => m.path)
-    if (o.type === 'fallback') return moving ? 'fallback' : 'cover'
     if (al.filter(m => m.supp > STATS.pinnedAt && !m.armored).length >= Math.ceil(al.length / 2)) return 'pinned'
     if (o.initial) return 'waiting'
     if (o.job && al.some(m => m.workAt !== undefined && this.t - m.workAt < 0.5)) return 'working'
@@ -335,17 +334,16 @@ export class Sim {
   /** Squads settled quietly in cover lie low on their own: they are harder to spot. */
   watching(sq: Squad) { return sq.side === 'khaki' && sq.arrived && !sq.order.initial && (sq.order.type === 'move' || sq.order.type === 'defend') && this.t >= sq.compromisedUntil }
   /** Give a squad an order. target is the enemy for attack/suppress/flank, or the friend for escort.
-   *  A new order stays part of the squad's sector order (Attack C3...) unless it's a fall back or an escort,
+   *  A new order stays part of the squad's sector order (Attack C3...) unless it's an escort,
    *  or `so` names another one (sector null clears it). */
   issue(sq: Squad, type: OrderType, x: number, y: number, quiet = false, target: Unit | null = null, so?: { sector: Sector | null; goal?: SectorGoal }) {
     const alive = this.aliveOf(sq); if (!alive.length) return
-    const keep = type !== 'fallback' && type !== 'escort'
+    const keep = type !== 'escort'
     const sector = so ? so.sector : keep ? sq.order.sector ?? null : null, goal = so ? so.goal : keep ? sq.order.goal : undefined
     const stance = ORDER_STANCE[type], W = this.world
     if (target && !target.alive) target = null
     if ((type === 'suppress' || type === 'flank' || type === 'escort') && !target) type = type === 'escort' ? 'move' : 'attack'
     if (target) { x = target.x; y = target.y }
-    if (type === 'fallback') { x = sq.home.x; y = sq.home.y }
     const p = W.openPoint(x, y); x = p.x; y = p.y
     sq.order = { type, x, y, stance, at: this.t, quiet, target, sector, goal: sector ? goal : undefined }; sq.arrived = false; sq.lastReeval = this.t
     if (target && type !== 'escort') for (const m of alive) if (this.visible(m.side, target)) m.target = target
@@ -367,9 +365,9 @@ export class Sim {
     else if (type === 'move' && sq.side === 'khaki') { const th = this.threatDir(sq.side, x, y, dir); spots = this.pickSpots(W.coverSpots(x, y, 105, th, false), x, y, alive.length, th) }
     else spots = this.formation(x, y, alive.length, dir.x, dir.y, 20)
     if (sector) spots = spots.map(p2 => this.inSec(sector, p2, 6) ? p2 : this.intoSec(sector, p2))
-    W.buildDanger(this.knownEnemies(sq.side), type === 'fallback' ? 'fallback' : stance)
+    W.buildDanger(this.knownEnemies(sq.side), stance)
     const a = assign(alive, spots)
-    for (const m of alive) { const sp = a.get(m)!; m.path = W.findPath(m.x, m.y, sp.x, sp.y, type === 'fallback' ? 'fallback' : stance, m.armored, m.side); m.pi = 0; m.spot = sp; m.post = sp }
+    for (const m of alive) { const sp = a.get(m)!; m.path = W.findPath(m.x, m.y, sp.x, sp.y, stance, m.armored, m.side); m.pi = 0; m.spot = sp; m.post = sp }
     if (sq.side === 'khaki' && !quiet) { this.emit({ e: 'radio', from: sq.name, text: type === 'defend' && alive.every(m => m.armored) ? LINES.orders.defendArmor : ORDER_ACK[type], cmd: true }); this.emit({ e: 'orderFlash', x, y }) }
   }
   private visible(side: Side, u: Unit) { return (side === 'khaki' ? this.visK : this.visO).has(u) }
@@ -558,19 +556,6 @@ export class Sim {
     sq.calledAt = this.t
     this.renumber()
     return sq
-  }
-
-  /** A special squad that fell back home alive leaves the field and goes back into its pool. */
-  returnToPool(sq: Squad, alive: Unit[]) {
-    this.reserves += STATS.specials[sq.special!]?.cost ?? 0
-    for (const m of alive) m.alive = false
-    const out = new Set(sq.members)
-    this.units = this.units.filter(u => !out.has(u))
-    this.squads = this.squads.filter(q => q !== sq)
-    this.stats.specialsSaved++
-    const c = centroid(alive)
-    this.radio(sq.name, LINES.squad.saved, { key: 'saved' })
-    this.callout(c.x, c.y, LINES.callouts.backInReserve, '#e6d39e')
   }
 
   // ---------------- powers ----------------
@@ -811,7 +796,7 @@ export class Sim {
     const o = u.squad.order
     let v: number = rowOf(u.kind).speed
     if (this.world.inMarsh(u) && !this.world.onRoad(u)) v *= u.armored ? STATS.marsh.tank : STATS.marsh.men
-    if (u.armored) return v * (this.world.inScrub(u) ? 0.8 : 1) * (o.type === 'fallback' ? 1.15 : 1)
+    if (u.armored) return v * (this.world.inScrub(u) ? 0.8 : 1)
     v *= STATS.orders[o.type].speed
     if (u.squad.ai === 'patrol' && o.type === 'move') v *= 0.75
     if (this.world.inScrub(u)) v *= 0.85
@@ -837,13 +822,13 @@ export class Sim {
     // olive machine guns and bazookas turn on any gunship in reach
     const heli = s.side === 'olive' ? this.heliInReach(s) : null
     // a flamer with a target out of reach walks at it
-    const chase = !!s.target && bh(s).sightReach > 1 && d > W.range * 0.85 && o.type !== 'fallback'
+    const chase = !!s.target && bh(s).sightReach > 1 && d > W.range * 0.85
     s.holding = false
     // flankers keep quiet and keep moving until they reach their spot
     if (fire && o.type === 'flank' && s.path && !comp && d > 60) { fire = false; s.holding = true }
     if (s.stay) s.path = null
     let halt = false
-    if (s.path && o.type !== 'fallback') {
+    if (s.path) {
       if (fire && o.stance === 'cautious' && o.type !== 'flank' && !o.job) halt = true // flankers and engineers on their way to a job shoot on the move
       if ((fire || heli) && W.setup) halt = true
       if (s.supp > STATS.pinnedAt && o.stance !== 'aggressive' && !s.armored) halt = true
@@ -1117,15 +1102,14 @@ export class Sim {
     const o = sq.order, arrived = alive.every(m => !m.path)
     if (arrived && !sq.arrived) {
       sq.arrived = true
-      if (o.type === 'fallback' && sq.side === 'khaki' && sq.special && STATS.fallBackRefund) { this.returnToPool(sq, alive); return }
-      if (sq.side === 'khaki' && !o.quiet) this.radio(sq.name, o.type === 'fallback' ? LINES.squad.backAtPost : o.type === 'move' || o.type === 'defend' ? LINES.squad.inCover : LINES.squad.inPosition, { kind: 'order' })
+      if (sq.side === 'khaki' && !o.quiet) this.radio(sq.name, o.type === 'move' || o.type === 'defend' ? LINES.squad.inCover : LINES.squad.inPosition, { kind: 'order' })
       else if (sq.side === 'khaki' && o.sector && o.loud) this.radio(sq.name, fillLine(SECTOR_LINES[o.goal === 'attack' ? 'arriveAttack' : 'arriveDefend'], { s: sectorName(o.sector) }), { key: o.goal === 'attack' ? 'inAttack' : 'inDefend', s: sectorName(o.sector) })
     }
     if (sq.side === 'khaki') {
       const pinned = alive.filter(m => m.supp > STATS.pinnedAt && !m.armored).length
       const act = this.activity(sq)
       if (act !== sq.act) { sq.act = act; if (act === 'capture') { const pt = this.objectiveAt(o.x, o.y); if (pt) this.say(sq, 'capture', fillLine(LINES.squad.capture, { place: pt.name }), 20) } }
-      if (pinned >= Math.ceil(alive.length / 2) && o.type !== 'fallback' && this.say(sq, 'pinned', fillLine(SECTOR_LINES.pinned, { s: sectorName(this.sectorOf(centroid(alive))) }), 25, sectorName(this.sectorOf(centroid(alive))))) { const c = centroid(alive); this.callout(c.x, c.y, LINES.callouts.pinned, '#e27a3b') }
+      if (pinned >= Math.ceil(alive.length / 2) && this.say(sq, 'pinned', fillLine(SECTOR_LINES.pinned, { s: sectorName(this.sectorOf(centroid(alive))) }), 25, sectorName(this.sectorOf(centroid(alive))))) { const c = centroid(alive); this.callout(c.x, c.y, LINES.callouts.pinned, '#e27a3b') }
     }
     if (sq.ai === 'patrol') {
       const wps: Pt[] = sq.route ?? []
@@ -1155,7 +1139,7 @@ export class Sim {
       return
     }
     // A sector order: Attack hunts the sector down, Defend holds it.
-    if (o.sector && o.goal && o.type !== 'fallback' && o.type !== 'escort') { this.sectorThink(sq, alive, arrived); return }
+    if (o.sector && o.goal && o.type !== 'escort') { this.sectorThink(sq, alive, arrived); return }
     // Attack: units with nothing in sight find a firing spot on enemies near the objective.
     if (o.type === 'attack' && this.t - sq.lastReeval > 2.5) {
       sq.lastReeval = this.t

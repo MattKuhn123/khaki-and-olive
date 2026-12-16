@@ -61,7 +61,6 @@ export const HUD = {
     activity: false,     // what the squad is doing: Moving, Pinned!...
     nameSize: 13,       // px, phone
     compactHeight: 40,  // px, phone: height of the tag cards (R1, M1...) in the two-row slot grid (thumb target; taller costs map)
-    fallBack: 'end' as 'end' | 'start' | 'off', // where the fall back button sits in the row
   },
   // The call-in row: rifles and specials, then your powers.
   calls: {

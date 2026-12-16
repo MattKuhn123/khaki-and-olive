@@ -115,7 +115,7 @@ describe('Radio: every kind of line has its own sound and icon', () => {
   it('squad chatter gets its kind from what it is about: contact and pinned, man down, fresh squads, a cleared spot', () => {
     expect(['contact', 'pinned'].map(key => radioKind({ key }))).toEqual(['contact', 'contact'])
     expect(radioKind({ key: 'down' })).toBe('loss')
-    expect(['fresh', 'arrive', 'saved'].map(key => radioKind({ key }))).toEqual(['arrive', 'arrive', 'arrive'])
+    expect(['fresh', 'arrive'].map(key => radioKind({ key }))).toEqual(['arrive', 'arrive'])
     expect(radioKind({ key: 'clear' })).toBe('good')
     expect(radioKind({ kind: 'good', key: 'down' })).toBe('good') // a line's own kind wins over its key
   })

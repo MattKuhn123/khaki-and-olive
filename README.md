@@ -13,7 +13,7 @@ A casual real-time strategy game about toy army men, played in the browser. Comm
 ## How to play
 
 - Tap a squad card (or "All") to pick squads.
-- Hold on a map sector (right-click on a laptop), then choose Attack or Defend. Hold on your tank or truck to escort it. Fall back is the ↩ button.
+- Hold on a map sector (right-click on a laptop), then choose Attack or Defend. Hold on your tank or truck to escort it.
 - Call in fresh riflemen and specials (MG, bazooka, tank, flamer) from the icon row.
 - Tap a power, then tap the map. Press and drag to aim airstrikes and napalm, or to spread artillery. When a squad pops a flare, its power's button flashes: tap it twice to answer.
 - Pick a loadout of powers before each mission and earn medals on the report card.

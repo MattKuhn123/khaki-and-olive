@@ -32,7 +32,6 @@ export const LINE_INFO: Record<string, GroupInfo> = {
       attack: { when: 'Ordered to attack a spot or an enemy.' },
       defend: { when: 'Ordered to hold a spot.' },
       defendArmor: { when: 'A tank ordered to hold a spot.', from: 'Tank 1' },
-      fallback: { when: 'Fall back pressed.' },
       suppress: { when: 'An MG team ordered at enemies: it pins them.', from: 'MG 1' },
       flank: { when: 'Riflemen told to hit enemies behind cover: they go round.' },
       escort: { when: 'Ordered to stick with a tank or truck.' },
@@ -43,10 +42,8 @@ export const LINE_INFO: Record<string, GroupInfo> = {
     lines: {
       inPosition: { when: 'A squad reaches the spot you sent it to (attack orders).', kind: 'order' },
       inCover: { when: 'A squad reaches a spot you told it to move to or hold.', kind: 'order' },
-      backAtPost: { when: 'A squad that fell back reaches the command post.', kind: 'order' },
       fresh: { when: 'A new rifle squad comes in from reserves.' },
       arrived: { when: 'A special squad arrives that has no line of its own below.', blanks: ['unit'] },
-      saved: { when: 'A squad that fell back with men left goes back into reserve.' },
       manDown: { when: 'A rifleman is killed and the squad still has men.', blanks: ['n'] },
       shellHit: { when: 'A shell or rocket kills one of them.', blanks: ['n'] },
       burning: { when: 'A flamer kills one of them.' },
@@ -249,7 +246,6 @@ export const LINE_INFO: Record<string, GroupInfo> = {
       wireDown: { when: 'A tank flattens barbed wire.' },
       riflemenArrived: { when: 'A rifle squad comes in.' },
       specialArrived: { when: 'A special squad comes in.', blanks: ['unit'] },
-      backInReserve: { when: 'A squad that fell back goes into reserve.' },
       manDown: { when: 'One of your riflemen dies.' },
       specialLost: { when: 'One of your special men dies.', blanks: ['unit'] },
       oliveDown: { when: 'An olive man you can see dies.' },
@@ -281,7 +277,7 @@ export const LINE_INFO: Record<string, GroupInfo> = {
   status: {
     title: 'Squad card words', note: 'What a squad is doing, on its card and its map tag.', how: 'status',
     lines: {
-      regroup: { when: 'Gathering up after a move.' }, pinned: { when: 'Half or more pinned.' }, fallback: { when: 'Falling back.' },
+      regroup: { when: 'Gathering up after a move.' }, pinned: { when: 'Half or more pinned.' },
       escort: { when: 'Sticking with a tank or truck.' }, flank: { when: 'Going round enemies in cover.' }, pin: { when: 'MG pinning enemies.' },
       attack: { when: 'Charging.' }, capture: { when: 'Taking an objective.' }, moving: { when: 'On the way.' }, fighting: { when: 'Shooting.' },
       cover: { when: 'In cover at its spot.' }, waiting: { when: 'Nothing to do.' }, working: { when: 'Engineers at a job.' },

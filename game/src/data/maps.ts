@@ -174,7 +174,7 @@ export interface CustomMap extends MapBase {
 }
 
 /** What a boot camp drill teaches (src/missions/bootcamp.ts says when each one is done). */
-export type BootKind = 'controls' | 'attack' | 'rifles' | 'post' | 'tank' | 'engineer' | 'nest' | 'flare' | 'air' | 'defend' | 'fallback'
+export type BootKind = 'controls' | 'attack' | 'rifles' | 'post' | 'tank' | 'engineer' | 'nest' | 'flare' | 'air' | 'defend'
 /** One boot camp drill. Text can use {sector} (where the drill's olive, or the gate, is),
  *  {squad} (the squad it's about), {secs} (seconds left), and {Tap} / {Hold} / {Drag} / {Pan} / {Zoom}
  *  (the right words for a phone or a mouse). */
@@ -450,20 +450,6 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
           pick: '{Tap} a squad to pick it.',
           order: '{Drag} out a circle on the ground.',
           going: '{squad} is on its way.',
-        },
-      },
-      {
-        k: 'fallback',
-        name: '',
-        men: [],
-        cp: 0,
-        say: 'Last drill. Fall back sends a squad running home, and specials that make it back give their cost back to the reserves. Fall back {squad}!',
-        after: '',
-        tips: {
-          alone: 'Last drill. When a squad is in over its head, Fall back sends it running home. Try it!',
-          pick: '{Tap} a squad to pick it.',
-          order: '{Tap} ↩ Fall back to send it home.',
-          going: '{squad} heading home. Back in reserve when they arrive.',
         },
       },
     ],

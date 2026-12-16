@@ -80,7 +80,7 @@ export function describe(sim: Sim, cmd: Cmd): string {
   switch (cmd.c) {
     case 'spot': return `${who}: go to ${sec(cmd.x, cmd.y)}`
     case 'sector': return `${who}: ${cmd.goal} ${sectorName({ i: cmd.i, j: cmd.j })}`
-    case 'order': return cmd.type === 'fallback' ? `${who}: fall back` : `${who}: ${cmd.type} at ${sec(cmd.x, cmd.y)}`
+    case 'order': return `${who}: ${cmd.type} at ${sec(cmd.x, cmd.y)}`
     case 'escort': return `${who}: escort`
     case 'rifles': return `Call in riflemen${cmd.n ? ` (${cmd.n})` : ''}`
     case 'special': return `Call in ${STATS.specials[cmd.id]?.label ?? cmd.id}${cmd.n ? ` (${cmd.n})` : ''}`
@@ -94,7 +94,7 @@ function apply(sim: Sim, cmd: Cmd): any {
   switch (cmd.c) {
     case 'spot': { const q = sq(sim, cmd.q); if (!q) return false; sim.spotOrder(q, cmd.x, cmd.y, cmd.r, cmd.face, !!cmd.quiet); return true }
     case 'sector': { const q = sq(sim, cmd.q); if (!q) return false; sim.sectorOrder(q, cmd.goal, { i: cmd.i, j: cmd.j, ...(cmd.part != null ? { part: cmd.part } : {}) }, !!cmd.quiet); return true }
-    case 'order': { const q = sq(sim, cmd.q); if (!q) return false; sim.issue(q, cmd.type, cmd.x, cmd.y, !!cmd.quiet, unit(sim, cmd.tgt), cmd.nosec ? { sector: null } : undefined); return true }
+    case 'order': { const q = sq(sim, cmd.q); if (!q || (cmd.type as string) === 'fallback') return false /* Fall back was cut: an older saved game just skips it */; sim.issue(q, cmd.type, cmd.x, cmd.y, !!cmd.quiet, unit(sim, cmd.tgt), cmd.nosec ? { sector: null } : undefined); return true }
     case 'escort': { const q = sq(sim, cmd.q); if (!q) return false; sim.command(q, cmd.x, cmd.y, unit(sim, cmd.tgt)); return true }
     case 'rifles': return sim.callRifles(at(cmd.x, cmd.y))
     case 'special': return sim.callSpecial(cmd.id, at(cmd.x, cmd.y))

@@ -15,7 +15,6 @@ export const LINES = {
     attack: 'Going in.',
     defend: 'Holding here.',
     defendArmor: 'Holding here.',
-    fallback: 'Falling back!',
     suppress: 'Suppressing fire!',
     flank: "Flanking enemy position!",
     escort: 'Escorting.',
@@ -24,10 +23,8 @@ export const LINES = {
   squad: {
     inPosition: 'In position.',
     inCover: 'In cover, eyes open.',
-    backAtPost: 'Back at the command post.',
     fresh: 'Fresh squad, reporting in.',
     arrived: '{unit} on station.',
-    saved: 'Made it back. Ready to go again.',
     manDown: 'Man down. {n} left.',
     shellHit: 'Shell hit! {n} left.',
     burning: "They're burning us!",
@@ -196,7 +193,6 @@ export const LINES = {
     wireDown: 'WIRE DOWN',
     riflemenArrived: 'RIFLEMEN ARRIVED',
     specialArrived: '{unit} ARRIVED',
-    backInReserve: 'BACK IN RESERVE',
     manDown: 'MAN DOWN',
     specialLost: '{unit} LOST',
     oliveDown: 'ENEMY DOWN',
@@ -226,7 +222,7 @@ export const LINES = {
   },
   /** What a squad is doing, on its card and its map tag. */
   status: {
-    regroup: 'Regrouping', pinned: 'Pinned!', fallback: 'Falling back', escort: 'Escorting', flank: 'Flanking', pin: 'Pinning',
+    regroup: 'Regrouping', pinned: 'Pinned!', escort: 'Escorting', flank: 'Flanking', pin: 'Pinning',
     attack: 'Attacking', capture: 'Capturing', moving: 'Moving', fighting: 'Fighting', cover: 'In cover', waiting: 'Waiting', working: 'Working',
   },
 }

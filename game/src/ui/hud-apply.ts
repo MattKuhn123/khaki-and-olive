@@ -24,8 +24,6 @@ export function applyHud(h: HudSettings, root: HTMLElement = document.body) {
   c('no-all', !h.squads.allCard)
   c('no-pips', !h.squads.pips)
   c('no-act', !h.squads.activity)
-  c('fb-start', h.squads.fallBack === 'start')
-  c('fb-off', h.squads.fallBack === 'off')
   c('lbl-short', h.calls.label === 'short')
   c('lbl-full', h.calls.label === 'full')
   c('no-counter', !h.calls.counter)

@@ -36,7 +36,7 @@ export interface Unit {
 }
 
 /** What a squad is doing right now, shown on its map tag and card. */
-export type Activity = 'regroup' | 'pinned' | 'fallback' | 'escort' | 'flank' | 'pin' | 'attack' | 'capture' | 'moving' | 'fighting' | 'cover' | 'waiting' | 'working'
+export type Activity = 'regroup' | 'pinned' | 'escort' | 'flank' | 'pin' | 'attack' | 'capture' | 'moving' | 'fighting' | 'cover' | 'waiting' | 'working'
 /** ally: khaki, but scripted like olive and never yours to order: no card, blue-gray plastic (src/sim/allies.ts) */
 export type SquadRole = 'rifle' | 'special' | 'para' | 'olive' | 'convoy' | 'ally'
 export type OliveAI = 'garrison' | 'patrol' | 'assault' | null
@@ -106,7 +106,7 @@ export interface GameStats {
   kLost: number; riflesLost: number;
   /** allies (src/sim/allies.ts): men lost (never counted in kLost), cut-off squads on the map, and how many were freed */
   alliesLost: number; holdouts: number; rescued: number
-  specialsLost: number; specialsSaved: number; oLost: number
+  specialsLost: number; oLost: number
   specialsCalled: number; respawns: number
   multi: number; multiBonus: number; bestBlast: number
   trucks: number; tanksKilled: number; bazookaTankKills: number

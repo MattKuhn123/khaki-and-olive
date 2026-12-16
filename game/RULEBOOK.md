@@ -32,7 +32,7 @@ Regenerate with `npm run rulebook`.
 ## Boot camp: the tutorial
 
 - ✓ Each drill waits for the player: nothing happens until the order is given
-- ✓ A player who does as Command says gets through all 11 drills in order (controls, attack, rifles, post, tank, engineer, nest, flare, air, defend, fallback) and wins
+- ✓ A player who does as Command says gets through all 10 drills in order (controls, attack, rifles, post, tank, engineer, nest, flare, air, defend) and wins
 - ✓ The coach points at the right button: Rifles 1 first, then the sector to attack
 - ✓ "Hold a spot" wants a fresh order: the circle Rifles 1 already holds from the first drill does not count
 - ✓ "Choose where they arrive": the mast becomes a second post, and fresh riflemen come in there only once you tap its tag
@@ -103,6 +103,11 @@ Regenerate with `npm run rulebook`.
 - ✓ Kill its crew and it falls silent: planes fly over it untouched
 - ✓ Engineers can blow it up like a building, and it puts them on the roster
 
+## The ending: when it plays
+
+- ✓ Only the slot flagged as the finale plays it when won
+- ✓ With no flag in the campaign, no mission plays the ending (the last slot is not assumed)
+
 ## Engineers
 
 - ✓ Are a special called from a command post, but only on maps that have engineer jobs (STATS.units[k].engineer)
@@ -142,6 +147,11 @@ Regenerate with `npm run rulebook`.
 - ✓ Likes: a weapon scores what it wants lower, in pixels: men 60, tanks -180, machine gunners -70, bazooka men -40
 - ✓ CallsAs: command names the first olive weapon it sees as what the weapon says (STATS.families[f].callsAs)
 - ✓ The game's own weapons read their family: each family's settings reach the weapons that fire it
+
+## Figures: draw order
+
+- ✓ A lying gunner seen side-on has his far arm behind his torso
+- ✓ A standing rifleman seen side-on has his near leg in front of his torso
 
 ## Mission triggers: the building blocks every mission script is made of
 
@@ -544,7 +554,7 @@ Regenerate with `npm run rulebook`.
 
 ## Orders: one press, the squad works out the rest
 
-- ✓ Walking pace by order, x the man's own speed: move x0.9, attack x1.2, defend x0.9, fallback x1.3, suppress x0.9, flank x1.1, escort x1
+- ✓ Walking pace by order, x the man's own speed: move x0.9, attack x1.2, defend x0.9, suppress x0.9, flank x1.1, escort x1
 - ✓ Tanks drive at their own speed whatever the order
 - ✓ Pinning fire comes 1.3x as often
 - ✓ Flankers pick a spot about x0.65 their range from the target (kept between 90 and 170 px)
@@ -576,7 +586,6 @@ Regenerate with `npm run rulebook`.
 ## Special units: called in from a command post
 
 - ✓ Cost, cooldown and first arrival: mg 3 / 15 s / 30 s, bazooka 3 / 15 s / 50 s, tank 6 / 40 s / 80 s, flame 5 / 70 s / 120 s, engineer 3 / 45 s / 0 s
-- ✓ A special that falls back and makes it home alive gives its cost back to the reserves (fall back saves specials: true)
 - ✓ Command calls out the first olive tank, MG, bazooka or flamer it sees and what beats it: the same kind at most every 20 s, any kind 6 s apart
 - ✓ Each map picks which specials its command post offers (map lab Mission tab); a map that picks none offers them all
 - ✓ A special costs its price in reserves when it arrives: an MG team, a bazooka team, a tank, a flamer, engineers
@@ -822,7 +831,6 @@ Regenerate with `npm run rulebook`.
 - ✓ Hold on one of your tanks: the squad escorts it, following and staying close
 - ✓ A squad whose men are mostly pinned shows as Pinned, and says which sector it is stuck in
 - ✓ The radio speaks in sectors: first contact names the sector the enemy is in
-- ✓ Fall back (the ↩ next to the squad cards) sends the squad running back to where it came in
 
 ## Spot orders: press a spot, drag
 
@@ -844,7 +852,6 @@ Regenerate with `npm run rulebook`.
 - ✓ Squads marked "starts on the field" are there at the beginning, for free; the others are not
 - ✓ A squad that does not start arrives by itself once its wait is over, 3 s apart, and pays its cost
 - ✓ A lost squad is replaced by one of its kind, after its wait, while the reserves last
-- ✓ A special that falls back home alive hands its cost back to the reserves
 - ✓ Nobody left on the field and no reserves to pay for another squad: the mission is lost
 - ✓ With reserves left, losing the whole field is not the end: the next squad comes
 - ✓ You pick where they come in when you hold more than one command post: tap one
@@ -858,7 +865,7 @@ Regenerate with `npm run rulebook`.
 
 - ✓ A saved bot game plays back exactly the same, order for order, to the same end
 - ✓ Your own orders are kept the same way: where reinforcements come in, sector orders and powers, each on its tick
-- ✓ Watching a battle back (Watch it back on the report) is view only: no order, pick-up power or Fall back changes it
+- ✓ Watching a battle back (Watch it back on the report) is view only: no order or pick-up power changes it
 - ✓ A call that was not ready yet changes nothing, so it is not kept
 - ✓ A replay keeps its own copy of the map: editing the map later does not change what you watch
 - ✓ A replay notes the battle code it was played with: a change to the rules shows, a change to a map doesn't
@@ -907,7 +914,8 @@ Regenerate with `npm run rulebook`.
 ## The soundtrack: which song plays
 
 - ✓ A map plays the song it names; with none named, Theme 1: the ground never picks the song
-- ✓ The snow maps keep their old Theme 2, now as the map's own choice
+- ✓ No two maps play the same song
+- ✓ A skirmish plays a song named for its ground, the same one every time for a code
 - ✓ A song that has been taken out never means silence: the map falls back to Theme 1, then the first song there is
 - ✓ Every map and the title screen resolve to a song in the list
 

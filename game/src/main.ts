@@ -10,7 +10,7 @@ import { allMissions } from './missions'
 import { customMission } from './missions/custom'
 import { checkedTime, codeOfId, codeText, dealCode, isSkirmishId, parseCode, skirmishBriefing, skirmishMap, SK_BIOMES, SK_SHOWN, SK_GOALS, SK_TIERS, type SkCode, type SkFilter } from './missions/skirmish'
 import { SKIRMISH_CODES } from './data/skirmish-codes'
-import { bootcamp, bootFrom, bootSaw, type BootSaw } from './missions/bootcamp'
+import { bootcamp, bootFrom, bootSaw, dropCutDrills, type BootSaw } from './missions/bootcamp'
 import { MAPS, type CustomMap } from './data/maps'
 import { dropPitch, labMaps } from './data/maplab-save'
 import type { MissionDef } from './missions/types'
@@ -61,6 +61,7 @@ if (labMap) try {
   // the lab's whole list of maps stands in for the game's; boot camp takes the lab's changes
   const list = labMaps(s); if (list) MAPS.custom = list
   for (const [k, v] of Object.entries(s?.changes?.bootcamp ?? {})) if (labMap === 'bootcamp' && (k in MAPS.bootcamp || k === 'specials')) (MAPS.bootcamp as any)[k] = v
+  dropCutDrills(MAPS.bootcamp)
   dropPitch(MAPS.bootcamp.briefing)
   // the lab's briefing folders (commander's orders and pencil marks)
   if (s?.briefs && typeof s.briefs === 'object') Object.assign(BRIEFINGS, s.briefs)
@@ -214,7 +215,7 @@ function flareCue() {
 
 // ---------------- selection ----------------
 const liveSquads = () => sim ? sim.squads.filter(q => q.side === 'khaki' && q.role !== 'convoy' && q.role !== 'ally' && q.members.some(m => m.alive)) : []
-// a swept group (area select) is a handful of squads picked together: orders and Fall back go to each, like All
+// a swept group (area select) is a handful of squads picked together: orders go to each, like All
 const selSquads = () => !selected ? [] : group ? group.filter(q => q.members.some(m => m.alive)) : allSel ? liveSquads() : [selected]
 /** boot camp's controls drill hears what the player did (nothing else listens) */
 const saw = (k: BootSaw) => { if (sim && mission === bootcamp) bootSaw(sim, k) }
@@ -278,12 +279,6 @@ function fitCards() {
   box.classList.add('compact')
 }
 new ResizeObserver(() => fitCards()).observe($('squads').parentElement!)
-$('fallBtn').innerHTML = icon('fallback', 22)
-$('fallBtn').addEventListener('click', () => { for (const q of selSquads()) fallBack(q) })
-function fallBack(sq: Squad) {
-  if (!sim || !running || sim.over || !sq.members.some(m => m.alive)) return
-  orders.issue(sim, sq, 'fallback', 0, 0); drainEvents(); ui()
-}
 function updateCards() {
   if (!sim) return
   // specials come and go: rebuild when the set of living squads changes
@@ -372,8 +367,6 @@ function ui() {
     b.classList.toggle('req', !!ready && sim.request?.k === k)
     if (left > 0) sub(b, `${left}s`, true); else sub(b, P.kind === 'cp' ? `${P.cost}CP` : ut('panels.powerReady'))
   }
-  const sq = selected, has = !!(sq && sq.members.some(m => m.alive) && !sim.over)
-  ;($('fallBtn') as HTMLButtonElement).disabled = !has
   const tap = touchUI ? 'Tap' : 'Click'
   // a tutorial's pointer: its line on the radio strip, a glow on the button, a ring on the map
   const co = mission.coach?.(sim, { picked: allSel || group ? null : selected, armed: armedPower }) ?? null
@@ -488,7 +481,7 @@ function openTheater() {
   const p = new Player(lastGame)
   theater = { play: p, back: sim, acc: 0, paused: false, seekTo: null, wasRunning: running }
   sim = p.sim; rend.setSim(sim, true); rend.reveal = true
-  // view only: with the battle not "running", every pick, order, power, sweep and Fall back path does nothing
+  // view only: with the battle not "running", every pick, order, power and sweep path does nothing
   // (they all check it); pan and zoom don't. The sim itself refuses orders too (watchOnly, see sim/replay.ts).
   running = false; lpCancel(); cancelSweep(); rend.aim = null; armedPower = null
   speedMul = 1; radio.clear(); cancelSpot(); selected = null; allSel = false; group = null; tipQ = []; banner = null; $('banner').hidden = true
@@ -810,7 +803,6 @@ window.addEventListener('keydown', e => {
   if (k === '0') return selectAll()
   if (k >= '1' && k <= '9') return select(sim.squads.find(s => s.side === 'khaki' && s.role !== 'convoy' && s.role !== 'ally' && s.num === +k && s.members.some(m => m.alive)) ?? null)
   for (const pk of sim.powers) if (powerText(pk).key === k && sim.powerReady(pk)) { pressPower(pk); return }
-  if (k === 'h') { for (const q of selSquads()) fallBack(q); return }
   if (k === 'escape') { if (sweep) return cancelSweep(); if (!armedPower && !spotDrag) return deselect(); armedPower = null; cancelSpot(); ui(); return }
 })
 
