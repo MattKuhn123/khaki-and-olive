@@ -48,3 +48,9 @@ export function campaignState(campaigns: Campaign[], built: Set<string>, won: (i
 export function newlyOpened(before: CampaignState, after: CampaignState): string[] {
   return Object.keys(after.missions).filter(id => after.missions[id] === 'open' && before.missions[id] === 'locked')
 }
+
+/** The mission whose win plays the ending: the slot the campaign lab flagged `finale` (the first one, if several). */
+export function finaleId(campaigns: Campaign[]): string | null {
+  for (const c of campaigns) for (const s of c.slots) if ('mission' in s && s.finale) return s.mission
+  return null
+}

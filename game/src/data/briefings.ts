@@ -309,7 +309,8 @@ export const BRIEFINGS: Record<string, Briefing> = {
 /** The campaign, in play order: chapters (any number), each a list of operations (any number, any biome).
  *  A slot is a mission id with the place it's fought, or a name still in planning. Set in the campaign
  *  lab (/campaign/), which sends this whole list. A mission sits in at most one slot. */
-export type CampaignSlot = { mission: string; where: string } | { plan: string }
+/** `finale: true` marks the campaign's last mission: winning it plays the ending (set in the campaign lab). */
+export type CampaignSlot = { mission: string; where: string; finale?: true } | { plan: string }
 export interface Campaign { tab: string; title: string; line: string; slots: CampaignSlot[] }
 export const CAMPAIGNS: Campaign[] = [
   { tab: 'Desert', title: 'The dry country', line: 'The junta holds every road out of the desert. We break out, we regroup, we push north.',
