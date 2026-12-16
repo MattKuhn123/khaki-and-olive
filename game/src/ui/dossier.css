@@ -351,7 +351,7 @@
 
 /* laptop: the operations list never scrolls. Boot camp and Skirmish sit side by side, and missions run two to a row */
 @media (min-width:821px){
-  .ms-card .bootslip{display:grid;grid-template-columns:1fr 1fr 1fr;column-gap:20px}
+  .ms-card .bootslip{display:grid;grid-template-columns:1fr 1fr;column-gap:40px}
   .ms-card .bootslip .op{padding:12px 0}
   .ms-card .bootslip .op b{font-size:23px}
   .ms-card .bootslip .op small{font-size:13px}
@@ -401,3 +401,13 @@
 .mrdetail p.on{color:#2a2418}
 .mrdetail b{font-weight:700}
 @media (min-width:821px){ .ms-card .mrdetail{grid-template-columns:1fr 1fr} .ms-card .mrdetail p{font-size:14px;grid-template-columns:minmax(0,10.5em) minmax(0,1fr)} .ms-card .mrrow.open{grid-column:1/-1} }
+
+/* Theater sheet: rows like the Medal room's: operation, result stamp and time, then the date */
+.thstamp{font:700 12px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:#2a2418}
+.thstamp.win{color:#4a6a2a}.thstamp.lose{color:#a0322a}.thstamp.unfinished{color:#8a7d5c}
+.throw{cursor:default}
+.thplay{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.thsub{font-size:12px;color:#8a7d5c}
+.thbtns{display:flex;gap:6px;justify-self:end}
+.thbtns button{font:600 11px var(--f-body);letter-spacing:.06em;text-transform:uppercase;background:none;border:1px dashed var(--rule);color:#5a4d34;padding:4px 8px;cursor:pointer}
+.thcode input{text-transform:none}
