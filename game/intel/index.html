@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Intel Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Barlow+Condensed:wght@400;500;600;700&family=Special+Elite&display=swap">
+<style>
+/* Made for a PC: the files down the left, the blueprint and its words in the middle, the parts on the right. */
+:root{--table:#1b1d16;--panel:#24271d;--panel-2:#2d3125;--line:#41463a;--text:#ebe4cf;--muted:#a29c86;--khaki:#cdb47b;--ink:#231f12;--orange:#e27a3b;
+  --f-display:"Saira Stencil One","Arial Black",Impact,sans-serif;--f-body:"Barlow Condensed","Arial Narrow",Arial,sans-serif;--f-mono:ui-monospace,"Cascadia Mono","Consolas",monospace;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--table);color:var(--text);font:500 15px/1.25 var(--f-body);overflow:hidden}
+.app{height:100%;display:grid;grid-template-columns:250px minmax(0,1fr) 420px;gap:10px;padding:10px 12px}
+.side,.mid,.parts{min-height:0;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:12px}
+.side,.mid{display:flex;flex-direction:column;gap:8px}
+h1{margin:0;font:400 20px var(--f-display);letter-spacing:.05em;color:var(--khaki)}
+h2{margin:0;font:600 13px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.note{margin:0;color:var(--muted);font-size:14px}
+button,select{font:600 13px var(--f-body);letter-spacing:.06em;text-transform:uppercase;background:var(--panel-2);color:var(--text);border:1px solid var(--line);border-radius:3px;padding:6px 10px;cursor:pointer}
+button:hover,select:hover{border-color:var(--khaki)}
+.bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+#send{background:var(--khaki);color:var(--ink);border-color:var(--khaki)}
+#copied{font-size:14px;color:var(--khaki);margin:0}
+#copytext{width:100%;height:120px;background:var(--table);color:var(--text);border:1px solid var(--line);font:12px ui-monospace,monospace}
+.files{display:flex;flex-direction:column;gap:2px}
+.files button{text-align:left;display:flex;justify-content:space-between;gap:6px;background:none;border-color:transparent;font-size:14px}
+.files button.on{background:var(--panel-2);border-color:var(--khaki)}
+.files button i{font-style:normal;color:var(--orange)}
+.files button small{color:var(--muted);font-size:11px}
+.view{border:1px solid #2c4f86;background:#e9eef0;flex:1 1 auto;min-height:240px}
+.view canvas{display:block;width:100%;height:100%;cursor:grab}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+label.f input,label.f textarea{font:500 16px var(--f-mono);letter-spacing:0;text-transform:none;background:var(--table);color:var(--text);border:1px solid var(--line);border-radius:3px;padding:5px 8px}
+label.f textarea{height:92px;resize:vertical}
+.p{border:1px solid var(--line);border-radius:3px;padding:6px;margin-bottom:6px;background:var(--panel-2)}
+.p header{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.p header b{font:600 13px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--khaki)}
+.p .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.p .nums label{display:flex;gap:4px;align-items:center;font:500 12px var(--f-mono);color:var(--muted)}
+.p .nums input{width:100%;min-width:0;font:500 14px var(--f-mono);background:var(--table);color:var(--text);border:1px solid var(--line);border-radius:3px;padding:3px 4px}
+.p .nums select{padding:2px 4px}
+.p.changed{border-color:var(--orange)}
+.hint{font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <h1>Intel Lab</h1>
+    <p class="note">Each file is a blueprint of an odd object, its code name and what the Khaki think it is. Edit the parts and words, spin the preview, then Send to game. Assign a file to a map in the <a href="../maps/" style="color:var(--khaki)">Map lab</a> (Mission tab). An orange mark is a change.</p>
+    <div class="bar"><button type="button" id="send" title="Opens a GitHub issue with your changes; it gets a pull request link">Send to game</button><button type="button" id="copy">Copy settings</button><button type="button" id="reset">Reset all</button></div>
+    <p id="copied"></p>
+    <textarea id="copytext" hidden readonly aria-label="Settings to copy"></textarea>
+    <h2>Files</h2>
+    <div class="files" id="files"></div>
+    <div class="bar"><button type="button" id="newFile">+ New file</button><button type="button" id="delFile">Delete file</button></div>
+  </aside>
+  <main class="mid">
+    <div class="view" id="view"><canvas id="cv"></canvas></div>
+    <div class="bar"><span class="hint">Drag to spin, wheel to zoom.</span><button type="button" id="viewReset">Reset view</button></div>
+    <label class="f">Code name<input id="name" autocomplete="off"></label>
+    <label class="f">Tag line<input id="tag" autocomplete="off"></label>
+    <label class="f">What the Khaki think it is<textarea id="guess"></textarea></label>
+  </main>
+  <aside class="parts">
+    <h2>Parts</h2>
+    <p class="note">Solid parts drawn as lines. y is up. A whole object is about 60 to 140 across.</p>
+    <div id="partList"></div>
+    <div class="bar"><select id="addKind" aria-label="Kind of part"><option value="box">Box</option><option value="cyl">Cylinder</option><option value="sphere">Sphere</option><option value="ring">Ring</option></select><button type="button" id="addPart">+ Add part</button></div>
+  </aside>
+</div>
+<script type="module" src="../src/intel-lab.ts"></script>
+</body>
+</html>

@@ -6,6 +6,7 @@
 // Boot camp is here too (MAPS.bootcamp): its ground, plus a Drills tab for the drill order, each
 // drill's olive and every line Command says.
 import { themeId } from './audio/theme'
+import { INTELS } from './data/intel'
 import { THEMES } from './data/songs'
 import { audioInit, sfx } from './audio/audio'
 import { Bot, type BotStyle } from './bot/bot'
@@ -867,13 +868,13 @@ function changed(ground: boolean) {
 }
 function markChanges() {
   const d = diff(), here = d[mid] ?? {}
-  const names: Record<string, string> = { lines: 'roads and rivers', areas: 'marsh, lakes, town ground', crossings: 'fords and bridges', props: 'everyday objects', goal: 'goal', entries: 'wave entries', briefing: 'briefing', name: 'name', sub: 'name', biome: 'ground', music: 'music', size: 'size', id: 'new map', obstacles: 'cover', points: 'objectives', sectors: 'sector lines', anchors: 'rally spots', tape: 'start area', garrisons: 'olive squads', patrol: 'patrol', waves: 'waves', lanes: 'wave lanes', mastReveal: 'Mast reveal', medals: 'medals', tier: 'difficulty', powers: 'powers', standardPowers: 'standard powers', specials: 'call-ins', roster: 'squads', reserves: 'reserves', ski: 'ski waves', sappers: 'sappers', armorAt: 'olive tank', armorFrom: 'olive tank', mortarsFrom: 'mortars', drills: 'drills', hello: 'opening line', first: 'drill timing', gap: 'drill timing', bye: 'closing line', banner: 'closing banner', end: 'end screen' }
+  const names: Record<string, string> = { lines: 'roads and rivers', areas: 'marsh, lakes, town ground', crossings: 'fords and bridges', props: 'everyday objects', goal: 'goal', entries: 'wave entries', briefing: 'briefing', name: 'name', sub: 'name', biome: 'ground', music: 'music', intel: 'intel', size: 'size', id: 'new map', obstacles: 'cover', points: 'objectives', sectors: 'sector lines', anchors: 'rally spots', tape: 'start area', garrisons: 'olive squads', patrol: 'patrol', waves: 'waves', lanes: 'wave lanes', mastReveal: 'Mast reveal', medals: 'medals', tier: 'difficulty', powers: 'powers', standardPowers: 'standard powers', specials: 'call-ins', roster: 'squads', reserves: 'reserves', ski: 'ski waves', sappers: 'sappers', armorAt: 'olive tank', armorFrom: 'olive tank', mortarsFrom: 'mortars', drills: 'drills', hello: 'opening line', first: 'drill timing', gap: 'drill timing', bye: 'closing line', banner: 'closing banner', end: 'end screen' }
   const bd = briefDiff()
   const list = [...new Set(Object.keys(here).map(k => names[k] ?? k)), ...(bd[mid] ? ['briefing folder'] : [])]
   const other = allMids().filter(m => m !== mid && (d[m] || bd[m])).map(m => missionOf(m).name.replace('Operation ', ''))
   const gone = deleted()
   $('changed').textContent = (!DEFof() ? 'New map, not in the game yet' : list.length ? `Changed: ${list.join(', ')}` : 'No changes yet') + (other.length ? ` · also changed: ${other.join(', ')}` : '') + (gone.length ? ` · deleted: ${gone.join(', ')}` : '')
-  const tabDirty: Record<string, string[]> = { olive: ['garrisons', 'patrol', 'waves', 'lanes', 'ski', 'sappers', 'armorAt', 'armorFrom', 'mortarsFrom', 'entries'], drills: ['drills', 'hello', 'first', 'gap', 'bye'], mission: ['tier', 'medals', 'powers', 'standardPowers', 'specials', 'roster', 'reserves', 'mastReveal', 'sectors', 'goal', 'briefing', 'name', 'sub', 'biome', 'music', 'size', 'banner', 'end'] }
+  const tabDirty: Record<string, string[]> = { olive: ['garrisons', 'patrol', 'waves', 'lanes', 'ski', 'sappers', 'armorAt', 'armorFrom', 'mortarsFrom', 'entries'], drills: ['drills', 'hello', 'first', 'gap', 'bye'], mission: ['tier', 'medals', 'powers', 'standardPowers', 'specials', 'roster', 'reserves', 'mastReveal', 'sectors', 'goal', 'briefing', 'name', 'sub', 'biome', 'music', 'intel', 'size', 'banner', 'end'] }
   document.querySelectorAll<HTMLElement>('#tabs button').forEach(b => { const keys = tabDirty[b.dataset.tab!]; b.querySelector('.dot')?.remove(); if (keys?.some(k => k in here) || (b.dataset.tab === 'brief' && bd[mid])) b.insertAdjacentHTML('beforeend', '<span class="dot">•</span>') })
   document.querySelectorAll<HTMLElement>('#missions button[data-m]').forEach(b => { const m = b.dataset.m as Mid; b.querySelector('small')!.textContent = !DEFof(m) ? 'new, only in the lab' : d[m] || bd[m] ? 'changed in the lab' : 'as in the game' })
 }
@@ -1453,6 +1454,7 @@ function customMission() {
   h += `<div class="row txt"><label for="csub">Subtitle</label><input id="csub" value="${esc(c.sub)}"></div>`
   h += `<div class="row txt"><label for="cbiome">Ground</label><select id="cbiome">${(['swamp', 'urban', 'desert', 'alpine'] as Biome[]).map(b => `<option value="${b}" ${b === c.biome ? 'selected' : ''}>${BIOME_NAME[b]}</option>`).join('')}</select></div>`
   h += `<div class="row txt"><label for="cmusic">Music</label><select id="cmusic"><option value="">The usual song (${esc(THEMES[themeId(undefined)]?.name ?? 'none')})</option>${Object.entries(THEMES).map(([id, t]) => `<option value="${id}" ${id === c.music ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>`
+  h += `<div class="row txt"><label for="cintel">Intel</label><select id="cintel"><option value="">None</option>${Object.entries(INTELS).map(([id, t]) => `<option value="${id}" ${id === c.intel ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>`
   const S = MAP_SIZE, wasSize = (DEFof() as CustomMap | undefined)?.size
   h += num('cw', 'Width', c.size.w, { min: S.minW, max: S.maxW, step: S.step, was: wasSize?.w, help: `${S.minW} to ${S.maxW}, up to ${S.recW} recommended` }) + num('ch', 'Height', c.size.h, { min: S.minH, max: S.maxH, step: S.step, was: wasSize?.h, help: `${S.minH} to ${S.maxH}, up to ${S.recH} recommended` })
   h += `<p class="note">Sandbox is 1500 by 950. Everything on the map moves with the edges and keeps its own size.</p>`
@@ -1488,6 +1490,7 @@ function wireCustomMission() {
   }
   for (const id of ['cw', 'ch']) document.getElementById(id)?.addEventListener('change', () => resize(Number(($('cw') as HTMLInputElement).value), Number(($('ch') as HTMLInputElement).value)))
   ;($('cmusic') as HTMLSelectElement).addEventListener('change', e => { const v = (e.target as HTMLSelectElement).value; if (v) c.music = v; else delete c.music; changed(false); buildPane() })
+  ;($('cintel') as HTMLSelectElement).addEventListener('change', e => { const v = (e.target as HTMLSelectElement).value; if (v) c.intel = v; else delete c.intel; changed(false); buildPane() })
   ;($('cbiome') as HTMLSelectElement).addEventListener('change', e => { c.biome = (e.target as HTMLSelectElement).value as Biome; changed(true); buildPane() })
   ;($('cgoal') as HTMLSelectElement).addEventListener('change', e => { g.type = (e.target as HTMLSelectElement).value as any; changed(false); buildPane() })
   document.getElementById('croad')?.addEventListener('change', e => { g.road = Number((e.target as HTMLSelectElement).value); if (g.detour === g.road) delete g.detour; changed(false); buildPane() })

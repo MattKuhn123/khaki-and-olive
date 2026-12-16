@@ -82,6 +82,8 @@ export const UI = {
     theaterSub: 'Watch your last battles back',
     musicSlip: 'Soundtrack',
     musicSub: 'Songs unlocked by beating operations',
+    intelSlip: 'Intel',
+    intelSub: 'Blueprints won with all three medals',
     chapter: 'Chapter {num} of {total} · {tab}',
     chapterShut: 'Clear chapter {num}, {tab}, first.',
     planning: '(in planning)',
@@ -117,6 +119,19 @@ export const UI = {
     tapRow: 'Tap a song to play it, tap again to stop',
     locked: 'Beat {name} to unlock',
     playing: 'Playing',
+  },
+  /** The Intel file: blueprints of strange objects, opened by winning an operation with all three medals. */
+  intel: {
+    title: 'Intel',
+    count: 'Files {on} of {n}',
+    empty: 'No intel to show.',
+    back: '← Operations',
+    hint: 'Drag to spin, pinch to zoom',
+    reset: 'Reset',
+    locked: 'Win {name} with all three medals',
+    lockedLeft: 'Win {name}, still needed: {list}',
+    guess: 'Field assessment',
+    sealed: '???',
   },
   /** The Theater: the sheet that opens from its slip on the operations screen. */
   theater: {
@@ -293,6 +308,7 @@ export const UI = {
     eyebrowTraining: 'Training',
     eyebrowFieldTest: '{biome} · Field test',
     eyebrow: '{tab} · Chapter {num}',
+    intelNew: 'New intel: {name}',
     secured: 'Secured',
     failed: 'Failed',
     time: 'Time',

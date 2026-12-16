@@ -457,6 +457,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       }
     },
     get music() { return themeId(M().music) },
+    get intel() { return M().intel },
     // fords over a ravine are a rough track down and up: no wading
     get marsh() { const m = M(); return { areas: m.areas.filter(a => a.k === 'marsh').map(a => a.pts), fords: m.crossings.filter(c => c.k === 'ford' && crossingOn(m, c).line?.k !== 'ravine') } },
     get phoneCamera() { const m = M(); return m.anchors.rally ?? { x: m.size.w / 2, y: m.size.h / 2 } },
