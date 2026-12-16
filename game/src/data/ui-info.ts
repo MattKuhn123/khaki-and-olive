@@ -110,7 +110,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
     title: 'Skirmish sheet', note: 'The random battle sheet.',
     lines: {
       back: 'Back to the campaign', title: 'Sheet title', ground: 'Filter row', goal: 'Filter row', forces: 'Filter row', any: 'Chip: no filter',
-      hold: 'Goal chip', destroy: 'Goal chip', escort: 'Goal chip', survive: 'Goal chip', light: 'Forces chip', normal: 'Forces chip', heavy: 'Forces chip',
+      hold: 'Goal chip', destroy: 'Goal chip', escort: 'Goal chip', survive: 'Goal chip', light: 'Forces chip', normal: 'Forces chip', heavy: 'Forces chip', locked: ['Padlock hint under a locked forces chip: the chapter to clear', 'num'], shut: 'The big button before any chapter is cleared', lockedCode: ['When a typed code needs a locked forces tier', 'num'],
       random: 'Big button', none: 'The big button when no map fits the filters', codeHint: 'Hint and label of the battle code box', codePlay: 'Button beside the code box',
       last: ['Footer after a battle', 'code'], fresh: 'Footer before any battle', noMedals: 'Pencilled note, bottom right', badCode: 'When the typed code is no good', drawing: 'Button while the map is made',
       label: ['Small line on briefing and report of a skirmish', 'code'], labelPlain: 'The same with no code',

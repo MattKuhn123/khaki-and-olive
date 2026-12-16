@@ -8,11 +8,14 @@ import { allMissions } from './missions'
 import { mountLabNav } from './ui/lab-nav'
 import { MEASURED, MEASURED_ON } from './data/measured'
 import { inTargetLength, TIER_LABEL, type Tier } from './sim/difficulty'
+import { chapterUnlocks } from './sim/campaign'
 import { listEdits, wireSend } from './ui/lab-send'
 mountLabNav('campaign')
 
 const $ = (id: string) => document.getElementById(id)!
 const SAVE = 'kao2-campaignlab'
+/** the Skirmish settings a chapter can unlock: word in the game's data, label as the player sees it */
+const UNLOCK_WORDS: Array<[string, string]> = [['easy', 'Light'], ['medium', 'Normal'], ['hard', 'Heavy'], ['hold', 'Hold'], ['destroy', 'Destroy'], ['escort', 'Escort'], ['survive', 'Survive']]
 const FILE = 'src/data/briefings.ts'
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v))
 const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
@@ -78,6 +81,9 @@ function render() {
     drafts ? `Send the map lab draft${drafts === 1 ? '' : 's'} from the Map lab too, or the game shows ${drafts === 1 ? 'it' : 'them'} as in planning.` : '',
   ].filter(Boolean).join(' ')
 
+  const UN = chapterUnlocks(C)
+  const loneWords = UNLOCK_WORDS.filter(([w]) => !UN.some(u => u.includes(w))).map(([, l]) => l)
+  if (loneWords.length) $('poolNote').textContent += ` Open from the start in Skirmish (no chapter unlocks them): ${loneWords.join(', ')}.`
   $('chapters').innerHTML = C.map((ch, c) => {
     const slots = ch.slots.map((s, i) => {
       const isM = 'mission' in s, p = isM ? info(s.mission) : null
@@ -96,6 +102,7 @@ function render() {
         <input type="text" data-tab="${c}" value="${esc(ch.tab)}" placeholder="Tab" title="The chapter's tab (keep it short)">
         <input type="text" data-title="${c}" value="${esc(ch.title)}" placeholder="Title" title="The chapter's title">
         <span class="bar"><button type="button" class="mini" data-act="cup" data-at="${c}" title="Earlier">↑</button><button type="button" class="mini" data-act="cdown" data-at="${c}" title="Later">↓</button><button type="button" class="mini" data-act="cdel" data-at="${c}" title="Delete chapter (its missions go back to the list)">×</button></span></div>
+      <div class="ch-unlocks" title="What clearing this chapter opens in Skirmish. A word no chapter lists is open from the start."><span>Unlocks</span>${UNLOCK_WORDS.map(([w, label]) => `<button type="button" class="mini${UN[c].includes(w) ? ' on' : ''}" data-unlock="${c}.${w}">${label}</button>`).join('')}</div>
       <div class="ch-line"><input type="text" data-line="${c}" value="${esc(ch.line)}" placeholder="The commander's one line for this chapter"></div>
       <div class="slots" data-drop="${c}">${slots || '<div class="empty">Drag missions here.</div>'}</div>
       <div class="bar"><button type="button" class="mini" data-act="plan" data-at="${c}" style="padding:2px 9px">+ In planning</button></div>
@@ -141,7 +148,15 @@ document.addEventListener('input', e => {
 })
 document.addEventListener('click', e => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!b) return
-  if (b.dataset.add) { if (!C.length) C.push({ tab: 'New', title: 'New chapter', line: '', slots: [] }); place(b.dataset.add, C.length - 1); changed(); return }
+  if (b.dataset.unlock) {
+    const [ci, w] = b.dataset.unlock.split('.'), c = +ci
+    const now = chapterUnlocks(C); C.forEach((ch, k) => { ch.unlocks = now[k].slice() })
+    const had = C[c].unlocks!.includes(w)
+    C.forEach(ch => { ch.unlocks = ch.unlocks!.filter(x => x !== w) })
+    if (!had) C[c].unlocks!.push(w)
+    changed(); return
+  }
+  if (b.dataset.add) { if (!C.length) C.push({ tab: 'New', title: 'New chapter', line: '', slots: [], ...(C.some(x => x.unlocks) ? { unlocks: [] } : {}) }); place(b.dataset.add, C.length - 1); changed(); return }
   const act = b.dataset.act; if (!act) return
   const [c, i] = at(b.dataset.at!)
   const swap = <T>(list: T[], a: number, z: number) => { if (z < 0 || z >= list.length) return; [list[a], list[z]] = [list[z], list[a]] }
@@ -155,7 +170,7 @@ document.addEventListener('click', e => {
   else if (act === 'sdel') take(c, i)
   changed()
 })
-$('addCh').addEventListener('click', () => { C.push({ tab: `Ch. ${roman(C.length + 1)}`, title: 'New chapter', line: '', slots: [] }); changed() })
+$('addCh').addEventListener('click', () => { C.push({ tab: `Ch. ${roman(C.length + 1)}`, title: 'New chapter', line: '', slots: [], ...(C.some(x => x.unlocks) ? { unlocks: [] } : {}) }); changed() })
 
 // ---------------- drag and drop ----------------
 let drag: { pool: string } | { slot: [number, number] } | null = null

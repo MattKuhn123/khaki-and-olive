@@ -10,7 +10,7 @@ import { powerText } from './data/powers'
 import { STATS, type PowerId, type SpecialId } from './data/stats'
 import { allMissions } from './missions'
 import { customMission } from './missions/custom'
-import { checkedTime, codeOfId, codeText, dealCode, isSkirmishId, parseCode, skirmishBriefing, skirmishMap, SK_BIOMES, SK_SHOWN, SK_GOALS, SK_TIERS, type SkCode, type SkFilter } from './missions/skirmish'
+import { checkedTime, codeOfId, codeTraits, codeText, dealCode, isSkirmishId, parseCode, skirmishBriefing, skirmishMap, SK_BIOMES, SK_SHOWN, SK_GOALS, SK_TIERS, type SkCode, type SkFilter } from './missions/skirmish'
 import { SKIRMISH_CODES } from './data/skirmish-codes'
 import { bootcamp, bootFrom, bootSaw, dropCutDrills, type BootSaw } from './missions/bootcamp'
 import { MAPS, type CustomMap } from './data/maps'
@@ -35,7 +35,7 @@ import { battleCode, importBattle, keepTheater, readBattleCode, theaterList, the
 import type { Squad, Unit } from './sim/types'
 import { sectorName } from './sim/sectors'
 import { BRIEFINGS, CAMPAIGNS } from './data/briefings'
-import { campaignState, finaleId, isWon, newlyOpened } from './sim/campaign'
+import { campaignState, finaleId, isWon, chapterUnlocks, newlyOpened, skirmishUnlocks } from './sim/campaign'
 import { ENDING } from './data/ending'
 import { runEnding } from './ui/ending'
 import { applyProgress, exportCode, parseCode as parseBackup } from './sim/progress-code'
@@ -963,21 +963,28 @@ let skRecent: string[] = []
 try { skRecent = JSON.parse(localStorage.getItem('kao2-skirmish') || '{}').recent ?? [] } catch (_) { /* */ }
 const skSave = () => { try { localStorage.setItem('kao2-skirmish', JSON.stringify({ filter: skFilter, recent: skRecent.slice(-12) })) } catch (_) { /* */ } }
 const SK_WORD: Record<string, string> = { ...Object.fromEntries(Object.entries(BIOMES).map(([k, v]) => [k, v.name])), hold: ut('skirmish.hold'), destroy: ut('skirmish.destroy'), escort: ut('skirmish.escort'), survive: ut('skirmish.survive'), easy: ut('skirmish.light'), medium: ut('skirmish.normal'), hard: ut('skirmish.heavy') }
+/** Skirmish difficulties open so far: campaign chapters cleared unlock them (Light always; see sim/campaign.ts) */
+const skTiers = () => skirmishUnlocks(progress().cleared, chapterUnlocks(CAMPAIGNS), playtest)
 function renderSkirmish() {
+  const un = skTiers(), clear = un.clear
+  if (skFilter.tier && clear[skFilter.tier]) skFilter.tier = null
+  if (skFilter.goal && clear[skFilter.goal]) skFilter.goal = null
   const row = (label: string, k: keyof SkFilter, opts: readonly string[]) =>
-    `<div class="skrow"><span class="tsmall">${label}</span><div class="skchips" role="group" aria-label="${label}">${['', ...opts].map(o => `<button type="button" class="skchip" data-k="${k}" data-v="${o}" aria-pressed="${(skFilter[k] ?? '') === o}">${o ? SK_WORD[o] : ut('skirmish.any')}</button>`).join('')}</div></div>`
-  const n = dealCode(SKIRMISH_CODES, skFilter, Math.random) ? 1 : 0
+    `<div class="skrow"><span class="tsmall">${label}</span><div class="skchips" role="group" aria-label="${label}">${['', ...opts].map(o => { const lock = (k === 'tier' || k === 'goal') && o && clear[o] ? clear[o] : 0; return `<button type="button" class="skchip${lock ? ' sklocked' : ''}"${lock ? ` title="Clear Chapter ${roman(lock)}"` : ''} data-k="${k}" data-v="${o}"${lock ? ' disabled' : ''} aria-pressed="${(skFilter[k] ?? '') === o}">${o ? SK_WORD[o] : ut('skirmish.any')}${lock ? `<small>${ut('skirmish.locked', { num: roman(lock) })}</small>` : ''}</button>` }).join('')}</div></div>`
+  const n = dealCode(SKIRMISH_CODES, skFilter, Math.random, [], un) ? 1 : 0
   $('msSheet').innerHTML = `<div class="tsmall"><button type="button" class="dlink skback" id="skBack">${ut('skirmish.back')}</button></div><h2 class="stencil camp-h">${ut('skirmish.title')}</h2>`
     + row(ut('skirmish.ground'), 'biome', SK_SHOWN) + row(ut('skirmish.goal'), 'goal', SK_GOALS) + row(ut('skirmish.forces'), 'tier', SK_TIERS)
-    + `<button type="button" class="skgo" id="skGo"${n ? '' : ' disabled'}>${ut(n ? 'skirmish.random' : 'skirmish.none')}</button>`
+    + `<button type="button" class="skgo" id="skGo"${n ? '' : ' disabled'}>${ut(n ? 'skirmish.random' : !un.tiers.length || !un.goals.length ? 'skirmish.shut' : 'skirmish.none')}</button>`
     + `<form class="skcode" id="skForm"><input id="skCode" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="${ut('skirmish.codeHint')}" aria-label="${ut('skirmish.codeHint')}"><button type="submit">${ut('skirmish.codePlay')}</button></form>`
     + `<div class="sheet-foot"><span id="skNote">${skRecent.length ? ut('skirmish.last', { code: skRecent[skRecent.length - 1] }) : ut('skirmish.fresh')}</span><span class="pencil-w">${ut('skirmish.noMedals')}</span></div>`
   $('msSheet').querySelectorAll<HTMLElement>('.skchip').forEach(b => b.addEventListener('click', () => { (skFilter as any)[b.dataset.k!] = b.dataset.v || null; skSave(); renderSkirmish() }))
   $('skBack').addEventListener('click', () => { skOpen = false; renderMissions() })
-  $('skGo').addEventListener('click', () => { const c = dealCode(SKIRMISH_CODES, skFilter, Math.random, skRecent); if (c) playSkirmish(c) })
+  $('skGo').addEventListener('click', () => { const c = dealCode(SKIRMISH_CODES, skFilter, Math.random, skRecent, skTiers()); if (c) playSkirmish(c) })
   $('skForm').addEventListener('submit', e => {
     e.preventDefault(); const c = parseCode(($('skCode') as HTMLInputElement).value)
-    if (c) playSkirmish(c); else $('skNote').textContent = ut('skirmish.badCode')
+    const cl = skTiers().clear, lockedAt = c ? Math.max(cl[codeTraits(c).tier] ?? 0, cl[codeTraits(c).goal] ?? 0) : 0
+    if (c && lockedAt) $('skNote').textContent = ut('skirmish.lockedCode', { num: roman(lockedAt) })
+    else if (c) playSkirmish(c); else $('skNote').textContent = ut('skirmish.badCode')
   })
 }
 function playSkirmish(c: SkCode) {
@@ -1149,7 +1156,7 @@ $('bkRestore').addEventListener('click', () => {
 })
 $('toMissions').addEventListener('click', openMissions); $('endMissions').addEventListener('click', openMissions)
 // a skirmish's report: a fresh map with the same choices, straight to its briefing
-$('skNew').addEventListener('click', () => { const c = dealCode(SKIRMISH_CODES, skFilter, Math.random, skRecent); if (c) { $('end').hidden = true; playSkirmish(c) } })
+$('skNew').addEventListener('click', () => { const c = dealCode(SKIRMISH_CODES, skFilter, Math.random, skRecent, skTiers()); if (c) { $('end').hidden = true; playSkirmish(c) } })
 const replay = () => { $('end').hidden = true; openQM() }
 $('againBtn').addEventListener('click', replay)
 

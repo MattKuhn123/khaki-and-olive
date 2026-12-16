@@ -311,7 +311,8 @@ export const BRIEFINGS: Record<string, Briefing> = {
  *  lab (/campaign/), which sends this whole list. A mission sits in at most one slot. */
 /** `finale: true` marks the campaign's last mission: winning it plays the ending (set in the campaign lab). */
 export type CampaignSlot = { mission: string; where: string; finale?: true } | { plan: string }
-export interface Campaign { tab: string; title: string; line: string; slots: CampaignSlot[] }
+/** `unlocks`: the Skirmish words (Light/Normal/Heavy = easy/medium/hard, hold/destroy/escort/survive) that clearing this chapter opens; set in the campaign lab. */
+export interface Campaign { tab: string; title: string; line: string; slots: CampaignSlot[]; unlocks?: string[] }
 export const CAMPAIGNS: Campaign[] = [
   { tab: 'Desert', title: 'The dry country', line: 'The enemy holds every road out of the desert. We break out, we regroup, we push north.',
     slots: [
