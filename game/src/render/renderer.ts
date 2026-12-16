@@ -879,7 +879,7 @@ export class Renderer {
    *  bar and the khaki charge fuse; a black heap once it's gone. */
   private drawTarget(T: NonNullable<ReturnType<NonNullable<Sim['mission']['targets']>>>[number]) {
     const ctx = this.ctx
-    if (T.rig) { this.drawRig(T); return }
+    if (T.rig) { this.drawRig(T); this.drawCharge(T, 1.7); return }
     ctx.save(); ctx.translate(T.x, T.y)
     if (T.dead) {
       ctx.fillStyle = 'rgba(30,26,20,.75)'; ctx.beginPath(); ctx.ellipse(0, 2, 22, 15, 0.3, 0, 7); ctx.fill()
@@ -896,8 +896,54 @@ export class Renderer {
     ctx.fillRect(T.x - w / 2, T.y + 20, w, 13); ctx.fillStyle = '#dfe6c8'; ctx.fillText(label, T.x, T.y + 30)
     if (T.hp < T.maxHp || T.charge > 0) {
       const f = Math.max(0, T.hp / T.maxHp); ctx.fillStyle = 'rgba(20,20,20,.6)'; ctx.fillRect(T.x - 20, T.y - 22, 40, 5); ctx.fillStyle = '#e27a3b'; ctx.fillRect(T.x - 20, T.y - 22, 40 * f, 5)
-      if (T.charge > 0) { ctx.strokeStyle = '#cdb47b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(T.x, T.y, 26, -Math.PI / 2, -Math.PI / 2 + T.charge * Math.PI * 2); ctx.stroke() }
     }
+    this.drawCharge(T, 1)
+  }
+  /** The demolition charge on a target. Idle: a faint dashed ring marks how close men must stand. Men on it with no
+   *  olive near: a satchel with a burning fuse, a ring that fills round it and the seconds left (it flashes and
+   *  speeds up in the last five). Men there but olive too close: the ring stalls grey with a red X and a red
+   *  dashed ring showing how far the olive must be. Nobody there: the ring drains back. Sized to the screen so
+   *  it reads at every zoom. */
+  private drawCharge(T: NonNullable<ReturnType<NonNullable<Sim['mission']['targets']>>>[number], k: number) {
+    if (T.dead) return
+    const ctx = this.ctx, u = clamp(0.8 / this.view.sc, 1, 3.2), R = 34 * u * k, now = performance.now() / 1000
+    const left = Math.ceil((1 - T.charge) * STATS.targets.charge)
+    ctx.save(); ctx.translate(T.x, T.y)
+    if (T.state === 'idle' && T.charge <= 0) {
+      ctx.strokeStyle = 'rgba(223,230,200,.28)'; ctx.lineWidth = 1.5 * u; ctx.setLineDash([5 * u, 5 * u]); ctx.beginPath(); ctx.arc(0, 0, STATS.targets.reach * k, 0, 7); ctx.stroke(); ctx.setLineDash([])
+      ctx.restore(); return
+    }
+    const ticking = T.state === 'charging', blocked = T.state === 'blocked', hurry = ticking && left <= 5
+    const flash = hurry ? 0.5 + 0.5 * Math.sin(now * 14) : 1
+    // the ring: a dark track, then the filled part
+    ctx.lineCap = 'round'; ctx.lineWidth = 6 * u; ctx.strokeStyle = 'rgba(20,20,16,.6)'; ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.stroke()
+    const a0 = -Math.PI / 2, a1 = a0 + T.charge * Math.PI * 2
+    ctx.strokeStyle = ticking ? (hurry ? `rgba(255,${90 + 100 * flash | 0},50,1)` : '#f0a23c') : '#9a9686'; ctx.lineWidth = 4.5 * u
+    if (T.charge > 0) { ctx.beginPath(); ctx.arc(0, 0, R, a0, a1); ctx.stroke() }
+    // the satchel: a red pack with a stripe, a fuse leading to the burning end that rides the ring
+    ctx.save(); ctx.translate(-17 * u * k, 0); const sz = 6 * u * k
+    ctx.fillStyle = '#a8432b'; ctx.strokeStyle = 'rgba(40,16,10,.9)'; ctx.lineWidth = 1.2 * u; ctx.fillRect(-sz, -sz * 0.6, sz * 2, sz * 1.2); ctx.strokeRect(-sz, -sz * 0.6, sz * 2, sz * 1.2)
+    ctx.fillStyle = '#e6d39e'; ctx.fillRect(-sz, -1.5 * u, sz * 2, 3 * u)
+    ctx.restore()
+    if (ticking) {
+      const sx = Math.cos(a1) * R, sy = Math.sin(a1) * R
+      ctx.fillStyle = '#fff2b0'; ctx.beginPath(); ctx.arc(sx, sy, (3.2 + 1.6 * Math.sin(now * 25)) * u, 0, 7); ctx.fill()
+      ctx.fillStyle = 'rgba(255,170,60,.8)'; for (let i = 0; i < 3; i++) { const q = now * 9 + i * 2.1; ctx.beginPath(); ctx.arc(sx + Math.cos(q) * 6 * u, sy + Math.sin(q) * 6 * u - 3 * u, 1.6 * u, 0, 7); ctx.fill() }
+    }
+    if (ticking || T.charge > 0) {
+      ctx.font = `700 ${Math.round(15 * u)}px "Barlow Condensed", Arial Narrow, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+      const ty = -R - 12 * u, w = 26 * u
+      ctx.fillStyle = 'rgba(27,29,22,.88)'; ctx.fillRect(-w / 2, ty - 9 * u, w, 18 * u)
+      ctx.fillStyle = ticking ? (hurry ? `rgba(255,${120 + 110 * flash | 0},80,1)` : '#f6d9a0') : '#b8b4a2'; ctx.fillText(String(left), 0, ty + 1)
+      ctx.textBaseline = 'alphabetic'
+    }
+    if (blocked) {
+      const p = 0.5 + 0.5 * Math.sin(now * 5), G = STATS.targets.guard * k
+      ctx.strokeStyle = `rgba(214,70,50,${0.35 + 0.35 * p})`; ctx.lineWidth = 2.5 * u; ctx.setLineDash([9 * u, 7 * u]); ctx.beginPath(); ctx.arc(0, 0, G, 0, 7); ctx.stroke(); ctx.setLineDash([])
+      ctx.strokeStyle = '#e04a34'; ctx.lineWidth = 4 * u; const x = 9 * u
+      ctx.beginPath(); ctx.moveTo(-x, -x); ctx.lineTo(x, x); ctx.moveTo(x, -x); ctx.lineTo(-x, x); ctx.stroke()
+    }
+    ctx.restore()
   }
   /** The light rig: a big smooth lens ring on a turntable, a tall can beside it and a cable between. It
    *  turns toward where it will sweep and glows as it charges; a scorched heap once it's gone. */
@@ -929,7 +975,6 @@ export class Renderer {
     ctx.fillRect(T.x - w / 2, T.y + 44, w, 13); ctx.fillStyle = '#dfe6c8'; ctx.fillText(label, T.x, T.y + 54)
     if (T.hp < T.maxHp || T.charge > 0) {
       const f = Math.max(0, T.hp / T.maxHp); ctx.fillStyle = 'rgba(20,20,20,.6)'; ctx.fillRect(T.x - 24, T.y - 66, 48, 5); ctx.fillStyle = '#e27a3b'; ctx.fillRect(T.x - 24, T.y - 66, 48 * f, 5)
-      if (T.charge > 0) { ctx.strokeStyle = '#cdb47b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(T.x, T.y, 52, -Math.PI / 2, -Math.PI / 2 + T.charge * Math.PI * 2); ctx.stroke() }
     }
   }
   /** The sector grid, faint, with every sector a khaki squad is ordered into tinted: red for Attack, blue for Defend. */

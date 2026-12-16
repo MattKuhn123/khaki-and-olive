@@ -102,7 +102,7 @@ export interface MissionDef {
   /** Spots a khaki squad ordered into their sector goes to (targets to blow up), like an objective. */
   sectorSpots?(sim: Sim): Pt[]
   /** Targets to blow up, drawn on the map. */
-  targets?(sim: Sim): { name: string; x: number; y: number; hp: number; maxHp: number; charge: number; dead: boolean; rig?: boolean }[]
+  targets?(sim: Sim): { name: string; x: number; y: number; hp: number; maxHp: number; charge: number; dead: boolean; /** charging: khaki men set it, ticking; blocked: khaki men there but olive within guard; idle: nobody */ state: 'idle' | 'charging' | 'blocked'; rig?: boolean }[]
   /** The light rig's beam, drawn on the map (maps with a beam only). */
   beam?(sim: Sim): BeamView | null
   /** Where the phone camera starts. */
