@@ -176,7 +176,6 @@ export const UI = {
     keep: 'Backup first? Use the Backup code to save it.',
     confirm: 'Clear everything',
     cancel: 'Keep my progress',
-    done: 'Progress cleared.',
   },
   /** The ending after the campaign's last operation has no words of its own; only the playtest link. */
   ending: {

@@ -106,7 +106,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
     title: 'Clear progress', note: 'Wipes medals, wins, kept battles and tips on this device. Settings and lab drafts stay.',
     lines: {
       open: 'Link next to Backup on the operations screen', title: 'Top of the warning sheet', warn: 'What is lost', keep: 'Pointer to the backup code',
-      confirm: 'Red button that really clears', cancel: 'Safe button that closes the sheet', done: 'Shown on the operations screen after clearing',
+      confirm: 'Red button that really clears', cancel: 'Safe button that closes the sheet',
     },
   },
   backup: {
