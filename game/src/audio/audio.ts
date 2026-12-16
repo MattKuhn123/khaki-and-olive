@@ -9,7 +9,7 @@ import type { RadioKind } from '../sim/types'
 
 
 export const AUD = {
-  ctx: null as AudioContext | null, on: true, noise: null as AudioBuffer | null, master: null as GainNode | null, rbus: null as AudioNode | null,
+  ctx: null as AudioContext | null, on: true, noise: null as AudioBuffer | null, master: null as GainNode | null, rbus: null as AudioNode | null, sfxOut: null as GainNode | null, radioOut: null as GainNode | null,
   last: {} as Record<string, number>, radioBusy: 0, radioNodes: null as null | { hp: BiquadFilterNode; lp: BiquadFilterNode; sh: WaveShaperNode; rg: GainNode },
 }
 try { AUD.on = localStorage.getItem('kao-sound') !== 'off' } catch (_) { /* private mode */ }
@@ -22,10 +22,13 @@ export function audioInit() {
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1
     AUD.noise = b; AUD.master = c.createGain(); AUD.master.gain.value = MASTER.volume
     const comp = c.createDynamicsCompressor(); AUD.master.connect(comp); comp.connect(c.destination)
+    // Settings: effects and radio each get their own level, like music (loud / quiet / off).
+    AUD.sfxOut = c.createGain(); AUD.sfxOut.connect(AUD.master); AUD.sfxOut.gain.value = CH_VOL[LEV.sfx]
+    AUD.radioOut = c.createGain(); AUD.radioOut.connect(AUD.master); AUD.radioOut.gain.value = CH_VOL[LEV.radio]
     // Radio bus: narrow walkie-talkie band plus a little crunch, so chatter sounds like an old field set.
     const hp = c.createBiquadFilter(), lp = c.createBiquadFilter(), sh = c.createWaveShaper(), rg = c.createGain()
     hp.type = 'highpass'; lp.type = 'lowpass'; AUD.radioNodes = { hp, lp, sh, rg }; applyRadio()
-    hp.connect(lp); lp.connect(sh); sh.connect(rg); rg.connect(AUD.master); AUD.rbus = hp
+    hp.connect(lp); lp.connect(sh); sh.connect(rg); rg.connect(AUD.radioOut); AUD.rbus = hp
   } catch (_) { AUD.ctx = null }
 }
 /** Push RADIO and MASTER settings into the live audio graph (the sound lab calls this as sliders move). */
@@ -36,19 +39,28 @@ export function applyRadio() {
   n.sh.curve = curve
   if (AUD.master) AUD.master.gain.value = MASTER.volume
 }
+/** Effects and radio chatter each have their own level, saved on this device (music has its own, below). */
+export type Level = 'hi' | 'lo' | 'off'
+const CH_VOL: Record<Level, number> = { hi: 1, lo: 0.5, off: 0 }
+export const LEV = { sfx: 'hi' as Level, radio: 'hi' as Level }
+try { for (const k of ['sfx', 'radio'] as const) { const v = localStorage.getItem('kao-' + k); if (v === 'hi' || v === 'lo' || v === 'off') LEV[k] = v } } catch (_) { /* private mode */ }
+export function cycleLevel(k: 'sfx' | 'radio') {
+  LEV[k] = ({ hi: 'lo', lo: 'off', off: 'hi' } as const)[LEV[k]]; try { localStorage.setItem('kao-' + k, LEV[k]) } catch (_) { /* */ }
+  if (AUD.on) audioInit(); const g = k === 'sfx' ? AUD.sfxOut : AUD.radioOut; if (g) g.gain.value = CH_VOL[LEV[k]]
+}
 const ok = () => AUD.on && AUD.ctx && AUD.ctx.state === 'running'
 
 function nz(t0: number, dur: number, freq: number, q: number, vol: number, type?: BiquadFilterType, sweepTo?: number | null, dest?: AudioNode) {
   const c = AUD.ctx!, src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain()
   src.buffer = AUD.noise; f.type = type || 'bandpass'; f.frequency.setValueAtTime(freq, t0); if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, t0 + dur); f.Q.value = q
   g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0005, t0 + dur)
-  src.connect(f); f.connect(g); g.connect(dest || AUD.master!); src.start(t0, Math.random() * 0.5); src.stop(t0 + dur + 0.05)
+  src.connect(f); f.connect(g); g.connect(dest || AUD.sfxOut!); src.start(t0, Math.random() * 0.5); src.stop(t0 + dur + 0.05)
 }
 function tn(t0: number, dur: number, f0: number, f1: number, vol: number, type?: OscillatorType, dest?: AudioNode) {
   const c = AUD.ctx!, o = c.createOscillator(), g = c.createGain()
   o.type = type || 'sine'; o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t0 + dur)
   g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur)
-  o.connect(g); g.connect(dest || AUD.master!); o.start(t0); o.stop(t0 + dur + 0.05)
+  o.connect(g); g.connect(dest || AUD.sfxOut!); o.start(t0); o.stop(t0 + dur + 0.05)
 }
 
 /** Play a sound from SOUNDS (data/sounds.ts). v: volume multiplier (quieter when off screen); r: blast radius for explosions. */
@@ -73,7 +85,7 @@ function hum(t0: number, L: HumLayer, v: number) {
   if (L.glide === 'exp') o.frequency.exponentialRampToValueAtTime(Math.max(20, L.f1), t0 + L.slide); else o.frequency.linearRampToValueAtTime(L.f1, t0 + L.slide)
   g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, L.vol * v), t0 + L.attack); g.gain.exponentialRampToValueAtTime(0.0001, t0 + L.dur)
   if (L.lowpass) { const fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = L.lowpass; o.connect(fl); fl.connect(g) } else o.connect(g)
-  g.connect(AUD.master!); o.start(t0); o.stop(t0 + L.dur + 0.1)
+  g.connect(AUD.sfxOut!); o.start(t0); o.stop(t0 + L.dur + 0.1)
 }
 
 // Garbled radio voice: a buzzy "throat" through a jumping vowel filter, one blob per syllable. No real words.
@@ -117,17 +129,17 @@ export function radioAlarm() {
   if (!ok() || !AUD.rbus) return
   try {
     const c = AUD.ctx!, now = c.currentTime, t0 = Math.max(now, Math.min(AUD.radioBusy, now + 0.3)), f = RADIO.alarm, v = RADIO.alarmVolume
-    for (let i = 0; i < 2; i++) { tn(t0 + i * 0.2, 0.08, f * 1.25, f * 1.25, v, 'square', AUD.master!); tn(t0 + i * 0.2 + 0.09, 0.08, f, f, v, 'square', AUD.master!) }
+    for (let i = 0; i < 2; i++) { tn(t0 + i * 0.2, 0.08, f * 1.25, f * 1.25, v, 'square', AUD.radioOut!); tn(t0 + i * 0.2 + 0.09, 0.08, f, f, v, 'square', AUD.radioOut!) }
     AUD.radioBusy = Math.max(AUD.radioBusy, t0 + 0.42)
   } catch (_) { /* best effort */ }
 }
 /** The little sound that opens each kind of radio line, so you know what it is before it is said.
  *  Plays where the radio is free and pushes the voice back until it is done. */
 export function radioTag(kind: RadioKind, vol = 1) {
-  if (!ok() || !AUD.master) return
+  if (!ok() || !AUD.radioOut) return
   const T = RADIO.tags[kind]; if (!T || T.volume <= 0) return
   try {
-    const c = AUD.ctx!, now = c.currentTime, t0 = Math.max(now, Math.min(AUD.radioBusy, now + 0.4)), p = T.pitch, v = T.volume * vol, out = AUD.master
+    const c = AUD.ctx!, now = c.currentTime, t0 = Math.max(now, Math.min(AUD.radioBusy, now + 0.4)), p = T.pitch, v = T.volume * vol, out = AUD.radioOut
     let end = t0
     if (kind === 'order') { // "roger": two quick notes going up
       tn(t0, 0.05, p, p, v, 'square', out); tn(t0 + 0.06, 0.07, p * 1.5, p * 1.5, v, 'square', out); end = t0 + 0.14
