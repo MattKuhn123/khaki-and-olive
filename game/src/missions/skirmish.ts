@@ -598,17 +598,17 @@ export function reachProblems(m: CustomMap): string[] {
 /** What the player narrowed the Random button to (null: any). */
 export interface SkFilter { biome: Biome | null; goal: SkirmishGoal | null; tier: Tier | null }
 /** The checked codes that fit the filter. */
-export function codesFor(list: Record<Biome, [number, number][]>, f: SkFilter): SkCode[] {
+export function codesFor(list: Record<Biome, [number, number][]>, f: SkFilter, allowed?: { tiers: string[]; goals: string[] }): SkCode[] {
   const out: SkCode[] = []
   for (const b of SK_BIOMES) {
     if (f.biome && f.biome !== b) continue
-    for (const [n] of list[b] ?? []) { const t = codeTraits({ biome: b, n }); if ((!f.goal || t.goal === f.goal) && (!f.tier || t.tier === f.tier)) out.push({ biome: b, n }) }
+    for (const [n] of list[b] ?? []) { const t = codeTraits({ biome: b, n }); if ((!f.goal || t.goal === f.goal) && (!f.tier || t.tier === f.tier) && (!allowed || (allowed.tiers.includes(t.tier) && allowed.goals.includes(t.goal)))) out.push({ biome: b, n }) }
   }
   return out
 }
 /** One code at random from those that fit, not one of the recent ones if there's any choice. */
-export function dealCode(list: Record<Biome, [number, number][]>, f: SkFilter, rand: () => number, recent: string[] = []): SkCode | null {
-  const all = codesFor(list, f)
+export function dealCode(list: Record<Biome, [number, number][]>, f: SkFilter, rand: () => number, recent: string[] = [], allowed?: { tiers: string[]; goals: string[] }): SkCode | null {
+  const all = codesFor(list, f, allowed)
   if (!all.length) return null
   const fresh = all.filter(c => !recent.includes(codeText(c)))
   const pool = fresh.length ? fresh : all

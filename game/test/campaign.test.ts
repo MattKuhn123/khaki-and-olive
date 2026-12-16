@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { CAMPAIGNS, type Campaign } from '../src/data/briefings'
 import { allMissions } from '../src/missions'
-import { campaignState, isWon, newlyOpened } from '../src/sim/campaign'
+import { campaignState, isWon, newlyOpened, skirmishUnlocks, defaultUnlocks, chapterUnlocks } from '../src/sim/campaign'
 
 // a made-up campaign list: three chapters, some slots still in planning
 const C: Campaign[] = [
@@ -74,5 +74,35 @@ describe('Campaign: unlocking operations in order', () => {
     const open = Object.entries(s.missions).filter(([, v]) => v === 'open').map(([k]) => k)
     const first = CAMPAIGNS[0].slots.find(x => 'mission' in x && ids.has(x.mission))
     expect(open).toEqual([first && 'mission' in first ? first.mission : ''])
+  })
+})
+
+describe('Skirmish: campaign wins unlock Olive forces and goals', () => {
+  const un = (done: number, n = 4) => skirmishUnlocks(Array.from({ length: n }, (_, i) => i < done), defaultUnlocks(n))
+  it('the even spread: every chapter unlocks something, Heavy is the last chapter\'s reward', () => {
+    expect(defaultUnlocks(4)).toEqual([['easy', 'hold'], ['medium', 'destroy'], ['escort', 'survive'], ['hard']])
+    expect(defaultUnlocks(1)[0].length).toBe(7)
+    expect(defaultUnlocks(0)).toEqual([])
+  })
+  it('a fresh start has nothing unlocked; each locked word names the chapter to clear', () => {
+    const u = un(0)
+    expect(u.tiers).toEqual([]); expect(u.goals).toEqual([])
+    expect(u.clear).toEqual({ easy: 1, hold: 1, medium: 2, destroy: 2, escort: 3, survive: 3, hard: 4 })
+  })
+  it('clearing chapters opens their words', () => {
+    expect(un(1)).toMatchObject({ tiers: ['easy'], goals: ['hold'] })
+    expect(un(2)).toMatchObject({ tiers: ['easy', 'medium'], goals: ['hold', 'destroy'] })
+    expect(un(4)).toMatchObject({ tiers: ['easy', 'medium', 'hard'], clear: {} })
+  })
+  it('the campaign lab can set what a chapter unlocks, and a word no chapter lists is open from the start', () => {
+    const lab = [{ unlocks: ['hard'] }, { unlocks: ['hold'] }, {}]
+    const u = chapterUnlocks(lab)
+    expect(u).toEqual([['hard'], ['hold'], []])
+    const s = skirmishUnlocks([false, true, false], u)
+    expect(s.tiers).toEqual(['easy', 'medium']); expect(s.goals).toEqual(['hold', 'destroy', 'escort', 'survive']); expect(s.clear).toEqual({ hard: 1 })
+  })
+  it('with no lab setting the spread is used, and playtest opens everything', () => {
+    expect(chapterUnlocks([{}, {}, {}, {}])).toEqual(defaultUnlocks(4))
+    expect(skirmishUnlocks([false, false], defaultUnlocks(2), true).tiers).toEqual(['easy', 'medium', 'hard'])
   })
 })
