@@ -106,14 +106,14 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
   clear: {
     title: 'Clear progress', note: 'Wipes medals, wins, kept battles and tips on this device. Settings and lab drafts stay.',
     lines: {
-      open: 'Link next to Backup on the operations screen', title: 'Top of the warning sheet', warn: 'What is lost', keep: 'Pointer to the backup code',
+      open: 'Link next to Save on the operations screen', title: 'Top of the warning sheet', warn: 'What is lost', keep: 'Pointer to the save code',
       confirm: 'Red button that really clears', cancel: 'Safe button that closes the sheet',
     },
   },
   backup: {
-    title: 'Progress backup', note: 'Copy campaign progress out as a code and paste it back in on another device.',
+    title: 'Save progress', note: 'Copy campaign progress out as a code and paste it back in on another device.',
     lines: {
-      open: 'Button on the operations screen and in Settings', title: 'Top of the backup sheet', hint: 'Under the code box',
+      open: 'Button on the operations screen and in Settings', title: 'Top of the save sheet', hint: 'Under the code box',
       copy: 'Button', copied: 'The copy button after copying', restore: 'Button', sure: 'What Restore asks on the first press',
       done: ['After a restore', 'n'], empty: 'Restore with nothing pasted', notCode: 'Restore with a wrong code', broken: 'Restore with a damaged code', close: 'Bottom button',
     },
@@ -167,7 +167,8 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
     lines: {
       paused: ['Top left of the folder', 'clock'], tabOrders: 'Tab', tabManual: 'Tab', tabSettings: 'Tab',
       soundOn: 'Settings button', soundOff: 'Settings button', music: ['Settings button', 'level'], musicLoud: 'Fills the music button', musicQuiet: 'Fills the music button', musicOff: 'Fills the music button',
-      sharpness: ['Settings button', 'level'], sharp: 'Fills the sharpness button', medium: 'Fills the sharpness button', fast: 'Fills the sharpness button',
+      radio: ['Settings button', 'level'], effects: ['Settings button', 'level'],
+      sharpness: ['Settings button', 'level'], low: 'Fills the sharpness button', medium: 'Fills the sharpness button', high: 'Fills the sharpness button',
       take: ['Objective checklist: a point not yet ours', 'name'], hold: ['Objective checklist: a point we hold', 'name'],
       quit: 'Bottom left button', restart: 'Bottom button', sure: 'What Quit and Restart ask for on the first press', play: 'Bottom right, back to the battle',
     },

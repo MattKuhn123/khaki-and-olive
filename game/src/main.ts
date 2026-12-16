@@ -4,7 +4,7 @@ import { soundtrack } from './sim/soundtrack'
 import { intelFile, medalsMissing } from './sim/intel'
 import { mountBlueprint, partsToSegments } from './render/blueprint'
 import { BIOMES } from './data/biomes'
-import { AUD, audioInit, cycleMusic, MUS, musicAnalyser, musicFadeOut, musicOutro, musicSting, musicStop, musicTheme, musicTick, musicTitle, radioAlarm, radioTag, radioVoice, sfx, toggleSound } from './audio/audio'
+import { AUD, audioInit, cycleLevel, cycleMusic, LEV, MUS, musicAnalyser, musicFadeOut, musicOutro, musicSting, musicStop, musicTheme, musicTick, musicTitle, radioAlarm, radioTag, radioVoice, sfx, toggleSound } from './audio/audio'
 import { ACT_LABEL, LINES } from './data/lines'
 import { applyUiText, ut, utHtml } from './data/ui-text'
 import { hasEngineers, jobAt } from './sim/jobs'
@@ -50,9 +50,9 @@ const $ = (id: string) => document.getElementById(id)!
 const touchUI = window.matchMedia?.('(pointer: coarse)').matches
 const phoneQ = () => window.matchMedia('(max-width:820px)').matches
 const cv = $('cv') as HTMLCanvasElement, mapwrap = $('mapwrap')
-const SHARP = [{ dpr: 2, label: 'sharp' }, { dpr: 1.5, label: 'medium' }, { dpr: 1, label: 'fast' }] as const
-let sharpAt = 0 // index into SHARP: how many canvas pixels the map spends per screen pixel (Settings, saved on this device)
-try { const v = localStorage.getItem('kao-sharp'); const i = SHARP.findIndex(o => o.label === v); if (i >= 0) sharpAt = i } catch (_) { /* private mode */ }
+const SHARP = [{ dpr: 1, label: 'low' }, { dpr: 1.5, label: 'medium' }, { dpr: 2, label: 'high' }] as const
+let sharpAt = 2 // index into SHARP: how many canvas pixels the map spends per screen pixel (Settings, saved on this device)
+try { const old = localStorage.getItem('kao-sharp'), v = ({ sharp: 'high', fast: 'low' } as Record<string, string>)[old ?? ''] ?? old; const i = SHARP.findIndex(o => o.label === v); if (i >= 0) sharpAt = i } catch (_) { /* private mode */ }
 const rend = new Renderer(cv); rend.maxDpr = SHARP[sharpAt].dpr; rend.useLevels = true // two fixed zoom levels (src/ui/zoom-levels.ts)
 // how the controls are laid out (src/data/hud.ts); the HUD lab swaps in its own copy live
 let hud: HudSettings = HUD
@@ -402,7 +402,7 @@ function ui() {
   const t = Math.floor(sim.t); if (!theater) $('clock').textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
   $('pauseBtn').textContent = (theater ? theater.paused : paused) ? ut(phone || theater ? 'top.play' : 'top.resume') : ut('top.pause')
   const sp = speedMul === 0.5 ? '½' : String(speedMul); $('speedBtn').textContent = ut(phone ? 'top.speedShort' : 'top.speed', { x: sp }); $('soundBtn').textContent = ut(AUD.on ? 'pause.soundOn' : 'pause.soundOff')
-  const ml = ut({ hi: 'pause.musicLoud', lo: 'pause.musicQuiet', off: 'pause.musicOff' }[MUS.level]); $('musicBtn').textContent = ut('pause.music', { level: ml }); $('sharpBtn').textContent = ut('pause.sharpness', { level: ut('pause.' + SHARP[sharpAt].label) }); ($('musicBtn') as HTMLButtonElement).disabled = !AUD.on
+  const ml = ut({ hi: 'pause.musicLoud', lo: 'pause.musicQuiet', off: 'pause.musicOff' }[MUS.level]); $('musicBtn').textContent = ut('pause.music', { level: ml }); const lv = (k: 'sfx' | 'radio') => ut({ hi: 'pause.musicLoud', lo: 'pause.musicQuiet', off: 'pause.musicOff' }[LEV[k]]); $('radioBtn').textContent = ut('pause.radio', { level: lv('radio') }); $('fxBtn').textContent = ut('pause.effects', { level: lv('sfx') }); ($('radioBtn') as HTMLButtonElement).disabled = ($('fxBtn') as HTMLButtonElement).disabled = !AUD.on; $('sharpBtn').textContent = ut('pause.sharpness', { level: ut('pause.' + SHARP[sharpAt].label) }); ($('musicBtn') as HTMLButtonElement).disabled = !AUD.on
   if (banner && performance.now() > banner.until) { $('banner').hidden = true; banner = null }
   uiTheater()
 }
@@ -795,6 +795,8 @@ $('restartBtn').addEventListener('click', () => { if (armed('restartBtn', 'pause
 $('speedBtn').addEventListener('click', () => { if (theater) return theaterSpeed(); speedMul = speedMul === 1 ? 2 : speedMul === 2 ? 0.5 : 1; ui() })
 $('soundBtn').addEventListener('click', () => { toggleSound(); ui() })
 $('musicBtn').addEventListener('click', () => { cycleMusic(); ui() })
+$('radioBtn').addEventListener('click', () => { cycleLevel('radio'); ui() })
+$('fxBtn').addEventListener('click', () => { cycleLevel('sfx'); ui() })
 $('sharpBtn').addEventListener('click', () => {
   sharpAt = (sharpAt + 1) % SHARP.length; rend.maxDpr = SHARP[sharpAt].dpr; rend.resize()
   try { localStorage.setItem('kao-sharp', SHARP[sharpAt].label) } catch (_) { /* */ }

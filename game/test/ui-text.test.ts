@@ -35,7 +35,7 @@ describe('Menu and screen wording: one file the menus lab can reword', () => {
     for (const m of src.matchAll(/\b(?:ut|utHtml|armed)\(\s*'([a-zA-Z0-9]+\.[a-zA-Z0-9]+)'/g)) asked.add(m[1])
     for (const m of src.matchAll(/data-ui="([a-zA-Z0-9]+\.[a-zA-Z0-9]+)"/g)) asked.add(m[1])
     // words picked by a computed key: written out here so the check can see they are used
-    for (const k of ['pause.sharp', 'pause.medium', 'pause.fast', 'pause.musicLoud', 'pause.musicQuiet', 'pause.musicOff', 'report.speedSilver']) asked.add(k)
+    for (const k of ['pause.low', 'pause.medium', 'pause.high', 'pause.musicLoud', 'pause.musicQuiet', 'pause.musicOff', 'report.speedSilver']) asked.add(k)
     const mine = ['src/main.ts', 'src/sim/report.ts'].map(f => readFileSync(f, 'utf8')).join('\n')
     for (const m of mine.matchAll(/'((?:top|panels|tips|ops|skirmish|brief|manual|qm|pause|report|backup|ending)\.[a-zA-Z0-9]+)'/g)) asked.add(m[1])
     const have = new Set(every().map(([g, k]) => `${g}.${k}`))
