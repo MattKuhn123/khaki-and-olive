@@ -5,7 +5,7 @@ import type { MissionDef } from '../missions/types'
 import { Sim } from '../sim/sim'
 
 const arena: MissionDef = {
-  id: 'arena', number: 0, name: 'Arena', sub: '', biome: 'Desert', pitch: '', size: { w: 900, h: 600 }, mapSeed: 1, obstacles: [], points: [],
+  id: 'arena', number: 0, name: 'Arena', sub: '', biome: 'Desert', size: { w: 900, h: 600 }, mapSeed: 1, obstacles: [], points: [],
   anchors: { rally: { x: 450, y: 580 } }, terrain: { biome: 'desert', seed: 1, wadis: [], tracks: [], tape: { x: 0, y: 0, w: 0, h: 0, label: '' } },
   music: 'theme1', phoneCamera: { x: 450, y: 300 }, powers: [], standardPowers: [], medals: { speed: [0, 0], carnage: [0, 0, 0], thrift: [0, 0, 0] }, ribbons: [],
   briefing: { short: '', tip: '', intro: '', rules: [] },

@@ -12,7 +12,7 @@ import { checkedTime, codeOfId, codeText, dealCode, isSkirmishId, parseCode, ski
 import { SKIRMISH_CODES } from './data/skirmish-codes'
 import { bootcamp, bootFrom, bootSaw, type BootSaw } from './missions/bootcamp'
 import { MAPS, type CustomMap } from './data/maps'
-import { labMaps } from './data/maplab-save'
+import { dropPitch, labMaps } from './data/maplab-save'
 import type { MissionDef } from './missions/types'
 import { Renderer } from './render/renderer'
 import { icon } from './ui/icons'
@@ -61,6 +61,7 @@ if (labMap) try {
   // the lab's whole list of maps stands in for the game's; boot camp takes the lab's changes
   const list = labMaps(s); if (list) MAPS.custom = list
   for (const [k, v] of Object.entries(s?.changes?.bootcamp ?? {})) if (labMap === 'bootcamp' && (k in MAPS.bootcamp || k === 'specials')) (MAPS.bootcamp as any)[k] = v
+  dropPitch(MAPS.bootcamp.briefing)
   // the lab's briefing folders (commander's orders and pencil marks)
   if (s?.briefs && typeof s.briefs === 'object') Object.assign(BRIEFINGS, s.briefs)
 } catch (_) { /* */ }

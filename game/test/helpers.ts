@@ -6,7 +6,7 @@ import type { Side } from '../src/sim/types'
 
 export function arena(opts: { obstacles?: ObstacleSpec[]; points?: PointSpec[]; rifles?: boolean; seed?: number; specials?: string[]; auto?: boolean; reserves?: number; roster?: { id: string; start?: boolean }[] } = {}) {
   const m: MissionDef = {
-    id: 'test', number: 0, name: 'Test', sub: '', biome: 'Desert', pitch: '', size: { w: 900, h: 600 }, mapSeed: 1,
+    id: 'test', number: 0, name: 'Test', sub: '', biome: 'Desert', size: { w: 900, h: 600 }, mapSeed: 1,
     obstacles: opts.obstacles ?? [], points: opts.points ?? [], anchors: { rally: { x: 450, y: 560 }, rifles1: { x: 300, y: 540 }, rifles2: { x: 600, y: 540 } },
     terrain: { biome: 'desert', seed: 1, wadis: [], tracks: [], tape: { x: 0, y: 0, w: 0, h: 0, label: '' } }, music: 'theme1', phoneCamera: { x: 0, y: 0 },
     powers: ['uav', 'smoke', 'supply', 'arty', 'napalm', 'para', 'air', 'heli'], standardPowers: ['uav', 'arty', 'air'],

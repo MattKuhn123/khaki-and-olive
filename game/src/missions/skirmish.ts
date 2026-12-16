@@ -158,6 +158,14 @@ export function skirmishMap(c: SkCode): CustomMap {
 
 interface Keep { p: Pt; r: number }
 
+/** The one-line job: the start of the full briefing and of the commander's orders. */
+function goalLine(m: { goal: { type: string; survive: number }; points: PointSpec[]; targets: TargetSpec[] }): string {
+  const { points, targets } = m
+  return m.goal.type === 'hold' ? `Take the ${points.filter(p => !p.base && !p.later).map(p => p.name).join(' and the ')}. Hold them, then take the ${points.find(p => p.later)!.name}.`
+    : m.goal.type === 'destroy' ? `Blow up the ${targets.map(t => t.name.toLowerCase()).join(', the ').replace(/, the ([^,]*)$/, ' and the $1')}.`
+    : m.goal.type === 'escort' ? `Drive two of the three trucks down the road to the ${points.find(p => p.id === 'end')!.name}.`
+    : `Hold the ${points[0].name} for ${Math.floor(m.goal.survive / 60)} minutes.`
+}
 function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = false): CustomMap | null {
   const biome = c.biome, hard = tier === 'hard', easy = tier === 'easy'
   const S = easy ? 0.75 : hard ? 1.25 : 1 // how much olive brings
@@ -509,10 +517,7 @@ function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = fals
     obstacles.push({ k: r() < 0.5 ? 'rock' : 'scrub', ...p, r: ri(r, 16, 27) }); k++
   }
   const opName = pick(r, OP_NAMES)
-  const pitch = goal === 'hold' ? `Take the ${points.filter(p => !p.base && !p.later).map(p => p.name).join(' and the ')}. Hold them, then take the ${points.find(p => p.later)!.name}.`
-    : goal === 'destroy' ? `Blow up the ${targets.map(t => t.name.toLowerCase()).join(', the ').replace(/, the ([^,]*)$/, ' and the $1')}.`
-    : goal === 'escort' ? `Drive two of the three trucks down the road to the ${points.find(p => p.id === 'end')!.name}.`
-    : `Hold the ${points[0].name} for ${Math.floor((easy ? 300 : hard ? 420 : 360) / 60)} minutes.`
+  const pitch = goalLine({ goal: { type: goal, survive: easy ? 300 : hard ? 420 : 360 }, points, targets })
   const tips: string[] = []
   if (biome === 'urban') tips.push('Flamers clear houses fast.')
   if (areas.some(a => a.k === 'marsh') && roads.some(rd => areas.some(a => a.k === 'marsh' && rd.some(p => inPoly(a.pts, p))))) tips.push('Roads cross the marsh. Tanks keep to them.')
@@ -528,7 +533,7 @@ function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = fals
     lines: [...roads.map(p => ({ k: 'road' as const, w: p === escort ? 18 : p === roads[0] ? 18 : 14, pts: p })), ...lines],
     areas, crossings: xings, obstacles, points, anchors, tape, garrisons, olive, entries,
     goal: { type: goal, survive: easy ? 300 : hard ? 420 : 360, road: 0, trucks: 3, need: 2, targets },
-    briefing: { pitch, intro: `${pitch} Battle code ${codeText(c)}.`, tip: tips[0] ?? '' },
+    briefing: { intro: `${pitch} Battle code ${codeText(c)}.`, tip: tips[0] ?? '' },
     roster,
     reserves: easy ? 120 : hard ? 90 : 100,
     powers: ALL_POWERS,
@@ -633,5 +638,5 @@ export function skirmishBriefing(m: CustomMap): { orders: string; marks: import(
     escort: 'Keep them rolling and clear the road ahead.',
     survive: 'Dig in. Nobody falls back.',
   }
-  return { orders: `${m.briefing.pitch} ${LINES[m.goal.type as SkirmishGoal]}`, marks }
+  return { orders: `${goalLine({ goal: m.goal, points: m.points, targets: m.goal.targets })} ${LINES[m.goal.type as SkirmishGoal]}`, marks }
 }
