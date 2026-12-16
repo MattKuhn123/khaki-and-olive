@@ -410,5 +410,4 @@
 .thsub{font-size:12px;color:#8a7d5c}
 .thbtns{display:flex;gap:6px;justify-self:end}
 .thbtns button{font:600 11px var(--f-body);letter-spacing:.06em;text-transform:uppercase;background:none;border:1px dashed var(--rule);color:#5a4d34;padding:4px 8px;cursor:pointer}
-.thbtns .thpin[aria-pressed=true]{border-style:solid;color:#2a2418;background:rgba(217,180,74,.35)}
 .thcode input{text-transform:none}

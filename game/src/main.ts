@@ -30,7 +30,7 @@ import { clamp, dist } from './sim/geom'
 import { fmtT, reportData } from './sim/report'
 import { centroid, DT, Sim } from './sim/sim'
 import { keepRecent, makeReplay, orders, Player, type Replay } from './sim/replay'
-import { battleCode, importBattle, keepTheater, readBattleCode, setPinned, theaterList, theaterRows } from './sim/theater'
+import { battleCode, importBattle, keepTheater, readBattleCode, theaterList, theaterRows } from './sim/theater'
 import type { Squad, Unit } from './sim/types'
 import { sectorName } from './sim/sectors'
 import { BRIEFINGS, CAMPAIGNS } from './data/briefings'
@@ -1035,19 +1035,18 @@ function renderMedalRoom() {
   $('mrBack').addEventListener('click', () => { mrOpen = false; renderMissions() })
   $('msSheet').querySelectorAll<HTMLElement>('.mrrow').forEach(b => b.addEventListener('click', () => { mrRow = mrRow === b.dataset.id ? '' : b.dataset.id!; renderMedalRoom() }))
 }
-/** The Theater: the last few battles, newest first. Tap one to watch it back (view only, fog lifted). ★ keeps one for good; a code copies one out or adds one in. */
+/** The Theater: the last few battles, newest first. Tap one to watch it back (view only, fog lifted). A code copies one out or adds one in. */
 function renderTheaterSheet(note = '') {
   const rows = theaterRows(theaterList()), stamp = { win: ut('theater.won'), lose: ut('theater.lost'), unfinished: ut('theater.left') }
   const when = (ms: number) => new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
   $('msSheet').innerHTML = `<div class="tsmall"><button type="button" class="dlink skback" id="thBack">${ut('theater.back')}</button></div><h2 class="stencil camp-h">${ut('theater.title')}</h2><p class="camp-line">${note || ut('theater.count', { n: rows.length })}</p>`
-    + (rows.length ? rows.map(r => `<div class="mrrow throw" data-id="${r.id}"><button type="button" class="thplay"><b class="mrname">${r.name.replace(/^Operation\s+/i, '')}</b><span class="thstamp ${r.result}">${stamp[r.result]} · ${fmtT(r.time)}</span></button><span class="thsub">${when(r.saved)}${r.old ? ' · ' + ut('theater.old') : ''}</span><span class="thbtns"><button type="button" class="thpin" aria-pressed="${r.pin}">${r.pin ? ut('theater.pinned') : ut('theater.pin')}</button><button type="button" class="thcopy">${ut('theater.copy')}</button></span></div>`).join('') : `<p class="camp-line">${ut('theater.empty')}</p>`)
+    + (rows.length ? rows.map(r => `<div class="mrrow throw" data-id="${r.id}"><button type="button" class="thplay"><b class="mrname">${r.name.replace(/^Operation\s+/i, '')}</b><span class="thstamp ${r.result}">${stamp[r.result]} · ${fmtT(r.time)}</span></button><span class="thsub">${when(r.saved)}${r.old ? ' · ' + ut('theater.old') : ''}</span><span class="thbtns"><button type="button" class="thcopy">${ut('theater.copy')}</button></span></div>`).join('') : `<p class="camp-line">${ut('theater.empty')}</p>`)
     + `<form class="skcode thcode" id="thForm"><input id="thCode" type="text" autocomplete="off" spellcheck="false" placeholder="${ut('theater.codeHint')}" aria-label="${ut('theater.codeHint')}"><button type="submit">${ut('theater.add')}</button></form>`
-    + `<div class="sheet-foot"><span>${ut('theater.tapRow')} · ${ut('theater.pinNote')}</span></div>`
+    + `<div class="sheet-foot"><span>${ut('theater.tapRow')}</span></div>`
   $('thBack').addEventListener('click', () => { thOpen = false; renderMissions() })
   $('msSheet').querySelectorAll<HTMLElement>('.throw').forEach(row => {
     const id = row.dataset.id!, game = () => theaterList().find(r => r.id === id)
     row.querySelector('.thplay')!.addEventListener('click', () => { const g = game(); if (!g || openTheater(g, 'menu') === false) renderTheaterSheet(ut('theater.broken')) })
-    row.querySelector('.thpin')!.addEventListener('click', () => { const on = !game()?.pin; renderTheaterSheet(setPinned(id, on) || !on ? '' : ut('theater.full')) })
     const cp = row.querySelector<HTMLElement>('.thcopy')!
     cp.addEventListener('click', async () => {
       const g = game(); if (!g) return

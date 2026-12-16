@@ -83,7 +83,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
     lines: {
       title: 'Heading of the sheet', count: ['Line under the heading', 'n'], empty: 'When no battle is kept yet', back: 'Back link at the top of the sheet', tapRow: 'Small hint at the bottom',
       won: 'Stamp on a won battle', lost: 'Stamp on a lost battle', left: 'Stamp on a battle left early', old: 'Note under a battle played on older game rules', broken: 'When a battle cannot be played back',
-      pin: 'Button on a battle that is not kept', pinned: 'Button on a kept battle', pinNote: 'Small hint at the bottom', copy: 'Button on a battle', copied: 'The copy button after copying', codeHint: 'Hint in the paste box', add: 'Button next to the paste box',
+      copy: 'Button on a battle', copied: 'The copy button after copying', codeHint: 'Hint in the paste box', add: 'Button next to the paste box',
       added: 'After adding a battle', notCode: 'Add with a wrong code', damaged: 'Add with a damaged code', full: 'When the device has no room',
     },
   },

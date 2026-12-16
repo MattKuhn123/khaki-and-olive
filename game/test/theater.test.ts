@@ -2,7 +2,7 @@
 // These rules use made-up replays, never Matt's maps.
 import { describe, expect, it } from 'vitest'
 import type { Replay } from '../src/sim/replay'
-import { battleCode, importBattle, keepTheater, readBattleCode, setPinned, theaterList, theaterRows, THEATER_MAX, THEATER_KEY } from '../src/sim/theater'
+import { battleCode, importBattle, keepTheater, readBattleCode, theaterList, theaterRows, THEATER_MAX, THEATER_KEY } from '../src/sim/theater'
 
 const mem = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v) } } }
 const game = (id: string, result: Replay['result'] = 'win', extra = ''): Replay => ({
@@ -39,26 +39,14 @@ describe('Theater', () => {
   })
 })
 
-describe('Theater: pinning and codes', () => {
-  it('a pinned battle stays when newer ones push the rest off', () => {
-    const s = mem(); keepTheater(game('keep'), s); setPinned('keep', true, s)
-    for (const id of ['a', 'b', 'c', 'd', 'e', 'f', 'g']) keepTheater(game(id), s)
-    const ids = theaterList(s).map(r => r.id)
-    expect(ids).toContain('keep'); expect(ids.length).toBe(THEATER_MAX + 1)
-    expect(theaterRows(theaterList(s)).find(r => r.id === 'keep')!.pin).toBe(true)
-  })
-  it('unpinning lets it age out again', () => {
-    const s = mem(); keepTheater(game('keep'), s); setPinned('keep', true, s); setPinned('keep', false, s)
-    for (const id of ['a', 'b', 'c', 'd', 'e']) keepTheater(game(id), s)
-    expect(theaterList(s).map(r => r.id)).not.toContain('keep')
-  })
-  it('a battle copied out as a code comes back the same, pinned', async () => {
+describe('Theater: codes', () => {
+  it('a battle copied out as a code comes back the same', async () => {
     const code = await battleCode({ ...game('x'), log: [[3, { c: 'post', id: 'p' }]] })
     expect(code.startsWith('KAO-BATTLE1:')).toBe(true)
     const back = await readBattleCode('  ' + code.replace(/(.{40})/g, '$1\n') + ' ')
     expect(back.ok).toBe(true)
     const s = mem(); if (back.ok) expect(importBattle(back.battle, s)).toBe(true)
-    expect(theaterList(s)[0]).toMatchObject({ id: 'x', pin: 1, log: [[3, { c: 'post', id: 'p' }]] })
+    expect(theaterList(s)[0]).toMatchObject({ id: 'x', log: [[3, { c: 'post', id: 'p' }]] })
   })
   it('a wrong or damaged code is refused, not crashed on', async () => {
     expect(await readBattleCode('hello')).toEqual({ ok: false, why: 'notCode' })
