@@ -1,7 +1,7 @@
 // Backing up campaign progress: a code you copy out and paste back in on another device.
 // Whatever is pasted is untrusted, so these rules also cover bad and hostile input.
 import { describe, expect, it } from 'vitest'
-import { applyProgress, CODE_MAX, CODE_PREFIX, exportCode, parseCode, readProgress, type Store } from '../src/sim/progress-code'
+import { applyProgress, clearProgress, CODE_MAX, CODE_PREFIX, exportCode, parseCode, readProgress, type Store } from '../src/sim/progress-code'
 
 const store = (init: Record<string, string> = {}): Store & { m: Map<string, string> } => {
   const m = new Map(Object.entries(init))
@@ -57,5 +57,13 @@ describe('Progress backup code', () => {
   })
   it('a broken saved entry on the device is skipped, not fatal', () => {
     expect(readProgress(store({ 'kao2-best-a': '{nope', 'kao2-best-b': win })).best).toHaveProperty('b')
+  })
+
+  it('clearing wipes results, tips, kept battles and skirmish picks, and leaves settings and lab drafts alone', () => {
+    const s = store({ 'kao2-best-a': win, 'kao2-best-b': win, 'kao2-tips': '{"flare":1}', 'kao2-theater': '[]', 'kao2-skirmish': '{}', 'kao-sharp': 'fast', 'kao2-maplab': '{"big":1}', 'kao2-campaignlab': '{}', 'kao2-plans': '{}', 'kao2-replays': '{}' })
+    expect(clearProgress(s)).toBe(2)
+    expect([...s.m.keys()].sort()).toEqual(['kao-sharp', 'kao2-campaignlab', 'kao2-maplab', 'kao2-plans', 'kao2-replays'])
+    expect(readProgress(s)).toEqual({ best: {}, tips: {} })
+    expect(clearProgress(s)).toBe(0)
   })
 })

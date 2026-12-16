@@ -168,6 +168,16 @@ export const UI = {
     broken: 'That code is damaged.',
     close: 'Close',
   },
+  /** Clearing all progress on this device (two steps: a warning sheet, then a confirm). */
+  clear: {
+    open: 'Clear',
+    title: 'Clear progress',
+    warn: 'This wipes every medal, win, ribbon, kept battle and tip on this device. It cannot be undone.',
+    keep: 'Backup first? Use the Backup code to save it.',
+    confirm: 'Clear everything',
+    cancel: 'Keep my progress',
+    done: 'Progress cleared.',
+  },
   /** The ending after the campaign's last operation has no words of its own; only the playtest link. */
   ending: {
     watch: 'Watch the ending',

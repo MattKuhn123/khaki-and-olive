@@ -40,7 +40,7 @@ import { BRIEFINGS, CAMPAIGNS } from './data/briefings'
 import { campaignState, finaleId, isWon, chapterUnlocks, newlyOpened, skirmishUnlocks } from './sim/campaign'
 import { ENDING } from './data/ending'
 import { runEnding } from './ui/ending'
-import { applyProgress, exportCode, parseCode as parseBackup } from './sim/progress-code'
+import { applyProgress, clearProgress, exportCode, parseCode as parseBackup } from './sim/progress-code'
 import { briefingFor, drawBriefMap } from './ui/dossier'
 import { applyTitleLook, paintTitleScene, setTitleSettings, stopTitleScene, titleSettings } from './ui/title'
 import './ui/dossier.css'
@@ -1178,6 +1178,14 @@ $('bkRestore').addEventListener('click', () => {
   if (performance.now() > bkArm) { bkArm = performance.now() + 3000; b.textContent = ut('backup.sure'); b.classList.add('warn'); setTimeout(() => { b.textContent = ut('backup.restore'); b.classList.remove('warn') }, 3000); return }
   bkArm = 0; b.textContent = ut('backup.restore'); b.classList.remove('warn')
   try { applyProgress(localStorage, r.progress); bkMsg(ut('backup.done', { n: r.missions })) } catch (_) { bkMsg(ut('backup.broken')) }
+  if (!$('ms').hidden) renderMissions()
+})
+// clear progress: warning sheet first; nothing is wiped until the red button on it is pressed
+$('clOpen').addEventListener('click', () => { $('cl').hidden = false })
+$('clCancel').addEventListener('click', () => { $('cl').hidden = true })
+$('clConfirm').addEventListener('click', () => {
+  try { clearProgress(localStorage) } catch (_) { /* */ }
+  tipsSeen = {}; $('cl').hidden = true
   if (!$('ms').hidden) renderMissions()
 })
 $('toMissions').addEventListener('click', openMissions); $('endMissions').addEventListener('click', openMissions)
