@@ -1,4 +1,5 @@
 // The browser game: wires the simulation to the screen, the controls and the sound.
+import { medalRoom } from './sim/medal-room'
 import { BIOMES } from './data/biomes'
 import { AUD, audioInit, cycleMusic, MUS, musicOutro, musicSting, musicStop, musicTheme, musicTick, musicTitle, radioAlarm, radioTag, radioVoice, sfx, toggleSound } from './audio/audio'
 import { ACT_LABEL, LINES } from './data/lines'
@@ -940,11 +941,13 @@ const medalDots = (best: any) => `<span class="dmedals">${['speed', 'carnage', '
 function openMissions() {
   musicStop(); running = false; ['brief', 'qm', 'end', 'pf'].forEach(id => ($(id).hidden = true))
   const c0 = fileNo(mission); if (c0 != null) msTab = c0
-  skOpen = isSk(mission)
+  skOpen = isSk(mission); mrOpen = false
   renderMissions(); $('ms').hidden = false
 }
 /** the skirmish sheet is open in place of the campaign index */
 let skOpen = false
+/** the Medal room sheet is open in place of the campaign index */
+let mrOpen = false
 const skFilter: SkFilter = { biome: null, goal: null, tier: null }
 try { Object.assign(skFilter, JSON.parse(localStorage.getItem('kao2-skirmish') || '{}').filter ?? {}) } catch (_) { /* */ }
 /** codes played lately (so Random doesn't deal the same map twice running) */
@@ -981,8 +984,9 @@ function renderMissions() {
   const tabs = [...CAMPAIGNS.map(c => c.tab), ...(loose.length ? [ut('ops.fieldTests')] : [])]
   if (msTab >= tabs.length) msTab = 0
   renderSlips()
-  $('msTabs').hidden = skOpen
+  $('msTabs').hidden = skOpen || mrOpen
   if (skOpen) { renderSkirmish(); return }
+  if (mrOpen) { renderMedalRoom(); return }
   const P = progress()
   $('msTabs').innerHTML = tabs.map((t, i) => `<button type="button" class="ctab${P.chapters[i] === 'locked' ? ' locked' : ''}" role="tab" data-i="${i}" aria-selected="${i === msTab}">${t}</button>`).join('')
   $('msTabs').querySelectorAll<HTMLElement>('.ctab').forEach(b => b.addEventListener('click', () => { msTab = +b.dataset.i!; renderMissions() }))
@@ -1012,13 +1016,28 @@ function renderMissions() {
   $('msSheet').innerHTML = html
   $('msSheet').querySelectorAll<HTMLElement>('.op[data-m]').forEach(b => b.addEventListener('click', () => pickMission(b.dataset.m!)))
 }
-/** Boot camp and Skirmish: slips above the campaign tabs. Boot camp says "start here" until it's been done once. */
+const MR_DISC = ['', 'b', 's', 'g']
+const MR_NAME = () => [ut('medals.speed'), ut('medals.carnage'), ut('medals.thrift')]
+/** The Medal room: one line per operation, three discs (bronze, silver, gold when earned, dashed when not) and its ribbons. */
+let mrRow = ''
+function renderMedalRoom() {
+  const R = medalRoom(MISSIONS, bestOf), nm = MR_NAME()
+  const detail = (r: (typeof R.rows)[number]) => `<div class="mrdetail">${r.medals.map((k, i) => `<p class="${k ? 'on' : ''}"><b>${k ? '✓ ' : ''}${nm[i]}${k ? ` (${['', 'bronze', 'silver', 'gold'][k]})` : ''}</b><span>${r.goals[i]}</span></p>`).join('')}${r.ribbons.map(x => `<p class="${x.on ? 'on' : ''}"><b>${x.on ? '✓ ' : ''}${x.name}</b><span>${x.how}</span></p>`).join('')}</div>`
+  $('msSheet').innerHTML = `<div class="tsmall"><button type="button" class="dlink skback" id="mrBack">${ut('medals.back')}</button></div><h2 class="stencil camp-h">${ut('medals.title')}</h2><p class="camp-line">${ut('medals.count', { on: R.medalsOn, n: R.medalsAll, done: R.ribbonsOn, total: R.ribbonsAll })}</p>`
+    + (R.rows.length ? R.rows.map(r => `<button type="button" class="mrrow${mrRow === r.id ? ' open' : ''}" data-id="${r.id}" aria-expanded="${mrRow === r.id}"><b class="mrname">${r.name.replace(/^Operation\s+/i, '')}</b><span class="mrdiscs">${r.medals.map((k, i) => `<i class="mrdisc ${MR_DISC[k]}" title="${nm[i]}: ${r.goals[i]}"></i>`).join('')}</span><span class="mrribs">${r.ribbons.map(x => `<i class="mrrib${x.on ? ' on' : ''}" title="${x.name}: ${x.how}"><span>${x.name}</span></i>`).join('')}</span>${mrRow === r.id ? detail(r) : ''}</button>`).join('') : `<p class="camp-line">${ut('medals.empty')}</p>`)
+    + `<div class="sheet-foot"><span>${ut('medals.tapRow')}</span></div>`
+  $('mrBack').addEventListener('click', () => { mrOpen = false; renderMissions() })
+  $('msSheet').querySelectorAll<HTMLElement>('.mrrow').forEach(b => b.addEventListener('click', () => { mrRow = mrRow === b.dataset.id ? '' : b.dataset.id!; renderMedalRoom() }))
+}
+/** Boot camp, Skirmish and the Medal room: slips above the campaign tabs. Boot camp says "start here" until it's been done once. */
 function renderSlips() {
   const bootDone = isWon(bestOf(bootcamp.id))
   $('msBoot').innerHTML = `<button type="button" class="op" data-m="${bootcamp.id}"><span>00</span><span><b>${ut('ops.bootCamp')}</b><small>${bootcamp.sub}</small></span><span>${bootDone ? `<span class="soon">${ut('ops.bootDone')}</span>` : `<span class="next">${ut('ops.bootStart')}</span>`}</span></button>`
     + `<button type="button" class="op skslip" id="skSlip" aria-pressed="${skOpen}"><span>?</span><span><b>${ut('ops.skirmishSlip')}</b><small>${ut('ops.skirmishSub')}</small></span><span>${skOpen ? `<span class="soon">${ut('ops.slipOpen')}</span>` : `<span class="next">${ut('ops.slipGo')}</span>`}</span></button>`
+    + `<button type="button" class="op skslip" id="mrSlip" aria-pressed="${mrOpen}"><span>★</span><span><b>${ut('ops.medalSlip')}</b><small>${ut('ops.medalSub')}</small></span><span>${mrOpen ? `<span class="soon">${ut('ops.slipOpen')}</span>` : `<span class="next">${ut('ops.slipGo')}</span>`}</span></button>`
   $('msBoot').querySelector<HTMLElement>('.op')!.addEventListener('click', () => pickMission(bootcamp.id))
-  $('skSlip').addEventListener('click', () => { skOpen = !skOpen; renderMissions() })
+  $('skSlip').addEventListener('click', () => { skOpen = !skOpen; mrOpen = false; renderMissions() })
+  $('mrSlip').addEventListener('click', () => { mrOpen = !mrOpen; skOpen = false; renderMissions() })
 }
 function pickMission(id: string) {
   mission = missionById(id)!; loadout = loadPowers(mission)

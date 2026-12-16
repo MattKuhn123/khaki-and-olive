@@ -75,6 +75,8 @@ export const UI = {
     skirmishSub: 'A new fight every time',
     slipOpen: 'open',
     slipGo: '→',
+    medalSlip: 'Medal room',
+    medalSub: 'Every medal and ribbon you have won',
     chapter: 'Chapter {num} of {total} · {tab}',
     chapterShut: 'Clear chapter {num}, {tab}, first.',
     planning: '(in planning)',
@@ -90,6 +92,17 @@ export const UI = {
     done: '{done} of {total} done',
   },
   /** Backing up campaign progress: one code to copy out and paste back in. */
+  /** The Medal room: the sheet that opens from its slip on the operations screen. */
+  medals: {
+    title: 'Medal room',
+    count: 'Medals {on} of {n} · Ribbons {done} of {total}',
+    empty: 'No operations to show.',
+    speed: 'Speed',
+    carnage: 'Carnage',
+    thrift: 'Thrift',
+    back: '← Operations',
+    tapRow: 'Tap an operation for how each is earned',
+  },
   backup: {
     open: 'Backup',
     title: 'Progress backup',
@@ -272,6 +285,10 @@ export const UI = {
     thriftSilver: 'Silver: {n} or fewer',
     thriftGold: 'Gold: {n} or fewer',
     busterName: 'Tank buster',
+    convoyName: 'Full convoy',
+    bridgeName: 'Bridge holds',
+    convoyHow: 'Every truck arrived',
+    bridgeHow: 'Win, bridge still up',
     busterHow: 'Bazookas killed 2+ tanks',
     bombsName: 'Bombs away',
     bombsHow: 'Airstrike melted 5+',
