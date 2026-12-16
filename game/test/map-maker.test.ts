@@ -173,6 +173,18 @@ describe('The four goals', () => {
     run(s, STATS.targets.charge + 2)
     expect(s.mission.targets!(s)[0].dead).toBe(false)
   })
+  it('a target tells the screen what is happening: idle, charging (ticking) or blocked (olive too close)', () => {
+    const mk = (olive: boolean) => {
+      const s = sim({ goal: { ...testMap().goal, type: 'destroy', targets: [{ name: 'Dump', x: 450, y: 200 }] } })
+      s.script = new Script()
+      const k = place(s, 'khaki', ['rifle'], 450, 230).members[0]; k.hp = k.maxHp = 1e9
+      if (olive) { const o = place(s, 'olive', ['rifle'], 450, 200 - (STATS.targets.guard - 20)).members[0]; o.hp = o.maxHp = 1e9 }
+      return s
+    }
+    const a = mk(false); expect(a.mission.targets!(a)[0].state).toBe('idle'); run(a, 5)
+    expect(a.mission.targets!(a)[0].state).toBe('charging'); expect(a.mission.targets!(a)[0].charge).toBeGreaterThan(0)
+    const b = mk(true); run(b, 5); expect(b.mission.targets!(b)[0].state).toBe('blocked')
+  })
   it(`blasts chip at targets too: ${STATS.targets.hp} points of damage and it goes up`, () => {
     const s = sim({ goal: { ...testMap().goal, type: 'destroy', targets: [{ name: 'Dump', x: 450, y: 200 }] } })
     for (let i = 0; i < 40 && !s.mission.targets!(s)[0].dead; i++) s.explode(450, 200, 44, 130, null, 0.5, 'khaki')

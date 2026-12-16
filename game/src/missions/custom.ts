@@ -186,7 +186,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
   const plainWaves = (m: CustomMap) => oliveSteps(m).every(st => st.when.k === 'time' && isForce(st))
   const forceCount = (m: CustomMap) => oliveSteps(m).filter(isForce).length
   const convoyOf = (sim: Sim): Convoy | null => sim.ms.convoy ?? null
-  const targetsOf = (sim: Sim): { name: string; x: number; y: number; hp: number; charge: number; dead: boolean; warned: boolean }[] => sim.ms.targets ?? []
+  const targetsOf = (sim: Sim): { name: string; x: number; y: number; hp: number; charge: number; dead: boolean; warned: boolean; state?: 'idle' | 'charging' | 'blocked' }[] => sim.ms.targets ?? []
   const spansOf = (sim: Sim): Span[] => sim.ms.spans ?? []
   /** phase-two objectives still to show up, soonest first */
   const laterOf = (sim: Sim): { p: CustomMap['points'][number]; held: number }[] => sim.ms.later ?? []
@@ -339,6 +339,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       if (t.dead) continue
       const men = sim.units.some(u => u.alive && u.side === 'khaki' && !u.armored && !isCargo(u) && Math.hypot(u.x - t.x, u.y - t.y) < C.reach)
       const guard = sim.units.some(u => u.alive && u.side === 'olive' && Math.hypot(u.x - t.x, u.y - t.y) < C.guard)
+      t.state = men && !guard ? 'charging' : men ? 'blocked' : 'idle'
       if (men && !guard) {
         t.charge += dt
         if (!t.warned) { t.warned = true; sim.alert('CMD', line(LINES.mission.charges, { target: t.name, secs: C.charge }), 'charges') }
@@ -641,7 +642,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       return out
     },
     sectorSpots(sim) { return targetsOf(sim).filter(t => !t.dead) },
-    targets(sim) { const rig = M().beam?.target; return targetsOf(sim).map((t, i) => ({ name: t.name, x: t.x, y: t.y, hp: t.hp, maxHp: STATS.targets.hp, charge: t.charge / STATS.targets.charge, dead: t.dead, ...(i === rig ? { rig: true } : {}) })) },
+    targets(sim) { const rig = M().beam?.target; return targetsOf(sim).map((t, i) => ({ name: t.name, x: t.x, y: t.y, hp: t.hp, maxHp: STATS.targets.hp, charge: t.charge / STATS.targets.charge, dead: t.dead, state: t.state ?? 'idle', ...(i === rig ? { rig: true } : {}) })) },
     beam(sim) { return sim.ms.targets ? beamView(sim) : null },
     hud(sim): Chip[] {
       const m = M(), g = goalOf(m), chips: Chip[] = []
