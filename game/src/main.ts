@@ -1,6 +1,8 @@
 // The browser game: wires the simulation to the screen, the controls and the sound.
 import { medalRoom } from './sim/medal-room'
 import { soundtrack } from './sim/soundtrack'
+import { intelFile, medalsMissing } from './sim/intel'
+import { mountBlueprint, partsToSegments } from './render/blueprint'
 import { BIOMES } from './data/biomes'
 import { AUD, audioInit, cycleMusic, MUS, musicAnalyser, musicOutro, musicSting, musicStop, musicTheme, musicTick, musicTitle, radioAlarm, radioTag, radioVoice, sfx, toggleSound } from './audio/audio'
 import { ACT_LABEL, LINES } from './data/lines'
@@ -431,6 +433,7 @@ function endGame(result: 'win' | 'lose') {
   const d = mission.coach ? { medals: [], ribbons: [], score: 0 } as unknown as ReturnType<typeof reportData> : reportData(sim)
   // a skirmish keeps nothing: medals for fun, measured against nothing saved
   const before = progress(), best = isSk(mission) ? {} as any : bestOf(mission.id), news: string[] = []
+  const intelBefore = new Set(intelFile(MISSIONS, bestOf).filter(r => r.unlocked).map(r => r.id))
   if (win) best.won = true
   // ribbon colours for each medal, so the three read apart at a glance
   const MC: Record<string, string> = { speed: '#2f5d8a', carnage: '#b0362a', thrift: '#4a5629' }
@@ -443,13 +446,14 @@ function endGame(result: 'win' | 'lose') {
   $('ribbons').innerHTML = d.ribbons.map((r, i) => { if (r.on && !best.ribbons.includes(r.id)) best.ribbons.push(r.id); const [r1, r2] = RIB[i % RIB.length]; return `<div class="drib ${r.on ? 'on' : ''}" style="--r1:${r1};--r2:${r2}"><i></i><span><b>${r.name}</b> · <small>${r.how}</small></span></div>` }).join('')
   $('ribCount').textContent = ut('report.commendations', { on: d.ribbons.filter(r => r.on).length, n: d.ribbons.length })
   if (!isSk(mission)) try { localStorage.setItem(`kao2-best-${mission.id}`, JSON.stringify(best)) } catch (_) { /* */ }
+  const intelNew = isSk(mission) ? [] : intelFile(MISSIONS, bestOf).filter(r => r.unlocked && !intelBefore.has(r.id)).map(r => ut('report.intelNew', { name: r.intel.name }))
   // what this win opened in the campaign
   const opened = newlyOpened(before, progress()).map(id => {
     const ci = CAMPAIGNS.findIndex(c => c.slots.some(s => 'mission' in s && s.mission === id)), M = MISSIONS.find(m => m.id === id)!
     return ci > 0 && before.chapters[ci] === 'locked' ? ut('report.chapterOpen', { num: roman(ci + 1), tab: CAMPAIGNS[ci].tab }) : ut('report.opOpen', { name: M.name.replace(/^Operation\s+/i, '') })
   })
   if (mission.coach) { $('medals').innerHTML = ''; $('ribbons').innerHTML = ''; $('ribCount').textContent = '' }
-  $('bestNote').textContent = isSk(mission) ? '' : [news.length ? ut('report.newBest', { list: news.join(', ') }) : '', ...opened.map(o => o + '!')].filter(Boolean).join(' · ')
+  $('bestNote').textContent = isSk(mission) ? '' : [news.length ? ut('report.newBest', { list: news.join(', ') }) : '', ...opened.map(o => o + '!'), ...intelNew].filter(Boolean).join(' · ')
   $('endMissions').textContent = ut(isSk(mission) ? 'report.skirmish' : 'report.operations'); $('skNew').hidden = !isSk(mission)
   // winning the flagged finale plays the ending; the report follows it
   if (win && !isSk(mission) && !mission.coach && finaleId(CAMPAIGNS) === mission.id) { const frame = grabFrame(); setTimeout(() => startEnding(true, frame), ENDING.delay * 1000) }
@@ -945,7 +949,7 @@ const medalDots = (best: any) => `<span class="dmedals">${['speed', 'carnage', '
 function openMissions() {
   musicStop(); running = false; ['brief', 'qm', 'end', 'pf'].forEach(id => ($(id).hidden = true))
   const c0 = fileNo(mission); if (c0 != null) msTab = c0
-  skOpen = isSk(mission); mrOpen = false; thOpen = false; muOpen = false
+  skOpen = isSk(mission); mrOpen = false; thOpen = false; muOpen = false; ioOpen = false
   renderMissions(); $('ms').hidden = false
 }
 /** the skirmish sheet is open in place of the campaign index */
@@ -956,6 +960,8 @@ let mrOpen = false
 let thOpen = false
 /** the Soundtrack sheet is open in place of the campaign index, and the song playing on it */
 let muOpen = false, muPlaying = ''
+/** the Intel sheet is open in place of the campaign index, which file is showing, and the running blueprint viewer */
+let ioOpen = false, ioSel = '', ioView: ReturnType<typeof mountBlueprint> | null = null
 const skFilter: SkFilter = { biome: null, goal: null, tier: null }
 try { Object.assign(skFilter, JSON.parse(localStorage.getItem('kao2-skirmish') || '{}').filter ?? {}) } catch (_) { /* */ }
 /** codes played lately (so Random doesn't deal the same map twice running) */
@@ -998,13 +1004,15 @@ function renderMissions() {
   const loose = MISSIONS.filter(M => fileNo(M) == null)
   const tabs = [...CAMPAIGNS.map(c => c.tab), ...(loose.length ? [ut('ops.fieldTests')] : [])]
   if (msTab >= tabs.length) msTab = 0
-  renderSlips()
-  $('msTabs').hidden = skOpen || mrOpen || thOpen || muOpen
+  renderSlips(); $('msBoot').classList.toggle('iohide', ioOpen)
+  $('msTabs').hidden = skOpen || mrOpen || thOpen || muOpen || ioOpen
+  if (ioView) { ioView.stop(); ioView = null }
   if (!muOpen && muPlaying) { muPlaying = ''; musicStop() }
   if (skOpen) { renderSkirmish(); return }
   if (mrOpen) { renderMedalRoom(); return }
   if (thOpen) { renderTheaterSheet(); return }
   if (muOpen) { renderSoundtrack(); return }
+  if (ioOpen) { renderIntel(); return }
   const P = progress()
   $('msTabs').innerHTML = tabs.map((t, i) => `<button type="button" class="ctab${P.chapters[i] === 'locked' ? ' locked' : ''}" role="tab" data-i="${i}" aria-selected="${i === msTab}">${t}</button>`).join('')
   $('msTabs').querySelectorAll<HTMLElement>('.ctab').forEach(b => b.addEventListener('click', () => { msTab = +b.dataset.i!; renderMissions() }))
@@ -1112,6 +1120,22 @@ function renderSoundtrack() {
     renderSoundtrack()
   }))
 }
+/** The Intel file: a blueprint you can spin and zoom, its code name and what the Khaki think it is. Files open when their operation is won with all three medals. */
+function renderIntel() {
+  if (ioView) { ioView.stop(); ioView = null }
+  const F = intelFile(MISSIONS, bestOf), on = F.filter(r => r.unlocked).length
+  const cur = F.find(r => r.id === ioSel) ?? F.find(r => r.unlocked) ?? F[0]; ioSel = cur?.id ?? ''
+  const medalName = (k: string) => ut('medals.' + k)
+  const lockNote = (r: (typeof F)[number]) => { const n = r.from.replace(/^Operation\s+/i, ''); return r.won && r.missing.length ? ut('intel.lockedLeft', { name: n, list: r.missing.map(medalName).join(', ') }) : ut('intel.locked', { name: n }) }
+  const body = !cur ? `<p class="camp-line">${ut('intel.empty')}</p>` : cur.unlocked
+    ? `<div class="iobody"><div class="iowrap"><canvas class="ioview" id="ioView" aria-label="${cur.intel.name}"></canvas><button type="button" class="dlink ioreset" id="ioReset">${ut('intel.reset')}</button></div><div class="iotext"><h3 class="stencil ioname">${cur.intel.name}</h3><p class="iotag">${cur.intel.tag}</p><p class="ioguess"><b>${ut('intel.guess')}</b> ${cur.intel.guess}</p><p class="iohint">${ut('intel.hint')}</p></div></div>`
+    : `<div class="iobody"><div class="iowrap iosealed"><span>${ut('intel.sealed')}</span></div><div class="iotext"><h3 class="stencil ioname">${ut('intel.sealed')}</h3><p class="ioguess">${lockNote(cur)}</p></div></div>`
+  $('msSheet').innerHTML = `<div class="iohead"><button type="button" class="dlink skback" id="ioBack">${ut('intel.back')}</button><h2 class="stencil camp-h">${ut('intel.title')}</h2><span class="camp-line">${ut('intel.count', { on, n: F.length })}</span></div>`
+    + `<div class="iochips">${F.map(r => `<button type="button" class="iochip${r.id === ioSel ? ' on' : ''}${r.unlocked ? '' : ' locked'}" data-id="${r.id}">${r.unlocked ? r.intel.name.replace(/^Object\s+/i, '') : '🔒'}</button>`).join('')}</div>` + body
+  $('ioBack').addEventListener('click', () => { ioOpen = false; renderMissions() })
+  $('msSheet').querySelectorAll<HTMLElement>('.iochip').forEach(b => b.addEventListener('click', () => { ioSel = b.dataset.id!; renderIntel() }))
+  if (cur?.unlocked) { ioView = mountBlueprint($('ioView') as HTMLCanvasElement, partsToSegments(cur.intel.parts)); $('ioReset').addEventListener('click', () => ioView?.reset()) }
+}
 /** Boot camp, Skirmish and the Medal room: slips above the campaign tabs. Boot camp says "start here" until it's been done once. */
 function renderSlips() {
   const bootDone = isWon(bestOf(bootcamp.id))
@@ -1119,12 +1143,14 @@ function renderSlips() {
     + `<button type="button" class="op skslip" id="skSlip" aria-pressed="${skOpen}"><span>?</span><span><b>${ut('ops.skirmishSlip')}</b><small>${ut('ops.skirmishSub')}</small></span><span>${skOpen ? `<span class="soon">${ut('ops.slipOpen')}</span>` : `<span class="next">${ut('ops.slipGo')}</span>`}</span></button>`
     + `<button type="button" class="op skslip" id="mrSlip" aria-pressed="${mrOpen}"><span>★</span><span><b>${ut('ops.medalSlip')}</b><small>${ut('ops.medalSub')}</small></span><span>${mrOpen ? `<span class="soon">${ut('ops.slipOpen')}</span>` : `<span class="next">${ut('ops.slipGo')}</span>`}</span></button>`
     + `<button type="button" class="op skslip" id="muSlip" aria-pressed="${muOpen}"><span>♪</span><span><b>${ut('ops.musicSlip')}</b><small>${ut('ops.musicSub')}</small></span><span>${muOpen ? `<span class="soon">${ut('ops.slipOpen')}</span>` : `<span class="next">${ut('ops.slipGo')}</span>`}</span></button>`
+    + `<button type="button" class="op skslip" id="ioSlip" aria-pressed="${ioOpen}"><span>◫</span><span><b>${ut('ops.intelSlip')}</b><small>${ut('ops.intelSub')}</small></span><span>${ioOpen ? `<span class="soon">${ut('ops.slipOpen')}</span>` : `<span class="next">${ut('ops.slipGo')}</span>`}</span></button>`
     + `<button type="button" class="op skslip" id="thSlip" aria-pressed="${thOpen}"><span>▶</span><span><b>${ut('ops.theaterSlip')}</b><small>${ut('ops.theaterSub')}</small></span><span>${thOpen ? `<span class="soon">${ut('ops.slipOpen')}</span>` : `<span class="next">${ut('ops.slipGo')}</span>`}</span></button>`
   $('msBoot').querySelector<HTMLElement>('.op')!.addEventListener('click', () => pickMission(bootcamp.id))
-  $('skSlip').addEventListener('click', () => { skOpen = !skOpen; mrOpen = thOpen = muOpen = false; renderMissions() })
-  $('mrSlip').addEventListener('click', () => { mrOpen = !mrOpen; skOpen = thOpen = muOpen = false; renderMissions() })
-  $('muSlip').addEventListener('click', () => { muOpen = !muOpen; skOpen = mrOpen = thOpen = false; renderMissions() })
-  $('thSlip').addEventListener('click', () => { thOpen = !thOpen; skOpen = mrOpen = muOpen = false; renderMissions() })
+  $('skSlip').addEventListener('click', () => { skOpen = !skOpen; mrOpen = thOpen = muOpen = ioOpen = false; renderMissions() })
+  $('mrSlip').addEventListener('click', () => { mrOpen = !mrOpen; skOpen = thOpen = muOpen = ioOpen = false; renderMissions() })
+  $('muSlip').addEventListener('click', () => { muOpen = !muOpen; skOpen = mrOpen = thOpen = ioOpen = false; renderMissions() })
+  $('ioSlip').addEventListener('click', () => { ioOpen = !ioOpen; skOpen = mrOpen = thOpen = muOpen = false; renderMissions() })
+  $('thSlip').addEventListener('click', () => { thOpen = !thOpen; skOpen = mrOpen = muOpen = ioOpen = false; renderMissions() })
 }
 function pickMission(id: string) {
   if (muPlaying) { muPlaying = ''; musicStop() }

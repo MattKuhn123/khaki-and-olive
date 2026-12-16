@@ -149,6 +149,8 @@ export interface CustomMap extends MapBase {
   biome: Biome
   /** the song behind the mission: an id from data/songs.ts (left out: the ground's usual song) */
   music?: string
+  /** the intel (an id from data/intel.ts) this map can unlock: win it with all three medals */
+  intel?: string
   size: { w: number; h: number }
   lines: PaintLine[]
   areas: PaintArea[]
@@ -475,6 +477,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       sub: 'Dry wadi crossing',
       biome: 'desert',
       music: 'theme1',
+      intel: 'spoon',
       size: { w: 1500, h: 950 },
       // everyday objects, scenery only (world bible: relics + wrong-sized landscape)
       props: [{ k: 'ring', x: 200, y: 440, r: 140, a: 0 }, { k: 'cap', x: 1140, y: 830, r: 30, a: 25 }],
@@ -592,6 +595,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       sub: 'Alpine pass',
       biome: 'alpine',
       music: 'theme2',
+      intel: 'thumbtack',
       size: { w: 1500, h: 950 },
       // everyday objects, scenery only (world bible: relics + wrong-sized landscape)
       props: [{ k: 'marble', x: 260, y: 300, r: 85, a: 0 }, { k: 'match', x: 1360, y: 440, r: 60, a: -20 }],
@@ -754,6 +758,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       sub: 'Bayou crossing',
       biome: 'swamp',
       music: 'ironColumn',
+      intel: 'pencil',
       size: { w: 1500, h: 950 },
       // everyday objects, scenery only (world bible: relics + wrong-sized landscape)
       props: [{ k: 'groove', x: 1120, y: 840, r: 160, a: 0 }, { k: 'button', x: 900, y: 760, r: 26, a: 0 }],
@@ -846,6 +851,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       sub: 'River barges',
       biome: 'swamp',
       music: 'swamp5',
+      intel: 'mug',
       size: { w: 1500, h: 950 },
       sectors: { xs: [300, 600, 920, 1200], ys: [300, 470, 700] },
       lines: [
@@ -931,6 +937,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       sub: 'Canal town',
       biome: 'urban',
       music: 'theme4',
+      intel: 'key',
       size: { w: 1500, h: 950 },
       // everyday objects, scenery only (world bible: relics + wrong-sized landscape)
       props: [{ k: 'can', x: 1360, y: 700, r: 80, a: 0 }, { k: 'coin', x: 750, y: 520, r: 40, a: 0 }],
@@ -1041,6 +1048,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       sub: 'Oil fields',
       biome: 'desert',
       music: 'desert2',
+      intel: 'clothespin',
       size: { w: 2400, h: 1600 },
       sectors: { xs: [360, 720, 1080, 1440, 1800, 2160], ys: [320, 640, 960, 1280] },
       lines: [
@@ -1158,6 +1166,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       sub: 'Minefield',
       biome: 'desert',
       music: 'desert5',
+      intel: 'fork',
       size: { w: 2400, h: 1600 },
       sectors: { xs: [400, 800, 1200, 1600, 2000], ys: [400, 800, 1200] },
       lines: [
@@ -1315,6 +1324,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       sub: 'Village',
       biome: 'urban',
       music: 'urban2',
+      intel: 'screw',
       size: { w: 2400, h: 1600 },
       sectors: { xs: [400, 800, 1200, 1600, 2000], ys: [400, 800, 1200] },
       lines: [
@@ -1474,6 +1484,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       sub: 'Bayou bridge',
       biome: 'swamp',
       music: 'swamp4',
+      intel: 'spool',
       size: { w: 2400, h: 1600 },
       sectors: { xs: [400, 800, 1200, 1600, 2000], ys: [400, 800, 1200] },
       lines: [
@@ -1632,6 +1643,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       sub: 'Wire belt',
       biome: 'alpine',
       music: 'song-song-7',
+      intel: 'paperclip',
       size: { w: 2400, h: 1600 },
       sectors: { xs: [400, 800, 1200, 1600, 2000], ys: [400, 800, 1200] },
       lines: [
@@ -1784,6 +1796,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       sub: 'Steel ring',
       biome: 'desert',
       music: 'desert3',
+      intel: 'nut',
       size: { w: 2400, h: 1600 },
       sectors: { xs: [400, 800, 1200, 1600, 2000], ys: [400, 800, 1200] },
       lines: [
@@ -1961,6 +1974,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       sub: 'Causeway',
       biome: 'swamp',
       music: 'swamp2',
+      intel: 'comb',
       size: { w: 2400, h: 1600 },
       sectors: { xs: [400, 800, 1200, 1600, 2000], ys: [400, 800, 1200] },
       lines: [
@@ -2109,6 +2123,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       sub: 'Steel in the pass',
       biome: 'alpine',
       music: 'alpine4',
+      intel: 'dice',
       size: { w: 2400, h: 1600 },
       sectors: { xs: [400, 800, 1200, 1600, 2000], ys: [400, 800, 1200] },
       lines: [
@@ -2258,6 +2273,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       sub: 'Ravine ford',
       biome: 'desert',
       music: 'desert4',
+      intel: 'funnel',
       size: { w: 2400, h: 1600 },
       sectors: { xs: [400, 800, 1200, 1600, 2000], ys: [400, 800, 1200] },
       lines: [
@@ -2411,6 +2427,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       sub: 'House to house',
       biome: 'urban',
       music: 'urban3',
+      intel: 'thimble',
       size: { w: 2400, h: 1600 },
       sectors: { xs: [400, 800, 1200, 1600, 2000], ys: [400, 800, 1200] },
       lines: [
@@ -2593,6 +2610,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       sub: 'Main bridge',
       biome: 'swamp',
       music: 'swamp3',
+      intel: 'hammer',
       size: { w: 2400, h: 1600 },
       sectors: { xs: [400, 800, 1200, 1600, 2000], ys: [400, 800, 1200] },
       lines: [
@@ -2745,6 +2763,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       sub: 'The Narrows',
       biome: 'alpine',
       music: 'alpine3',
+      intel: 'dominoes',
       size: { w: 2400, h: 1600 },
       sectors: { xs: [400, 800, 1150, 1500, 1900], ys: [400, 800, 1200] },
       lines: [
@@ -2916,6 +2935,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       sub: 'The Field',
       biome: 'desert',
       music: 'finale',
+      intel: 'flashlight',
       size: { w: 2400, h: 1600 },
       sectors: { xs: [400, 800, 1200, 1600, 2000], ys: [400, 800, 1200] },
       lines: [

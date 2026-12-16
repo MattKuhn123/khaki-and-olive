@@ -73,7 +73,7 @@ jobs:
           cp balance-report.md /tmp/report.md
           git checkout -- balance-report.md 2>/dev/null || true
           git checkout -B "$BRANCH"
-          git add -A -- . ../play ../sfx ../units ../hud ../powers ../maps ../campaign ../title ../music ../radio ../menus ../terrain
+          git add -A -- . ../play ../sfx ../units ../hud ../powers ../maps ../campaign ../title ../music ../radio ../intel ../menus ../terrain
           if git diff --cached --quiet; then echo "Badges unchanged."; exit 0; fi
           git commit -q -m "Balance badges measured on $sha"
           git push --force origin "$BRANCH"

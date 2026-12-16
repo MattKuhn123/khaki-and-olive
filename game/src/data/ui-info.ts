@@ -64,7 +64,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
     title: 'Operations list', note: 'The campaign index: a tab per chapter, with boot camp and Skirmish slips above.',
     lines: {
       header: 'Top of the operations screen', bootCamp: 'Boot camp slip', bootDone: 'Boot camp slip, once done', bootStart: 'Boot camp slip, until done',
-      skirmishSlip: 'Skirmish slip', skirmishSub: 'Skirmish slip, small line', slipOpen: 'Skirmish slip while its sheet is open', slipGo: 'Skirmish slip, right edge', medalSlip: 'Medal room slip', medalSub: 'Medal room slip, small line', theaterSlip: 'Theater slip', theaterSub: 'Theater slip, small line', musicSlip: 'Soundtrack slip', musicSub: 'Soundtrack slip, small line',
+      skirmishSlip: 'Skirmish slip', skirmishSub: 'Skirmish slip, small line', slipOpen: 'Skirmish slip while its sheet is open', slipGo: 'Skirmish slip, right edge', medalSlip: 'Medal room slip', medalSub: 'Medal room slip, small line', theaterSlip: 'Theater slip', theaterSub: 'Theater slip, small line', musicSlip: 'Soundtrack slip', musicSub: 'Soundtrack slip, small line', intelSlip: 'Intel slip', intelSub: 'Intel slip, small line',
       chapter: ['Small line over a chapter title', 'num', 'total', 'tab'], chapterShut: ['A chapter still locked', 'num', 'tab'],
       planning: 'A slot with no mission built yet', soon: 'Right edge of that slot', locked: 'Right edge of a locked operation', next: 'Right edge of the operation to play next',
       fieldTests: 'Tab for maps no campaign lists, and its title', unassigned: 'Small line over that title', fieldTestsLine: 'Line under that title',
@@ -83,6 +83,14 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
     lines: {
       title: 'Heading of the sheet', count: ['Line under the heading', 'on', 'n'], empty: 'When there is nothing to list', back: 'Back link at the top of the sheet', tapRow: 'Small hint at the bottom',
       locked: ['Under a song not yet unlocked', 'name'], playing: 'Mark on the song that is playing',
+    },
+  },
+  intel: {
+    title: 'Intel', note: 'The sheet opened from the Intel slip on the operations screen: blueprints of odd objects, opened by winning an operation with all three medals.',
+    lines: {
+      title: 'Heading of the sheet', count: ['Line under the heading', 'on', 'n'], empty: 'When there is nothing to list', back: 'Back link at the top of the sheet',
+      hint: 'Small hint under the blueprint', reset: 'Button that turns the blueprint back to the start', locked: ['Under a file not yet opened, before its operation is won', 'name'],
+      lockedLeft: ['Under a file not yet opened, once its operation is won', 'name', 'list'], guess: 'Small heading above what the Khaki think the object is', sealed: 'Name shown on a file not yet opened',
     },
   },
   theater: {
@@ -160,7 +168,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
     title: 'After-action report', note: 'Form AAR-1: stamp, stats, medals and commendations.',
     lines: {
       top: 'Top right', form: 'Form number', title: 'Form title', eyebrowTraining: 'Top left, boot camp', eyebrowFieldTest: ['Top left, a map no campaign lists', 'biome'], eyebrow: ['Top left, a campaign mission', 'tab', 'num'],
-      secured: 'Stamp after a win', failed: 'Stamp after a loss', time: 'Stats line', specialsLost: 'Stats line', oliveLost: 'Stats line',
+      intelNew: ['Line on the report when a win opens intel', 'name'], secured: 'Stamp after a win', failed: 'Stamp after a loss', time: 'Stats line', specialsLost: 'Stats line', oliveLost: 'Stats line',
       commendations: ['Heading over the ribbons', 'on', 'n'], newBest: ['Pencilled note after a better medal', 'list'], chapterOpen: ['Pencilled note: a chapter opened', 'num', 'tab'], opOpen: ['Pencilled note: an operation opened', 'name'],
       operations: 'Button back to the operations', skirmish: 'The same button after a skirmish', watch: 'Replay button', newMap: 'Skirmish button', again: 'Replay button',
       medalSpeed: 'Medal name', medalCarnage: 'Medal name', medalThrift: 'Medal name', noWin: 'Under a medal after a loss', winToEarn: 'Under a medal you cannot earn yet', topMarks: 'Under a gold medal',
