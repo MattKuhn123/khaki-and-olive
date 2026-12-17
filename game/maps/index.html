@@ -84,6 +84,10 @@ aside{min-height:0;display:flex;flex-direction:column;gap:8px;background:var(--p
 .tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:6px 5px;min-height:30px;font-size:13px;letter-spacing:.02em;color:var(--muted)}
 .tabs button[aria-selected=true]{color:var(--khaki);border-bottom-color:var(--khaki)}
 .tabs button .dot{color:var(--alert);margin-left:2px}
+.tabs.sub{border-bottom:0;margin-top:2px}
+.tabs.sub button{font-size:12px;border:1px solid var(--line);border-radius:4px;padding:3px 8px;min-height:26px;margin:0 2px 4px 0}
+.tabs.sub button[aria-selected=true]{border-color:var(--khaki)}
+.tabs[hidden]{display:none}
 #pane{flex:1;min-height:0;overflow:auto;padding-right:4px;display:flex;flex-direction:column;gap:4px}
 #pane>*{flex-shrink:0}
 #pane h3{margin:10px 0 2px;font:600 12px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
@@ -193,13 +197,14 @@ table.rep td{padding:3px 4px;text-align:right;border-top:1px solid var(--line);f
   <aside>
     <div>
       <h1>Map Lab</h1>
-      <p class="note">Move objectives, cover, sector lines and olive, script olive's steps (boot camp: its drills and every line Command says), and mark up the briefing folder (Briefing tab). Everything runs on the real game. Changes stay in this browser until you press Send to game. An orange mark shows a change.</p>
+      <p class="note">Move objectives, cover, sector lines and olive, script olive's steps (boot camp: its drills and every line Command says), and mark up the briefing folder (Story tab, Marks). Everything runs on the real game. Changes stay in this browser until you press Send to game. An orange mark shows a change.</p>
     </div>
     <div class="btns"><button class="primary" id="send" title="Opens a GitHub issue with your changes; it gets a pull request link">Send to game</button><button id="copy">Copy settings</button><button id="reset">Reset this mission</button></div>
     <div id="changed"></div>
     <div id="copied" role="status"></div>
     <textarea id="copytext" hidden aria-label="Settings to copy"></textarea>
     <div class="tabs" role="tablist" id="tabs"></div>
+    <div class="tabs sub" role="tablist" id="subtabs" hidden></div>
     <div id="pane" role="tabpanel"></div>
   </aside>
 </div>

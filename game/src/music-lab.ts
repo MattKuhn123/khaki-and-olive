@@ -116,7 +116,7 @@ function buildThemes() {
     }
     const usedHtml = used.length
       ? `<p class="used">Plays in: ${used.slice(0, 5).map(u => esc(u.name) + (u.picks ? '' : ' <span class="ok">(by default)</span>')).join(', ')}${used.length > 5 ? ` <span class="ok">and ${used.length - 5} more</span>` : ''}</p>`
-      : '<p class="used none">Not used anywhere yet. Pick it in a map\'s Mission tab (map lab) or in the title lab.</p>'
+      : '<p class="used none">Not used anywhere yet. Pick it in a map\'s Story tab (map lab) or in the title lab.</p>'
     const sure = confirming.has(id)
     card.innerHTML = `<div class="head"><input class="name" data-name="${id}" value="${esc(t.name)}" aria-label="Song name" maxlength="40"><div class="btns">`
       + `<button class="primary" data-play="${id}">${playing === id ? '■ Stop' : '▶ Play'}</button>` + outBtns(t.hash)
