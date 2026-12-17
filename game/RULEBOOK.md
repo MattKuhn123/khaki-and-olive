@@ -120,6 +120,10 @@ Regenerate with `npm run rulebook`.
 
 - ✓ Switching codes is an order a saved game keeps, so watching it back plays out the same
 
+## Cheat codes: found in the console
+
+- ✓ Clicking the Codes box prints every valid code with console.log
+
 ## Pillboxes
 
 - ✓ Come manned: 2 olive men carrying what the map maker picked (MG or bazooka)

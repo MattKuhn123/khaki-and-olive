@@ -112,3 +112,11 @@ describe('Cheat codes: battle records', () => {
     expect(sim.cheats).toEqual(['GIANTS', 'IRONMEN']); expect(sim.log.some(([, c]) => c.c === 'cheat')).toBe(true)
   })
 })
+
+describe('Cheat codes: found in the console', () => {
+  it('clicking the Codes box prints every valid code with console.log', async () => {
+    const { readFileSync } = await import('node:fs')
+    const src = readFileSync('src/main.ts', 'utf8')
+    expect(src).toMatch(/\$\('codeIn'\)\.addEventListener\('focus', \(\) => console\.log\([^\n]*CHEAT_IDS/)
+  })
+})
