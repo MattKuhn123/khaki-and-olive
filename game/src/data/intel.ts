@@ -39,7 +39,7 @@ export const INTELS: Record<string, Intel> = {
     parts: [
       { k: 'cyl', x: 0, y: 20, z: 0, r: 30, h: 6 },
       { k: 'cyl', x: 0, y: -2, z: 0, r: 4, h: 40 },
-      { k: 'cyl', x: 0, y: -34, z: 0, r: 4, h: 24, r2: 0.5 },
+      { k: 'cyl', x: 0, y: -34, z: 0, r: 0.5, h: 24, r2: 4 },
     ],
   },
   pencil: {
@@ -50,7 +50,7 @@ export const INTELS: Record<string, Intel> = {
       { k: 'cyl', x: 0, y: 0, z: 0, r: 10, h: 100, axis: 'y' },
       { k: 'cyl', x: 0, y: 57, z: 0, r: 10, h: 14, axis: 'y' },
       { k: 'ring', x: 0, y: 50, z: 0, r: 10.5, t: 2, axis: 'y' },
-      { k: 'cyl', x: 0, y: -56, z: 0, r: 10, h: 12, axis: 'y', r2: 1 },
+      { k: 'cyl', x: 0, y: -56, z: 0, r: 1, h: 12, axis: 'y', r2: 10 },
       { k: 'sphere', x: 0, y: -64, z: 0, r: 2 },
     ],
   },
@@ -109,7 +109,7 @@ export const INTELS: Record<string, Intel> = {
       { k: 'cyl', x: 0, y: 40, z: 0, r: 20, h: 10 },
       { k: 'box', x: 0, y: 46, z: 0, w: 30, h: 3, d: 4 },
       { k: 'cyl', x: 0, y: 0, z: 0, r: 6, h: 70 },
-      { k: 'cyl', x: 0, y: -43, z: 0, r: 6, h: 16, r2: 1 },
+      { k: 'cyl', x: 0, y: -43, z: 0, r: 1, h: 16, r2: 6 },
       { k: 'ring', x: 0, y: -25, z: 0, r: 7, t: 1.5, axis: 'y' },
       { k: 'ring', x: 0, y: -10, z: 0, r: 7, t: 1.5, axis: 'y' },
       { k: 'ring', x: 0, y: 5, z: 0, r: 7, t: 1.5, axis: 'y' },
