@@ -429,10 +429,10 @@ export class Renderer {
   private drawTank(s: Unit, ghost = false) {
     const ctx = this.ctx, v = this.vis.get(s); if (!v) return
     // a smaller tank (a light tank) is drawn smaller, by its body size against the standard tank's
-    const k = this.TS * (rowOf(s.kind).size / STATS.units.tank.size), kd = s.side === 'khaki'
+    const k = this.TS * F.tankSizeOf(s.kind) * (rowOf(s.kind).size / STATS.units.tank.size), kd = s.side === 'khaki'
     ctx.save(); ctx.translate(s.x - Math.cos(v.turret) * v.kick * 1.6 * k, s.y - Math.sin(v.turret) * v.kick * 0.8 * k); ctx.scale(k, k)
     if (ghost) ctx.globalAlpha = 0.62
-    F.setCtx(ctx); F.tankArrow(v.hull, v.P); F.drawTank(v.hull, v.turret, v.P, v.tread, v.kick)
+    F.setCtx(ctx); F.tankArrow(v.hull, v.P); F.drawTank(v.hull, v.turret, v.P, v.tread, v.kick, 0, F.tankLookOf(s.kind))
     ctx.restore()
     if (s.hp < s.maxHp) { const w = 28 * k, f = Math.max(0, s.hp / s.maxHp), y = s.y - 26 * k; ctx.fillStyle = 'rgba(20,22,16,.7)'; ctx.fillRect(s.x - w / 2, y, w, 3.5 * k); ctx.fillStyle = f > 0.4 ? (kd ? '#cdb47b' : '#93a35a') : '#e27a3b'; ctx.fillRect(s.x - w / 2, y, w * f, 3.5 * k) }
   }

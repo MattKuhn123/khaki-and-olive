@@ -3,7 +3,7 @@
 // the context set with setCtx(), in local coordinates where the figure's feet sit at
 // (0, 0), up is -y, and side views face +x.
 
-import { LOOK, type Hat, type IconMark, type IconShape, type Kit, type Shared, type UnitIcon } from '../data/look'
+import { LOOK, type Hat, type IconMark, type IconShape, type Kit, type Shared, type TankLook, type UnitIcon } from '../data/look'
 import { bodyOf } from '../data/stats'
 
 const TAU = Math.PI * 2
@@ -877,8 +877,8 @@ export function drawHelmet(P: Pal, kind = 'rifle') {
 
 // ---------- tanks: a 3D box hull on a top-down table ----------
 // hull and turret are angles; kick recoils the barrel; melt (0..1) sags a burning wreck.
-export function drawTank(hull: number, turret: number, P: Pal, tread: number, kick: number, melt = 0) {
-  const TK = LOOK.tank, K = 0.5, ch = Math.cos(hull), sh = Math.sin(hull), hz = 1 - melt * 0.85
+export function drawTank(hull: number, turret: number, P: Pal, tread: number, kick: number, melt = 0, TK: TankLook = LOOK.tank) {
+  const K = 0.5, ch = Math.cos(hull), sh = Math.sin(hull), hz = 1 - melt * 0.85
   const frame = (ox: number, oy: number, c: number, s: number) => (fx: number, fy: number, z: number) => [ox + fx * c - fy * s, oy + (fx * s + fy * c) * K - z * hz]
   const pt = frame(0, 0, ch, sh)
   ctx.fillStyle = 'rgba(70,48,18,.3)'; ctx.beginPath()
@@ -956,6 +956,10 @@ export function drawTank(hull: number, turret: number, P: Pal, tread: number, ki
   if (TK.turretMg) { const px = tc[0] - st * 3 * ts, py = tc[1] - zt + ct * 1.5 * ts - 1.2; gun(px, py, px + ct * 7, py + st * 3.5, 1, P.ink); gun(px, py + 1.2, px, py, 1.4, P.ink) }
   if (Math.sin(t) >= 0) barrel()
 }
+/** a tank unit's hull and turret look: its own if it has one (the light tank), else the shared one */
+export const tankLookOf = (kind: string): TankLook => (LOOK.tankOwn as Record<string, TankLook>)[kind] ?? LOOK.tank
+/** its size on the map, as a multiple of the shared tank size */
+export const tankSizeOf = (kind: string) => ((LOOK.tankOwn as Record<string, { size: number }>)[kind]?.size ?? LOOK.tankSize) / LOOK.tankSize
 export function tankArrow(hull: number, P: Pal) {
   const K = 0.5, ch = Math.cos(hull), sh = Math.sin(hull), pt = (fx: number, fy: number) => [fx * ch - fy * sh, (fx * sh + fy * ch) * K]
   const t = pt(27, 0), l = pt(20, -4.5), r = pt(20, 4.5)
