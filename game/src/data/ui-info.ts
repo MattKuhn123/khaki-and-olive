@@ -110,6 +110,14 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
       confirm: 'Red button that really clears', cancel: 'Safe button that closes the sheet',
     },
   },
+  cheats: {
+    title: 'Cheat codes', note: 'The Codes box in Settings (in the pause screen) and the marks that show a code is on. Any code on means nothing is saved for that battle.',
+    lines: {
+      label: 'Beside the Codes box in Settings', hint: 'Greyed text in the empty box', add: 'Button beside the box', unknown: 'A typed word that is not a code',
+      on: ['A code was switched on', 'name'], off: ['A code was switched off', 'name'], none: 'Under the box when no code is on',
+      mark: 'Small mark on the operations screen while any code is on', nothingSaved: 'On the report when any code was on',
+    },
+  },
   backup: {
     title: 'Save progress', note: 'Copy campaign progress out as a code and paste it back in on another device.',
     lines: {

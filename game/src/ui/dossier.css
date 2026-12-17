@@ -461,3 +461,14 @@
   .ms-card .skcode input,.ms-card .skcode button{min-height:36px}
   .ms-card .camp-h{font-size:28px}
 }
+
+/* Codes box in Settings */
+.setlist .codes{display:flex;gap:6px}
+.setlist .codes input{flex:1;min-width:0;min-height:44px;padding:0 10px;background:var(--paper);border:1px solid var(--rule);color:#231f12;font:400 16px var(--f-type);text-transform:uppercase;letter-spacing:.06em;border-radius:3px}
+.setlist .codes button{min-width:72px;justify-content:center}
+.setlist .codechips{display:flex;flex-wrap:wrap;gap:4px}
+.setlist .codechips .chip{min-height:0;padding:3px 7px;font-size:12px;letter-spacing:.04em;display:inline-block}
+.setlist .codechips button.code{cursor:pointer;border:1px solid var(--rule)}
+.setlist .codechips button.code.helpful{color:#4a5629}
+.setlist .codechips button.code.harmful{color:#b0362a}
+.setlist .codechips button.code.chaotic{color:#8a5a14}

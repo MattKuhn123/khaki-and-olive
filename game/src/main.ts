@@ -22,6 +22,7 @@ import { Renderer } from './render/renderer'
 import { icon } from './ui/icons'
 import { unitIconCanvas } from './ui/unit-icon'
 import { HUD, type HudSettings } from './data/hud'
+import { CHEAT_IDS, CHEAT_KIND, parseCheat, type CheatId } from './data/cheats'
 import { applyHud } from './ui/hud-apply'
 import { stepLevel } from './ui/zoom-levels'
 import { isDoubleTap, sameType, sweepRadius, sweptSquads } from './ui/sweep'
@@ -53,6 +54,12 @@ const cv = $('cv') as HTMLCanvasElement, mapwrap = $('mapwrap')
 const SHARP = [{ dpr: 1, label: 'low' }, { dpr: 1.5, label: 'medium' }, { dpr: 2, label: 'high' }] as const
 let sharpAt = 2 // index into SHARP: how many canvas pixels the map spends per screen pixel (Settings, saved on this device)
 try { const old = localStorage.getItem('kao-sharp'), v = ({ sharp: 'high', fast: 'low' } as Record<string, string>)[old ?? ''] ?? old; const i = SHARP.findIndex(o => o.label === v); if (i >= 0) sharpAt = i } catch (_) { /* private mode */ }
+// Cheat codes (Settings > Codes): the words switched on, kept on this device. Any code on = nothing saved for that battle.
+let codes: CheatId[] = []
+try { codes = (JSON.parse(localStorage.getItem('kao-codes') || '[]') as string[]).filter((c): c is CheatId => (CHEAT_IDS as readonly string[]).includes(c)) } catch (_) { /* private mode */ }
+const saveCodes = () => { try { localStorage.setItem('kao-codes', JSON.stringify(codes)) } catch (_) { /* */ } }
+/** BRASS opens every operation, skirmish setting, song and Intel file (the real medals stay as they are) */
+const brass = () => codes.includes('BRASS')
 const rend = new Renderer(cv); rend.maxDpr = SHARP[sharpAt].dpr; rend.useLevels = true // two fixed zoom levels (src/ui/zoom-levels.ts)
 // how the controls are laid out (src/data/hud.ts); the HUD lab swaps in its own copy live
 let hud: HudSettings = HUD
@@ -86,7 +93,7 @@ const roman = (n: number) => [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I'
 // Playtest mode (/play/?playtest, the start page's Playtest link, and the map lab's Play this):
 // every operation open, whatever the campaign progress says. Progress itself is untouched.
 const playtest = new URLSearchParams(location.search).has('playtest') || !!labMap || (campLab && new URLSearchParams(location.search).has('open'))
-const progress = () => campaignState(CAMPAIGNS, new Set(MISSIONS.map(m => m.id)), id => isWon(bestOf(id)), playtest)
+const progress = () => campaignState(CAMPAIGNS, new Set(MISSIONS.map(m => m.id)), id => isWon(bestOf(id)), playtest || brass())
 // Boot camp (the tutorial) sits above the campaigns, outside every campaign and the Field tests list.
 const missionById = (id: string) => (id === bootcamp.id ? bootcamp : isSkirmishId(id) ? skirmishMission(codeOfId(id)) : MISSIONS.find(m => m.id === id))
 
@@ -137,6 +144,7 @@ function newGame(powers = loadout, preview = false) {
   const map = MAPS.custom.find(c => c.id === mission.id) ?? (skMap?.id === mission.id ? skMap : undefined)
   rec = !preview && map && !mission.coach ? { map, seed, powers: powers.slice(), kept: false } : null
   if (rec) sim.log = []
+  if (codes.length) orders.cheat(sim, codes)
   rend.setSim(sim, true)
   selected = null; allSel = false; group = null; armedPower = null; radio.clear(); tipQ = []; cancelSpot()
   buildCards(); buildCallIn(); drainEvents(preview); uiRadio(); ui()
@@ -445,7 +453,8 @@ function endGame(result: 'win' | 'lose') {
   const RIB = [['#b0362a', '#d9b44a'], ['#2a2418', '#c9c9c0'], ['#4a5629', '#d9b44a'], ['#2f5d8a', '#ece0bd'], ['#8f7a48', '#231f12'], ['#b0362a', '#2f5d8a']]
   $('ribbons').innerHTML = d.ribbons.map((r, i) => { if (r.on && !best.ribbons.includes(r.id)) best.ribbons.push(r.id); const [r1, r2] = RIB[i % RIB.length]; return `<div class="drib ${r.on ? 'on' : ''}" style="--r1:${r1};--r2:${r2}"><i></i><span><b>${r.name}</b> · <small>${r.how}</small></span></div>` }).join('')
   $('ribCount').textContent = ut('report.commendations', { on: d.ribbons.filter(r => r.on).length, n: d.ribbons.length })
-  if (!isSk(mission)) try { localStorage.setItem(`kao2-best-${mission.id}`, JSON.stringify(best)) } catch (_) { /* */ }
+  // any code on: the battle counts for nothing (no medals, no Intel, no campaign step)
+  if (!isSk(mission) && !sim.cheated) try { localStorage.setItem(`kao2-best-${mission.id}`, JSON.stringify(best)) } catch (_) { /* */ }
   const intelNew = isSk(mission) ? [] : intelFile(MISSIONS, bestOf).filter(r => r.unlocked && !intelBefore.has(r.id)).map(r => ut('report.intelNew', { name: r.intel.name }))
   // what this win opened in the campaign
   const opened = newlyOpened(before, progress()).map(id => {
@@ -453,7 +462,7 @@ function endGame(result: 'win' | 'lose') {
     return ci > 0 && before.chapters[ci] === 'locked' ? ut('report.chapterOpen', { num: roman(ci + 1), tab: CAMPAIGNS[ci].tab }) : ut('report.opOpen', { name: M.name.replace(/^Operation\s+/i, '') })
   })
   if (mission.coach) { $('medals').innerHTML = ''; $('ribbons').innerHTML = ''; $('ribCount').textContent = '' }
-  $('bestNote').textContent = isSk(mission) ? '' : [news.length ? ut('report.newBest', { list: news.join(', ') }) : '', ...opened.map(o => o + '!'), ...intelNew].filter(Boolean).join(' · ')
+  $('bestNote').textContent = isSk(mission) ? '' : sim.cheated ? ut('cheats.nothingSaved') : [news.length ? ut('report.newBest', { list: news.join(', ') }) : '', ...opened.map(o => o + '!'), ...intelNew].filter(Boolean).join(' · ')
   $('endMissions').textContent = ut(isSk(mission) ? 'report.skirmish' : 'report.operations'); $('skNew').hidden = !isSk(mission)
   // winning the flagged finale plays the ending; the report follows it
   if (win && !isSk(mission) && !mission.coach && finaleId(CAMPAIGNS) === mission.id) { const frame = grabFrame(); setTimeout(() => startEnding(true, frame), ENDING.delay * 1000) }
@@ -973,7 +982,7 @@ try { skRecent = JSON.parse(localStorage.getItem('kao2-skirmish') || '{}').recen
 const skSave = () => { try { localStorage.setItem('kao2-skirmish', JSON.stringify({ filter: skFilter, recent: skRecent.slice(-12) })) } catch (_) { /* */ } }
 const SK_WORD: Record<string, string> = { ...Object.fromEntries(Object.entries(BIOMES).map(([k, v]) => [k, v.name])), hold: ut('skirmish.hold'), destroy: ut('skirmish.destroy'), escort: ut('skirmish.escort'), survive: ut('skirmish.survive'), easy: ut('skirmish.light'), medium: ut('skirmish.normal'), hard: ut('skirmish.heavy') }
 /** Skirmish difficulties open so far: campaign chapters cleared unlock them (Light always; see sim/campaign.ts) */
-const skTiers = () => skirmishUnlocks(progress().cleared, chapterUnlocks(CAMPAIGNS), playtest)
+const skTiers = () => skirmishUnlocks(progress().cleared, chapterUnlocks(CAMPAIGNS), playtest || brass())
 function renderSkirmish() {
   const un = skTiers(), clear = un.clear
   if (skFilter.tier && clear[skFilter.tier]) skFilter.tier = null
@@ -1041,7 +1050,7 @@ function renderMissions() {
     html += `<div class="tsmall">${ut('ops.unassigned')}</div><h2 class="stencil camp-h">${ut('ops.fieldTests')}</h2><p class="camp-line">${ut('ops.fieldTestsLine')}</p>`
     loose.forEach((M, i) => { total++; if (isWon(bestOf(M.id))) done++; html += row(i + 1, M, M.name.replace(/^Operation\s+/i, ''), M.sub, medalDots(bestOf(M.id))) })
   }
-  html += `<div class="sheet-foot"><span>${playtest ? `<b class="ptest">${ut('ops.playtestTag')}</b> · ${ut('ops.playtestRest')} · <button type="button" class="dlink" data-ending>${ut('ending.watch')}</button>` : ut('ops.tapToOpen')}</span><span class="pencil-w">${ut('ops.done', { done, total })}</span></div>`
+  html += `<div class="sheet-foot"><span>${codes.length ? `<b class="ptest">${ut('cheats.mark')}</b> · ` : ''}${playtest ? `<b class="ptest">${ut('ops.playtestTag')}</b> · ${ut('ops.playtestRest')} · <button type="button" class="dlink" data-ending>${ut('ending.watch')}</button>` : ut('ops.tapToOpen')}</span><span class="pencil-w">${ut('ops.done', { done, total })}</span></div>`
   $('msSheet').innerHTML = html
   $('msSheet').querySelectorAll<HTMLElement>('.op[data-m]').forEach(b => b.addEventListener('click', () => pickMission(b.dataset.m!)))
 }
@@ -1109,7 +1118,7 @@ function drawViz(cv: HTMLCanvasElement) {
 }
 /** The Soundtrack: one line per song; the ones whose operation you have beaten play on a tap. */
 function renderSoundtrack() {
-  const T = soundtrack(MISSIONS, id => isWon(bestOf(id))), on = T.filter(t => t.unlocked).length
+  const T = soundtrack(MISSIONS, id => brass() || isWon(bestOf(id))), on = T.filter(t => t.unlocked).length
   $('msSheet').innerHTML = `<h2 class="stencil camp-h">${ut('soundtrack.title')}</h2><p class="camp-line">${ut('soundtrack.count', { on, n: T.length })}</p><canvas class="muviz" id="muViz" aria-hidden="true"></canvas>`
     + (T.length ? T.map(t => `<button type="button" class="mrrow murow${t.unlocked ? '' : ' locked'}${muPlaying === t.id ? ' on' : ''}" data-id="${t.id}"${t.unlocked ? '' : ' disabled'}><b class="mrname">${t.unlocked ? t.name : '???'}</b><span class="mustate">${t.unlocked ? (muPlaying === t.id ? '■ ' + ut('soundtrack.playing') : '▶') : '🔒'}</span>${t.unlocked ? '' : `<span class="musub">${ut('soundtrack.locked', { name: t.from.replace(/^Operation\s+/i, '') })}</span>`}</button>`).join('') : `<p class="camp-line">${ut('soundtrack.empty')}</p>`)
     + `<div class="sheet-foot"><span>${ut('soundtrack.tapRow')}</span></div>`
@@ -1123,7 +1132,7 @@ function renderSoundtrack() {
 /** The Intel file: a blueprint you can spin and zoom, its code name and what the Khaki think it is. Files open when their operation is won with all three medals. */
 function renderIntel() {
   if (ioView) { ioView.stop(); ioView = null }
-  const F = intelFile(MISSIONS, bestOf), on = F.filter(r => r.unlocked).length
+  const F = intelFile(MISSIONS, brass() ? () => ({ won: true, speed: 1, carnage: 1, thrift: 1 }) : bestOf), on = F.filter(r => r.unlocked).length
   const cur = F.find(r => r.id === ioSel) ?? F.find(r => r.unlocked) ?? F[0]; ioSel = cur?.id ?? ''
   const medalName = (k: string) => ut('medals.' + k)
   const lockNote = (r: (typeof F)[number]) => { const n = r.from.replace(/^Operation\s+/i, ''); return r.won && r.missing.length ? ut('intel.lockedLeft', { name: n, list: r.missing.map(medalName).join(', ') }) : ut('intel.locked', { name: n }) }
@@ -1166,6 +1175,26 @@ function pickMission(id: string) {
 const bkMsg = (t: string) => { $('bkMsg').textContent = t }
 const bkCode = $('bkCode') as HTMLTextAreaElement
 function openBackup() { bkCode.value = exportCode(localStorage); bkMsg(''); $('bkCopy').textContent = ut('backup.copy'); $('bkRestore').textContent = ut('backup.restore'); $('bkRestore').classList.remove('warn'); $('bk').hidden = false }
+// Codes box in Settings: type a word, Add (or Enter) switches it on; tap a chip to switch it off. A battle in progress changes at once.
+function codesUi() {
+  $('codeChips').innerHTML = codes.length ? codes.map(c => `<button type="button" class="chip code ${CHEAT_KIND[c]}" data-c="${c}">${c}</button>`).join('') : `<span class="chip">${ut('cheats.none')}</span>`
+  $('codeChips').querySelectorAll<HTMLElement>('button').forEach(b => b.addEventListener('click', () => setCode(b.dataset.c as CheatId, false)))
+}
+function setCode(c: CheatId, on: boolean) {
+  codes = on ? [...new Set([...codes, c])] : codes.filter(x => x !== c); saveCodes()
+  if (sim && !theater) orders.cheat(sim, codes)
+  $('codeMsg').textContent = ut(on ? 'cheats.on' : 'cheats.off', { name: c }); codesUi()
+}
+function addCode() {
+  const inp = $('codeIn') as HTMLInputElement, c = parseCheat(inp.value)
+  if (!inp.value.trim()) return
+  if (!c) { $('codeMsg').textContent = ut('cheats.unknown'); return }
+  inp.value = ''; setCode(c, true)
+}
+$('codeGo').addEventListener('click', addCode)
+$('codeIn').addEventListener('keydown', e => { e.stopPropagation(); if ((e as KeyboardEvent).key === 'Enter') addCode() })
+const codeIn = $('codeIn') as HTMLInputElement; codeIn.placeholder = ut('cheats.hint'); codeIn.setAttribute('aria-label', ut('cheats.label'))
+codesUi()
 $('bkOpen').addEventListener('click', openBackup); $('bkOpen2').addEventListener('click', openBackup)
 $('bkClose').addEventListener('click', () => { $('bk').hidden = true })
 $('bkCopy').addEventListener('click', async () => {
