@@ -129,7 +129,7 @@ let selected: Squad | null = null, allSel = false, group: Squad[] | null = null,
 const radio = new RadioFeed(() => hud.radio)
 let banner: { until: number; tip?: string } | null = null
 
-// The mission decides the powers (map lab Mission tab); the player is only shown them.
+// The mission decides the powers (map lab Rules tab); the player is only shown them.
 function loadPowers(M: MissionDef): PowerId[] { return M.standardPowers.slice() }
 let loadout: PowerId[] = loadPowers(mission)
 
