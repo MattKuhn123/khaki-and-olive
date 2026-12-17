@@ -23,6 +23,8 @@ export type Body = 'rifle' | 'mg' | 'bazooka' | 'flame' | 'tank' | 'engineer'
 export interface UnitRow {
   name: string; hp: number; speed: number; sight: number; weapon: string; armor: 'soft' | 'armor'; size: number; profile: number
   body: Body
+  /** Equipment: draw this weapon in his hands instead of the body's own (rifle | mg | bazooka | flame | engineer). Look only: the stats above decide how he fights. */
+  carry?: 'rifle' | 'mg' | 'bazooka' | 'flame' | 'engineer'
   grenades?: boolean // lobs grenades at tanks that come close (STATS.grenade)
   engineer?: boolean // does engineer jobs on the map: blow bridges and buildings, open gates, rebuild bridges, clear mines (STATS.engineers)
 }
