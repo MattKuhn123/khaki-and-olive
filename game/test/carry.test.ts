@@ -1,6 +1,6 @@
 // One Infantry body: the weapon in a man's hands (`carry`) picks his grip, and `stance` picks how he stands or lies.
 import { describe, expect, it } from 'vitest'
-import { BASE_PAL, figure, handStance, setCtx } from '../src/render/figures'
+import { BASE_PAL, figure, handStance, stanceOf, setCtx } from '../src/render/figures'
 import { STATS, bodyOf, handOf, type UnitRow } from '../src/data/stats'
 
 function calls(kind: Parameters<typeof figure>[0], view: 'side' | 'front' | 'back', prone: boolean, id?: string) {
@@ -27,6 +27,17 @@ describe('One infantry body', () => {
   it('usual stances: rifle kneels to fire, MG lies down, flamer stands', () => {
     expect(handStance('rifle')).toEqual({ walk: 'stand', fire: 'kneel' })
     expect(handStance('mg').fire).toBe('prone'); expect(handStance('flame').fire).toBe('stand')
+  })
+  it('a unit can take its own stance, and dropping it goes back', () => {
+    STATS.units.tester = row({})
+    const before = calls('rifle', 'side', true, 'tester')
+    STATS.units.tester.stance = { walk: 'stand', fire: 'prone' }
+    expect(stanceOf('tester').fire).toBe('prone')
+    const during = calls('rifle', 'side', true, 'tester')
+    expect(during).not.toBe(before)
+    delete STATS.units.tester.stance
+    expect(calls('rifle', 'side', true, 'tester')).toBe(before)
+    delete STATS.units.tester
   })
   it('the firing rifleman is the same whether drawn as aiming or as prone-flagged', () => {
     for (const v of ['side', 'front', 'back'] as const) expect(calls('rifle', v, true)).toBe(calls('rifleAim', v, false))
