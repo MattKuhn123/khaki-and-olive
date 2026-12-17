@@ -1191,6 +1191,8 @@ function addCode() {
   if (!c) { $('codeMsg').textContent = ut('cheats.unknown'); return }
   inp.value = ''; setCode(c, true)
 }
+// clicking the box prints every valid code to the browser console, so they can be found
+$('codeIn').addEventListener('focus', () => console.log('Valid codes:\n' + CHEAT_IDS.join('\n')))
 $('codeGo').addEventListener('click', addCode)
 $('codeIn').addEventListener('keydown', e => { e.stopPropagation(); if ((e as KeyboardEvent).key === 'Enter') addCode() })
 const codeIn = $('codeIn') as HTMLInputElement; codeIn.placeholder = ut('cheats.hint'); codeIn.setAttribute('aria-label', ut('cheats.label'))

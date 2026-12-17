@@ -120,6 +120,10 @@ Regenerate with `npm run rulebook`.
 
 - ✓ Switching codes is an order a saved game keeps, so watching it back plays out the same
 
+## Cheat codes: found in the console
+
+- ✓ Clicking the Codes box prints every valid code with console.log
+
 ## Pillboxes
 
 - ✓ Come manned: 2 olive men carrying what the map maker picked (MG or bazooka)
@@ -649,7 +653,7 @@ Regenerate with `npm run rulebook`.
 
 ## Special units: called in from a command post
 
-- ✓ Cost, cooldown and first arrival: mg 3 / 15 s / 30 s, bazooka 3 / 15 s / 50 s, tank 6 / 40 s / 80 s, flame 5 / 70 s / 120 s, engineer 3 / 45 s / 0 s
+- ✓ Cost, cooldown and first arrival: mg 3 / 15 s / 30 s, bazooka 3 / 15 s / 50 s, tank 6 / 40 s / 80 s, ltank 4 / 30 s / 60 s, flame 5 / 70 s / 120 s, engineer 3 / 45 s / 0 s
 - ✓ Command calls out the first olive tank, MG, bazooka or flamer it sees and what beats it: the same kind at most every 20 s, any kind 6 s apart
 - ✓ Each map picks which specials its command post offers (map lab Mission tab); a map that picks none offers them all
 - ✓ A special costs its price in reserves when it arrives: an MG team, a bazooka team, a tank, a flamer, engineers
