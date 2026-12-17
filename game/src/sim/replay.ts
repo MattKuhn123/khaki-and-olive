@@ -4,6 +4,7 @@
 //
 // Every order a player (you, a bot, or a written plan) gives goes through act(), which carries it out and,
 // while the sim is recording, writes it down.
+import type { CheatId } from '../data/cheats'
 import { STATS, type OrderType, type PowerId, type SpecialId } from '../data/stats'
 import type { CustomMap } from '../data/maps'
 import { customMission } from '../missions/custom'
@@ -26,6 +27,7 @@ export type Cmd =
   | { c: 'job'; q: number; job: number; quiet?: 1; n?: string }
   | { c: 'post'; id: string; n?: string }
   | { c: 'answer' }
+  | { c: 'cheat'; on: CheatId[] }
 // n: the squad's name when the order was given (only for the list of orders; playing back ignores it)
 
 /** [tick it was given on, the order] */
@@ -68,7 +70,7 @@ export function act(sim: Sim, cmd: Cmd): any {
   // calls that did nothing (not ready yet) needn't be kept: they change nothing
   if (sim.log && r !== false && r !== null) {
     const name = 'q' in cmd ? sq(sim, cmd.q)?.name : r && typeof r === 'object' ? (r as Squad).name : undefined
-    sim.log.push([sim.steps, name && cmd.c !== 'power' && cmd.c !== 'answer' ? { ...cmd, n: name } : cmd])
+    sim.log.push([sim.steps, name && cmd.c !== 'power' && cmd.c !== 'answer' && cmd.c !== 'cheat' ? { ...cmd, n: name } : cmd])
   }
   return r
 }
@@ -88,6 +90,7 @@ export function describe(sim: Sim, cmd: Cmd): string {
     case 'job': return `${who}: engineer job`
     case 'post': return 'Reinforcements go to another post'
     case 'answer': return 'OK a squad\'s flare'
+    case 'cheat': return cmd.on.length ? `Codes: ${cmd.on.join(', ')}` : 'Codes off'
   }
 }
 function apply(sim: Sim, cmd: Cmd): any {
@@ -102,6 +105,7 @@ function apply(sim: Sim, cmd: Cmd): any {
     case 'job': { const q = sq(sim, cmd.q), j = sim.jobs.find(o => o.id === cmd.job); return q && j ? sim.orderJob(q, j, !!cmd.quiet) : false }
     case 'post': sim.setArrivePost(cmd.id); return true
     case 'answer': return sim.answerRequest()
+    case 'cheat': sim.setCheats(cmd.on); return true
   }
 }
 
@@ -119,6 +123,8 @@ export const orders = {
   job: (sim: Sim, q: Squad, job: { id: number }, quiet = false): boolean => act(sim, { c: 'job', q: q.id, job: job.id, ...(quiet ? { quiet: 1 as const } : {}) }),
   post: (sim: Sim, id: string): boolean => act(sim, { c: 'post', id }),
   answer: (sim: Sim): boolean => act(sim, { c: 'answer' }),
+  /** switch the cheat codes to exactly these (a saved game keeps when) */
+  cheat: (sim: Sim, on: CheatId[]): boolean => act(sim, { c: 'cheat', on }),
 }
 
 declare const __SIM_PRINT__: string | undefined

@@ -97,6 +97,8 @@ export const LINES = {
     baseOverrun: 'They\'re overrunning our position!',
     baseThreat: 'Enemy at our base! Get back there!',
     outOfReserves: 'No men left and nothing in reserve!',
+    diceOn: 'The dice are rolling: {code}!',
+    diceOff: 'The dice are quiet.',
     uavDown: 'Flak got the UAV!',
     dropDown: 'Flak got the supply plane!',
     dropMissed: 'We missed the supplies!',

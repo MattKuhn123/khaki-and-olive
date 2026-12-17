@@ -15,13 +15,13 @@ export interface GroupInfo { title: string; note: string; how: LineHow; from?: s
 /** Made-up values the lab puts in the blanks to show a line as it would read. */
 export const SAMPLE: Record<string, string> = {
   s: 'C3', n: '3', squad: 'Rifles 2', unit: 'Bazookas', place: 'Well', power: 'artillery', target: 'Fuel dump',
-  left: 'Two targets', secs: '20', need: '3', with: 'a tank, machine guns',
+  left: 'Two targets', code: 'GIANTS', secs: '20', need: '3', with: 'a tank, machine guns',
 }
 /** What each blank stands for, for the lab's help line. */
 export const BLANK_HELP: Record<string, string> = {
   s: 'a sector, like C3', n: 'a number', squad: "a squad's name", unit: 'a unit type, like Bazookas', place: "an objective's name",
   power: 'the support asked for', target: "a target's name", left: 'how many are left, in words', secs: 'seconds', need: 'how many must get through',
-  with: 'what comes with the wave',
+  with: 'what comes with the wave', code: 'a cheat code, like GIANTS',
 }
 
 export const LINE_INFO: Record<string, GroupInfo> = {
@@ -130,6 +130,8 @@ export const LINE_INFO: Record<string, GroupInfo> = {
       losing: { when: 'Olive starts taking one of your objectives.', blanks: ['place'], how: 'act' },
       baseOverrun: { when: 'Olive overruns your trucks (the base point).', how: 'act' },
       baseThreat: { when: 'Olive starts taking your trucks (the base point).', how: 'act' },
+      diceOn: { when: 'The DICEROLL code rolls a new random code on (every 30 seconds).', blanks: ['code'] },
+      diceOff: { when: 'The DICEROLL code has nothing left to roll.' },
       outOfReserves: { when: 'No squad left and reserves can\'t pay for another: the mission is lost.', kind: 'loss' },
       uavDown: { when: 'Flak shoots down your UAV.', kind: 'loss' },
       dropDown: { when: 'Flak shoots down the supply plane.', kind: 'loss' },

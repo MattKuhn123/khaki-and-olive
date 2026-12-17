@@ -1,6 +1,7 @@
 // The deterministic simulation. No DOM, no audio, no Math.random: give it a
 // mission and a seed and it plays out the same way every time. The game, the
 // tests and the balance bots all drive this same class.
+import { CHEAT, DICE_POOL, type CheatId } from '../data/cheats'
 import { behaviourOf, rowOf, STATS, type Behaviour, type OrderType, type PowerId, type SpecialId, type UnitKind } from '../data/stats'
 import { line as fillLine, LINES, ORDER_ACK, REQUEST_LINES, SECTOR_LINES, SPECIAL_ARRIVE, THREAT_LINES } from '../data/lines'
 import { fill, POWERS } from '../data/powers'
@@ -64,6 +65,13 @@ export class Sim {
   t = 0
   /** ticks run so far (saved games give each order on the tick it was given, see sim/replay.ts) */
   steps = 0
+  /** cheat codes switched on right now (data/cheats.ts); `fx` is the same as a lookup, `cheated` stays true once any was on */
+  cheats: CheatId[] = []
+  private fx: Partial<Record<CheatId, boolean>> = {}
+  private rolled: CheatId | null = null
+  private nextRoll: number = CHEAT.diceEvery
+  private m80: Pt[] = []
+  cheated = false
   /** while recording: every order a player gave, with its tick (sim/replay.ts act()) */
   log: Logged[] | null = null
   /** a battle being watched back (Player): it only plays its own saved orders, and refuses any new one */
@@ -679,9 +687,13 @@ export class Sim {
     this.rocketsTick()
     this.physics(); this.captureTick(dt)
     this.script.tick(this)
+    if (this.fx.DEEPPOCKETS) this.reserves = Math.max(this.reserves, 999)
     this.autoArrive()
     if (!this.over && this.outOfReserves()) { this.radio('CMD', LINES.command.outOfReserves, { kind: 'loss' }); this.end('lose') }
     this.mission.tick(this, dt)
+    // cheat codes: dice, deep pockets, and M80s going off a few at a time so a chain reaction plays out
+    this.diceTick()
+    for (const p of this.m80.splice(0, 6)) { this.emit({ e: 'explosion', x: p.x, y: p.y, r: CHEAT.m80Radius, small: true }); this.explode(p.x, p.y, CHEAT.m80Radius, CHEAT.m80Damage, null, 0.5, undefined, true) }
     this.planesTick(dt); this.helisTick(dt); flakTick(this, dt); this.shellsTick(); this.powersTick(dt); this.transportsTick(dt); this.requestsTick(dt)
     // forget dead special squads' units to keep loops short
     if (Math.floor(this.t) !== Math.floor(this.t - dt)) this.cleanup()
@@ -698,7 +710,25 @@ export class Sim {
   }
 
   // ---------------- sight ----------------
-  sightOf(u: Unit): number { return rowOf(u.kind).sight }
+  /** Switch the cheat codes to exactly these (a saved game logs this as an order). */
+  setCheats(list: CheatId[]) {
+    this.cheats = [...new Set(list)]; if (this.cheats.length) this.cheated = true
+    if (!this.cheats.includes('DICEROLL')) this.rolled = null
+    this.refreshFx()
+  }
+  private refreshFx() { this.fx = {}; for (const c of this.cheats) this.fx[c] = true; if (this.rolled) this.fx[this.rolled] = true }
+  /** a cheat that rolls the dice: one random code, switched every few seconds */
+  private diceTick() {
+    if (!this.fx.DICEROLL || this.t < this.nextRoll) return
+    this.nextRoll = this.t + CHEAT.diceEvery
+    const pool = DICE_POOL.filter(c => !this.cheats.includes(c) && c !== this.rolled)
+    this.rolled = pool.length ? this.pick(pool) : null; this.refreshFx()
+    this.radio('CMD', this.rolled ? fillLine(LINES.command.diceOn, { code: this.rolled }) : LINES.command.diceOff)
+  }
+  /** a soldier's size multiplier: GIANTS and TINYTOTS */
+  scaleOf(u: Unit) { return this.fx.GIANTS ? CHEAT.giants : this.fx.TINYTOTS ? CHEAT.tinyTots : 1 }
+  private friendlyFire() { return STATS.friendlyFire || !!this.fx.CROSSFIRE }
+  sightOf(u: Unit): number { return rowOf(u.kind).sight * (this.fx.BLINDFOLD && u.side === 'khaki' ? CHEAT.blindfold : 1) }
   private concealOf(e: Unit) {
     const S = STATS.spotting
     if (this.t - e.lastFired < 1.5) return 1
@@ -794,7 +824,8 @@ export class Sim {
   }
   private speedOf(u: Unit) {
     const o = u.squad.order
-    let v: number = rowOf(u.kind).speed
+    let v: number = rowOf(u.kind).speed * this.scaleOf(u)
+    if (u.side === 'khaki') { if (this.fx.DOUBLETIME) v *= CHEAT.doubleTime; if (this.fx.MOLASSES) v *= CHEAT.molasses } else if (this.fx.HORNETS) v *= CHEAT.hornets
     if (this.world.inMarsh(u) && !this.world.onRoad(u)) v *= u.armored ? STATS.marsh.tank : STATS.marsh.men
     if (u.armored) return v * (this.world.inScrub(u) ? 0.8 : 1)
     v *= STATS.orders[o.type].speed
@@ -805,7 +836,8 @@ export class Sim {
   }
   private unitTick(s: Unit, dt: number) {
     s.supp = Math.max(0, s.supp - dt * STATS.suppressionRecovery)
-    s.cool -= dt; s.grenadeCool -= dt
+    const hz = this.fx.HORNETS && s.side === 'olive' ? CHEAT.hornets : 1
+    s.cool -= dt * hz; s.grenadeCool -= dt * hz
     const sq = s.squad, o = sq.order
     if (this.t >= s.nextScan) {
       s.nextScan = this.t + 0.25 + this.rand() * 0.1
@@ -886,7 +918,7 @@ export class Sim {
     p *= 1 - STATS.suppressedAccuracy * s.supp
     if (coverOK) p *= this.world.coverMult(s, t, STATS.coverHard, STATS.coverScrub)
     if (t.moving) p *= STATS.movingTarget
-    p *= rowOf(t.kind).profile
+    p *= rowOf(t.kind).profile * this.scaleOf(t)
     return p
   }
   private shoot(s: Unit, t: Unit) {
@@ -967,7 +999,7 @@ export class Sim {
     const cands: { u: Unit; along: number }[] = []
     for (const u of this.units) {
       if (!u.alive || u === s || u === t) continue
-      if (!STATS.friendlyFire && u.side === s.side) continue // passes harmlessly through your own men
+      if (!this.friendlyFire() && u.side === s.side) continue // passes harmlessly through your own men
       const rx = u.x - s.x, ry = u.y - s.y, along = rx * ux + ry * uy
       if (along < 12 || along > reach) continue
       const off = Math.abs(rx * uy - ry * ux)
@@ -1015,6 +1047,7 @@ export class Sim {
     if (how === 'melt' && isCargo(t)) amt *= STATS.convoy.bulletDamage // truck bodies soak up bullets
     // a house is a fire trap: shells, rockets and flames hurt the men inside more
     if ((how === 'burst' || how === 'burn') && !t.armored && this.world.enterOb.length && this.world.buildingAt(t)) amt *= how === 'burn' ? STATS.buildings.burn : STATS.buildings.blast
+    if (t.side === 'khaki') { if (this.fx.IRONMEN) amt = 0; else if (this.fx.GLASSJAW) amt = Math.max(amt, t.hp) }
     t.hp -= amt
     this.emit({ e: 'hurt', x: t.x, y: t.y, side: t.side })
     if (t.hp <= 0) this.kill(t, how, src)
@@ -1025,6 +1058,7 @@ export class Sim {
     if (!t.alive) return
     const khaki = t.side === 'khaki', sq = t.squad
     t.alive = false; t.path = null
+    if (this.fx.M80S && !isCargo(t)) this.m80.push({ x: t.x, y: t.y })
     if (isCargo(t)) {
       this.emit({ e: 'death', x: t.x, y: t.y, face: t.face, side: t.side, kind: t.kind, how: 'burst', bx: t.x, by: t.y })
       this.emit({ e: 'decal', k: 'truckwreck', x: t.x, y: t.y, face: t.face, side: t.side }); this.emit({ e: 'explosion', x: t.x, y: t.y, r: 46 })
@@ -1057,6 +1091,7 @@ export class Sim {
     }
   }
   explode(x: number, y: number, r: number, dmg: number, run: BlastRun | null, armorMult = 0.5, side?: Side, small = false) {
+    if (this.fx.KABOOM) { r *= CHEAT.kaboomRadius; dmg *= CHEAT.kaboomDamage }
     const prevBlast = this.blast
     this.blast = { x, y, run, kills: 0, side }
     for (const tr of this.transports) {
@@ -1066,7 +1101,7 @@ export class Sim {
     }
     for (const u of this.units) {
       if (!u.alive) continue
-      if (!STATS.friendlyFire && side && u.side === side) continue
+      if (!this.friendlyFire() && side && u.side === side) continue
       const d = Math.hypot(u.x - x, u.y - y)
       if (d < r) this.damage(u, (dmg * (1 - d / r) + 20) * (u.armored ? armorMult : 1), 'burst', null)
       if (u.alive && !u.armored && !isCargo(u) && !u.stay && d < r * 1.7 && d > 0.1) { const push = STATS.blastPush * (1 - d / (r * 1.7)); u.x += ((u.x - x) / d) * push; u.y += ((u.y - y) / d) * push }
@@ -1388,7 +1423,7 @@ export class Sim {
       f.acc += _dt
       if (f.acc < 0.25) continue
       f.acc -= 0.25
-      for (const u of this.units) { if (!u.alive || (!STATS.friendlyFire && u.side === 'khaki')) continue; const d = Math.hypot(u.x - f.x, u.y - f.y); if (d < f.r) { this.damage(u, P.damage * (u.armored ? P.vsArmor : 1), 'burn', null); u.supp = Math.min(1, u.supp + P.pin) } }
+      for (const u of this.units) { if (!u.alive || (!this.friendlyFire() && u.side === 'khaki')) continue; const d = Math.hypot(u.x - f.x, u.y - f.y); if (d < f.r) { this.damage(u, P.damage * (u.armored ? P.vsArmor : 1), 'burn', null); u.supp = Math.min(1, u.supp + P.pin) } }
     }
     this.burning = false
     for (const f of this.fires) if (this.t >= f.until) this.emit({ e: 'decal', k: 'scorch', x: f.x, y: f.y, r: f.r * 1.3 })
@@ -1460,7 +1495,7 @@ export class Sim {
     const al = this.units.filter(s => s.alive)
     for (let i = 0; i < al.length; i++) for (let j = i + 1; j < al.length; j++) {
       const a = al[i], b = al[j], dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy
-      const md = rowOf(a.kind).size + rowOf(b.kind).size
+      const md = rowOf(a.kind).size * this.scaleOf(a) + rowOf(b.kind).size * this.scaleOf(b)
       if (d2 < md * md) {
         // trucks on the road don't get shoved: men step round them, like round a tank
         const ha = a.armored || isCargo(a), hb = b.armored || isCargo(b)
