@@ -8,7 +8,7 @@ import { audioInit, sfx } from './audio/audio'
 import { POWERS as POWERS_LOOK } from './data/powers'
 import { guardSliders } from './lab-touch'
 import { ARMY, attachPosing, handlesOf, buildLook, countLook, drawSheet, dropKit, fitKit, loadLook, lookChanged, lookDiff, newShades, posing, refreshPosing, resetLook, saveLook } from './look-panel'
-import { bodyOf, handOf, STATS, type PowerId, type Behaviour, type Body, type Family, type Hand, type Posture, type SpecialRow, type UnitRow, type Weapon } from './data/stats'
+import { bodyOf, handOf, STATS, type PowerId, type Behaviour, type Body, type Family, type Hand, type SpecialRow, type UnitRow, type Weapon } from './data/stats'
 import type { MissionDef, ObstacleSpec } from './missions/types'
 import { Renderer } from './render/renderer'
 import * as F from './render/figures'
@@ -27,7 +27,6 @@ const isNew = (id: string) => !(id in DEFAULT.units)
 // ---------------- the building blocks ----------------
 const BODIES: [Body, string][] = [['infantry', 'Infantry (one soldier body; weapon and stance below)'], ['tank', 'Tank']]
 const HANDS: [Hand, string][] = [['rifle', 'Rifle (kneels to fire)'], ['mg', 'Machine gun (lies down to fire)'], ['bazooka', 'Bazooka (kneels with a tube)'], ['flame', 'Flamethrower (tanks on the back)'], ['engineer', 'Shovel (kneels to work)']]
-const POSTURES: [string, string][] = [['', 'As the weapon usually is'], ['stand', 'Standing'], ['kneel', 'Kneeling'], ['prone', 'Lying down']]
 const FAMILIES: [Family, string][] = [['bullet', 'Aimed shots'], ['burst', 'Machine-gun bursts (pin men down)'], ['rocket', 'Rockets (blast, great vs tanks)'], ['flame', 'Flame cone (never misses, ignores cover)'], ['shell', 'Tank shells (blast where they land)']]
 const GAME_WEAPON: Record<string, string> = { rifle: 'Rifle', mg: 'Machine gun', bazooka: 'Bazooka rocket', cannon: 'Tank cannon', lcannon: 'Light tank gun', pistol: 'Pistol', flame: 'Flamethrower' }
 // a starting weapon for each family: the game's own weapon of that family
@@ -279,14 +278,7 @@ function buildRecipe(box: HTMLElement) {
     fitKit(id); buildEditor(); newFight()
   })
   if (u.body !== 'tank') {
-    select(box, 'Weapon in his hands (grip, arms and look)', HANDS, () => handOf(id) ?? 'rifle', v => { u.carry = v as Hand; delete u.stance; fitKit(id); buildEditor(); newFight() })
-    const stance = (label: string, k: 'walk' | 'fire') => select(box, label, POSTURES, () => u.stance?.[k] ?? '', v => {
-      const def = F.handStance(handOf(id) ?? 'rifle'), now = { walk: u.stance?.walk ?? def.walk, fire: u.stance?.fire ?? def.fire }
-      now[k] = (v || def[k]) as Posture
-      if (now.walk === def.walk && now.fire === def.fire) delete u.stance; else u.stance = now
-      buildEditor(); newFight()
-    })
-    stance('Stance when moving', 'walk'); stance('Stance when firing', 'fire')
+    select(box, 'Weapon in his hands (grip, arms and look)', HANDS, () => handOf(id) ?? 'rifle', v => { u.carry = v as Hand; fitKit(id); buildEditor(); newFight() })
   }
   for (const [f, label, min, max, step] of UFIELDS) slider(box, label, () => u[f] as number, v => { (u as Obj)[f] = v }, min, max, step, du?.[f] as number | undefined)
   check(box, 'Throws grenades at tanks that come close', () => !!u.grenades, v => { if (v) u.grenades = true; else delete u.grenades })
