@@ -25,9 +25,9 @@ const DEFAULT = JSON.parse(JSON.stringify({ units: T.units, weapons: T.weapons, 
 const isNew = (id: string) => !(id in DEFAULT.units)
 
 // ---------------- the building blocks ----------------
-const BODIES: [Body, string][] = [['infantry', 'Infantry (one soldier body; weapon below)'], ['tank', 'Tank']]
-const HANDS: [Hand, string][] = [['rifle', 'Rifle (kneels to fire)'], ['mg', 'Machine gun (lies down to fire)'], ['bazooka', 'Bazooka (kneels with a tube)'], ['flame', 'Flamethrower (tanks on the back)'], ['engineer', 'Shovel (kneels to work)']]
-const FAMILIES: [Family, string][] = [['bullet', 'Aimed shots'], ['burst', 'Machine-gun bursts (pin men down)'], ['rocket', 'Rockets (blast, great vs tanks)'], ['flame', 'Flame cone (never misses, ignores cover)'], ['shell', 'Tank shells (blast where they land)']]
+const BODIES: [Body, string][] = [['infantry', 'Infantry'], ['tank', 'Tank']]
+const HANDS: [Hand, string][] = [['rifle', 'Rifle'], ['mg', 'Machine gun'], ['bazooka', 'Bazooka'], ['flame', 'Flamethrower'], ['engineer', 'Shovel']]
+const FAMILIES: [Family, string][] = [['bullet', 'Aimed shots'], ['burst', 'Machine-gun bursts'], ['rocket', 'Rockets'], ['flame', 'Flame cone'], ['shell', 'Tank shells']]
 const GAME_WEAPON: Record<string, string> = { rifle: 'Rifle', mg: 'Machine gun', bazooka: 'Bazooka rocket', cannon: 'Tank cannon', lcannon: 'Light tank gun', pistol: 'Pistol', flame: 'Flamethrower' }
 // a starting weapon for each family: the game's own weapon of that family
 const FAMILY_BASE: Record<Family, string> = { bullet: 'rifle', burst: 'mg', rocket: 'bazooka', flame: 'flame', shell: 'cannon' }
@@ -278,7 +278,7 @@ function buildRecipe(box: HTMLElement) {
     fitKit(id); buildEditor(); newFight()
   })
   if (u.body !== 'tank') {
-    select(box, 'Weapon in his hands (grip, arms and look)', HANDS, () => handOf(id) ?? 'rifle', v => { u.carry = v as Hand; fitKit(id); buildEditor(); newFight() })
+    select(box, 'Weapon', HANDS, () => handOf(id) ?? 'rifle', v => { u.carry = v as Hand; fitKit(id); buildEditor(); newFight() })
   }
   for (const [f, label, min, max, step] of UFIELDS) slider(box, label, () => u[f] as number, v => { (u as Obj)[f] = v }, min, max, step, du?.[f] as number | undefined)
   check(box, 'Throws grenades at tanks that come close', () => !!u.grenades, v => { if (v) u.grenades = true; else delete u.grenades })
