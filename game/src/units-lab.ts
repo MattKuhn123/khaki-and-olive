@@ -295,7 +295,7 @@ function buildRecipe(box: HTMLElement) {
 
   // --- call-in
   if (id === 'rifle') {
-    h(box, 'Call-in', 'Rifle squads arrive on their own at a command post, like every squad. Which missions start with them is set per map, on the map lab’s Mission tab.')
+    h(box, 'Call-in', 'Rifle squads arrive on their own at a command post, like every squad. Which missions start with them is set per map, on the map lab’s Rules tab.')
     const R = STATS.riflemen, D = (f: string) => RIFLE_DEFAULT[`riflemen.${f}`] as number
     text(box, 'Button name', () => R.short, v => { R.short = v })
     text(box, 'Squad name', () => R.label, v => { R.label = v })
@@ -306,7 +306,7 @@ function buildRecipe(box: HTMLElement) {
     slider(box, 'First ready after (s)', () => R.firstReady, v => { R.firstReady = v }, 0, 180, 1, D('firstReady'))
   } else {
     const sp = T.specials[id]
-    h(box, 'Call-in', sp ? 'Which missions offer it is set per map, on the map lab’s Mission tab.' : 'This unit only shows up where a mission puts it (olive garrisons, paratroopers).')
+    h(box, 'Call-in', sp ? 'Which missions offer it is set per map, on the map lab’s Rules tab.' : 'This unit only shows up where a mission puts it (olive garrisons, paratroopers).')
     if (sp) {
       text(box, 'Button name', () => sp.short, v => { sp.short = v })
       text(box, 'Squad name', () => sp.label, v => { sp.label = v })

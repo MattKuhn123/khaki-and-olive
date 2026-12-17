@@ -83,7 +83,7 @@ try {
   for (const c of MAPS.custom) if (!c.olive) { c.olive = oliveSteps(c); delete c.waves }
   if (s?.briefs && typeof s.briefs === 'object') Object.assign(BRIEF, s.briefs)
   if (MIDS.includes(s?.mid) || MAPS.custom.some(c => c.id === s?.mid)) mid = s.mid
-  if (typeof s?.tab === 'string') tab = s.tab
+  if (typeof s?.tab === 'string') tab = s.tab === 'mission' ? 'ground' : s.tab
 } catch (_) { /* */ }
 const isCustom = (m: Mid = mid) => m !== 'bootcamp'
 /** A mission's map: boot camp's, or one in the list. */
@@ -874,20 +874,31 @@ function markChanges() {
   const other = allMids().filter(m => m !== mid && (d[m] || bd[m])).map(m => missionOf(m).name.replace('Operation ', ''))
   const gone = deleted()
   $('changed').textContent = (!DEFof() ? 'New map, not in the game yet' : list.length ? `Changed: ${list.join(', ')}` : 'No changes yet') + (other.length ? ` · also changed: ${other.join(', ')}` : '') + (gone.length ? ` · deleted: ${gone.join(', ')}` : '')
-  const tabDirty: Record<string, string[]> = { olive: ['garrisons', 'patrol', 'waves', 'lanes', 'ski', 'sappers', 'armorAt', 'armorFrom', 'mortarsFrom', 'entries'], drills: ['drills', 'hello', 'first', 'gap', 'bye'], mission: ['tier', 'medals', 'powers', 'standardPowers', 'specials', 'roster', 'reserves', 'mastReveal', 'sectors', 'goal', 'briefing', 'name', 'sub', 'biome', 'music', 'intel', 'size', 'banner', 'end'] }
-  document.querySelectorAll<HTMLElement>('#tabs button').forEach(b => { const keys = tabDirty[b.dataset.tab!]; b.querySelector('.dot')?.remove(); if (keys?.some(k => k in here) || (b.dataset.tab === 'brief' && bd[mid])) b.insertAdjacentHTML('beforeend', '<span class="dot">•</span>') })
+  const tabDirty: Record<string, string[]> = { olive: ['garrisons', 'patrol', 'waves', 'lanes', 'ski', 'sappers', 'armorAt', 'armorFrom', 'mortarsFrom', 'entries'], drills: ['drills', 'hello', 'first', 'gap', 'bye'], ground: ['name', 'biome', 'size', 'sectors'], story: ['briefing', 'sub', 'music', 'intel', 'banner', 'end'], goal: ['tier', 'medals', 'goal', 'mastReveal'], forces: ['powers', 'standardPowers', 'specials', 'roster', 'reserves'] }
+  const dirty = (t: string) => !!tabDirty[t]?.some(k => k in here) || (t === 'brief' && !!bd[mid])
+  document.querySelectorAll<HTMLElement>('#subtabs button').forEach(b => { b.querySelector('.dot')?.remove(); if (dirty(b.dataset.tab!)) b.insertAdjacentHTML('beforeend', '<span class="dot">•</span>') })
+  document.querySelectorAll<HTMLElement>('#tabs button').forEach(b => { b.querySelector('.dot')?.remove(); if (groupsHere().find(g => g.id === b.dataset.group)?.tabs.some(dirty)) b.insertAdjacentHTML('beforeend', '<span class="dot">•</span>') })
   document.querySelectorAll<HTMLElement>('#missions button[data-m]').forEach(b => { const m = b.dataset.m as Mid; b.querySelector('small')!.textContent = !DEFof(m) ? 'new, only in the lab' : d[m] || bd[m] ? 'changed in the lab' : 'as in the game' })
 }
 
 // ---------------- the right-hand panel ----------------
-const TABS = [{ id: 'picked', label: 'Picked' }, { id: 'olive', label: 'Olive' }, { id: 'mission', label: 'Mission' }, { id: 'brief', label: 'Briefing' }, { id: 'report', label: 'Report' }, { id: 'plans', label: 'Plans' }, { id: 'replays', label: 'Replays' }]
+// Four groups across the top; a group with several panels has a second row under it.
+const LEAF_LABEL: Record<string, string> = { picked: 'Picked', ground: 'Ground and size', story: 'Text', brief: 'Marks', goal: 'Goal and medals', olive: 'Olive', forces: 'Squads and powers', drills: 'Drills', report: 'Report', plans: 'Plans', replays: 'Replays' }
+const GROUPS = [{ id: 'map', label: 'Map', tabs: ['picked', 'ground'] }, { id: 'story', label: 'Story', tabs: ['story', 'brief'] }, { id: 'rules', label: 'Rules', tabs: ['goal', 'olive', 'forces'] }, { id: 'test', label: 'Test', tabs: ['report', 'plans', 'replays'] }]
 /** Boot camp has drills instead of an olive plan, and no bot report (the bots don't do drills). */
-const BOOT_TABS = [{ id: 'picked', label: 'Picked' }, { id: 'drills', label: 'Drills' }, { id: 'mission', label: 'Mission' }, { id: 'brief', label: 'Briefing' }]
-const tabsHere = () => (isBoot() ? BOOT_TABS : TABS)
+const BOOT_GROUPS = [{ id: 'map', label: 'Map', tabs: ['picked', 'ground'] }, { id: 'story', label: 'Story', tabs: ['story', 'brief'] }, { id: 'rules', label: 'Rules', tabs: ['drills'] }]
+const groupsHere = () => (isBoot() ? BOOT_GROUPS : GROUPS)
+const groupOf = (t: string) => groupsHere().find(g => g.tabs.includes(t))
 function buildTabs() {
-  if (!tabsHere().some(t => t.id === tab)) tab = isBoot() ? (tab === 'olive' ? 'drills' : 'picked') : tab === 'drills' ? 'olive' : 'picked'
-  $('tabs').innerHTML = tabsHere().map(t => `<button type="button" role="tab" data-tab="${t.id}" aria-selected="${t.id === tab}">${t.label}</button>`).join('')
-  $('tabs').querySelectorAll<HTMLElement>('button').forEach(b => b.addEventListener('click', () => { const was = tab; tab = b.dataset.tab!; save(); if ((was === 'brief') !== (tab === 'brief')) { draft = null; mk = null; buildTools() } buildTabs(); buildPane(); markChanges() }))
+  if (!groupOf(tab)) tab = isBoot() ? (tab === 'olive' || tab === 'goal' || tab === 'forces' ? 'drills' : 'picked') : tab === 'drills' ? 'olive' : 'picked'
+  const gr = groupOf(tab)!
+  const go = (t: string) => { const was = tab; tab = t; save(); if ((was === 'brief') !== (tab === 'brief')) { draft = null; mk = null; buildTools() } buildTabs(); buildPane(); markChanges() }
+  $('tabs').innerHTML = groupsHere().map(g => `<button type="button" role="tab" data-group="${g.id}" aria-selected="${g.id === gr.id}">${g.label}</button>`).join('')
+  $('tabs').querySelectorAll<HTMLElement>('button').forEach(b => b.addEventListener('click', () => { const g = groupsHere().find(x => x.id === b.dataset.group)!; if (g.id !== gr.id) go(g.tabs[0]) }))
+  const sub = $('subtabs')
+  sub.hidden = gr.tabs.length < 2
+  sub.innerHTML = gr.tabs.length < 2 ? '' : gr.tabs.map(t => `<button type="button" role="tab" data-tab="${t}" aria-selected="${t === tab}">${LEAF_LABEL[t]}</button>`).join('')
+  sub.querySelectorAll<HTMLElement>('button').forEach(b => b.addEventListener('click', () => go(b.dataset.tab!)))
 }
 const num = (id: string, label: string, v: number, opts: { min?: number; max?: number; step?: number; help?: string; was?: number } = {}) =>
   `<div class="row ${opts.was !== undefined && opts.was !== v ? 'changed' : ''}"><label for="${id}">${label}${opts.help ? `<small>${opts.help}</small>` : ''}</label><input type="number" id="${id}" value="${v}" ${opts.min !== undefined ? `min="${opts.min}"` : ''} ${opts.max !== undefined ? `max="${opts.max}"` : ''} step="${opts.step ?? 1}"></div>`
@@ -899,7 +910,7 @@ function buildPane() {
   if (tab === 'picked') pickedPane()
   else if (tab === 'olive') olivePane()
   else if (tab === 'drills') drillsPane()
-  else if (tab === 'mission') missionPane()
+  else if (tab === 'ground' || tab === 'story' || tab === 'goal' || tab === 'forces') missionPane()
   else if (tab === 'brief') briefPane()
   else if (tab === 'replays') replaysPane()
   else if (tab === 'plans') plansPane()
@@ -909,7 +920,7 @@ function buildPane() {
 
 function pickedPane() {
   const d = D(), pane = $('pane'), s = sel
-  if (!s && isCustom()) { pane.innerHTML = `<p class="note">Click something on the map to see its settings here: an objective, a road, river or ravine (then drag its dots), a marsh or lake, a ford or bridge, a target, a wave entry, an olive squad or a patrol stop, cover or a sector line.</p><p class="note">Paint the ground with the tools on the left. The goal, briefing and ground type are on the Mission tab, the waves on the Olive tab.</p>`; return }
+  if (!s && isCustom()) { pane.innerHTML = `<p class="note">Click something on the map to see its settings here: an objective, a road, river or ravine (then drag its dots), a marsh or lake, a ford or bridge, a target, a wave entry, an olive squad or a patrol stop, cover or a sector line.</p><p class="note">Paint the ground with the tools on the left. The goal is under Rules, the briefing under Story, the ground type under Map (Ground and size). Olive's steps are under Rules, Olive.</p>`; return }
   if (!s && isBoot()) { pane.innerHTML = `<p class="note">Click something on the map to see its settings here: a drill's olive squad or one of its men, cover, the gate, the khaki start or a sector line.</p><p class="note">The drill order and everything Command says are on the Drills tab. Each drill's olive show on the map where they'll stand when their drill starts.</p>`; return }
   if (!s) return
   let h = `<h3>${esc(describe(s))}</h3>`
@@ -1096,13 +1107,13 @@ function customPicked(s: Sel, h: string, del: (t: string) => string) {
   } else if (s.t === 'target') {
     const t = c.goal.targets[s.i]
     h += `<div class="row"><label for="ftname">Name</label><input id="ftname" value="${esc(t.name)}" style="width:150px"></div>`
-    h += `<p class="note">${c.goal.type === 'destroy' ? `Khaki blows it up with shells, rockets and bombs, or by standing men on it with no olive near for ${STATS.targets.charge} seconds.` : 'Targets only count when the goal (Mission tab) is Destroy the targets.'}</p>` + del('Delete it')
+    h += `<p class="note">${c.goal.type === 'destroy' ? `Khaki blows it up with shells, rockets and bombs, or by standing men on it with no olive near for ${STATS.targets.charge} seconds.` : 'Targets only count when the goal (Rules tab) is Destroy the targets.'}</p>` + del('Delete it')
     pane.innerHTML = h
     const f = $('ftname') as HTMLInputElement
     f.addEventListener('change', () => { t.name = f.value.trim() || t.name; changed(false) })
   } else if (s.t === 'entry') {
     const n = forcesAt(c, s.i)
-    h += `<p class="note">Fresh olive forces walk in here (on the north edge, ones marked Truck drive in). ${n} of the olive steps use it (pick each one's entry on the Olive tab). Sappers and the convoy's late tank come in at an entry too.</p>` + (c.entries.length > 1 ? del('Delete it') : '')
+    h += `<p class="note">Fresh olive forces walk in here (on the north edge, ones marked Truck drive in). ${n} of the olive steps use it (pick each one's entry under Rules, Olive). Sappers and the convoy's late tank come in at an entry too.</p>` + (c.entries.length > 1 ? del('Delete it') : '')
     pane.innerHTML = h
   }
   const dAll = document.getElementById('delAll')
@@ -1384,39 +1395,41 @@ function wireBootMission() {
 function missionPane() {
   const d = D(), was = (DEFof() ?? D()) as MapBase, pane = $('pane'), M = d.medals
   if (isBoot()) {
-    let h = bootMission()
+    if (tab === 'story') { pane.innerHTML = bootMission(); wireBootMission(); return }
+    let h = ''
     h += `<h3>Sector lines</h3><p class="note">${d.sectors.xs.length + 1} columns, ${d.sectors.ys.length + 1} rows. Drag the dashed lines on the map.</p>`
     h += `<div class="btns"><button id="addCol">Add a column line</button><button id="addRow">Add a row line</button></div>`
     h += `<p class="note">Boot camp has no medals or quartermaster: it issues the powers its drills need.</p>`
     pane.innerHTML = h
-    wireBootMission(); wireSectorButtons(d)
+    wireSectorButtons(d)
     return
   }
-  let h = isCustom() ? customMission() : ''
-  h += `<h3>Difficulty</h3><p class="note">Just for us, players never see it. Easy: riflemen alone can win, no powers. Medium: needs every unit type, no powers. Hard: needs units and powers. The Bot report checks it.</p>`
-  h += `<div class="row txt"><label for="mtier">Meant to be</label><select id="mtier"><option value="">not set</option>${TIERS.map(t => `<option value="${t}" ${d.tier === t ? 'selected' : ''}>${TIER_LABEL[t]}</option>`).join('')}</select></div>`
-  h += `<h3>Sector lines</h3><p class="note">${d.sectors.xs.length + 1} columns, ${d.sectors.ys.length + 1} rows. Drag the dashed lines on the map.</p>`
-  h += `<div class="btns"><button id="addCol">Add a column line</button><button id="addRow">Add a row line</button></div>`
-  h += `<h3>Medals</h3>`
-  h += num('ms0', 'Speed: gold if won within (s)', M.speed[0], { was: was.medals.speed[0], help: mmss(M.speed[0]) }) + num('ms1', 'Speed: silver within (s)', M.speed[1], { was: was.medals.speed[1], help: mmss(M.speed[1]) })
-  h += ['gold', 'silver', 'bronze'].map((m, i) => num(`mc${i}`, `Carnage: ${m} at olive melted`, M.carnage[i], { was: was.medals.carnage[i] })).join('')
-  h += ['gold', 'silver', 'bronze'].map((m, i) => num(`mt${i}`, `Thrift: ${m} with specials lost under`, M.thrift[i], { was: was.medals.thrift[i] })).join('')
-  h += `<h3>Powers</h3><p class="note">Issued: the powers the player gets on this map. The requisition form just shows them. The bots use them too.</p><div class="pw" style="grid-template-columns:1fr auto"><span class="hd">Power</span><span class="hd">Issued</span>`
-  h += POWER_IDS.map(k => `<span>${esc(POWERS[k].name)}</span><input type="checkbox" data-pw="${k}" ${d.powers.includes(k) ? 'checked' : ''} aria-label="${esc(POWERS[k].name)} issued">`).join('') + `</div>`
+  const cm = isCustom() ? customMission() : null
+  const sectors = `<h3>Sector lines</h3><p class="note">${d.sectors.xs.length + 1} columns, ${d.sectors.ys.length + 1} rows. Drag the dashed lines on the map.</p><div class="btns"><button id="addCol">Add a column line</button><button id="addRow">Add a row line</button></div>`
+  if (tab === 'ground') { pane.innerHTML = (cm?.ground ?? '') + sectors; if (cm) wireCustomMission(); wireSectorButtons(d); return }
+  if (tab === 'story') { pane.innerHTML = cm?.story ?? ''; if (cm) wireCustomMission(); return }
+  let h = tab === 'goal' ? (cm?.goal ?? '') : ''
+  if (tab === 'goal') h += `<h3>Difficulty</h3><p class="note">Just for us, players never see it. Easy: riflemen alone can win, no powers. Medium: needs every unit type, no powers. Hard: needs units and powers. The Bot report checks it.</p>`
+  if (tab === 'goal') h += `<div class="row txt"><label for="mtier">Meant to be</label><select id="mtier"><option value="">not set</option>${TIERS.map(t => `<option value="${t}" ${d.tier === t ? 'selected' : ''}>${TIER_LABEL[t]}</option>`).join('')}</select></div>`
+  if (tab === 'goal') h += `<h3>Medals</h3>`
+  if (tab === 'goal') h += num('ms0', 'Speed: gold if won within (s)', M.speed[0], { was: was.medals.speed[0], help: mmss(M.speed[0]) }) + num('ms1', 'Speed: silver within (s)', M.speed[1], { was: was.medals.speed[1], help: mmss(M.speed[1]) })
+  if (tab === 'goal') h += ['gold', 'silver', 'bronze'].map((m, i) => num(`mc${i}`, `Carnage: ${m} at olive melted`, M.carnage[i], { was: was.medals.carnage[i] })).join('')
+  if (tab === 'goal') h += ['gold', 'silver', 'bronze'].map((m, i) => num(`mt${i}`, `Thrift: ${m} with specials lost under`, M.thrift[i], { was: was.medals.thrift[i] })).join('')
+  if (tab === 'forces') h += `<h3>Powers</h3><p class="note">Issued: the powers the player gets on this map. The requisition form just shows them. The bots use them too.</p><div class="pw" style="grid-template-columns:1fr auto"><span class="hd">Power</span><span class="hd">Issued</span>`
+  if (tab === 'forces') h += POWER_IDS.map(k => `<span>${esc(POWERS[k].name)}</span><input type="checkbox" data-pw="${k}" ${d.powers.includes(k) ? 'checked' : ''} aria-label="${esc(POWERS[k].name)} issued">`).join('') + `</div>`
   const noJobs = !sim.jobs.length
   const ros = effectiveRoster(d)
-  h += `<h3>Squads and reserves</h3><p class="note">Up to ${STATS.fieldCap} squads. A squad that starts is on the field at the beginning; the others arrive on their own. When a squad is lost, a new one of its kind comes from the reserves (each kind has a cost). Out of reserves with nobody left on the field: mission lost.${noJobs ? ' Engineers only come on a map with engineer jobs, and this one has none.' : ''}</p>`
-  h += num('rsv', `Reserves (default ${STATS.reserves.start})`, d.reserves ?? STATS.reserves.start, { help: `${STATS.riflemen.short} ${STATS.riflemen.cost}` + ', ' + SPECIAL_IDS.map(k => `${STATS.specials[k].short} ${STATS.specials[k].cost}`).join(', ') })
-  h += `<div class="pw" style="grid-template-columns:1fr auto"><span class="hd">Squad</span><span class="hd">Starts on field</span>`
-  for (let i = 0; i < STATS.fieldCap; i++) {
+  if (tab === 'forces') h += `<h3>Squads and reserves</h3><p class="note">Up to ${STATS.fieldCap} squads. A squad that starts is on the field at the beginning; the others arrive on their own. When a squad is lost, a new one of its kind comes from the reserves (each kind has a cost). Out of reserves with nobody left on the field: mission lost.${noJobs ? ' Engineers only come on a map with engineer jobs, and this one has none.' : ''}</p>`
+  if (tab === 'forces') h += num('rsv', `Reserves (default ${STATS.reserves.start})`, d.reserves ?? STATS.reserves.start, { help: `${STATS.riflemen.short} ${STATS.riflemen.cost}` + ', ' + SPECIAL_IDS.map(k => `${STATS.specials[k].short} ${STATS.specials[k].cost}`).join(', ') })
+  if (tab === 'forces') h += `<div class="pw" style="grid-template-columns:1fr auto"><span class="hd">Squad</span><span class="hd">Starts on field</span>`
+  for (let i = 0; i < STATS.fieldCap && tab === 'forces'; i++) {
     const r = ros[i]
     h += `<select data-ri="${i}" aria-label="Squad ${i + 1}"><option value="">(none)</option>${opt('rifles', STATS.riflemen.label, r?.id === 'rifles')}${SPECIAL_IDS.filter(k => !(isEngineers(k) && noJobs)).map(k => opt(k, STATS.specials[k].label, r?.id === k)).join('')}</select><input type="checkbox" data-rs="${i}" ${r?.start ? 'checked' : ''} ${r ? '' : 'disabled'} aria-label="Squad ${i + 1} starts on the field">`
   }
-  h += `</div>`
+  if (tab === 'forces') h += `</div>`
   pane.innerHTML = h
   if (isCustom()) wireCustomMission()
-  ;($('mtier') as HTMLSelectElement).addEventListener('change', e => { const v = (e.target as HTMLSelectElement).value as Tier | ''; if (v) d.tier = v; else delete d.tier; changed(false) })
-  wireSectorButtons(d)
+  document.getElementById('mtier')?.addEventListener('change', e => { const v = (e.target as HTMLSelectElement).value as Tier | ''; if (v) d.tier = v; else delete d.tier; changed(false) })
   onNum('ms0', v => { M.speed[0] = v }); onNum('ms1', v => { M.speed[1] = v })
   for (let i = 0; i < 3; i++) { onNum(`mc${i}`, v => { M.carnage[i] = v }); onNum(`mt${i}`, v => { M.thrift[i] = v }) }
   const order = (a: PowerId[]) => a.sort((x, y) => POWER_IDS.indexOf(x) - POWER_IDS.indexOf(y))
@@ -1447,18 +1460,20 @@ function wireSectorButtons(d: MapBase) {
 }
 
 /** The top of the Mission tab for a map made here: its name, ground, goal and briefing. */
-function customMission() {
+function customMission(): { ground: string; story: string; goal: string } {
   const c = C(), g = c.goal, roads = c.lines.filter(l => l.k === 'road')
   const txt = (id: string, label: string, v: string, rows = 2) => `<div class="row"><label for="${id}" class="wide">${label}</label><textarea id="${id}" class="wide" rows="${rows}">${esc(v)}</textarea></div>`
   let h = `<h3>Map</h3><div class="row txt"><label for="cname">Name</label><input id="cname" value="${esc(c.name)}"></div>`
-  h += `<div class="row txt"><label for="csub">Subtitle</label><input id="csub" value="${esc(c.sub)}"></div>`
+  let st = `<h3>Mission list</h3>`
+  st += `<div class="row txt"><label for="csub">Subtitle</label><input id="csub" value="${esc(c.sub)}"></div>`
+  st += `<div class="row txt"><label for="cmusic">Music</label><select id="cmusic"><option value="">The usual song (${esc(THEMES[themeId(undefined)]?.name ?? 'none')})</option>${Object.entries(THEMES).map(([id, t]) => `<option value="${id}" ${id === c.music ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>`
+  st += `<div class="row txt"><label for="cintel">Intel</label><select id="cintel"><option value="">None</option>${Object.entries(INTELS).map(([id, t]) => `<option value="${id}" ${id === c.intel ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>`
   h += `<div class="row txt"><label for="cbiome">Ground</label><select id="cbiome">${(['swamp', 'urban', 'desert', 'alpine'] as Biome[]).map(b => `<option value="${b}" ${b === c.biome ? 'selected' : ''}>${BIOME_NAME[b]}</option>`).join('')}</select></div>`
-  h += `<div class="row txt"><label for="cmusic">Music</label><select id="cmusic"><option value="">The usual song (${esc(THEMES[themeId(undefined)]?.name ?? 'none')})</option>${Object.entries(THEMES).map(([id, t]) => `<option value="${id}" ${id === c.music ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>`
-  h += `<div class="row txt"><label for="cintel">Intel</label><select id="cintel"><option value="">None</option>${Object.entries(INTELS).map(([id, t]) => `<option value="${id}" ${id === c.intel ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>`
   const S = MAP_SIZE, wasSize = (DEFof() as CustomMap | undefined)?.size
   h += num('cw', 'Width', c.size.w, { min: S.minW, max: S.maxW, step: S.step, was: wasSize?.w, help: `${S.minW} to ${S.maxW}, up to ${S.recW} recommended` }) + num('ch', 'Height', c.size.h, { min: S.minH, max: S.maxH, step: S.step, was: wasSize?.h, help: `${S.minH} to ${S.maxH}, up to ${S.recH} recommended` })
   h += `<p class="note">Sandbox is 1500 by 950. Everything on the map moves with the edges and keeps its own size.</p>`
   if (overRecommended(c.size)) h += `<p class="note" style="color:var(--alert)">Bigger than the recommended ${S.recW} by ${S.recH}. It works, but the ground is painted less sharply, and it may run slower, mostly on phones and laptops without a graphics chip.</p>`
+  const gl0 = h.length
   h += `<h3>Goal</h3><div class="row txt"><label for="cgoal">How it's won</label><select id="cgoal">${(['hold', 'escort', 'destroy', 'survive'] as const).map(t => `<option value="${t}" ${t === g.type ? 'selected' : ''}>${goalName(t)}</option>`).join('')}</select></div>`
   if (g.type === 'hold') h += `<p class="note">Take every objective, then hold them all until the last wave is beaten. ${c.points.filter(p => !p.base).length} objectives now (add them with + Objective).</p>`
   if (g.type === 'survive') h += num('csurv', 'Hold out for (s)', g.survive, { min: 30, help: mmss(g.survive) })
@@ -1473,9 +1488,11 @@ function customMission() {
     if (g.tankAt != null) h += `<div class="row txt"><label for="ctankfrom">The tank comes in at entry</label><select id="ctankfrom">${c.entries.map((_, k) => `<option value="${k}" ${k === (g.tankFrom ?? 0) ? 'selected' : ''}>${k + 1}</option>`).join('')}</select></div>`
   }
   h += `<p class="note">Lost if olive takes the khaki start.</p>`
-  h += `<h3>Briefing</h3>` + txt('cintro', 'The full briefing (Manual tab; the briefing folder too, until the map has orders of its own)', c.briefing.intro, 4) + txt('ctip', 'Tip', c.briefing.tip)
+  st += `<h3>Briefing</h3>` + txt('cintro', 'The full briefing (Manual tab; the briefing folder too, until the map has orders of its own)', c.briefing.intro, 4) + txt('ctip', 'Tip', c.briefing.tip)
+  const goal = h.slice(gl0)
+  h = h.slice(0, gl0)
   h += `<div class="btns" style="margin-top:6px"><button id="cdel">Delete this map</button></div>`
-  return h
+  return { ground: h, story: st, goal }
 }
 function wireCustomMission() {
   const c = C(), g = c.goal
@@ -1489,10 +1506,10 @@ function wireCustomMission() {
     sel = null; hover = null; rend.view.init = false; changed(true); buildPane()
   }
   for (const id of ['cw', 'ch']) document.getElementById(id)?.addEventListener('change', () => resize(Number(($('cw') as HTMLInputElement).value), Number(($('ch') as HTMLInputElement).value)))
-  ;($('cmusic') as HTMLSelectElement).addEventListener('change', e => { const v = (e.target as HTMLSelectElement).value; if (v) c.music = v; else delete c.music; changed(false); buildPane() })
-  ;($('cintel') as HTMLSelectElement).addEventListener('change', e => { const v = (e.target as HTMLSelectElement).value; if (v) c.intel = v; else delete c.intel; changed(false); buildPane() })
-  ;($('cbiome') as HTMLSelectElement).addEventListener('change', e => { c.biome = (e.target as HTMLSelectElement).value as Biome; changed(true); buildPane() })
-  ;($('cgoal') as HTMLSelectElement).addEventListener('change', e => { g.type = (e.target as HTMLSelectElement).value as any; changed(false); buildPane() })
+  document.getElementById('cmusic')?.addEventListener('change', e => { const v = (e.target as HTMLSelectElement).value; if (v) c.music = v; else delete c.music; changed(false); buildPane() })
+  document.getElementById('cintel')?.addEventListener('change', e => { const v = (e.target as HTMLSelectElement).value; if (v) c.intel = v; else delete c.intel; changed(false); buildPane() })
+  document.getElementById('cbiome')?.addEventListener('change', e => { c.biome = (e.target as HTMLSelectElement).value as Biome; changed(true); buildPane() })
+  document.getElementById('cgoal')?.addEventListener('change', e => { g.type = (e.target as HTMLSelectElement).value as any; changed(false); buildPane() })
   document.getElementById('croad')?.addEventListener('change', e => { g.road = Number((e.target as HTMLSelectElement).value); if (g.detour === g.road) delete g.detour; changed(false); buildPane() })
   document.getElementById('cdetour')?.addEventListener('change', e => { const v = (e.target as HTMLSelectElement).value; if (v === '') delete g.detour; else g.detour = Number(v); changed(false); buildPane() })
   const tk = document.getElementById('ctank') as HTMLInputElement | null
@@ -1502,7 +1519,7 @@ function wireCustomMission() {
   onNum('cspeed', v => { const k = Math.max(1, Math.min(30, v)); if (k === STATS.convoy.speed) delete g.speed; else g.speed = k })
   onNum('ctrucks', v => { g.trucks = Math.max(1, Math.min(8, Math.round(v))); g.need = Math.min(g.need, g.trucks) })
   onNum('cneed', v => { g.need = Math.max(1, Math.min(g.trucks, Math.round(v))) })
-  $('cdel').addEventListener('click', () => {
+  document.getElementById('cdel')?.addEventListener('click', () => {
     if (!confirmDel) { confirmDel = true; $('cdel').textContent = 'Press again to delete it'; return }
     confirmDel = false
     MAPS.custom.splice(MAPS.custom.findIndex(x => x.id === c.id), 1); save(); buildMissions(); pickMap(MAPS.custom[0]?.id ?? 'bootcamp')
@@ -1593,7 +1610,7 @@ function difficultyLine(Y: Record<string, Rep>) {
   for (const st of Object.keys(Y) as BotStyle[]) { const g = Y[st].games; win[st] = g.filter(r => r.result === 'win').length / g.length }
   const got = measuredTier(win), meant = D().tier
   const wins = got === 'too hard' ? [] : Y[TOOLKIT[got]].games.filter(r => r.result === 'win'), t = wins.length ? wins.reduce((a, r) => a + r.time, 0) / wins.length : NaN
-  const verdict = !meant ? 'Set the tier it’s meant to be on the Mission tab.' : got === meant ? 'Matches what it’s meant to be.' : `Meant to be ${TIER_LABEL[meant]}.`
+  const verdict = !meant ? 'Set the tier it’s meant to be on the Rules tab, Goal and medals.' : got === meant ? 'Matches what it’s meant to be.' : `Meant to be ${TIER_LABEL[meant]}.`
   const len = Number.isFinite(t) ? ` Wins with that toolkit take ${mmss(t)}${inTargetLength(t) ? '' : ' (target: 5 to 10 min)'}.` : ''
   return `<p class="tierline ${!meant ? '' : got === meant ? 'ok' : 'off'}"><b>Plays like: ${TIER_LABEL[got]}</b> · ${verdict}${len}</p>`
 }
@@ -1961,7 +1978,7 @@ function buildMissions() {
   const list = [bootcamp, ...allMissions()].map(M => `<button class="pick" data-m="${M.id}" aria-pressed="${M.id === mid}"><b>${esc(M.name)}</b><small></small></button>`).join('')
   $('missions').innerHTML = list + `<div class="newmap"><select id="newBiome" aria-label="Ground for the new map">${(['swamp', 'urban', 'desert', 'alpine'] as Biome[]).map(b => `<option value="${b}">${BIOME_NAME[b]}</option>`).join('')}</select><button id="newMap">+ New map</button></div>`
   $('missions').querySelectorAll<HTMLElement>('button[data-m]').forEach(b => b.addEventListener('click', () => pickMap(b.dataset.m!)))
-  $('newMap').addEventListener('click', () => { const c = newMap(($('newBiome') as HTMLSelectElement).value as Biome); MAPS.custom.push(c); tab = 'mission'; pickMap(c.id); buildTabs(); buildPane() })
+  $('newMap').addEventListener('click', () => { const c = newMap(($('newBiome') as HTMLSelectElement).value as Biome); MAPS.custom.push(c); tab = 'ground'; pickMap(c.id); buildTabs(); buildPane() })
   markChanges()
 }
 function pickMap(m: Mid) {
@@ -2008,7 +2025,7 @@ $('sound').addEventListener('click', () => { soundOn = !soundOn; $('sound').text
 $('play').addEventListener('click', () => { save(); window.open(`../play/?maplab=${mid}`, '_blank') })
 $('reset').addEventListener('click', () => {
   if (isBoot()) MAPS.bootcamp = clone(DEF.bootcamp)
-  else { const was = DEFof(); if (!was) { $('copied').textContent = 'This map is new: there is no game version to go back to. Delete it on the Mission tab.'; return } MAPS.custom[MAPS.custom.findIndex(c => c.id === mid)] = clone(was) }
+  else { const was = DEFof(); if (!was) { $('copied').textContent = 'This map is new: there is no game version to go back to. Delete it on the Map tab, Ground and size.'; return } MAPS.custom[MAPS.custom.findIndex(c => c.id === mid)] = clone(was) }
   if (DEFB[mid]) BRIEF[mid] = clone(DEFB[mid]); else delete BRIEF[mid]
   sel = null; mk = null; changed(true); buildMissions(); buildPane()
 })

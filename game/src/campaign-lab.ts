@@ -56,7 +56,7 @@ function tierBadge(p: PoolMission) {
   const label = meant ? TIER_LABEL[meant] : m ? TIER_LABEL[m.tier] : '?'
   const cls = !m || !meant ? 'unk' : m.tier === meant ? 'ok' : 'off'
   const tip = [
-    `Meant to be: ${meant ? TIER_LABEL[meant] : 'not set (set it in the map lab, Mission tab)'}`,
+    `Meant to be: ${meant ? TIER_LABEL[meant] : 'not set (set it in the map lab, Rules tab)'}`,
     m ? `Bots say: ${TIER_LABEL[m.tier]} (riflemen only ${pct(m.win.grunts)}, all units ${pct(m.win.army)}, units + powers ${pct(m.win.commander)})` : p.draft ? 'Bots say: run the map lab report' : 'Bots say: not measured yet',
     m?.winTime ? `Win length with its toolkit: ${mmss(m.winTime)}${inTargetLength(m.winTime) ? '' : ' (outside 5 to 10 min)'}` : '',
   ].filter(Boolean).join('\n')
