@@ -69,15 +69,16 @@ function diffOf(cur: Obj, def: Obj): Obj {
 export function lookDiff(): Obj {
   const d = diffOf(LOOK as Obj, DEFAULT as Obj)
   for (const k in kits) if (!(k in DEFAULT.kits)) (d.kits ??= {})[k] = { new: true, ...clone(kits[k]) }
-  if (Object.keys(icons).length) d.icons = clone(icons)
+  // icons count as changed only where they differ from the game's own (some units ship with one)
+  if (JSON.stringify(icons) !== JSON.stringify(DEFAULT.icons)) d.icons = clone(icons)
   return d
 }
-export const countLook = (o: Obj): number => Object.entries(o).reduce((n, [k, v]) => n + (v?.new ? 1 : k === 'icons' ? Object.keys(v).length : k === 'own' || k === 'parts' ? Object.keys(v).length : v && typeof v === 'object' ? countLook(v) : 1), 0)
+export const countLook = (o: Obj): number => Object.entries(o).reduce((n, [k, v]) => n + (v?.new ? 1 : k === 'icons' ? Object.keys(v).filter(u => JSON.stringify(v[u]) !== JSON.stringify(DEFAULT.icons[u])).length + Object.keys(DEFAULT.icons).filter(u => !(u in v)).length : k === 'own' || k === 'parts' ? Object.keys(v).length : v && typeof v === 'object' ? countLook(v) : 1), 0)
 // does this roster entry hold look changes?
 export function lookChanged(id: string) {
   const d = lookDiff()
   if (id === ARMY) return Object.keys(d).some(x => x !== 'kits' && x !== 'tank' && x !== 'tankSize' && x !== 'tankOwn' && x !== 'icons')
-  if (d.icons?.[id]) return true
+  if (d.icons && JSON.stringify(icons[id]) !== JSON.stringify(DEFAULT.icons[id])) return true
   if (bodyOf(id) === 'tank') return !!(id in LOOK.tankOwn ? d.tankOwn?.[id] : d.tank || d.tankSize)
   return !!d.kits?.[id]
 }

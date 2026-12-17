@@ -245,7 +245,19 @@ function buildEditor() {
   posing.on = sel !== ARMY && sel !== RULES && pane === 'look' && bodyOf(sel) !== 'tank'
   if (sel === RULES) { buildRules(box); return }
   if (sel === ARMY || pane === 'look') { buildLook(box, sel, changed); return }
-  buildRecipe(box)
+  buildRecipe(box); foldSections(box)
+}
+// each heading of the Recipe tab opens a section that folds away, like the Look tab; open ones are remembered
+function foldSections(box: HTMLElement) {
+  let sec: HTMLElement | null = null
+  for (const el of Array.from(box.children) as HTMLElement[]) {
+    if (el.tagName === 'H2') {
+      const d = document.createElement('details'), sm = document.createElement('summary'), skey = 'kao-units-fold-recipe-' + el.textContent
+      d.className = 'sec'; sm.appendChild(el); d.appendChild(sm); box.appendChild(d); sec = d
+      let closed = false; try { closed = localStorage.getItem(skey) === '0' } catch (_) { /* */ }
+      d.open = !closed; d.addEventListener('toggle', () => { try { localStorage.setItem(skey, d.open ? '1' : '0') } catch (_) { /* */ } })
+    } else if (sec) sec.appendChild(el)
+  }
 }
 function buildRecipe(box: HTMLElement) {
   box.innerHTML = ''
