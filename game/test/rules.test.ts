@@ -652,10 +652,8 @@ describe('Report card', () => {
     sim2.end('win')
     expect(reportData(sim2).medals.find(m => m.id === 'thrift')!.rank).toBe(0)
   })
-  it('Grunt work: winning with riflemen only, never calling a special, earns its own commendation', () => {
-    const grunt = (sim: ReturnType<typeof arena>) => { sim.mission.ribbons = ['grunt']; return reportData(sim).ribbons[0].on }
-    const a = arena({ rifles: true }); a.end('win'); expect(grunt(a)).toBe(true)
-    const b = arena(); b.specials.mg.readyAt = 0; b.callSpecial('mg'); b.end('win'); expect(grunt(b)).toBe(false)
+  it('no commendation depends on riflemen only: an old saved grunt ribbon is just ignored', () => {
+    const a = arena(); a.mission.ribbons = ['grunt']; a.end('win'); expect(reportData(a).ribbons).toEqual([])
   })
 })
 

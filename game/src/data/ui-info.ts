@@ -193,7 +193,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
       carnagePts: ['Under the Carnage medal', 'n'], carnageBronze: ['Carnage goal', 'n'], carnageSilver: ['Carnage goal', 'n'], carnageGold: ['Carnage goal', 'n'],
       thriftVal: ['Under the Thrift medal', 'n'], thriftBronze: ['Thrift goal', 'n'], thriftSilver: ['Thrift goal', 'n'], thriftGold: ['Thrift goal', 'n'],
       convoyHow: 'Ribbon (Medal room only)', bridgeHow: 'Ribbon (Medal room only)', convoyName: 'Ribbon (Medal room only)', bridgeName: 'Ribbon (Medal room only)', busterName: 'Ribbon', busterHow: 'What it takes', bombsName: 'Ribbon', bombsHow: 'What it takes', rainName: 'Ribbon', rainHow: 'What it takes', bigGunName: 'Ribbon', bigGunHow: 'What it takes',
-      roadName: 'Ribbon', roadHow: 'What it takes', rescueName: 'Ribbon', rescueHow: 'What it takes', gruntName: 'Ribbon', gruntHow: 'What it takes',
+      roadName: 'Ribbon', roadHow: 'What it takes', rescueName: 'Ribbon', rescueHow: 'What it takes',
     },
   },
 }

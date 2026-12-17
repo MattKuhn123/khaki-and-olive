@@ -39,7 +39,6 @@ export function reportData(sim: Sim) {
     { id: 'biggun', name: ut('report.bigGunName'), on: st.tankCap, how: ut('report.bigGunHow') },
     { id: 'road', name: ut('report.roadName'), on: st.trucks >= 3, how: ut('report.roadHow') },
     { id: 'rescue', name: ut('report.rescueName'), on: st.holdouts > 0 && st.rescued >= st.holdouts, how: ut('report.rescueHow') },
-    { id: 'grunt', name: ut('report.gruntName'), on: win && st.specialsCalled === 0, how: ut('report.gruntHow') },
   ]
   all.push(...(sim.mission.missionRibbons?.(sim, win) ?? []))
   const ribbons = sim.mission.ribbons.map(id => all.find(r => r.id === id)!).filter(Boolean)
