@@ -314,7 +314,7 @@ export type CampaignSlot = { mission: string; where: string; finale?: true } | {
 /** `unlocks`: the Skirmish words (Light/Normal/Heavy = easy/medium/hard, hold/destroy/escort/survive) that clearing this chapter opens; set in the campaign lab. */
 export interface Campaign { tab: string; title: string; line: string; slots: CampaignSlot[]; unlocks?: string[] }
 export const CAMPAIGNS: Campaign[] = [
-  { tab: 'Desert', title: 'The dry country', line: 'The enemy holds every road out of the desert. We break out, we regroup, we push north.',
+  { tab: 'Desert', title: 'The badlands', line: 'We need to drive the enemy out of this remote region.',
     slots: [
       { mission: 'sandbox', where: 'Wadi crossing' },
       { mission: 'c-wellhead', where: 'Oil fields' },
@@ -322,7 +322,7 @@ export const CAMPAIGNS: Campaign[] = [
       { mission: 'c-gully', where: 'Ravine ford' },
       { mission: 'c-tripwire', where: 'Minefield' },
     ] },
-  { tab: 'Swamp', title: 'The bayou', line: 'They think the swamp will slow us down. It will not.',
+  { tab: 'Swamp', title: 'The bayou', line: 'Clear this swamp of hostile forces.',
     slots: [
       { mission: 'c-mudlark', where: 'Bayou depots' },
       { mission: 'c-boardwalk', where: 'Causeway' },
@@ -330,17 +330,18 @@ export const CAMPAIGNS: Campaign[] = [
       { mission: 'c-undertow', where: 'Bayou bridge' },
       { mission: 'c-spillway', where: 'River barges' },
     ] },
-  { tab: 'Alpine', title: 'The high pass', line: 'The mountain road is the only way north. We take it, ridge by ridge.',
+  { tab: 'Alpine', title: 'The high pass', line: 'The mountain road is the only way through. We take it, ridge by ridge.',
     slots: [
       { mission: 'frost', where: 'Convoy over the pass' },
       { mission: 'c-breakwire', where: 'Wire belt' },
       { mission: 'c-stampede', where: 'The Narrows' },
       { mission: 'c-stopwatch', where: 'Steel in the pass' },
     ] },
-  { tab: 'Capital', title: 'The capital', line: 'This is where it ends. We take back the capital, street by street.',
+  { tab: 'Capital', title: 'Urban combat', line: 'We need to take this city, street by street.',
     slots: [
       { mission: 'c-brickyard', where: 'Canal town' },
       { mission: 'c-lantern', where: 'Village' },
       { mission: 'c-alleycat', where: 'House to house' },
+      { mission: 'c-lastlight', where: 'The Field', finale: true },
     ] },
 ]
