@@ -485,9 +485,34 @@ function remove(s: Sel | null) {
 /** Boot camp: the ground tools, a gate for the engineer drill, no olive squads (each drill brings its own). */
 const BOOT_TOOLS: Tool[] = ['house', 'gate', 'mines']
 const toolsHere = () => tab === 'brief' ? MARK_TOOLS : isBoot() ? [...TOOLS.filter(t => t.id !== 'squad'), ...CUSTOM_TOOLS.filter(t => BOOT_TOOLS.includes(t.id))] : [...TOOLS, ...(isCustom() ? CUSTOM_TOOLS : [])]
+/** Tool groups in the left list; each folds away and is remembered. Anything not listed lands in "More". */
+const TOOL_GROUPS: { name: string; ids: Tool[] }[] = [
+  { name: 'Natural land', ids: ['rock', 'scrub', 'cliff', 'ravine', 'wadi'] },
+  { name: 'Natural water', ids: ['river', 'water', 'marsh', 'ford'] },
+  { name: 'Town and roads', ids: ['bld', 'house', 'road', 'bridge', 'paved', 'prop'] },
+  { name: 'Obstacles', ids: ['bags', 'wire', 'traps', 'gate', 'mines'] },
+  { name: 'Combat', ids: ['squad', 'ally', 'pill', 'flak'] },
+  { name: 'Mission points', ids: ['objective', 'target', 'entry'] },
+]
+const foldKey = (n: string) => 'kao-maplab-fold-' + n
+const foldOpen = (n: string) => { try { return localStorage.getItem(foldKey(n)) !== '0' } catch (_) { return true } }
+function toolButtons() {
+  const list = toolsHere(), btn = (t: { id: Tool; label: string }) => `<button type="button" data-t="${t.id}">${t.label}</button>`
+  if (tab === 'brief') return list.map(btn).join('')
+  const used = new Set<Tool>(['select'])
+  const groups = [...TOOL_GROUPS.map(g => ({ name: g.name, items: g.ids.map(id => list.find(t => t.id === id)).filter(Boolean) as typeof list }))]
+  groups.push({ name: 'More', items: list.filter(t => !TOOL_GROUPS.some(g => g.ids.includes(t.id)) && t.id !== 'select') })
+  groups.forEach(g => g.items.forEach(t => used.add(t.id)))
+  const sel = list.find(t => t.id === 'select')
+  return (sel ? `<div class="tools">${btn(sel)}</div>` : '') + groups.filter(g => g.items.length).map(g =>
+    `<details class="tgroup" data-fold="${g.name}"${foldOpen(g.name) ? ' open' : ''}><summary>${g.name}</summary><div class="tools">${g.items.map(btn).join('')}</div></details>`).join('')
+}
 function buildTools() {
-  $('tools').innerHTML = toolsHere().map(t => `<button type="button" data-t="${t.id}">${t.label}</button>`).join('') +
-    (tab === 'brief' ? (['khaki', 'olive'] as const).map(s => `<button type="button" class="side-${s}" data-side="${s}" aria-pressed="${s === pencil}" title="Pencil colour for new marks">${s === 'khaki' ? 'Blue: khaki' : 'Red: olive'}</button>`).join('') : '')
+  $('tools').className = ''
+  $('tools').innerHTML = toolButtons() +
+    (tab === 'brief' ? `<div class="tools">${(['khaki', 'olive'] as const).map(s => `<button type="button" class="side-${s}" data-side="${s}" aria-pressed="${s === pencil}" title="Pencil colour for new marks">${s === 'khaki' ? 'Blue: khaki' : 'Red: olive'}</button>`).join('')}</div>` : '')
+  if (tab === 'brief') $('tools').className = 'tools'
+  $('tools').querySelectorAll<HTMLDetailsElement>('details[data-fold]').forEach(d => d.addEventListener('toggle', () => { try { localStorage.setItem(foldKey(d.dataset.fold!), d.open ? '1' : '0') } catch (_) { /* */ } }))
   $('tools').querySelectorAll<HTMLElement>('button[data-t]').forEach(b => b.addEventListener('click', () => setTool(b.dataset.t as Tool)))
   $('tools').querySelectorAll<HTMLElement>('button[data-side]').forEach(b => b.addEventListener('click', () => {
     pencil = b.dataset.side as MarkSide
@@ -495,6 +520,11 @@ function buildTools() {
   }))
   setTool(toolsHere().some(t => t.id === tool) ? tool : 'select')
 }
+/** The Mission and Tool boxes fold away like the unit lab's sections; open or shut is remembered. */
+document.querySelectorAll<HTMLDetailsElement>('details.fold[data-fold]').forEach(d => {
+  d.open = foldOpen(d.dataset.fold!)
+  d.addEventListener('toggle', () => { try { localStorage.setItem(foldKey(d.dataset.fold!), d.open ? '1' : '0') } catch (_) { /* */ } })
+})
 function setTool(t: Tool) {
   if (drawing && drawing.kind !== t) finishDrawing()
   if (draft && t !== 'arrow') finishArrow()
