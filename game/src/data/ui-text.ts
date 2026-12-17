@@ -262,7 +262,7 @@ export const UI = {
     escortName: 'Friendly vehicle',
     escortWhat: '{phone:Hold your finger on it}{laptop:Right-click it} to escort it: the squad sticks close and defends it.',
     supportTitle: 'Support abilities',
-    supportBody: '{Tap} a power, then {tap} the map. Some re-charge over time, some re-charge by engaging in combat.',
+    supportBody: '{Tap} an ability, then {tap} the map. Some re-charge over time, some re-charge by engaging in combat.',
     aiming: '**Aiming:** for an airstrike or napalm, press and drag the way the plane should fly. For artillery, press and drag outward to spread the shells wider.',
     flares: '**Flares:** a squad in trouble pops a red flare and asks for support, and that support\'s button flashes. {Tap} it once to see the flare, and again to drop the power on it.',
     powerHead: 'Support',
