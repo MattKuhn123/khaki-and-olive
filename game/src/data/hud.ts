@@ -10,7 +10,7 @@ export const HUD = {
     brand: false,        // laptop: the game's name and the mission line in the top-left corner
     objectiveChips: true, // who holds each objective, the wave timer
     cpChip: true,       // command points
-    lostChip: false,     // specials lost
+    lostChip: true,     // specials lost
     speedButton: true,  // ½× / 1× / 2×
   },
   // The map.
