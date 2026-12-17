@@ -430,10 +430,10 @@ function renderPoseBox() {
       const row = document.createElement('div'); row.className = 'srow sel'; const sid = 'lk-' + uid++, pose = posing.pose
       row.innerHTML = `<label class="sl" for="${sid}">Body in this pose</label><select id="${sid}"></select>`
       const sel = row.querySelector('select')!, def = F.handStance(handOf(id) ?? 'rifle')
-      for (const [v, l] of [['', 'As the weapon usually is'], ['stand', 'Standing'], ['kneel', 'Kneeling'], ['prone', 'Lying down']]) { const o = document.createElement('option'); o.value = v; o.textContent = l; o.selected = v === (STATS.units[id]?.stance?.[pose] ?? ''); sel.appendChild(o) }
+      for (const [v, l] of [['stand', 'Standing'], ['kneel', 'Kneeling'], ['prone', 'Lying down']]) { const o = document.createElement('option'); o.value = v; o.textContent = l; o.selected = v === F.stanceOf(id)[pose]; sel.appendChild(o) }
       sel.addEventListener('change', () => {
         const u = STATS.units[id], now = { walk: u.stance?.walk ?? def.walk, fire: u.stance?.fire ?? def.fire }
-        now[pose] = (sel.value || def[pose]) as 'stand' | 'kneel' | 'prone'
+        now[pose] = sel.value as 'stand' | 'kneel' | 'prone'
         if (now.walk === def.walk && now.fire === def.fire) delete u.stance; else u.stance = now
         changed()
       })
