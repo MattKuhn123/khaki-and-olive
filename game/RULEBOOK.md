@@ -271,6 +271,10 @@ Regenerate with `npm run rulebook`.
 - ✓ A locked file names the first map that uses it and says which medals it still needs
 - ✓ Intel that was taken out of the file is not listed
 
+## Unit lab: marks for changed settings
+
+- ✓ An untouched lab shows no changes in looks, for the Army look or any unit
+
 ## Lab changes: writing them into the data files
 
 - ✓ A changed number is swapped in place; the comments and other values around it stay
@@ -573,7 +577,7 @@ Regenerate with `npm run rulebook`.
 ## Soldiers and vehicles
 
 - ✓ Health: rifle 100, mg 110, bazooka 100, flame 130, tank 520, ltank 300, engineer 90
-- ✓ Speed in px per second (men walk x0.9 of it on a Move): rifle 26, mg 22, bazooka 25, flame 27, tank 30, ltank 38, engineer 26
+- ✓ Speed in px per second (men walk x0.9 of it on a Move): rifle 26, mg 22, bazooka 25, flame 35, tank 30, ltank 38, engineer 26
 - ✓ Sight: an enemy standing still is spotted at x0.9 of it: rifle 200, mg 220, bazooka 210, flame 180, tank 230, ltank 220, engineer 190
 - ✓ Profile: how easy each one is to hit (machine gunners lie prone): rifle 1, mg 0.6, bazooka 1, flame 1.1, tank 1, ltank 1, engineer 1
 - ✓ Size: nobody stands closer than their two sizes added up (rifle 5, mg 5, bazooka 5, flame 5, tank 16, ltank 13, engineer 5)
@@ -653,7 +657,7 @@ Regenerate with `npm run rulebook`.
 
 ## Special units: called in from a command post
 
-- ✓ Cost, cooldown and first arrival: mg 3 / 15 s / 30 s, bazooka 3 / 15 s / 50 s, tank 6 / 40 s / 80 s, ltank 4 / 30 s / 60 s, flame 5 / 70 s / 120 s, engineer 3 / 45 s / 0 s
+- ✓ Cost, cooldown and first arrival: mg 3 / 15 s / 15 s, bazooka 3 / 15 s / 15 s, tank 6 / 25 s / 25 s, ltank 4 / 22 s / 22 s, flame 3 / 20 s / 20 s, engineer 3 / 10 s / 0 s
 - ✓ Command calls out the first olive tank, MG, bazooka or flamer it sees and what beats it: the same kind at most every 20 s, any kind 6 s apart
 - ✓ Each map picks which specials its command post offers (map lab Mission tab); a map that picks none offers them all
 - ✓ A special costs its price in reserves when it arrives: an MG team, a bazooka team, a tank, a flamer, engineers
@@ -661,7 +665,7 @@ Regenerate with `npm run rulebook`.
 - ✓ After one arrives, the next of its kind waits out the cooldown
 - ✓ Specials arrive at the command post nearest where you need them
 - ✓ Every special lost counts against Thrift
-- ✓ The tank is the first special that isn't ready at the start: it arrives after 80 s
+- ✓ The tank is the first special that isn't ready at the start: it arrives after 25 s
 
 ## Support powers
 
@@ -821,9 +825,9 @@ Regenerate with `npm run rulebook`.
 
 ## Radio: how long a garbled line lasts
 
-- ✓ Each written word becomes 1.6 garbled syllables, at least 4 and at most 16 a line
-- ✓ Each syllable takes about 0.105 s (0.085 s when the line ends in "!"), and 20% of them run 1.45x long for a pause
-- ✓ No line talks for more than about 1.9 s: slower speech says fewer syllables instead of running long
+- ✓ Each written word becomes 1 garbled syllables, at least 2 and at most 6 a line
+- ✓ Each syllable takes about 0.16 s (0.13 s when the line ends in "!"), and 40% of them run 1.45x long for a pause
+- ✓ No line talks for more than about 1 s: slower speech says fewer syllables instead of running long
 
 ## Radio: every kind of line has its own sound and icon
 
@@ -913,7 +917,7 @@ Regenerate with `npm run rulebook`.
 ## Report card
 
 - ✓ Thrift counts only special units lost
-- ✓ Grunt work: winning with riflemen only, never calling a special, earns its own commendation
+- ✓ No commendation depends on riflemen only: an old saved grunt ribbon is just ignored
 
 ## Reserves: reinforcements arrive on their own
 

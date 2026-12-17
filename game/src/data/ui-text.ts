@@ -371,8 +371,6 @@ export const UI = {
     roadHow: 'Wrecked 3+ trucks',
     rescueName: 'No man left behind',
     rescueHow: 'Freed every cut-off squad',
-    gruntName: 'Grunt work',
-    gruntHow: 'Win with riflemen only',
   },
 }
 

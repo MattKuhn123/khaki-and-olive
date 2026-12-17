@@ -431,7 +431,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
   const goalRibbons = (m: CustomMap) => {
     const g = goalOf(m)
     return [...(g === 'escort' ? ['convoy'] : []), ...(m.crossings.some(sapped) ? ['bridge'] : []), 'buster', ...(m.powers.includes('air') ? ['bombs'] : []), 'rain',
-      ...(m.points.some(p => !p.base) ? ['biggun'] : []), ...(oliveSteps(m).some(st => st.who?.k === 'new' && st.who.truck) ? ['road'] : []), ...(m.garrisons.some(q => q.ally && q.cut) ? ['rescue'] : []), 'grunt']
+      ...(m.points.some(p => !p.base) ? ['biggun'] : []), ...(oliveSteps(m).some(st => st.who?.k === 'new' && st.who.truck) ? ['road'] : []), ...(m.garrisons.some(q => q.ally && q.cut) ? ['rescue'] : [])]
   }
 
   return {

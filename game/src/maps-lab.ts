@@ -1687,8 +1687,8 @@ function startWatch() {
 /** Watch a plan play the map as it is now (seed: a game from the plan's results, to see it again). */
 function watchPlan(pl: Plan, seed = (Math.random() * 1e9) | 0) {
   audioInit()
-  const m = mission(), s = new Sim(m, { seed, powers: pl.powers, events: true }); s.log = []
-  watching = { sim: s, bot: new PlanBot(s, pl), play: null, acc: 0, paused: false, seekTo: null, who: pl.name, seed, powers: pl.powers, map: clone(C()), kept: null }
+  const m = mission(), s = new Sim(m, { seed, powers: m.standardPowers, events: true }); s.log = []
+  watching = { sim: s, bot: new PlanBot(s, pl), play: null, acc: 0, paused: false, seekTo: null, who: pl.name, seed, powers: m.standardPowers, map: clone(C()), kept: null }
   beginWatch(`Watching your plan "${pl.name}" play ${m.name}. Drag to pan, wheel to zoom.`)
 }
 /** Play a saved game back on its own copy of the map. */
@@ -1813,7 +1813,7 @@ function newWhen(k: When['k'], prev?: When): When {
 function newDo(k: Do['k']): Do {
   if (k === 'attack' || k === 'defend') { const o = C().points.find(q => !q.base) ?? { x: W() / 2, y: H() / 2 }; return { k, ...sectorAtP(o) } }
   if (k === 'call') return { k, what: 'rifles', n: 1 }
-  if (k === 'power') return { k, p: curPlan()?.powers[0] ?? 'arty', x: W() / 2, y: H() / 2 }
+  if (k === 'power') return { k, p: mission().standardPowers[0] ?? 'arty', x: W() / 2, y: H() / 2 }
   if (k === 'job') return { k, x: W() / 2, y: H() / 2 }
   if (k === 'bot') return { k, style: 'commander' }
   return { k } as Do
@@ -1839,7 +1839,7 @@ function stepRow(pl: Plan, st: Step, i: number) {
   let dp = ''
   if (d.k === 'attack' || d.k === 'defend') dp = pick('do', 'sector', secWord(d))
   else if (d.k === 'call') dp = `<input class="n" type="number" min="1" max="9" data-f="n" value="${d.n}" aria-label="How many"> × <select data-f="what">${opt('rifles', STATS.riflemen.label, d.what === 'rifles')}${[...new Set(effectiveRoster(mission()).map(r => r.id).filter(k => k !== 'rifles' && STATS.specials[k]))].map(k => opt(k, STATS.specials[k].label, d.what === k)).join('')}</select>`
-  else if (d.k === 'power') dp = `<select data-f="p">${pl.powers.map(k => opt(k, POWERS[k]?.name ?? k, d.p === k)).join('')}</select> ${pick('do', 'spot', `at ${secWord(sectorAtP(d))}`)}`
+  else if (d.k === 'power') dp = `<select data-f="p">${mission().standardPowers.map(k => opt(k, POWERS[k]?.name ?? k, d.p === k)).join('')}</select> ${pick('do', 'spot', `at ${secWord(sectorAtP(d))}`)}`
   else if (d.k === 'job') dp = pick('do', 'spot', `nearest ${secWord(sectorAtP(d))}`)
   else if (d.k === 'bot') dp = `<select data-f="style">${(['commander', 'army', 'grunts'] as BotStyle[]).map(k => opt(k, BOT_SHORT[k], d.style === k)).join('')}</select>`
   return `<div class="step ${planPick?.step === i ? 'picking' : ''}" data-i="${i}">
@@ -1853,12 +1853,12 @@ function plansPane() {
   const pane = $('pane'), pl = curPlan(), here = plans.filter(p => p.map === mid)
   if (!pl) {
     let h = `<p class="note">Write a made-up player as steps: <i>when</i> (a time, another step, a sector cleared, a wave...), <i>who</i> (a squad or a group) and <i>what</i> (attack or defend a sector, call in, a power...). Sectors and spots are picked on the map. Then watch it play, or run it a few times to see how often it wins.</p>`
-    h += here.length ? `<div class="rlist">${here.map(p => `<div class="rcard"><b>${esc(p.name)}</b> <small>${p.steps.length} step${p.steps.length === 1 ? '' : 's'} · ${p.powers.map(k => POWERS[k]?.name ?? k).join(', ') || 'no powers'}</small><div class="btns"><button class="primary" data-po="${p.id}">Open</button><button data-pw="${p.id}">Watch it play</button><button data-pc="${p.id}">Copy</button><button data-px="${p.id}">Delete</button></div></div>`).join('')}</div>` : '<p class="note">No plans for this map yet.</p>'
+    h += here.length ? `<div class="rlist">${here.map(p => `<div class="rcard"><b>${esc(p.name)}</b> <small>${p.steps.length} step${p.steps.length === 1 ? '' : 's'} · ${mission().standardPowers.map(k => POWERS[k]?.name ?? k).join(', ') || 'no powers'}</small><div class="btns"><button class="primary" data-po="${p.id}">Open</button><button data-pw="${p.id}">Watch it play</button><button data-pc="${p.id}">Copy</button><button data-px="${p.id}">Delete</button></div></div>`).join('')}</div>` : '<p class="note">No plans for this map yet.</p>'
     h += `<div class="btns" style="margin-top:8px"><button class="primary" id="planNew">New plan</button></div>`
     pane.innerHTML = h
     $('planNew').addEventListener('click', () => {
       const m = mission(), id = `p${Date.now().toString(36)}`
-      plans.push({ v: 1, id, name: `Plan ${here.length + 1}`, map: mid, powers: m.standardPowers.slice(), autoRifles: true, steps: [{ when: { k: 'time', t: 0 }, who: 'rifles', do: newDo('attack') }] })
+      plans.push({ v: 1, id, name: `Plan ${here.length + 1}`, map: mid, steps: [{ when: { k: 'time', t: 0 }, who: 'rifles', do: newDo('attack') }] })
       planId = id; savePlans(); buildPane()
     })
     const byId = (id: string) => plans.find(p => p.id === id)!
@@ -1871,8 +1871,7 @@ function plansPane() {
   const m = mission()
   let h = `<div class="btns"><button id="planBack">← All plans</button></div>`
   h += `<div class="row txt"><label for="planName">Name</label><input id="planName" value="${esc(pl.name)}"></div>`
-  h += `<h3>Powers taken</h3><div class="chips">${m.powers.map(k => `<label><input type="checkbox" data-pow="${k}" ${pl.powers.includes(k) ? 'checked' : ''}> ${esc(POWERS[k]?.name ?? k)}</label>`).join('')}</div>`
-  h += `<label class="inl" style="margin-top:4px"><input type="checkbox" id="planRifles" ${pl.autoRifles ? 'checked' : ''}> Call fresh riflemen whenever they're ready</label>`
+  h += `<p class="note">Powers and squads come from the map: the Issued powers and the squads and reserves on the Mission tab. Fresh squads arrive on their own.</p>`
   h += `<p class="note">Orders to a group stand: squads that arrive later get the group's latest order. A step whose order can't go yet (cooling down, not called yet) keeps trying.</p>`
   h += `<h3>Steps</h3><div class="steps">${pl.steps.map((st, i) => stepRow(pl, st, i)).join('')}</div>`
   h += `<div class="btns" style="margin-top:6px"><button id="planAdd">Add a step</button></div>`
@@ -1890,8 +1889,6 @@ function plansPane() {
   const changedPlan = (rebuild = true) => { savePlans(); if (rebuild) buildPane() }
   $('planBack').addEventListener('click', () => { planId = null; planPick = null; buildPane() })
   $('planName').addEventListener('change', () => { pl.name = ($('planName') as HTMLInputElement).value.trim().slice(0, 60) || pl.name; changedPlan(false) })
-  pane.querySelectorAll<HTMLInputElement>('[data-pow]').forEach(b => b.addEventListener('change', () => { const k = b.dataset.pow as PowerId; pl.powers = m.powers.filter(x => x === k ? b.checked : pl.powers.includes(x)); changedPlan() }))
-  $('planRifles').addEventListener('change', () => { pl.autoRifles = ($('planRifles') as HTMLInputElement).checked; changedPlan(false) })
   $('planAdd').addEventListener('click', () => { const last = pl.steps[pl.steps.length - 1]; pl.steps.push({ when: last ? { k: 'after', step: pl.steps.length - 1, wait: 10 } : { k: 'time', t: 0 }, who: last?.who ?? 'rifles', do: newDo('attack') }); changedPlan() })
   $('planWatch').addEventListener('click', () => watchPlan(pl))
   $('planRun').addEventListener('click', () => runPlan(pl))

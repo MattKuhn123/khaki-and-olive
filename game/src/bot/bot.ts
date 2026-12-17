@@ -23,7 +23,7 @@ export interface GameResult { seed: number; style: BotStyle; result: 'win' | 'lo
 /** watch: called with the new sim before play starts (the map lab counts where men fall). */
 /** plan: a player plan written in the map lab plays instead of the bot (style is then only a label). */
 export function runBotGame(mission: MissionDef, seed: number, style: BotStyle, maxTime = 30 * 60, watch?: (sim: Sim) => void, plan?: Plan): GameResult {
-  const powers: PowerId[] = plan ? plan.powers : style === 'commander' ? mission.standardPowers : []
+  const powers: PowerId[] = plan ? mission.standardPowers : style === 'commander' ? mission.standardPowers : []
   const sim = new Sim(mission, { seed, powers, events: false, ...(!plan && style === 'grunts' ? { onlyRifles: true } : {}) })
   watch?.(sim)
   const bot = plan ? new PlanBot(sim, plan) : new Bot(sim, style)
