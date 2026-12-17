@@ -28,8 +28,6 @@ export interface UnitRow {
   body: Body
   /** Infantry: the weapon he holds (its grip, arms and extras are drawn from it). Look only: `weapon` decides how he fights. Default rifle. */
   carry?: Hand
-  /** Infantry: how he stands moving and firing; leave out to use what his weapon usually does (rifle kneels to fire, MG lies prone ...). */
-  stance?: { walk: Posture; fire: Posture }
   grenades?: boolean // lobs grenades at tanks that come close (STATS.grenade)
   engineer?: boolean // does engineer jobs on the map: blow bridges and buildings, open gates, rebuild bridges, clear mines (STATS.engineers)
 }

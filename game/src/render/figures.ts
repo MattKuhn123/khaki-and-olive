@@ -492,7 +492,6 @@ type Soldier = Hand
 // ---------- postures ----------
 // Each body stands, kneels or lies prone to move and to fire (an engineer "fires" when he works).
 // The bazooka kneels side-on but stands toward or away, and fires as it is; the flamer fires standing.
-let STANCE: { walk: Posture; fire: Posture } | null = null // the unit's own stance, while its figure is drawn
 const BODY_POSTURE: Record<Soldier, { walk: Posture; fire: Posture }> = {
   rifle: { walk: 'stand', fire: 'kneel' },
   mg: { walk: 'stand', fire: 'prone' },
@@ -500,22 +499,21 @@ const BODY_POSTURE: Record<Soldier, { walk: Posture; fire: Posture }> = {
   flame: { walk: 'stand', fire: 'stand' },
   engineer: { walk: 'stand', fire: 'kneel' },
 }
-// how a man stands moving and firing: his own setting (STATS.units[id].stance), else what his weapon usually does
+// how a man stands moving and firing, from the weapon in his hands
 export const handStance = (hand: Hand): { walk: Posture; fire: Posture } => BODY_POSTURE[hand]
-export function stanceOf(kind: string): { walk: Posture; fire: Posture } { return STATS.units[kind]?.stance ?? BODY_POSTURE[handOf(kind) ?? 'rifle'] }
+export function stanceOf(kind: string): { walk: Posture; fire: Posture } { return BODY_POSTURE[handOf(kind) ?? 'rifle'] }
 const soldierOf = (kind: FigKind): Soldier => (kind === 'rifleAim' ? 'rifle' : kind === 'engineerWork' ? 'engineer' : kind)
 
 // The whole figure. kind picks the sculpt, view the side we see; prone puts the body in its
 // firing pose (the gunner lies down; the bazooka and flamer keep their stance), stump draws a broken neck after the head flew off, lit shows the flamer's pilot light.
 // kitKind: the unit whose gear to wear, when it isn't the sculpt's own (a new unit built on this body)
 export function figure(kind: FigKind, view: View, prone: boolean, P: Pal, stump = false, lit = false, grimeList: Grime | null = null, kitKind?: string) {
-  STANCE = STATS.units[kitKind ?? kind]?.stance ?? null
-  withKit(kitKind ?? kind, () => { ctx.save(); try { figureBody(kind, view, prone, P, stump, lit, grimeList) } finally { ctx.restore(); GRIME = null; STANCE = null } })
+  withKit(kitKind ?? kind, () => { ctx.save(); try { figureBody(kind, view, prone, P, stump, lit, grimeList) } finally { ctx.restore(); GRIME = null } })
 }
 function figureBody(kind: FigKind, view: View, prone: boolean, P: Pal, stump: boolean, lit: boolean, grimeList: Grime | null) {
   GRIME = grimeList
   const body = soldierOf(kind), pose = prone || kind === 'rifleAim' || kind === 'engineerWork' ? 'fire' : 'walk'
-  const posture = (STANCE ?? BODY_POSTURE[body])[pose]
+  const posture = BODY_POSTURE[body][pose]
   POSE = `${pose}.${view}`
   if (posture === 'prone') { proneBody(body, view, P, lit); return }
   baseDisc(0, 7, 3, P); ctx.translate(0, -1.6)

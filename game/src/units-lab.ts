@@ -273,7 +273,7 @@ function buildRecipe(box: HTMLElement) {
   }, () => { buildRoster(); buildEditor(); buildFoes() })
   select(box, 'Body (sculpt and map icon)', BODIES, () => u.body, v => {
     const wasTank = u.body === 'tank'; u.body = v as Body; u.armor = v === 'tank' ? 'armor' : 'soft'
-    if (v === 'tank') { delete u.carry; delete u.stance } else if (!u.carry) u.carry = 'rifle'
+    if (v === 'tank') { delete u.carry } else if (!u.carry) u.carry = 'rifle'
     if (wasTank !== (v === 'tank')) u.size = v === 'tank' ? 16 : 5
     fitKit(id); buildEditor(); newFight()
   })
