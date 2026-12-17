@@ -74,7 +74,7 @@ export const STATS = {
     rifle:   { name: 'Rifleman',     hp: 100, speed: 26, sight: 200, weapon: 'rifle',   armor: 'soft',  size: 5, profile: 1, body: 'rifle', grenades: true },
     mg:      { name: 'Machine gunner', hp: 110, speed: 22, sight: 220, weapon: 'mg',    armor: 'soft',  size: 5, profile: 0.6, body: 'mg' },
     bazooka: { name: 'Bazooka',      hp: 100, speed: 25, sight: 210, weapon: 'bazooka', armor: 'soft',  size: 5, profile: 1, body: 'bazooka' },
-    flame:   { name: 'Flamethrower', hp: 130, speed: 27, sight: 180, weapon: 'flame',   armor: 'soft',  size: 5, profile: 1.1, body: 'flame' },
+    flame:   { name: 'Flamethrower', hp: 130, speed: 35, sight: 180, weapon: 'flame',   armor: 'soft',  size: 5, profile: 1.1, body: 'flame' },
     tank:    { name: 'Tank',         hp: 520, speed: 30, sight: 230, weapon: 'cannon',  armor: 'armor', size: 16, profile: 1, body: 'tank' },
     // A light tank: quicker and smaller, thinner armor (a rifle squad's grenades can finish one). A call-in like the others; olive can field it too, placed in the map lab.
     ltank:   { name: 'Light tank',   hp: 300, speed: 38, sight: 220, weapon: 'lcannon',  armor: 'armor', size: 13, profile: 1, body: 'tank' },
@@ -192,7 +192,7 @@ export const STATS = {
     // The light tank: a quicker, smaller tank with thinner armor.
     ltank:   { label: 'Light tank', short: 'L.Tank', beats: 'quick, thin armor', men: ['ltank'],         cost: 4, cooldown: 30, firstReady: 60 },
     // The flamethrower: a panic button that burns out defenders in cover.
-    flame:   { label: 'Flamer',   short: 'Flame',   beats: 'burns cover',    men: ['flame'],              cost: 5, cooldown: 70, firstReady: 120 },
+    flame:   { label: 'Flamer',   short: 'Flame',   beats: 'burns cover',    men: ['flame', 'flame'],              cost: 3, cooldown: 70, firstReady: 30 },
     // Engineers: only on maps with engineer jobs (a special whose men are all engineers is left out everywhere else).
     engineer: { label: 'Engineers', short: 'Eng',   beats: 'map jobs',       men: ['engineer', 'engineer'], cost: 3, cooldown: 45, firstReady: 0 },
   } as Record<string, SpecialRow>,
