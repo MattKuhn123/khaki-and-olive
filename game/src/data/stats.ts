@@ -186,15 +186,15 @@ export const STATS = {
   // label: the squad's name on its card and the requisition form. short: what each squad is called, numbered (MG 1, MG 2...).
   // beats: the hint under it.
   specials: {
-    mg:      { label: 'MG team',  short: 'MG',      beats: 'beats bazookas', men: ['mg', 'mg'],           cost: 3, cooldown: 15, firstReady: 30 },
-    bazooka: { label: 'Bazookas', short: 'Bazooka', beats: 'beats tanks',    men: ['bazooka', 'bazooka'], cost: 3, cooldown: 15, firstReady: 50 },
-    tank:    { label: 'Tank',     short: 'Tank',    beats: 'beats MGs',      men: ['tank'],               cost: 6, cooldown: 40, firstReady: 80 },
+    mg:      { label: 'MG team',  short: 'MG',      beats: 'beats bazookas', men: ['mg', 'mg'],           cost: 3, cooldown: 15, firstReady: 15 },
+    bazooka: { label: 'Bazookas', short: 'Bazooka', beats: 'beats tanks',    men: ['bazooka', 'bazooka'], cost: 3, cooldown: 15, firstReady: 15 },
+    tank:    { label: 'Tank',     short: 'Tank',    beats: 'beats MGs',      men: ['tank'],               cost: 6, cooldown: 25, firstReady: 25 },
     // The light tank: a quicker, smaller tank with thinner armor.
-    ltank:   { label: 'Light tank', short: 'L.Tank', beats: 'quick, thin armor', men: ['ltank'],         cost: 4, cooldown: 30, firstReady: 60 },
+    ltank:   { label: 'Light tank', short: 'L.Tank', beats: 'quick, thin armor', men: ['ltank'],         cost: 4, cooldown: 22, firstReady: 22 },
     // The flamethrower: a panic button that burns out defenders in cover.
-    flame:   { label: 'Flamer',   short: 'Flame',   beats: 'burns cover',    men: ['flame', 'flame'],              cost: 3, cooldown: 70, firstReady: 30 },
+    flame:   { label: 'Flamer',   short: 'Flame',   beats: 'burns cover',    men: ['flame', 'flame'],              cost: 3, cooldown: 20, firstReady: 20 },
     // Engineers: only on maps with engineer jobs (a special whose men are all engineers is left out everywhere else).
-    engineer: { label: 'Engineers', short: 'Eng',   beats: 'map jobs',       men: ['engineer', 'engineer'], cost: 3, cooldown: 45, firstReady: 0 },
+    engineer: { label: 'Engineers', short: 'Eng',   beats: 'map jobs',       men: ['engineer', 'engineer'], cost: 3, cooldown: 10, firstReady: 0 },
   } as Record<string, SpecialRow>,
   // Field cap: the most squads you can have out at once, riflemen and specials together
   // (paratroopers and convoys don't count). Full means: a new squad waits until one is lost.
