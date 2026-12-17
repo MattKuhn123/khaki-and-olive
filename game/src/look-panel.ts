@@ -425,6 +425,20 @@ function renderPoseBox() {
       el.appendChild(row)
     }
     if (hasFirePose(id)) chips('Pose', [['walk', 'Standing'], ['fire', 'Firing']], posing.pose, v => { posing.pose = v as Pose })
+    if (hasFirePose(id) && bodyOf(id) !== 'tank') {
+      // the body shape of this pose; "usual" follows the weapon (rifle kneels to fire, MG lies down...)
+      const row = document.createElement('div'); row.className = 'srow sel'; const sid = 'lk-' + uid++, pose = posing.pose
+      row.innerHTML = `<label class="sl" for="${sid}">Body in this pose</label><select id="${sid}"></select>`
+      const sel = row.querySelector('select')!, def = F.handStance(handOf(id) ?? 'rifle')
+      for (const [v, l] of [['', 'As the weapon usually is'], ['stand', 'Standing'], ['kneel', 'Kneeling'], ['prone', 'Lying down']]) { const o = document.createElement('option'); o.value = v; o.textContent = l; o.selected = v === (STATS.units[id]?.stance?.[pose] ?? ''); sel.appendChild(o) }
+      sel.addEventListener('change', () => {
+        const u = STATS.units[id], now = { walk: u.stance?.walk ?? def.walk, fire: u.stance?.fire ?? def.fire }
+        now[pose] = (sel.value || def[pose]) as 'stand' | 'kneel' | 'prone'
+        if (now.walk === def.walk && now.fire === def.fire) delete u.stance; else u.stance = now
+        changed()
+      })
+      el.appendChild(row)
+    }
     chips('Facing', [['side', 'Right'], ['front', 'Toward'], ['back', 'Away']], posing.view, v => { posing.view = v as View })
     chips('Part', parts.map(p => [p, nameOfPart(p)]), posing.part, v => { posing.part = v as PartName })
     const key = `${hasFirePose(id) ? posing.pose : 'walk'}.${posing.view}.${posing.part}`
@@ -441,7 +455,10 @@ function renderPoseBox() {
     const b1 = document.createElement('button'); b1.type = 'button'; b1.textContent = 'Reset part'; b1.addEventListener('click', () => { setFix(id, key, { x: 0, y: 0, r: 0 }); paintPoseBox(); changed() })
     const b2 = document.createElement('button'); b2.type = 'button'; b2.textContent = 'Reset this pose'
     b2.addEventListener('click', () => { const pre = key.split('.').slice(0, 2).join('.') + '.'; if (id in kits) for (const k in kits[id].parts) if (k.startsWith(pre)) delete kits[id].parts[k]; paintPoseBox(); changed() })
-    btns.append(b1, b2); el.appendChild(btns)
+    const b3 = document.createElement('button'); b3.type = 'button'; b3.textContent = 'Reset all poses'
+    b3.title = 'Every pose and facing of this unit back to the plain sculpt: no posed parts, its weapon\'s usual stance'
+    b3.addEventListener('click', () => { if (id in kits) kits[id].parts = {}; delete STATS.units[id]?.stance; el.dataset.sig = ''; renderPoseBox(); changed() })
+    btns.append(b1, b2, b3); el.appendChild(btns)
     el.dataset.key = key
   }
   paintPoseBox()
@@ -450,7 +467,7 @@ function paintPoseBox() {
   if (!poseBox) return
   const { el, id } = poseBox, key = el.dataset.key; if (!key) return
   const f = fixOf(id, key)
-  for (const row of el.querySelectorAll<HTMLElement>('.srow')) {
+  for (const row of el.querySelectorAll<HTMLElement>('.srow[data-f]')) {
     const k = row.dataset.f as keyof PartFix, inp = row.querySelector('input')!, base = k === 'len' ? 1 : 0, v = f[k] ?? base
     if (document.activeElement !== inp) inp.value = String(v)
     row.querySelector('.sv')!.textContent = k === 'r' ? String(v) : v.toFixed(k === 'len' ? 2 : 1)

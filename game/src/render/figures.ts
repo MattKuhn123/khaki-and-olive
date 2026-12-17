@@ -500,7 +500,7 @@ const BODY_POSTURE: Record<Soldier, { walk: Posture; fire: Posture }> = {
   flame: { walk: 'stand', fire: 'stand' },
   engineer: { walk: 'stand', fire: 'kneel' },
 }
-// how a man stands moving and firing: his own setting (STATS.units[id].stance), else what his weapon usually does
+// how a man stands moving and firing: his own setting (STATS.units[id].stance, from the Look tab), else what his weapon usually does
 export const handStance = (hand: Hand): { walk: Posture; fire: Posture } => BODY_POSTURE[hand]
 export function stanceOf(kind: string): { walk: Posture; fire: Posture } { return STATS.units[kind]?.stance ?? BODY_POSTURE[handOf(kind) ?? 'rifle'] }
 const soldierOf = (kind: FigKind): Soldier => (kind === 'rifleAim' ? 'rifle' : kind === 'engineerWork' ? 'engineer' : kind)
