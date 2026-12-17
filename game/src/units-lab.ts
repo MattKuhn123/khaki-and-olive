@@ -275,6 +275,10 @@ function buildRecipe(box: HTMLElement) {
     if (wasTank !== (v === 'tank')) u.size = v === 'tank' ? 16 : 5
     fitKit(id); buildEditor(); newFight()
   })
+  if (u.body !== 'tank') select(box, 'Weapon in his hands (look only)', [['', 'The body\'s own'], ['rifle', 'Rifle'], ['mg', 'Machine gun'], ['bazooka', 'Bazooka'], ['flame', 'Flamethrower'], ['engineer', 'Shovel']], () => u.carry ?? '', v => {
+    if (v && v !== u.body) u.carry = v as UnitRow['carry']; else delete u.carry
+    fitKit(id); buildEditor(); newFight()
+  })
   for (const [f, label, min, max, step] of UFIELDS) slider(box, label, () => u[f] as number, v => { (u as Obj)[f] = v }, min, max, step, du?.[f] as number | undefined)
   check(box, 'Throws grenades at tanks that come close', () => !!u.grenades, v => { if (v) u.grenades = true; else delete u.grenades })
   check(box, 'Engineer: does map jobs (blow bridges and buildings, open gates, rebuild bridges, clear mines)', () => !!u.engineer, v => { if (v) u.engineer = true; else delete u.engineer })

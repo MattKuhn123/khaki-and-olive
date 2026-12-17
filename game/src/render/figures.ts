@@ -4,7 +4,7 @@
 // (0, 0), up is -y, and side views face +x.
 
 import { LOOK, type Hat, type IconMark, type IconShape, type Kit, type Shared, type TankLook, type UnitIcon } from '../data/look'
-import { bodyOf } from '../data/stats'
+import { STATS, bodyOf } from '../data/stats'
 
 const TAU = Math.PI * 2
 let ctx: CanvasRenderingContext2D
@@ -56,6 +56,34 @@ let POSE = 'walk.side'
 let partLog: { key: string; m: DOMMatrix; px: number; py: number }[] | null = null
 export function logParts() { partLog = [] }
 export function takeParts() { const l = partLog ?? []; partLog = null; return l }
+// Equipment: a unit can carry another body's weapon (STATS.units[id].carry). CARRY is set while such a figure is drawn.
+let CARRY: Soldier | null = null, CARRY_DRAWN = false, CARRY_PAL: Pal | null = null, CARRY_LIT = false
+// the carried weapon drawn from the body's weapon pivot (px, py): pointing ahead when it fires, carried low when it walks, end-on facing us, straight up from behind
+function held(c: Soldier, px: number, py: number, P: Pal) {
+  const [pose, view] = POSE.split('.'), fire = pose === 'fire', T = K.gunThick
+  if (view === 'front') {
+    if (c === 'rifle') rifle(px, py, px - 12, py + 5, P)
+    else if (c === 'engineer') shovel(px, py, px - 5, py - 10, P)
+    else if (c === 'mg') { ball(px, py, 1.7 * T, P.ink); ball(px, py, 0.8 * T, '#111') }
+    else { ball(px, py, (c === 'bazooka' ? 2.8 : 1.6) * T, P.deep, P.ink, 0.8); ball(px, py, (c === 'bazooka' ? 1.5 : 0.8) * T, '#111'); if (c === 'flame' && CARRY_LIT) ball(px, py, 1.5, 'rgba(255,170,60,.95)') }
+    return
+  }
+  if (view === 'back') {
+    if (c === 'rifle') rifle(px, py, px - 12, py + 5, P)
+    else if (c === 'mg') gun(px, py, px + 3, py - 12, 3 * T, P.ink)
+    else if (c === 'flame') wand(px, py, px + 1, py - 6, P, false)
+    else if (c === 'bazooka') { ball(px, py, 3.3 * T, P.deep, P.ink, 0.8); ball(px, py, 1.9 * T, '#111') }
+    else shovel(px, py, px - 5, py - 10, P)
+    return
+  }
+  const dx = 13, dy = fire ? -0.4 : 4.5
+  if (c === 'rifle') rifle(px - 0.5, py, px + dx, py + dy, P)
+  else if (c === 'mg') mgSide(px - 2, py, px + dx + 1, py + dy, P)
+  else if (c === 'bazooka') tube(px - 8, py - dy * 0.6, px + 10, py + dy * 0.6, P)
+  else if (c === 'flame') wand(px, py, px + 11, py + dy, P, CARRY_LIT)
+  else if (fire) shovel(px, py, px + 9, py + 9, P)
+  else shovel(px, py, px - 7, py - 9, P)
+}
 let REACH = 1 // the posed limb's length (1 = as sculpted)
 // the unit lab shows parts that are left off until posed (a far arm, a leg hidden behind the body) faintly
 let GHOSTS = false
@@ -63,6 +91,10 @@ export function showHiddenParts(on: boolean) { GHOSTS = on }
 function part(name: PartName, px: number, py: number, f: () => void, hidden = false) {
   const key = `${POSE}.${name}`, fx = K.parts[key], was = REACH
   if (hidden && !fx && !GHOSTS) return
+  if (name === 'weapon' && CARRY) { // a soldier carrying another body's weapon: the first weapon part draws it, the body's own weapon parts are dropped
+    if (CARRY_DRAWN) return
+    CARRY_DRAWN = true; const c = CARRY, P = CARRY_PAL!; f = () => held(c, px, py, P)
+  }
   if (partLog && !partLog.some(p => p.key === key)) partLog.push({ key, m: ctx.getTransform(), px, py })
   REACH = fx?.len ?? 1
   if (!fx) { if (hidden) { ctx.save(); ctx.globalAlpha *= 0.35 } try { f() } finally { REACH = was; if (hidden) ctx.restore() } return }
@@ -506,7 +538,9 @@ const soldierOf = (kind: FigKind): Soldier => (kind === 'rifleAim' ? 'rifle' : k
 // firing pose (the gunner lies down; the bazooka and flamer keep their stance), stump draws a broken neck after the head flew off, lit shows the flamer's pilot light.
 // kitKind: the unit whose gear to wear, when it isn't the sculpt's own (a new unit built on this body)
 export function figure(kind: FigKind, view: View, prone: boolean, P: Pal, stump = false, lit = false, grimeList: Grime | null = null, kitKind?: string) {
-  withKit(kitKind ?? kind, () => { ctx.save(); try { figureBody(kind, view, prone, P, stump, lit, grimeList) } finally { ctx.restore(); GRIME = null } })
+  const carry = STATS.units[kitKind ?? kind]?.carry, own = soldierOf(kind)
+  CARRY = carry && carry !== own ? carry : null; CARRY_DRAWN = false; CARRY_PAL = P; CARRY_LIT = lit
+  withKit(kitKind ?? kind, () => { ctx.save(); try { figureBody(kind, view, prone, P, stump, lit, grimeList) } finally { ctx.restore(); GRIME = null; CARRY = null } })
 }
 function figureBody(kind: FigKind, view: View, prone: boolean, P: Pal, stump: boolean, lit: boolean, grimeList: Grime | null) {
   GRIME = grimeList

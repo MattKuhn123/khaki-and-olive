@@ -50,10 +50,12 @@ export function saveLook() { try { localStorage.setItem(STORE, JSON.stringify(LO
 export function resetLook() { assign(DEFAULT) }
 export const hasOwnKit = (id: string) => id in kits
 export function dropKit(id: string) { if (!(id in DEFAULT.kits)) delete kits[id]; delete icons[id] }
+// the weapon in a soldier's hands: the one it carries as equipment, else its body's own
+const handOf = (id: string): Soldier | undefined => { const b = bodyOf(id); return b === 'tank' ? undefined : STATS.units[id]?.carry ?? b }
 // a unit's body changed: keep its gear, but give it a weapon style its new body can carry
 export function fitKit(id: string) {
-  const k = kits[id], b = bodyOf(id)
-  if (k && b !== 'tank' && !GUNS[b].some(([g]) => g === k.gun)) k.gun = DEFAULT.kits[b].gun
+  const k = kits[id], b = bodyOf(id), h = handOf(id)
+  if (k && b !== 'tank' && h && !GUNS[h].some(([g]) => g === k.gun)) k.gun = DEFAULT.kits[h].gun
 }
 
 // only what differs from the game, nested like LOOK; a new unit's own gear comes in full
@@ -170,9 +172,9 @@ function unitControls(id: string, rebuild: () => void): Ctl[] {
     { t: 'chk', path: P('radio'), label: 'Field radio' },
     { t: 'chk', path: P('plates'), label: 'Plate carrier vest (modern)' }, { t: 'chk', path: P('kneepads'), label: 'Knee pads (modern)' },
     { t: 'h', label: 'Weapon' },
-    { t: 'sel', path: P('gun'), label: 'Style', opts: GUNS[body] },
+    { t: 'sel', path: P('gun'), label: 'Style', opts: GUNS[handOf(id) ?? 'rifle'] },
     num(k + '.gunLength', 'Length', 0.6, 1.5, 0.05), num(k + '.gunThick', 'Thickness', 0.6, 1.6, 0.05),
-    ...(body === 'rifle' ? [{ t: 'chk', path: P('bayonet'), label: 'Bayonet' } as Chk] : []),
+    ...(handOf(id) === 'rifle' ? [{ t: 'chk', path: P('bayonet'), label: 'Bayonet' } as Chk] : []),
     { t: 'h', label: 'Finish', note: 'Its own, or the same as the Army look.' },
     ...SHARED.slice(4).map(([key, label, min, max, step]): Own => ({ t: 'own', kit: id, key, label, min, max, step })),
     ...(id in DEFAULT.kits ? [] : [{ t: 'btn', label: `Wear the ${BODY_NAME[body]}'s gear again`, run: () => { delete kits[id]; rebuild() } } as Ctl]),
