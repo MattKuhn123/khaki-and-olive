@@ -3,7 +3,7 @@
 // game's own figure code (render/figures.ts) and edits the same LOOK object (data/look.ts) the
 // game reads, so what you see here is what ships.
 import { LOOK, type Hat, type IconMark, type IconShape, type Kit, type Pack, type PartFix, type Shared, type TeamColors, type UnitIcon } from './data/look'
-import { bodyOf, STATS, type Body } from './data/stats'
+import { bodyOf, handOf, STATS, type Hand } from './data/stats'
 import * as F from './render/figures'
 import type { FigKind, Grime, Pal, PartName, View } from './render/figures'
 
@@ -50,12 +50,10 @@ export function saveLook() { try { localStorage.setItem(STORE, JSON.stringify(LO
 export function resetLook() { assign(DEFAULT) }
 export const hasOwnKit = (id: string) => id in kits
 export function dropKit(id: string) { if (!(id in DEFAULT.kits)) delete kits[id]; delete icons[id] }
-// the weapon in a soldier's hands: the one it carries as equipment, else its body's own
-const handOf = (id: string): Soldier | undefined => { const b = bodyOf(id); return b === 'tank' ? undefined : STATS.units[id]?.carry ?? b }
 // a unit's body changed: keep its gear, but give it a weapon style its new body can carry
 export function fitKit(id: string) {
-  const k = kits[id], b = bodyOf(id), h = handOf(id)
-  if (k && b !== 'tank' && h && !GUNS[h].some(([g]) => g === k.gun)) k.gun = DEFAULT.kits[h].gun
+  const k = kits[id], h = handOf(id)
+  if (k && h && !GUNS[h].some(([g]) => g === k.gun)) k.gun = DEFAULT.kits[h].gun
 }
 
 // only what differs from the game, nested like LOOK; a new unit's own gear comes in full
@@ -105,7 +103,7 @@ const SHARED: [Shared, string, number, number, number][] = [
 ]
 const HATS: [Hat, string][] = [['pot', 'Steel pot (WWII)'], ['brodie', 'Dish helmet (WWII)'], ['boonie', 'Boonie hat (Vietnam)'], ['shako', 'Shako (Napoleonic)'], ['bicorne', 'Bicorne (Napoleonic)'], ['ballistic', 'Ballistic helmet with night-vision mount (modern)'], ['cap', 'Patrol cap (modern)']]
 const PACKS: [Pack, string][] = [['none', 'None'], ['field', 'Haversack'], ['bedroll', 'Haversack and bedroll'], ['ammo', 'Ammo box'], ['alice', 'Frame pack (Vietnam)'], ['knapsack', 'Knapsack and blanket (Napoleonic)'], ['assault', 'Assault pack (modern)']]
-type Soldier = Exclude<Body, 'tank'>
+type Soldier = Hand
 const GUNS: Record<Soldier, [string, string][]> = {
   rifle: [['rifle', 'Bolt rifle (WWII)'], ['musket', 'Musket (Napoleonic)'], ['assault', 'Assault rifle (Vietnam)'], ['carbine', 'Carbine with optic (modern)']],
   mg: [['heavy', 'Heavy, water-cooled (WWII)'], ['light', 'Light, belt-fed (Vietnam)'], ['lmg', 'Light machine gun with optic (modern)']],
@@ -113,7 +111,7 @@ const GUNS: Record<Soldier, [string, string][]> = {
   flame: [['twin', 'Twin tanks'], ['single', 'One big tank'], ['triple', 'Three tanks'], ['modern', 'Framed tank with gauge (modern)']],
   engineer: [['shovel', 'Entrenching shovel'], ['spade', 'Long spade'], ['pick', 'Pickaxe']],
 }
-const BODY_NAME: Record<Body, string> = { rifle: 'Rifleman', mg: 'Machine gunner', bazooka: 'Bazooka', flame: 'Flamer', tank: 'Tank', engineer: 'Engineer' }
+const BODY_NAME: Record<Hand, string> = { rifle: 'Rifleman', mg: 'Machine gunner', bazooka: 'Bazooka', flame: 'Flamer', engineer: 'Engineer' }
 const COLORS: [keyof TeamColors, string][] = [['col', 'Body'], ['deep', 'Shade'], ['light', 'Light'], ['ink', 'Outline'], ['tread', 'Treads']]
 
 const MARKS: [IconMark, string][] = [['none', 'Nothing'], ['rifle', 'Rifle'], ['rifles', 'Crossed rifles'], ['mgun', 'Machine gun'], ['bazooka', 'Bazooka'], ['rocket', 'Rocket launcher'], ['flamer', 'Flamethrower'],
@@ -141,8 +139,8 @@ function unitControls(id: string, rebuild: () => void): Ctl[] {
     num('figureZoom', 'Figures from zoom', 1, 4, 0.1), num('iconSize', 'Icon size', 3, 12, 0.5),
     { t: 'chk', path: ['iconPuddles'], label: 'Puddles in icon view' }, { t: 'chk', path: ['iconHelmets'], label: 'Helmets in icon view' },
   ]
-  const body = bodyOf(id)
-  if (body === 'tank') {
+  const body = handOf(id) ?? 'rifle'
+  if (bodyOf(id) === 'tank') {
     const own = id in LOOK.tankOwn, T = own ? `tankOwn.${id}` : 'tank', Z = own ? `tankOwn.${id}.size` : 'tankSize'
     return [
     { t: 'h', label: 'Hull', note: !own && Object.keys(STATS.units).filter(k => bodyOf(k) === 'tank' && !(k in LOOK.tankOwn)).length > 1 ? 'Every tank without its own look shares this one.' : '' },
@@ -172,9 +170,9 @@ function unitControls(id: string, rebuild: () => void): Ctl[] {
     { t: 'chk', path: P('radio'), label: 'Field radio' },
     { t: 'chk', path: P('plates'), label: 'Plate carrier vest (modern)' }, { t: 'chk', path: P('kneepads'), label: 'Knee pads (modern)' },
     { t: 'h', label: 'Weapon' },
-    { t: 'sel', path: P('gun'), label: 'Style', opts: GUNS[handOf(id) ?? 'rifle'] },
+    { t: 'sel', path: P('gun'), label: 'Style', opts: GUNS[body] },
     num(k + '.gunLength', 'Length', 0.6, 1.5, 0.05), num(k + '.gunThick', 'Thickness', 0.6, 1.6, 0.05),
-    ...(handOf(id) === 'rifle' ? [{ t: 'chk', path: P('bayonet'), label: 'Bayonet' } as Chk] : []),
+    ...(body === 'rifle' ? [{ t: 'chk', path: P('bayonet'), label: 'Bayonet' } as Chk] : []),
     { t: 'h', label: 'Finish', note: 'Its own, or the same as the Army look.' },
     ...SHARED.slice(4).map(([key, label, min, max, step]): Own => ({ t: 'own', kit: id, key, label, min, max, step })),
     ...(id in DEFAULT.kits ? [] : [{ t: 'btn', label: `Wear the ${BODY_NAME[body]}'s gear again`, run: () => { delete kits[id]; rebuild() } } as Ctl]),
@@ -315,7 +313,7 @@ const ARMY_ROWS: { kind: RowKind; label: string }[] = [
   { kind: 'engineer', label: 'Engineer' }, { kind: 'engineerWork', label: 'Engineer working' },
   { kind: 'tank', label: 'Tank' }, { kind: 'death', label: 'Falling, melting' }, { kind: 'icon', label: 'Map icons' },
 ]
-const BODY_ROWS: Record<Body, { kind: RowKind; label: string }[]> = {
+const BODY_ROWS: Record<Hand | 'tank', { kind: RowKind; label: string }[]> = {
   rifle: [{ kind: 'rifle', label: 'Walking' }, { kind: 'rifleAim', label: 'Firing' }],
   mg: [{ kind: 'mg', label: 'Walking' }, { kind: 'mgProne', label: 'Firing' }],
   bazooka: [{ kind: 'bazooka', label: 'Walking' }, { kind: 'bazookaFire', label: 'Firing' }], flame: [{ kind: 'flame', label: 'Walking' }, { kind: 'flameFire', label: 'Firing' }], tank: [{ kind: 'tank', label: 'Driving' }],
@@ -330,8 +328,8 @@ export const posing = { on: false, pose: 'walk' as Pose, view: 'side' as View, p
 // every soldier has a firing pose (the engineer's is working); the bazooka and flamer fire as they stand until posed
 export const hasFirePose = (id: string) => bodyOf(id) !== 'tank'
 function poseKind(id: string): { kind: FigKind; fire: boolean; prone: boolean } {
-  const b = bodyOf(id) as Soldier, fire = posing.pose === 'fire' && hasFirePose(id)
-  return { kind: fire && b === 'rifle' ? 'rifleAim' : fire && b === 'engineer' ? 'engineerWork' : b, fire, prone: fire && b === 'mg' }
+  const b = handOf(id) ?? 'rifle', fire = posing.pose === 'fire' && hasFirePose(id)
+  return { kind: fire && b === 'rifle' ? 'rifleAim' : fire && b === 'engineer' ? 'engineerWork' : b, fire, prone: fire && F.stanceOf(id).fire === 'prone' }
 }
 type Handle = { key: string; m: DOMMatrix; px: number; py: number }
 let hero: { id: string; parts: Handle[] } | null = null
@@ -345,7 +343,7 @@ const nameOfPart = (p: string) => {
   return `${side ? (one ? 'Near' : 'Far') : (one ? 'Left' : 'Right')} ${what === 'shin' ? 'shin' : what}`
 }
 const partOf = (key: string) => key.split('.')[2] as PartName
-const fixOf = (id: string, key: string): PartFix => kits[id]?.parts[key] ?? kits[bodyOf(id)]?.parts[key] ?? { x: 0, y: 0, r: 0 }
+const fixOf = (id: string, key: string): PartFix => kits[id]?.parts[key] ?? kits[handOf(id) ?? '']?.parts[key] ?? { x: 0, y: 0, r: 0 }
 // where a part's two handles sit, in canvas pixels
 function handlePts(id: string, h: Handle) {
   const f = fixOf(id, h.key), cx = h.px + f.x, cy = h.py + f.y, a = (f.r * Math.PI) / 180
@@ -370,7 +368,7 @@ function drawHandles(ctx: CanvasRenderingContext2D, dpr: number) {
 }
 // set a part's fix; posing a new unit that wears its body's gear gives it its own kit first
 function setFix(id: string, key: string, f: PartFix) {
-  if (!(id in kits)) kits[id] = clone(kits[bodyOf(id)])
+  if (!(id in kits)) kits[id] = clone(kits[handOf(id) ?? 'rifle'])
   const v: PartFix = { x: Math.round(f.x * 10) / 10, y: Math.round(f.y * 10) / 10, r: Math.round(f.r) }
   if (f.len != null && Math.abs(f.len - 1) > 0.001) v.len = Math.round(f.len * 100) / 100
   if (!v.x && !v.y && !v.r && v.len == null) delete kits[id].parts[key]; else kits[id].parts[key] = v
@@ -515,7 +513,7 @@ export function drawSheet(sheet: HTMLCanvasElement, id: string, t: number) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   ctx.fillStyle = '#d6bf8e'; ctx.fillRect(0, 0, r.width, r.height)
   const one = id !== ARMY, kit = one ? id : undefined
-  const rows = one ? BODY_ROWS[bodyOf(id)] : ARMY_ROWS
+  const rows = one ? BODY_ROWS[handOf(id) ?? 'tank'] : ARMY_ROWS
   const palRow = (i: number) => (one ? Math.max(0, ARMY_ROWS.findIndex(a => a.kind === rows[i].kind)) : i)
   // the big figure: a tank turns a quarter every 1.4 s; a soldier stands still in the chosen pose and facing, ready to pose
   let x0 = 0

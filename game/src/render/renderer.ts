@@ -2,7 +2,7 @@
 // like puddles, flying plastic men, smoke and sparks, lives here and uses Math.random freely.
 import { ACT_LABEL } from '../data/lines'
 import { badgeAlarm, edgeMarks, heatOf, placeTag, tagShowsWords, type Box, type Heat, type TagStyle } from '../ui/map-tags'
-import { behaviourOf, bodyOf, rowOf, STATS } from '../data/stats'
+import { behaviourOf, bodyOf, handOf, rowOf, STATS } from '../data/stats'
 import { LOOK } from '../data/look'
 import { POWERS } from '../data/powers'
 import { drawParts } from './parts'
@@ -356,9 +356,10 @@ export class Renderer {
       if (u.lastFired !== v.fired) { v.fired = u.lastFired; v.kick = 1 }
       v.kick = Math.max(0, v.kick - dt * (u.armored ? 4 : 7))
       // a flamer shows its firing pose only while it is actually spraying (not for the whole time it has a target), so the two poses never run together
-      const busy = bodyOf(u.kind) === 'flame' ? sim.t - u.flaming < 0.7 : !!(u.target && u.target.alive) || sim.t - u.lastFired < 2
-      v.aim = clamp(v.aim + (bodyOf(u.kind) !== 'mg' && !moving && busy ? dt / 0.2 : -dt / 0.25), 0, 1)
-      v.setup = clamp(v.setup + (bodyOf(u.kind) === 'mg' && !moving && busy ? dt / 0.5 : -dt / 0.4), 0, 1)
+      const busy = handOf(u.kind) === 'flame' ? sim.t - u.flaming < 0.7 : !!(u.target && u.target.alive) || sim.t - u.lastFired < 2
+      const lying = F.stanceOf(u.kind).fire === 'prone'
+      v.aim = clamp(v.aim + (!lying && !moving && busy ? dt / 0.2 : -dt / 0.25), 0, 1)
+      v.setup = clamp(v.setup + (lying && !moving && busy ? dt / 0.5 : -dt / 0.4), 0, 1)
       if (u.armored) {
         const dh = angDiff(v.hull, u.face); v.hull += clamp(dh, -2 * dt, 2 * dt)
         const aim = u.target && u.target.alive ? Math.atan2(u.target.y - u.y, u.target.x - u.x) : v.hull
@@ -402,7 +403,7 @@ export class Renderer {
   private drawShadow(s: Unit) {
     if (s.armored || s.kind === 'truck') return
     const ctx = this.ctx, v = this.vis.get(s), sh = 1, k = this.FS * this.own(s.kind)
-    const prone = v && bodyOf(s.kind) === 'mg' && v.setup > 0.5
+    const prone = v && F.stanceOf(s.kind).fire === 'prone' && v.setup > 0.5
     ctx.fillStyle = 'rgba(70,48,18,.3)'; ctx.beginPath(); ctx.ellipse(s.x + 2.5 * k, s.y + 0.8 * k, (prone ? 12 : 8.5) * sh * k, 3.2 * sh * k, 0, 0, 7); ctx.fill()
   }
   private drawUnit(s: Unit, ghost = false) {
@@ -415,14 +416,15 @@ export class Renderer {
     ctx.scale(k, k)
     F.setCtx(ctx)
     F.arrowUp(s.face, P, 6.5, 12)
-    const c = Math.cos(s.face), sn = Math.sin(s.face), kb = (bodyOf(s.kind) === 'bazooka' ? 4 : 1.4) * F.lk(s.kind, 'recoil')
+    const c = Math.cos(s.face), sn = Math.sin(s.face), kb = (handOf(s.kind) === 'bazooka' ? 4 : 1.4) * F.lk(s.kind, 'recoil')
     ctx.translate(-c * v.kick * kb, -sn * v.kick * kb * 0.5)
     // prone: the body's firing pose (the gunner sets up; the bazooka and flamer aim)
-    const body = bodyOf(s.kind), vw = F.viewFor(s.face), prone = body === 'mg' ? v.setup > 0.5 : (body === 'bazooka' || body === 'flame') && v.aim > 0.5
-    const working = body === 'engineer' && s.workAt !== undefined && this.sim!.t - s.workAt < 0.4
-    const fk: FigKind = body === 'rifle' && v.aim > 0.5 ? 'rifleAim' : working ? 'engineerWork' : (body as FigKind)
+    const hand = handOf(s.kind) ?? 'rifle', vw = F.viewFor(s.face), working = hand === 'engineer' && s.workAt !== undefined && this.sim!.t - s.workAt < 0.4
+    // the firing pose: the prone-firing man has his lie-down timer, the others their aim timer; a sapper only "fires" when he works
+    const prone = hand === 'engineer' ? working : F.stanceOf(s.kind).fire === 'prone' ? v.setup > 0.5 : v.aim > 0.5
+    const fk: FigKind = working ? 'engineerWork' : hand
     ctx.scale(F.lk(s.kind, 'bodyWidth') * (vw.flip ? -1 : 1), F.lk(s.kind, 'bodyHeight'))
-    if (body === 'bazooka' && v.kick > 0 && vw.view === 'side') ctx.rotate(-v.kick * 0.18)
+    if (hand === 'bazooka' && v.kick > 0 && vw.view === 'side') ctx.rotate(-v.kick * 0.18)
     F.figure(fk, vw.view, prone, P, false, this.sim!.t - s.flaming < 0.3, v.grime, s.kind)
     ctx.restore()
     if (s.supp > 0.6) { ctx.strokeStyle = 'rgba(226,122,59,.8)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(s.x, s.y - 12 * k, 10 * k, -2.4, -0.7); ctx.stroke() }
@@ -461,7 +463,7 @@ export class Renderer {
   private drawCorpse(c: Corpse) {
     const ctx = this.ctx, k = this.FS * this.own(c.kind)
     F.setCtx(ctx); ctx.save()
-    const fk = bodyOf(c.kind) as FigKind
+    const fk = (handOf(c.kind) ?? 'rifle') as FigKind
     if (!this.figMode) {
       // icon view: a cross marks a fresh death for a moment (puddles only if LOOK.iconPuddles)
       const m = this.meltOf(c)
