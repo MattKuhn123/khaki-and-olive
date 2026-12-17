@@ -49,6 +49,16 @@ nav .pick small{color:var(--muted);font-size:13px;font-weight:500}
 .row textarea.wide{font-size:14px}
 nav .pick[aria-pressed=true] small{color:var(--ink)}
 .tools{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.fold>summary,.tgroup>summary{cursor:pointer;list-style:none}
+.fold>summary::-webkit-details-marker,.tgroup>summary::-webkit-details-marker{display:none}
+.fold>summary h2{display:inline;margin:0}
+.fold>summary::before,.tgroup>summary::before{content:'\25B8';display:inline-block;width:14px;color:var(--muted)}
+.fold[open]>summary::before,.tgroup[open]>summary::before{content:'\25BE'}
+.fold[open]>summary{margin-bottom:6px}
+.tgroup{margin-top:6px}
+.tgroup>summary{font:600 12.5px var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:2px 0}
+.tgroup .tools{margin-top:3px}
+#tools>.tools{margin-top:0}
 .tools button{text-transform:none;letter-spacing:0;font-size:14px;padding:5px 6px}
 .layers label{display:flex;gap:6px;align-items:center;color:var(--text);font-size:14px;padding:1px 0}
 .keys{color:var(--muted);font-size:13px;line-height:1.35}
@@ -154,8 +164,8 @@ table.rep td{padding:3px 4px;text-align:right;border-top:1px solid var(--line);f
 <body>
 <div class="app">
   <nav aria-label="Mission and tools">
-    <div class="box"><h2>Mission</h2><div class="btns" id="missions" style="flex-direction:column;align-items:stretch"></div></div>
-    <div class="box"><h2>Tool</h2><div class="tools" id="tools"></div><p class="note" id="toolhelp" style="margin-top:6px"></p></div>
+    <details class="box fold" data-fold="Mission" open><summary><h2>Mission</h2></summary><div class="btns" id="missions" style="flex-direction:column;align-items:stretch"></div></details>
+    <details class="box fold" data-fold="Tools" open><summary><h2>Tools</h2></summary><div id="tools"></div><p class="note" id="toolhelp" style="margin-top:6px"></p></details>
     <div class="box layers"><h2>Show</h2>
       <label><input type="checkbox" id="showSectors" checked> Sector lines</label>
       <label><input type="checkbox" id="showOlive" checked> Olive plan (lanes, routes)</label>
