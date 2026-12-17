@@ -408,7 +408,7 @@ export class Renderer {
     if (s.armored) return this.drawTank(s, ghost)
     if (s.kind === 'truck') return this.drawTruck(s, this.TS * 0.8)
     const ctx = this.ctx, v = this.vis.get(s); if (!v) return
-    const k = this.FS * this.own(s.kind), P = v.P
+    const k = this.FS * this.own(s.kind) * this.sim!.scaleOf(s), P = v.P
     ctx.save(); ctx.translate(s.x, s.y)
     if (ghost) ctx.globalAlpha = 0.62
     ctx.scale(k, k)
@@ -429,7 +429,7 @@ export class Renderer {
   private drawTank(s: Unit, ghost = false) {
     const ctx = this.ctx, v = this.vis.get(s); if (!v) return
     // a smaller tank (a light tank) is drawn smaller, by its body size against the standard tank's
-    const k = this.TS * (rowOf(s.kind).size / STATS.units.tank.size), kd = s.side === 'khaki'
+    const k = this.TS * (rowOf(s.kind).size / STATS.units.tank.size) * this.sim!.scaleOf(s), kd = s.side === 'khaki'
     ctx.save(); ctx.translate(s.x - Math.cos(v.turret) * v.kick * 1.6 * k, s.y - Math.sin(v.turret) * v.kick * 0.8 * k); ctx.scale(k, k)
     if (ghost) ctx.globalAlpha = 0.62
     F.setCtx(ctx); F.tankArrow(v.hull, v.P); F.drawTank(v.hull, v.turret, v.P, v.tread, v.kick)

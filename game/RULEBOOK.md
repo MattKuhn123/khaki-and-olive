@@ -79,6 +79,47 @@ Regenerate with `npm run rulebook`.
 - ✓ The real campaign: every mission it names sits in one slot only
 - ✓ The real campaigns: a fresh start can play only the first desert operation
 
+## Skirmish: campaign wins unlock Olive forces and goals
+
+- ✓ The even spread: every chapter unlocks something, Heavy is the last chapter's reward
+- ✓ A fresh start has nothing unlocked; each locked word names the chapter to clear
+- ✓ Clearing chapters opens their words
+- ✓ The campaign lab can set what a chapter unlocks, and a word no chapter lists is open from the start
+- ✓ With no lab setting the spread is used, and playtest opens everything
+
+## Cheat codes: typing and listing
+
+- ✓ A typed word means a code, whatever the case or spacing
+- ✓ There are fourteen codes, helpful, harmful and chaotic, and every one has a kind
+- ✓ The dice never roll themselves or BRASS (a menu code has nothing to roll)
+- ✓ BRASS changes nothing in a battle; it opens the menus (any code still marks the battle as cheated)
+
+## Cheat codes: helpful
+
+- ✓ IRONMEN: your men cannot die, olive men still can
+- ✓ DOUBLETIME: your men walk twice as fast
+- ✓ DEEPPOCKETS: reserves never run out
+
+## Cheat codes: harmful
+
+- ✓ GLASSJAW: one hit kills any of your men
+- ✓ MOLASSES: your men walk at half speed
+- ✓ HORNETS: olive walks and fires twice as fast, your men are as before
+- ✓ BLINDFOLD: your men see a fraction as far, olive sees as before
+
+## Cheat codes: chaotic
+
+- ✓ GIANTS: everyone is bigger as a target, and strides longer
+- ✓ TINYTOTS: everyone is smaller as a target, and slower
+- ✓ CROSSFIRE: your own blasts hurt your own men (and olive's hurt olive)
+- ✓ KABOOM: every blast reaches further and hits harder
+- ✓ M80S: every death goes off like a firecracker and hurts whoever stands close
+- ✓ DICEROLL: now and then Command calls out a random code switching on
+
+## Cheat codes: battle records
+
+- ✓ Switching codes is an order a saved game keeps, so watching it back plays out the same
+
 ## Pillboxes
 
 - ✓ Come manned: 2 olive men carrying what the map maker picked (MG or bazooka)
@@ -211,6 +252,21 @@ Regenerate with `npm run rulebook`.
 - ✓ A tag never sits on soldiers if it can help it: above its men, else below them, and never on another tag
 - ✓ The radio never covers the map: a strip under it on phones, a log in the side panel on laptops (10 lines)
 
+## Intel blueprints
+
+- ✓ A box is 12 edges and a sphere is three rings
+- ✓ A cylinder stands on its axis and can taper to a cone end
+- ✓ Turning the view moves a point sideways and zooming scales it; the view is kept in bounds
+- ✓ Every object in the Intel file has a name, a tag, a guess and parts that stay finite, in a sensible size
+
+## Intel unlocking
+
+- ✓ Lists each file once, in the order the operations use them; none open before a win
+- ✓ A win alone is not enough: all three medals, any rank
+- ✓ Medals without a win do not open it, and a file shared by two maps opens on either
+- ✓ A locked file names the first map that uses it and says which medals it still needs
+- ✓ Intel that was taken out of the file is not listed
+
 ## Lab changes: writing them into the data files
 
 - ✓ A changed number is swapped in place; the comments and other values around it stay
@@ -269,6 +325,7 @@ Regenerate with `npm run rulebook`.
 - ✓ Survive: won when the clock runs out with the start still khaki
 - ✓ Destroy: men on a target with no olive within 140 set a charge; 30 seconds later it blows
 - ✓ An olive soldier close by stops the charge
+- ✓ A target tells the screen what is happening: idle, charging (ticking) or blocked (olive too close)
 - ✓ Blasts chip at targets too: 2000 points of damage and it goes up
 - ✓ Escort: trucks drive the chosen road; enough must reach its end, and losing too many loses
 - ✓ Escort with no road to drive plays as take & hold
@@ -502,6 +559,13 @@ Regenerate with `npm run rulebook`.
 - ✓ Everything sits on the map, and every olive step points at things the map has
 - ✓ Standard issue only picks powers the quartermaster offers
 
+## Medal room
+
+- ✓ Shows every medal and ribbon an operation offers, earned or not
+- ✓ Counts a medal of any rank as earned, and keeps the rank for the disc
+- ✓ A ribbon a mission does not offer is not counted, and every ribbon id has a name
+- ✓ Says how each medal and ribbon is earned: the next goal for a medal, the how-to for a ribbon
+
 ## Soldiers and vehicles
 
 - ✓ Health: rifle 100, mg 110, bazooka 100, flame 130, tank 520, ltank 300, engineer 90
@@ -732,6 +796,7 @@ Regenerate with `npm run rulebook`.
 - ✓ Bad input is turned away without crashing: empty, not a code, damaged, too big
 - ✓ Only plain results get through: medal ranks 0-3, a win flag, short ribbon names; names and values that could do harm are dropped
 - ✓ A broken saved entry on the device is skipped, not fatal
+- ✓ Clearing wipes results, tips, kept battles and skirmish picks, and leaves settings and lab drafts alone
 
 ## Everyday objects
 
@@ -926,6 +991,13 @@ Regenerate with `npm run rulebook`.
 - ✓ Text that is not a BeepBox song is turned down with a plain sentence
 - ✓ Lengths read as minutes and seconds
 
+## Soundtrack
+
+- ✓ Lists each song once, in the order the operations use them, and none are open before a win
+- ✓ Beating a map unlocks the song assigned to it
+- ✓ A song shared by two maps opens on either win, and names the first map while locked
+- ✓ A song that was taken out of the soundtrack is not listed
+
 ## The stats file
 
 - ✓ Every number in src/data/stats.ts is checked by at least one rule
@@ -954,6 +1026,19 @@ Regenerate with `npm run rulebook`.
 - ✓ A map with an unknown ground is painted as desert rather than failing
 - ✓ Every look setting is used by the painter, so no dead setting can hide in the file
 - ✓ The terrain lab has a control for every look setting
+
+## Theater
+
+- ✓ Keeps the last 5 battles, newest first, whether won, lost or left early
+- ✓ Keeping the same battle twice lists it once
+- ✓ When the browser is short of room the oldest battles go first, the new one stays
+- ✓ A damaged or empty store gives an empty list, never an error
+- ✓ A battle played on other game numbers is marked old but still listed
+
+## Theater: codes
+
+- ✓ A battle copied out as a code comes back the same
+- ✓ A wrong or damaged code is refused, not crashed on
 
 ## Tank traps
 

@@ -148,6 +148,18 @@ export const UI = {
     damaged: 'That code is damaged.',
     full: 'No room left on this device.',
   },
+  /** Cheat codes: the Codes box in Settings, and the marks that show they are on. */
+  cheats: {
+    label: 'Codes',
+    hint: 'Enter a code',
+    add: 'Add',
+    unknown: 'Not a code.',
+    on: '{name} on',
+    off: '{name} off',
+    none: 'No codes on',
+    mark: 'Codes on',
+    nothingSaved: 'Codes were on: nothing was saved.',
+  },
   backup: {
     open: 'Save',
     title: 'Save progress',
