@@ -76,9 +76,9 @@ export const countLook = (o: Obj): number => Object.entries(o).reduce((n, [k, v]
 // does this roster entry hold look changes?
 export function lookChanged(id: string) {
   const d = lookDiff()
-  if (id === ARMY) return Object.keys(d).some(x => x !== 'kits' && x !== 'tank' && x !== 'tankSize' && x !== 'icons')
+  if (id === ARMY) return Object.keys(d).some(x => x !== 'kits' && x !== 'tank' && x !== 'tankSize' && x !== 'tankOwn' && x !== 'icons')
   if (d.icons?.[id]) return true
-  if (bodyOf(id) === 'tank') return !!(d.tank || d.tankSize)
+  if (bodyOf(id) === 'tank') return !!(id in LOOK.tankOwn ? d.tankOwn?.[id] : d.tank || d.tankSize)
   return !!d.kits?.[id]
 }
 
@@ -139,14 +139,17 @@ function unitControls(id: string, rebuild: () => void): Ctl[] {
     { t: 'chk', path: ['iconPuddles'], label: 'Puddles in icon view' }, { t: 'chk', path: ['iconHelmets'], label: 'Helmets in icon view' },
   ]
   const body = bodyOf(id)
-  if (body === 'tank') return [
-    { t: 'h', label: 'Hull', note: Object.keys(STATS.units).filter(k => bodyOf(k) === 'tank').length > 1 ? 'Every tank shares this look.' : '' },
-    num('tankSize', 'Tank size', 0.7, 1.8, 0.05), num('tank.hullHeight', 'Hull height', 0.5, 1.6, 0.05), num('tank.wheels', 'Road wheels', 3, 8, 1), { t: 'chk', path: ['tank', 'skirts'], label: 'Armor skirts (modern)' },
+  if (body === 'tank') {
+    const own = id in LOOK.tankOwn, T = own ? `tankOwn.${id}` : 'tank', Z = own ? `tankOwn.${id}.size` : 'tankSize'
+    return [
+    { t: 'h', label: 'Hull', note: !own && Object.keys(STATS.units).filter(k => bodyOf(k) === 'tank' && !(k in LOOK.tankOwn)).length > 1 ? 'Every tank without its own look shares this one.' : '' },
+    num(Z, 'Tank size', 0.7, 1.8, 0.05), num(`${T}.hullHeight`, 'Hull height', 0.5, 1.6, 0.05), num(`${T}.wheels`, 'Road wheels', 3, 8, 1), { t: 'chk', path: [...T.split('.'), 'skirts'], label: 'Armor skirts (modern)' },
     { t: 'h', label: 'Turret' },
-    { t: 'sel', path: ['tank', 'turret'], label: 'Turret shape', opts: [['round', 'Round'], ['box', 'Boxy'], ['wedge', 'Angled wedge (modern)']] },
-    num('tank.turretSize', 'Turret size', 0.6, 1.5, 0.05), { t: 'chk', path: ['tank', 'hatch'], label: "Commander's hatch" }, { t: 'chk', path: ['tank', 'turretMg'], label: 'Machine gun on the roof' }, { t: 'chk', path: ['tank', 'smoke'], label: 'Smoke launchers (modern)' },
-    { t: 'h', label: 'Gun' }, num('tank.barrelLength', 'Barrel length', 0.5, 1.6, 0.05), num('tank.barrelThick', 'Barrel thickness', 0.5, 2, 0.05),
-  ]
+    { t: 'sel', path: [...T.split('.'), 'turret'], label: 'Turret shape', opts: [['round', 'Round'], ['box', 'Boxy'], ['wedge', 'Angled wedge (modern)']] },
+    num(`${T}.turretSize`, 'Turret size', 0.6, 1.5, 0.05), { t: 'chk', path: [...T.split('.'), 'hatch'], label: "Commander's hatch" }, { t: 'chk', path: [...T.split('.'), 'turretMg'], label: 'Machine gun on the roof' }, { t: 'chk', path: [...T.split('.'), 'smoke'], label: 'Smoke launchers (modern)' },
+    { t: 'h', label: 'Gun' }, num(`${T}.barrelLength`, 'Barrel length', 0.5, 1.6, 0.05), num(`${T}.barrelThick`, 'Barrel thickness', 0.5, 2, 0.05),
+    ]
+  }
   // a new unit wears its body's gear until it gets its own
   if (!(id in kits)) return [
     { t: 'h', label: 'Gear', note: `Wears the ${BODY_NAME[body]}'s gear and poses, so changing that changes this one too. Dragging a part on the big figure gives it its own.` },
@@ -474,10 +477,10 @@ function drawPose(ctx: CanvasRenderingContext2D, kind: RowKind, kit: string | un
     F.glyph(kinds[c % 4], face, face + Math.sin(t) * 0.6, P, side, LOOK.iconSize, 1); return
   }
   if (kind === 'tank') {
-    const k = z * LOOK.tankSize * 0.75; ctx.translate(0, -cellH * 0.12); ctx.scale(k, k)
+    const k = z * LOOK.tankSize * F.tankSizeOf(kit ?? '') * 0.75; ctx.translate(0, -cellH * 0.12); ctx.scale(k, k)
     const kick = Math.max(0, 1 - ((t + c * 0.3) % 2.4) * 4) * LOOK.recoil
     ctx.translate(-Math.cos(face) * kick * 1.6, -Math.sin(face) * kick * 0.8)
-    F.tankArrow(face, P); F.drawTank(face, face, P, t * 20, kick); return
+    F.tankArrow(face, P); F.drawTank(face, face, P, t * 20, kick, 0, F.tankLookOf(kit ?? '')); return
   }
   const fk: FigKind = kind === 'death' ? (c % 4 === 3 ? 'mg' : 'rifle') : kind === 'mgProne' ? 'mg' : kind === 'bazookaFire' ? 'bazooka' : kind === 'flameFire' ? 'flame' : kind
   const kk = kit ?? fk

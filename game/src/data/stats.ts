@@ -76,7 +76,7 @@ export const STATS = {
     bazooka: { name: 'Bazooka',      hp: 100, speed: 25, sight: 210, weapon: 'bazooka', armor: 'soft',  size: 5, profile: 1, body: 'bazooka' },
     flame:   { name: 'Flamethrower', hp: 130, speed: 27, sight: 180, weapon: 'flame',   armor: 'soft',  size: 5, profile: 1.1, body: 'flame' },
     tank:    { name: 'Tank',         hp: 520, speed: 30, sight: 230, weapon: 'cannon',  armor: 'armor', size: 16, profile: 1, body: 'tank' },
-    // A light tank: quicker and smaller, thinner armor (a rifle squad's grenades can finish one). Olive only, placed in the map lab.
+    // A light tank: quicker and smaller, thinner armor (a rifle squad's grenades can finish one). A call-in like the others; olive can field it too, placed in the map lab.
     ltank:   { name: 'Light tank',   hp: 300, speed: 38, sight: 220, weapon: 'lcannon',  armor: 'armor', size: 13, profile: 1, body: 'tank' },
     // Engineers only fight with pistols: they need riflemen round them to get to the job.
     engineer: { name: 'Engineer',    hp: 90,  speed: 26, sight: 190, weapon: 'pistol',  armor: 'soft',  size: 5, profile: 1, body: 'engineer', engineer: true },
@@ -189,6 +189,8 @@ export const STATS = {
     mg:      { label: 'MG team',  short: 'MG',      beats: 'beats bazookas', men: ['mg', 'mg'],           cost: 3, cooldown: 15, firstReady: 30 },
     bazooka: { label: 'Bazookas', short: 'Bazooka', beats: 'beats tanks',    men: ['bazooka', 'bazooka'], cost: 3, cooldown: 15, firstReady: 50 },
     tank:    { label: 'Tank',     short: 'Tank',    beats: 'beats MGs',      men: ['tank'],               cost: 6, cooldown: 40, firstReady: 80 },
+    // The light tank: a quicker, smaller tank with thinner armor.
+    ltank:   { label: 'Light tank', short: 'L.Tank', beats: 'quick, thin armor', men: ['ltank'],         cost: 4, cooldown: 30, firstReady: 60 },
     // The flamethrower: a panic button that burns out defenders in cover.
     flame:   { label: 'Flamer',   short: 'Flame',   beats: 'burns cover',    men: ['flame'],              cost: 5, cooldown: 70, firstReady: 120 },
     // Engineers: only on maps with engineer jobs (a special whose men are all engineers is left out everywhere else).
