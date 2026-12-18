@@ -447,7 +447,7 @@ function endGame(result: 'win' | 'lose') {
   const MC: Record<string, string> = { speed: '#2f5d8a', carnage: '#b0362a', thrift: '#4a5629' }
   $('medals').innerHTML = d.medals.map(m => {
     const prev = best[m.id] || 0, isNew = m.rank > prev; if (isNew) { best[m.id] = m.rank; news.push(m.name.toLowerCase()) }
-    return `<div class="dmedal r${m.rank}" style="--rc:${MC[m.id]}"><div class="rib"></div><div class="disc">${m.rank ? 'BSG'[m.rank - 1] : ''}</div><b>${m.name.toUpperCase()}</b><span>${m.val}<br>${m.goal}</span></div>`
+    return `<div class="dmedal r${m.rank}" style="--rc:${MC[m.id]}"><div class="rib"></div><div class="disc" title="${['', 'bronze', 'silver', 'gold'][m.rank]}">${m.rank ? '★' : ''}</div><b>${m.name.toUpperCase()}</b><span>${m.val}<br>${m.goal}</span></div>`
   }).join('')
   best.ribbons = best.ribbons || []
   const RIB = [['#b0362a', '#d9b44a'], ['#2a2418', '#c9c9c0'], ['#4a5629', '#d9b44a'], ['#2f5d8a', '#ece0bd'], ['#8f7a48', '#231f12'], ['#b0362a', '#2f5d8a']]
