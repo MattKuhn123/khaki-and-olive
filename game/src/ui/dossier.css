@@ -6,6 +6,11 @@
   --ink-2:#5a4c2e; --rule:#8f7a48;
   --f-type:"Special Elite","Courier New",ui-monospace,monospace;
   --f-pencil:"Permanent Marker","Comic Sans MS",cursive;
+  /* struck metal for earned medals: a lit spot top-left fading to a dark rim */
+  --m-b:radial-gradient(circle at 34% 30%,#f6d2a8 0 10%,#c98e55 34%,#9a5f2e 70%,#6e3f1a);
+  --m-s:radial-gradient(circle at 34% 30%,#ffffff 0 10%,#d6d8d6 34%,#9ea2a0 70%,#6d706e);
+  --m-g:radial-gradient(circle at 34% 30%,#fff3b8 0 10%,#e8c04e 34%,#b88a1e 70%,#7a5810);
+  --m-rim:inset 0 0 0 2px rgba(255,255,255,.22),inset 0 -2px 3px rgba(0,0,0,.35);
 }
 
 /* ---------- dossier screens ---------- */
@@ -47,7 +52,8 @@
 .op .next{font:400 18px var(--f-pencil);color:var(--pencil-k);transform:rotate(-4deg)}
 .dmedals{display:flex;gap:4px}
 .dmedals i{width:12px;height:12px;border-radius:50%;border:1px solid var(--ink-2)}
-.dmedals i.b{background:#b07a43}.dmedals i.s{background:#c9c9c0}.dmedals i.g{background:#d9b44a}
+.dmedals i.b{background:var(--m-b)}.dmedals i.s{background:var(--m-s)}.dmedals i.g{background:var(--m-g)}
+.dmedals i.b,.dmedals i.s,.dmedals i.g{box-shadow:inset 0 -1px 2px rgba(0,0,0,.35)}
 .sheet-foot{display:flex;justify-content:space-between;align-items:flex-end;margin-top:14px;font-size:12px;color:var(--ink-2)}
 .sheet-foot .pencil-w{font-size:16px;transform:rotate(-6deg)}
 
@@ -106,7 +112,8 @@
 .dmedal{display:flex;flex-direction:column;align-items:center;gap:4px;flex:1;min-width:0;text-align:center}
 .dmedal .rib{width:26px;height:30px;clip-path:polygon(0 0,100% 0,100% 70%,50% 100%,0 70%);background:repeating-linear-gradient(90deg,var(--rc) 0 6px,var(--paper) 6px 12px);opacity:.35}
 .dmedal .disc{margin-top:-8px;width:42px;height:42px;border-radius:50%;border:2px dashed var(--rule);display:flex;align-items:center;justify-content:center;font:400 13px var(--f-display);color:#2a2418}
-.dmedal.r1 .disc{background:#b07a43;border:2px solid var(--ink-2)}.dmedal.r2 .disc{background:#c9c9c0;border:2px solid var(--ink-2)}.dmedal.r3 .disc{background:#d9b44a;border:2px solid var(--ink-2)}
+.dmedal.r1 .disc{background:var(--m-b)}.dmedal.r2 .disc{background:var(--m-s)}.dmedal.r3 .disc{background:var(--m-g)}
+.dmedal.r1 .disc,.dmedal.r2 .disc,.dmedal.r3 .disc{border:2px solid var(--ink-2);box-shadow:var(--m-rim);font-size:20px;color:rgba(0,0,0,.28);text-shadow:0 1px 0 rgba(255,255,255,.45)}
 .dmedal.r1 .rib,.dmedal.r2 .rib,.dmedal.r3 .rib{opacity:1}
 .dmedal b{font:400 15px var(--f-display)}
 .dmedal span{font-size:11px;color:var(--ink-2);line-height:1.3}
@@ -387,7 +394,8 @@
 .mrname{font:400 17px var(--f-display);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mrdiscs{display:flex;gap:8px}
 .mrdisc{width:24px;height:24px;border-radius:50%;border:2px dashed var(--rule);display:block;position:relative}
-.mrdisc.b{background:#b07a43;border:2px solid var(--ink-2)}.mrdisc.s{background:#c9c9c0;border:2px solid var(--ink-2)}.mrdisc.g{background:#d9b44a;border:2px solid var(--ink-2)}
+.mrdisc.b{background:var(--m-b)}.mrdisc.s{background:var(--m-s)}.mrdisc.g{background:var(--m-g)}
+.mrdisc.b,.mrdisc.s,.mrdisc.g{border:2px solid var(--ink-2);box-shadow:var(--m-rim)}
 .mrribs{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 10px}
 .mrrib{display:inline-flex;align-items:center;gap:5px;font-style:normal;font-size:12px;color:#8a7d5c}
 .mrrib::before{content:"";width:22px;height:9px;border:1px dashed var(--rule)}
