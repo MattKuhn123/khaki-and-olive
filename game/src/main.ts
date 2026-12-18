@@ -353,6 +353,11 @@ function tapPost(l: { x: number; y: number }): boolean {
 let wheelHint = ''
 let coachEl: HTMLElement | null = null
 let coachLooked = ''
+/** The Settings buttons' labels (pause folder and the Operations Settings tab share the same buttons). */
+function settingsUi() {
+  $('soundBtn').textContent = ut(AUD.on ? 'pause.soundOn' : 'pause.soundOff')
+  const ml = ut({ hi: 'pause.musicLoud', lo: 'pause.musicQuiet', off: 'pause.musicOff' }[MUS.level]); $('musicBtn').textContent = ut('pause.music', { level: ml }); const lv = (k: 'sfx' | 'radio') => ut({ hi: 'pause.musicLoud', lo: 'pause.musicQuiet', off: 'pause.musicOff' }[LEV[k]]); $('radioBtn').textContent = ut('pause.radio', { level: lv('radio') }); $('fxBtn').textContent = ut('pause.effects', { level: lv('sfx') }); ($('radioBtn') as HTMLButtonElement).disabled = ($('fxBtn') as HTMLButtonElement).disabled = !AUD.on; $('sharpBtn').textContent = ut('pause.sharpness', { level: ut('pause.' + SHARP[sharpAt].label) }); ($('musicBtn') as HTMLButtonElement).disabled = !AUD.on
+}
 function ui() {
   if (!sim) return
   const phone = phoneQ()
@@ -409,8 +414,8 @@ function ui() {
     + (hud.top.lostChip ? chip(ut('top.lost', { n: sim.stats.specialsLost }), sim.stats.specialsLost ? 'alert' : '') : '')
   const t = Math.floor(sim.t); if (!theater) $('clock').textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
   $('pauseBtn').textContent = (theater ? theater.paused : paused) ? ut(phone || theater ? 'top.play' : 'top.resume') : ut('top.pause')
-  const sp = speedMul === 0.5 ? '½' : String(speedMul); $('speedBtn').textContent = ut(phone ? 'top.speedShort' : 'top.speed', { x: sp }); $('soundBtn').textContent = ut(AUD.on ? 'pause.soundOn' : 'pause.soundOff')
-  const ml = ut({ hi: 'pause.musicLoud', lo: 'pause.musicQuiet', off: 'pause.musicOff' }[MUS.level]); $('musicBtn').textContent = ut('pause.music', { level: ml }); const lv = (k: 'sfx' | 'radio') => ut({ hi: 'pause.musicLoud', lo: 'pause.musicQuiet', off: 'pause.musicOff' }[LEV[k]]); $('radioBtn').textContent = ut('pause.radio', { level: lv('radio') }); $('fxBtn').textContent = ut('pause.effects', { level: lv('sfx') }); ($('radioBtn') as HTMLButtonElement).disabled = ($('fxBtn') as HTMLButtonElement).disabled = !AUD.on; $('sharpBtn').textContent = ut('pause.sharpness', { level: ut('pause.' + SHARP[sharpAt].label) }); ($('musicBtn') as HTMLButtonElement).disabled = !AUD.on
+  const sp = speedMul === 0.5 ? '½' : String(speedMul); $('speedBtn').textContent = ut(phone ? 'top.speedShort' : 'top.speed', { x: sp });
+  settingsUi()
   if (banner && performance.now() > banner.until) { $('banner').hidden = true; banner = null }
   uiTheater()
 }
@@ -802,14 +807,14 @@ function armed(id: string, key: string) {
 $('restartBtn').addEventListener('click', () => { if (armed('restartBtn', 'pause.restart')) { $('pf').hidden = true; startGame(loadout) } })
 // normal, fast, then slow for more reaction time (Matt's ask): 1x -> 2x -> half speed -> 1x
 $('speedBtn').addEventListener('click', () => { if (theater) return theaterSpeed(); speedMul = speedMul === 1 ? 2 : speedMul === 2 ? 0.5 : 1; ui() })
-$('soundBtn').addEventListener('click', () => { toggleSound(); ui() })
-$('musicBtn').addEventListener('click', () => { cycleMusic(); ui() })
-$('radioBtn').addEventListener('click', () => { cycleLevel('radio'); ui() })
-$('fxBtn').addEventListener('click', () => { cycleLevel('sfx'); ui() })
+$('soundBtn').addEventListener('click', () => { toggleSound(); settingsUi(); ui() })
+$('musicBtn').addEventListener('click', () => { cycleMusic(); settingsUi(); ui() })
+$('radioBtn').addEventListener('click', () => { cycleLevel('radio'); settingsUi(); ui() })
+$('fxBtn').addEventListener('click', () => { cycleLevel('sfx'); settingsUi(); ui() })
 $('sharpBtn').addEventListener('click', () => {
   sharpAt = (sharpAt + 1) % SHARP.length; rend.maxDpr = SHARP[sharpAt].dpr; rend.resize()
   try { localStorage.setItem('kao-sharp', SHARP[sharpAt].label) } catch (_) { /* */ }
-  ui()
+  settingsUi(); ui()
 })
 // Browsers only let sound start inside a real press: a mouse button down, or a finger LIFTING (touchend/click).
 // A finger's pointerdown doesn't count, so phones need the touchend/click listeners too.
@@ -882,7 +887,7 @@ function fillBrief() {
 let pfTab: 'orders' | 'manual' | 'radio' = 'orders'
 function openPause(tab: 'orders' | 'radio' | 'manual') {
   if (!sim || !running || sim.over) return
-  paused = true; if (tab === 'manual' && (pfTab !== 'manual' || $('bTabs').parentElement !== $('pfManual'))) { manualTo($('pfManual')); manualPage(0) }
+  settingsHome(); paused = true; if (tab === 'manual' && (pfTab !== 'manual' || $('bTabs').parentElement !== $('pfManual'))) { manualTo($('pfManual')); manualPage(0) }
   pfTab = tab
   const B = briefingFor(mission)
   $('pfClock').textContent = ut('pause.paused', { clock: $('clock').textContent! }); $('pfOp').textContent = mission.biome
@@ -960,7 +965,7 @@ const medalDots = (best: any) => `<span class="dmedals">${['speed', 'carnage', '
 function openMissions() {
   musicStop(); running = false; ['brief', 'qm', 'end', 'pf'].forEach(id => ($(id).hidden = true))
   const c0 = fileNo(mission); if (c0 != null) msTab = c0
-  skOpen = isSk(mission); bcOpen = false; mrOpen = false; thOpen = false; muOpen = false; ioOpen = false
+  skOpen = isSk(mission); bcOpen = false; mrOpen = false; thOpen = false; muOpen = false; ioOpen = false; stOpen = false
   renderMissions(); $('ms').hidden = false
 }
 /** the skirmish sheet is open in place of the campaign index */
@@ -973,6 +978,7 @@ let thOpen = false
 /** the Soundtrack sheet is open in place of the campaign index, and the song playing on it */
 let muOpen = false, muPlaying = ''
 /** the Intel sheet is open in place of the campaign index, which file is showing, and the running blueprint viewer */
+let stOpen = false
 let ioOpen = false, ioSel = '', ioView: ReturnType<typeof mountBlueprint> | null = null
 const skFilter: SkFilter = { biome: null, goal: null, tier: null }
 try { Object.assign(skFilter, JSON.parse(localStorage.getItem('kao2-skirmish') || '{}').filter ?? {}) } catch (_) { /* */ }
@@ -1016,7 +1022,8 @@ function renderMissions() {
   const tabs = [...CAMPAIGNS.map(c => c.tab), ...(loose.length && playtest ? [ut('ops.fieldTests')] : [])]
   if (msTab >= tabs.length) msTab = 0
   renderSlips()
-  $('msTabs').hidden = skOpen || bcOpen || mrOpen || thOpen || muOpen || ioOpen
+  $('msTabs').hidden = skOpen || bcOpen || mrOpen || thOpen || muOpen || ioOpen || stOpen
+  settingsHome()
   if (ioView) { ioView.stop(); ioView = null }
   if (!muOpen && muPlaying) { muPlaying = ''; musicStop() }
   if (skOpen) { renderSkirmish(); return }
@@ -1025,6 +1032,7 @@ function renderMissions() {
   if (thOpen) { renderTheaterSheet(); return }
   if (muOpen) { renderSoundtrack(); return }
   if (ioOpen) { renderIntel(); return }
+  if (stOpen) { renderSettingsTab(); return }
   const P = progress()
   $('msTabs').innerHTML = tabs.map((t, i) => `<button type="button" class="ctab${P.chapters[i] === 'locked' ? ' locked' : ''}" role="tab" data-i="${i}" aria-selected="${i === msTab}">${t}</button>`).join('')
   $('msTabs').querySelectorAll<HTMLElement>('.ctab').forEach(b => b.addEventListener('click', () => { msTab = +b.dataset.i!; renderMissions() }))
@@ -1147,16 +1155,23 @@ function renderIntel() {
 /** The operations tabs: one row of equal tabs, Campaign first. The open one is highlighted; Boot camp carries a dot until it has been done once. */
 function renderSlips() {
   const bootDone = isWon(bestOf(bootcamp.id))
-  const camp = !(skOpen || bcOpen || mrOpen || thOpen || muOpen || ioOpen)
+  const camp = !(skOpen || bcOpen || mrOpen || thOpen || muOpen || ioOpen || stOpen)
   const T: [string, string, string, boolean][] = [
     ['⚑', ut('ops.tabCampaign'), 'camp', camp], ['?', ut('ops.tabSkirmish'), 'sk', skOpen], ['00', ut('ops.tabBoot'), 'bc', bcOpen],
-    ['★', ut('ops.tabMedals'), 'mr', mrOpen], ['▶', ut('ops.tabTheater'), 'th', thOpen], ['♪', ut('ops.tabMusic'), 'mu', muOpen], ['◫', ut('ops.tabIntel'), 'io', ioOpen]]
+    ['★', ut('ops.tabMedals'), 'mr', mrOpen], ['▶', ut('ops.tabTheater'), 'th', thOpen], ['♪', ut('ops.tabMusic'), 'mu', muOpen], ['◫', ut('ops.tabIntel'), 'io', ioOpen], ['⚙\uFE0E', ut('ops.tabSettings'), 'st', stOpen]]
   $('msBoot').innerHTML = T.map(([ic, name, k, on]) => `<button type="button" class="optab${on ? ' on' : ''}" role="tab" data-k="${k}" aria-selected="${on}"><i>${ic}</i><span>${name}</span>${k === 'bc' && !bootDone ? '<em class="optab-dot" aria-hidden="true"></em>' : ''}</button>`).join('')
   $('msBoot').querySelectorAll<HTMLElement>('.optab').forEach(b => b.addEventListener('click', () => {
     const k = b.dataset.k!
-    skOpen = k === 'sk'; bcOpen = k === 'bc'; mrOpen = k === 'mr'; thOpen = k === 'th'; muOpen = k === 'mu'; ioOpen = k === 'io'
+    skOpen = k === 'sk'; bcOpen = k === 'bc'; mrOpen = k === 'mr'; thOpen = k === 'th'; muOpen = k === 'mu'; ioOpen = k === 'io'; stOpen = k === 'st'
     renderMissions()
   }))
+}
+/** The Settings tab: the very same Settings buttons as the pause folder, lent to the Operations screen while the tab is open. */
+const setList = document.querySelector<HTMLElement>('#pf .setlist')!
+function settingsHome() { if (setList.parentElement !== $('pfSheet')) $('pfSheet').appendChild(setList) }
+function renderSettingsTab() {
+  $('msSheet').innerHTML = `<h2 class="stencil camp-h">${ut('pause.tabSettings')}</h2>`
+  setList.hidden = false; $('msSheet').appendChild(setList); settingsUi(); codesUi()
 }
 /** The Boot camp tab: what it is, whether it has been done, and the one button that starts it. */
 function renderBootTab() {

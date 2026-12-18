@@ -76,6 +76,7 @@ export const UI = {
     tabTheater: 'Theater',
     tabMusic: 'Music',
     tabIntel: 'Intel',
+    tabSettings: 'Settings',
     bootCamp: 'Boot camp',
     bootBlurb: 'Ten short drills: pan, pick, attack, call in power, hold a spot. Can\'t be lost.',
     bootGo: 'Start boot camp',
