@@ -16,7 +16,8 @@ import { MAPS } from '../src/data/maps'
 import { POWERS } from '../src/data/powers'
 import { MASTER, RADIO, SOUNDS } from '../src/data/sounds'
 import { STATS } from '../src/data/stats'
-import { issueFor, MAX_URL, listEdits, type Edit } from '../src/ui/lab-send'
+import { issueFor, MAX_URL, listEdits, PACKED, type Edit } from '../src/ui/lab-send'
+import { RANGE } from './test-range'
 
 const FILE = 'src/data/x.ts'
 const put = (text: string, path: (string | number)[], value: unknown, wrap?: string) => applyEdit(text, { file: FILE, path, value, wrap }).text
@@ -130,7 +131,7 @@ describe('Lab changes: the real data files', () => {
     const lit = text.slice(text.indexOf('export const CAMPAIGNS'))
     const body = lit.slice(lit.indexOf('['), lit.indexOf('\n]\n') + 2)
     expect(new Function(`return ${body}`)()).toEqual(now)
-    expect(issueFor('campaign', 'Campaign lab', listEdits(file, 'CAMPAIGNS', now, CAMPAIGNS)).onClipboard).toBe(false)
+    expect((await issueFor('campaign', 'Campaign lab', listEdits(file, 'CAMPAIGNS', now, CAMPAIGNS))).onClipboard).toBe(false)
   })
   it('the campaign lab can also cut the campaign down to fewer chapters', () => {
     const file = 'src/data/briefings.ts'
@@ -149,15 +150,38 @@ describe('Lab changes: the real data files', () => {
       expect(readFileSync(`src/${script}.ts`, 'utf8'), script).toContain('wireSend(')
     }
   })
-  it(`the issue link carries the changes when they fit (${MAX_URL} characters); bigger sends go by clipboard`, () => {
+  it(`the issue link carries the changes (${MAX_URL} characters): readable when they fit, packed when not`, async () => {
     const small: Edit[] = [{ file: 'src/data/hud.ts', path: ['HUD', 'radio', 'fontSize'], value: 12 }]
-    const big: Edit[] = [{ file: 'src/data/maps.ts', path: ['MAPS', 'sandbox', 'obstacles'], value: Array.from({ length: 400 }, (_, i) => ({ x: i, y: i })) }]
-    const a = issueFor('hud', 'HUD lab', small), b = issueFor('maps', 'Map lab', big)
+    const a = await issueFor('hud', 'HUD lab', small)
     expect(a.onClipboard).toBe(false)
     expect(a.title).toBe('Lab settings: HUD lab, 1 change')
+    expect(a.block.startsWith('```json')).toBe(true)
     expect(readPatch(decodeURIComponent(a.url.split('&body=')[1]))).toEqual({ lab: 'hud', edits: small })
-    expect(b.onClipboard).toBe(true)
-    expect(b.url.length).toBeLessThan(MAX_URL)
-    expect(readPatch(b.block)).toEqual({ lab: 'maps', edits: big })
+    // a whole new map with all its lines, cover and waves: far too long as JSON, fits packed
+    const map = JSON.parse(JSON.stringify(RANGE.frost)); map.id = 'c-new'
+    const whole: Edit[] = [{ file: 'src/data/maps.ts', path: ['MAPS', 'custom', 9], value: map }, { file: 'src/data/maps.ts', path: ['MAPS', 'custom', 10], value: { ...map, id: 'c-new2' } }]
+    expect(encodeURIComponent(JSON.stringify(whole)).length).toBeGreaterThan(MAX_URL)
+    const b = await issueFor('maps', 'Map lab', whole)
+    expect(b.onClipboard).toBe(false)
+    expect(b.url.length).toBeLessThanOrEqual(MAX_URL)
+    expect(b.block.startsWith('```' + PACKED)).toBe(true)
+    expect(readPatch(decodeURIComponent(b.url.split('&body=')[1]))).toEqual({ lab: 'maps', edits: whole })
+  })
+  it('only sends too big even packed go by clipboard, and the pasted block reads back, fenced or bare', async () => {
+    // random numbers barely pack
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) % 100000
+    const huge: Edit[] = [{ file: 'src/data/maps.ts', path: ['MAPS', 'bootcamp', 'obstacles'], value: Array.from({ length: 2000 }, () => ({ x: rnd(), y: rnd() })) }]
+    const c = await issueFor('maps', 'Map lab', huge)
+    expect(c.onClipboard).toBe(true)
+    expect(c.url.length).toBeLessThan(MAX_URL)
+    const issue = decodeURIComponent(c.url.split('&body=')[1])
+    expect(readPatch(issue + c.block)).toEqual({ lab: 'maps', edits: huge })
+    const bare = c.block.split('\n').slice(1, -1).join('\n')
+    expect(readPatch(issue + bare)).toEqual({ lab: 'maps', edits: huge })
+    expect(() => readPatch(issue + c.block.slice(0, 400) + '\n```')).toThrow(/damaged/)
+  })
+  it("pasting a lab's Copy settings text instead says so in a plain sentence (issue #244)", () => {
+    const pasted = 'Sent from the **Map lab**. Press **Submit new issue**.\n\nMap lab (changed sections, for src/data/maps.ts):\n{\n  "c-x": {\n    "roster": [\n      {"id":"rifles","start":true}\n    ]\n  }\n}'
+    expect(() => readPatch(pasted)).toThrow(/Copy settings text/)
   })
 })

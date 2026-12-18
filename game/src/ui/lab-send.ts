@@ -58,17 +58,33 @@ export function listEdits(file: string, name: string, now: unknown[], was: unkno
   return out
 }
 
-/** The issue for these edits: its title, body and the link that opens it pre-filled. */
-export function issueFor(lab: string, labName: string, edits: Edit[]) {
+/** Fence label of a packed send: the changes as deflated JSON in base64url, so a big map change
+ *  (a whole new map packs to about 3,000 characters) still fits in the issue link. */
+export const PACKED = 'lab-send-packed'
+
+const b64url = (u: Uint8Array) => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') }
+/** JSON text deflated and written in link-safe letters. */
+export async function pack(json: string): Promise<string> {
+  const t = new CompressionStream('deflate-raw'), w = t.writable.getWriter()
+  w.write(new TextEncoder().encode(json)).catch(() => {}); w.close().catch(() => {})
+  const packed = b64url(new Uint8Array(await new Response(t.readable).arrayBuffer()))
+  // wrapped so GitHub shows it as a block, not one endless line
+  return packed.replace(/.{1,100}/g, '$&\n').trimEnd()
+}
+
+/** The issue for these edits: its title, body and the link that opens it pre-filled. Readable JSON
+ *  when it fits the link, else packed; only past that do the changes go on the clipboard. */
+export async function issueFor(lab: string, labName: string, edits: Edit[]) {
   const n = edits.length
   const title = `${SEND_TITLE}: ${labName}, ${n} change${n === 1 ? '' : 's'}`
-  const json = (indent?: number) => '```json\n' + JSON.stringify({ lab, edits }, null, indent) + '\n```'
+  const json = (indent?: number) => JSON.stringify({ lab, edits }, null, indent)
   const intro = `Sent from the **${labName}**. Press **Submit new issue** and in a few minutes this issue gets a link to the pull request with these changes. Merge it to put them in the game.`
   const link = (body: string) => `https://github.com/${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`
-  // one item a line reads best; packed tight it fits about twice as much in the link
-  for (const block of [json(1), json()]) { const full = link(intro + '\n\n' + block); if (full.length <= MAX_URL) return { title, block, url: full, onClipboard: false } }
-  const block = json(1)
-  return { title, block, url: link(intro + '\n\nThe changes are on your clipboard: paste them under this line.\n\n'), onClipboard: true }
+  const packed = '```' + PACKED + '\n' + await pack(json()) + '\n```'
+  // one item a line reads best; packed tight it fits about twice as much; packed (unreadable, the pull request lists each change) far more
+  const blocks = ['```json\n' + json(1) + '\n```', '```json\n' + json() + '\n```', packed]
+  for (const block of blocks) { const full = link(intro + '\n\n' + block); if (full.length <= MAX_URL) return { title, block, url: full, onClipboard: false } }
+  return { title, block: packed, url: link(intro + '\n\n**Paste the changes from your clipboard below this line, then Submit.** (If you copied something else since, go back to the lab and press Send to game again.)\n\n'), onClipboard: true }
 }
 
 /** Hook up a lab's Send to game button. `edits` gives the lab's current changes. */
@@ -77,13 +93,19 @@ export function wireSend(lab: string, labName: string, edits: () => Edit[], butt
   document.getElementById(button)!.addEventListener('click', async () => {
     const list = edits()
     if (!list.length) { out.textContent = 'No changes to send: this lab matches the game.'; return }
-    const it = issueFor(lab, labName, list)
+    // open the tab now, while the tap still counts: phones block a tab opened after waiting
+    const tab = window.open('about:blank', '_blank')
+    const it = await issueFor(lab, labName, list)
     if (it.onClipboard) {
-      try { await navigator.clipboard.writeText(it.block) } catch (_) { out.textContent = "Too many changes for a link and the clipboard is blocked here. Use Copy settings and paste them to Claude."; return }
+      try { await navigator.clipboard.writeText(it.block) } catch (_) {
+        tab?.close()
+        out.textContent = "Too many changes for one send and the clipboard is blocked here. Use Copy settings and paste them to Claude."
+        return
+      }
     }
-    window.open(it.url, '_blank', 'noopener')
+    if (tab) { tab.opener = null; tab.location.href = it.url } else window.open(it.url, '_blank', 'noopener')
     out.textContent = it.onClipboard
-      ? 'GitHub opened. Paste into the issue (the changes are on your clipboard), then Submit. The issue gets a pull request link in a few minutes.'
+      ? 'Too many changes to fit in the link, so they are on your clipboard. Paste them into the GitHub issue before you press Submit, and don\'t press Copy settings in between.'
       : 'GitHub opened with your changes. Press Submit there; the issue gets a pull request link in a few minutes.'
   })
 }
