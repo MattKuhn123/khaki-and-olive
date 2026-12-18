@@ -64,7 +64,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
     title: 'Operations list', note: 'The campaign index: a tab per chapter, under a row of tabs: Campaign, Skirmish, Boot camp, Medals, Theater, Music, Intel.',
     lines: {
       header: 'Top of the operations screen',
-      tabCampaign: 'Tab: Campaign', tabSkirmish: 'Tab: Skirmish', tabBoot: 'Tab: Boot camp (dot until done)', tabMedals: 'Tab: Medal room', tabTheater: 'Tab: Theater', tabMusic: 'Tab: Soundtrack', tabIntel: 'Tab: Intel',
+      tabCampaign: 'Tab: Campaign', tabSkirmish: 'Tab: Skirmish', tabBoot: 'Tab: Boot camp (dot until done)', tabMedals: 'Tab: Medal room', tabTheater: 'Tab: Theater', tabMusic: 'Tab: Soundtrack', tabIntel: 'Tab: Intel', tabSettings: 'Tab: Settings',
       bootCamp: 'Heading of the Boot camp tab', bootBlurb: 'Line under that heading', bootGo: 'Start button, first time', bootAgain: 'Start button, once done', bootDone: 'Bottom of that tab, once done', bootStart: 'Bottom of that tab, until done',
       chapter: ['Small line over a chapter title', 'num', 'total', 'tab'], chapterShut: ['A chapter still locked', 'num', 'tab'],
       planning: 'A slot with no mission built yet', soon: 'Right edge of that slot', locked: 'Right edge of a locked operation', next: 'Right edge of the operation to play next',
