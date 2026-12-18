@@ -172,11 +172,11 @@ export const STATS = {
   // after `skip` seconds, and settles where he is after `giveUp` seconds.
   jam: { near: 30, skip: 1.2, giveUp: 4 },
 
-  // ---------------- Riflemen: cheap, endless grunts ----------------
+  // ---------------- Riflemen: generalists ----------------
   // label: the squad's name on its card and the requisition form. short: what each squad is called, numbered
   // (Rifles 1, Rifles 2...). beats: the hint under it. squadSize: men per squad (riflemen, all of them).
   riflemen: {
-    label: 'Riflemen', short: 'Rifles', beats: 'Cheap grunts, arrive on their own',
+    label: 'Riflemen', short: 'Rifles', beats: 'Generalist',
     squads: 2,               // Rifles 1 and Rifles 2
     squadSize: 6,
     // Nobody respawns. Fresh rifle squads arrive on their own at a command post while reserves last:
@@ -193,9 +193,9 @@ export const STATS = {
   // label: the squad's name on its card and the requisition form. short: what each squad is called, numbered (MG 1, MG 2...).
   // beats: the hint under it.
   specials: {
-    mg:      { label: 'MG team',  short: 'MG',      beats: 'beats bazookas', men: ['mg', 'mg'],           cost: 3, cooldown: 15, firstReady: 15 },
-    bazooka: { label: 'Bazookas', short: 'Bazooka', beats: 'beats tanks',    men: ['bazooka', 'bazooka'], cost: 3, cooldown: 15, firstReady: 15 },
-    tank:    { label: 'Tank',     short: 'Tank',    beats: 'beats MGs',      men: ['tank'],               cost: 6, cooldown: 25, firstReady: 25 },
+    mg:      { label: 'MG team',  short: 'MG',      beats: 'counters bazookas', men: ['mg', 'mg'],           cost: 3, cooldown: 15, firstReady: 15 },
+    bazooka: { label: 'Bazookas', short: 'Bazooka', beats: 'counters tanks',    men: ['bazooka', 'bazooka'], cost: 3, cooldown: 15, firstReady: 15 },
+    tank:    { label: 'Tank',     short: 'Tank',    beats: 'counters MGs',      men: ['tank'],               cost: 6, cooldown: 25, firstReady: 25 },
     // The light tank: a quicker, smaller tank with thinner armor.
     ltank:   { label: 'Light tank', short: 'L.Tank', beats: 'quick, thin armor', men: ['ltank'],         cost: 4, cooldown: 22, firstReady: 22 },
     // The flamethrower: a panic button that burns out defenders in cover.
