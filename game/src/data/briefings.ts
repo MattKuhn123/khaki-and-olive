@@ -120,7 +120,7 @@ export const BRIEFINGS: Record<string, Briefing> = {
     ],
   },
   'c-wellhead': {
-    orders: 'Lieutenant, the enemy fuels its armor from these oil fields, and five tanks stand guard. Allied forces are in the area to give you anti-tank support. Hatchet One is pinned down by the road, right in front of you. Hatchet Two is penned behind wire at a camp far out west, and the enemy guards them well. Then burn the pumps, the fuel farm and the loading rack. HQ out.',
+    orders: 'Lieutenant, We need to destroy the enemy\'s oil fields. Allied forces are in the area to give you anti-tank support. One is pinned down by the road, right in front of you. Another is penned behind wire at a camp far out west. HQ out.',
     marks: [
       { k: 'arrow', side: 'khaki', pts: [{ x: 1200, y: 1380 }, { x: 760, y: 1300 }, { x: 480, y: 900 }] },
       { k: 'note', side: 'khaki', x: 820, y: 1000, text: 'cliffs', size: 44, rot: -6 },

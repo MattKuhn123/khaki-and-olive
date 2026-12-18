@@ -1151,8 +1151,8 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       entries: [{ x: 1346, y: 15 }, { x: 2385, y: 198 }, { x: 1810, y: 15 }],
       goal: { type: 'destroy', survive: 600, road: 0, trucks: 3, need: 2, targets: [{ name: 'Pump station', x: 1275, y: 305 }, { name: 'Fuel farm', x: 1448, y: 248 }, { name: 'Loading rack', x: 2042, y: 314 }] },
       briefing: {
-        intro: 'The enemy fuels its armor from the oil fields: a pump station, a fuel farm and a loading rack, with five tanks on guard. We have no bazookas and no tanks to spare. Two allied bazooka teams are cut off out there. Hatchet One is pinned down by the road, just ahead of you. Hatchet Two is penned behind barbed wire at a guarded camp far out west, past the cliffs. Free them and they will hunt the tanks for you. Then blow the targets. Keep the staging area: if the enemy takes it, we will have to abort the mission.',
-        tip: 'Hatchet One alone may not be enough. For Hatchet Two, clear the camp guards first, then send engineers to cut the wire.',
+        intro: 'We need to destroy the enemy\'s oil fields. Allied forces are in the area to give you anti-tank support. One is pinned down by the road, right in front of you. Another is penned behind wire at a camp far out west.',
+        tip: 'Send engineers to cut the wire.',
       },
       medals: { speed: [450, 600], carnage: [900, 600, 350], thrift: [1, 3, 5] },
       powers: ['uav', 'smoke', 'supply', 'arty', 'napalm'],
