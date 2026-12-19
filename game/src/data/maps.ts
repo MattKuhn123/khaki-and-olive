@@ -2645,7 +2645,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         intro: 'The enemy has the whole town. Every house on every street has men in the windows, and they have tanks and bazookas in the squares. Take the Market, the Telegraph Office and the Rail Yard, then hold them against what comes back. Rifle fire does little against men behind walls. Fire does a great deal. Your flamethrowers lead. Keep the laundry yard: if the enemy takes it, we will have to abort the mission.',
         tip: 'Flamers on the houses, riflemen to cover them, a bazooka for each tank. Do not walk a street past a house you have not cleared.',
       },
-      medals: { speed: [450, 560], carnage: [900, 600, 350], thrift: [1, 3, 5] },
+      medals: { speed: [480, 560], carnage: [860, 600, 350], thrift: [40, 45, 50] },
       roster: [
         { id: 'rifles', start: true },
         { id: 'rifles', start: true },
