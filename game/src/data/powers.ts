@@ -61,7 +61,7 @@ export const POWERS: Record<PowerId, PowerLook> = {
     what: 'Reveals the enemy in a wide circle for {duration} s',
     hint: '<b>UAV:</b> tap the map. A drone shows every enemy soldier in a wide ring for {duration} seconds.',
     radio: 'UAV on station. Marking everything under it.', callout: 'UAV', color: '#9fb7c9', sound: 'drone',
-    icon: 'M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6z',
+    icon: 'M12 3v17M2 10l10 2 10-2M8 20l4-1.5 4 1.5',
     ring: '#9fb7c9',
     visuals: {
       machine: { scale: 1, stroke: '#4b5d6b', lineWidth: 1, shadow: { x: 16, y: 22, alpha: 0.22 }, parts: [
@@ -77,7 +77,7 @@ export const POWERS: Record<PowerId, PowerLook> = {
     what: 'A smoke cloud that blocks sight for {duration} s',
     hint: '<b>Smoke:</b> tap the map. A cloud there blocks sight for about {duration} seconds.',
     radio: 'Smoke out. You have cover for twenty seconds.', callout: 'SMOKE', color: '#c9c3b2', sound: 'pop',
-    icon: 'M4 15a4 4 0 014-4 5 5 0 019-1 4 4 0 013 7H6a3 3 0 01-2-2zM7 20h10',
+    icon: 'M2 14a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M7 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0M12.8 13a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0 -6.4 0M17.8 15a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0M2 20h20',
     cloud: '#dedacd',
     visuals: {
       cloud: { puffs: 11, near: 20, reach: 38, size: 26, sizeVar: 14, bloom: 1.2, fadeOut: 3, alpha: 0.78, mid: 0.5, drift: 0.05 },
@@ -88,7 +88,7 @@ export const POWERS: Record<PowerId, PowerLook> = {
     what: 'Heals men nearby, call-ins ready sooner',
     hint: '<b>Supply drop:</b> tap where your men are. Heals them, and fresh squads and specials are ready {specialCooldownCut} s sooner.',
     radio: 'Supply crate on the way. Gather round it.', callout: 'SUPPLY DROP', color: '#e6d39e', sound: 'plane',
-    icon: 'M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9',
+    icon: 'M4 9a8 6 0 0116 0zM4 9l5 7M20 9l-5 7M12 9v7M8 16h8v6H8z',
     canopy: '#ece4cc', crate: '#8a6a3a', landed: 'SPECIALS SOONER', landedRadio: 'Supplies down. Patch up and reload.',
     visuals: {
       chute: { height: 90, sway: 3, grow: 0.8, canopy: 10, cord: 12, load: 3.4, shadow: 0.35 },
@@ -99,7 +99,7 @@ export const POWERS: Record<PowerId, PowerLook> = {
     what: '{shells} shells around a spot',
     hint: '<b>Artillery:</b> tap the map, or drag out to size the ring. {shells} shells land inside it.',
     radio: 'Artillery on the way. Heads down.', callout: 'ARTILLERY INBOUND', color: '#e27a3b', sound: '',
-    icon: 'M12 2v6M12 16v6M2 12h6M16 12h6M12 9a3 3 0 100 6 3 3 0 000-6',
+    icon: 'M4.5 17a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0M10.5 14.5L21 6M3 21l5-4M13 20l-5-3',
     ring: '#e27a3b',
     visuals: {
       warn: { lead: 1.6, radius: 48, shrink: 0.6, width: 2 },
@@ -158,7 +158,7 @@ export const POWERS: Record<PowerId, PowerLook> = {
     what: '{helis} helis hose a spot for {duration} s',
     hint: '<b>Gunships:</b> tap the map. {helis} helicopters hover there and shoot every enemy soldier in the circle, then fly home.',
     radio: 'Gunships lifting off. Keep their heads down.', callout: 'GUNSHIPS', color: '#e27a3b', sound: 'rotor',
-    icon: 'M3 5h18M12 5v3M7 8h7a4 4 0 010 8H9a2 2 0 01-2-2zM14 12h7M10 16v3M7 19h8',
+    icon: 'M2 6h14M9 6v3M5 9h8a4 4 0 014 4v1H8a3 3 0 01-3-3zM17 12h5l1-3M8 14v3h8v-3M6 17h12',
     ring: '#e27a3b', heli: '#9c8650', landedRadio: 'Gunship on station. Lighting them up!',
     visuals: {
       machine: { scale: 1, stroke: '#8a7444', lineWidth: 1.1, shadow: { x: 5, y: 4, alpha: 0.25 }, parts: [
