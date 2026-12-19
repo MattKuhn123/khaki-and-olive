@@ -203,6 +203,17 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     { const b = { place: q.p.name, s: sectorName(sim.sectorOf(q.p)) }; sim.banner(line(LINES.banners.nextObjective.title, b), line(LINES.banners.nextObjective.text, b)) }
     sim.radio('CMD', line(LINES.mission.nextObjective, { place: q.p.name, s: sectorName(sim.sectorOf(q.p)) }), { kind: 'good' })
   }
+  /** A briefing as HTML: plain lines are paragraphs, lines starting "- " are bullets. */
+  const briefHtml = (t: string) => {
+    let out = '', list = false
+    for (const raw of t.split('\n')) {
+      const ln = raw.trim()
+      if (!ln) continue
+      if (ln.startsWith('- ')) { if (!list) { out += '<ul>'; list = true } out += `<li>${esc(ln.slice(2))}</li>` }
+      else { if (list) { out += '</ul>'; list = false } out += `<p>${esc(ln)}</p>` }
+    }
+    return list ? out + '</ul>' : out
+  }
   /** The sector a spot is in, by the map's own grid (for briefing lines, before there is a sim). */
   const sectorWord = (p: Pt) => { const m = M(); return sectorName(sectorAt(gridFor(m.size.w, m.size.h, m.sectors), p)) }
   /** Enemy mortars: n shells round p, the first landing `wait` seconds from now. */
@@ -471,9 +482,9 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     get tier() { return M().tier },
     get ribbons() { return goalRibbons(M()) },
     briefing: {
-      get short() { const m = M(); return `<h2>${esc(m.name)}</h2><p>${esc(m.briefing.intro)}</p>` },
+      get short() { const m = M(); return `<h2>${esc(m.name)}</h2>${briefHtml(m.briefing.intro)}` },
       get tip() { return M().briefing.tip },
-      get intro() { const m = M(); return `<h2>${esc(m.name)}</h2><p>${esc(m.briefing.intro)}</p>` },
+      get intro() { const m = M(); return `<h2>${esc(m.name)}</h2>${briefHtml(m.briefing.intro)}` },
       get rules() {
         const m = M(), g = goalOf(m), out: string[] = []
         if (g === 'hold') out.push(plainWaves(m) ? `Take ${words(m.points.filter(p => !p.base).length, 'objective')}, then hold them until ${words(forceCount(m), 'enemy wave')} ${forceCount(m) === 1 ? 'is' : 'are'} beaten.` : `Take ${words(m.points.filter(p => !p.base).length, 'objective')}, then hold them until enemy counter-attacks are beaten.`)

@@ -9,7 +9,7 @@ export const PENCIL = { khaki: '#2f5d8a', olive: '#b0362a' } as const
 
 /** The mission's briefing: its own entry, or its full briefing as plain text with no marks. */
 export function briefingFor(m: MissionDef): Briefing {
-  return BRIEFINGS[m.id] ?? { orders: m.briefing.intro.replace(/<h2>.*?<\/h2>/, '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(), marks: [] }
+  return BRIEFINGS[m.id] ?? { orders: m.briefing.intro.replace(/\n- /g, ' ').replace(/<h2>.*?<\/h2>/, '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(), marks: [] }
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
