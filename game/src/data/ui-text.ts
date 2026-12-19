@@ -220,7 +220,7 @@ export const UI = {
     foot: 'MG › Bazooka › Tank › MG',
     tabMission: 'Mission',
     tabUnits: 'Units',
-    tabControls: 'Orders',
+    tabOrders: 'Controls',
     tabSupport: 'Support',
     prev: '‹ Back',
     okay: 'Okay',
