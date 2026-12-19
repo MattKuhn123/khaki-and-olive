@@ -308,9 +308,9 @@ export interface Campaign { tab: string; title: string; line: string; slots: Cam
 export const CAMPAIGNS: Campaign[] = [
   { tab: 'Desert', title: 'The badlands', line: 'We need to drive the enemy out of this remote region.',
     slots: [
-      { mission: 'sandbox', where: 'Wadi crossing' },
       { mission: 'c-wellhead', where: 'Oil fields' },
       { mission: 'c-turnstile', where: 'Steel ring' },
+      { mission: 'sandbox', where: 'Armored Fury' },
       { mission: 'c-gully', where: 'Ravine ford' },
       { mission: 'c-tripwire', where: 'Minefield' },
     ] },
