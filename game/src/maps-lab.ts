@@ -74,6 +74,8 @@ try {
   // maps kept here from before olive steps: their waves become steps
   for (const c of MAPS.custom) if (!c.olive) { c.olive = oliveSteps(c); delete c.waves }
   if (s?.briefs && typeof s.briefs === 'object') Object.assign(BRIEF, s.briefs)
+  // folders saved before the orders text merged into the briefing (2026-12-19) still carry it: drop it, so a send never writes it back
+  for (const b of Object.values(BRIEF)) delete (b as { orders?: string }).orders
   if (MAPS.custom.some(c => c.id === s?.mid)) mid = s.mid
   if (typeof s?.tab === 'string') tab = s.tab === 'mission' ? 'ground' : s.tab
 } catch (_) { /* */ }
@@ -720,9 +722,9 @@ let mkDrag: (MarkHit & { start: Pt; orig: Mark; moved: boolean }) | null = null
 /** An arrow being drawn, dot by dot. */
 let draft: Pt[] | null = null
 /** This mission's briefing as the game shows it (a map made here without one gets its full briefing). */
-const folder = (): Briefing => BRIEF[mid] ?? briefingFor(mission())
+const folder = (): Briefing => BRIEF[mid] ?? { marks: briefingFor(mission()).marks }
 /** This mission's briefing, ready to change. */
-const folderW = (): Briefing => (BRIEF[mid] ??= clone(briefingFor(mission())))
+const folderW = (): Briefing => (BRIEF[mid] ??= clone({ marks: briefingFor(mission()).marks }))
 const marks = () => folder().marks
 const measureCv = document.createElement('canvas').getContext('2d')!
 const noteWidth = (text: string, size: number) => { measureCv.font = `${size}px "Permanent Marker", cursive`; return measureCv.measureText(text).width }
@@ -809,12 +811,12 @@ function drawPreview() {
   const host = document.getElementById('bprev')
   if (!host || !sim) return
   drawBriefMap(host, mission(), sim, [rend.terrain, rend.scrubLayer], marks())
-  const o = document.getElementById('bprevOrders'); if (o) o.textContent = folder().orders
+  const o = document.getElementById('bprevOrders'); if (o) o.innerHTML = briefingFor(mission()).html
 }
 function briefPane() {
   const pane = $('pane'), B = folder(), m = mk !== null ? B.marks[mk] : null
   const sideSel = (s: MarkSide) => `<div class="row"><label for="mside">Pencil</label><select id="mside"><option value="khaki" ${s === 'khaki' ? 'selected' : ''}>Blue: khaki</option><option value="olive" ${s === 'olive' ? 'selected' : ''}>Red: olive</option></select></div>`
-  let h = `<h3>Commander's orders</h3><textarea id="borders" rows="4" aria-label="Commander's orders">${esc(B.orders)}</textarea>`
+  let h = ''
   h += `<p class="note">Draw only what khaki intel could guess: where olive probably sits or comes from, hunches like <b>ARTY?</b> or <b>THEY'LL HIT BACK</b>. No wave counts, timings or anything only the script knows.</p>`
   if (m) {
     h += `<h3>${esc(markName(m))}</h3>` + sideSel(m.side)
@@ -825,12 +827,11 @@ function briefPane() {
       `<div class="row txt"><label for="malign">Writes</label><select id="malign"><option value="" ${m.align !== 'end' ? 'selected' : ''}>Rightwards from the spot</option><option value="end" ${m.align === 'end' ? 'selected' : ''}>Leftwards to the spot</option></select></div>`
     h += `<div class="btns" style="margin-top:6px"><button id="mdel">Delete this mark</button></div>`
   } else h += `<p class="note">Click a mark on the map to change it, or add one with the tools on the left (pick the pencil colour there).</p>`
-  h += `<h3>How the folder shows it</h3><div class="bprev"><p id="bprevOrders"></p><div class="bmap" id="bprev"></div></div>`
+  h += `<h3>How the folder shows it</h3><div class="bprev"><div id="bprevOrders"></div><div class="bmap" id="bprev"></div></div>`
   h += `<h3>Marks (${B.marks.length})</h3><div class="btns marklist">` + B.marks.map((x, i) => `<button data-mk="${i}" class="pk-${x.side}" aria-pressed="${i === mk}">${esc(markName(x))}</button>`).join('') + `</div>`
   pane.innerHTML = h
   drawPreview()
   const set = (f: (m: any) => void) => { f(folderW().marks[mk!]); briefChanged(); buildPane() }
-  ;($('borders') as HTMLTextAreaElement).addEventListener('change', e => { folderW().orders = (e.target as HTMLTextAreaElement).value.trim(); briefChanged() })
   document.getElementById('mside')?.addEventListener('change', e => set(x => { x.side = (e.target as HTMLSelectElement).value }))
   document.getElementById('mdash')?.addEventListener('change', e => set(x => { const v = (e.target as HTMLSelectElement).value; if (v) x.dash = v; else delete x.dash }))
   document.getElementById('malign')?.addEventListener('change', e => set(x => { const v = (e.target as HTMLSelectElement).value; if (v) x.align = v; else delete x.align }))
@@ -1370,7 +1371,7 @@ function customMission(): { ground: string; story: string; goal: string } {
     if (g.tankAt != null) h += `<div class="row txt"><label for="ctankfrom">The tank comes in at entry</label><select id="ctankfrom">${c.entries.map((_, k) => `<option value="${k}" ${k === (g.tankFrom ?? 0) ? 'selected' : ''}>${k + 1}</option>`).join('')}</select></div>`
   }
   h += `<p class="note">Lost if olive takes the khaki start.</p>`
-  st += `<h3>Briefing</h3>` + txt('cintro', 'The full briefing (Manual tab; the briefing folder too, until the map has orders of its own)', c.briefing.intro, 4) + txt('ctip', 'Tip', c.briefing.tip)
+  st += `<h3>Briefing</h3>` + txt('cintro', 'The briefing on the pre-mission screen: story lines, then one "- " line per objective', c.briefing.intro, 6) + txt('ctip', 'Tip', c.briefing.tip)
   const goal = h.slice(gl0)
   h = h.slice(0, gl0)
   h += `<div class="btns" style="margin-top:6px"><button id="cdel">Delete this map</button></div>`

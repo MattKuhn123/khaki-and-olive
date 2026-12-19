@@ -847,13 +847,16 @@ function where(M: MissionDef) {
   for (const c of CAMPAIGNS) for (const s of c.slots) if ('mission' in s && s.mission === M.id) return s.where
   return M.sub
 }
+/** The whole briefing, shown on the pre-mission screen and the pause folder: story, objective bullets, then the tip. */
+function briefBody(m: MissionDef) {
+  return briefingFor(m).html + (m.briefing.tip ? `<p class="sub">${ut('brief.tip', { tip: m.briefing.tip })}</p>` : '')
+}
 function fillBrief() {
   const B = briefingFor(mission), name = mission.name.replace(/^Operation\s+/i, '')
   $('bWhere').textContent = `${mission.biome} · ${where(mission)}${isSk(mission) ? ' · ' + codeText(codeOfId(mission.id)!) : ''}`
   $('bName').innerHTML = /^Operation\s/i.test(mission.name) ? `Operation<br>${name.replace(/[&<>]/g, '')}` : name.replace(/[&<>]/g, '')
-  $('bOrders').textContent = B.orders
+  $('bOrders').innerHTML = briefBody(mission)
   if (sim) drawBriefMap($('bMap'), mission, sim, [rend.terrain, rend.scrubLayer], B.marks)
-  $('bMission').innerHTML = mission.briefing.intro + (mission.briefing.tip ? `<p class="sub">${ut('brief.tip', { tip: mission.briefing.tip })}</p>` : '')
   const c = fileNo(mission)
   $('briefEyebrow').textContent = isSk(mission) ? skLabel(mission) : c == null ? ut('brief.eyebrowFieldTest', { biome: mission.biome }) : ut('brief.eyebrow', { num: roman(c + 1), tab: CAMPAIGNS[c].tab })
   $('toMissions').textContent = ut(isSk(mission) ? 'brief.backSkirmish' : 'brief.back')
@@ -869,7 +872,7 @@ function openPause(tab: 'orders' | 'radio' | 'manual') {
   pfTab = tab
   const B = briefingFor(mission)
   $('pfClock').textContent = ut('pause.paused', { clock: $('clock').textContent! }); $('pfOp').textContent = mission.biome
-  $('pfName').textContent = mission.name; $('pfOrders').textContent = B.orders
+  $('pfName').textContent = mission.name; $('pfOrders').innerHTML = briefBody(mission)
   drawBriefMap($('pfMap'), mission, sim, [rend.terrain, rend.scrubLayer], B.marks)
   // the objectives as a checklist: ticked once khaki holds them
   // the checklist lists the points to take: chips like "Well: khaki", "Radio Mast: contested"

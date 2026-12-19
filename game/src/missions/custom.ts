@@ -15,6 +15,7 @@
 // Do: go for the goal (the convoy, the nearest target, what khaki holds: what waves always did), attack or
 // defend a sector, or mortars. Each step goes once. A fresh force is a "wave": it counts on the wave chip.
 import { behaviourOfKind, STATS, type UnitKind } from '../data/stats'
+import { briefHtml } from '../ui/brief-html'
 import { line, LINES } from '../data/lines'
 import { CLIFF_DROP, MAPS, oliveSteps, type CustomMap, type OliveForce, type OliveStep, type OliveWhen } from '../data/maps'
 import { themeId } from '../audio/theme'
@@ -471,9 +472,9 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     get tier() { return M().tier },
     get ribbons() { return goalRibbons(M()) },
     briefing: {
-      get short() { const m = M(); return `<h2>${esc(m.name)}</h2><p>${esc(m.briefing.intro)}</p>` },
+      get short() { const m = M(); return `<h2>${esc(m.name)}</h2>${briefHtml(m.briefing.intro)}` },
       get tip() { return M().briefing.tip },
-      get intro() { const m = M(); return `<h2>${esc(m.name)}</h2><p>${esc(m.briefing.intro)}</p>` },
+      get intro() { const m = M(); return `<h2>${esc(m.name)}</h2>${briefHtml(m.briefing.intro)}` },
       get rules() {
         const m = M(), g = goalOf(m), out: string[] = []
         if (g === 'hold') out.push(plainWaves(m) ? `Take ${words(m.points.filter(p => !p.base).length, 'objective')}, then hold them until ${words(forceCount(m), 'enemy wave')} ${forceCount(m) === 1 ? 'is' : 'are'} beaten.` : `Take ${words(m.points.filter(p => !p.base).length, 'objective')}, then hold them until enemy counter-attacks are beaten.`)

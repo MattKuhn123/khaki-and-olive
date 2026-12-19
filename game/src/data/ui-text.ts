@@ -218,7 +218,6 @@ export const UI = {
     eyebrow: 'Chapter {num} · {tab}',
     stamp: 'Orders',
     foot: 'MG › Bazooka › Tank › MG',
-    tabMission: 'Mission',
     tabUnits: 'Units',
     tabOrders: 'Controls',
     tabSupport: 'Support',

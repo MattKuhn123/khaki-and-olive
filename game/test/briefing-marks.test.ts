@@ -13,12 +13,10 @@ const width = (t: string, s: number) => t.length * s * 0.6
 const FILE = 'src/data/briefings.ts'
 
 describe('Briefing marks: drawing them in the Map lab', () => {
-  it('every mission has a briefing folder with orders, and its marks sit on or just off its map', () => {
+  it('every mission has a briefing text, and its marks sit on or just off its map', () => {
     for (const m of allMissions()) {
-      const B = BRIEFINGS[m.id]
-      expect(B, m.id).toBeDefined()
-      expect(B.orders.length).toBeGreaterThan(20)
-      for (const k of B.marks) {
+      expect(m.briefing.intro.length, m.id).toBeGreaterThan(20)
+      for (const k of BRIEFINGS[m.id]?.marks ?? []) {
         const pts = k.k === 'arrow' ? k.pts : [k]
         for (const p of pts) { expect(p.x).toBeGreaterThanOrEqual(-60); expect(p.x).toBeLessThanOrEqual(m.size.w + 60); expect(p.y).toBeGreaterThanOrEqual(-60); expect(p.y).toBeLessThanOrEqual(m.size.h + 60) }
       }
