@@ -6,11 +6,11 @@ export const CHARITY = {
   show: true,          // false hides the whole tab
   tab: 'Give',         // the tab's name (short: eight tabs share one phone row)
   icon: '♥',           // the tab's symbol, above the name on a phone
-  title: 'Give back',  // the heading on the panel
+  title: 'Thank you for playing!',  // the heading on the panel
   // The paragraph. A blank line starts a new paragraph.
-  text: 'We are picking a cause to support. When it is chosen, this is where you can help it.\n\nThanks for playing.',
-  button: 'Donate',    // the button's words
-  url: '',             // the donation site, starting https:// (empty = no button)
+  text: 'I created this game entirely by vibe coding with AI. My employer pays for my AI subscription fee. If you enjoyed playing this game, pay it forward by donating to the charitable cause my employer sponsors.',
+  button: 'Go',    // the button's words
+  url: 'https://www.payitforwardcincinnati.org/social-impact-fund',             // the donation site, starting https:// (empty = no button)
 }
 
 export type CharitySettings = typeof CHARITY
