@@ -104,7 +104,7 @@ export const STATS = {
     rifle:   { fires: 'bullet', range: 210, cooldown: 1.9, damage: 38, vsArmor: 0, accuracy: 0.45, falloff: 0.6, suppress: 0.18 } as Weapon,
     mg:      { fires: 'burst', range: 250, cooldown: 2, damage: 35, vsArmor: 0.02, accuracy: 0.25, falloff: 0.25, suppress: 0.55, burst: 6, burstGap: 0.08, setup: true } as Weapon,
     // A rocket that hits does `damage` to its target, then blasts everything around it.
-    bazooka: { fires: 'rocket', range: 245, cooldown: 3.8, damage: 190, vsArmor: 1.4, accuracy: 0.85, falloff: 0.25, vsSoftAccuracy: 0.2, splash: 22, splashDamage: 55, setup: true, behave: { bandMax: 0, bandMin: 0, bandArmorMin: 0, bandArmorMax: 0 } } as Weapon,
+    bazooka: { fires: 'rocket', range: 245, cooldown: 3.8, damage: 190, vsArmor: 1.4, accuracy: 0.85, falloff: 0.25, vsSoftAccuracy: 0.2, splash: 22, splashDamage: 55, setup: true } as Weapon,
     // A tank shell blasts whatever it lands on; `damage` is the extra a direct hit does to another tank.
     cannon:  { fires: 'shell', range: 290, cooldown: 3.0, damage: 40, vsArmor: 0.45, accuracy: 0.55, falloff: 0.4, splash: 28, splashDamage: 50 } as Weapon,
     // The light tank's smaller gun: shorter reach, a smaller blast.
