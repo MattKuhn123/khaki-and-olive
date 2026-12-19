@@ -4,7 +4,7 @@
 import type { RadioKind } from '../sim/types'
 
 /** How a line reaches the player.
- *  act: red line stuck on top of the radio with an alarm. news: Command, always shown.
+ *  act: red line stuck on top of the radio with an alarm. news: HQ, always shown.
  *  chat: squad chatter, folded and thinned when busy. order: a squad answering your order.
  *  word: a word that pops up on the map. banner: big banner across the map. status: a squad card's word. */
 export type LineHow = 'act' | 'news' | 'chat' | 'order' | 'word' | 'banner' | 'status'
@@ -92,7 +92,7 @@ export const LINE_INFO: Record<string, GroupInfo> = {
     },
   },
   threats: {
-    title: 'Threats spotted', note: 'Command calls out a newly seen olive threat and what beats it: a red line with an alarm, and a word on the map.', how: 'act', from: 'CMD',
+    title: 'Threats spotted', note: 'HQ calls out a newly seen enemy threat and what beats it: a red line with an alarm, and a word on the map.', how: 'act', from: 'HQ',
     lines: {
       'armor.radio': { when: 'An olive tank is first seen.', blanks: ['s'] },
       'armor.callout': { when: 'On the map, over the tank.', how: 'word' },
@@ -115,7 +115,7 @@ export const LINE_INFO: Record<string, GroupInfo> = {
     },
   },
   command: {
-    title: 'Command: news', note: 'Losses, kills and objectives. Command always gets through.', how: 'news', from: 'CMD',
+    title: 'HQ: news', note: 'Losses, kills and objectives. HQ always gets through.', how: 'news', from: 'HQ',
     lines: {
       tankLost: { when: 'One of your tanks is destroyed.', kind: 'loss' },
       oliveTankRocket: { when: 'Bazookas kill an olive tank.', kind: 'good' },
@@ -151,7 +151,7 @@ export const LINE_INFO: Record<string, GroupInfo> = {
     },
   },
   mission: {
-    title: 'Command: map goals and olive', note: 'Lines from map goals and olive steps, on every map made in the map lab.', how: 'act', from: 'CMD',
+    title: 'HQ: map goals and enemy steps', note: 'Lines from map goals and enemy (olive) steps, on every map made in the map lab.', how: 'act', from: 'HQ',
     lines: {
       nextObjective: { when: 'Hold-then-take maps: held long enough, on to the next objective.', blanks: ['place', 's'], how: 'news', kind: 'good' },
       wave: { when: 'An olive wave comes in (riflemen only).', blanks: ['s'] },
@@ -230,8 +230,8 @@ export const LINE_INFO: Record<string, GroupInfo> = {
   allies: {
     title: 'Allies', note: 'Khaki squads in the field you don\'t control (blue-gray).', how: 'chat', from: 'Hatchet Team',
     lines: {
-      coming: { when: 'An ally squad joins partway through.', blanks: ['squad', 's'], from: 'CMD', how: 'news', kind: 'arrive' },
-      cutOff: { when: 'An ally squad is cut off and needs rescuing.', blanks: ['squad', 's'], from: 'CMD', how: 'act' },
+      coming: { when: 'An ally squad joins partway through.', blanks: ['squad', 's'], from: 'HQ', how: 'news', kind: 'arrive' },
+      cutOff: { when: 'An ally squad is cut off and needs rescuing.', blanks: ['squad', 's'], from: 'HQ', how: 'act' },
       freed: { when: 'You reach a cut-off squad.', kind: 'arrive' },
       freedMoving: { when: 'You reach a cut-off squad that has a route to follow.', kind: 'arrive' },
       hunting: { when: 'An ally bazooka team goes after olive tanks.' },

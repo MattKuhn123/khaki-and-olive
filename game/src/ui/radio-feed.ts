@@ -43,7 +43,7 @@ export class RadioFeed {
   clear() { this.log = []; this.pinned = []; this.lastChat = -999 }
 
   hear(m: RadioIn, t: number): Heard {
-    const K = this.knobs(), tier: RadioTier = m.tier ?? (m.from === 'CMD' ? 'news' : 'chat')
+    const K = this.knobs(), tier: RadioTier = m.tier ?? (m.from === 'HQ' ? 'news' : 'chat')
     if (tier === 'chat' && !m.cmd && m.key && CHAT_MERGED[m.key]) {
       const last = [...this.log].reverse().find(l => l.tier === 'chat' && l.key === m.key && t - l.t <= K.chatMerge)
       if (last) { fold(last, m, t); return 'merged' }

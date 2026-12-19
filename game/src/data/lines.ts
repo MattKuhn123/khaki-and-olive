@@ -66,7 +66,7 @@ export const LINES = {
     fresh: 'Fresh squads, reporting in.',
     arrive: 'Reinforcements on station.',
   },
-  /** Command calls out a newly spotted olive threat and what beats it (a red line), with a word on the map. */
+  /** HQ calls out a newly spotted enemy threat and what beats it (a red line), with a word on the map. */
   threats: {
     armor: { radio: 'Armor in {s}!', callout: 'ENEMY ARMOR' },
     mg: { radio: 'Machine gun in {s}!', callout: 'ENEMY MG' },
@@ -81,7 +81,7 @@ export const LINES = {
     blind: "Taking fire in {s} and we can't see them! Need {power}!",
     gone: "Flare's out, we're on our own!",
   },
-  /** Command's news: losses, kills, objectives. */
+  /** HQ's news: losses, kills, objectives. */
   command: {
     tankLost: 'Tank down!',
     oliveTankRocket: 'Enemy tank brewed up!',
@@ -113,7 +113,7 @@ export const LINES = {
     gunshipDown: "We're hit! Going down!",
     gunshipBreak: 'Taking fire! Breaking off!',
   },
-  /** Command during a map's goals and olive steps (any map made in the map lab). */
+  /** HQ during a map's goals and olive steps (any map made in the map lab). */
   mission: {
     nextObjective: 'Good work holding. Next objective: the {place}, {s}. Move!',
     wave: 'Contact at {s}! Here they come!',

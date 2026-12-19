@@ -404,7 +404,7 @@ describe('Special units: called in from a command post', () => {
   it(`command calls out the first olive tank, MG, bazooka or flamer it sees and what beats it: the same kind at most every ${STATS.threatCall.sameKind} s, any kind ${STATS.threatCall.anyKind} s apart`, () => {
     const sim = arena()
     big(place(sim, 'khaki', ['rifle'], 450, 450).members[0])
-    const said = () => sim.drainEvents().flatMap(v => (v.e === 'radio' && v.from === 'CMD' ? [v.text] : []))
+    const said = () => sim.drainEvents().flatMap(v => (v.e === 'radio' && v.from === 'HQ' ? [v.text] : []))
     place(sim, 'olive', ['tank'], 450, 330); run(sim, 0.5)
     expect(said()).toEqual([THREAT_LINES.armor.radio.replace('{s}', sectorName(sim.sectorOf({ x: 450, y: 330 })))])
     place(sim, 'olive', ['mg'], 400, 330); run(sim, 0.5)

@@ -15,8 +15,8 @@ const feed = () => new RadioFeed(() => K)
 describe('Radio: what matters stays on screen', () => {
   it(`a red line (a threat, a flare, an objective slipping) sticks on top for ${K.actHold} s, however much chatter follows`, () => {
     const f = feed()
-    f.hear({ from: 'CMD', text: 'Armor in D2! Bazookas up front!', tier: 'act', key: 'armor' }, 0)
-    for (let t = 1; t < K.actHold; t++) f.hear({ from: 'CMD', text: `News ${t}`, tier: 'news' }, t)
+    f.hear({ from: 'HQ', text: 'Armor in D2! Bazookas up front!', tier: 'act', key: 'armor' }, 0)
+    for (let t = 1; t < K.actHold; t++) f.hear({ from: 'HQ', text: `News ${t}`, tier: 'news' }, t)
     expect(f.view(HUD.radio.phoneLines, HUD.radio.pinPhone).pinned[0].text).toBe('Armor in D2! Bazookas up front!')
     f.tick(K.actHold + 0.1)
     expect(f.view(HUD.radio.phoneLines, HUD.radio.pinPhone).pinned).toHaveLength(0)
@@ -26,7 +26,7 @@ describe('Radio: what matters stays on screen', () => {
     const f = feed()
     // one more red line than either place keeps
     const keys = Array.from({ length: Math.max(HUD.radio.pinPhone, HUD.radio.pinLaptop) + 1 }, (_, i) => `red ${i + 1}`)
-    for (const k of keys) f.hear({ from: 'CMD', text: k, tier: 'act', key: k }, 0)
+    for (const k of keys) f.hear({ from: 'HQ', text: k, tier: 'act', key: k }, 0)
     expect(f.view(HUD.radio.phoneLines, HUD.radio.pinPhone).pinned.map(l => l.text)).toEqual(keys.slice(-HUD.radio.pinPhone))
     expect(f.view(HUD.radio.laptopLines, HUD.radio.pinLaptop).pinned.map(l => l.text)).toEqual(keys.slice(-HUD.radio.pinLaptop))
   })
@@ -42,8 +42,8 @@ describe('Radio: what matters stays on screen', () => {
 
   it('a newer red line of the same kind replaces the old one up top', () => {
     const f = feed()
-    f.hear({ from: 'CMD', text: 'Armor in D2!', tier: 'act', key: 'armor' }, 0)
-    f.hear({ from: 'CMD', text: 'Armor in E4!', tier: 'act', key: 'armor' }, 1)
+    f.hear({ from: 'HQ', text: 'Armor in D2!', tier: 'act', key: 'armor' }, 0)
+    f.hear({ from: 'HQ', text: 'Armor in E4!', tier: 'act', key: 'armor' }, 1)
     expect(f.pinned.map(l => l.text)).toEqual(['Armor in E4!'])
   })
 
@@ -60,7 +60,7 @@ describe('Radio: what matters stays on screen', () => {
     const f = feed()
     f.hear({ from: 'Rifles 1', text: 'Contact, C3!', key: 'contact', s: 'C3' }, 0)
     expect(f.hear({ from: 'Rifles 2', text: 'Man down. 3 left.', key: 'down' }, K.chatGap / 2)).toBe('skipped')
-    expect(f.hear({ from: 'CMD', text: 'Well is ours! Hold it!' }, K.chatGap / 2)).toBe('news')
+    expect(f.hear({ from: 'HQ', text: 'Well is ours! Hold it!' }, K.chatGap / 2)).toBe('news')
     expect(f.hear({ from: 'Rifles 2', text: 'Moving on C3!', cmd: true }, K.chatGap / 2)).toBe('chat')
     expect(f.hear({ from: 'Rifles 2', text: 'Man down. 3 left.', key: 'down' }, K.chatGap + 0.1)).toBe('chat')
   })
