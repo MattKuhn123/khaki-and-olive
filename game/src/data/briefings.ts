@@ -224,7 +224,7 @@ export const BRIEFINGS: Record<string, Briefing> = {
       { k: 'ring', side: 'olive', x: 380, y: 715, rx: 130, ry: 110, dash: 'dash' },
       { k: 'note', side: 'olive', x: 380, y: 560, text: 'phase two', size: 44, rot: -4 },
       { k: 'ring', side: 'khaki', x: 1855, y: 330, rx: 90, ry: 70 },
-      { k: 'note', side: 'khaki', x: 2000, y: 220, text: 'HERON', rot: -4 },
+      { k: 'note', side: 'khaki', x: 2000, y: 220, text: 'Allies', rot: -4 },
     ],
   },
 
