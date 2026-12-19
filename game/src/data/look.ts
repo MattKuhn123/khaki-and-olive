@@ -103,8 +103,8 @@ export const LOOK = {
   'walk.side.leg2': { x: 0, y: 0, r: -31, len: 0.6 },
   'walk.side.shin2': { x: 0, y: 0, r: 43 },
 } }), // Matt's pick 2026-12-04
-    flame: kit({ pack: 'none', gun: 'twin', parts: { 'walk.side.weapon': { x: -6.6, y: -1.1, r: -121 }, 'walk.side.arm1': { x: -0.4, y: -0.6, r: 18 } } }),
-    engineer: kit({ pack: 'field', gun: 'shovel', pouches: true, canteen: true }),
+    flame: kit({ pack: 'none', gun: 'twin', parts: { 'walk.side.weapon': { x: 0.8, y: -0.3, r: 6 }, 'walk.side.arm1': { x: -0.4, y: -0.6, r: 18 } } }),
+    engineer: kit({ pack: 'field', gun: 'shovel', pouches: true, canteen: true, radio: true }),
   },
   // each unit's own map icon, by unit id (the unit lab's Look tab, Map icon)
   icons: {
