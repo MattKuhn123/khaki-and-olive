@@ -43,6 +43,8 @@ function playThrough(sim: Sim) {
     let each: (() => void) | undefined
     switch (d.k) {
       case 'controls': for (const k of ['pan', 'zoom', 'pick', 'unpick'] as const) bootSaw(sim, k); break
+      case 'sweep': { bootSaw(sim, 'sweep'); const [a, b] = mine(sim), c = centroid(sim.aliveOf(a)); for (const q of [a, b]) sim.spotOrder(q, c.x + 30, c.y, 80); break }
+      case 'type': { bootSaw(sim, 'type'); const r = mine(sim).filter(q => q.role === 'rifle'), c = centroid(sim.aliveOf(r[0])); for (const q of r) sim.spotOrder(q, c.x + 30, c.y, 80); break }
       case 'attack': { const at = spot(d); sim.spotOrder(mine(sim)[0], at.x, at.y, 120) } each = every20(() => allAttack(sim, spot(d))); break
       case 'rifles': sim.tick(DT); expect(sim.riflesOnField()).toBe(3); break
       case 'post': sim.setArrivePost('drillpost'); break
@@ -132,7 +134,43 @@ describe('Boot camp: the tutorial', () => {
     for (let t = 0; t < 10; t += DT) sim.tick(DT)
     expect(step(sim)).toBe('controls')
     bootSaw(sim, 'unpick')
-    expect(until(sim, 'attack', 10)).toBe('attack')
+    expect(past(sim, 0, 10)).toBe(true)
+  })
+  it('the sweep drill: unpick first, then sweep two squads, then send them to one spot together', () => {
+    bootFrom.drill = drills().findIndex(d => d.k === 'sweep')
+    const sim = boot(); until(sim, 'sweep', 5)
+    const T = drills().find(d => d.k === 'sweep')!.tips, [a, b] = mine(sim)
+    expect(rangeBootcamp.coach!(sim, { picked: a, armed: null })?.text).toBe(T.unpick)
+    const hint = rangeBootcamp.coach!(sim, { picked: null, armed: null })
+    expect(hint?.text).toBe(T.sweep); expect(hint?.at).toBeTruthy() // rings the ground between the two squads
+    // the same order to two squads picked some other way (All, say) is not a sweep
+    const c = centroid(sim.aliveOf(a)); for (const q of [a, b]) sim.spotOrder(q, c.x + 30, c.y, 80)
+    for (let t = 0; t < 5; t += DT) sim.tick(DT)
+    expect(step(sim)).toBe('sweep')
+    bootSaw(sim, 'sweep')
+    expect(rangeBootcamp.coach!(sim, { picked: null, armed: null, many: 2 })?.text).toBe(T.order)
+    // one of them sent on its own is not a group order
+    sim.spotOrder(a, c.x - 60, c.y, 80)
+    for (let t = 0; t < 5; t += DT) sim.tick(DT)
+    expect(step(sim)).toBe('sweep')
+    for (const q of [a, b]) sim.spotOrder(q, c.x - 90, c.y, 80)
+    expect(past(sim, sim.ms.di, 10)).toBe(true)
+  })
+  it('the type drill: a double tap picks every rifle squad, and they go to one spot together; a mixed group does not count', () => {
+    bootFrom.drill = drills().findIndex(d => d.k === 'type')
+    const sim = boot(); until(sim, 'type', 5)
+    const T = drills().find(d => d.k === 'type')!.tips, rifles = mine(sim).filter(q => q.role === 'rifle')
+    expect(rifles.length).toBeGreaterThanOrEqual(2) // the drill makes sure there are two to pick
+    expect(rangeBootcamp.coach!(sim, { picked: null, armed: null })).toMatchObject({ text: T.pick, el: `sq-${rifles[0].num}` })
+    bootSaw(sim, 'sweep') // a sweep isn't what this drill wants
+    expect(sim.ms.did?.sweep).toBeFalsy()
+    bootSaw(sim, 'type')
+    expect(rangeBootcamp.coach!(sim, { picked: null, armed: null, many: rifles.length })?.text).toBe(T.order)
+    // the right group order, but some of it isn't riflemen: a rifle squad and a special squad sent together
+    sim.rifles.readyAt = 0; sim.specials.bazooka.readyAt = 0; const baz = sim.callSpecial('bazooka')
+    if (baz) { const c = centroid(sim.aliveOf(rifles[0])); sim.spotOrder(rifles[0], c.x, c.y + 40, 80); sim.spotOrder(baz, c.x, c.y + 40, 80); for (let t = 0; t < 5; t += DT) sim.tick(DT); expect(step(sim)).toBe('type') }
+    const c = centroid(sim.aliveOf(rifles[0])); for (const q of rifles) sim.spotOrder(q, c.x + 40, c.y, 80)
+    expect(past(sim, sim.ms.di, 10)).toBe(true)
   })
   it('no surprise flares: the only flare is the drill\'s own', () => {
     const sim = boot(); until(sim, 'attack', 5)
@@ -188,8 +226,8 @@ describe('Boot camp is made of data the map lab edits', () => {
   it('the engineer drill needs a gate on the map; with none it is skipped', () => {
     RANGE.bootcamp.obstacles = RANGE.bootcamp.obstacles.filter(o => o.k !== 'gate')
     bootFrom.drill = drills().findIndex(d => d.k === 'engineer')
-    const sim = boot()
-    expect(until(sim, 'nest', 10)).toBe('nest')
+    const next = drills()[bootFrom.drill + 1].k, sim = boot()
+    expect(until(sim, next, 10)).toBe(next)
   })
   it('every drill has a hint for each moment the lab names, and no others', () => {
     for (const d of [...drills(), ...MAPS.bootcamp.drills]) expect(Object.keys(d.tips).sort()).toEqual(Object.keys(BOOT_KINDS[d.k].tips).sort()) // the test range's and the game's
