@@ -26,7 +26,6 @@ export const BRIEFINGS: Record<string, Briefing> = {
     marks: [
       { k: 'arrow', side: 'olive', pts: [{ x: 689, y: -7 }, { x: 689, y: 688 }, { x: 674, y: 1303 }] },
       { k: 'arrow', side: 'olive', pts: [{ x: 814, y: 6 }, { x: 796, y: 858 }, { x: 727, y: 1395 }] },
-      { k: 'arrow', side: 'khaki', pts: [{ x: 468, y: 1912 }, { x: 514, y: 1615 }, { x: 561, y: 207 }] },
       { k: 'box', side: 'khaki', x: 254, y: 2749, w: 220, h: 110 },
       {
         k: 'note',
@@ -42,6 +41,8 @@ export const BRIEFINGS: Record<string, Briefing> = {
       { k: 'box', side: 'olive', x: 161, y: 2274, w: 569, h: 314 },
       { k: 'ring', side: 'olive', x: 663, y: 1472, rx: 220, ry: 174, dash: 'dash' },
       { k: 'note', side: 'olive', x: 487, y: 2431, text: 'Garrison', size: 50, rot: -4 },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 436, y: 2774 }, { x: 555, y: 206 }] },
+      { k: 'ring', side: 'khaki', x: 568, y: 174, rx: 187, ry: 164 },
     ],
   },
   frost: {
