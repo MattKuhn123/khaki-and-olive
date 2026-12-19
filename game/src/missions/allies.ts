@@ -24,7 +24,7 @@ import type { Squad } from '../sim/types'
 /** Put the map's allies on it (now, or at their time). */
 export function allies(sim: Sim, list: GarrisonSpec[]) {
   for (const g of list.filter(q => q.ally)) {
-    if (g.at && g.at > 0) sim.script.after(g.at, () => { const sq = placeAlly(sim, g); sim.radio('CMD', line(LINES.allies.coming, { squad: sq.name, s: sectorName(sim.sectorOf(centroid(sq.members))) }), { kind: 'arrive' }) }, `${g.name} arrives`)
+    if (g.at && g.at > 0) sim.script.after(g.at, () => { const sq = placeAlly(sim, g); sim.radio('HQ', line(LINES.allies.coming, { squad: sq.name, s: sectorName(sim.sectorOf(centroid(sq.members))) }), { kind: 'arrive' }) }, `${g.name} arrives`)
     else placeAlly(sim, g)
     if (g.every && g.every > 0 && !g.cut) keepComing(sim, g)
   }
@@ -53,7 +53,7 @@ export function placeAlly(sim: Sim, g: GarrisonSpec): Squad {
   if (g.cut) {
     sq.cutOff = true; sim.stats.holdouts++
     const c = centroid(sq.members); sim.issue(sq, 'defend', c.x, c.y, true)
-    sim.alert('CMD', line(LINES.allies.cutOff, { squad: sq.name, s: sectorName(sim.sectorOf(c)) }), 'holdouts')
+    sim.alert('HQ', line(LINES.allies.cutOff, { squad: sq.name, s: sectorName(sim.sectorOf(c)) }), 'holdouts')
   } else go(sim, sq)
   return sq
 }

@@ -282,7 +282,7 @@ export const UI = {
     top: 'Quartermaster',
     back: '‹ Orders',
     form: 'Form QM-7',
-    from: 'Khaki Command · Supply',
+    from: 'Khaki HQ · Supply',
     title: 'Requisition of support',
     operation: 'Operation:',
     supportHead: 'SUPPORT',
@@ -324,7 +324,7 @@ export const UI = {
   },
   /** The after-action report: Form AAR-1, medals and commendations. */
   report: {
-    top: 'Khaki Command',
+    top: 'Khaki HQ',
     form: 'Form AAR-1',
     title: 'After-action report',
     eyebrowFieldTest: '{biome} · Field test',

@@ -468,7 +468,7 @@ function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = fals
       olive.push({ when: { k: 'time', t: 40 + k * gap }, who: force(farE(k), 5 + k, 1, k >= 2 && !easy ? 1 : 0, (k === 2 && !easy) || (k === 4 && hard) ? 1 : 0), do: k < 2 ? { k: 'attack', ...sec(tgt) } : { k: 'goal' }, ...(k === 3 ? { mortars: true } : {}) })
     }
     // they hit back where you take ground
-    objs.forEach((p, i) => olive.push({ when: { k: 'captured', id: `p${i + 1}` }, who: force(flank >= 0 && i === 0 ? flank : farE(i + 1), 5, 1, hard ? 1 : 0), do: { k: 'attack', ...sec(p) }, ...(i === 0 ? { banner: ['They hit back', 'Olive wants it back. Dig in.'] as [string, string] } : {}) }))
+    objs.forEach((p, i) => olive.push({ when: { k: 'captured', id: `p${i + 1}` }, who: force(flank >= 0 && i === 0 ? flank : farE(i + 1), 5, 1, hard ? 1 : 0), do: { k: 'attack', ...sec(p) }, ...(i === 0 ? { banner: ['They hit back', 'The enemy wants it back. Dig in.'] as [string, string] } : {}) }))
     // phase two: the main objective, and everything they have left when it falls
     const ci = olive.length
     olive.push({ when: { k: 'captured', id: 'main' }, who: force(farE(0), 8, 1, 1, easy ? 0 : 1), do: { k: 'goal' }, banner: ['Counter-attack', `They want the ${points.find(p => p.id === 'main')!.name} back`] })

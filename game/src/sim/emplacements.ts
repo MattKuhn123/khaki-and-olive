@@ -67,7 +67,7 @@ export function flakTick(sim: Sim, dt: number) {
   for (const f of sim.flaks) {
     if (f.dead) continue
     if (!flakLive(sim, f)) {
-      if (!f.silent) { f.silent = true; sim.callout(f.x, f.y - 24, LINES.callouts.flakSilenced, '#e6d39e'); sim.radio('CMD', LINES.command.flakCrewDown, { kind: 'good' }) }
+      if (!f.silent) { f.silent = true; sim.callout(f.x, f.y - 24, LINES.callouts.flakSilenced, '#e6d39e'); sim.radio('HQ', LINES.command.flakCrewDown, { kind: 'good' }) }
       continue
     }
     const air: (Plane | Heli)[] = [...sim.planes.filter(p => p.downAt == null), ...sim.helis.filter(h => h.state !== 'down')]
@@ -107,7 +107,7 @@ export function wreckFlak(sim: Sim, f: Flak) {
   sim.emit({ e: 'explosion', x: f.x, y: f.y, r: 40 })
   sim.emit({ e: 'decal', k: 'scorch', x: f.x, y: f.y, r: 30 })
   sim.callout(f.x, f.y - 24, LINES.callouts.flakDestroyed, '#e6d39e')
-  sim.radio('CMD', LINES.command.flakScrap, { kind: 'good' })
+  sim.radio('HQ', LINES.command.flakScrap, { kind: 'good' })
 }
 
 /** Men in a pillbox or flak ring never walk anywhere. */

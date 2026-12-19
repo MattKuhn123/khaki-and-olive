@@ -141,9 +141,9 @@ function buildCards() {
 // ---------------- radio speed and length ----------------
 // Lines like the game's, short to long, so you can hear what the speed and length sliders do to each.
 const TALK: [string, string][] = [
-  ['CMD', 'Roger.'], ['Rifles 1', 'Contact, C3!'], ['Rifles 2', 'Moving out, holding the ridge.'],
-  ['CMD', 'Artillery on the way. Heads down.'], ['Rifles 1', 'Pinned in C3! Flare is up, requesting artillery!'],
-  ['CMD', 'Olive armor rolling down the north road toward the bridge, get bazookas up front and dig in by the wall.'],
+  ['HQ', 'Roger.'], ['Rifles 1', 'Contact, C3!'], ['Rifles 2', 'Moving out, holding the ridge.'],
+  ['HQ', 'Artillery on the way. Heads down.'], ['Rifles 1', 'Pinned in C3! Flare is up, requesting artillery!'],
+  ['HQ', 'Enemy armor rolling down the north road toward the bridge, get bazookas up front and dig in by the wall.'],
 ]
 function talkCard(who: HTMLSelectElement) {
   const card = document.createElement('section'); card.className = 'card radio talk'
@@ -178,8 +178,8 @@ const TAGS: [RadioKind | 'alert', string, string, string][] = [
   ['contact', 'Contact', 'Rifles 2', 'Contact, C3!'],
   ['loss', 'Loss', 'MG 1', 'Man down. 2 left.'],
   ['arrive', 'Help arriving', 'Bazooka 1', 'Bazookas up. Show us the armor.'],
-  ['good', 'Good news', 'CMD', 'The well is ours! Hold it!'],
-  ['alert', 'Needs you (red line)', 'CMD', 'Armor in D2! Bazookas up front!'],
+  ['good', 'Good news', 'HQ', 'The well is ours! Hold it!'],
+  ['alert', 'Needs you (red line)', 'HQ', 'Armor in D2! Bazookas up front!'],
 ]
 function sayKind(kind: RadioKind | 'alert', from: string, text: string) {
   if (kind === 'alert') radioAlarm(); else radioTag(kind)
@@ -199,9 +199,9 @@ function tagsCard() {
     unlock(); let t = 0.05
     const seq: [RadioKind | 'alert', string, string][] = [
       ['order', 'Rifles 1', 'Moving to the spot!'], ['contact', 'Rifles 1', 'Contact, C3!'], ['contact', 'Rifles 2', 'Pinned in C4!'],
-      ['loss', 'Rifles 2', 'Man down. 3 left.'], ['order', 'Tank 1', 'Rolling out!'], ['alert', 'CMD', 'Armor in D2! Bazookas up front!'],
-      ['arrive', 'Bazooka 1', 'Bazookas up. Show us the armor.'], ['good', 'CMD', 'Olive tank brewed up! Nice shooting, bazookas!'],
-      ['loss', 'CMD', 'We lost Rifles 2. Send the next squad in!'], ['arrive', 'Rifles 3', 'Fresh squad, reporting in.'], ['good', 'CMD', 'The well is ours! Hold it!'],
+      ['loss', 'Rifles 2', 'Man down. 3 left.'], ['order', 'Tank 1', 'Rolling out!'], ['alert', 'HQ', 'Armor in D2! Bazookas up front!'],
+      ['arrive', 'Bazooka 1', 'Bazookas up. Show us the armor.'], ['good', 'HQ', 'Enemy tank brewed up! Nice shooting, bazookas!'],
+      ['loss', 'HQ', 'We lost Rifles 2. Send the next squad in!'], ['arrive', 'Rifles 3', 'Fresh squad, reporting in.'], ['good', 'HQ', 'The well is ours! Hold it!'],
     ]
     for (const [kind, from, text] of seq) { setTimeout(() => sayKind(kind, from, text), t * 1000); t += radioLength(text).seconds + 0.9 + Math.random() * 0.8 }
   })
@@ -229,7 +229,7 @@ $('mix').addEventListener('click', () => {
   at(2.4, () => sfx('rocket')); at(3.2, () => sfx('boom', 1, 22)); at(3.4, () => sfx('sizzle', 0.8))
   at(3.0, () => sfx('whistle')); at(4.05, () => sfx('boom', 1, 44)); at(4.6, () => sfx('flame')); at(4.85, () => sfx('flame'))
   at(1.5, () => { radioTag('contact'); radioVoice('Rifles 1', 'Contact north! Taking fire!') })
-  at(4.0, () => radioVoice('CMD', 'Artillery on the way. Heads down.'))
+  at(4.0, () => radioVoice('HQ', 'Artillery on the way. Heads down.'))
 })
 
 // ---------------- copy / reset ----------------
