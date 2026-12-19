@@ -8,7 +8,7 @@ export const CHARITY = {
   icon: '♥',           // the tab's symbol, above the name on a phone
   title: 'Thank you for playing!',  // the heading on the panel
   // The paragraph. A blank line starts a new paragraph.
-  text: 'I created this game entirely by vibe coding with AI. My employer pays for my AI subscription fee. If you enjoyed playing this game, pay it forward by donating to the charitable cause my employer sponsors.',
+  text: 'If you enjoyed playing this game, pay it forward by donating to the charitable cause my employer sponsors.',
   button: 'Go',    // the button's words
   url: 'https://www.payitforwardcincinnati.org/social-impact-fund',             // the donation site, starting https:// (empty = no button)
 }
