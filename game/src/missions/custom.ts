@@ -15,6 +15,7 @@
 // Do: go for the goal (the convoy, the nearest target, what khaki holds: what waves always did), attack or
 // defend a sector, or mortars. Each step goes once. A fresh force is a "wave": it counts on the wave chip.
 import { behaviourOfKind, STATS, type UnitKind } from '../data/stats'
+import { briefHtml } from '../ui/brief-html'
 import { line, LINES } from '../data/lines'
 import { CLIFF_DROP, MAPS, oliveSteps, type CustomMap, type OliveForce, type OliveStep, type OliveWhen } from '../data/maps'
 import { themeId } from '../audio/theme'
@@ -202,17 +203,6 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     sim.points.push({ ...q.p, base: false, prog: -100, k: 0, o: 0 })
     { const b = { place: q.p.name, s: sectorName(sim.sectorOf(q.p)) }; sim.banner(line(LINES.banners.nextObjective.title, b), line(LINES.banners.nextObjective.text, b)) }
     sim.radio('CMD', line(LINES.mission.nextObjective, { place: q.p.name, s: sectorName(sim.sectorOf(q.p)) }), { kind: 'good' })
-  }
-  /** A briefing as HTML: plain lines are paragraphs, lines starting "- " are bullets. */
-  const briefHtml = (t: string) => {
-    let out = '', list = false
-    for (const raw of t.split('\n')) {
-      const ln = raw.trim()
-      if (!ln) continue
-      if (ln.startsWith('- ')) { if (!list) { out += '<ul>'; list = true } out += `<li>${esc(ln.slice(2))}</li>` }
-      else { if (list) { out += '</ul>'; list = false } out += `<p>${esc(ln)}</p>` }
-    }
-    return list ? out + '</ul>' : out
   }
   /** The sector a spot is in, by the map's own grid (for briefing lines, before there is a sim). */
   const sectorWord = (p: Pt) => { const m = M(); return sectorName(sectorAt(gridFor(m.size.w, m.size.h, m.sectors), p)) }

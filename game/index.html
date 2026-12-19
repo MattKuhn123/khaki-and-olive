@@ -406,12 +406,11 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
         <div class="typed bwhere" id="bWhere"></div>
         <h1 class="stencil bname" id="bName"></h1>
         <div class="mapcell"><div class="clipmap"><div class="bmap" id="bMap"></div></div></div>
-        <p class="typed borders" id="bOrders"></p>
+        <div class="typed borders" id="bOrders"></div>
         <div class="typed bfoot"><span data-ui="brief.foot"></span></div>
       </section>
-      <div class="btabs" id="bTabs" role="tablist"><button class="btab" type="button" role="tab" data-p="0" aria-selected="true" data-ui="brief.tabMission"></button><button class="btab" type="button" role="tab" data-p="1" aria-selected="false" data-ui="brief.tabUnits"></button><button class="btab" type="button" role="tab" data-p="2" aria-selected="false" data-ui="brief.tabOrders"></button><button class="btab" type="button" role="tab" data-p="3" aria-selected="false" data-ui="brief.tabSupport"></button></div>
-      <section class="bpage manual" data-p="0"><div id="bMission"></div></section>
-    <section class="bpage manual" data-p="1" hidden><h3 data-ui="manual.unitsTitle"></h3><div class="tablewrap"><table>
+      <div class="btabs" id="bTabs" role="tablist"><button class="btab" type="button" role="tab" data-p="0" aria-selected="true" data-ui="brief.tabUnits"></button><button class="btab" type="button" role="tab" data-p="1" aria-selected="false" data-ui="brief.tabOrders"></button><button class="btab" type="button" role="tab" data-p="2" aria-selected="false" data-ui="brief.tabSupport"></button></div>
+    <section class="bpage manual" data-p="0"><h3 data-ui="manual.unitsTitle"></h3><div class="tablewrap"><table>
       <tr><th data-ui="manual.unitHead"></th><th data-ui="manual.counterHead"></th></tr>
       <tr><td data-ui="manual.rifleName"></td><td data-ui="manual.rifleCounters"></td></tr>
       <tr><td data-ui="manual.mgName"></td><td data-ui="manual.mgCounters"></td></tr>
@@ -419,12 +418,12 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
       <tr><td data-ui="manual.tankName"></td><td data-ui="manual.tankCounters"></td></tr>
       <tr><td data-ui="manual.flameName"></td><td data-ui="manual.flameCounters"></td></tr>
     </table></div><p class="sub" data-ui="manual.reinforcements"></p></section>
-    <section class="bpage manual" data-p="2" hidden><h3 data-ui="manual.ordersTitle"></h3><div class="howto"><div><b>1</b><span data-ui="manual.step1"></span></div><div><b>2</b><span data-ui="manual.step2"></span></div><div><b>3</b><span data-ui="manual.step3"></span></div></div><p class="sub" data-ui="manual.ordersBody"></p><div class="tablewrap"><table>
+    <section class="bpage manual" data-p="1" hidden><h3 data-ui="manual.ordersTitle"></h3><div class="howto"><div><b>1</b><span data-ui="manual.step1"></span></div><div><b>2</b><span data-ui="manual.step2"></span></div><div><b>3</b><span data-ui="manual.step3"></span></div></div><p class="sub" data-ui="manual.ordersBody"></p><div class="tablewrap"><table>
       <tr><th data-ui="manual.orderHead"></th><th data-ui="manual.whatHead"></th></tr>
       <tr><td data-ui="manual.spotName"></td><td data-ui="manual.spotWhat"></td></tr>
       <tr><td data-ui="manual.escortName"></td><td data-ui="manual.escortWhat"></td></tr>
     </table></div></section>
-    <section class="bpage manual" data-p="3" hidden><h3 data-ui="manual.supportTitle"></h3><p class="sub" data-ui="manual.supportBody"></p><p class="sub" data-ui="manual.aiming"></p><p class="sub" data-ui="manual.flares"></p><div class="tablewrap"><table id="bPowers"></table></div></section>
+    <section class="bpage manual" data-p="2" hidden><h3 data-ui="manual.supportTitle"></h3><p class="sub" data-ui="manual.supportBody"></p><p class="sub" data-ui="manual.aiming"></p><p class="sub" data-ui="manual.flares"></p><div class="tablewrap"><table id="bPowers"></table></div></section>
     </div>
     <div class="dsr-nav"><button id="bPrev" type="button" data-ui="brief.prev"></button><button class="go" id="beginBtn" type="button"></button></div>
   </div>
@@ -474,7 +473,7 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
       <section class="pf-sec" data-t="orders">
         <h2 class="stencil" id="pfName" style="font-size:22px;margin:0 0 8px"></h2>
         <div class="clipmap"><div class="bmap" id="pfMap"></div></div>
-        <p class="typed borders" id="pfOrders"></p>
+        <div class="typed borders" id="pfOrders"></div>
         <div class="checks typed" id="pfChecks"></div>
       </section>
       <section class="pf-sec" id="pfManual" data-t="manual" hidden></section>
