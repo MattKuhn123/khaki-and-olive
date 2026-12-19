@@ -1157,8 +1157,8 @@ function renderSlips() {
   const bootDone = isWon(bestOf(bootcamp.id))
   const camp = !(skOpen || bcOpen || mrOpen || thOpen || muOpen || ioOpen || stOpen)
   const T: [string, string, string, boolean][] = [
-    ['⚑', ut('ops.tabCampaign'), 'camp', camp], ['?', ut('ops.tabSkirmish'), 'sk', skOpen], ['00', ut('ops.tabBoot'), 'bc', bcOpen],
-    ['★', ut('ops.tabMedals'), 'mr', mrOpen], ['▶', ut('ops.tabTheater'), 'th', thOpen], ['♪', ut('ops.tabMusic'), 'mu', muOpen], ['◫', ut('ops.tabIntel'), 'io', ioOpen], ['⚙\uFE0E', ut('ops.tabSettings'), 'st', stOpen]]
+    ['⩓', ut('ops.tabBoot'), 'bc', bcOpen], ['⬟', ut('ops.tabCampaign'), 'camp', camp], ['⚔', ut('ops.tabSkirmish'), 'sk', skOpen],
+    ['🎖', ut('ops.tabMedals'), 'mr', mrOpen], ['▶', ut('ops.tabTheater'), 'th', thOpen], ['♪', ut('ops.tabMusic'), 'mu', muOpen], ['◫', ut('ops.tabIntel'), 'io', ioOpen], ['⚙\uFE0E', ut('ops.tabSettings'), 'st', stOpen]]
   $('msBoot').innerHTML = T.map(([ic, name, k, on]) => `<button type="button" class="optab${on ? ' on' : ''}" role="tab" data-k="${k}" aria-selected="${on}"><i>${ic}</i><span>${name}</span>${k === 'bc' && !bootDone ? '<em class="optab-dot" aria-hidden="true"></em>' : ''}</button>`).join('')
   $('msBoot').querySelectorAll<HTMLElement>('.optab').forEach(b => b.addEventListener('click', () => {
     const k = b.dataset.k!
