@@ -81,10 +81,10 @@ export const STATS = {
     rifle:   { name: 'Rifleman',     hp: 100, speed: 26, sight: 200, weapon: 'rifle',   armor: 'soft',  size: 5, profile: 1, body: 'infantry', carry: 'rifle', grenades: true },
     mg:      { name: 'Machine gunner', hp: 120, speed: 22, sight: 220, weapon: 'mg',    armor: 'soft',  size: 5, profile: 0.6, body: 'infantry', carry: 'mg' },
     bazooka: { name: 'Bazookamen',      hp: 100, speed: 25, sight: 210, weapon: 'bazooka', armor: 'soft',  size: 5, profile: 1, body: 'infantry', carry: 'bazooka' },
-    flame:   { name: 'Flamethrower', hp: 95, speed: 32, sight: 180, weapon: 'flame',   armor: 'soft',  size: 5, profile: 0.65, body: 'infantry', carry: 'flame' },
-    tank:    { name: 'Tank',         hp: 520, speed: 30, sight: 240, weapon: 'cannon',  armor: 'armor', size: 16, profile: 1, body: 'tank' },
+    flame:   { name: 'Flamethrower', hp: 100, speed: 30, sight: 180, weapon: 'flame',   armor: 'soft',  size: 5, profile: 0.8, body: 'infantry', carry: 'flame' },
+    tank:    { name: 'Tank',         hp: 520, speed: 30, sight: 230, weapon: 'cannon',  armor: 'armor', size: 16, profile: 1, body: 'tank' },
     // A light tank: quicker and smaller, thinner armor (a rifle squad's grenades can finish one). A call-in like the others; olive can field it too, placed in the map lab.
-    ltank:   { name: 'Light tank',   hp: 300, speed: 38, sight: 250, weapon: 'lcannon',  armor: 'armor', size: 13, profile: 1, body: 'tank' },
+    ltank:   { name: 'Light tank',   hp: 300, speed: 38, sight: 240, weapon: 'lcannon',  armor: 'armor', size: 13, profile: 1, body: 'tank' },
     // Engineers only fight with pistols: they need riflemen round them to get to the job.
     engineer: { name: 'Engineer',    hp: 90,  speed: 26, sight: 190, weapon: 'pistol',  armor: 'soft',  size: 5, profile: 1, body: 'infantry', carry: 'engineer', engineer: true },
   } as Record<string, UnitRow>,
@@ -102,15 +102,15 @@ export const STATS = {
   // fires: the weapon's family (see Family above).
   weapons: {
     rifle:   { fires: 'bullet', range: 210, cooldown: 1.9, damage: 38, vsArmor: 0, accuracy: 0.45, falloff: 0.6, suppress: 0.18 } as Weapon,
-    mg:      { fires: 'burst', range: 250, cooldown: 2, damage: 35, vsArmor: 0.02, accuracy: 0.25, falloff: 0.25, suppress: 0.55, burst: 6, burstGap: 0.08, setup: true } as Weapon,
+    mg:      { fires: 'burst', range: 250, cooldown: 2, damage: 35, vsArmor: 0.02, accuracy: 0.25, falloff: 0.35, suppress: 0.55, burst: 6, burstGap: 0.08, setup: true } as Weapon,
     // A rocket that hits does `damage` to its target, then blasts everything around it.
     bazooka: { fires: 'rocket', range: 245, cooldown: 3.8, damage: 190, vsArmor: 1.4, accuracy: 0.85, falloff: 0.25, vsSoftAccuracy: 0.2, splash: 22, splashDamage: 55, setup: true, behave: { bandMax: 0, bandMin: 0, bandArmorMin: 0, bandArmorMax: 0 } } as Weapon,
     // A tank shell blasts whatever it lands on; `damage` is the extra a direct hit does to another tank.
-    cannon:  { fires: 'shell', range: 290, cooldown: 3.0, damage: 40, vsArmor: 0.45, accuracy: 0.55, falloff: 0.4, splash: 28, splashDamage: 50 } as Weapon,
+    cannon:  { fires: 'shell', range: 280, cooldown: 3.0, damage: 40, vsArmor: 0.45, accuracy: 0.55, falloff: 0.4, splash: 28, splashDamage: 50 } as Weapon,
     // The light tank's smaller gun: shorter reach, a smaller blast.
-    lcannon: { fires: 'shell', range: 270, cooldown: 3.4, damage: 30, vsArmor: 0.45, accuracy: 0.5, falloff: 0.4, splash: 18, splashDamage: 35 } as Weapon,
+    lcannon: { fires: 'shell', range: 260, cooldown: 3.4, damage: 30, vsArmor: 0.45, accuracy: 0.5, falloff: 0.4, splash: 18, splashDamage: 35 } as Weapon,
     // The flamethrower sprays a cone every `cooldown` seconds. It never misses and ignores cover.
-    flame:   { fires: 'flame', range: 90, cooldown: 0.2, damage: 25, vsArmor: 0.3, suppress: 0.35 } as Weapon,
+    flame:   { fires: 'flame', range: 80, cooldown: 0.25, damage: 20, vsArmor: 0.3, suppress: 0.35 } as Weapon,
     pistol:  { fires: 'bullet', range: 110, cooldown: 1.6, damage: 22, vsArmor: 0.01, accuracy: 0.4, falloff: 0.6, suppress: 0.08 } as Weapon,
   } as Record<string, Weapon>,
   // Families: how a weapon behaves. A weapon's `fires` picks one; its `behave` overrides single fields.
