@@ -20,6 +20,7 @@ on:
       - '!game/src/data/briefings.ts'
       - '!game/src/data/hud.ts'
       - '!game/src/data/title.ts'
+      - '!game/src/data/charity.ts'
       - '!game/src/data/songs.ts'
       - '!game/src/data/sounds.ts'
       - '!game/src/data/lines.ts'
@@ -73,7 +74,7 @@ jobs:
           cp balance-report.md /tmp/report.md
           git checkout -- balance-report.md 2>/dev/null || true
           git checkout -B "$BRANCH"
-          git add -A -- . ../play ../sfx ../units ../hud ../powers ../maps ../campaign ../title ../music ../radio ../intel ../menus ../terrain
+          git add -A -- . ../play ../sfx ../units ../hud ../powers ../maps ../campaign ../title ../music ../radio ../intel ../menus ../terrain ../charity
           if git diff --cached --quiet; then echo "Badges unchanged."; exit 0; fi
           git commit -q -m "Balance badges measured on $sha"
           git push --force origin "$BRANCH"
