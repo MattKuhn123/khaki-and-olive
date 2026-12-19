@@ -386,6 +386,15 @@ export const RANGE: { sandbox: CustomMap; frost: CustomMap; bootcamp: BootMap } 
         tips: { pan: '{Pan} the map.', zoom: '{Zoom} in.', pick: '{Tap} Rifles 1.', unpick: '{Tap} open ground.' },
       },
       {
+        k: 'sweep',
+        name: '',
+        men: [],
+        cp: 0,
+        say: 'Sweep up two squads and send them.',
+        after: '',
+        tips: { unpick: '{Tap} open ground.', sweep: '{Sweep} across them.', order: '{Drag} a circle.' },
+      },
+      {
         k: 'attack',
         name: 'Olive scouts',
         men: [
@@ -447,6 +456,15 @@ export const RANGE: { sandbox: CustomMap; frost: CustomMap; bootcamp: BootMap } 
           order: '{Hold} the gate to send them to work.',
           working: 'Engineers at work. Cover them!',
         },
+      },
+      {
+        k: 'type',
+        name: '',
+        men: [],
+        cp: 0,
+        say: 'Pick every rifle squad and send them.',
+        after: '',
+        tips: { pick: '{Twice} Rifles 1.', order: '{Drag} a circle.' },
       },
       {
         k: 'nest',

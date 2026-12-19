@@ -130,7 +130,7 @@ export interface MissionDef {
   /** Bridges olive sappers come for, drawn live: their two ends, damage, the sappers' fuse, blown or not. */
   bridges?(sim: Sim): { x1: number; y1: number; x2: number; y2: number; hp: number; maxHp: number; blown: boolean; charge: number }[]
   /** A tutorial (boot camp) says what to press next. `picked` is the squad the player has picked, `armed` the armed power. */
-  coach?(sim: Sim, ui: { picked: Squad | null; armed: string | null }): Coach | null
+  coach?(sim: Sim, ui: { picked: Squad | null; armed: string | null; /** how many squads are picked together (a sweep, a whole type, All); 0 or 1 otherwise */ many?: number }): Coach | null
   /** Deep water (or the ravine) that fills crossing number i (of terrain.paint.crossings) once it's gone: a blown bridge. */
   crossingWater?(i: number): ObstacleSpec[]
   /** Crossing number i just went down (engineers blew the bridge): a convoy may need another road. */

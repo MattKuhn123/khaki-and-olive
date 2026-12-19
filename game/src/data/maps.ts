@@ -176,9 +176,9 @@ export interface CustomMap extends MapBase {
 }
 
 /** What a boot camp drill teaches (src/missions/bootcamp.ts says when each one is done). */
-export type BootKind = 'controls' | 'attack' | 'rifles' | 'post' | 'tank' | 'engineer' | 'nest' | 'flare' | 'air' | 'defend'
+export type BootKind = 'controls' | 'sweep' | 'type' | 'attack' | 'rifles' | 'post' | 'tank' | 'engineer' | 'nest' | 'flare' | 'air' | 'defend'
 /** One boot camp drill. Text can use {sector} (where the drill's olive, or the gate, is),
- *  {squad} (the squad it's about), {secs} (seconds left), and {Tap} / {Hold} / {Drag} / {Pan} / {Zoom}
+ *  {squad} (the squad it's about), {secs} (seconds left), and {Tap} / {Hold} / {Drag} / {Pan} / {Zoom} / {Sweep} / {Twice}
  *  (the right words for a phone or a mouse). */
 export interface BootDrill {
   k: BootKind
@@ -323,6 +323,19 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         },
       },
       {
+        k: 'sweep',
+        name: '',
+        men: [],
+        cp: 0,
+        say: 'Two squads, one order. With nobody picked, sweep across both rifle squads to pick them together, then send them as one!',
+        after: 'Good. A sweep picks every squad it touches.',
+        tips: {
+          unpick: '{Tap} open ground to unpick first.',
+          sweep: '{Sweep} across Rifles 1 and Rifles 2.',
+          order: '{Drag} out a circle to send them both.',
+        },
+      },
+      {
         k: 'attack',
         name: 'Olive scouts',
         men: [
@@ -386,6 +399,18 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
           pick: '{Tap} the engineer card to pick it.',
           order: '{Hold} the gate to send them to work.',
           working: 'Engineers at work. Cover them!',
+        },
+      },
+      {
+        k: 'type',
+        name: '',
+        men: [],
+        cp: 0,
+        say: 'Need every rifle squad at once? Pick one twice, quick, and you have the lot. Then send them!',
+        after: 'That is every rifle squad on the move. It works for bazookas and engineers too.',
+        tips: {
+          pick: '{Twice} Rifles 1 to pick every rifle squad.',
+          order: '{Drag} out a circle to send them all.',
         },
       },
       {

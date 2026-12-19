@@ -253,7 +253,7 @@ let lastPick: { key: Squad; t: number } | null = null
 function typeTap(sq: Squad) {
   const now = performance.now(), dbl = isDoubleTap(lastPick, sq, now)
   lastPick = dbl ? null : { key: sq, t: now }
-  if (dbl) pickGroup(sameType(liveSquads(), sq))
+  if (dbl) { const l = sameType(liveSquads(), sq); if (l.length > 1) saw('type'); pickGroup(l) }
   return dbl
 }
 function selectAll() { if (!sim || theater || sim.over) return; const l = liveSquads(); if (!l.length) return; const first = !selected; selected = l[0]; allSel = true; group = null; armedPower = null; doneTip('select'); if (first) queueTip('order'); ui() }
@@ -387,7 +387,7 @@ function ui() {
   }
   const tap = touchUI ? 'Tap' : 'Click'
   // a tutorial's pointer: its line on the radio strip, a glow on the button, a ring on the map
-  const co = mission.coach?.(sim, { picked: allSel || group ? null : selected, armed: armedPower }) ?? null
+  const co = mission.coach?.(sim, { picked: allSel || group || sweep ? null : selected, armed: armedPower, many: sweep ? 0 : selSquads().length }) // mid-sweep counts as nobody picked yet ?? null
   const coEl = co?.el ? document.getElementById(co.el) : null
   if (coEl !== coachEl) { coachEl?.classList.remove('coach'); coEl?.classList.add('coach'); coachEl = coEl }
   rend.coach = co?.at ?? null
@@ -400,7 +400,9 @@ function ui() {
   }
   const coText = co ? co.text.replace(/\{Tap\}/g, tap).replace(/\{tap\}/g, tap.toLowerCase()).replace(/\{Hold\}/g, touchUI ? 'Press on' : 'Right-click').replace(/\{hold\}/g, touchUI ? 'press on' : 'right-click').replace(/\{Drag\}/g, touchUI ? 'Drag' : 'Right-drag').replace(/\{drag\}/g, touchUI ? 'drag' : 'right-drag')
     .replace(/\{Pan\}/g, touchUI ? 'Drag two fingers' : 'Click and drag').replace(/\{pan\}/g, touchUI ? 'drag two fingers' : 'click and drag')
-    .replace(/\{Zoom\}/g, touchUI ? 'Tap + or −' : 'Roll the mouse wheel or click + / −').replace(/\{zoom\}/g, touchUI ? 'tap + or −' : 'roll the mouse wheel or click + / −') : ''
+    .replace(/\{Zoom\}/g, touchUI ? 'Tap + or −' : 'Roll the mouse wheel or click + / −').replace(/\{zoom\}/g, touchUI ? 'tap + or −' : 'roll the mouse wheel or click + / −')
+    .replace(/\{Sweep\}/g, touchUI ? 'Press and hold open ground, then slide' : 'Hold the left button on open ground, then slide').replace(/\{sweep\}/g, touchUI ? 'press and hold open ground, then slide' : 'hold the left button on open ground, then slide')
+    .replace(/\{Twice\}/g, touchUI ? 'Double-tap' : 'Double-click').replace(/\{twice\}/g, touchUI ? 'double-tap' : 'double-click') : ''
   const cue = armedPower && sim.request?.k === armedPower ? utHtml('tips.flareUp', { Tap: tap, tap: tap.toLowerCase(), power: powerText(armedPower).name })
     : coText ? utHtml('tips.drill', { text: coText })
     : armedPower ? powerText(armedPower).hint
@@ -771,6 +773,7 @@ function finishSweep() {
   const r = sweepR(); cancelAnimationFrame(sw.raf); sweep = null; rend.sweepAim = null
   selected = null; allSel = false; group = null
   const caught = sweptSquads(liveSquads(), sw.pts, r)
+  if (caught.length > 1) saw('sweep')
   if (caught.length) pickGroup(caught); else ui()
 }
 

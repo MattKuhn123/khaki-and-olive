@@ -15,13 +15,15 @@ import type { Squad } from '../sim/types'
 import type { Chip, Coach, MissionDef } from './types'
 
 /** Every kind of drill, in the game's own order. */
-export const BOOT_STEPS: BootKind[] = ['controls', 'attack', 'rifles', 'post', 'tank', 'engineer', 'nest', 'flare', 'air', 'defend']
+export const BOOT_STEPS: BootKind[] = ['controls', 'sweep', 'attack', 'rifles', 'post', 'tank', 'engineer', 'type', 'nest', 'flare', 'air', 'defend']
 export type BootStep = BootKind | 'done'
 
 /** Each kind of drill for the map lab: its name, when it's done, whether it brings olive, and the
  *  moments its hints (tips) show at, in the order they come. */
 export const BOOT_KINDS: Record<BootKind, { name: string; done: string; olive: boolean; tips: Record<string, string> }> = {
   controls: { name: 'Move the map and pick', done: 'Done once the map has been moved and zoomed, and a squad picked and then unpicked.', olive: false, tips: { pan: 'Map not moved yet', zoom: 'Not zoomed yet', pick: 'Nothing picked yet', unpick: 'A squad picked, not unpicked yet' } },
+  sweep: { name: 'Sweep to pick several', done: 'Done once a sweep has picked two or more squads and they are sent to one spot together.', olive: false, tips: { unpick: 'Something picked (a sweep starts with nobody picked)', sweep: 'Nothing picked yet', order: 'Several squads picked, no order yet' } },
+  type: { name: 'Pick a whole type', done: 'Done once every rifle squad is picked with a double tap and they are sent to one spot together.', olive: false, tips: { pick: 'Rifle squads not picked together yet', order: 'Every rifle squad picked, no order yet' } },
   attack: { name: 'Send a squad in', done: 'Done when its olive are all dead.', olive: true, tips: { pick: 'Nothing picked yet', order: 'A squad picked, no order yet', going: 'Sent at the olive' } },
   rifles: { name: 'Fresh riflemen arrive', done: 'Done when a new rifle squad has arrived.', olive: false, tips: { call: 'While they are on their way' } },
   post: { name: 'Choose where they arrive', done: 'Done when fresh riflemen come in at the new post. Makes the first radio mast, well or flag on the map a second command post of yours.', olive: false, tips: { tap: 'Arrivals still go to the base', going: 'Post picked, squad on its way' } },
@@ -33,11 +35,13 @@ export const BOOT_KINDS: Record<BootKind, { name: string; done: string; olive: b
   defend: { name: 'Hold a spot', done: 'Done when a squad reaches a spot you sent it to in this drill (an older circle does not count).', olive: false, tips: { pick: 'Nothing picked yet', order: 'A squad picked, no order yet', going: 'On its way ({squad})' } },
 }
 
-/** The screen tells the controls drill what the player just did: moved the map, zoomed, picked a squad, unpicked it.
- *  Counted only while that drill runs; an unpick counts only after a pick. */
-export type BootSaw = 'pan' | 'zoom' | 'pick' | 'unpick'
+/** The screen tells the drills what the player just did: moved the map, zoomed, picked a squad, unpicked it
+ *  (the controls drill), swept two or more squads (the sweep drill), picked a whole type with a double tap (the type drill).
+ *  Counted only while the drill that wants it runs; an unpick counts only after a pick. */
+export type BootSaw = 'pan' | 'zoom' | 'pick' | 'unpick' | 'sweep' | 'type'
+const SAW_BY: Partial<Record<BootKind, BootSaw[]>> = { controls: ['pan', 'zoom', 'pick', 'unpick'], sweep: ['sweep'], type: ['type'] }
 export function bootSaw(sim: Sim, k: BootSaw) {
-  if (sim.ms.step !== 'controls' || sim.ms.wait != null) return
+  if (sim.ms.wait != null || !SAW_BY[sim.ms.step as BootKind]?.includes(k)) return
   const did = (sim.ms.did ??= {}) as Partial<Record<BootSaw, boolean>>
   if (k === 'unpick' && !did.pick) return
   did[k] = true
@@ -58,6 +62,13 @@ const freshSpots = (sim: Sim) => khakiSquads(sim).filter(q => spotKey(q) && spot
 const sentAt = (sim: Sim, p: Pt, s: Sector | null, only?: (q: Squad) => boolean) => khakiSquads(sim).some(q => (!only || only(q)) && (
   freshSpots(sim).includes(q) ? Math.hypot(q.order.sector!.spot!.x - p.x, q.order.sector!.spot!.y - p.y) <= q.order.sector!.spot!.r + 60
     : !q.order.sector?.spot && !!s && sameSector(q.order.sector, s) && q.order.goal === 'attack'))
+/** Two or more squads sent to one spot together since this drill began (a group order), maybe only squads `only` lets through. */
+const sentTogether = (sim: Sim, only?: (q: Squad) => boolean) => {
+  const n: Record<string, number> = {}
+  for (const q of freshSpots(sim)) if (!only || only(q)) n[spotKey(q)] = (n[spotKey(q)] ?? 0) + 1
+  return Object.values(n).some(c => c >= 2)
+}
+const isRifle = (q: Squad) => q.role === 'rifle'
 /** A living special squad (the bazookas from the tank drill, say), if any. */
 /** The middle of a drill's olive. */
 const spot = (d: BootDrill): Pt => centroid(d.men.length ? d.men : [{ x: 0, y: 0 }])
@@ -111,6 +122,8 @@ export function bootcampOn(M: () => BootMap): MissionDef {
       return
     }
     if (d.k === 'rifles') send(sim, 'rifles')
+    // picking several needs several on the field: the sweep wants any two squads, the type drill two rifle squads
+    if ((d.k === 'sweep' && khakiSquads(sim).length < 2) || (d.k === 'type' && khakiSquads(sim).filter(isRifle).length < 2)) send(sim, 'rifles')
     if (d.k === 'post') {
       const lm = M().obstacles.find(o => o.k === 'post' && !!LANDMARK_NAMES[(o as { post?: string }).post ?? '']) as { post: string; x: number; y: number } | undefined
       if (lm && !drillPost(sim)) sim.points.push({ id: 'drillpost', name: LANDMARK_NAMES[lm.post], x: lm.x, y: lm.y + 32, r: 75, owner: 'khaki', base: false, prog: 100, k: 0, o: 0 } as Sim['points'][number])
@@ -124,6 +137,8 @@ export function bootcampOn(M: () => BootMap): MissionDef {
 
   const DONE: Record<BootKind, (sim: Sim) => boolean> = {
     controls: sim => CONTROLS.every(k => sim.ms.did?.[k]),
+    sweep: sim => !!sim.ms.did?.sweep && sentTogether(sim),
+    type: sim => !!sim.ms.did?.type && sentTogether(sim, isRifle),
     attack: sim => wiped(sim, sim.ms.foe),
     rifles: sim => khakiSquads(sim).some(q => q.role === 'rifle' && q.calledAt >= sim.ms.t0),
     // a rifle squad sent since the drill began, standing at the post you picked
@@ -232,6 +247,17 @@ export function bootcampOn(M: () => BootMap): MissionDef {
           if (next === 'zoom') return { text: tip('zoom'), el: 'zin' }
           if (next === 'pick') return { text: tip('pick'), el: card(alpha(sim)) }
           return { text: tip(next) }
+        }
+        case 'sweep': {
+          if (ms.did?.sweep && (ui.many ?? 0) >= 2) return { text: tip('order') }
+          if (sel || (ui.many ?? 0) >= 2) return { text: tip('unpick') }
+          // ring the ground between the first two squads: a sweep from there catches both
+          const two = khakiSquads(sim).slice(0, 2).map(q => where(sim, q))
+          return { text: tip('sweep'), at: two.length === 2 ? { x: (two[0].x + two[1].x) / 2, y: (two[0].y + two[1].y) / 2 } : undefined }
+        }
+        case 'type': {
+          if (ms.did?.type && (ui.many ?? 0) >= 2) return { text: tip('order') }
+          return { text: tip('pick'), el: card(alpha(sim)) }
         }
         case 'attack': {
           if (sentAt(sim, foeAt ?? spot(d), here)) return { text: tip('going'), at: foeAt }
