@@ -2970,7 +2970,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         intro: 'Lieutenant, an allied regimentis fighting straight up the Narrows, wave after wave, until they break through. The enemy has sealed the pass with machine-gun pillboxes, and flak guns cover the pillboxes from the air. All we have here are engineers and flame teams. Blind those guns with smoke as the Lancers go in, or get across the river and hit the pillboxes from behind. The bridge on the depot road is down: engineers rebuild it. Once the Lancers break through, their numbers will carry the command post, light tanks or not. Hold the depot: if the enemy takes it, we will have to abort the mission.',
         tip: 'The pillboxes only fire out of the slit in front. Smoke them as a Lancer wave closes in, or come at them from behind. Flak shoots down planes: blow the flak guns before you call napalm.',
       },
-      medals: { speed: [360, 480], carnage: [24, 16, 10], thrift: [1, 3, 5] },
+      medals: { speed: [250, 300], carnage: [260, 230, 200], thrift: [10, 12, 15] },
       roster: [
         { id: 'engineer', start: true },
         { id: 'flame', start: true },
@@ -2982,7 +2982,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       reserves: 40,
       powers: ['smoke', 'uav', 'supply', 'napalm', 'air'],
       standardPowers: ['smoke', 'uav', 'napalm'],
-      tier: 'hard',
+      tier: 'easy',
     },
     {
       id: 'c-lastlight',
