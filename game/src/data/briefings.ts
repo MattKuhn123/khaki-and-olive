@@ -142,10 +142,10 @@ export const BRIEFINGS: Record<string, Briefing> = {
     ],
   },
   'c-tripwire': {
-    orders: 'Lieutenant, our engineers sowed a belt of mines down the middle of the flats last night, and the enemy has no idea. The Pump House is on our side of it. The Signal Mast is out on theirs. Take both. When they come, let them come to you, across the belt. HQ out.',
+    orders: 'Lieutenant, our engineers sowed a belt of mines down the middle of the flats last night. The Pump House is on our side of it. The Signal Mast is out on theirs. Take both. When they come, let them come to you, across the belt. HQ out.',
     marks: [
       { k: 'arrow', side: 'khaki', pts: [{ x: 300, y: 780 }, { x: 650, y: 680 }, { x: 900, y: 600 }] },
-      { k: 'arrow', side: 'khaki', pts: [{ x: 1000, y: 560 }, { x: 1500, y: 200 }, { x: 1900, y: 900 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 1000, y: 560 }, { x: 1606, y: 244 }, { x: 1900, y: 900 }] },
       { k: 'arrow', side: 'olive', pts: [{ x: 2420, y: 620 }, { x: 2000, y: 640 }, { x: 1750, y: 660 }] },
       { k: 'ring', side: 'khaki', x: 1560, y: 840, rx: 160, ry: 560, dash: 'dash' },
       { k: 'note', side: 'khaki', x: 1250, y: 1460, text: 'OUR MINES', size: 50, rot: -4 },
