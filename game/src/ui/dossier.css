@@ -478,3 +478,8 @@
 .setlist .codechips button.code.helpful{color:#4a5629}
 .setlist .codechips button.code.harmful{color:#b0362a}
 .setlist .codechips button.code.chaotic{color:#8a5a14}
+/* The charity tab (src/data/charity.ts): a short paragraph and one button out to the donation site. */
+.chsheet{max-width:34em}
+.chtext{font-size:16px}
+.chgo{display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;box-sizing:border-box}
+@media (min-width:821px){ .ms-card .chtext{font-size:20px} }

@@ -44,6 +44,7 @@ import { applyProgress, clearProgress, exportCode, parseCode as parseBackup } fr
 import { briefingFor, drawBriefMap } from './ui/dossier'
 import { applyTitleLook, paintTitleScene, setTitleSettings, stopTitleScene, titleSettings } from './ui/title'
 import './ui/dossier.css'
+import { CHARITY, charityLink, type CharitySettings } from './data/charity'
 import { makeGuard } from './ui/glitch'
 
 const $ = (id: string) => document.getElementById(id)!
@@ -945,7 +946,7 @@ const medalDots = (best: any) => `<span class="dmedals">${['speed', 'carnage', '
 function openMissions() {
   musicStop(); running = false; ['brief', 'qm', 'end', 'pf'].forEach(id => ($(id).hidden = true))
   const c0 = fileNo(mission); if (c0 != null) msTab = c0
-  skOpen = isSk(mission); mrOpen = false; thOpen = false; muOpen = false; ioOpen = false; stOpen = false
+  skOpen = isSk(mission); mrOpen = false; thOpen = false; muOpen = false; ioOpen = false; stOpen = false; chOpen = false
   renderMissions(); $('ms').hidden = false
 }
 /** the skirmish sheet is open in place of the campaign index */
@@ -958,6 +959,10 @@ let thOpen = false
 let muOpen = false, muPlaying = ''
 /** the Intel sheet is open in place of the campaign index, which file is showing, and the running blueprint viewer */
 let stOpen = false
+/** the charity sheet is open in place of the campaign index (src/data/charity.ts) */
+let chOpen = false
+let charity: CharitySettings = CHARITY
+const esc = (t: string) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 let ioOpen = false, ioSel = '', ioView: ReturnType<typeof mountBlueprint> | null = null
 const skFilter: SkFilter = { biome: null, goal: null, tier: null }
 try { Object.assign(skFilter, JSON.parse(localStorage.getItem('kao2-skirmish') || '{}').filter ?? {}) } catch (_) { /* */ }
@@ -1001,7 +1006,7 @@ function renderMissions() {
   const tabs = [...CAMPAIGNS.map(c => c.tab), ...(loose.length && playtest ? [ut('ops.fieldTests')] : [])]
   if (msTab >= tabs.length) msTab = 0
   renderSlips()
-  $('msTabs').hidden = skOpen || mrOpen || thOpen || muOpen || ioOpen || stOpen
+  $('msTabs').hidden = skOpen || mrOpen || thOpen || muOpen || ioOpen || stOpen || chOpen
   settingsHome()
   if (ioView) { ioView.stop(); ioView = null }
   if (!muOpen && muPlaying) { muPlaying = ''; musicStop() }
@@ -1011,6 +1016,7 @@ function renderMissions() {
   if (muOpen) { renderSoundtrack(); return }
   if (ioOpen) { renderIntel(); return }
   if (stOpen) { renderSettingsTab(); return }
+  if (chOpen) { renderCharity(); return }
   const P = progress()
   $('msTabs').innerHTML = tabs.map((t, i) => `<button type="button" class="ctab${P.chapters[i] === 'locked' ? ' locked' : ''}" role="tab" data-i="${i}" aria-selected="${i === msTab}">${t}</button>`).join('')
   $('msTabs').querySelectorAll<HTMLElement>('.ctab').forEach(b => b.addEventListener('click', () => { msTab = +b.dataset.i!; renderMissions() }))
@@ -1132,14 +1138,16 @@ function renderIntel() {
 }
 /** The operations tabs: one row of equal tabs, Campaign first. The open one is highlighted; */
 function renderSlips() {
-  const camp = !(skOpen || mrOpen || thOpen || muOpen || ioOpen || stOpen)
+  const camp = !(skOpen || mrOpen || thOpen || muOpen || ioOpen || stOpen || chOpen)
   const T: [string, string, string, boolean][] = [
     ['⬟', ut('ops.tabCampaign'), 'camp', camp], ['⚔', ut('ops.tabSkirmish'), 'sk', skOpen],
-    ['🎖', ut('ops.tabMedals'), 'mr', mrOpen], ['▶', ut('ops.tabTheater'), 'th', thOpen], ['♪', ut('ops.tabMusic'), 'mu', muOpen], ['◫', ut('ops.tabIntel'), 'io', ioOpen], ['⚙\uFE0E', ut('ops.tabSettings'), 'st', stOpen]]
+    ['🎖', ut('ops.tabMedals'), 'mr', mrOpen], ['▶', ut('ops.tabTheater'), 'th', thOpen], ['♪', ut('ops.tabMusic'), 'mu', muOpen], ['◫', ut('ops.tabIntel'), 'io', ioOpen],
+    ...(charity.show ? [[esc(charity.icon) + '\uFE0E', esc(charity.tab), 'ch', chOpen] as [string, string, string, boolean]] : []),
+    ['⚙\uFE0E', ut('ops.tabSettings'), 'st', stOpen]]
   $('msBoot').innerHTML = T.map(([ic, name, k, on]) => `<button type="button" class="optab${on ? ' on' : ''}" role="tab" data-k="${k}" aria-selected="${on}"><i>${ic}</i><span>${name}</span></button>`).join('')
   $('msBoot').querySelectorAll<HTMLElement>('.optab').forEach(b => b.addEventListener('click', () => {
     const k = b.dataset.k!
-    skOpen = k === 'sk'; mrOpen = k === 'mr'; thOpen = k === 'th'; muOpen = k === 'mu'; ioOpen = k === 'io'; stOpen = k === 'st'
+    skOpen = k === 'sk'; mrOpen = k === 'mr'; thOpen = k === 'th'; muOpen = k === 'mu'; ioOpen = k === 'io'; stOpen = k === 'st'; chOpen = k === 'ch'
     renderMissions()
   }))
 }
@@ -1149,6 +1157,13 @@ function settingsHome() { if (setList.parentElement !== $('pfSheet')) $('pfSheet
 function renderSettingsTab() {
   $('msSheet').innerHTML = `<h2 class="stencil camp-h">${ut('pause.tabSettings')}</h2>`
   setList.hidden = false; $('msSheet').appendChild(setList); settingsUi(); codesUi()
+}
+/** The charity tab: a heading, a paragraph or two, and one button out to the donation site (new browser tab). */
+function renderCharity() {
+  const link = charityLink(charity.url)
+  const paras = charity.text.split(/\n\s*\n/).map(t => t.trim()).filter(Boolean).map(t => `<p class="camp-line chtext">${esc(t).replace(/\n/g, '<br>')}</p>`).join('')
+  $('msSheet').innerHTML = `<div class="chsheet"><h2 class="stencil camp-h">${esc(charity.title)}</h2>${paras}`
+    + (link ? `<a class="skgo chgo" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${esc(charity.button)}</a>` : '') + `</div>`
 }
 function pickMission(id: string) {
   if (muPlaying) { muPlaying = ''; musicStop() }
@@ -1250,6 +1265,7 @@ newGame(loadout, true); fillBrief()
 // with Rifles 1 picked, and take new HUD settings from the lab as they change.
 const hudLab = new URLSearchParams(location.search).has('hudlab')
 const titleLab = new URLSearchParams(location.search).has('titlelab')
+const charityLab = new URLSearchParams(location.search).has('charitylab')
 if (hudLab) {
   AUD.on = false; tipsSeen = Object.fromEntries(Object.keys(TIPS).map(k => [k, 1]))
   startGame(mission.standardPowers)
@@ -1272,6 +1288,16 @@ if (hudLab) {
     if (d.wake) { if ($('title').hidden || titleAwake) { musicStop(); openTitle(); requestAnimationFrame(() => requestAnimationFrame(wakeTitle)) } else wakeTitle() }
   })
   window.parent?.postMessage({ titleReady: true }, '*')
+} else if (charityLab) {
+  // Inside the charity lab (/charity/ loads this page with ?charitylab): the Operations screen with
+  // the charity tab open, redrawn as the lab's settings change. Quiet: no music.
+  AUD.on = false
+  openMissions(); chOpen = true; renderMissions()
+  window.addEventListener('message', e => {
+    const d = e.data || {}
+    if (d.charity) { charity = d.charity; if (!charity.show && chOpen) chOpen = false; renderMissions() }
+  })
+  window.parent?.postMessage({ charityReady: true }, '*')
 } else if (labMap && missionById(labMap)) { pickMission(labMap); $('brandSub').textContent += ' · draft' }
 else openTitle()
 requestAnimationFrame(frame)
