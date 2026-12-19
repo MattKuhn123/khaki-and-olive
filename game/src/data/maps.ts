@@ -748,7 +748,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         intro: 'Four supply trucks have to get up an alpine pass to the hilltop outpost, which the enemy holds. They have dug in along the ridges above the road, and sappers will try to blow the bridge. At least two trucks must arrive, and the outpost must be under our control when they do.',
         tip: 'Send squads to the ridges ahead of the trucks, and hold the bridge in C2.',
       },
-      medals: { speed: [540, 720], carnage: [1200, 900, 600], thrift: [1, 3, 5] },
+      medals: { speed: [480, 540], carnage: [820, 750, 600], thrift: [10, 12, 15] },
       powers: ['uav', 'smoke', 'supply', 'arty', 'para'],
       standardPowers: ['smoke', 'arty', 'supply'],
       seeds: { map: 2024, ground: 2024 },
