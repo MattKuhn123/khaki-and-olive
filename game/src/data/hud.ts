@@ -50,7 +50,7 @@ export const HUD = {
     // squad chatter folds repeats together and is thinned out.
     pinPhone: 1,        // red lines that stick at the top of the phone strip
     pinLaptop: 2,       // ...and of the laptop log
-    actHold: 10,        // seconds a red line sticks (flares and drills stay until dealt with)
+    actHold: 10,        // seconds a red line sticks (flares stay until dealt with)
     chatGap: 3,         // seconds: a new chatter line after a shorter wait than this is skipped
     chatMerge: 6,       // seconds: the same kind of chatter this soon folds into the last line ("Contact, C3, D4!")
   },

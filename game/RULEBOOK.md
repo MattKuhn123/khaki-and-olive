@@ -29,29 +29,6 @@ Regenerate with `npm run rulebook`.
 - ✓ Goes dark for good once the rig is destroyed
 - ✓ The rig shows up as a target marked as the rig
 
-## Boot camp: the tutorial
-
-- ✓ Each drill waits for the player: nothing happens until the order is given
-- ✓ A player who does as Command says gets through all 10 drills in order (controls, attack, rifles, post, tank, engineer, nest, flare, air, defend) and wins
-- ✓ The coach points at the right button: Rifles 1 first, then the sector to attack
-- ✓ "Hold a spot" wants a fresh order: the circle Rifles 1 already holds from the first drill does not count
-- ✓ "Choose where they arrive": the mast becomes a second post, and fresh riflemen come in there only once you tap its tag
-- ✓ Bazookas lost to the tank are replaced, so the drill can never get stuck
-- ✓ The first drill teaches the controls: move the map, zoom, pick a squad, unpick it, in that order of hints
-- ✓ No surprise flares: the only flare is the drill's own
-- ✓ It cannot be lost, and it has no quartermaster: the powers it teaches are issued
-
-## Boot camp is made of data the map lab edits
-
-- ✓ The drills run in the order the data lists them: put Defend first and it comes first
-- ✓ A drill taken out of the list is skipped, and the drill counter counts what is left
-- ✓ Command says the drill's own lines, with {sector} filled in where its olive stand
-- ✓ The radio strip's hints are the drill's own tips, with {Tap} and {Hold} left for the screen to fill in
-- ✓ "Play from this drill" starts boot camp at that drill
-- ✓ The engineer drill needs a gate on the map; with none it is skipped
-- ✓ Every drill has a hint for each moment the lab names, and no others
-- ✓ Boot camp has its own copy of the ground: moving Sandbox's rocks leaves boot camp alone
-
 ## Briefing marks: drawing them in the Map lab
 
 - ✓ Every mission has a briefing folder with orders, and its marks sit on or just off its map
@@ -86,6 +63,14 @@ Regenerate with `npm run rulebook`.
 - ✓ Clearing chapters opens their words
 - ✓ The campaign lab can set what a chapter unlocks, and a word no chapter lists is open from the start
 - ✓ With no lab setting the spread is used, and playtest opens everything
+
+## One infantry body
+
+- ✓ Every man on foot has the infantry body and names his weapon
+- ✓ Older rows that named the weapon as the body still work
+- ✓ Usual stances: rifle kneels to fire, MG lies down, flamer stands
+- ✓ A unit can take its own stance, and dropping it goes back
+- ✓ The firing rifleman is the same whether drawn as aiming or as prone-flagged
 
 ## Cheat codes: typing and listing
 
@@ -123,6 +108,11 @@ Regenerate with `npm run rulebook`.
 ## Cheat codes: found in the console
 
 - ✓ Clicking the Codes box prints every valid code with console.log
+
+## code words found by winning skirmishes
+
+- ✓ Never gives BRASS, and gives every other word
+- ✓ Gives a word not found yet while any are left, then any word
 
 ## Pillboxes
 
@@ -295,7 +285,9 @@ Regenerate with `npm run rulebook`.
 - ✓ The campaign lab can rewrite the whole campaign: new chapters, missions moved, slots taken out
 - ✓ The campaign lab can also cut the campaign down to fewer chapters
 - ✓ Every lab with Copy settings also has Send to game
-- ✓ The issue link carries the changes when they fit (7500 characters); bigger sends go by clipboard
+- ✓ The issue link carries the changes (7500 characters): readable when they fit, packed when not
+- ✓ Only sends too big even packed go by clipboard, and the pasted block reads back, fenced or bare
+- ✓ Pasting a lab's Copy settings text instead says so in a plain sentence (issue #244)
 
 ## Radio lines and map words: one file the radio lab can reword
 
@@ -439,9 +431,8 @@ Regenerate with `npm run rulebook`.
 
 - ✓ The map lab sends only what changed: moving a rock and editing a wave fits in the Send to game link
 - ✓ Adding cover or taking a man out of a squad sends just that item, not the whole list
-- ✓ Boot camp's drills go back to the game too: a reworded line, two drills swapped, a man moved
 
-## The game's own maps (whatever the map lab makes of them) › Operation Sandbox
+## The game's own maps (whatever the map lab makes of them) › Operation Fox
 
 - ✓ Loads and plays: nobody has won or lost at the start, and it runs a minute without a hitch
 - ✓ Has a goal: an objective to take or a job to do, and a khaki start
@@ -578,7 +569,7 @@ Regenerate with `npm run rulebook`.
 
 - ✓ Health: rifle 100, mg 110, bazooka 100, flame 130, tank 520, ltank 300, engineer 90
 - ✓ Speed in px per second (men walk x0.9 of it on a Move): rifle 26, mg 22, bazooka 25, flame 35, tank 30, ltank 38, engineer 26
-- ✓ Sight: an enemy standing still is spotted at x0.9 of it: rifle 200, mg 220, bazooka 210, flame 180, tank 230, ltank 220, engineer 190
+- ✓ Sight: an enemy standing still is spotted at x0.9 of it: rifle 200, mg 220, bazooka 210, flame 180, tank 245, ltank 245, engineer 190
 - ✓ Profile: how easy each one is to hit (machine gunners lie prone): rifle 1, mg 0.6, bazooka 1, flame 1.1, tank 1, ltank 1, engineer 1
 - ✓ Size: nobody stands closer than their two sizes added up (rifle 5, mg 5, bazooka 5, flame 5, tank 16, ltank 13, engineer 5)
 
@@ -650,7 +641,7 @@ Regenerate with `npm run rulebook`.
 - ✓ A rifle squad comes only for an empty rifle place on the map's roster: two places, two squads
 - ✓ A roster holds at most 6 squads, riflemen and specials together; the rest are dropped
 - ✓ Every squad is named by its type and a number: Rifles 1, Rifles 2... tagged R1, R2... on the map, like MG 1 (M1) or Tank 1 (T1)
-- ✓ Riflemen are tuned like any special: their card and requisition line say "Riflemen" with the hint "Cheap grunts, arrive on their own", and a new name carries into the field
+- ✓ Riflemen are tuned like any special: their card and requisition line say "Riflemen" with the hint "Generalist", and a new name carries into the field
 - ✓ A wiped-out rifle squad is gone for good: its card disappears
 - ✓ Losing riflemen does not count against Thrift
 - ✓ Riflemen lob grenades at a tank that gets close: grunts can kill armor, slowly
@@ -842,7 +833,7 @@ Regenerate with `npm run rulebook`.
 - ✓ Starting the same mission again paints its ground fresh, so a wiped picture never shows as a black map
 - ✓ The ground is painted again when the browser says it restored a wiped canvas, mid-game too
 - ✓ Coming back to the page from another app paints the ground again
-- ✓ Abandoning one mission and starting another (Boot camp too) paints the new ground fresh
+- ✓ Abandoning one mission and starting another (Frostbite) paints the new ground fresh
 - ✓ The map checks its ground about once a second and paints it again if the browser quietly wiped it
 - ✓ It also notices when the screen-sized copy of the ground was wiped, not just the full map picture
 - ✓ The fog's ready-made sight holes are made again whenever the ground is (a phone may wipe them too)

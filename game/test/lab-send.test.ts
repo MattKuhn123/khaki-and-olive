@@ -67,7 +67,7 @@ describe('Lab changes: writing them into the data files', () => {
   it('only the data files can be changed: src/data and src/missions', () => {
     const body = (file: string) => '```json\n' + JSON.stringify({ lab: 'x', edits: [{ file, path: ['A', 'b'], value: 1 }] }) + '\n```'
     expect(() => readPatch(body('src/data/stats.ts'))).not.toThrow()
-    expect(() => readPatch(body('src/missions/bootcamp.ts'))).not.toThrow()
+    expect(() => readPatch(body('src/missions/custom.ts'))).not.toThrow()
     for (const bad of ['src/sim/sim.ts', '../.github/workflows/rebuild.yml', 'src/data/../sim/sim.ts', 'package.json']) expect(() => readPatch(body(bad))).toThrow()
   })
   it('the changes are read from the issue\'s json block, or from a bare paste of the json', () => {
@@ -170,7 +170,7 @@ describe('Lab changes: the real data files', () => {
   it('only sends too big even packed go by clipboard, and the pasted block reads back, fenced or bare', async () => {
     // random numbers barely pack
     let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) % 100000
-    const huge: Edit[] = [{ file: 'src/data/maps.ts', path: ['MAPS', 'bootcamp', 'obstacles'], value: Array.from({ length: 2000 }, () => ({ x: rnd(), y: rnd() })) }]
+    const huge: Edit[] = [{ file: 'src/data/maps.ts', path: ['MAPS', 'custom', 'obstacles'], value: Array.from({ length: 2000 }, () => ({ x: rnd(), y: rnd() })) }]
     const c = await issueFor('maps', 'Map lab', huge)
     expect(c.onClipboard).toBe(true)
     expect(c.url.length).toBeLessThan(MAX_URL)

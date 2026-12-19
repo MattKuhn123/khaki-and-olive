@@ -77,8 +77,6 @@
 .dossier .manual td{border-top:1px dashed var(--rule);font-size:13px}
 .dossier .manual td:first-child{color:#231f12}
 .dossier .manual kbd{color:#231f12;border-color:var(--rule)}
-.dossier .howto div{background:var(--paper-2);border:1px solid var(--rule);color:#231f12}
-.dossier .howto b{color:var(--pencil-k);font-family:var(--f-pencil)}
 .brief-card:not(.manual-mode) .btabs,.brief-card:not(.manual-mode) .bpage,.brief-card:not(.manual-mode) #bPrev,.brief-card.manual-mode #bQuick,.brief-card.manual-mode #bManual{display:none!important}
 
 /* quartermaster: requisition form QM-7 */
@@ -172,8 +170,6 @@
 /* Phone strip: a red line wraps so its sector and ask are never cut off; chatter below it gets clipped instead.
    A where-to-tap cue wins: then the red line keeps to one line so the cue still shows. */
 @media (max-width:820px){ .radio.hasact{justify-content:flex-start} .radio div.act{white-space:normal;flex:none} .radio.hascue div.act{white-space:nowrap} }
-/* Boot camp: every line is an instruction, so nothing is cut: lines wrap and the strip grows (the map above shrinks a little, nothing covers it). */
-@media (max-width:820px){ .radio.wrapall{height:auto;min-height:calc(var(--radio-lines,2) * 1.4em + 9px)} .radio.wrapall div,.radio.wrapall.hascue div.act{white-space:normal;flex:none} }
 @media (max-width:820px){ .radio{border-top:0;background:var(--paper-2);box-shadow:inset 0 -3px 0 var(--manila)} .radio div,.radio div.old{background:none} }
 @media (min-width:821px){
   .box-radio .radio{font-size:var(--radio-fs-lap,13.5px);gap:3px}
@@ -201,17 +197,13 @@
 .squad.allcard .sq-name{font-family:var(--f-display)}
 .cb .sub{font-family:var(--f-display);font-size:11px}
 
-/* Operations tabs: Campaign, Skirmish, Boot camp, Medals, Theater, Music, Intel, one row of equal tabs */
+/* Operations tabs: Campaign, Skirmish, Medals, Theater, Music, Intel, one row of equal tabs */
 .optabs{flex:none;display:flex;gap:2px;margin-bottom:8px}
 .optab{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 1px 4px;border:1px solid var(--rule);border-radius:6px;background:var(--manila-2);color:#231f12;font:400 9px var(--f-display);letter-spacing:-.02em;cursor:pointer;opacity:.85;-webkit-tap-highlight-color:transparent}
 .optab i{font:normal 15px/1 var(--f-type)}
 .optab span{white-space:nowrap;position:relative}
 .optab.on{background:var(--paper);opacity:1;border-color:#231f12;box-shadow:0 2px 0 #231f12}
 .optab{position:relative}
-.optab-dot{position:absolute;top:3px;right:3px;width:6px;height:6px;border-radius:50%;background:var(--pencil-o)}
-/* Boot camp's pointer at the next button to press */
-.coach{position:relative;z-index:2;outline:3px solid #f2d27a!important;outline-offset:-3px;animation:coachGlow .7s ease-in-out infinite alternate}
-@keyframes coachGlow{to{outline-color:rgba(242,210,122,.25)}}
 
 /* ---------- title screen (2026-12-08): painted scene + big stencil title ---------- */
 #title{position:fixed;inset:0;height:var(--vvh,100dvh);z-index:40;background:#1d1b14;overflow:hidden;cursor:pointer;user-select:none;-webkit-user-select:none;transition:opacity var(--t-fade,.45s) ease-in}
@@ -332,7 +324,7 @@
   .qm-card .qrow{padding:5px 0} .qm-card .qrow b{font-size:19px} .qm-card .form h1{font-size:28px;margin:4px 0}
 }
 
-/* Skirmish: a second slip under Boot camp, and its sheet of choices in place of the campaign index */
+/* Skirmish: a second slip, and its sheet of choices in place of the campaign index */
 .skback{color:var(--pencil-k);font:inherit;letter-spacing:inherit;text-transform:uppercase;padding:0}
 .skrow{margin:10px 0 0}
 .skchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
@@ -367,7 +359,7 @@
   #pf .dsr-nav button:not(.go){flex:1 1 0;min-height:38px;font-size:14px;opacity:.8}
 }
 
-/* laptop: the operations list never scrolls. Boot camp and Skirmish sit side by side, and missions run two to a row */
+/* laptop: the operations list never scrolls. Skirmish sits beside the campaign, and missions run two to a row */
 @media (min-width:821px){
   .ms-card #msSheet{display:grid;grid-template-columns:1fr 1fr;column-gap:44px;align-content:start}
   .ms-card #msSheet > :not(.op):not(.mrrow){grid-column:1 / -1}

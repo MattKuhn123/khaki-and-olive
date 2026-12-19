@@ -3,8 +3,7 @@
 // wiped that picture in the meantime (phones do, to save memory) nothing ever painted it again.
 import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { rangeSandbox as sandbox } from './test-range'
-import { bootcamp } from '../src/missions/bootcamp'
+import { rangeFrostbite as frostbite, rangeSandbox as sandbox } from './test-range'
 import { Sim } from '../src/sim/sim'
 import { makeGuard } from '../src/ui/glitch'
 
@@ -60,16 +59,16 @@ describe('Playing a mission again', () => {
     for (const f of docListeners.visibilitychange ?? []) f()
     expect(rend.terrain).not.toBe(before)
   })
-  it('abandoning one mission and starting another (Boot camp too) paints the new ground fresh', () => {
+  it('abandoning one mission and starting another (Frostbite) paints the new ground fresh', () => {
     const rend = new Renderer(fakeCanvas() as any)
     rend.setSim(game(), true)
     ;(rend.terrain as any as FakeCanvas).wiped = true
-    rend.setSim(game(bootcamp), true) // Abandon operation -> Boot camp
+    rend.setSim(game(frostbite), true) // Abandon operation -> another one
     expect((rend.terrain as any as FakeCanvas).wiped).toBeUndefined()
   })
   it('the map checks its ground about once a second and paints it again if the browser quietly wiped it', () => {
     const rend = new Renderer(fakeCanvas() as any)
-    rend.setSim(game(bootcamp), true)
+    rend.setSim(game(frostbite), true)
     expect(rend.checkGround(0)).toBe(false) // all there: nothing to do
     ;(rend.terrain as any as FakeCanvas).wiped = true
     expect(rend.checkGround(500)).toBe(false) // not yet: once a second is plenty

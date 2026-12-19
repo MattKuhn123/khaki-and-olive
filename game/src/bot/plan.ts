@@ -58,7 +58,7 @@ export interface Plan {
   map: string
   /** Old plans only: powers are now the map's Issued set (map lab Mission tab), so this is ignored. */
   powers?: PowerId[]
-  /** Old plans only: fresh squads arrive on their own now (reserves). Only maps that switch that off (boot camp) still call riflemen for the plan, unless this is false. */
+  /** Old plans only: fresh squads arrive on their own now (reserves). Only maps that switch that off still call riflemen for the plan, unless this is false. */
   autoRifles?: boolean
   steps: Step[]
 }

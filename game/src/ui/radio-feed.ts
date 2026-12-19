@@ -60,7 +60,7 @@ export class RadioFeed {
     return tier
   }
 
-  /** A sticky line's business is over: the flare was answered or burned out, the drill was done. */
+  /** A sticky line's business is over: the flare was answered or burned out. */
   done(key: string) { this.pinned = this.pinned.filter(p => p.key !== key) }
 
   /** Drop red lines whose time is up. Returns true if anything changed. */

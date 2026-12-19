@@ -117,9 +117,6 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
 #bShort h2{margin:8px 0 4px}
 #bShort p{font-size:17px;line-height:1.4;margin:6px 0}
 #bShort .tip{color:var(--khaki);font-size:15px}
-.howto{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0 8px}
-.howto div{background:var(--panel-2);border:1px solid var(--line);border-radius:3px;padding:8px 6px;text-align:center;font:600 14px var(--f-body);letter-spacing:.04em;text-transform:uppercase}
-.howto b{display:block;font:400 22px var(--f-display);color:var(--khaki);line-height:1.1}
 .linkbtn{background:none;border:0;padding:4px 0 0;font:500 12px var(--f-mono);color:var(--muted);cursor:pointer;text-decoration:underline}
 .report h2{margin:2px 0 2px}
 .report .sub{margin:0 0 8px}
@@ -181,6 +178,7 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
 .manual th,.manual td{text-align:left;padding:6px;border-top:1px solid var(--line);vertical-align:top}
 .manual th{font:600 11px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .manual td:first-child{font-weight:700;color:var(--khaki);white-space:nowrap}
+.manual table.orders td:first-child{white-space:normal;width:36%}
 .manual ul{padding-left:18px;margin:6px 0}
 .manual li{font-size:15px}
 .st-agg{color:var(--alert)!important}.st-cau{color:var(--khaki)!important}.st-ste{color:#9fb7c9!important}
@@ -419,10 +417,17 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
       <tr><td data-ui="manual.tankName"></td><td data-ui="manual.tankCounters"></td></tr>
       <tr><td data-ui="manual.flameName"></td><td data-ui="manual.flameCounters"></td></tr>
     </table></div><p class="sub" data-ui="manual.reinforcements"></p></section>
-    <section class="bpage manual" data-p="2" hidden><h3 data-ui="manual.ordersTitle"></h3><div class="howto"><div><b>1</b><span data-ui="manual.step1"></span></div><div><b>2</b><span data-ui="manual.step2"></span></div><div><b>3</b><span data-ui="manual.step3"></span></div></div><p class="sub" data-ui="manual.ordersBody"></p><div class="tablewrap"><table>
-      <tr><th data-ui="manual.orderHead"></th><th data-ui="manual.whatHead"></th></tr>
-      <tr><td data-ui="manual.spotName"></td><td data-ui="manual.spotWhat"></td></tr>
-      <tr><td data-ui="manual.escortName"></td><td data-ui="manual.escortWhat"></td></tr>
+    <section class="bpage manual" data-p="2" hidden><h3 data-ui="manual.ordersTitle"></h3><div class="tablewrap"><table class="orders">
+      <tr><th data-ui="manual.doesHead"></th><th data-ui="manual.howHead"></th></tr>
+      <tr><td data-ui="manual.selOneWhat"></td><td data-ui="manual.selOneHow"></td></tr>
+      <tr><td data-ui="manual.selAreaWhat"></td><td data-ui="manual.selAreaHow"></td></tr>
+      <tr><td data-ui="manual.selTypeWhat"></td><td data-ui="manual.selTypeHow"></td></tr>
+      <tr><td data-ui="manual.selAllWhat"></td><td data-ui="manual.selAllHow"></td></tr>
+      <tr><td data-ui="manual.orderWhat"></td><td data-ui="manual.orderHow"></td></tr>
+      <tr><td data-ui="manual.escortWhat"></td><td data-ui="manual.escortHow"></td></tr>
+      <tr><td data-ui="manual.unpickWhat"></td><td data-ui="manual.unpickHow"></td></tr>
+      <tr><td data-ui="manual.panWhat"></td><td data-ui="manual.panHow"></td></tr>
+      <tr><td data-ui="manual.zoomWhat"></td><td data-ui="manual.zoomHow"></td></tr>
     </table></div></section>
     <section class="bpage manual" data-p="3" hidden><h3 data-ui="manual.supportTitle"></h3><p class="sub" data-ui="manual.supportBody"></p><p class="sub" data-ui="manual.aiming"></p><p class="sub" data-ui="manual.flares"></p><div class="tablewrap"><table id="bPowers"></table></div></section>
     </div>
