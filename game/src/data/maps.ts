@@ -2188,7 +2188,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         { k: 'cliff', w: 26, pts: [{ x: 1120, y: 1020 }, { x: 1000, y: 1250 }, { x: 950, y: 1610 }] },
         { k: 'cliff', w: 26, pts: [{ x: 400, y: 700 }, { x: 600, y: 800 }, { x: 650, y: 1050 }, { x: 500, y: 1200 }] },
         { k: 'cliff', w: 26, pts: [{ x: 1900, y: 700 }, { x: 2100, y: 820 }, { x: 2150, y: 1050 }] },
-        { k: 'road', w: 13, pts: [{ x: 750, y: 560 }, { x: 600, y: 900 }, { x: 560, y: 1000 }] },
+        { k: 'road', w: 13, pts: [{ x: 750, y: 560 }, { x: 362, y: 662 }, { x: 246, y: 847 }, { x: 560, y: 1000 }] },
       ],
       areas: [
         { k: 'water', pts: [{ x: 394, y: 1200 }, { x: 367, y: 1281 }, { x: 250, y: 1305 }, { x: 147, y: 1271 }, { x: 85, y: 1200 }, { x: 133, y: 1120 }, { x: 250, y: 1079 }, { x: 366, y: 1120 }] },
@@ -2309,7 +2309,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         intro: 'Three trucks, one road down the pass to the Pass Station. Halfway, the enemy has dropped a line of steel across the road from cliff to cliff. Their tanks sit behind it. Our engineers can blow a gap in eight seconds, and the moment they do, the road is open both ways. Get the rockets ready first.',
         tip: 'Men walk through tank traps. Get bazookas through the line before the engineers start.',
       },
-      medals: { speed: [420, 580], carnage: [900, 600, 350], thrift: [1, 3, 5] },
+      medals: { speed: [630, 580], carnage: [580, 550, 350], thrift: [10, 15, 20] },
       roster: [
         { id: 'rifles', start: true },
         { id: 'rifles', start: true },
@@ -2351,7 +2351,6 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         { k: 'bags', x: 1110, y: 820, w: 10, h: 70 },
         { k: 'bags', x: 1380, y: 680, w: 10, h: 70 },
         { k: 'bags', x: 1400, y: 840, w: 10, h: 70 },
-        { k: 'bld', x: 450, y: 380, w: 60, h: 44 },
         { k: 'bags', x: 400, y: 500, w: 140, h: 10 },
         { k: 'bld', x: 500, y: 1120, w: 60, h: 44 },
         { k: 'bags', x: 460, y: 1240, w: 140, h: 10 },
@@ -2433,6 +2432,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         { k: 'scrub', x: 1079, y: 321, r: 24 },
         { k: 'scrub', x: 561, y: 1396, r: 22 },
         { k: 'rock', x: 1115, y: 1280, r: 21 },
+        { k: 'rock', x: 698, y: 1193, r: 20 },
         { k: 'rock', x: 698, y: 1193, r: 20 },
         { k: 'rock', x: 681, y: 1223, r: 20 },
         { k: 'rock', x: 674, y: 1329, r: 20 },
