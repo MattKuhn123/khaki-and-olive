@@ -1593,6 +1593,8 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         { k: 'scrub', x: 1007, y: 1554, r: 27 },
         { k: 'scrub', x: 787, y: 266, r: 21 },
         { k: 'rock', x: 1564, y: 1074, r: 24 },
+        { k: 'rock', x: 646, y: 688, r: 20 },
+        { k: 'rock', x: 682, y: 681, r: 20 },
       ],
       points: [
         { id: 'start', name: 'Landing', x: 260, y: 1480, r: 60, owner: 'khaki', base: true },
@@ -1625,7 +1627,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         intro: 'Four trucks, one bayou road, north-east to the Landing Stage. North of the river the enemy has armor, and two bridges bring it down onto our road. Both are wired, and both are guarded: a pillbox on the far bank, sandbags at the near end. Clear a bridge and blow it. Blow both and their tanks have no way across.',
         tip: 'Engineers on a bridge blow it. Everyone on it goes in the river. Clear the guards first.',
       },
-      medals: { speed: [250, 330], carnage: [900, 600, 350], thrift: [1, 3, 5] },
+      medals: { speed: [250, 330], carnage: [450, 400, 350], thrift: [5, 8, 10] },
       roster: [
         { id: 'rifles', start: true },
         { id: 'rifles', start: true },
@@ -2357,7 +2359,6 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         { k: 'bags', x: 1110, y: 820, w: 10, h: 70 },
         { k: 'bags', x: 1380, y: 680, w: 10, h: 70 },
         { k: 'bags', x: 1400, y: 840, w: 10, h: 70 },
-        { k: 'bld', x: 200, y: 650, w: 70, h: 50 },
         { k: 'bld', x: 2000, y: 650, w: 60, h: 46, enter: true },
         { k: 'bld', x: 1900, y: 1000, w: 60, h: 46, enter: true },
         { k: 'rock', x: 648, y: 417, r: 25 },
@@ -2435,6 +2436,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         { k: 'scrub', x: 1079, y: 321, r: 24 },
         { k: 'scrub', x: 561, y: 1396, r: 22 },
         { k: 'rock', x: 1115, y: 1280, r: 21 },
+        { k: 'rock', x: 698, y: 1193, r: 20 },
         { k: 'rock', x: 698, y: 1193, r: 20 },
         { k: 'rock', x: 698, y: 1193, r: 20 },
         { k: 'rock', x: 698, y: 1193, r: 20 },
