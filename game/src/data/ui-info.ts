@@ -10,7 +10,7 @@ export interface UiGroupInfo { title: string; note: string; lines: Record<string
 export const UI_SAMPLE: Record<string, string> = {
   x: '2', n: '3', label: 'Rifles 2', secs: '12', num: 'II', total: 'IV', tab: 'Desert', name: 'Well', biome: 'Desert', done: '4', code: 'DUNE-0042',
   tip: 'Keep the tank behind the MGs.', clock: '03:25', level: 'loud', list: 'speed, carnage', on: '3', t: '2:30', power: 'Airstrike',
-  squad: 'Rifles 1', text: 'Tap a squad.', Tap: 'Tap', tap: 'tap', 'drag on': 'drag on', 'Drag on': 'Drag on',
+  squad: 'Rifles 1', text: 'Tap a squad.', Tap: 'Tap', tap: 'tap', 'drag on': 'drag on', 'Drag on': 'Drag on', word: 'KABOOM',
 }
 /** What each blank stands for, for the lab's help line. */
 export const UI_BLANK_HELP: Record<string, string> = {
@@ -19,7 +19,7 @@ export const UI_BLANK_HELP: Record<string, string> = {
   done: 'operations done', code: 'a battle code', tip: "the mission's tip", clock: 'the battle clock', level: 'a setting, like loud',
   list: 'the medals, comma-separated', on: 'how many are earned', t: 'a time like 2:30', power: "a support power's name", squad: "a squad's name",
   text: "the drill's line", Tap: 'Tap or Click, by device', tap: 'tap or click, by device', 'drag on': 'drag on or right-drag on, by device',
-  'Drag on': 'Drag on or Right-drag on, by device',
+  'Drag on': 'Drag on or Right-drag on, by device', word: 'a cheat code word, like KABOOM',
 }
 /** Words the game swaps for the device, in any text, as well as the blanks each word lists. */
 export const DEVICE_WORDS = ['tap', 'Tap', 'drag on', 'Drag on']
@@ -111,11 +111,11 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
     },
   },
   cheats: {
-    title: 'Cheat codes', note: 'The Codes box in Settings (in the pause screen) and the marks that show a code is on. Any code on means nothing is saved for that battle.',
+    title: 'Cheat codes', note: 'The code word box in Settings (in the pause screen) and the marks that show a code is on. Any code on means nothing is saved for that battle.',
     lines: {
-      label: 'Beside the Codes box in Settings', hint: 'Greyed text in the empty box', add: 'Button beside the box', unknown: 'A typed word that is not a code',
+      label: 'Name of the code word box in Settings', hint: 'Greyed text in the empty box', add: 'Button beside the box', unknown: 'A typed word that is not a code word',
       on: ['A code was switched on', 'name'], off: ['A code was switched off', 'name'], none: 'Under the box when no code is on',
-      mark: 'Small mark on the operations screen while any code is on', nothingSaved: 'On the report when any code was on',
+      mark: 'Small mark on the operations screen while any code is on', nothingSaved: 'On the report when any code was on', found: ['Last line of the report after a skirmish win: the code word it gave', 'word'],
     },
   },
   backup: {

@@ -31,3 +31,10 @@ export function parseCheat(word: string): CheatId | null {
 }
 /** DICEROLL never rolls itself or BRASS (a menu code has nothing to roll). */
 export const DICE_POOL: CheatId[] = CHEAT_IDS.filter(c => c !== 'DICEROLL' && c !== 'BRASS')
+/** Words a skirmish win can give away: every code but BRASS (that one stays a secret). */
+export const FINDABLE: CheatId[] = CHEAT_IDS.filter(c => c !== 'BRASS')
+/** The code word a skirmish win gives: a random one not found yet, or any once all are found. */
+export function discoverCheat(found: readonly string[], rand: () => number = Math.random): CheatId {
+  const fresh = FINDABLE.filter(c => !found.includes(c)), pool = fresh.length ? fresh : FINDABLE
+  return pool[Math.floor(rand() * pool.length) % pool.length]
+}

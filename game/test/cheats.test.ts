@@ -1,7 +1,7 @@
 // Cheat codes: words typed into the Codes box in Settings. Some help, some hurt, some are just chaos (data/cheats.ts).
 // Any code on = nothing is saved for that battle. Codes change the battle, so a saved game keeps when they were switched.
 import { describe, expect, it } from 'vitest'
-import { CHEAT, CHEAT_IDS, CHEAT_KIND, DICE_POOL, parseCheat, type CheatId } from '../src/data/cheats'
+import { CHEAT, CHEAT_IDS, CHEAT_KIND, DICE_POOL, discoverCheat, FINDABLE, parseCheat, type CheatId } from '../src/data/cheats'
 import { LINES } from '../src/data/lines'
 import { orders } from '../src/sim/replay'
 import { arena, place, run } from './helpers'
@@ -118,5 +118,20 @@ describe('Cheat codes: found in the console', () => {
     const { readFileSync } = await import('node:fs')
     const src = readFileSync('src/main.ts', 'utf8')
     expect(src).toMatch(/\$\('codeIn'\)\.addEventListener\('focus', \(\) => console\.log\([^\n]*CHEAT_IDS/)
+  })
+})
+
+describe('code words found by winning skirmishes', () => {
+  it('never gives BRASS, and gives every other word', () => {
+    expect(FINDABLE).not.toContain('BRASS')
+    expect(FINDABLE.length).toBe(CHEAT_IDS.length - 1)
+    const seen = new Set<string>()
+    for (let i = 0; i < 200; i++) seen.add(discoverCheat([], () => i / 200))
+    expect([...seen].sort()).toEqual([...FINDABLE].sort())
+  })
+  it('gives a word not found yet while any are left, then any word', () => {
+    const allButOne = FINDABLE.filter(c => c !== 'KABOOM')
+    for (let i = 0; i < 20; i++) expect(discoverCheat(allButOne, Math.random)).toBe('KABOOM')
+    for (let i = 0; i < 20; i++) expect(FINDABLE).toContain(discoverCheat(FINDABLE, Math.random))
   })
 })
