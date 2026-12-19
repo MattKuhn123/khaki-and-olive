@@ -149,17 +149,18 @@ export const UI = {
     damaged: 'That code is damaged.',
     full: 'No room left on this device.',
   },
-  /** Cheat codes: the Codes box in Settings, and the marks that show they are on. */
+  /** Cheat codes (called code words, so they don't read as save codes): the box in Settings, and the marks that show they are on. */
   cheats: {
-    label: 'Codes',
-    hint: 'Enter a code',
+    label: 'Code words',
+    hint: 'Enter a code word',
     add: 'Add',
-    unknown: 'Not a code.',
+    unknown: 'Not a code word.',
     on: '{name} on',
     off: '{name} off',
-    none: 'No codes on',
-    mark: 'Codes on',
-    nothingSaved: 'Codes were on: nothing was saved.',
+    none: 'No code words on',
+    mark: 'Code words on',
+    nothingSaved: 'Code words were on: nothing was saved.',
+    found: 'Code word discovered: {word}',
   },
   backup: {
     open: 'Save',

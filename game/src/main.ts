@@ -22,7 +22,7 @@ import { Renderer } from './render/renderer'
 import { icon } from './ui/icons'
 import { unitIconCanvas } from './ui/unit-icon'
 import { HUD, type HudSettings } from './data/hud'
-import { CHEAT_IDS, CHEAT_KIND, parseCheat, type CheatId } from './data/cheats'
+import { CHEAT_IDS, CHEAT_KIND, discoverCheat, parseCheat, type CheatId } from './data/cheats'
 import { applyHud } from './ui/hud-apply'
 import { stepLevel } from './ui/zoom-levels'
 import { isDoubleTap, sameType, sweepRadius, sweptSquads } from './ui/sweep'
@@ -60,6 +60,9 @@ try { codes = (JSON.parse(localStorage.getItem('kao-codes') || '[]') as string[]
 const saveCodes = () => { try { localStorage.setItem('kao-codes', JSON.stringify(codes)) } catch (_) { /* */ } }
 /** BRASS opens every operation, skirmish setting, song and Intel file (the real medals stay as they are) */
 const brass = () => codes.includes('BRASS')
+/** code words given away by skirmish wins so far (each win gives one not found yet; see discoverCheat) */
+let foundWords: string[] = []
+try { foundWords = JSON.parse(localStorage.getItem('kao-codewords') || '[]') } catch (_) { /* private mode */ }
 const rend = new Renderer(cv); rend.maxDpr = SHARP[sharpAt].dpr; rend.useLevels = true // two fixed zoom levels (src/ui/zoom-levels.ts)
 // how the controls are laid out (src/data/hud.ts); the HUD lab swaps in its own copy live
 let hud: HudSettings = HUD
@@ -470,6 +473,10 @@ function endGame(result: 'win' | 'lose') {
   })
   if (mission.coach) { $('medals').innerHTML = ''; $('ribbons').innerHTML = ''; $('ribCount').textContent = '' }
   $('bestNote').textContent = isSk(mission) ? '' : sim.cheated ? ut('cheats.nothingSaved') : [news.length ? ut('report.newBest', { list: news.join(', ') }) : '', ...opened.map(o => o + '!'), ...intelNew].filter(Boolean).join(' · ')
+  // a clean skirmish win gives away a code word (never BRASS)
+  const word = win && isSk(mission) && !sim.cheated ? discoverCheat(foundWords) : null
+  if (word) { foundWords = [...new Set([...foundWords, word])]; try { localStorage.setItem('kao-codewords', JSON.stringify(foundWords)) } catch (_) { /* */ } }
+  $('codeWord').hidden = !word; $('codeWord').innerHTML = word ? ut('cheats.found', { word: `<b>${word}</b>` }) : ''
   $('endMissions').textContent = ut(isSk(mission) ? 'report.skirmish' : 'report.operations'); $('skNew').hidden = !isSk(mission)
   // winning the flagged finale plays the ending; the report follows it
   if (win && !isSk(mission) && !mission.coach && finaleId(CAMPAIGNS) === mission.id) { const frame = grabFrame(); setTimeout(() => startEnding(true, frame), ENDING.delay * 1000) }
