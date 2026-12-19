@@ -4,13 +4,13 @@
 import { BRIEFINGS, type Briefing, type Mark } from '../data/briefings'
 import type { MissionDef } from '../missions/types'
 import type { Sim } from '../sim/sim'
-import { briefHtml } from './brief-html'
 
 export const PENCIL = { khaki: '#2f5d8a', olive: '#b0362a' } as const
 
-/** The mission's briefing: its marks (none unless it has an entry) and its one briefing text as HTML (story, then the objective bullets). */
+/** The mission's briefing: its marks (none unless it has an entry) and its one briefing text as HTML
+ *  (story, then the objective bullets), without the name heading: the folder prints the name itself. */
 export function briefingFor(m: MissionDef): { html: string; marks: Mark[] } {
-  return { html: briefHtml(m.briefing.intro), marks: BRIEFINGS[m.id]?.marks ?? [] }
+  return { html: m.briefing.intro.replace(/^\s*<h2>.*?<\/h2>/, ''), marks: BRIEFINGS[m.id]?.marks ?? [] }
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)

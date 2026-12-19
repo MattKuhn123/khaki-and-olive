@@ -840,7 +840,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       tape: { x: 620, y: 800, w: 300, h: 140 },
       entries: [{ x: 760, y: 15 }, { x: 15, y: 300 }, { x: 1485, y: 300 }],
       goal: { type: 'destroy', survive: 600, road: 0, trucks: 3, need: 2, targets: [{ name: 'Fuel dump', x: 410, y: 235 }, { name: 'Radio truck', x: 1130, y: 255 }, { name: 'Ammo barge', x: 690, y: 95 }] },
-      briefing: { intro: 'The enemy runs this stretch of bayou from a fuel dump, a radio truck and an ammo barge.\n- Destroy 2 of the 3 targets: Fuel dump (B1), Radio truck (D2), Ammo barge (C1).\n- Hold the landing in sector C4.', tip: 'Shell the targets, or put men on them with no enemy close and they set charges.' },
+      briefing: { intro: 'The enemy runs this stretch of bayou from a fuel dump, a radio truck and an ammo barge.\n- Destroy all three targets: the Fuel dump (B1), the Radio truck (D2) and the Ammo barge (C1).\n- Hold the landing in sector C4.', tip: 'Shell the targets, or put men on them with no enemy close and they set charges.' },
       medals: { speed: [360, 540], carnage: [1000, 700, 400], thrift: [1, 3, 5] },
       powers: ['uav', 'smoke', 'supply', 'arty', 'napalm', 'air', 'heli'],
       standardPowers: ['uav', 'arty', 'air'],
@@ -1151,7 +1151,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       entries: [{ x: 1346, y: 15 }, { x: 2385, y: 198 }, { x: 1810, y: 15 }],
       goal: { type: 'destroy', survive: 600, road: 0, trucks: 3, need: 2, targets: [{ name: 'Pump station', x: 1275, y: 305 }, { name: 'Fuel farm', x: 1448, y: 248 }, { name: 'Loading rack', x: 2042, y: 314 }] },
       briefing: {
-        intro: 'The enemy fuels its armor from these oil fields, and five tanks stand guard.\n- Destroy 2 of the 3 targets: Pump station (D1), Fuel farm (E1), Loading rack (F1).\n- Free Hatchet One (D4) and Hatchet Two (A3) to hunt the tanks.\n- Keep the staging area in sector D5.',
+        intro: 'The enemy fuels its armor from these oil fields, and five tanks stand guard.\n- Destroy all three targets: the Pump station (D1), the Fuel farm (E1) and the Loading rack (F1).\n- Free Hatchet One (D4) and Hatchet Two (A3): they hunt the tanks for you.\n- Keep the staging area in sector D5.',
         tip: 'Hatchet One alone may not be enough. For Hatchet Two, clear the camp guards first, then send engineers to cut the wire.',
       },
       medals: { speed: [450, 600], carnage: [900, 600, 350], thrift: [1, 3, 5] },
@@ -2101,7 +2101,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       entries: [{ x: 15, y: 700 }, { x: 15, y: 250 }, { x: 15, y: 1250 }],
       goal: { type: 'hold', survive: 600, road: 0, trucks: 3, need: 2, targets: [] },
       briefing: {
-        intro: 'The great marsh has one dry road across it, the causeway.\n- Phase one: take the Pumping Station (E2) and the Boathouse (D4), and hold both.\n- Phase two: cross the causeway and take the Fish Camp (A2).\n- Drop the paratroopers behind the camp.\n- Keep the staging area in sector F3.',
+        intro: 'The great marsh has one dry road across it, the causeway.\n- Phase one: take the Pumping Station (E2) and the Boathouse (D4), and hold both.\n- Phase two: cross the causeway and take the Fish Camp (A2).\n- Drop the paratroopers behind the camp.\n- Optional: free the allied anti-tank team in the hut in sector E1.\n- Keep the staging area in sector F3.',
         tip: 'Every tank comes down the causeway. For phase two, drop the paratroopers on the far side of the camp, then push over the causeway.',
       },
       medals: { speed: [460, 600], carnage: [900, 600, 350], thrift: [1, 3, 5] },
@@ -2251,7 +2251,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       entries: [{ x: 2385, y: 1450 }, { x: 15, y: 900 }, { x: 2385, y: 500 }],
       goal: { type: 'escort', survive: 600, road: 0, trucks: 3, need: 2, targets: [] },
       briefing: {
-        intro: 'Three trucks, one road down the pass to the Pass Station.\n- Get at least 2 of the 3 trucks to the Pass Station (E4).\n- Blow a gap in the steel line across the road, with the engineers.\n- Keep the rockets ready before you blow it.',
+        intro: 'Three trucks, one road down the pass to the Pass Station.\n- Get at least 2 of the 3 trucks to the Pass Station (E4).\n- Blow a gap in the steel line across the road, with the engineers.\n- Get bazookas in place first: their tanks wait behind the line.',
         tip: 'Men walk through tank traps. Get bazookas through the line before the engineers start.',
       },
       medals: { speed: [420, 580], carnage: [900, 600, 350], thrift: [1, 3, 5] },
@@ -2741,7 +2741,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       entries: [{ x: 2385, y: 800 }, { x: 600, y: 1585 }, { x: 2385, y: 200 }],
       goal: { type: 'destroy', survive: 600, road: 0, trucks: 3, need: 2, targets: [{ name: 'Signal barge', x: 1880, y: 470 }, { name: 'Fuel barge', x: 2040, y: 1270 }] },
       briefing: {
-        intro: 'Two barges sit on the far bank, behind machine-gun pillboxes.\n- Destroy both barges: the Signal barge (E2) and the Fuel barge (F4).\n- Cross the main bridge, the only crossing tanks can use.\n- Hold the landing in sector A3.',
+        intro: 'Two barges sit on the far bank, behind machine-gun pillboxes.\n- Destroy both barges: the Signal barge (E2) and the Fuel barge (F4).\n- Keep the main bridge standing: it is the only way over for tanks, and enemy sappers will try to blow it.\n- Hold the landing in sector A3.',
         tip: 'Leave one squad on the bridge. One man there stops the sappers.',
       },
       medals: { speed: [380, 510], carnage: [900, 600, 350], thrift: [1, 3, 5] },
@@ -2912,7 +2912,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       entries: [{ x: 700, y: 15 }, { x: 2100, y: 15 }],
       goal: { type: 'hold', survive: 600, road: 0, trucks: 3, need: 2, targets: [] },
       briefing: {
-        intro: 'The enemy is fighting straight up the Narrows, with machine-gun pillboxes and flak guns covering the pass.\n- Blind the flak guns with smoke, or get across the river and hit the pillboxes from behind.\n- Rebuild the bridge on the depot road with the engineers.\n- Hold the Depot (F3) until the Lancers break through.',
+        intro: 'An allied regiment, the Lancers, is fighting up the Narrows. Enemy pillboxes and flak guns seal the pass.\n- Get the Lancers through: smoke the flak guns, or cross the river and hit the pillboxes from behind.\n- Rebuild the depot-road bridge with the engineers.\n- Take the Command post (B1) and hold it.\n- Keep the Depot in sector F3.',
         tip: 'The pillboxes only fire out of the slit in front. Smoke them as a Lancer wave closes in, or come at them from behind. Flak shoots down planes: blow the flak guns before you call napalm.',
       },
       medals: { speed: [360, 480], carnage: [24, 16, 10], thrift: [1, 3, 5] },
@@ -3159,7 +3159,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
       goal: { type: 'destroy', survive: 600, road: 0, trucks: 3, need: 2, targets: [{ name: 'Halo rig', x: 2000, y: 800 }] },
       beam: { target: 0, firstAt: 60, gap: 22, windup: 5, sweep: 7, arc: 80, len: 1000, width: 26, dps: 220 },
       briefing: {
-        intro: 'The enemy has bolted a light rig at the far end of the field.\n- Hold the two rock gaps while the waves come through.\n- Destroy the Halo rig (F3).\n- Keep the landing in sector A3.',
+        intro: 'The enemy has bolted a giant rig together at the far end of the field. When it wakes, it burns a line of light across the ground.\n- Hold the two rock gaps while the waves come through.\n- Destroy the Halo rig (F3).\n- Keep the landing in sector A3.',
         tip: 'The enemy has to squeeze through the gaps: that is where gunships and artillery pay off. The ring glows and shows its wedge before it fires: get out of the wedge.',
       },
       medals: { speed: [420, 600], carnage: [160, 110, 70], thrift: [1, 3, 5] },

@@ -37,7 +37,6 @@ import ReportWorker from './maps-worker?worker&inline'
 import { mountLabNav } from './ui/lab-nav'
 import { smallEdits, wireSend } from './ui/lab-send'
 import { briefingFor, drawBriefMap, marksSvg } from './ui/dossier'
-import { briefHtml } from './ui/brief-html'
 import { arrowPath, hitMark, markName, movedMark, noteBox, resizedMark, sizeHandleOf, type MarkHit } from './ui/marks-edit'
 mountLabNav('maps')
 
@@ -83,6 +82,8 @@ try {
   // maps kept here from before olive steps: their waves become steps
   for (const c of MAPS.custom) if (!c.olive) { c.olive = oliveSteps(c); delete c.waves }
   if (s?.briefs && typeof s.briefs === 'object') Object.assign(BRIEF, s.briefs)
+  // folders saved before the orders text merged into the briefing (2026-12-19) still carry it: drop it, so a send never writes it back
+  for (const b of Object.values(BRIEF)) delete (b as { orders?: string }).orders
   if (MIDS.includes(s?.mid) || MAPS.custom.some(c => c.id === s?.mid)) mid = s.mid
   if (typeof s?.tab === 'string') tab = s.tab === 'mission' ? 'ground' : s.tab
 } catch (_) { /* */ }
@@ -842,7 +843,7 @@ function drawPreview() {
   const host = document.getElementById('bprev')
   if (!host || !sim) return
   drawBriefMap(host, mission(), sim, [rend.terrain, rend.scrubLayer], marks())
-  const o = document.getElementById('bprevOrders'); if (o) o.innerHTML = briefHtml(mission().briefing.intro)
+  const o = document.getElementById('bprevOrders'); if (o) o.innerHTML = briefingFor(mission()).html
 }
 function briefPane() {
   const pane = $('pane'), B = folder(), m = mk !== null ? B.marks[mk] : null
