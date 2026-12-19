@@ -24,9 +24,9 @@ export const BRIEFINGS: Record<string, Briefing> = {
   sandbox: {
     orders: 'Lieutenant, we need to punch a hole through the enemy defenses. Use your engineers to make a lane for the armor. Use the armor to wipeout hostile resistance! HQ out.',
     marks: [
-      { k: 'arrow', side: 'olive', pts: [{ x: 696, y: -63 }, { x: 696, y: 632 }, { x: 681, y: 1247 }] },
-      { k: 'arrow', side: 'olive', pts: [{ x: 798, y: -63 }, { x: 780, y: 789 }, { x: 711, y: 1326 }] },
-      { k: 'arrow', side: 'khaki', pts: [{ x: 395, y: 2709 }, { x: 507, y: 1818 }, { x: 560, y: 219 }] },
+      { k: 'arrow', side: 'olive', pts: [{ x: 689, y: -7 }, { x: 689, y: 688 }, { x: 674, y: 1303 }] },
+      { k: 'arrow', side: 'olive', pts: [{ x: 814, y: 6 }, { x: 796, y: 858 }, { x: 727, y: 1395 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 468, y: 1912 }, { x: 514, y: 1615 }, { x: 561, y: 207 }] },
       { k: 'box', side: 'khaki', x: 254, y: 2749, w: 220, h: 110 },
       {
         k: 'note',
@@ -40,7 +40,7 @@ export const BRIEFINGS: Record<string, Briefing> = {
       },
       { k: 'note', side: 'khaki', x: 500, y: 149, text: 'TAKE', size: 50, rot: -4 },
       { k: 'box', side: 'olive', x: 161, y: 2274, w: 569, h: 314 },
-      { k: 'ring', side: 'olive', x: 666, y: 1561, rx: 316, ry: 287, dash: 'dash' },
+      { k: 'ring', side: 'olive', x: 663, y: 1472, rx: 220, ry: 174, dash: 'dash' },
       { k: 'note', side: 'olive', x: 487, y: 2431, text: 'Garrison', size: 50, rot: -4 },
     ],
   },
