@@ -124,6 +124,10 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
       done: ['After a restore', 'n'], empty: 'Restore with nothing pasted', notCode: 'Restore with a wrong code', broken: 'Restore with a damaged code', close: 'Bottom button',
     },
   },
+  cine: {
+    title: 'Chapter openings', note: 'The short film before the briefing of a chapter\'s first operation (its radio lines are in data/cinematics.ts).',
+    lines: { chapter: ['Small line over the chapter title as it slams in', 'num'], skip: 'Button in the corner that jumps to the briefing' },
+  },
   ending: {
     title: 'Ending', note: 'The ending has no words; only the link that replays it.',
     lines: { watch: 'Playtest link on the operations screen' },

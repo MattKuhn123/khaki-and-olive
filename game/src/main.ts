@@ -43,6 +43,8 @@ import { runEnding } from './ui/ending'
 import { applyProgress, clearProgress, exportCode, parseCode as parseBackup } from './sim/progress-code'
 import { briefingFor, drawBriefMap } from './ui/dossier'
 import { applyTitleLook, paintTitleScene, setTitleSettings, stopTitleScene, titleSettings } from './ui/title'
+import { playCinematic, skipCinematic, cinematicPlaying } from './ui/cinematic'
+import { CINEMATICS } from './data/cinematics'
 import './ui/dossier.css'
 import { CHARITY, charityLink, type CharitySettings } from './data/charity'
 import { makeGuard } from './ui/glitch'
@@ -1170,7 +1172,27 @@ function pickMission(id: string) {
   mission = missionById(id)!; loadout = loadPowers(mission)
   newGame(loadout, true); fillBrief(); rend.view.init = false; rend.resize()
   $('ms').hidden = true; running = false; $('brief').hidden = false; briefQuick(); ui()
+  if (!labMap) { const c = openingChapter(id); if (c >= 0) playOpening(c) }
 }
+// ---------------- chapter openings: a short painted film over the briefing of a chapter's first operation ----------------
+/** The chapter whose opening film plays before this mission (it is that chapter's first operation), or -1. */
+function openingChapter(id: string) {
+  return CAMPAIGNS.findIndex(c => { const first = c.slots.find(s => 'mission' in s); return !!c.opening && !!CINEMATICS[c.opening] && !!first && 'mission' in first && first.mission === id })
+}
+/** Plays chapter c's film; the briefing is already open underneath and shows when it ends. */
+function playOpening(c: number, film = CINEMATICS[CAMPAIGNS[c]?.opening ?? ''], done = () => {}) {
+  if (!film) return
+  $('cineSkip').textContent = ut('cine.skip')
+  playCinematic($('cine'), film, ut('cine.chapter', { num: roman(c + 1) }), CAMPAIGNS[c]?.title ?? '', {
+    music: theme => { audioInit(); musicTitle(theme) },
+    fadeMusic: secs => musicFadeOut(secs),
+    voice: (_from, text) => radioVoice('HQ', text, true),
+    slam: () => sfx('boom', 1, 80),
+    done,
+  })
+}
+$('cine').addEventListener('click', () => skipCinematic())
+window.addEventListener('keydown', e => { if (!cinematicPlaying()) return; e.stopImmediatePropagation(); e.preventDefault(); skipCinematic() }, true)
 // ---------------- progress backup: copy a code out, paste one in (Operations screen and Settings) ----------------
 const bkMsg = (t: string) => { $('bkMsg').textContent = t }
 const bkCode = $('bkCode') as HTMLTextAreaElement
@@ -1265,6 +1287,7 @@ newGame(loadout, true); fillBrief()
 // with Rifles 1 picked, and take new HUD settings from the lab as they change.
 const hudLab = new URLSearchParams(location.search).has('hudlab')
 const titleLab = new URLSearchParams(location.search).has('titlelab')
+const cinePreview = new URLSearchParams(location.search).get('cine')
 const charityLab = new URLSearchParams(location.search).has('charitylab')
 if (hudLab) {
   AUD.on = false; tipsSeen = Object.fromEntries(Object.keys(TIPS).map(k => [k, 1]))
@@ -1299,6 +1322,11 @@ if (hudLab) {
   })
   window.parent?.postMessage({ charityReady: true }, '*')
 } else if (labMap && missionById(labMap)) { pickMission(labMap); $('brandSub').textContent += ' · draft' }
+else if (cinePreview && CINEMATICS[cinePreview]) {
+  // /play/?cine=swamp: watch a chapter opening on its own (sound starts on a first tap); it ends on the title
+  const c = CAMPAIGNS.findIndex(x => x.opening === cinePreview)
+  playOpening(c >= 0 ? c : 1, CINEMATICS[cinePreview], () => openTitle())
+}
 else openTitle()
 requestAnimationFrame(frame)
 ;(window as any).__kao = { get sim() { return sim }, rend, startGame, MISSIONS, startEnding, grabFrame }

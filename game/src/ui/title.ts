@@ -34,7 +34,7 @@ export function applyTitleLook(el: HTMLElement) {
   if (start) start.textContent = T.words.start
 }
 // A fixed seed per layer, so the scene is the same picture every time.
-function rng(seed: number) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 } }
+export function rng(seed: number) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 } }
 
 type G = CanvasRenderingContext2D
 /** What a layer painter knows: its own width Lw (screen width + how far it travels), the screen. */
@@ -96,7 +96,7 @@ export function stopTitleScene() { for (const a of anims) a.cancel(); anims = []
 
 // ---------------------------------------------------------------- the layers, far to near
 const kh = () => F.BASE_PAL.khaki, ol = () => F.BASE_PAL.olive
-const put = (g: G, x: number, y: number, k: number, flip: boolean, draw: () => void, rot = 0) => {
+export const put = (g: G, x: number, y: number, k: number, flip: boolean, draw: () => void, rot = 0) => {
   g.save(); g.translate(x, y); if (rot) g.rotate(rot); g.scale(flip ? -k : k, k); draw(); g.restore()
 }
 
@@ -256,7 +256,7 @@ const LAYERS: Layer[] = [
 ]
 
 // ---------------------------------------------------------------- painting helpers
-function ridge(g: G, Lw: number, yBot: number, y0: number, amp: number, col: string, seed: number, flat: boolean, u: number) {
+export function ridge(g: G, Lw: number, yBot: number, y0: number, amp: number, col: string, seed: number, flat: boolean, u: number) {
   const r = rng(seed); g.fillStyle = col; g.beginPath(); g.moveTo(0, yBot)
   let x = 0, y = y0
   g.lineTo(0, y)
@@ -267,13 +267,13 @@ function ridge(g: G, Lw: number, yBot: number, y0: number, amp: number, col: str
   }
   g.lineTo(Lw, yBot); g.closePath(); g.fill()
 }
-function dune(g: G, Lw: number, y0: number, yBot: number, c0: string, c1: string, seed: number, u: number, amp = 22) {
+export function dune(g: G, Lw: number, y0: number, yBot: number, c0: string, c1: string, seed: number, u: number, amp = 22) {
   const r = rng(seed), gr = g.createLinearGradient(0, y0 - 30 * u, 0, yBot); gr.addColorStop(0, c0); gr.addColorStop(1, c1)
   g.fillStyle = gr; g.beginPath(); g.moveTo(0, yBot); g.lineTo(0, y0)
   for (let x = 0; x <= Lw + 60 * u; x += 60 * u) g.lineTo(x, y0 - Math.sin(x / (Lw * 0.22) + r() * 0.4 + seed) * amp * u - r() * 6 * u)
   g.lineTo(Lw, yBot); g.closePath(); g.fill()
 }
-function smoke(g: G, x: number, y: number, h: number, wide: number, dark: number, fire: boolean) {
+export function smoke(g: G, x: number, y: number, h: number, wide: number, dark: number, fire: boolean) {
   const r = rng(Math.round(x + y))
   for (let i = 0; i < 26; i++) {
     const t = i / 25, cx = x + Math.sin(t * 3 + r()) * wide * 0.3 + t * t * wide * 1.6, cy = y - t * h, rad = wide * (0.35 + t * 0.9) * (0.8 + r() * 0.4)
@@ -282,23 +282,23 @@ function smoke(g: G, x: number, y: number, h: number, wide: number, dark: number
   }
   if (fire) { const fg = g.createRadialGradient(x, y, 0, x, y, wide * 0.9); fg.addColorStop(0, 'rgba(255,190,90,.9)'); fg.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = fg; g.beginPath(); g.arc(x, y, wide * 0.9, 0, TAU); g.fill() }
 }
-function tracer(g: G, x0: number, y0: number, x1: number, y1: number, col: string, u: number) {
+export function tracer(g: G, x0: number, y0: number, x1: number, y1: number, col: string, u: number) {
   const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, rgba(col, 0)); gr.addColorStop(1, rgba(col, 0.95))
   g.strokeStyle = gr; g.lineWidth = 2.2 * u; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke()
 }
-function plane(g: G, x: number, y: number, s: number) {
+export function plane(g: G, x: number, y: number, s: number) {
   g.fillStyle = 'rgba(30,24,18,.8)'; g.beginPath()
   g.moveTo(x - 3 * s, y); g.lineTo(x + 3 * s, y - 0.25 * s); g.lineTo(x + 3 * s, y + 0.25 * s); g.closePath(); g.fill()
   g.beginPath(); g.moveTo(x + 0.4 * s, y); g.lineTo(x - 0.6 * s, y - 2.4 * s); g.lineTo(x - 1.2 * s, y - 2.4 * s); g.lineTo(x - 0.9 * s, y); g.closePath(); g.fill()
   g.beginPath(); g.moveTo(x - 2.4 * s, y); g.lineTo(x - 3 * s, y - 1 * s); g.lineTo(x - 3.3 * s, y - 1 * s); g.lineTo(x - 3 * s, y); g.closePath(); g.fill()
 }
-function sandbags(g: G, x: number, y: number, k: number) {
+export function sandbags(g: G, x: number, y: number, k: number) {
   for (let i = 0; i < 3; i++) F.ell(x + (i - 1) * 3.2 * k, y, 1.9 * k, 1.1 * k, '#8f7a52', 'rgba(40,30,18,.7)', 0.4 * k)
   F.ell(x - 1.6 * k, y - 1.7 * k, 1.9 * k, 1.1 * k, '#9c875c', 'rgba(40,30,18,.7)', 0.4 * k)
   F.ell(x + 1.6 * k, y - 1.7 * k, 1.9 * k, 1.1 * k, '#94805a', 'rgba(40,30,18,.7)', 0.4 * k)
 }
 /** A soldier caught by a blast: his stump toppling, arms, legs, head, helmet and gun hanging in the air. */
-function blownApart(g: G, x: number, y: number, k: number, P: F.Pal, kind: F.FigKind, seed: number) {
+export function blownApart(g: G, x: number, y: number, k: number, P: F.Pal, kind: F.FigKind, seed: number) {
   const R = rng(seed)
   put(g, x + 9 * k, y + 2 * k, k, false, () => F.figure(kind, 'side', false, P, true), 0.5)
   const bits: F.ChunkShape[] = ['arm', 'leg', 'head', 'gun', 'arm']
@@ -308,7 +308,7 @@ function blownApart(g: G, x: number, y: number, k: number, P: F.Pal, kind: F.Fig
   })
   put(g, x - 6 * k, y - 30 * k, k, false, () => F.drawHelmet(P, kind), 2.4)
 }
-function burst(g: G, x: number, y: number, r: number) {
+export function burst(g: G, x: number, y: number, r: number) {
   const R = rng(Math.round(x * 3 + y))
   const gr = g.createRadialGradient(x, y, 0, x, y, r * 1.6); gr.addColorStop(0, 'rgba(255,236,170,.95)'); gr.addColorStop(0.35, 'rgba(255,150,60,.8)'); gr.addColorStop(1, 'rgba(120,50,20,0)')
   g.fillStyle = gr; g.beginPath()
@@ -317,7 +317,7 @@ function burst(g: G, x: number, y: number, r: number) {
   g.fillStyle = '#2a2014'
   for (let i = 0; i < 12; i++) { const a = -Math.PI * (0.1 + R() * 0.8), d = r * (0.9 + R() * 1.1); g.fillRect(x + Math.cos(a) * d, y + Math.sin(a) * d, (2 + R() * 4) * r / 40, (2 + R() * 3) * r / 40) }
 }
-function flash(g: G, x: number, y: number, r: number) {
+export function flash(g: G, x: number, y: number, r: number) {
   const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,245,200,1)'); gr.addColorStop(0.5, 'rgba(255,190,80,.8)'); gr.addColorStop(1, 'rgba(255,120,40,0)')
   g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill()
 }

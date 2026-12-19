@@ -527,6 +527,14 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
     <button class="t-start" id="titleStart" type="button" hidden>Start</button>
   </div>
 </div>
+<div id="cine" hidden>
+  <div class="c-scene" aria-hidden="true"></div>
+  <div class="c-bar c-top"></div><div class="c-bar c-bot"></div>
+  <div class="c-chap"><div class="c-no"></div><h1 class="c-title"></h1></div>
+  <div class="c-sub" aria-live="polite"><b class="c-from"></b><span class="c-text"></span></div>
+  <button type="button" class="c-skip" id="cineSkip">Skip</button>
+  <div class="c-black"></div>
+</div>
 <div id="ending" hidden>
   <canvas class="e-floor" aria-hidden="true"></canvas>
   <div class="e-zoom"><div class="e-rim"></div><div class="e-stage"><div class="e-scene" aria-hidden="true"></div></div></div>
