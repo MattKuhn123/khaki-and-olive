@@ -110,6 +110,7 @@ export const LOOK = {
   icons: {
     ltank: { shape: 'pill', mark: 'gun', letter: '' },
     tank: { shape: 'pill', mark: 'tank', letter: '' },
+    rifle: { shape: 'circle', mark: 'chevron', letter: '' },
   } as Record<string, UnitIcon>,
   tank: { turret: 'round', turretSize: 1, barrelLength: 1, barrelThick: 1, hullHeight: 1, wheels: 5, hatch: true, turretMg: false, skirts: false, smoke: false } as TankLook,
   // a tank with a look of its own, by unit id (the light tank), so changing it leaves the Tank alone; size multiplies the map size
