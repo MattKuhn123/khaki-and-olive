@@ -178,6 +178,11 @@ export const UI = {
     cancel: 'Keep my progress',
   },
   /** The ending after the campaign's last operation has no words of its own; only the playtest link. */
+  /** Chapter openings (the short film before a chapter's first briefing). */
+  cine: {
+    chapter: 'Chapter {num}',
+    skip: 'Skip',
+  },
   ending: {
     watch: 'Watch the ending',
   },
