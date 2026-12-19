@@ -10,7 +10,7 @@ export interface UiGroupInfo { title: string; note: string; lines: Record<string
 export const UI_SAMPLE: Record<string, string> = {
   x: '2', n: '3', label: 'Rifles 2', secs: '12', num: 'II', total: 'IV', tab: 'Desert', name: 'Well', biome: 'Desert', done: '4', code: 'DUNE-0042',
   tip: 'Keep the tank behind the MGs.', clock: '03:25', level: 'loud', list: 'speed, carnage', on: '3', t: '2:30', power: 'Airstrike',
-  squad: 'Rifles 1', text: 'Tap a squad.', Tap: 'Tap', tap: 'tap', 'drag on': 'drag on', 'Drag on': 'Drag on',
+  squad: 'Rifles 1', text: 'Tap a squad.', Tap: 'Tap', tap: 'tap', 'drag on': 'drag on', 'Drag on': 'Drag on', word: 'KABOOM',
 }
 /** What each blank stands for, for the lab's help line. */
 export const UI_BLANK_HELP: Record<string, string> = {
@@ -19,7 +19,7 @@ export const UI_BLANK_HELP: Record<string, string> = {
   done: 'operations done', code: 'a battle code', tip: "the mission's tip", clock: 'the battle clock', level: 'a setting, like loud',
   list: 'the medals, comma-separated', on: 'how many are earned', t: 'a time like 2:30', power: "a support power's name", squad: "a squad's name",
   text: "the drill's line", Tap: 'Tap or Click, by device', tap: 'tap or click, by device', 'drag on': 'drag on or right-drag on, by device',
-  'Drag on': 'Drag on or Right-drag on, by device',
+  'Drag on': 'Drag on or Right-drag on, by device', word: 'a cheat code word, like KABOOM',
 }
 /** Words the game swaps for the device, in any text, as well as the blanks each word lists. */
 export const DEVICE_WORDS = ['tap', 'Tap', 'drag on', 'Drag on']
@@ -57,15 +57,13 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
       pickFirst: 'Radio strip hint when a drag starts with no squad picked (phone)',
       flareUp: ['Radio strip hint once a power is armed on a flare', 'Tap', 'tap', 'power'],
       flareWants: ['Radio strip hint when a squad asks for a power', 'Tap', 'squad', 'power'],
-      drill: ['Radio strip: a boot camp drill, with its line', 'text'],
     },
   },
   ops: {
-    title: 'Operations list', note: 'The campaign index: a tab per chapter, under a row of tabs: Campaign, Skirmish, Boot camp, Medals, Theater, Music, Intel.',
+    title: 'Operations list', note: 'The campaign index: a tab per chapter, under a row of tabs: Campaign, Skirmish, Medals, Theater, Music, Intel.',
     lines: {
       header: 'Top of the operations screen',
-      tabCampaign: 'Tab: Campaign', tabSkirmish: 'Tab: Skirmish', tabBoot: 'Tab: Boot camp (dot until done)', tabMedals: 'Tab: Medal room', tabTheater: 'Tab: Theater', tabMusic: 'Tab: Soundtrack', tabIntel: 'Tab: Intel',
-      bootCamp: 'Heading of the Boot camp tab', bootBlurb: 'Line under that heading', bootGo: 'Start button, first time', bootAgain: 'Start button, once done', bootDone: 'Bottom of that tab, once done', bootStart: 'Bottom of that tab, until done',
+      tabCampaign: 'Tab: Campaign', tabSkirmish: 'Tab: Skirmish', tabMedals: 'Tab: Medal room', tabTheater: 'Tab: Theater', tabMusic: 'Tab: Soundtrack', tabIntel: 'Tab: Intel', tabSettings: 'Tab: Settings',
       chapter: ['Small line over a chapter title', 'num', 'total', 'tab'], chapterShut: ['A chapter still locked', 'num', 'tab'],
       planning: 'A slot with no mission built yet', soon: 'Right edge of that slot', locked: 'Right edge of a locked operation', next: 'Right edge of the operation to play next',
       fieldTests: 'Tab for maps no campaign lists, and its title', unassigned: 'Small line over that title', fieldTestsLine: 'Line under that title',
@@ -111,11 +109,11 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
     },
   },
   cheats: {
-    title: 'Cheat codes', note: 'The Codes box in Settings (in the pause screen) and the marks that show a code is on. Any code on means nothing is saved for that battle.',
+    title: 'Cheat codes', note: 'The code word box in Settings (in the pause screen) and the marks that show a code is on. Any code on means nothing is saved for that battle.',
     lines: {
-      label: 'Beside the Codes box in Settings', hint: 'Greyed text in the empty box', add: 'Button beside the box', unknown: 'A typed word that is not a code',
+      label: 'Name of the code word box in Settings', hint: 'Greyed text in the empty box', add: 'Button beside the box', unknown: 'A typed word that is not a code word',
       on: ['A code was switched on', 'name'], off: ['A code was switched off', 'name'], none: 'Under the box when no code is on',
-      mark: 'Small mark on the operations screen while any code is on', nothingSaved: 'On the report when any code was on',
+      mark: 'Small mark on the operations screen while any code is on', nothingSaved: 'On the report when any code was on', found: ['Last line of the report after a skirmish win: the code word it gave', 'word'],
     },
   },
   backup: {
@@ -143,7 +141,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
   brief: {
     title: 'Briefing', note: 'The quick view of a mission and its buttons.',
     lines: {
-      back: 'Top left, back to the operations', backSkirmish: 'Top left, in a skirmish', eyebrowTraining: 'Top right, boot camp',
+      back: 'Top left, back to the operations', backSkirmish: 'Top left, in a skirmish',
       eyebrowFieldTest: ['Top right, a map no campaign lists', 'biome'], eyebrow: ['Top right, a campaign mission', 'num', 'tab'],
       stamp: 'Red stamp on the folder', foot: 'Typed line at the foot of the folder', tabUnits: 'Manual tab', tabOrders: 'Manual tab', tabSupport: 'Manual tab',
       prev: 'Bottom left', okay: 'Bottom right (quick view and last manual page)', next: 'Bottom right on the first manual pages', tip: ['Line under the mission text', 'tip'],
@@ -155,8 +153,16 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
       unitsTitle: 'Units page heading', unitHead: 'Table heading', counterHead: 'Table heading', rifleName: 'Table row', rifleCounters: 'Table row', mgName: 'Table row', mgCounters: 'Table row',
       bazookaName: 'Table row', bazookaCounters: 'Table row', tankName: 'Table row', tankCounters: 'Table row', flameName: 'Table row', flameCounters: 'Table row',
       reinforcements: ['Under the units table', 'Tap'],
-      ordersTitle: 'Orders page heading', step1: ['First of the three steps', 'Tap'], step2: ['Second step', 'Drag on'], step3: 'Third step',
-      ordersBody: ['Orders page text', 'tap', 'Tap', 'drag on'], orderHead: 'Table heading', whatHead: 'Table heading', spotName: 'Table row', spotWhat: 'Table row', escortName: 'Table row', escortWhat: 'Table row',
+      ordersTitle: 'Controls page heading', howHead: 'Controls table heading (the left one reads What it does)',
+      selOneWhat: 'Orders table row, left', selOneHow: ['Orders table row, right', 'Tap', 'tap', 'Drag on', 'drag on'],
+      selAreaWhat: 'Orders table row, left', selAreaHow: ['Orders table row, right', 'Tap', 'tap', 'Drag on', 'drag on'],
+      selTypeWhat: 'Orders table row, left', selTypeHow: ['Orders table row, right', 'Tap', 'tap', 'Drag on', 'drag on'],
+      selAllWhat: 'Orders table row, left', selAllHow: ['Orders table row, right', 'Tap', 'tap', 'Drag on', 'drag on'],
+      orderWhat: 'Orders table row, left', orderHow: ['Orders table row, right', 'Tap', 'tap', 'Drag on', 'drag on'],
+      escortWhat: 'Orders table row, left', escortHow: ['Orders table row, right', 'Tap', 'tap', 'Drag on', 'drag on'],
+      unpickWhat: 'Orders table row, left', unpickHow: ['Orders table row, right', 'Tap', 'tap', 'Drag on', 'drag on'],
+      panWhat: 'Orders table row, left', panHow: ['Orders table row, right', 'Tap', 'tap', 'Drag on', 'drag on'],
+      zoomWhat: 'Orders table row, left', zoomHow: ['Orders table row, right', 'Tap', 'tap', 'Drag on', 'drag on'],
       supportTitle: 'Support page heading', supportBody: ['Support page text', 'Tap', 'tap'], aiming: 'Support page text', flares: ['Support page text', 'Tap'],
       powerHead: 'Powers table heading', costHead: 'Powers table heading', doesHead: 'Powers table heading', powerSecs: ['A timer power\'s cost', 'n'], powerCp: ['A command-point power\'s cost', 'n'],
     },
@@ -184,7 +190,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
   report: {
     title: 'After-action report', note: 'Form AAR-1: stamp, stats, medals and commendations.',
     lines: {
-      top: 'Top right', form: 'Form number', title: 'Form title', eyebrowTraining: 'Top left, boot camp', eyebrowFieldTest: ['Top left, a map no campaign lists', 'biome'], eyebrow: ['Top left, a campaign mission', 'tab', 'num'],
+      top: 'Top right', form: 'Form number', title: 'Form title', eyebrowFieldTest: ['Top left, a map no campaign lists', 'biome'], eyebrow: ['Top left, a campaign mission', 'tab', 'num'],
       intelNew: ['Line on the report when a win opens intel', 'name'], secured: 'Stamp after a win', failed: 'Stamp after a loss', time: 'Stats line', specialsLost: 'Stats line', oliveLost: 'Stats line',
       commendations: ['Heading over the ribbons', 'on', 'n'], newBest: ['Pencilled note after a better medal', 'list'], chapterOpen: ['Pencilled note: a chapter opened', 'num', 'tab'], opOpen: ['Pencilled note: an operation opened', 'name'],
       operations: 'Button back to the operations', skirmish: 'The same button after a skirmish', watch: 'Replay button', newMap: 'Skirmish button', again: 'Replay button',
@@ -193,7 +199,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
       carnagePts: ['Under the Carnage medal', 'n'], carnageBronze: ['Carnage goal', 'n'], carnageSilver: ['Carnage goal', 'n'], carnageGold: ['Carnage goal', 'n'],
       thriftVal: ['Under the Thrift medal', 'n'], thriftBronze: ['Thrift goal', 'n'], thriftSilver: ['Thrift goal', 'n'], thriftGold: ['Thrift goal', 'n'],
       convoyHow: 'Ribbon (Medal room only)', bridgeHow: 'Ribbon (Medal room only)', convoyName: 'Ribbon (Medal room only)', bridgeName: 'Ribbon (Medal room only)', busterName: 'Ribbon', busterHow: 'What it takes', bombsName: 'Ribbon', bombsHow: 'What it takes', rainName: 'Ribbon', rainHow: 'What it takes', bigGunName: 'Ribbon', bigGunHow: 'What it takes',
-      roadName: 'Ribbon', roadHow: 'What it takes', rescueName: 'Ribbon', rescueHow: 'What it takes', gruntName: 'Ribbon', gruntHow: 'What it takes',
+      roadName: 'Ribbon', roadHow: 'What it takes', rescueName: 'Ribbon', rescueHow: 'What it takes',
     },
   },
 }

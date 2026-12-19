@@ -17,12 +17,19 @@
 /** bullet: aimed single shots. burst: machine-gun bursts that pin. rocket: a flying rocket that blasts.
  *  flame: a short cone that never misses. shell: a tank shell that blasts where it lands. */
 export type Family = 'bullet' | 'burst' | 'rocket' | 'flame' | 'shell'
-/** rifle: kneels to fire. mg: lies prone to fire. bazooka: kneels with a tube. flame: tanks on the back. tank: a tank.
- *  engineer: shovel over the shoulder, kneels to dig and hammer on a job. */
-export type Body = 'rifle' | 'mg' | 'bazooka' | 'flame' | 'tank' | 'engineer'
+/** infantry: one soldier sculpt for every man on foot; the weapon in his hands (`carry`) and his stance say the rest. tank: a tank. */
+export type Body = 'infantry' | 'tank'
+/** The weapon in a soldier's hands and how he holds it. rifle: kneels to fire. mg: lies prone to fire. bazooka: kneels with a tube.
+ *  flame: tanks on the back, fires standing. engineer: shovel over the shoulder, kneels to dig and hammer on a job. */
+export type Hand = 'rifle' | 'mg' | 'bazooka' | 'flame' | 'engineer'
+export type Posture = 'stand' | 'kneel' | 'prone'
 export interface UnitRow {
   name: string; hp: number; speed: number; sight: number; weapon: string; armor: 'soft' | 'armor'; size: number; profile: number
   body: Body
+  /** Infantry: the weapon he holds (its grip, arms and extras are drawn from it). Look only: `weapon` decides how he fights. Default rifle. */
+  carry?: Hand
+  /** Infantry: how he stands moving and firing, set in the unit lab's Look tab (Posing); leave out for what his weapon usually does (rifle kneels to fire, MG lies prone ...). */
+  stance?: { walk: Posture; fire: Posture }
   grenades?: boolean // lobs grenades at tanks that come close (STATS.grenade)
   engineer?: boolean // does engineer jobs on the map: blow bridges and buildings, open gates, rebuild bridges, clear mines (STATS.engineers)
 }
@@ -71,15 +78,15 @@ export const STATS = {
   // gunners lie prone, so they are smaller targets). size: body radius; units
   // can't stand closer together than their two sizes added up.
   units: {
-    rifle:   { name: 'Rifleman',     hp: 100, speed: 26, sight: 200, weapon: 'rifle',   armor: 'soft',  size: 5, profile: 1, body: 'rifle', grenades: true },
-    mg:      { name: 'Machine gunner', hp: 110, speed: 22, sight: 220, weapon: 'mg',    armor: 'soft',  size: 5, profile: 0.6, body: 'mg' },
-    bazooka: { name: 'Bazooka',      hp: 100, speed: 25, sight: 210, weapon: 'bazooka', armor: 'soft',  size: 5, profile: 1, body: 'bazooka' },
-    flame:   { name: 'Flamethrower', hp: 130, speed: 35, sight: 180, weapon: 'flame',   armor: 'soft',  size: 5, profile: 1.1, body: 'flame' },
-    tank:    { name: 'Tank',         hp: 520, speed: 30, sight: 230, weapon: 'cannon',  armor: 'armor', size: 16, profile: 1, body: 'tank' },
+    rifle:   { name: 'Rifleman',     hp: 100, speed: 26, sight: 200, weapon: 'rifle',   armor: 'soft',  size: 5, profile: 1, body: 'infantry', carry: 'rifle', grenades: true },
+    mg:      { name: 'Machine gunner', hp: 110, speed: 22, sight: 220, weapon: 'mg',    armor: 'soft',  size: 5, profile: 0.6, body: 'infantry', carry: 'mg' },
+    bazooka: { name: 'Bazookaman',      hp: 100, speed: 25, sight: 210, weapon: 'bazooka', armor: 'soft',  size: 5, profile: 1, body: 'infantry', carry: 'bazooka' },
+    flame:   { name: 'Flamethrower', hp: 130, speed: 35, sight: 180, weapon: 'flame',   armor: 'soft',  size: 5, profile: 1.1, body: 'infantry', carry: 'flame' },
+    tank:    { name: 'Tank',         hp: 520, speed: 30, sight: 245, weapon: 'cannon',  armor: 'armor', size: 16, profile: 1, body: 'tank' },
     // A light tank: quicker and smaller, thinner armor (a rifle squad's grenades can finish one). A call-in like the others; olive can field it too, placed in the map lab.
-    ltank:   { name: 'Light tank',   hp: 300, speed: 38, sight: 220, weapon: 'lcannon',  armor: 'armor', size: 13, profile: 1, body: 'tank' },
+    ltank:   { name: 'Light tank',   hp: 300, speed: 38, sight: 245, weapon: 'lcannon',  armor: 'armor', size: 13, profile: 1, body: 'tank' },
     // Engineers only fight with pistols: they need riflemen round them to get to the job.
-    engineer: { name: 'Engineer',    hp: 90,  speed: 26, sight: 190, weapon: 'pistol',  armor: 'soft',  size: 5, profile: 1, body: 'engineer', engineer: true },
+    engineer: { name: 'Engineer',    hp: 90,  speed: 26, sight: 190, weapon: 'pistol',  armor: 'soft',  size: 5, profile: 1, body: 'infantry', carry: 'engineer', engineer: true },
   } as Record<string, UnitRow>,
 
   // ---------------- Weapons ----------------
@@ -165,11 +172,11 @@ export const STATS = {
   // after `skip` seconds, and settles where he is after `giveUp` seconds.
   jam: { near: 30, skip: 1.2, giveUp: 4 },
 
-  // ---------------- Riflemen: cheap, endless grunts ----------------
+  // ---------------- Riflemen: generalists ----------------
   // label: the squad's name on its card and the requisition form. short: what each squad is called, numbered
   // (Rifles 1, Rifles 2...). beats: the hint under it. squadSize: men per squad (riflemen, all of them).
   riflemen: {
-    label: 'Riflemen', short: 'Rifles', beats: 'Cheap grunts, arrive on their own',
+    label: 'Riflemen', short: 'Rifles', beats: 'Generalist',
     squads: 2,               // Rifles 1 and Rifles 2
     squadSize: 6,
     // Nobody respawns. Fresh rifle squads arrive on their own at a command post while reserves last:
@@ -186,9 +193,9 @@ export const STATS = {
   // label: the squad's name on its card and the requisition form. short: what each squad is called, numbered (MG 1, MG 2...).
   // beats: the hint under it.
   specials: {
-    mg:      { label: 'MG team',  short: 'MG',      beats: 'beats bazookas', men: ['mg', 'mg'],           cost: 3, cooldown: 15, firstReady: 15 },
-    bazooka: { label: 'Bazookas', short: 'Bazooka', beats: 'beats tanks',    men: ['bazooka', 'bazooka'], cost: 3, cooldown: 15, firstReady: 15 },
-    tank:    { label: 'Tank',     short: 'Tank',    beats: 'beats MGs',      men: ['tank'],               cost: 6, cooldown: 25, firstReady: 25 },
+    mg:      { label: 'MG team',  short: 'MG',      beats: 'counters bazookas', men: ['mg', 'mg'],           cost: 3, cooldown: 15, firstReady: 15 },
+    bazooka: { label: 'Bazookas', short: 'Bazooka', beats: 'counters tanks',    men: ['bazooka', 'bazooka'], cost: 3, cooldown: 15, firstReady: 15 },
+    tank:    { label: 'Tank',     short: 'Tank',    beats: 'counters MGs',      men: ['tank'],               cost: 6, cooldown: 25, firstReady: 25 },
     // The light tank: a quicker, smaller tank with thinner armor.
     ltank:   { label: 'Light tank', short: 'L.Tank', beats: 'quick, thin armor', men: ['ltank'],         cost: 4, cooldown: 22, firstReady: 22 },
     // The flamethrower: a panic button that burns out defenders in cover.
@@ -366,6 +373,15 @@ export function rowOf(kind: UnitKind): UnitRow {
   if (kind === 'truck') { const C = STATS.convoy; return { name: 'Supply truck', hp: C.hp, speed: C.speed, sight: C.sight, weapon: 'none', armor: 'soft', size: C.size, profile: C.profile, body: 'truck' as Body } }
   return STATS.units[kind]
 }
-export const bodyOf = (kind: string): Body => (STATS.units[kind]?.body ?? kind) as Body
+const HANDS: string[] = ['rifle', 'mg', 'bazooka', 'flame', 'engineer']
+/** 'infantry' for any man on foot (older saves and pastes name his weapon here), 'tank', or the kind itself (truck). */
+export const bodyOf = (kind: string): Body => { const b = STATS.units[kind]?.body ?? kind; return (HANDS.includes(b) ? 'infantry' : b) as Body }
+/** The weapon a man on foot holds, which picks his grip and how he is drawn; undefined for tanks and trucks. */
+export const handOf = (kind: string): Hand | undefined => {
+  const row = STATS.units[kind]
+  if (row?.carry) return row.carry
+  const b = row?.body ?? kind
+  return HANDS.includes(b) ? b as Hand : b === 'infantry' ? 'rifle' : undefined
+}
 export type PowerId = keyof typeof STATS.powers
 export type OrderType = keyof typeof STATS.orders

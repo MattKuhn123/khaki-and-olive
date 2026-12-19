@@ -6,6 +6,7 @@
 // same lab is skipped (that also drops anything you reset in the lab since).
 // The summary becomes the table of changes on the issue and the pull request.
 import { readFileSync, writeFileSync } from 'node:fs'
+import { PACKED } from '../src/ui/lab-send'
 import { applyEdit, readPatch, type Change, type Patch } from './lab-patch'
 
 const [summaryFile, ...bodyFiles] = process.argv.slice(2)
@@ -15,7 +16,7 @@ try {
   const latest = new Map<string, Patch>()
   bodyFiles.forEach((f, i) => {
     const body = readFileSync(f, 'utf8')
-    if (!body.includes('{')) throw new Error(i === bodyFiles.length - 1
+    if (!body.includes('{') && !body.includes(PACKED) && !/[A-Za-z0-9_-]{60,}/.test(body)) throw new Error(i === bodyFiles.length - 1
       ? "There are no changes in this issue. If the lab said they're on your clipboard, edit the issue, paste them in and save: they'll go through then."
       : `An earlier send (${f}) has no changes in it.`)
     const p = readPatch(body)

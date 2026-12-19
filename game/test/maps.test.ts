@@ -82,40 +82,28 @@ describe('Mission ground plans: the missions do what the plan says (on the test 
 })
 
 describe('Sending map changes to the game (tried on a copy of the test range file)', () => {
-  it('the map lab sends only what changed: moving a rock and editing a wave fits in the Send to game link', () => {
+  it('the map lab sends only what changed: moving a rock and editing a wave fits in the Send to game link', async () => {
     const was = JSON.parse(JSON.stringify(RANGE.frost)), now = JSON.parse(JSON.stringify(RANGE.frost))
     const i = now.obstacles.findIndex((o: any) => o.k === 'rock')
     now.obstacles[i].x += 40; now.waves[0].rifles = 9; now.sectors.xs[0] = 300
     const edits = smallEdits(RANGE_FILE, ['RANGE', 'frost'], now, was)
     expect(edits.map(e => e.path.slice(2).join('.')).sort()).toEqual([`obstacles.${i}.x`, 'sectors.xs.0', 'waves.0.rifles'])
-    expect(issueFor('maps', 'Map lab', edits).onClipboard).toBe(false)
+    expect((await issueFor('maps', 'Map lab', edits)).onClipboard).toBe(false)
     let text = readFileSync(RANGE_FILE, 'utf8')
     for (const e of edits) text = applyEdit(text, e).text
     expect(text).toContain(`{ k: 'rock', x: ${now.obstacles[i].x}, y: ${now.obstacles[i].y}, r: ${now.obstacles[i].r} }`)
     expect(text).toContain(`{ at: 55, rifles: 9, mg: 0, bazooka: 0, tanks: 0, from: 0 }`)
   })
-  it('adding cover or taking a man out of a squad sends just that item, not the whole list', () => {
+  it('adding cover or taking a man out of a squad sends just that item, not the whole list', async () => {
     const was = JSON.parse(JSON.stringify(RANGE.sandbox)), now = JSON.parse(JSON.stringify(RANGE.sandbox))
     now.obstacles.push({ k: 'rock', x: 700, y: 700, r: 20 }); now.garrisons[1].men.splice(2, 1)
     const edits = smallEdits(RANGE_FILE, ['RANGE', 'sandbox'], now, was)
     expect(edits.length).toBe(2)
-    expect(issueFor('maps', 'Map lab', edits).onClipboard).toBe(false)
+    expect((await issueFor('maps', 'Map lab', edits)).onClipboard).toBe(false)
     let text = readFileSync(RANGE_FILE, 'utf8')
     for (const e of edits) text = applyEdit(text, e).text
     expect(text).toMatch(/\},\n      \{ k: 'rock', x: 700, y: 700, r: 20 \},\n    \],/) // added at the end of the cover list
     expect(text).not.toContain(`{ k: 'rifle', x: 1075, y: 515 }`)
-  })
-  it("boot camp's drills go back to the game too: a reworded line, two drills swapped, a man moved", () => {
-    const was = JSON.parse(JSON.stringify(RANGE.bootcamp)), now = JSON.parse(JSON.stringify(RANGE.bootcamp))
-    const att = now.drills.find((d: { k: string }) => d.k === 'attack')
-    att.tips.pick = "{Tap} Rifles 1, it's the card on the left."
-    ;[now.drills[2], now.drills[3]] = [now.drills[3], now.drills[2]]
-    att.men[1].x = 777; now.gap = 4
-    const edits = smallEdits(RANGE_FILE, ['RANGE', 'bootcamp'], now, was)
-    expect(issueFor('maps', 'Map lab', edits).onClipboard).toBe(false)
-    let text = readFileSync(RANGE_FILE, 'utf8')
-    for (const e of edits) text = applyEdit(text, e).text
-    expect(rangeIn(text).bootcamp).toEqual(now)
   })
 })
 

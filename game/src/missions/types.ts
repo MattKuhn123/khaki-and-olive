@@ -42,9 +42,9 @@ export interface PointSpec { id: string; name: string; x: number; y: number; r: 
 export interface TerrainSpec {
   biome: 'desert' | 'alpine' | 'swamp' | 'urban'
   seed: number
-  /** Wide pale bands (dry river beds), boot camp's. Cubic bezier: start, c1, c2, end. */
+  /** Wide pale bands (dry river beds). Cubic bezier: start, c1, c2, end. */
   wadis: [Pt, Pt, Pt, Pt][]
-  /** Dirt tracks, boot camp's. Width in px. */
+  /** Dirt tracks. Width in px. */
   tracks: { pts: [Pt, Pt, Pt, Pt]; w: number; ruts?: boolean }[]
   /** Painted from the map lab: rivers, ravines, dry washes, streets, marsh, lakes, town ground, fords and bridges.
    *  A crossing with `live` set is drawn by the renderer as it stands (a bridge sappers can blow). */
@@ -61,7 +61,6 @@ export interface TerrainSpec {
 
 /** A tutorial's pointer at the next thing to press: a line for the radio strip, the id of a
  *  button to light up, and a map spot to ring. {Tap} and {Hold} become the right words for the device. */
-export interface Coach { text: string; el?: string; at?: Pt; /** a command post's id: ring its name tag, wherever the tag is drawn */ tag?: string }
 
 export interface Chip { text: string; short: string; own: '' | 'khaki' | 'olive' | 'alert' }
 /** A point's phone chip in plain words: "Well ✓" when ours, "Fight at Well" when both sides stand in it. */
@@ -89,7 +88,7 @@ export interface MissionDef {
   roster?: { id: string; start?: boolean }[]
   /** the reserves: what arrivals are paid from. Leave out for STATS.reserves.start. */
   reserves?: number
-  /** reinforcements do not arrive on their own (boot camp sends them itself) */
+  /** reinforcements do not arrive on their own */
   noAuto?: boolean
   /** Named spawn anchors, so nothing hard-codes coordinates. */
   anchors: Record<string, Pt>
@@ -129,8 +128,6 @@ export interface MissionDef {
   onCargoLost?(sim: Sim, truck: Unit): void
   /** Bridges olive sappers come for, drawn live: their two ends, damage, the sappers' fuse, blown or not. */
   bridges?(sim: Sim): { x1: number; y1: number; x2: number; y2: number; hp: number; maxHp: number; blown: boolean; charge: number }[]
-  /** A tutorial (boot camp) says what to press next. `picked` is the squad the player has picked, `armed` the armed power. */
-  coach?(sim: Sim, ui: { picked: Squad | null; armed: string | null }): Coach | null
   /** Deep water (or the ravine) that fills crossing number i (of terrain.paint.crossings) once it's gone: a blown bridge. */
   crossingWater?(i: number): ObstacleSpec[]
   /** Crossing number i just went down (engineers blew the bridge): a convoy may need another road. */

@@ -106,7 +106,7 @@ describe('Player plans', () => {
     runBotGame(customMission(m.id, () => [m]), 8, 'commander', 8 * 60, s => { s.log = []; rec = s }, p)
     const sim = rec as unknown as Sim
     expect(sim.log!.some(([, c]) => c.c === 'power')).toBe(true)
-    const pl = new Player(makeReplay(sim, m, p.name, 8, p.powers), false)
+    const pl = new Player(makeReplay(sim, m, p.name, 8, p.powers ?? []), false)
     while (pl.step()) { /* */ }
     expect([pl.sim.t, pl.sim.over, pl.sim.stats]).toEqual([sim.t, sim.over, sim.stats])
   })

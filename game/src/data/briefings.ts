@@ -21,33 +21,25 @@ export interface Briefing {
 export const BRIEFINGS: Record<string, Briefing> = {
   sandbox: {
     marks: [
-      {
-        k: 'arrow',
-        side: 'olive',
-        pts: [{ x: 1160, y: -20 }, { x: 1160, y: 200 }, { x: 1135, y: 395 }],
-      },
-      {
-        k: 'arrow',
-        side: 'olive',
-        pts: [{ x: 1330, y: -20 }, { x: 1300, y: 250 }, { x: 1185, y: 420 }],
-      },
-      { k: 'arrow', side: 'khaki', pts: [{ x: 560, y: 840 }, { x: 420, y: 560 }, { x: 385, y: 330 }] },
-      { k: 'arrow', side: 'khaki', pts: [{ x: 650, y: 845 }, { x: 900, y: 640 }, { x: 1060, y: 530 }] },
-      { k: 'ring', side: 'olive', x: 1122, y: 478, rx: 150, ry: 125, dash: 'dash' },
-      { k: 'ring', side: 'olive', x: 760, y: 500, rx: 160, ry: 75, dash: 'dot' },
-      { k: 'box', side: 'khaki', x: 470, y: 830, w: 220, h: 110 },
+      { k: 'arrow', side: 'olive', pts: [{ x: 689, y: -7 }, { x: 689, y: 688 }, { x: 674, y: 1303 }] },
+      { k: 'arrow', side: 'olive', pts: [{ x: 814, y: 6 }, { x: 796, y: 858 }, { x: 727, y: 1395 }] },
+      { k: 'box', side: 'khaki', x: 254, y: 2749, w: 220, h: 110 },
       {
         k: 'note',
         side: 'olive',
-        x: 1114,
-        y: 94,
+        x: 897,
+        y: 1403,
         text: 'Reinforcements',
         size: 50,
         rot: -6,
         align: 'end',
       },
-      { k: 'note', side: 'olive', x: 1012, y: 666, text: 'Artillery?', rot: -4, size: 46 },
-      { k: 'note', side: 'olive', x: 687, y: 518, text: 'patrol', size: 46 },
+      { k: 'note', side: 'khaki', x: 500, y: 149, text: 'TAKE', size: 50, rot: -4 },
+      { k: 'box', side: 'olive', x: 161, y: 2274, w: 569, h: 314 },
+      { k: 'ring', side: 'olive', x: 663, y: 1472, rx: 220, ry: 174, dash: 'dash' },
+      { k: 'note', side: 'olive', x: 487, y: 2431, text: 'Garrison', size: 50, rot: -4 },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 436, y: 2774 }, { x: 555, y: 206 }] },
+      { k: 'ring', side: 'khaki', x: 568, y: 174, rx: 187, ry: 164 },
     ],
   },
   frost: {
@@ -136,7 +128,7 @@ export const BRIEFINGS: Record<string, Briefing> = {
   'c-tripwire': {
     marks: [
       { k: 'arrow', side: 'khaki', pts: [{ x: 300, y: 780 }, { x: 650, y: 680 }, { x: 900, y: 600 }] },
-      { k: 'arrow', side: 'khaki', pts: [{ x: 1000, y: 560 }, { x: 1500, y: 200 }, { x: 1900, y: 900 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 1000, y: 560 }, { x: 1606, y: 244 }, { x: 1900, y: 900 }] },
       { k: 'arrow', side: 'olive', pts: [{ x: 2420, y: 620 }, { x: 2000, y: 640 }, { x: 1750, y: 660 }] },
       { k: 'ring', side: 'khaki', x: 1560, y: 840, rx: 160, ry: 560, dash: 'dash' },
       { k: 'note', side: 'khaki', x: 1250, y: 1460, text: 'OUR MINES', size: 50, rot: -4 },
@@ -210,7 +202,7 @@ export const BRIEFINGS: Record<string, Briefing> = {
       { k: 'ring', side: 'olive', x: 380, y: 715, rx: 130, ry: 110, dash: 'dash' },
       { k: 'note', side: 'olive', x: 380, y: 560, text: 'phase two', size: 44, rot: -4 },
       { k: 'ring', side: 'khaki', x: 1855, y: 330, rx: 90, ry: 70 },
-      { k: 'note', side: 'khaki', x: 2000, y: 220, text: 'HERON', rot: -4 },
+      { k: 'note', side: 'khaki', x: 2000, y: 220, text: 'Allies', rot: -4 },
     ],
   },
 
@@ -296,9 +288,9 @@ export interface Campaign { tab: string; title: string; line: string; slots: Cam
 export const CAMPAIGNS: Campaign[] = [
   { tab: 'Desert', title: 'The badlands', line: 'We need to drive the enemy out of this remote region.',
     slots: [
-      { mission: 'sandbox', where: 'Wadi crossing' },
       { mission: 'c-wellhead', where: 'Oil fields' },
       { mission: 'c-turnstile', where: 'Steel ring' },
+      { mission: 'sandbox', where: 'Armored Fury' },
       { mission: 'c-gully', where: 'Ravine ford' },
       { mission: 'c-tripwire', where: 'Minefield' },
     ] },

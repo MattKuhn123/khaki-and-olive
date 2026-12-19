@@ -9,12 +9,12 @@ export const MEDAL_IDS = ['speed', 'carnage', 'thrift'] as const
 /** Names for the commendations that every mission can offer; mission-only ones (convoy, bridge) are named here too. */
 export const ribbonName = (id: string): string => ({
   buster: ut('report.busterName'), bombs: ut('report.bombsName'), rain: ut('report.rainName'), biggun: ut('report.bigGunName'),
-  road: ut('report.roadName'), rescue: ut('report.rescueName'), grunt: ut('report.gruntName'), convoy: ut('report.convoyName'), bridge: ut('report.bridgeName'),
+  road: ut('report.roadName'), rescue: ut('report.rescueName'), convoy: ut('report.convoyName'), bridge: ut('report.bridgeName'),
 } as Record<string, string>)[id] ?? id
 /** How a commendation is earned, in a few words. */
 export const ribbonHow = (id: string): string => ({
   buster: ut('report.busterHow'), bombs: ut('report.bombsHow'), rain: ut('report.rainHow'), biggun: ut('report.bigGunHow'),
-  road: ut('report.roadHow'), rescue: ut('report.rescueHow'), grunt: ut('report.gruntHow'), convoy: ut('report.convoyHow'), bridge: ut('report.bridgeHow'),
+  road: ut('report.roadHow'), rescue: ut('report.rescueHow'), convoy: ut('report.convoyHow'), bridge: ut('report.bridgeHow'),
 } as Record<string, string>)[id] ?? ''
 
 type Thresholds = { speed: number[]; carnage: number[]; thrift: number[] }

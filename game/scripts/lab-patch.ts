@@ -9,8 +9,9 @@
 //          A list position one past the end adds the value as a new last item.
 //   wrap:  write the value as a call, e.g. 'kit' writes kit({ ... }) for a new soldier's kit
 // A key that isn't in the file yet is added at the end of its object.
+import { inflateRawSync } from 'node:zlib'
 import ts from 'typescript'
-import type { Edit } from '../src/ui/lab-send'
+import { PACKED, type Edit } from '../src/ui/lab-send'
 
 export type { Edit }
 export interface Patch { lab: string; edits: Edit[] }
@@ -20,13 +21,13 @@ export interface Change { file: string; path: string; was: string | null; now: s
 const FILE_OK = /^src\/(data|missions)\/[\w-]+\.ts$/
 const IDENT = /^[A-Za-z_$][\w$]*$/
 
-/** Pull the patch out of an issue body: the ```json block, or failing that the outermost { ... }. */
+/** Pull the patch out of an issue body: a packed block (big sends), the ```json block, or failing
+ *  that the outermost { ... }. A packed send may also be pasted bare, without its fence. */
 export function readPatch(body: string): Patch {
-  const fenced = /```(?:json)?\s*\n([\s\S]*?)\n```/.exec(body)
-  const text = fenced ? fenced[1] : body.slice(body.indexOf('{'), body.lastIndexOf('}') + 1)
+  const text = unpack(body) ?? patchText(body)
   let p: Patch
-  try { p = JSON.parse(text) } catch (e) { throw new Error(`The changes aren't readable JSON (${(e as Error).message}).`) }
-  if (!p || typeof p.lab !== 'string' || !Array.isArray(p.edits)) throw new Error('The changes need a lab name and a list of edits.')
+  try { p = JSON.parse(text) } catch (e) { throw new Error(copied(body) ?? `The changes aren't readable JSON (${(e as Error).message}).`) }
+  if (!p || typeof p.lab !== 'string' || !Array.isArray(p.edits)) throw new Error(copied(body) ?? 'The changes need a lab name and a list of edits.')
   for (const e of p.edits) {
     if (typeof e.file !== 'string' || !FILE_OK.test(e.file)) throw new Error(`Labs may only change files in src/data or src/missions, not ${e.file}.`)
     if (!Array.isArray(e.path) || e.path.length < 2 || !e.path.every(k => typeof k === 'string' || Number.isInteger(k))) throw new Error(`Bad path ${JSON.stringify(e.path)}.`)
@@ -34,6 +35,27 @@ export function readPatch(body: string): Patch {
     if (e.wrap !== undefined && !IDENT.test(e.wrap)) throw new Error(`Bad wrap ${e.wrap}.`)
   }
   return p
+}
+
+function patchText(body: string): string {
+  const fenced = /```(?:json)?\s*\n([\s\S]*?)\n```/.exec(body)
+  return fenced ? fenced[1] : body.slice(body.indexOf('{'), body.lastIndexOf('}') + 1)
+}
+/** The JSON inside a packed block, or undefined when the body has none. */
+function unpack(body: string): string | undefined {
+  const fenced = new RegExp('```' + PACKED + '\\s*\\n([\\s\\S]*?)\\n?```').exec(body)
+  // bare paste: a run of only link-safe letters (and line breaks), long enough not to be prose
+  const bare = fenced ? undefined : /(?:^|\n)\s*([A-Za-z0-9_-]{60,}(?:\s*\n\s*[A-Za-z0-9_-]+)*)\s*(?:\n|$)/.exec(body)
+  const b64 = (fenced ?? bare)?.[1].replace(/\s+/g, '')
+  if (!b64) return undefined
+  try { return inflateRawSync(Buffer.from(b64, 'base64url')).toString('utf8') }
+  catch (_) { if (fenced) throw new Error("The packed changes are damaged (cut short or changed). Go back to the lab and press Send to game again."); return undefined }
+}
+/** A plain sentence when the body holds a lab's Copy settings text instead of its Send to game changes. */
+function copied(body: string): string | undefined {
+  if (/changed sections|Briefing folders|Paste it to Claude|^\s*[\w ]+ lab[^\n]*:\s*\n/im.test(body))
+    return "This is the lab's Copy settings text, which is for pasting to Claude, not the Send to game changes. Go back to the lab and press Send to game again (don't press Copy settings in between), or paste this text to Claude."
+  return undefined
 }
 
 // ---------------- writing values as code ----------------

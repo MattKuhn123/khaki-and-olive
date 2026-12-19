@@ -4,7 +4,7 @@
 // (0, 0), up is -y, and side views face +x.
 
 import { LOOK, type Hat, type IconMark, type IconShape, type Kit, type Shared, type TankLook, type UnitIcon } from '../data/look'
-import { bodyOf } from '../data/stats'
+import { STATS, bodyOf, handOf, type Hand, type Posture } from '../data/stats'
 
 const TAU = Math.PI * 2
 let ctx: CanvasRenderingContext2D
@@ -37,7 +37,7 @@ let GRIME: Grime | null = null
 const BLANK: Kit = { own: {}, parts: {}, hat: 'pot', pack: 'none', canteen: false, pouches: false, bandolier: false, crossbelts: false, radio: false, plates: false, kneepads: false, gun: '', gunLength: 1, gunThick: 1, bayonet: false, lean: 0, stride: 1 }
 let K: Kit = BLANK
 // a unit's own kit, or (for a unit with none yet) the kit of the body it uses
-export function kitOf(kind: string): Kit | undefined { const k = kind === 'rifleAim' ? 'rifle' : kind === 'engineerWork' ? 'engineer' : kind, kits = LOOK.kits as Record<string, Kit>; return kits[k] ?? kits[bodyOf(k)] }
+export function kitOf(kind: string): Kit | undefined { const k = kind === 'rifleAim' ? 'rifle' : kind === 'engineerWork' ? 'engineer' : kind, kits = LOOK.kits as Record<string, Kit>; return kits[k] ?? kits[handOf(k) ?? bodyOf(k)] }
 // a look number for one soldier type: its own value if it has one, else the All soldiers value
 export function lk(kind: string, key: Shared): number { return kitOf(kind)?.own[key] ?? LOOK[key] }
 const lv = (key: Shared) => K.own[key] ?? LOOK[key]
@@ -487,12 +487,12 @@ function shine(x1: number, y1: number, x2: number, y2: number) { ctx.strokeStyle
 
 export type FigKind = 'rifle' | 'rifleAim' | 'mg' | 'bazooka' | 'flame' | 'engineer' | 'engineerWork'
 export type View = 'side' | 'front' | 'back'
-type Soldier = 'rifle' | 'mg' | 'bazooka' | 'flame' | 'engineer'
+type Soldier = Hand
 
 // ---------- postures ----------
 // Each body stands, kneels or lies prone to move and to fire (an engineer "fires" when he works).
 // The bazooka kneels side-on but stands toward or away, and fires as it is; the flamer fires standing.
-type Posture = 'stand' | 'kneel' | 'prone'
+let STANCE: { walk: Posture; fire: Posture } | null = null // the unit's own stance, while its figure is drawn
 const BODY_POSTURE: Record<Soldier, { walk: Posture; fire: Posture }> = {
   rifle: { walk: 'stand', fire: 'kneel' },
   mg: { walk: 'stand', fire: 'prone' },
@@ -500,18 +500,22 @@ const BODY_POSTURE: Record<Soldier, { walk: Posture; fire: Posture }> = {
   flame: { walk: 'stand', fire: 'stand' },
   engineer: { walk: 'stand', fire: 'kneel' },
 }
+// how a man stands moving and firing: his own setting (STATS.units[id].stance, from the Look tab), else what his weapon usually does
+export const handStance = (hand: Hand): { walk: Posture; fire: Posture } => BODY_POSTURE[hand]
+export function stanceOf(kind: string): { walk: Posture; fire: Posture } { return STATS.units[kind]?.stance ?? BODY_POSTURE[handOf(kind) ?? 'rifle'] }
 const soldierOf = (kind: FigKind): Soldier => (kind === 'rifleAim' ? 'rifle' : kind === 'engineerWork' ? 'engineer' : kind)
 
 // The whole figure. kind picks the sculpt, view the side we see; prone puts the body in its
 // firing pose (the gunner lies down; the bazooka and flamer keep their stance), stump draws a broken neck after the head flew off, lit shows the flamer's pilot light.
 // kitKind: the unit whose gear to wear, when it isn't the sculpt's own (a new unit built on this body)
 export function figure(kind: FigKind, view: View, prone: boolean, P: Pal, stump = false, lit = false, grimeList: Grime | null = null, kitKind?: string) {
-  withKit(kitKind ?? kind, () => { ctx.save(); try { figureBody(kind, view, prone, P, stump, lit, grimeList) } finally { ctx.restore(); GRIME = null } })
+  STANCE = STATS.units[kitKind ?? kind]?.stance ?? null
+  withKit(kitKind ?? kind, () => { ctx.save(); try { figureBody(kind, view, prone, P, stump, lit, grimeList) } finally { ctx.restore(); GRIME = null; STANCE = null } })
 }
 function figureBody(kind: FigKind, view: View, prone: boolean, P: Pal, stump: boolean, lit: boolean, grimeList: Grime | null) {
   GRIME = grimeList
   const body = soldierOf(kind), pose = prone || kind === 'rifleAim' || kind === 'engineerWork' ? 'fire' : 'walk'
-  const posture = BODY_POSTURE[body][pose]
+  const posture = (STANCE ?? BODY_POSTURE[body])[pose]
   POSE = `${pose}.${view}`
   if (posture === 'prone') { proneBody(body, view, P, lit); return }
   baseDisc(0, 7, 3, P); ctx.translate(0, -1.6)
@@ -860,7 +864,7 @@ export function drawPuddle(x: number, y: number, r: number, P: Pal, n: number[],
 
 // pieces that fly off on a blast
 export type ChunkShape = 'arm' | 'leg' | 'head' | 'gun'
-export function drawChunkShape(shape: ChunkShape, kind: string, P: Pal) { withKit(kind, () => chunk(shape, bodyOf(kind), P)) }
+export function drawChunkShape(shape: ChunkShape, kind: string, P: Pal) { withKit(kind, () => chunk(shape, handOf(kind) ?? bodyOf(kind), P)) }
 function chunk(shape: ChunkShape, kind: string, P: Pal) {
   if (shape === 'arm') { limb(-2.8, 0, 2.8, 0, 2.2, P.col, P.ink); ball(-2.8, 0, 1.1, P.deep) }
   else if (shape === 'leg') { limb(-3.4, 0, 3, 0, 3, P.deep, P.ink); limb(3, 0, 3.4, 1.6, 2.2, P.deep, P.ink) }
@@ -973,7 +977,7 @@ export function tankArrow(hull: number, P: Pal) {
 const BODY_ICON: Record<string, [IconShape, IconMark]> = { rifle: ['circle', 'rifle'], mg: ['circle', 'mgun'], bazooka: ['circle', 'bazooka'], flame: ['circle', 'flamer'], tank: ['circle', 'tank'], engineer: ['circle', 'shovel'] }
 // the icon a unit gets from its body alone
 export function bodyIcon(kind: string): UnitIcon {
-  const [shape, mark] = BODY_ICON[bodyOf(kind)] ?? ['circle', 'rifle']
+  const [shape, mark] = BODY_ICON[handOf(kind) ?? bodyOf(kind)] ?? ['circle', 'rifle']
   return { shape, mark, letter: '' }
 }
 // a unit's map icon: its own from the unit lab, else its body's

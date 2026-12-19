@@ -45,7 +45,7 @@ describe('Menu and screen wording: one file the menus lab can reword', () => {
   })
   it('blanks are filled by name, and device words become markup the game swaps for tap or click', () => {
     expect(ut('top.speed', { x: 2 })).toBe('Speed 2×')
-    expect(utHtml('manual.step1')).toBe('<span class="tap-word">Tap</span> a squad')
+    expect(utHtml('manual.selOneHow')).toBe('<span class="tap-word">Tap</span> it on the map or <span class="tap-word">tap</span> its squad card<span class="dev-mouse">, or press its number key</span>.')
     expect(richHtml('**Hi** {Drag on}')).toBe('<b>Hi</b> <span class="order-word cap">Drag on</span>')
     expect(richHtml('1 < 2')).toBe('1 &lt; 2')
   })

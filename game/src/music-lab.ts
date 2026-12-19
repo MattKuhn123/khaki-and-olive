@@ -40,7 +40,6 @@ function info(hash: string): SongInfo | string {
 function usedBy(id: string): { name: string; picks: boolean }[] {
   const out: { name: string; picks: boolean }[] = []
   if (themeId(TITLE.music.theme, LIVE) === id) out.push({ name: 'the title screen', picks: TITLE.music.theme === id })
-  if (id === 'theme1') out.push({ name: 'Boot camp', picks: false })
   for (const m of MAPS.custom) if (themeId(m.music, LIVE) === id) out.push({ name: m.name, picks: m.music === id })
   return out
 }

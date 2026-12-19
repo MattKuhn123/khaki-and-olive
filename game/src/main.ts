@@ -14,15 +14,14 @@ import { allMissions } from './missions'
 import { customMission } from './missions/custom'
 import { checkedTime, codeOfId, codeTraits, codeText, dealCode, isSkirmishId, parseCode, skirmishBriefing, skirmishMap, SK_BIOMES, SK_SHOWN, SK_GOALS, SK_TIERS, type SkCode, type SkFilter } from './missions/skirmish'
 import { SKIRMISH_CODES } from './data/skirmish-codes'
-import { bootcamp, bootFrom, bootSaw, dropCutDrills, type BootSaw } from './missions/bootcamp'
 import { MAPS, type CustomMap } from './data/maps'
-import { dropPitch, labMaps } from './data/maplab-save'
+import { labMaps } from './data/maplab-save'
 import type { MissionDef } from './missions/types'
 import { Renderer } from './render/renderer'
 import { icon } from './ui/icons'
 import { unitIconCanvas } from './ui/unit-icon'
 import { HUD, type HudSettings } from './data/hud'
-import { CHEAT_IDS, CHEAT_KIND, parseCheat, type CheatId } from './data/cheats'
+import { CHEAT_IDS, CHEAT_KIND, discoverCheat, parseCheat, type CheatId } from './data/cheats'
 import { applyHud } from './ui/hud-apply'
 import { stepLevel } from './ui/zoom-levels'
 import { isDoubleTap, sameType, sweepRadius, sweptSquads } from './ui/sweep'
@@ -60,6 +59,9 @@ try { codes = (JSON.parse(localStorage.getItem('kao-codes') || '[]') as string[]
 const saveCodes = () => { try { localStorage.setItem('kao-codes', JSON.stringify(codes)) } catch (_) { /* */ } }
 /** BRASS opens every operation, skirmish setting, song and Intel file (the real medals stay as they are) */
 const brass = () => codes.includes('BRASS')
+/** code words given away by skirmish wins so far (each win gives one not found yet; see discoverCheat) */
+let foundWords: string[] = []
+try { foundWords = JSON.parse(localStorage.getItem('kao-codewords') || '[]') } catch (_) { /* private mode */ }
 const rend = new Renderer(cv); rend.maxDpr = SHARP[sharpAt].dpr; rend.useLevels = true // two fixed zoom levels (src/ui/zoom-levels.ts)
 // how the controls are laid out (src/data/hud.ts); the HUD lab swaps in its own copy live
 let hud: HudSettings = HUD
@@ -70,11 +72,8 @@ new ResizeObserver(() => rend.resize()).observe(mapwrap)
 const labMap = new URLSearchParams(location.search).get('maplab')
 if (labMap) try {
   const s = JSON.parse(localStorage.getItem('kao2-maplab') || 'null')
-  // the lab's whole list of maps stands in for the game's; boot camp takes the lab's changes
+  // the lab's whole list of maps stands in for the game's
   const list = labMaps(s); if (list) MAPS.custom = list
-  for (const [k, v] of Object.entries(s?.changes?.bootcamp ?? {})) if (labMap === 'bootcamp' && (k in MAPS.bootcamp || k === 'specials')) (MAPS.bootcamp as any)[k] = v
-  dropCutDrills(MAPS.bootcamp)
-  dropPitch(MAPS.bootcamp.briefing)
   // the lab's briefing folders (commander's orders and pencil marks)
   if (s?.briefs && typeof s.briefs === 'object') Object.assign(BRIEFINGS, s.briefs)
 } catch (_) { /* */ }
@@ -94,8 +93,7 @@ const roman = (n: number) => [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I'
 // every operation open, whatever the campaign progress says. Progress itself is untouched.
 const playtest = new URLSearchParams(location.search).has('playtest') || !!labMap || (campLab && new URLSearchParams(location.search).has('open'))
 const progress = () => campaignState(CAMPAIGNS, new Set(MISSIONS.map(m => m.id)), id => isWon(bestOf(id)), playtest || brass())
-// Boot camp (the tutorial) sits above the campaigns, outside every campaign and the Field tests list.
-const missionById = (id: string) => (id === bootcamp.id ? bootcamp : isSkirmishId(id) ? skirmishMission(codeOfId(id)) : MISSIONS.find(m => m.id === id))
+const missionById = (id: string) => (isSkirmishId(id) ? skirmishMission(codeOfId(id)) : MISSIONS.find(m => m.id === id))
 
 // ---------------- skirmish: a random battle on a map made on the spot (src/missions/skirmish.ts) ----------------
 /** the skirmish map being played (made from its battle code) */
@@ -114,15 +112,12 @@ function skirmishMission(c: SkCode | null): MissionDef | undefined {
 const isSk = (M: MissionDef) => isSkirmishId(M.id)
 const skLabel = (M: MissionDef) => { const c = codeOfId(M.id); return c ? ut('skirmish.label', { code: codeText(c) }) : ut('skirmish.labelPlain') }
 let mission: MissionDef = (labMap && missionById(labMap)) || MISSIONS[0]
-// the map lab's "Play from this drill" (/play/?maplab=bootcamp&drill=4): boot camp starts at that drill
-const fromDrill = Number(new URLSearchParams(location.search).get('drill'))
-if (labMap === bootcamp.id && fromDrill > 0) bootFrom.drill = Math.floor(fromDrill)
 let sim: Sim | null = null
 let running = false, paused = false, speedMul = 1
 /** the battle being recorded for the map lab's Replays (see keepGame) */
 let rec: { map: CustomMap; seed: number; powers: PowerId[]; kept: boolean } | null = null
 /** theater (watching the battle just played back): see the theater section */
-/** the battle just finished, as a replay (null for boot camp, or before a battle ends) */
+/** the battle just finished, as a replay (null before a battle ends) */
 let lastGame: Replay | null = null
 let theater: { play: Player; back: Sim | null; from: 'report' | 'menu'; acc: number; paused: boolean; seekTo: number | null; wasRunning: boolean } | null = null
 let selected: Squad | null = null, allSel = false, group: Squad[] | null = null, armedPower: PowerId | null = null
@@ -142,7 +137,7 @@ function newGame(powers = loadout, preview = false) {
   sim = new Sim(mission, { seed, powers })
   // every battle on a map is recorded (the orders only), so the map lab can play it back: see sim/replay.ts
   const map = MAPS.custom.find(c => c.id === mission.id) ?? (skMap?.id === mission.id ? skMap : undefined)
-  rec = !preview && map && !mission.coach ? { map, seed, powers: powers.slice(), kept: false } : null
+  rec = !preview && map ? { map, seed, powers: powers.slice(), kept: false } : null
   if (rec) sim.log = []
   if (codes.length) orders.cheat(sim, codes)
   rend.setSim(sim, true)
@@ -197,7 +192,7 @@ function uiRadio() {
     + log.map((m, i) => `<div class="${m.from === 'CMD' ? 'hq' : ''} ${i < log.length - 3 ? 'old' : ''}">${radioIcon(m.kind)}<b>${m.from}:</b> ${m.text}</div>`).join('') + (radioCue ? `<div class="cue">${radioCue}</div>` : '')
   fitRadioLog(el)
   const shown = el.children.length
-  el.classList.toggle('empty', !shown); el.classList.toggle('hasact', pinned.length > 0); el.classList.toggle('hascue', !!radioCue); el.classList.toggle('wrapall', !!mission.coach); el.style.setProperty('--radio-lines', String(Math.max(max, radioCue ? 1 : 0)))
+  el.classList.toggle('empty', !shown); el.classList.toggle('hasact', pinned.length > 0); el.classList.toggle('hascue', !!radioCue); el.style.setProperty('--radio-lines', String(Math.max(max, radioCue ? 1 : 0)))
 }
 
 // ---------------- tips (each shows once ever) ----------------
@@ -209,7 +204,7 @@ const TIPS: Record<string, () => [string, string]> = {
 }
 let tipsSeen: Record<string, number> = {}; try { tipsSeen = JSON.parse(localStorage.getItem('kao2-tips') || '{}') || {} } catch (_) { /* */ }
 let tipQ: string[] = []
-function queueTip(id: string) { if (mission.coach || tipsSeen[id]) return; tipsSeen[id] = 1; try { localStorage.setItem('kao2-tips', JSON.stringify(tipsSeen)) } catch (_) { /* */ } tipQ.push(id) }
+function queueTip(id: string) { if (tipsSeen[id]) return; tipsSeen[id] = 1; try { localStorage.setItem('kao2-tips', JSON.stringify(tipsSeen)) } catch (_) { /* */ } tipQ.push(id) }
 function pumpTips() {
   if (!sim || banner || sim.over || !tipQ.length) return
   const id = tipQ.shift()!; if (id === 'select' && selected) return
@@ -230,11 +225,9 @@ function flareCue() {
 const liveSquads = () => sim ? sim.squads.filter(q => q.side === 'khaki' && q.role !== 'convoy' && q.role !== 'ally' && q.members.some(m => m.alive)) : []
 // a swept group (area select) is a handful of squads picked together: orders go to each, like All
 const selSquads = () => !selected ? [] : group ? group.filter(q => q.members.some(m => m.alive)) : allSel ? liveSquads() : [selected]
-/** boot camp's controls drill hears what the player did (nothing else listens) */
-const saw = (k: BootSaw) => { if (sim && mission === bootcamp) bootSaw(sim, k) }
-function select(sq: Squad | null) { if (theater || !sq || !sq.members.some(m => m.alive)) return; saw('pick'); const first = !selected; selected = sq; allSel = false; group = null; armedPower = null; doneTip('select'); if (first) queueTip('order'); ui() }
+function select(sq: Squad | null) { if (theater || !sq || !sq.members.some(m => m.alive)) return; const first = !selected; selected = sq; allSel = false; group = null; armedPower = null; doneTip('select'); if (first) queueTip('order'); ui() }
 /** Unpick: nobody selected, so map taps no longer open the Attack/Defend pop-up. */
-function deselect() { if (selected) saw('unpick'); selected = null; allSel = false; group = null; cancelSpot(); ui() }
+function deselect() { selected = null; allSel = false; group = null; cancelSpot(); ui() }
 /** Pick several squads at once (what a sweep caught). One squad is a plain pick, every squad is All. */
 function pickGroup(list: Squad[], quiet = false) {
   if (theater) return
@@ -243,7 +236,7 @@ function pickGroup(list: Squad[], quiet = false) {
   if (!quiet) {
     if (l.length === 1) return select(l[0])
     // a swept group that happens to be everyone stays a group: squads that arrive later are not in it
-    saw('pick'); doneTip('select'); if (!selected) queueTip('order')
+    doneTip('select'); if (!selected) queueTip('order')
   }
   selected = l[0]; allSel = false; group = l.length > 1 ? l : null; armedPower = null; ui()
 }
@@ -253,7 +246,7 @@ let lastPick: { key: Squad; t: number } | null = null
 function typeTap(sq: Squad) {
   const now = performance.now(), dbl = isDoubleTap(lastPick, sq, now)
   lastPick = dbl ? null : { key: sq, t: now }
-  if (dbl) pickGroup(sameType(liveSquads(), sq))
+  if (dbl) { const l = sameType(liveSquads(), sq); pickGroup(l) }
   return dbl
 }
 function selectAll() { if (!sim || theater || sim.over) return; const l = liveSquads(); if (!l.length) return; const first = !selected; selected = l[0]; allSel = true; group = null; armedPower = null; doneTip('select'); if (first) queueTip('order'); ui() }
@@ -351,8 +344,11 @@ function tapPost(l: { x: number; y: number }): boolean {
 }
 // ---------------- the HUD ----------------
 let wheelHint = ''
-let coachEl: HTMLElement | null = null
-let coachLooked = ''
+/** The Settings buttons' labels (pause folder and the Operations Settings tab share the same buttons). */
+function settingsUi() {
+  $('soundBtn').textContent = ut(AUD.on ? 'pause.soundOn' : 'pause.soundOff')
+  const ml = ut({ hi: 'pause.musicLoud', lo: 'pause.musicQuiet', off: 'pause.musicOff' }[MUS.level]); $('musicBtn').textContent = ut('pause.music', { level: ml }); const lv = (k: 'sfx' | 'radio') => ut({ hi: 'pause.musicLoud', lo: 'pause.musicQuiet', off: 'pause.musicOff' }[LEV[k]]); $('radioBtn').textContent = ut('pause.radio', { level: lv('radio') }); $('fxBtn').textContent = ut('pause.effects', { level: lv('sfx') }); ($('radioBtn') as HTMLButtonElement).disabled = ($('fxBtn') as HTMLButtonElement).disabled = !AUD.on; $('sharpBtn').textContent = ut('pause.sharpness', { level: ut('pause.' + SHARP[sharpAt].label) }); ($('musicBtn') as HTMLButtonElement).disabled = !AUD.on
+}
 function ui() {
   if (!sim) return
   const phone = phoneQ()
@@ -381,23 +377,7 @@ function ui() {
     if (left > 0) sub(b, `${left}s`, true); else sub(b, P.kind === 'cp' ? `${P.cost}CP` : ut('panels.powerReady'))
   }
   const tap = touchUI ? 'Tap' : 'Click'
-  // a tutorial's pointer: its line on the radio strip, a glow on the button, a ring on the map
-  const co = mission.coach?.(sim, { picked: allSel || group ? null : selected, armed: armedPower }) ?? null
-  const coEl = co?.el ? document.getElementById(co.el) : null
-  if (coEl !== coachEl) { coachEl?.classList.remove('coach'); coEl?.classList.add('coach'); coachEl = coEl }
-  rend.coach = co?.at ?? null
-  // the ring goes on the post's name tag itself, and the map comes round to it if it sits near or past the edge (once per hint)
-  const ctag = co?.tag ? rend.postTags.find(t => t.id === co.tag) : null
-  if (ctag) rend.coach = { x: (ctag.x + ctag.w / 2 - rend.view.ox) / rend.view.sc, y: (ctag.y + ctag.h / 2 - rend.view.oy) / rend.view.sc }
-  if (co?.at && co.text !== coachLooked) {
-    coachLooked = co.text; const s = rend.w2s(co.at.x, co.at.y), cw = rend.view.cw, ch = rend.view.ch
-    if (s.x < cw * 0.2 || s.x > cw * 0.8 || s.y < ch * 0.2 || s.y > ch * 0.8) rend.centerOn(co.at.x, co.at.y)
-  }
-  const coText = co ? co.text.replace(/\{Tap\}/g, tap).replace(/\{tap\}/g, tap.toLowerCase()).replace(/\{Hold\}/g, touchUI ? 'Press on' : 'Right-click').replace(/\{hold\}/g, touchUI ? 'press on' : 'right-click').replace(/\{Drag\}/g, touchUI ? 'Drag' : 'Right-drag').replace(/\{drag\}/g, touchUI ? 'drag' : 'right-drag')
-    .replace(/\{Pan\}/g, touchUI ? 'Drag two fingers' : 'Click and drag').replace(/\{pan\}/g, touchUI ? 'drag two fingers' : 'click and drag')
-    .replace(/\{Zoom\}/g, touchUI ? 'Tap + or −' : 'Roll the mouse wheel or click + / −').replace(/\{zoom\}/g, touchUI ? 'tap + or −' : 'roll the mouse wheel or click + / −') : ''
   const cue = armedPower && sim.request?.k === armedPower ? utHtml('tips.flareUp', { Tap: tap, tap: tap.toLowerCase(), power: powerText(armedPower).name })
-    : coText ? utHtml('tips.drill', { text: coText })
     : armedPower ? powerText(armedPower).hint
     : flareCue() ? utHtml('tips.flareWants', { Tap: tap, tap: tap.toLowerCase(), squad: sim.request!.sq.name, power: powerText(sim.request!.k as PowerId).name })
     : wheelHint
@@ -409,8 +389,8 @@ function ui() {
     + (hud.top.lostChip ? chip(ut('top.lost', { n: sim.stats.specialsLost }), sim.stats.specialsLost ? 'alert' : '') : '')
   const t = Math.floor(sim.t); if (!theater) $('clock').textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
   $('pauseBtn').textContent = (theater ? theater.paused : paused) ? ut(phone || theater ? 'top.play' : 'top.resume') : ut('top.pause')
-  const sp = speedMul === 0.5 ? '½' : String(speedMul); $('speedBtn').textContent = ut(phone ? 'top.speedShort' : 'top.speed', { x: sp }); $('soundBtn').textContent = ut(AUD.on ? 'pause.soundOn' : 'pause.soundOff')
-  const ml = ut({ hi: 'pause.musicLoud', lo: 'pause.musicQuiet', off: 'pause.musicOff' }[MUS.level]); $('musicBtn').textContent = ut('pause.music', { level: ml }); const lv = (k: 'sfx' | 'radio') => ut({ hi: 'pause.musicLoud', lo: 'pause.musicQuiet', off: 'pause.musicOff' }[LEV[k]]); $('radioBtn').textContent = ut('pause.radio', { level: lv('radio') }); $('fxBtn').textContent = ut('pause.effects', { level: lv('sfx') }); ($('radioBtn') as HTMLButtonElement).disabled = ($('fxBtn') as HTMLButtonElement).disabled = !AUD.on; $('sharpBtn').textContent = ut('pause.sharpness', { level: ut('pause.' + SHARP[sharpAt].label) }); ($('musicBtn') as HTMLButtonElement).disabled = !AUD.on
+  const sp = speedMul === 0.5 ? '½' : String(speedMul); $('speedBtn').textContent = ut(phone ? 'top.speedShort' : 'top.speed', { x: sp });
+  settingsUi()
   if (banner && performance.now() > banner.until) { $('banner').hidden = true; banner = null }
   uiTheater()
 }
@@ -434,11 +414,11 @@ function endGame(result: 'win' | 'lose') {
   selected = null; allSel = false; group = null; armedPower = null; musicSting(result === 'win')
   const win = result === 'win', c = fileNo(mission)
   $('stTime').textContent = fmtT(sim.t); $('stK').textContent = String(sim.stats.specialsLost); $('stO').textContent = String(sim.stats.oLost)
-  $('endEyebrow').textContent = mission.coach ? ut('report.eyebrowTraining') : isSk(mission) ? skLabel(mission) : c == null ? ut('report.eyebrowFieldTest', { biome: mission.biome }) : ut('report.eyebrow', { tab: CAMPAIGNS[c].tab, num: roman(c + 1) })
+  $('endEyebrow').textContent = isSk(mission) ? skLabel(mission) : c == null ? ut('report.eyebrowFieldTest', { biome: mission.biome }) : ut('report.eyebrow', { tab: CAMPAIGNS[c].tab, num: roman(c + 1) })
   $('endOp').textContent = mission.name
   $('endStamp').textContent = ut(win ? 'report.secured' : 'report.failed'); $('endStamp').classList.toggle('lost', !win)
   const et = mission.endText(sim, result); $('endText').textContent = `${et.title}. ${et.text}`
-  const d = mission.coach ? { medals: [], ribbons: [], score: 0 } as unknown as ReturnType<typeof reportData> : reportData(sim)
+  const d = reportData(sim)
   // a skirmish keeps nothing: medals for fun, measured against nothing saved
   const before = progress(), best = isSk(mission) ? {} as any : bestOf(mission.id), news: string[] = []
   const intelBefore = new Set(intelFile(MISSIONS, bestOf).filter(r => r.unlocked).map(r => r.id))
@@ -447,7 +427,7 @@ function endGame(result: 'win' | 'lose') {
   const MC: Record<string, string> = { speed: '#2f5d8a', carnage: '#b0362a', thrift: '#4a5629' }
   $('medals').innerHTML = d.medals.map(m => {
     const prev = best[m.id] || 0, isNew = m.rank > prev; if (isNew) { best[m.id] = m.rank; news.push(m.name.toLowerCase()) }
-    return `<div class="dmedal r${m.rank}" style="--rc:${MC[m.id]}"><div class="rib"></div><div class="disc">${m.rank ? 'BSG'[m.rank - 1] : ''}</div><b>${m.name.toUpperCase()}</b><span>${m.val}<br>${m.goal}</span></div>`
+    return `<div class="dmedal r${m.rank}" style="--rc:${MC[m.id]}"><div class="rib"></div><div class="disc" title="${['', 'bronze', 'silver', 'gold'][m.rank]}">${m.rank ? '★' : ''}</div><b>${m.name.toUpperCase()}</b><span>${m.val}<br>${m.goal}</span></div>`
   }).join('')
   best.ribbons = best.ribbons || []
   const RIB = [['#b0362a', '#d9b44a'], ['#2a2418', '#c9c9c0'], ['#4a5629', '#d9b44a'], ['#2f5d8a', '#ece0bd'], ['#8f7a48', '#231f12'], ['#b0362a', '#2f5d8a']]
@@ -461,11 +441,14 @@ function endGame(result: 'win' | 'lose') {
     const ci = CAMPAIGNS.findIndex(c => c.slots.some(s => 'mission' in s && s.mission === id)), M = MISSIONS.find(m => m.id === id)!
     return ci > 0 && before.chapters[ci] === 'locked' ? ut('report.chapterOpen', { num: roman(ci + 1), tab: CAMPAIGNS[ci].tab }) : ut('report.opOpen', { name: M.name.replace(/^Operation\s+/i, '') })
   })
-  if (mission.coach) { $('medals').innerHTML = ''; $('ribbons').innerHTML = ''; $('ribCount').textContent = '' }
   $('bestNote').textContent = isSk(mission) ? '' : sim.cheated ? ut('cheats.nothingSaved') : [news.length ? ut('report.newBest', { list: news.join(', ') }) : '', ...opened.map(o => o + '!'), ...intelNew].filter(Boolean).join(' · ')
+  // a clean skirmish win gives away a code word (never BRASS)
+  const word = win && isSk(mission) && !sim.cheated ? discoverCheat(foundWords) : null
+  if (word) { foundWords = [...new Set([...foundWords, word])]; try { localStorage.setItem('kao-codewords', JSON.stringify(foundWords)) } catch (_) { /* */ } }
+  $('codeWord').hidden = !word; $('codeWord').innerHTML = word ? ut('cheats.found', { word: `<b>${word}</b>` }) : ''
   $('endMissions').textContent = ut(isSk(mission) ? 'report.skirmish' : 'report.operations'); $('skNew').hidden = !isSk(mission)
   // winning the flagged finale plays the ending; the report follows it
-  if (win && !isSk(mission) && !mission.coach && finaleId(CAMPAIGNS) === mission.id) { const frame = grabFrame(); setTimeout(() => startEnding(true, frame), ENDING.delay * 1000) }
+  if (win && !isSk(mission) && finaleId(CAMPAIGNS) === mission.id) { const frame = grabFrame(); setTimeout(() => startEnding(true, frame), ENDING.delay * 1000) }
   else setTimeout(() => { $('end').hidden = false }, 1500)
   ui()
 }
@@ -615,7 +598,7 @@ cv.addEventListener('pointermove', e => {
   if (drag.two) {
     const v = [...ptrs.values()]; if (v.length < 2) return
     const dx = (v[0].x + v[1].x) / 2 - drag.cx, dy = (v[0].y + v[1].y) / 2 - drag.cy
-    rend.view.camX = drag.camX - dx / rend.view.sc; rend.view.camY = drag.camY - dy / rend.view.sc; rend.updateView(); saw('pan')
+    rend.view.camX = drag.camX - dx / rend.view.sc; rend.view.camY = drag.camY - dy / rend.view.sc; rend.updateView()
   }
   else if (drag.lock) { /* a finger left over from a two-finger pan, or an order that has been handled: does nothing */ }
   else if (rend.aim) { rend.aim.to = toWorld(e.clientX, e.clientY); if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 9) drag.moved = true }
@@ -635,7 +618,7 @@ cv.addEventListener('pointermove', e => {
   else {
     const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy
     if (!drag.moved && Math.hypot(dx, dy) > 9) { drag.moved = true; lpCancel() }
-    if (drag.moved) { rend.view.camX = drag.camX - dx / rend.view.sc; rend.view.camY = drag.camY - dy / rend.view.sc; rend.updateView(); saw('pan') }
+    if (drag.moved) { rend.view.camX = drag.camX - dx / rend.view.sc; rend.view.camY = drag.camY - dy / rend.view.sc; rend.updateView() }
   }
 })
 function endPtr(e: PointerEvent) {
@@ -658,7 +641,7 @@ let wheelAt = 0
 cv.addEventListener('wheel', e => {
   e.preventDefault(); if (!e.deltaY || performance.now() - wheelAt < 1000 * Math.max(0.2, rend.zoomCfg.glide)) return
   const to = stepLevel(rend.level, e.deltaY < 0 ? 1 : -1); if (to === rend.level) return
-  wheelAt = performance.now(); const m = localXY(e.clientX, e.clientY); rend.goLevel(to, null, m.x, m.y); saw('zoom')
+  wheelAt = performance.now(); const m = localXY(e.clientX, e.clientY); rend.goLevel(to, null, m.x, m.y)
 }, { passive: false })
 function tapAt(e: PointerEvent) {
   if (!sim || !running || sim.over) return
@@ -677,9 +660,9 @@ function tapAt(e: PointerEvent) {
 // + zooms in (figures), onto the picked squad if there is one; − steps one level out
 $('zin').addEventListener('click', () => {
   const to = stepLevel(rend.level, 1), al = selected && !allSel && !group ? selected.members.filter(m => m.alive) : []
-  if (to !== rend.level || al.length) { rend.goLevel(to, al.length ? centroid(al) : null); saw('zoom') }
+  if (to !== rend.level || al.length) { rend.goLevel(to, al.length ? centroid(al) : null) }
 })
-$('zout').addEventListener('click', () => { const to = stepLevel(rend.level, -1); if (to !== rend.level) { rend.goLevel(to); saw('zoom') } })
+$('zout').addEventListener('click', () => { const to = stepLevel(rend.level, -1); if (to !== rend.level) { rend.goLevel(to) } })
 
 const LP_MS = 420, LP_SHOW = 110
 let lp: { cx: number; cy: number; id: number; raf: number } | null = null
@@ -802,14 +785,14 @@ function armed(id: string, key: string) {
 $('restartBtn').addEventListener('click', () => { if (armed('restartBtn', 'pause.restart')) { $('pf').hidden = true; startGame(loadout) } })
 // normal, fast, then slow for more reaction time (Matt's ask): 1x -> 2x -> half speed -> 1x
 $('speedBtn').addEventListener('click', () => { if (theater) return theaterSpeed(); speedMul = speedMul === 1 ? 2 : speedMul === 2 ? 0.5 : 1; ui() })
-$('soundBtn').addEventListener('click', () => { toggleSound(); ui() })
-$('musicBtn').addEventListener('click', () => { cycleMusic(); ui() })
-$('radioBtn').addEventListener('click', () => { cycleLevel('radio'); ui() })
-$('fxBtn').addEventListener('click', () => { cycleLevel('sfx'); ui() })
+$('soundBtn').addEventListener('click', () => { toggleSound(); settingsUi(); ui() })
+$('musicBtn').addEventListener('click', () => { cycleMusic(); settingsUi(); ui() })
+$('radioBtn').addEventListener('click', () => { cycleLevel('radio'); settingsUi(); ui() })
+$('fxBtn').addEventListener('click', () => { cycleLevel('sfx'); settingsUi(); ui() })
 $('sharpBtn').addEventListener('click', () => {
   sharpAt = (sharpAt + 1) % SHARP.length; rend.maxDpr = SHARP[sharpAt].dpr; rend.resize()
   try { localStorage.setItem('kao-sharp', SHARP[sharpAt].label) } catch (_) { /* */ }
-  ui()
+  settingsUi(); ui()
 })
 // Browsers only let sound start inside a real press: a mouse button down, or a finger LIFTING (touchend/click).
 // A finger's pointerdown doesn't count, so phones need the touchend/click listeners too.
@@ -875,7 +858,7 @@ function fillBrief() {
   $('bOrders').innerHTML = briefBody(mission)
   if (sim) drawBriefMap($('bMap'), mission, sim, [rend.terrain, rend.scrubLayer], B.marks)
   const c = fileNo(mission)
-  $('briefEyebrow').textContent = mission.coach ? ut('brief.eyebrowTraining') : isSk(mission) ? skLabel(mission) : c == null ? ut('brief.eyebrowFieldTest', { biome: mission.biome }) : ut('brief.eyebrow', { num: roman(c + 1), tab: CAMPAIGNS[c].tab })
+  $('briefEyebrow').textContent = isSk(mission) ? skLabel(mission) : c == null ? ut('brief.eyebrowFieldTest', { biome: mission.biome }) : ut('brief.eyebrow', { num: roman(c + 1), tab: CAMPAIGNS[c].tab })
   $('toMissions').textContent = ut(isSk(mission) ? 'brief.backSkirmish' : 'brief.back')
   $('brandSub').textContent = `${mission.name} · ${mission.sub.toLowerCase()}`
   $('bPowers').innerHTML = `<tr><th>${ut('manual.powerHead')}</th><th>${ut('manual.costHead')}</th><th>${ut('manual.doesHead')}</th></tr>` + mission.powers.map(k => { const P = STATS.powers[k] as any; return `<tr><td>${powerText(k).name}</td><td>${P.kind === 'timer' ? ut('manual.powerSecs', { n: P.cooldown }) : ut('manual.powerCp', { n: P.cost })}</td><td>${powerText(k).what}</td></tr>` }).join('')
@@ -885,7 +868,7 @@ function fillBrief() {
 let pfTab: 'orders' | 'manual' | 'radio' = 'orders'
 function openPause(tab: 'orders' | 'radio' | 'manual') {
   if (!sim || !running || sim.over) return
-  paused = true; if (tab === 'manual' && (pfTab !== 'manual' || $('bTabs').parentElement !== $('pfManual'))) { manualTo($('pfManual')); manualPage(0) }
+  settingsHome(); paused = true; if (tab === 'manual' && (pfTab !== 'manual' || $('bTabs').parentElement !== $('pfManual'))) { manualTo($('pfManual')); manualPage(0) }
   pfTab = tab
   const B = briefingFor(mission)
   $('pfClock').textContent = ut('pause.paused', { clock: $('clock').textContent! }); $('pfOp').textContent = mission.biome
@@ -905,7 +888,6 @@ $('pfAbandon').addEventListener('click', () => { if (armed('pfAbandon', 'pause.q
 
 // ---------------- quartermaster: requisition form QM-7, a read-only look at what the mission issues ----------------
 function openQM() {
-  if (mission.coach) { $('qm').hidden = true; startGame(mission.standardPowers); return } // boot camp: no requisition form
   musicStop(); loadout = loadPowers(mission); running = false; $('qm').hidden = false; renderQM()
   if (sim && !phoneQ()) drawBriefMap($('qmMap'), mission, sim, [rend.terrain, rend.scrubLayer], briefingFor(mission).marks) } // the desk layout shows the marked map beside the form
 function renderQM() {
@@ -963,12 +945,11 @@ const medalDots = (best: any) => `<span class="dmedals">${['speed', 'carnage', '
 function openMissions() {
   musicStop(); running = false; ['brief', 'qm', 'end', 'pf'].forEach(id => ($(id).hidden = true))
   const c0 = fileNo(mission); if (c0 != null) msTab = c0
-  skOpen = isSk(mission); bcOpen = false; mrOpen = false; thOpen = false; muOpen = false; ioOpen = false
+  skOpen = isSk(mission); mrOpen = false; thOpen = false; muOpen = false; ioOpen = false; stOpen = false
   renderMissions(); $('ms').hidden = false
 }
 /** the skirmish sheet is open in place of the campaign index */
 let skOpen = false
-let bcOpen = false
 /** the Medal room sheet is open in place of the campaign index */
 let mrOpen = false
 /** the Theater sheet is open in place of the campaign index */
@@ -976,6 +957,7 @@ let thOpen = false
 /** the Soundtrack sheet is open in place of the campaign index, and the song playing on it */
 let muOpen = false, muPlaying = ''
 /** the Intel sheet is open in place of the campaign index, which file is showing, and the running blueprint viewer */
+let stOpen = false
 let ioOpen = false, ioSel = '', ioView: ReturnType<typeof mountBlueprint> | null = null
 const skFilter: SkFilter = { biome: null, goal: null, tier: null }
 try { Object.assign(skFilter, JSON.parse(localStorage.getItem('kao2-skirmish') || '{}').filter ?? {}) } catch (_) { /* */ }
@@ -1019,15 +1001,16 @@ function renderMissions() {
   const tabs = [...CAMPAIGNS.map(c => c.tab), ...(loose.length && playtest ? [ut('ops.fieldTests')] : [])]
   if (msTab >= tabs.length) msTab = 0
   renderSlips()
-  $('msTabs').hidden = skOpen || bcOpen || mrOpen || thOpen || muOpen || ioOpen
+  $('msTabs').hidden = skOpen || mrOpen || thOpen || muOpen || ioOpen || stOpen
+  settingsHome()
   if (ioView) { ioView.stop(); ioView = null }
   if (!muOpen && muPlaying) { muPlaying = ''; musicStop() }
   if (skOpen) { renderSkirmish(); return }
-  if (bcOpen) { renderBootTab(); return }
   if (mrOpen) { renderMedalRoom(); return }
   if (thOpen) { renderTheaterSheet(); return }
   if (muOpen) { renderSoundtrack(); return }
   if (ioOpen) { renderIntel(); return }
+  if (stOpen) { renderSettingsTab(); return }
   const P = progress()
   $('msTabs').innerHTML = tabs.map((t, i) => `<button type="button" class="ctab${P.chapters[i] === 'locked' ? ' locked' : ''}" role="tab" data-i="${i}" aria-selected="${i === msTab}">${t}</button>`).join('')
   $('msTabs').querySelectorAll<HTMLElement>('.ctab').forEach(b => b.addEventListener('click', () => { msTab = +b.dataset.i!; renderMissions() }))
@@ -1147,26 +1130,25 @@ function renderIntel() {
   $('msSheet').querySelectorAll<HTMLElement>('.iochip').forEach(b => b.addEventListener('click', () => { ioSel = b.dataset.id!; renderIntel() }))
   if (cur?.unlocked) { ioView = mountBlueprint($('ioView') as HTMLCanvasElement, partsToSegments(cur.intel.parts)); $('ioReset').addEventListener('click', () => ioView?.reset()) }
 }
-/** The operations tabs: one row of equal tabs, Campaign first. The open one is highlighted; Boot camp carries a dot until it has been done once. */
+/** The operations tabs: one row of equal tabs, Campaign first. The open one is highlighted; */
 function renderSlips() {
-  const bootDone = isWon(bestOf(bootcamp.id))
-  const camp = !(skOpen || bcOpen || mrOpen || thOpen || muOpen || ioOpen)
+  const camp = !(skOpen || mrOpen || thOpen || muOpen || ioOpen || stOpen)
   const T: [string, string, string, boolean][] = [
-    ['⚑', ut('ops.tabCampaign'), 'camp', camp], ['?', ut('ops.tabSkirmish'), 'sk', skOpen], ['00', ut('ops.tabBoot'), 'bc', bcOpen],
-    ['★', ut('ops.tabMedals'), 'mr', mrOpen], ['▶', ut('ops.tabTheater'), 'th', thOpen], ['♪', ut('ops.tabMusic'), 'mu', muOpen], ['◫', ut('ops.tabIntel'), 'io', ioOpen]]
-  $('msBoot').innerHTML = T.map(([ic, name, k, on]) => `<button type="button" class="optab${on ? ' on' : ''}" role="tab" data-k="${k}" aria-selected="${on}"><i>${ic}</i><span>${name}</span>${k === 'bc' && !bootDone ? '<em class="optab-dot" aria-hidden="true"></em>' : ''}</button>`).join('')
+    ['⬟', ut('ops.tabCampaign'), 'camp', camp], ['⚔', ut('ops.tabSkirmish'), 'sk', skOpen],
+    ['🎖', ut('ops.tabMedals'), 'mr', mrOpen], ['▶', ut('ops.tabTheater'), 'th', thOpen], ['♪', ut('ops.tabMusic'), 'mu', muOpen], ['◫', ut('ops.tabIntel'), 'io', ioOpen], ['⚙\uFE0E', ut('ops.tabSettings'), 'st', stOpen]]
+  $('msBoot').innerHTML = T.map(([ic, name, k, on]) => `<button type="button" class="optab${on ? ' on' : ''}" role="tab" data-k="${k}" aria-selected="${on}"><i>${ic}</i><span>${name}</span></button>`).join('')
   $('msBoot').querySelectorAll<HTMLElement>('.optab').forEach(b => b.addEventListener('click', () => {
     const k = b.dataset.k!
-    skOpen = k === 'sk'; bcOpen = k === 'bc'; mrOpen = k === 'mr'; thOpen = k === 'th'; muOpen = k === 'mu'; ioOpen = k === 'io'
+    skOpen = k === 'sk'; mrOpen = k === 'mr'; thOpen = k === 'th'; muOpen = k === 'mu'; ioOpen = k === 'io'; stOpen = k === 'st'
     renderMissions()
   }))
 }
-/** The Boot camp tab: what it is, whether it has been done, and the one button that starts it. */
-function renderBootTab() {
-  const bootDone = isWon(bestOf(bootcamp.id))
-  $('msSheet').innerHTML = `<h2 class="stencil camp-h">${ut('ops.bootCamp')}</h2><p class="camp-line">${bootcamp.sub}</p><p class="camp-line">${ut('ops.bootBlurb')}</p>`
-    + `<button type="button" class="skgo" id="bcGo">${bootDone ? ut('ops.bootAgain') : ut('ops.bootGo')}</button><div class="sheet-foot"><span>${bootDone ? ut('ops.bootDone') : ut('ops.bootStart')}</span></div>`
-  $('bcGo').addEventListener('click', () => pickMission(bootcamp.id))
+/** The Settings tab: the very same Settings buttons as the pause folder, lent to the Operations screen while the tab is open. */
+const setList = document.querySelector<HTMLElement>('#pf .setlist')!
+function settingsHome() { if (setList.parentElement !== $('pfSheet')) $('pfSheet').appendChild(setList) }
+function renderSettingsTab() {
+  $('msSheet').innerHTML = `<h2 class="stencil camp-h">${ut('pause.tabSettings')}</h2>`
+  setList.hidden = false; $('msSheet').appendChild(setList); settingsUi(); codesUi()
 }
 function pickMission(id: string) {
   if (muPlaying) { muPlaying = ''; musicStop() }

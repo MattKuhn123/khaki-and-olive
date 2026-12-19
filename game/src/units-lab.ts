@@ -8,7 +8,7 @@ import { audioInit, sfx } from './audio/audio'
 import { POWERS as POWERS_LOOK } from './data/powers'
 import { guardSliders } from './lab-touch'
 import { ARMY, attachPosing, handlesOf, buildLook, countLook, drawSheet, dropKit, fitKit, loadLook, lookChanged, lookDiff, newShades, posing, refreshPosing, resetLook, saveLook } from './look-panel'
-import { bodyOf, STATS, type PowerId, type Behaviour, type Body, type Family, type SpecialRow, type UnitRow, type Weapon } from './data/stats'
+import { bodyOf, handOf, STATS, type PowerId, type Behaviour, type Body, type Family, type Hand, type SpecialRow, type UnitRow, type Weapon } from './data/stats'
 import type { MissionDef, ObstacleSpec } from './missions/types'
 import { Renderer } from './render/renderer'
 import * as F from './render/figures'
@@ -25,8 +25,9 @@ const DEFAULT = JSON.parse(JSON.stringify({ units: T.units, weapons: T.weapons, 
 const isNew = (id: string) => !(id in DEFAULT.units)
 
 // ---------------- the building blocks ----------------
-const BODIES: [Body, string][] = [['rifle', 'Rifleman (kneels to fire)'], ['mg', 'Machine gunner (lies down to fire)'], ['bazooka', 'Bazooka man (kneels with a tube)'], ['flame', 'Flamer (tanks on the back)'], ['engineer', 'Engineer (shovel; kneels to work)'], ['tank', 'Tank']]
-const FAMILIES: [Family, string][] = [['bullet', 'Aimed shots'], ['burst', 'Machine-gun bursts (pin men down)'], ['rocket', 'Rockets (blast, great vs tanks)'], ['flame', 'Flame cone (never misses, ignores cover)'], ['shell', 'Tank shells (blast where they land)']]
+const BODIES: [Body, string][] = [['infantry', 'Infantry'], ['tank', 'Tank']]
+const HANDS: [Hand, string][] = [['rifle', 'Rifle'], ['mg', 'Machine gun'], ['bazooka', 'Bazooka'], ['flame', 'Flamethrower'], ['engineer', 'Shovel']]
+const FAMILIES: [Family, string][] = [['bullet', 'Aimed shots'], ['burst', 'Machine-gun bursts'], ['rocket', 'Rockets'], ['flame', 'Flame cone'], ['shell', 'Tank shells']]
 const GAME_WEAPON: Record<string, string> = { rifle: 'Rifle', mg: 'Machine gun', bazooka: 'Bazooka rocket', cannon: 'Tank cannon', lcannon: 'Light tank gun', pistol: 'Pistol', flame: 'Flamethrower' }
 // a starting weapon for each family: the game's own weapon of that family
 const FAMILY_BASE: Record<Family, string> = { bullet: 'rifle', burst: 'mg', rocket: 'bazooka', flame: 'flame', shell: 'cannon' }
@@ -270,11 +271,15 @@ function buildRecipe(box: HTMLElement) {
     if (isNew(id) && sp) { if (sp.label === u.name) sp.label = v; if (sp.short === short(u.name) || /^New \d+$/.test(sp.short)) sp.short = short(v) }
     u.name = v
   }, () => { buildRoster(); buildEditor(); buildFoes() })
-  select(box, 'Body (sculpt, pose and map icon)', BODIES, () => u.body, v => {
+  select(box, 'Body (sculpt and map icon)', BODIES, () => u.body, v => {
     const wasTank = u.body === 'tank'; u.body = v as Body; u.armor = v === 'tank' ? 'armor' : 'soft'
+    if (v === 'tank') { delete u.carry } else if (!u.carry) u.carry = 'rifle'
     if (wasTank !== (v === 'tank')) u.size = v === 'tank' ? 16 : 5
     fitKit(id); buildEditor(); newFight()
   })
+  if (u.body !== 'tank') {
+    select(box, 'Weapon', HANDS, () => handOf(id) ?? 'rifle', v => { u.carry = v as Hand; fitKit(id); buildEditor(); newFight() })
+  }
   for (const [f, label, min, max, step] of UFIELDS) slider(box, label, () => u[f] as number, v => { (u as Obj)[f] = v }, min, max, step, du?.[f] as number | undefined)
   check(box, 'Throws grenades at tanks that come close', () => !!u.grenades, v => { if (v) u.grenades = true; else delete u.grenades })
   check(box, 'Engineer: does map jobs (blow bridges and buildings, open gates, rebuild bridges, clear mines)', () => !!u.engineer, v => { if (v) u.engineer = true; else delete u.engineer })

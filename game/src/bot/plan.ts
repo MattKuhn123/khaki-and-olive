@@ -56,10 +56,10 @@ export interface Plan {
   name: string
   /** the map it's written for */
   map: string
-  /** powers taken from the quartermaster */
-  powers: PowerId[]
-  /** call fresh riflemen whenever they're ready (they join the latest order for 'All riflemen' / 'All squads') */
-  autoRifles: boolean
+  /** Old plans only: powers are now the map's Issued set (map lab Mission tab), so this is ignored. */
+  powers?: PowerId[]
+  /** Old plans only: fresh squads arrive on their own now (reserves). Only maps that switch that off still call riflemen for the plan, unless this is false. */
+  autoRifles?: boolean
   steps: Step[]
 }
 
@@ -99,7 +99,7 @@ export class PlanBot {
     const s = this.sim
     if (this.bot) { this.bot.think(); return }
     if (s.squads.some(q => q.role === 'ally' && q.cutOff)) this.wasCut = true
-    if (this.plan.autoRifles && s.riflesReady()) orders.rifles(s, this.home())
+    if (s.noAuto && this.plan.autoRifles !== false && s.riflesReady()) orders.rifles(s, this.home())
     this.plan.steps.forEach((st, i) => {
       if (this.went[i] !== undefined) return
       if (!this.due[i] && this.met(st.when)) this.due[i] = true

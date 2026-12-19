@@ -1,4 +1,4 @@
-// Every mission but boot camp: a painted map (rivers, ravines, marsh, streets, buildings) plus one of four
+// Every mission: a painted map (rivers, ravines, marsh, streets, buildings) plus one of four
 // goals, all plain data in MAPS.custom (src/data/maps.ts) that the map lab edits. One set of rules plays
 // every one of them:
 //   hold     take every objective, then hold them all until olive's last push is beaten
@@ -432,7 +432,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
   const goalRibbons = (m: CustomMap) => {
     const g = goalOf(m)
     return [...(g === 'escort' ? ['convoy'] : []), ...(m.crossings.some(sapped) ? ['bridge'] : []), 'buster', ...(m.powers.includes('air') ? ['bombs'] : []), 'rain',
-      ...(m.points.some(p => !p.base) ? ['biggun'] : []), ...(oliveSteps(m).some(st => st.who?.k === 'new' && st.who.truck) ? ['road'] : []), ...(m.garrisons.some(q => q.ally && q.cut) ? ['rescue'] : []), 'grunt']
+      ...(m.points.some(p => !p.base) ? ['biggun'] : []), ...(oliveSteps(m).some(st => st.who?.k === 'new' && st.who.truck) ? ['road'] : []), ...(m.garrisons.some(q => q.ally && q.cut) ? ['rescue'] : [])]
   }
 
   return {

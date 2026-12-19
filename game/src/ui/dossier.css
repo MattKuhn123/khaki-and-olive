@@ -6,6 +6,11 @@
   --ink-2:#5a4c2e; --rule:#8f7a48;
   --f-type:"Special Elite","Courier New",ui-monospace,monospace;
   --f-pencil:"Permanent Marker","Comic Sans MS",cursive;
+  /* struck metal for earned medals: a lit spot top-left fading to a dark rim */
+  --m-b:radial-gradient(circle at 34% 30%,#f6d2a8 0 10%,#c98e55 34%,#9a5f2e 70%,#6e3f1a);
+  --m-s:radial-gradient(circle at 34% 30%,#ffffff 0 10%,#d6d8d6 34%,#9ea2a0 70%,#6d706e);
+  --m-g:radial-gradient(circle at 34% 30%,#fff3b8 0 10%,#e8c04e 34%,#b88a1e 70%,#7a5810);
+  --m-rim:inset 0 0 0 2px rgba(255,255,255,.22),inset 0 -2px 3px rgba(0,0,0,.35);
 }
 
 /* ---------- dossier screens ---------- */
@@ -47,7 +52,8 @@
 .op .next{font:400 18px var(--f-pencil);color:var(--pencil-k);transform:rotate(-4deg)}
 .dmedals{display:flex;gap:4px}
 .dmedals i{width:12px;height:12px;border-radius:50%;border:1px solid var(--ink-2)}
-.dmedals i.b{background:#b07a43}.dmedals i.s{background:#c9c9c0}.dmedals i.g{background:#d9b44a}
+.dmedals i.b{background:var(--m-b)}.dmedals i.s{background:var(--m-s)}.dmedals i.g{background:var(--m-g)}
+.dmedals i.b,.dmedals i.s,.dmedals i.g{box-shadow:inset 0 -1px 2px rgba(0,0,0,.35)}
 .sheet-foot{display:flex;justify-content:space-between;align-items:flex-end;margin-top:14px;font-size:12px;color:var(--ink-2)}
 .sheet-foot .pencil-w{font-size:16px;transform:rotate(-6deg)}
 
@@ -75,8 +81,6 @@
 .dossier .manual td{border-top:1px dashed var(--rule);font-size:13px}
 .dossier .manual td:first-child{color:#231f12}
 .dossier .manual kbd{color:#231f12;border-color:var(--rule)}
-.dossier .howto div{background:var(--paper-2);border:1px solid var(--rule);color:#231f12}
-.dossier .howto b{color:var(--pencil-k);font-family:var(--f-pencil)}
 .brief-card:not(.manual-mode) .btabs,.brief-card:not(.manual-mode) .bpage,.brief-card:not(.manual-mode) #bPrev,.brief-card.manual-mode #bQuick,.brief-card.manual-mode #bManual{display:none!important}
 
 /* quartermaster: requisition form QM-7 */
@@ -110,7 +114,8 @@
 .dmedal{display:flex;flex-direction:column;align-items:center;gap:4px;flex:1;min-width:0;text-align:center}
 .dmedal .rib{width:26px;height:30px;clip-path:polygon(0 0,100% 0,100% 70%,50% 100%,0 70%);background:repeating-linear-gradient(90deg,var(--rc) 0 6px,var(--paper) 6px 12px);opacity:.35}
 .dmedal .disc{margin-top:-8px;width:42px;height:42px;border-radius:50%;border:2px dashed var(--rule);display:flex;align-items:center;justify-content:center;font:400 13px var(--f-display);color:#2a2418}
-.dmedal.r1 .disc{background:#b07a43;border:2px solid var(--ink-2)}.dmedal.r2 .disc{background:#c9c9c0;border:2px solid var(--ink-2)}.dmedal.r3 .disc{background:#d9b44a;border:2px solid var(--ink-2)}
+.dmedal.r1 .disc{background:var(--m-b)}.dmedal.r2 .disc{background:var(--m-s)}.dmedal.r3 .disc{background:var(--m-g)}
+.dmedal.r1 .disc,.dmedal.r2 .disc,.dmedal.r3 .disc{border:2px solid var(--ink-2);box-shadow:var(--m-rim);font-size:20px;color:rgba(0,0,0,.28);text-shadow:0 1px 0 rgba(255,255,255,.45)}
 .dmedal.r1 .rib,.dmedal.r2 .rib,.dmedal.r3 .rib{opacity:1}
 .dmedal b{font:400 15px var(--f-display)}
 .dmedal span{font-size:11px;color:var(--ink-2);line-height:1.3}
@@ -122,6 +127,8 @@
 .drib.on i{border:0;background:repeating-linear-gradient(90deg,var(--r1) 0 8px,var(--r2) 8px 16px,var(--r1) 16px 24px)}
 .drib small{font-size:11px}
 .newbest{text-align:right;font-size:16px;margin-top:10px;transform:rotate(-4deg)}
+.codeword{margin-top:10px;border-top:1px dashed var(--rule);padding-top:8px;font-size:14px;letter-spacing:.04em}
+.codeword b{font-family:var(--f-display);color:#b0362a;letter-spacing:.12em}
 
 /* pause: the orders folder */
 .checks{display:flex;flex-direction:column;gap:6px;font-size:14px;border-top:1px dashed var(--rule);padding-top:8px}
@@ -167,8 +174,6 @@
 /* Phone strip: a red line wraps so its sector and ask are never cut off; chatter below it gets clipped instead.
    A where-to-tap cue wins: then the red line keeps to one line so the cue still shows. */
 @media (max-width:820px){ .radio.hasact{justify-content:flex-start} .radio div.act{white-space:normal;flex:none} .radio.hascue div.act{white-space:nowrap} }
-/* Boot camp: every line is an instruction, so nothing is cut: lines wrap and the strip grows (the map above shrinks a little, nothing covers it). */
-@media (max-width:820px){ .radio.wrapall{height:auto;min-height:calc(var(--radio-lines,2) * 1.4em + 9px)} .radio.wrapall div,.radio.wrapall.hascue div.act{white-space:normal;flex:none} }
 @media (max-width:820px){ .radio{border-top:0;background:var(--paper-2);box-shadow:inset 0 -3px 0 var(--manila)} .radio div,.radio div.old{background:none} }
 @media (min-width:821px){
   .box-radio .radio{font-size:var(--radio-fs-lap,13.5px);gap:3px}
@@ -196,17 +201,13 @@
 .squad.allcard .sq-name{font-family:var(--f-display)}
 .cb .sub{font-family:var(--f-display);font-size:11px}
 
-/* Operations tabs: Campaign, Skirmish, Boot camp, Medals, Theater, Music, Intel, one row of equal tabs */
-.optabs{flex:none;display:flex;gap:3px;margin-bottom:8px}
-.optab{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 1px 4px;border:1px solid var(--rule);border-radius:6px;background:var(--manila-2);color:#231f12;font:400 10px var(--f-display);letter-spacing:0;cursor:pointer;opacity:.85;-webkit-tap-highlight-color:transparent}
+/* Operations tabs: Campaign, Skirmish, Medals, Theater, Music, Intel, one row of equal tabs */
+.optabs{flex:none;display:flex;gap:2px;margin-bottom:8px}
+.optab{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 1px 4px;border:1px solid var(--rule);border-radius:6px;background:var(--manila-2);color:#231f12;font:400 9px var(--f-display);letter-spacing:-.02em;cursor:pointer;opacity:.85;-webkit-tap-highlight-color:transparent}
 .optab i{font:normal 15px/1 var(--f-type)}
 .optab span{white-space:nowrap;position:relative}
 .optab.on{background:var(--paper);opacity:1;border-color:#231f12;box-shadow:0 2px 0 #231f12}
 .optab{position:relative}
-.optab-dot{position:absolute;top:3px;right:3px;width:6px;height:6px;border-radius:50%;background:var(--pencil-o)}
-/* Boot camp's pointer at the next button to press */
-.coach{position:relative;z-index:2;outline:3px solid #f2d27a!important;outline-offset:-3px;animation:coachGlow .7s ease-in-out infinite alternate}
-@keyframes coachGlow{to{outline-color:rgba(242,210,122,.25)}}
 
 /* ---------- title screen (2026-12-08): painted scene + big stencil title ---------- */
 #title{position:fixed;inset:0;height:var(--vvh,100dvh);z-index:40;background:#1d1b14;overflow:hidden;cursor:pointer;user-select:none;-webkit-user-select:none;transition:opacity var(--t-fade,.45s) ease-in}
@@ -260,8 +261,8 @@
   /* operations: one wide campaign sheet, everything a size up */
   .ms-card{width:min(1000px,100%);justify-content:flex-start;padding-top:clamp(4px,7vh,64px)}
   .ms-card #msSheet{flex:0 1 auto}
-  .ms-card .optabs{gap:6px;margin-bottom:12px}
-  .ms-card .optab{flex-direction:row;justify-content:center;gap:7px;padding:12px 4px;font-size:16px;letter-spacing:.02em;text-transform:uppercase}
+  .ms-card .optabs{gap:5px;margin-bottom:12px}
+  .ms-card .optab{flex-direction:row;justify-content:center;gap:6px;padding:12px 3px;font-size:15px;letter-spacing:0;text-transform:uppercase}
   .ms-card .optab i{font-size:17px}
   .ms-card .ctab{font-size:17px;padding:11px 10px 8px;max-width:none}
   .ms-card .ctab[aria-selected="true"]{padding-bottom:13px}
@@ -327,7 +328,7 @@
   .qm-card .qrow{padding:5px 0} .qm-card .qrow b{font-size:19px} .qm-card .form h1{font-size:28px;margin:4px 0}
 }
 
-/* Skirmish: a second slip under Boot camp, and its sheet of choices in place of the campaign index */
+/* Skirmish: a second slip, and its sheet of choices in place of the campaign index */
 .skback{color:var(--pencil-k);font:inherit;letter-spacing:inherit;text-transform:uppercase;padding:0}
 .skrow{margin:10px 0 0}
 .skchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
@@ -362,7 +363,7 @@
   #pf .dsr-nav button:not(.go){flex:1 1 0;min-height:38px;font-size:14px;opacity:.8}
 }
 
-/* laptop: the operations list never scrolls. Boot camp and Skirmish sit side by side, and missions run two to a row */
+/* laptop: the operations list never scrolls. Skirmish sits beside the campaign, and missions run two to a row */
 @media (min-width:821px){
   .ms-card #msSheet{display:grid;grid-template-columns:1fr 1fr;column-gap:44px;align-content:start}
   .ms-card #msSheet > :not(.op):not(.mrrow){grid-column:1 / -1}
@@ -391,7 +392,8 @@
 .mrname{font:400 17px var(--f-display);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mrdiscs{display:flex;gap:8px}
 .mrdisc{width:24px;height:24px;border-radius:50%;border:2px dashed var(--rule);display:block;position:relative}
-.mrdisc.b{background:#b07a43;border:2px solid var(--ink-2)}.mrdisc.s{background:#c9c9c0;border:2px solid var(--ink-2)}.mrdisc.g{background:#d9b44a;border:2px solid var(--ink-2)}
+.mrdisc.b{background:var(--m-b)}.mrdisc.s{background:var(--m-s)}.mrdisc.g{background:var(--m-g)}
+.mrdisc.b,.mrdisc.s,.mrdisc.g{border:2px solid var(--ink-2);box-shadow:var(--m-rim)}
 .mrribs{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 10px}
 .mrrib{display:inline-flex;align-items:center;gap:5px;font-style:normal;font-size:12px;color:#8a7d5c}
 .mrrib::before{content:"";width:22px;height:9px;border:1px dashed var(--rule)}
