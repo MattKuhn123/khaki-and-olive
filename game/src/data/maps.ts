@@ -2799,7 +2799,7 @@ export const MAPS: { bootcamp: BootMap; custom: CustomMap[] } = {
         intro: 'Two barges on the far bank: the enemy signal barge to the north-east and its fuel barge to the south-east. Both sit behind machine-gun pillboxes, and only armor goes through those. The main bridge is the only crossing a tank can use. The fords are for men. The enemy knows it, and its sappers will come for that bridge. Keep the landing: if the enemy takes it, we will have to abort the mission.',
         tip: 'Leave one squad on the bridge. One man there stops the sappers.',
       },
-      medals: { speed: [380, 510], carnage: [900, 600, 350], thrift: [1, 3, 5] },
+      medals: { speed: [510, 540], carnage: [900, 600, 350], thrift: [13, 15, 17] },
       roster: [
         { id: 'rifles', start: true },
         { id: 'rifles', start: true },
