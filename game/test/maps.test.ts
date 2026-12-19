@@ -105,18 +105,6 @@ describe('Sending map changes to the game (tried on a copy of the test range fil
     expect(text).toMatch(/\},\n      \{ k: 'rock', x: 700, y: 700, r: 20 \},\n    \],/) // added at the end of the cover list
     expect(text).not.toContain(`{ k: 'rifle', x: 1075, y: 515 }`)
   })
-  it("boot camp's drills go back to the game too: a reworded line, two drills swapped, a man moved", async () => {
-    const was = JSON.parse(JSON.stringify(RANGE.bootcamp)), now = JSON.parse(JSON.stringify(RANGE.bootcamp))
-    const att = now.drills.find((d: { k: string }) => d.k === 'attack')
-    att.tips.pick = "{Tap} Rifles 1, it's the card on the left."
-    ;[now.drills[2], now.drills[3]] = [now.drills[3], now.drills[2]]
-    att.men[1].x = 777; now.gap = 4
-    const edits = smallEdits(RANGE_FILE, ['RANGE', 'bootcamp'], now, was)
-    expect((await issueFor('maps', 'Map lab', edits)).onClipboard).toBe(false)
-    let text = readFileSync(RANGE_FILE, 'utf8')
-    for (const e of edits) text = applyEdit(text, e).text
-    expect(rangeIn(text).bootcamp).toEqual(now)
-  })
 })
 
 // The maps Matt makes and changes in the map lab. Only what any good map needs: nothing here

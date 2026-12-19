@@ -123,7 +123,7 @@ export type SimEvent =
   | { e: 'death'; x: number; y: number; face: number; side: Side; kind: UnitKind; how: DeathKind; bx: number; by: number }
   | { e: 'hurt'; x: number; y: number; side: Side }
   | { e: 'radio'; from: string; text: string; cmd?: boolean } & RadioTags
-  /** A sticky radio line is over (the flare was answered or burned out, the drill was done). */
+  /** A sticky radio line is over (the flare was answered or burned out) */
   | { e: 'radioDone'; key: string }
   | { e: 'callout'; x: number; y: number; text: string; col: string }
   | { e: 'sfx'; kind: string; x?: number; y?: number } // a sound id from data/sounds.ts

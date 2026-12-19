@@ -1,4 +1,4 @@
-// Every mission but boot camp: a painted map (rivers, ravines, marsh, streets, buildings) plus one of four
+// Every mission: a painted map (rivers, ravines, marsh, streets, buildings) plus one of four
 // goals, all plain data in MAPS.custom (src/data/maps.ts) that the map lab edits. One set of rules plays
 // every one of them:
 //   hold     take every objective, then hold them all until olive's last push is beaten

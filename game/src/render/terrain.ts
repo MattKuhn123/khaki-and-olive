@@ -143,7 +143,7 @@ export function drawBuilding(g: CanvasRenderingContext2D, o: { x: number; y: num
   }
 }
 
-/** The bare ground: its colour, soft light and dark patches, old dry washes (boot camp), little strokes
+/** The bare ground: its colour, soft light and dark patches, old dry washes, little strokes
  *  (wind ripples or grass stalks), a dusting of specks, then old tracks. */
 function paintGround(g: CanvasRenderingContext2D, r: () => number, W: number, H: number, L: BiomeLook, T: MissionDef['terrain']) {
   const G = L.ground

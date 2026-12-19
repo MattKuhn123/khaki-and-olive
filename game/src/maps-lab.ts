@@ -3,8 +3,6 @@
 // report against the game's own version, or open it in the real game. Everything it edits is
 // MAPS in src/data/maps.ts, which the real missions read. "Copy settings" gives the changed
 // sections to paste to Claude; nothing is saved to the game from here.
-// Boot camp is here too (MAPS.bootcamp): its ground, plus a Drills tab for the drill order, each
-// drill's olive and every line Command says.
 import { themeId } from './audio/theme'
 import { INTELS } from './data/intel'
 import { THEMES } from './data/songs'
@@ -14,9 +12,8 @@ import { loadPlans, needsWho, PlanBot, storePlans, type Do, type Plan, type Step
 import { inTargetLength, measuredTier, TIER_LABEL, TIERS, TOOLKIT, type Tier } from './sim/difficulty'
 import type { LabGame } from './bot/lab-games'
 import { BRIEFINGS, type Briefing, type Mark, type MarkSide } from './data/briefings'
-import { MAPS, oliveSteps, PROP_KINDS, type Biome, type BootDrill, type BootKind, type BootMap, type CustomMap, type GarrisonSpec, type MapBase, type OliveDo, type OliveStep, type OliveWhen, type OliveWho, type Prop, type PropKind } from './data/maps'
+import { MAPS, oliveSteps, PROP_KINDS, type Biome, type CustomMap, type GarrisonSpec, type MapBase, type OliveDo, type OliveStep, type OliveWhen, type OliveWho, type Prop, type PropKind } from './data/maps'
 import { dropPitch, labMaps } from './data/maplab-save'
-import { BOOT_KINDS, BOOT_STEPS, bootcamp, dropCutDrills, placeDrillOlive } from './missions/bootcamp'
 import { MAP_SIZE, overRecommended, resizeMap, resizeMarks } from './data/map-size'
 import { POWERS } from './data/powers'
 import { bodyOf, rowOf, STATS, type PowerId, type UnitKind } from './data/stats'
@@ -40,7 +37,7 @@ import { briefingFor, drawBriefMap, marksSvg } from './ui/dossier'
 import { arrowPath, hitMark, markName, movedMark, noteBox, resizedMark, sizeHandleOf, type MarkHit } from './ui/marks-edit'
 mountLabNav('maps')
 
-/** 'bootcamp', or the id of a map in MAPS.custom ('sandbox', 'frost', or 'c-...' for one made here). */
+/** The id of a map in MAPS.custom ('sandbox', 'frost', or 'c-...' for one made here). */
 type Mid = string
 const $ = (id: string) => document.getElementById(id)!
 const clone = <T>(o: T): T => JSON.parse(JSON.stringify(o))
@@ -49,8 +46,6 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const round = (v: number) => Math.round(v)
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`
 const parseT = (v: string) => { const m = /^\s*(\d+)\s*:\s*(\d{1,2})\s*$/.exec(v); return m ? +m[1] * 60 + +m[2] : Number(v) }
-/** Boot camp has its own map format and its own tab; every other mission is a map in MAPS.custom. */
-const MIDS: Mid[] = ['bootcamp']
 const KINDS: UnitKind[] = ['rifle', 'mg', 'bazooka', 'flame', 'tank', 'ltank']
 const KIND_NAME: Record<string, string> = { rifle: 'Rifle', mg: 'MG', bazooka: 'Bazooka', flame: 'Flamer', tank: 'Tank', ltank: 'Light tank' }
 const POWER_IDS = Object.keys(STATS.powers) as PowerId[]
@@ -71,32 +66,26 @@ const DEF = clone(MAPS) as any
 const DEFB = clone(BRIEFINGS) as Record<string, Briefing>
 const BRIEF = clone(BRIEFINGS) as Record<string, Briefing>
 const SAVE = 'kao2-maplab'
-let mid: Mid = MAPS.custom[0]?.id ?? 'bootcamp', tab = 'picked'
+let mid: Mid = MAPS.custom[0]?.id ?? '', tab = 'picked'
 try {
   const s = JSON.parse(localStorage.getItem(SAVE) || 'null')
-  if (s?.changes) for (const m of MIDS) for (const [k, v] of Object.entries(s.changes[m] ?? {})) if (k in (MAPS as any)[m] || k === 'tier' || k === 'specials' || k === 'roster' || k === 'reserves') (MAPS as any)[m][k] = v
-  dropCutDrills(MAPS.bootcamp)
-  // every other map: the lab keeps its whole list
-  dropPitch(MAPS.bootcamp.briefing)
+  // the lab keeps its whole list of maps
   const list = labMaps(s); if (list) MAPS.custom = list
   // maps kept here from before olive steps: their waves become steps
   for (const c of MAPS.custom) if (!c.olive) { c.olive = oliveSteps(c); delete c.waves }
   if (s?.briefs && typeof s.briefs === 'object') Object.assign(BRIEF, s.briefs)
-  if (MIDS.includes(s?.mid) || MAPS.custom.some(c => c.id === s?.mid)) mid = s.mid
+  if (MAPS.custom.some(c => c.id === s?.mid)) mid = s.mid
   if (typeof s?.tab === 'string') tab = s.tab === 'mission' ? 'ground' : s.tab
 } catch (_) { /* */ }
-const isCustom = (m: Mid = mid) => m !== 'bootcamp'
-/** A mission's map: boot camp's, or one in the list. */
-const mapOf = (m: Mid, root: any = MAPS) => (isCustom(m) ? root.custom.find((c: CustomMap) => c.id === m) : root[m])
-const D = () => mapOf(mid) as MapBase & Partial<CustomMap> & Partial<BootMap>
+/** A mission's map: the one in the list with this id. */
+const mapOf = (m: Mid, root: any = MAPS) => root.custom.find((c: CustomMap) => c.id === m)
+const D = () => mapOf(mid) as MapBase & Partial<CustomMap>
 const C = () => mapOf(mid) as CustomMap
 /** The game's own version of a mission's map (none for a map made here and not sent yet). */
 const DEFof = (m: Mid = mid) => mapOf(m, DEF) as any
-const BC = () => MAPS.bootcamp
-const isBoot = (m: Mid = mid) => m === 'bootcamp'
-const missionOf = (m: Mid) => (isBoot(m) ? bootcamp : allMissions().find(x => x.id === m)!)
+const missionOf = (m: Mid) => allMissions().find(x => x.id === m)!
 const mission = () => missionOf(mid)
-const allMids = () => [...MIDS, ...MAPS.custom.map(c => c.id)]
+const allMids = () => MAPS.custom.map(c => c.id)
 
 /** The sections that differ from the game, per mission (every section of a new map). */
 function diff() {
@@ -114,8 +103,7 @@ const briefsNow = () => Object.fromEntries(Object.entries(BRIEF).filter(([k]) =>
 /** The briefing folders that differ from the game. */
 const briefDiff = () => Object.fromEntries(Object.entries(briefsNow()).filter(([k, v]) => !same(v, DEFB[k])))
 const save = () => {
-  const changes = diff(); for (const k of Object.keys(changes)) if (isCustom(k)) delete changes[k]
-  try { localStorage.setItem(SAVE, JSON.stringify({ changes, custom: same(MAPS.custom, DEF.custom) ? undefined : MAPS.custom, briefs: briefDiff(), mid, tab })) } catch (_) { /* private mode */ }
+  try { localStorage.setItem(SAVE, JSON.stringify({ custom: same(MAPS.custom, DEF.custom) ? undefined : MAPS.custom, briefs: briefDiff(), mid, tab })) } catch (_) { /* private mode */ }
 }
 
 // ---------------- the map ----------------
@@ -130,8 +118,6 @@ let watching: { sim: Sim; bot: { think(): void } | null; play: Player | null; ac
 function rebuild(repaint = true) {
   const keep = rend.view.init
   sim = new Sim(mission(), { seed: 7, events: false })
-  // boot camp's drill olive only turn up when their drill starts: show them all where they'll stand
-  if (isBoot()) for (const d of BC().drills) placeDrillOlive(sim, d)
   rend.setSim(sim, keep, !repaint)
 }
 
@@ -144,15 +130,11 @@ type Sel =
   // a target to blow up, a spot where olive waves come in
   | { t: 'line'; i: number; p?: number } | { t: 'area'; i: number; p?: number } | { t: 'cross'; i: number } | { t: 'prop'; i: number } | { t: 'target'; i: number } | { t: 'entry'; i: number }
 let sel: Sel | null = null, hover: Sel | null = null
-/** In boot camp, g = DRILL + i is drill i's olive, dressed up as a squad (its men are the drill's own list). */
-const DRILL = 1000
-const drillOf = (g: number): BootDrill | null => (isBoot() && g >= DRILL ? BC().drills[g - DRILL] ?? null : null)
-/** Garrison g, or a boot camp drill's olive. */
+/** Garrison g. */
 function gar(g: number): GarrisonSpec | null {
-  const d = drillOf(g); if (d) return { name: d.name, key: String(g - DRILL + 1), men: d.men }
   return D().garrisons[g] ?? null
 }
-const garList = () => isBoot() ? BC().drills.map((d, i) => (BOOT_KINDS[d.k].olive && d.men.length ? DRILL + i : -2)).filter(g => g >= DRILL) : D().garrisons.map((_, g) => g)
+const garList = () => D().garrisons.map((_, g) => g)
 /** Has the map a khaki base? Without one the rally point is picked and moved on its own. */
 const hasBase = () => D().points.some(p => p.base)
 const centroid = (pts: Pt[]) => ({ x: pts.reduce((a, p) => a + p.x, 0) / Math.max(1, pts.length), y: pts.reduce((a, p) => a + p.y, 0) / Math.max(1, pts.length) })
@@ -203,29 +185,24 @@ function hitTest(p: Pt): { sel: Sel; resize?: boolean } | null {
   let hit: { sel: Sel } | null = null
   const near = (q: Pt, r = tol) => Math.hypot(q.x - p.x, q.y - p.y) <= r
   const h = sizeHandle(sel); if (h && near(h, tol * 1.2)) return { sel: sel!, resize: true }
-  if (isCustom()) {
-    const c = C()
-    // the dots of the picked line or outline come first, so they can be dragged
-    const on = sel && (sel.t === 'line' || sel.t === 'area') ? sel : null
-    if (on) { const L = on.t === 'line' ? c.lines[on.i] : c.areas[on.i]; if (L) for (let k = 0; k < L.pts.length; k++) if (near(L.pts[k], tol * 1.2)) return { sel: { t: on.t, i: on.i, p: k } } }
-    for (let i = 0; i < c.goal.targets.length; i++) if (near(c.goal.targets[i], tol * 2.2)) return { sel: { t: 'target', i } }
-    for (let i = 0; i < c.entries.length; i++) if (near(c.entries[i], tol * 2)) return { sel: { t: 'entry', i } }
-    for (let i = 0; i < c.crossings.length; i++) if (near(c.crossings[i], Math.max(tol, c.crossings[i].r * 0.6))) return { sel: { t: 'cross', i } }
-  }
+  const c = C()
+  // the dots of the picked line or outline come first, so they can be dragged
+  const on = sel && (sel.t === 'line' || sel.t === 'area') ? sel : null
+  if (on) { const L = on.t === 'line' ? c.lines[on.i] : c.areas[on.i]; if (L) for (let k = 0; k < L.pts.length; k++) if (near(L.pts[k], tol * 1.2)) return { sel: { t: on.t, i: on.i, p: k } } }
+  for (let i = 0; i < c.goal.targets.length; i++) if (near(c.goal.targets[i], tol * 2.2)) return { sel: { t: 'target', i } }
+  for (let i = 0; i < c.entries.length; i++) if (near(c.entries[i], tol * 2)) return { sel: { t: 'entry', i } }
+  for (let i = 0; i < c.crossings.length; i++) if (near(c.crossings[i], Math.max(tol, c.crossings[i].r * 0.6))) return { sel: { t: 'cross', i } }
   for (let i = 0; i < d.points.length; i++) if (near(d.points[i], tol * 1.8)) return { sel: { t: 'pt', i } }
   if (!hasBase() && d.anchors.rally && near(d.anchors.rally, tol * 1.8)) return { sel: { t: 'rally' } }
   for (const g of garList()) { const G = gar(g)!; for (let m = 0; m < G.men.length; m++) if (near(G.men[m], Math.max(tol, 7))) return { sel: { t: 'man', g, m } } }
   for (const g of garList()) { const G = gar(g)!; if (G.men.length && near(tagAt(G), tol * 1.6)) return { sel: { t: 'gar', g } } }
-  if (show.olive && !isBoot()) d.garrisons.forEach((G, g) => G.route?.forEach((q, i) => { if (!hit && near(q, tol * 1.3)) hit = { sel: { t: 'route', g, i } } }))
+  if (show.olive) d.garrisons.forEach((G, g) => G.route?.forEach((q, i) => { if (!hit && near(q, tol * 1.3)) hit = { sel: { t: 'route', g, i } } }))
   if (hit) return hit
   for (let i = d.obstacles.length - 1; i >= 0; i--) if (inOb(d.obstacles[i], p, 2 / rend.view.sc)) return { sel: { t: 'ob', i } }
-  if (isCustom()) {
-    const c = C()
-    for (let i = c.lines.length - 1; i >= 0; i--) { const L = c.lines[i]; for (let k = 1; k < L.pts.length; k++) if (segPointDist(L.pts[k - 1].x, L.pts[k - 1].y, L.pts[k].x, L.pts[k].y, p.x, p.y) <= Math.max(tol, L.w / 2)) return { sel: { t: 'line', i } } }
-    for (let i = c.areas.length - 1; i >= 0; i--) if (c.areas[i].pts.length >= 3 && inPoly(p, c.areas[i].pts)) return { sel: { t: 'area', i } }
-    const ps = c.props ?? []
-    for (let i = ps.length - 1; i >= 0; i--) if (onProp(ps[i], p, tol)) return { sel: { t: 'prop', i } }
-  }
+  for (let i = c.lines.length - 1; i >= 0; i--) { const L = c.lines[i]; for (let k = 1; k < L.pts.length; k++) if (segPointDist(L.pts[k - 1].x, L.pts[k - 1].y, L.pts[k].x, L.pts[k].y, p.x, p.y) <= Math.max(tol, L.w / 2)) return { sel: { t: 'line', i } } }
+  for (let i = c.areas.length - 1; i >= 0; i--) if (c.areas[i].pts.length >= 3 && inPoly(p, c.areas[i].pts)) return { sel: { t: 'area', i } }
+  const ps = c.props ?? []
+  for (let i = ps.length - 1; i >= 0; i--) if (onProp(ps[i], p, tol)) return { sel: { t: 'prop', i } }
   if (show.sectors) {
     const xs = d.sectors.xs, ys = d.sectors.ys
     for (let i = 0; i < xs.length; i++) if (Math.abs(p.x - xs[i]) <= tol) return { sel: { t: 'xs', i } }
@@ -248,7 +225,7 @@ function describe(s: Sel | null): string {
     case 'pt': return d.points[s.i]?.base ? `${d.points[s.i].name} (khaki base)` : `${d.points[s.i]?.name} (objective)`
     default: return ''
     case 'man': { const G = gar(s.g); return G ? `${KIND_NAME[G.men[s.m]?.k] ?? ''} in ${G.name}` : '' }
-    case 'gar': return drillOf(s.g) ? `Drill ${s.g - DRILL + 1}: ${gar(s.g)!.name}` : gar(s.g)?.name ?? ''
+    case 'gar': return gar(s.g)?.name ?? ''
     case 'route': return `${gar(s.g)?.name ?? 'Patrol'}: stop ${s.i + 1}`
     case 'rally': return 'Khaki rally point'
     case 'xs': return `Sector line between ${String.fromCharCode(65 + s.i)} and ${String.fromCharCode(66 + s.i)}`
@@ -400,20 +377,18 @@ function place(p: Pt) {
     if (!last || Math.hypot(last.x - q.x, last.y - q.y) > 4 / rend.view.sc) drawing.pts.push(q)
     updateTag(); return
   }
-  if (isCustom() || isBoot()) {
-    const c = C()
-    if (tool === 'ford' || tool === 'bridge') { c.crossings.push({ k: tool, x, y, r: 36 }); sel = { t: 'cross', i: c.crossings.length - 1 }; done(true); return }
-    if (tool === 'prop') { const k = PROP_DEFAULT[c.biome]; (c.props ??= []).push({ k, x, y, r: PROP_SIZE[k][2], a: 0 }); sel = { t: 'prop', i: c.props.length - 1 }; done(true); return }
-    if (tool === 'target') { c.goal.targets.push({ name: `Target ${c.goal.targets.length + 1}`, x, y }); sel = { t: 'target', i: c.goal.targets.length - 1 }; done(false); return }
-    if (tool === 'entry') { c.entries.push({ x, y }); sel = { t: 'entry', i: c.entries.length - 1 }; done(false); return }
-    if (tool === 'objective') {
-      let n = c.points.length + 1; while (c.points.some(q => q.id === `obj${n}`)) n++
-      c.points.push({ id: `obj${n}`, name: `Objective ${n}`, x, y, r: 55, owner: 'olive' }); sel = { t: 'pt', i: c.points.length - 1 }; done(false); return
-    }
-    if (tool === 'gate') { d.obstacles.push({ k: 'gate', x: x - 40, y: y - 6, w: 80, h: 12 }); sel = { t: 'ob', i: d.obstacles.length - 1 }; done(true); return }
-    if (tool === 'mines') { d.obstacles.push({ k: 'mines', x, y, r: 60 }); sel = { t: 'ob', i: d.obstacles.length - 1 }; done(true); return }
-    if (tool === 'house') { d.obstacles.push({ k: 'bld', x: x - 35, y: y - 25, w: 70, h: 50, enter: true }); sel = { t: 'ob', i: d.obstacles.length - 1 }; done(true); return }
+  const c = C()
+  if (tool === 'ford' || tool === 'bridge') { c.crossings.push({ k: tool, x, y, r: 36 }); sel = { t: 'cross', i: c.crossings.length - 1 }; done(true); return }
+  if (tool === 'prop') { const k = PROP_DEFAULT[c.biome]; (c.props ??= []).push({ k, x, y, r: PROP_SIZE[k][2], a: 0 }); sel = { t: 'prop', i: c.props.length - 1 }; done(true); return }
+  if (tool === 'target') { c.goal.targets.push({ name: `Target ${c.goal.targets.length + 1}`, x, y }); sel = { t: 'target', i: c.goal.targets.length - 1 }; done(false); return }
+  if (tool === 'entry') { c.entries.push({ x, y }); sel = { t: 'entry', i: c.entries.length - 1 }; done(false); return }
+  if (tool === 'objective') {
+    let n = c.points.length + 1; while (c.points.some(q => q.id === `obj${n}`)) n++
+    c.points.push({ id: `obj${n}`, name: `Objective ${n}`, x, y, r: 55, owner: 'olive' }); sel = { t: 'pt', i: c.points.length - 1 }; done(false); return
   }
+  if (tool === 'gate') { d.obstacles.push({ k: 'gate', x: x - 40, y: y - 6, w: 80, h: 12 }); sel = { t: 'ob', i: d.obstacles.length - 1 }; done(true); return }
+  if (tool === 'mines') { d.obstacles.push({ k: 'mines', x, y, r: 60 }); sel = { t: 'ob', i: d.obstacles.length - 1 }; done(true); return }
+  if (tool === 'house') { d.obstacles.push({ k: 'bld', x: x - 35, y: y - 25, w: 70, h: 50, enter: true }); sel = { t: 'ob', i: d.obstacles.length - 1 }; done(true); return }
   if (tool === 'pill') { const P = STATS.pillbox; d.obstacles.push({ k: 'pill', x: round(x - P.w / 2), y: round(y - P.h / 2), w: P.w, h: P.h, crew: 'mg' }); sel = { t: 'ob', i: d.obstacles.length - 1 }; done(true); return }
   if (tool === 'flak') { d.obstacles.push({ k: 'flak', x, y, r: STATS.flak.reach }); sel = { t: 'ob', i: d.obstacles.length - 1 }; done(true); return }
   if (tool === 'squad' || tool === 'ally') {
@@ -432,7 +407,7 @@ function done(ground: boolean) { tab = 'picked'; setTool('select'); changed(grou
 /** Finish the line or outline being drawn (it needs 2 dots, an outline 3). */
 function finishDrawing() {
   const dr = drawing; drawing = null
-  if (!dr || !isCustom()) return
+  if (!dr) return
   const c = C()
   if (LINE_TOOLS.includes(dr.kind) && dr.pts.length >= 2) { c.lines.push({ k: dr.kind as LineKind, w: LINE_W[dr.kind as LineKind](), pts: dr.pts }); sel = { t: 'line', i: c.lines.length - 1 } }
   else if (AREA_TOOLS.includes(dr.kind) && dr.pts.length >= 3) { c.areas.push({ k: dr.kind as 'marsh' | 'water' | 'paved', pts: dr.pts }); sel = { t: 'area', i: c.areas.length - 1 } }
@@ -442,49 +417,44 @@ function finishDrawing() {
 function remove(s: Sel | null) {
   if (!s) return
   const d = D()
-  if (isCustom()) {
-    const c = C()
-    if ((s.t === 'line' || s.t === 'area') && s.p !== undefined) {
-      const L = s.t === 'line' ? c.lines[s.i] : c.areas[s.i]
-      if (L.pts.length > (s.t === 'line' ? 2 : 3)) { L.pts.splice(s.p, 1); sel = { t: s.t, i: s.i }; changed(true) }
-      return
-    }
-    if (s.t === 'line') {
-      // the convoy's roads are counted among the roads: keep them pointing at the same ones
-      const L = c.lines[s.i], ri = c.lines.filter(l => l.k === 'road').indexOf(L)
-      c.lines.splice(s.i, 1)
-      if (ri >= 0) { const g = c.goal; if (g.road > ri) g.road--; if (g.detour != null) { if (g.detour === ri) delete g.detour; else if (g.detour > ri) g.detour-- } }
-      sel = null; changed(true); return
-    }
-    if (s.t === 'area') { c.areas.splice(s.i, 1); sel = null; changed(true); return }
-    if (s.t === 'cross') { c.crossings.splice(s.i, 1); sel = null; changed(true); return }
-    if (s.t === 'prop') { c.props!.splice(s.i, 1); if (!c.props!.length) delete c.props; sel = null; changed(true); return }
-    if (s.t === 'target') { c.goal.targets.splice(s.i, 1); sel = null; changed(false); return }
-    if (s.t === 'entry') {
-      // waves that came in here move to the first entry; later entries shift down one
-      const shift = (f: number) => (f === s.i ? 0 : f > s.i ? f - 1 : f)
-      c.entries.splice(s.i, 1); for (const st of c.olive ?? []) if (st.who?.k === 'new') st.who.from = shift(st.who.from)
-      for (const q of c.crossings) if (q.sappers) q.sappers.from = shift(q.sappers.from)
-      if (c.goal.tankFrom != null) c.goal.tankFrom = shift(c.goal.tankFrom)
-      sel = null; changed(false); return
-    }
-    if (s.t === 'pt' && !d.points[s.i].base) { d.points.splice(s.i, 1); sel = null; changed(false); return }
+  const c = C()
+  if ((s.t === 'line' || s.t === 'area') && s.p !== undefined) {
+    const L = s.t === 'line' ? c.lines[s.i] : c.areas[s.i]
+    if (L.pts.length > (s.t === 'line' ? 2 : 3)) { L.pts.splice(s.p, 1); sel = { t: s.t, i: s.i }; changed(true) }
+    return
   }
+  if (s.t === 'line') {
+    // the convoy's roads are counted among the roads: keep them pointing at the same ones
+    const L = c.lines[s.i], ri = c.lines.filter(l => l.k === 'road').indexOf(L)
+    c.lines.splice(s.i, 1)
+    if (ri >= 0) { const g = c.goal; if (g.road > ri) g.road--; if (g.detour != null) { if (g.detour === ri) delete g.detour; else if (g.detour > ri) g.detour-- } }
+    sel = null; changed(true); return
+  }
+  if (s.t === 'area') { c.areas.splice(s.i, 1); sel = null; changed(true); return }
+  if (s.t === 'cross') { c.crossings.splice(s.i, 1); sel = null; changed(true); return }
+  if (s.t === 'prop') { c.props!.splice(s.i, 1); if (!c.props!.length) delete c.props; sel = null; changed(true); return }
+  if (s.t === 'target') { c.goal.targets.splice(s.i, 1); sel = null; changed(false); return }
+  if (s.t === 'entry') {
+    // waves that came in here move to the first entry; later entries shift down one
+    const shift = (f: number) => (f === s.i ? 0 : f > s.i ? f - 1 : f)
+    c.entries.splice(s.i, 1); for (const st of c.olive ?? []) if (st.who?.k === 'new') st.who.from = shift(st.who.from)
+    for (const q of c.crossings) if (q.sappers) q.sappers.from = shift(q.sappers.from)
+    if (c.goal.tankFrom != null) c.goal.tankFrom = shift(c.goal.tankFrom)
+    sel = null; changed(false); return
+  }
+  if (s.t === 'pt' && !d.points[s.i].base) { d.points.splice(s.i, 1); sel = null; changed(false); return }
   if (s.t === 'ob') { d.obstacles.splice(s.i, 1); sel = null; changed(true); return }
   if (s.t === 'man') {
     const G = gar(s.g)!
     if (G.men.length > 1) G.men.splice(s.m, 1)
-    else if (!drillOf(s.g)) d.garrisons.splice(s.g, 1)
-    else return
+    else d.garrisons.splice(s.g, 1)
     sel = null; changed(false); return
   }
-  if (s.t === 'gar' && !drillOf(s.g)) { d.garrisons.splice(s.g, 1); sel = null; changed(false); return }
+  if (s.t === 'gar') { d.garrisons.splice(s.g, 1); sel = null; changed(false); return }
   if (s.t === 'route') { const r = d.garrisons[s.g].route!; if (r.length > 2) r.splice(s.i, 1); else delete d.garrisons[s.g].route; sel = { t: 'gar', g: s.g }; changed(false); return }
   if (s.t === 'xs' || s.t === 'ys') { d.sectors[s.t].splice(s.i, 1); sel = null; changed(false) }
 }
-/** Boot camp: the ground tools, a gate for the engineer drill, no olive squads (each drill brings its own). */
-const BOOT_TOOLS: Tool[] = ['house', 'gate', 'mines']
-const toolsHere = () => tab === 'brief' ? MARK_TOOLS : isBoot() ? [...TOOLS.filter(t => t.id !== 'squad'), ...CUSTOM_TOOLS.filter(t => BOOT_TOOLS.includes(t.id))] : [...TOOLS, ...(isCustom() ? CUSTOM_TOOLS : [])]
+const toolsHere = () => tab === 'brief' ? MARK_TOOLS : [...TOOLS, ...CUSTOM_TOOLS]
 /** Tool groups in the left list; each folds away and is remembered. Anything not listed lands in "More". */
 const TOOL_GROUPS: { name: string; ids: Tool[] }[] = [
   { name: 'Natural land', ids: ['rock', 'scrub', 'cliff', 'ravine', 'wadi'] },
@@ -666,7 +636,7 @@ function overlay() {
     handle(p.x, p.y, on)
     label(p.name, p.x, p.y - 16 * px)
   })
-  if (!isBoot() && !hasBase() && d.anchors.rally) { const r = d.anchors.rally; handle(r.x, r.y, isSel({ t: 'rally' }), '#cdb47b'); label('Rally point', r.x, r.y - 15 * px) }
+  if (!hasBase() && d.anchors.rally) { const r = d.anchors.rally; handle(r.x, r.y, isSel({ t: 'rally' }), '#cdb47b'); label('Rally point', r.x, r.y - 15 * px) }
   // olive squads
   for (const g of garList()) {
     const G = gar(g)!; if (!G.men.length) continue
@@ -683,7 +653,7 @@ function overlay() {
   if (show.olive) {
     ctx.strokeStyle = 'rgba(67,79,38,.95)'
     // patrols: each walks its stops round and round
-    if (!isBoot()) d.garrisons.forEach((G, g) => {
+    d.garrisons.forEach((G, g) => {
       const r = G.route; if (!r?.length) return
       // an olive patrol loops; an ally walks its stops once and holds the last
       ctx.strokeStyle = G.ally ? 'rgba(62,79,99,.95)' : 'rgba(67,79,38,.95)'; ctx.lineWidth = 2 * px; ctx.setLineDash([6 * px, 5 * px]); ctx.beginPath(); r.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); if (!G.ally) ctx.closePath(); ctx.stroke(); ctx.setLineDash([])
@@ -691,44 +661,42 @@ function overlay() {
     })
   }
   // painted ground, targets and wave entries on maps made here
-  if (isCustom()) {
-    const c = C()
-    const poly = (pts: Pt[], close: boolean) => { ctx.beginPath(); pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y))); if (close) ctx.closePath() }
-    c.lines.forEach((L, i) => {
-      const on = isSel({ t: 'line', i }) || (sel?.t === 'line' && sel.i === i)
-      if (!on && !show.cover) return
-      ctx.strokeStyle = on ? '#e27a3b' : L.k === 'river' ? 'rgba(60,110,140,.7)' : L.k === 'ravine' ? 'rgba(80,60,40,.75)' : L.k === 'cliff' ? 'rgba(60,50,40,.85)' : L.k === 'wire' ? 'rgba(70,64,56,.85)' : L.k === 'traps' ? 'rgba(60,62,66,.85)' : L.k === 'wadi' ? 'rgba(150,120,78,.6)' : 'rgba(27,29,22,.45)'; ctx.lineWidth = (on ? 2.2 : 1) * px; ctx.setLineDash(on ? [] : [4 * px, 4 * px])
-      poly(L.pts, false); ctx.stroke(); ctx.setLineDash([])
-      if (sel?.t === 'line' && sel.i === i) L.pts.forEach((q, k) => handle(q.x, q.y, sel?.t === 'line' && sel.p === k))
-    })
-    c.areas.forEach((A, i) => {
-      const on = isSel({ t: 'area', i }) || (sel?.t === 'area' && sel.i === i)
-      if (!on && !show.cover) return
-      ctx.strokeStyle = on ? '#e27a3b' : 'rgba(27,29,22,.4)'; ctx.lineWidth = (on ? 2.2 : 1) * px; ctx.setLineDash(on ? [] : [4 * px, 4 * px])
-      poly(A.pts, true); ctx.stroke(); ctx.setLineDash([])
-      if (sel?.t === 'area' && sel.i === i) A.pts.forEach((q, k) => handle(q.x, q.y, sel?.t === 'area' && sel.p === k))
-    })
-    if (drawing) {
-      ctx.strokeStyle = '#e27a3b'; ctx.lineWidth = 2 * px; ctx.setLineDash([6 * px, 4 * px]); poly(drawing.pts, AREA_TOOLS.includes(drawing.kind)); ctx.stroke(); ctx.setLineDash([])
-      drawing.pts.forEach(q => handle(q.x, q.y, false, '#e27a3b'))
-    }
-    c.crossings.forEach((q, i) => { const on = isSel({ t: 'cross', i }); ctx.strokeStyle = on ? '#e27a3b' : 'rgba(235,228,207,.8)'; ctx.lineWidth = (on ? 2.2 : 1.2) * px; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 7); ctx.stroke(); if (on) label(q.k === 'ford' ? 'Ford' : 'Bridge', q.x, q.y - q.r - 10 * px); else if (q.sappers && show.olive) label(`Sappers: ${q.sappers.at.length}`, q.x, q.y - q.r - 10 * px, '#dfe6c8', 'rgba(67,79,38,.92)') })
-    ;(c.props ?? []).forEach((q, i) => { if (!isSel({ t: 'prop', i })) return; ctx.strokeStyle = '#e27a3b'; ctx.lineWidth = 2.2 * px; ctx.setLineDash([5 * px, 4 * px]); ctx.beginPath(); ctx.arc(q.x, q.y, q.k === 'groove' || q.k === 'match' ? Math.max(14, q.r * 0.25) : q.r, 0, 7); ctx.stroke(); ctx.setLineDash([]); if (q.k === 'groove' || q.k === 'match') { const e = propEnd(q), o = { x: 2 * q.x - e.x, y: 2 * q.y - e.y }; ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(e.x, e.y); ctx.stroke() } label(PROP_NAME[q.k], q.x, q.y - (q.k === 'groove' || q.k === 'match' ? 18 : q.r) - 10 * px) })
-    const g = c.goal.type
-    c.goal.targets.forEach((t, i) => { const on = isSel({ t: 'target', i }); ctx.strokeStyle = on ? '#e27a3b' : g === 'destroy' ? '#e6d39e' : 'rgba(235,228,207,.4)'; ctx.lineWidth = 2 * px; ctx.strokeRect(t.x - 16, t.y - 14, 32, 28); if (g !== 'destroy') label(`${t.name} (only for the destroy goal)`, t.x, t.y - 26 * px); else if (on) label(t.name, t.x, t.y - 26 * px) })
-    if (show.olive) c.entries.forEach((q, i) => {
-      const n = forcesAt(c, i)
-      const also = [g === 'escort' && c.goal.tankAt != null && (c.goal.tankFrom ?? 0) === i ? 'late tank' : '', c.crossings.some(x => x.sappers && x.sappers.from === i) ? 'sappers' : ''].filter(Boolean).join(', ')
-      handle(q.x, q.y, isSel({ t: 'entry', i }), '#93a35a'); label(`${i + 1} · waves in: ${n}${also ? ` · ${also}` : ''}`, Math.max(70 * px, Math.min(W() - 70 * px, q.x)), Math.max(14 * px, Math.min(H() - 14 * px, q.y + 16 * px)), '#dfe6c8', 'rgba(67,79,38,.92)')
-    })
-    if (g === 'escort') {
-      const roads = c.lines.filter(l => l.k === 'road'), R = roads[c.goal.road], Dt = c.goal.detour != null && c.goal.detour !== c.goal.road ? roads[c.goal.detour] : null
-      if (R?.pts.length) { const e = R.pts[R.pts.length - 1], b = R.pts[0]; label('Convoy starts', b.x, b.y - 14 * px, '#1b1d16', '#cdb47b'); label('Convoy goal', e.x, e.y - 14 * px, '#1b1d16', '#cdb47b') }
-      if (Dt?.pts.length) { const m = Dt.pts[Math.floor(Dt.pts.length / 2)]; label('Convoy detour', m.x, m.y - 14 * px, '#1b1d16', '#cdb47b') }
-    }
+  const c = C()
+  const poly = (pts: Pt[], close: boolean) => { ctx.beginPath(); pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y))); if (close) ctx.closePath() }
+  c.lines.forEach((L, i) => {
+    const on = isSel({ t: 'line', i }) || (sel?.t === 'line' && sel.i === i)
+    if (!on && !show.cover) return
+    ctx.strokeStyle = on ? '#e27a3b' : L.k === 'river' ? 'rgba(60,110,140,.7)' : L.k === 'ravine' ? 'rgba(80,60,40,.75)' : L.k === 'cliff' ? 'rgba(60,50,40,.85)' : L.k === 'wire' ? 'rgba(70,64,56,.85)' : L.k === 'traps' ? 'rgba(60,62,66,.85)' : L.k === 'wadi' ? 'rgba(150,120,78,.6)' : 'rgba(27,29,22,.45)'; ctx.lineWidth = (on ? 2.2 : 1) * px; ctx.setLineDash(on ? [] : [4 * px, 4 * px])
+    poly(L.pts, false); ctx.stroke(); ctx.setLineDash([])
+    if (sel?.t === 'line' && sel.i === i) L.pts.forEach((q, k) => handle(q.x, q.y, sel?.t === 'line' && sel.p === k))
+  })
+  c.areas.forEach((A, i) => {
+    const on = isSel({ t: 'area', i }) || (sel?.t === 'area' && sel.i === i)
+    if (!on && !show.cover) return
+    ctx.strokeStyle = on ? '#e27a3b' : 'rgba(27,29,22,.4)'; ctx.lineWidth = (on ? 2.2 : 1) * px; ctx.setLineDash(on ? [] : [4 * px, 4 * px])
+    poly(A.pts, true); ctx.stroke(); ctx.setLineDash([])
+    if (sel?.t === 'area' && sel.i === i) A.pts.forEach((q, k) => handle(q.x, q.y, sel?.t === 'area' && sel.p === k))
+  })
+  if (drawing) {
+    ctx.strokeStyle = '#e27a3b'; ctx.lineWidth = 2 * px; ctx.setLineDash([6 * px, 4 * px]); poly(drawing.pts, AREA_TOOLS.includes(drawing.kind)); ctx.stroke(); ctx.setLineDash([])
+    drawing.pts.forEach(q => handle(q.x, q.y, false, '#e27a3b'))
+  }
+  c.crossings.forEach((q, i) => { const on = isSel({ t: 'cross', i }); ctx.strokeStyle = on ? '#e27a3b' : 'rgba(235,228,207,.8)'; ctx.lineWidth = (on ? 2.2 : 1.2) * px; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 7); ctx.stroke(); if (on) label(q.k === 'ford' ? 'Ford' : 'Bridge', q.x, q.y - q.r - 10 * px); else if (q.sappers && show.olive) label(`Sappers: ${q.sappers.at.length}`, q.x, q.y - q.r - 10 * px, '#dfe6c8', 'rgba(67,79,38,.92)') })
+  ;(c.props ?? []).forEach((q, i) => { if (!isSel({ t: 'prop', i })) return; ctx.strokeStyle = '#e27a3b'; ctx.lineWidth = 2.2 * px; ctx.setLineDash([5 * px, 4 * px]); ctx.beginPath(); ctx.arc(q.x, q.y, q.k === 'groove' || q.k === 'match' ? Math.max(14, q.r * 0.25) : q.r, 0, 7); ctx.stroke(); ctx.setLineDash([]); if (q.k === 'groove' || q.k === 'match') { const e = propEnd(q), o = { x: 2 * q.x - e.x, y: 2 * q.y - e.y }; ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(e.x, e.y); ctx.stroke() } label(PROP_NAME[q.k], q.x, q.y - (q.k === 'groove' || q.k === 'match' ? 18 : q.r) - 10 * px) })
+  const g = c.goal.type
+  c.goal.targets.forEach((t, i) => { const on = isSel({ t: 'target', i }); ctx.strokeStyle = on ? '#e27a3b' : g === 'destroy' ? '#e6d39e' : 'rgba(235,228,207,.4)'; ctx.lineWidth = 2 * px; ctx.strokeRect(t.x - 16, t.y - 14, 32, 28); if (g !== 'destroy') label(`${t.name} (only for the destroy goal)`, t.x, t.y - 26 * px); else if (on) label(t.name, t.x, t.y - 26 * px) })
+  if (show.olive) c.entries.forEach((q, i) => {
+    const n = forcesAt(c, i)
+    const also = [g === 'escort' && c.goal.tankAt != null && (c.goal.tankFrom ?? 0) === i ? 'late tank' : '', c.crossings.some(x => x.sappers && x.sappers.from === i) ? 'sappers' : ''].filter(Boolean).join(', ')
+    handle(q.x, q.y, isSel({ t: 'entry', i }), '#93a35a'); label(`${i + 1} · waves in: ${n}${also ? ` · ${also}` : ''}`, Math.max(70 * px, Math.min(W() - 70 * px, q.x)), Math.max(14 * px, Math.min(H() - 14 * px, q.y + 16 * px)), '#dfe6c8', 'rgba(67,79,38,.92)')
+  })
+  if (g === 'escort') {
+    const roads = c.lines.filter(l => l.k === 'road'), R = roads[c.goal.road], Dt = c.goal.detour != null && c.goal.detour !== c.goal.road ? roads[c.goal.detour] : null
+    if (R?.pts.length) { const e = R.pts[R.pts.length - 1], b = R.pts[0]; label('Convoy starts', b.x, b.y - 14 * px, '#1b1d16', '#cdb47b'); label('Convoy goal', e.x, e.y - 14 * px, '#1b1d16', '#cdb47b') }
+    if (Dt?.pts.length) { const m = Dt.pts[Math.floor(Dt.pts.length / 2)]; label('Convoy detour', m.x, m.y - 14 * px, '#1b1d16', '#cdb47b') }
   }
   if (tab === 'plans') planMarks(label)
-  if (tab === 'olive' && isCustom()) oliveMarks(label)
+  if (tab === 'olive') oliveMarks(label)
   // resize handle for the picked thing
   const h = sizeHandle(sel)
   if (h) { ctx.fillStyle = '#e27a3b'; ctx.strokeStyle = '#1b1d16'; ctx.lineWidth = 1.5 * px; ctx.fillRect(h.x - 5 * px, h.y - 5 * px, 10 * px, 10 * px); ctx.strokeRect(h.x - 5 * px, h.y - 5 * px, 10 * px, 10 * px) }
@@ -904,7 +872,7 @@ function markChanges() {
   const other = allMids().filter(m => m !== mid && (d[m] || bd[m])).map(m => missionOf(m).name.replace('Operation ', ''))
   const gone = deleted()
   $('changed').textContent = (!DEFof() ? 'New map, not in the game yet' : list.length ? `Changed: ${list.join(', ')}` : 'No changes yet') + (other.length ? ` · also changed: ${other.join(', ')}` : '') + (gone.length ? ` · deleted: ${gone.join(', ')}` : '')
-  const tabDirty: Record<string, string[]> = { olive: ['garrisons', 'patrol', 'waves', 'lanes', 'ski', 'sappers', 'armorAt', 'armorFrom', 'mortarsFrom', 'entries'], drills: ['drills', 'hello', 'first', 'gap', 'bye'], ground: ['name', 'biome', 'size', 'sectors'], story: ['briefing', 'sub', 'music', 'intel', 'banner', 'end'], goal: ['tier', 'medals', 'goal', 'mastReveal'], forces: ['powers', 'standardPowers', 'specials', 'roster', 'reserves'] }
+  const tabDirty: Record<string, string[]> = { olive: ['garrisons', 'patrol', 'waves', 'lanes', 'ski', 'sappers', 'armorAt', 'armorFrom', 'mortarsFrom', 'entries'], ground: ['name', 'biome', 'size', 'sectors'], story: ['briefing', 'sub', 'music', 'intel', 'banner', 'end'], goal: ['tier', 'medals', 'goal', 'mastReveal'], forces: ['powers', 'standardPowers', 'specials', 'roster', 'reserves'] }
   const dirty = (t: string) => !!tabDirty[t]?.some(k => k in here) || (t === 'brief' && !!bd[mid])
   document.querySelectorAll<HTMLElement>('#subtabs button').forEach(b => { b.querySelector('.dot')?.remove(); if (dirty(b.dataset.tab!)) b.insertAdjacentHTML('beforeend', '<span class="dot">•</span>') })
   document.querySelectorAll<HTMLElement>('#tabs button').forEach(b => { b.querySelector('.dot')?.remove(); if (groupsHere().find(g => g.id === b.dataset.group)?.tabs.some(dirty)) b.insertAdjacentHTML('beforeend', '<span class="dot">•</span>') })
@@ -913,14 +881,12 @@ function markChanges() {
 
 // ---------------- the right-hand panel ----------------
 // Four groups across the top; a group with several panels has a second row under it.
-const LEAF_LABEL: Record<string, string> = { picked: 'Picked', ground: 'Ground and size', story: 'Text', brief: 'Marks', goal: 'Goal and medals', olive: 'Olive', forces: 'Squads and powers', drills: 'Drills', report: 'Report', plans: 'Plans', replays: 'Replays' }
+const LEAF_LABEL: Record<string, string> = { picked: 'Picked', ground: 'Ground and size', story: 'Text', brief: 'Marks', goal: 'Goal and medals', olive: 'Olive', forces: 'Squads and powers', report: 'Report', plans: 'Plans', replays: 'Replays' }
 const GROUPS = [{ id: 'map', label: 'Map', tabs: ['picked', 'ground'] }, { id: 'story', label: 'Story', tabs: ['story', 'brief'] }, { id: 'rules', label: 'Rules', tabs: ['goal', 'olive', 'forces'] }, { id: 'test', label: 'Test', tabs: ['report', 'plans', 'replays'] }]
-/** Boot camp has drills instead of an olive plan, and no bot report (the bots don't do drills). */
-const BOOT_GROUPS = [{ id: 'map', label: 'Map', tabs: ['picked', 'ground'] }, { id: 'story', label: 'Story', tabs: ['story', 'brief'] }, { id: 'rules', label: 'Rules', tabs: ['drills'] }]
-const groupsHere = () => (isBoot() ? BOOT_GROUPS : GROUPS)
+const groupsHere = () => GROUPS
 const groupOf = (t: string) => groupsHere().find(g => g.tabs.includes(t))
 function buildTabs() {
-  if (!groupOf(tab)) tab = isBoot() ? (tab === 'olive' || tab === 'goal' || tab === 'forces' ? 'drills' : 'picked') : tab === 'drills' ? 'olive' : 'picked'
+  if (!groupOf(tab)) tab = 'picked'
   const gr = groupOf(tab)!
   const go = (t: string) => { const was = tab; tab = t; save(); if ((was === 'brief') !== (tab === 'brief')) { draft = null; mk = null; buildTools() } buildTabs(); buildPane(); markChanges() }
   $('tabs').innerHTML = groupsHere().map(g => `<button type="button" role="tab" data-group="${g.id}" aria-selected="${g.id === gr.id}">${g.label}</button>`).join('')
@@ -939,7 +905,6 @@ function onNum(id: string, set: (v: number) => void, ground = false) {
 function buildPane() {
   if (tab === 'picked') pickedPane()
   else if (tab === 'olive') olivePane()
-  else if (tab === 'drills') drillsPane()
   else if (tab === 'ground' || tab === 'story' || tab === 'goal' || tab === 'forces') missionPane()
   else if (tab === 'brief') briefPane()
   else if (tab === 'replays') replaysPane()
@@ -950,8 +915,7 @@ function buildPane() {
 
 function pickedPane() {
   const d = D(), pane = $('pane'), s = sel
-  if (!s && isCustom()) { pane.innerHTML = `<p class="note">Click something on the map to see its settings here: an objective, a road, river or ravine (then drag its dots), a marsh or lake, a ford or bridge, a target, a wave entry, an olive squad or a patrol stop, cover or a sector line.</p><p class="note">Paint the ground with the tools on the left. The goal is under Rules, the briefing under Story, the ground type under Map (Ground and size). Olive's steps are under Rules, Olive.</p>`; return }
-  if (!s && isBoot()) { pane.innerHTML = `<p class="note">Click something on the map to see its settings here: a drill's olive squad or one of its men, cover, the gate, the khaki start or a sector line.</p><p class="note">The drill order and everything Command says are on the Drills tab. Each drill's olive show on the map where they'll stand when their drill starts.</p>`; return }
+  if (!s) { pane.innerHTML = `<p class="note">Click something on the map to see its settings here: an objective, a road, river or ravine (then drag its dots), a marsh or lake, a ford or bridge, a target, a wave entry, an olive squad or a patrol stop, cover or a sector line.</p><p class="note">Paint the ground with the tools on the left. The goal is under Rules, the briefing under Story, the ground type under Map (Ground and size). Olive's steps are under Rules, Olive.</p>`; return }
   if (!s) return
   let h = `<h3>${esc(describe(s))}</h3>`
   const del = (txt: string) => `<div class="btns" style="margin-top:8px"><button id="del">${txt}</button></div>`
@@ -990,9 +954,9 @@ function pickedPane() {
   } else if (s.t === 'pt') {
     const p = d.points[s.i], was = DEFof()?.points.find((q: any) => q.id === p.id)
     h += `<p class="note">${p.base ? 'If olive takes this, you lose. Moving it moves the khaki start area and rally spots too.' : 'Khaki has to take this. Its landmark moves with it.'}</p>`
-    if (isCustom()) h += `<div class="row"><label for="fpname">Name</label><input id="fpname" value="${esc(p.name)}" style="width:150px"></div>`
+    h += `<div class="row"><label for="fpname">Name</label><input id="fpname" value="${esc(p.name)}" style="width:150px"></div>`
     h += num('fx', 'Across (x)', p.x, { was: was?.x }) + num('fy', 'Down (y)', p.y, { was: was?.y }) + num('fr', 'Capture circle radius', p.r, { min: 20, was: was?.r })
-    if (isCustom() && !p.base) {
+    if (!p.base) {
       h += num('freveal', 'Taking it shows every olive for (s)', p.reveal ?? 0, { min: 0, was: was?.reveal ?? 0, help: 'It reads the olive radio net. 0: it doesn\'t' })
       h += num('flater', 'Phase two: shows up after (s)', p.later ?? 0, { min: 0, was: was?.later ?? 0, help: 'Not on the map at first. It shows up once every other objective has been khaki this long in a row (take & hold). 0: there from the start' })
       h += `<div class="row"><label for="fshell">Olive mortars on it once taken<small>Five shells come down on it a few seconds after khaki takes it.</small></label><input type="checkbox" id="fshell" ${p.shelled ? 'checked' : ''}></div>`
@@ -1010,26 +974,23 @@ function pickedPane() {
     onNum('fr', v => { p.r = Math.max(20, v) })
   } else if (s.t === 'man' || s.t === 'gar') {
     const G = gar(s.g)!
-    const dr = drillOf(s.g)
-    if (dr) h += `<p class="note">Drill ${s.g - DRILL + 1}: ${esc(BOOT_KINDS[dr.k].name)}. They turn up when the drill starts. Their name and the rest of the drill are on the Drills tab.</p><div class="btns"><button id="toDrill">Open it on the Drills tab</button></div>`
-    else h += `<div class="row"><label for="fname">Name</label><input id="fname" value="${esc(G.name)}" style="width:150px"></div><div class="row"><label for="fkey">Map letter</label><input id="fkey" value="${esc(G.key)}" maxlength="2" style="width:84px"></div>`
+    h += `<div class="row"><label for="fname">Name</label><input id="fname" value="${esc(G.name)}" style="width:150px"></div><div class="row"><label for="fkey">Map letter</label><input id="fkey" value="${esc(G.key)}" maxlength="2" style="width:84px"></div>`
     h += `<h3>Men (${G.men.length})</h3>` + KINDS.map(k => `<div class="men"><span>${KIND_NAME[k]}</span><button data-add="${k}" aria-label="Add a ${KIND_NAME[k]}">+</button><button data-rem="${k}" aria-label="Remove a ${KIND_NAME[k]}">−</button><b>${G.men.filter(m => m.k === k).length}</b></div>`).join('')
     if (s.t === 'man') {
       const m = G.men[s.m]
       h += `<h3>This man</h3><div class="row"><label for="fkind">Type</label><select id="fkind">${KINDS.map(k => `<option value="${k}" ${k === m.k ? 'selected' : ''}>${KIND_NAME[k]}</option>`).join('')}</select></div>`
     }
-    const route = !dr ? D().garrisons[s.g]?.route : undefined
-    if (dr || !G.ally) h += `<p class="note" style="margin-top:6px">${dr ? 'Drag the squad’s tag to move them all, or one man to move just him.' : route ? `A patrol: it walks its ${route.length} stops round and round until it runs into khaki, then fights where it is. Drag the stops on the map (show Olive plan).` : 'Holds where it stands. Drag the squad’s tag to move them all, or one man to move just him.'}</p>`
-    const AL = !dr && G.ally ? D().garrisons[s.g] : null
+    const route = D().garrisons[s.g]?.route
+    if (!G.ally) h += `<p class="note" style="margin-top:6px">${route ? `A patrol: it walks its ${route.length} stops round and round until it runs into khaki, then fights where it is. Drag the stops on the map (show Olive plan).` : 'Holds where it stands. Drag the squad’s tag to move them all, or one man to move just him.'}</p>`
+    const AL = G.ally ? D().garrisons[s.g] : null
     if (AL) {
       h += `<p class="note" style="margin-top:6px">An ally: khaki in blue-gray plastic, no squad card, never takes orders. ${AL.cut ? 'Cut off: it holds where it stands until the player’s men reach it with no olive close; that frees it (+' + STATS.allies.reward + ' command points) and then ' : 'It '}${route ? `pushes through its ${route.length} stops once, fighting as it goes, and holds the last (show Olive plan to drag them).` : 'digs in where it stands and holds.'}</p>`
       h += `<div class="row"><label for="fcut">Cut off<small>Needs rescuing: a side bonus, never the goal.</small></label><input type="checkbox" id="fcut" ${AL.cut ? 'checked' : ''}></div>`
       h += `<div class="row"><label for="fat">Turns up at<small>Minutes:seconds in, where it's placed (say, the map's edge). Empty: there from the start.</small></label><input id="fat" value="${AL.at ? mmss(AL.at) : ''}" placeholder="from the start" style="width:84px"></div>`
       if (!AL.cut) h += `<div class="row"><label for="fevery">Keeps coming every<small>Minutes:seconds: a fresh squad like it turns up there again and again (never more than ${STATS.allies.waveMax} out at once). Empty: just the one.</small></label><input id="fevery" value="${AL.every ? mmss(AL.every) : ''}" placeholder="just once" style="width:84px"></div>`
       h += `<div class="btns"><button id="patrol">${route ? 'No route: hold here' : 'Give it a route'}</button></div>`
-    } else if (!dr) h += `<div class="btns"><button id="patrol">${route ? 'Stop patrolling: hold here' : 'Make it a patrol'}</button></div>`
-    if (dr) { if (s.t === 'man' && G.men.length > 1) h += del('Delete this man') }
-    else h += del(s.t === 'man' ? 'Delete this man' : 'Delete the squad')
+    } else h += `<div class="btns"><button id="patrol">${route ? 'Stop patrolling: hold here' : 'Make it a patrol'}</button></div>`
+    h += del(s.t === 'man' ? 'Delete this man' : 'Delete the squad')
     pane.innerHTML = h
     document.getElementById('patrol')?.addEventListener('click', () => {
       const Gs = D().garrisons[s.g]
@@ -1043,7 +1004,6 @@ function pickedPane() {
     fevery?.addEventListener('change', () => { const A = D().garrisons[s.g], t = parseT(fevery.value); if (fevery.value.trim() && Number.isFinite(t) && t > 0) A.every = Math.max(10, Math.round(t)); else delete A.every; changed(false); buildPane() })
     const fat = document.getElementById('fat') as HTMLInputElement | null
     fat?.addEventListener('change', () => { const A = D().garrisons[s.g], t = parseT(fat.value); if (fat.value.trim() && Number.isFinite(t) && t > 0) A.at = Math.round(t); else delete A.at; changed(false); buildPane() })
-    document.getElementById('toDrill')?.addEventListener('click', () => { openDrills.add(s.g - DRILL); tab = 'drills'; buildTabs(); buildPane() })
     const fname = document.getElementById('fname') as HTMLInputElement | null, fkey = document.getElementById('fkey') as HTMLInputElement | null
     fname?.addEventListener('change', () => { G.name = fname.value.trim() || G.name; changed(false) })
     fkey?.addEventListener('change', () => { G.key = (fkey.value.trim() || 'X').toUpperCase().slice(0, 2); changed(false) })
@@ -1230,7 +1190,6 @@ function oliveRow(st: OliveStep, i: number, n: number, was: OliveStep | undefine
 }
 function olivePane() {
   const pane = $('pane')
-  if (!isCustom()) return
   const c = C(), was = DEFof() as CustomMap | undefined, S = (c.olive ??= oliveSteps(c)), W0 = was ? oliveSteps(was) : []
   let h = `<h3>Olive steps</h3><p class="note">What olive does, and when. Each step waits for its moment, then gives its order once. A fresh force walks in at its entry (drag entries on the map; Truck: rides in from the north edge, five to a truck; Mortars: shells land where it's going). Go for the goal: ${c.goal.type === 'escort' ? 'hunt the convoy' : c.goal.type === 'destroy' ? 'guard the targets' : 'the objectives khaki holds, or the khaki start'}. Times are minutes:seconds in.${c.goal.type === 'hold' ? ' Hold is won once every step due on the clock has gone and the olive it brought is dead; a step waiting on something khaki never did doesn\'t count.' : ''}</p>`
   const probs = oliveProblems(c)
@@ -1325,116 +1284,9 @@ function garrisonList(ally = false) {
   return `<div class="btns" style="flex-direction:column;align-items:stretch">` + garList().filter(g => !!gar(g)!.ally === ally).map(g => { const G = gar(g)!; return `<button data-gar="${g}" style="text-transform:none;letter-spacing:0;text-align:left"><b>${esc(G.key)} · ${esc(G.name)}</b> <small style="color:var(--muted)">${count(G)}</small></button>` }).join('') + `</div><p class="note">Add one with the + Olive squad tool.</p>`
 }
 
-// ---------------- boot camp's drills (the Drills tab) ----------------
-/** Which drills are opened up on the Drills tab. */
-const openDrills = new Set<number>()
-const KIND_ORDER = (k: BootKind) => BOOT_STEPS.indexOf(k)
-const TOKENS = `<b>{sector}</b> where the drill's olive (or the gate) are · <b>{squad}</b> the squad it's about · <b>{secs}</b> seconds left · <b>{Tap}</b> / <b>{Hold}</b> / <b>{Drag}</b> / <b>{Pan}</b> / <b>{Zoom}</b> / <b>{Sweep}</b> / <b>{Twice}</b> become “Tap” / “Press on” / “Drag” / “Drag two fingers” / “Tap + or −” / “Press and hold open ground, then slide” / “Double-tap” on a phone and “Click” / “Right-click” / “Right-drag” / “Click and drag” / “Roll the mouse wheel or click + / −” / “Hold the left button on open ground, then slide” / “Double-click” with a mouse (lower case <b>{tap}</b> / <b>{hold}</b> / <b>{drag}</b> / <b>{pan}</b> / <b>{zoom}</b> / <b>{sweep}</b> / <b>{twice}</b> too)`
-const area = (id: string, label: string, v: string, was: string | undefined, rows = 2, help = '') =>
-  `<div class="row ${was !== undefined && was !== v ? 'changed' : ''}"><label for="${id}" class="wide">${label}${help ? `<small>${help}</small>` : ''}</label><textarea id="${id}" class="wide" rows="${rows}">${esc(v)}</textarea></div>`
-/** A fresh drill of a kind: the game's own version of it if it has one. */
-function blankDrill(k: BootKind): BootDrill {
-  const was = (DEF.bootcamp as BootMap).drills.find(d => d.k === k)
-  if (was) return clone(was)
-  const c = { x: round(W() / 2), y: round(H() / 2) }
-  return { k, name: BOOT_KINDS[k].olive ? 'Olive squad' : '', men: BOOT_KINDS[k].olive ? [{ k: k === 'tank' ? 'tank' : 'rifle', ...c }] : [], cp: 0, say: '', after: '', tips: Object.fromEntries(Object.keys(BOOT_KINDS[k].tips).map(t => [t, ''])) }
-}
-function drillsPane() {
-  const B = BC(), was = DEF.bootcamp as BootMap, pane = $('pane')
-  const wasOf = (d: BootDrill) => was.drills.find(x => x.k === d.k)
-  let h = `<p class="note">The drills run top to bottom; each waits until the player has done it. Lines can use: ${TOKENS}.</p>`
-  h += area('bhello', 'Opening line (Command, at the very start)', B.hello, was.hello)
-  h += num('bfirst', 'Seconds before the first drill', B.first, { min: 0, step: 0.5, was: was.first }) + num('bgap', 'Seconds between drills', B.gap, { min: 0, step: 0.5, was: was.gap })
-  h += `<h3>Drills (${B.drills.length})</h3>`
-  B.drills.forEach((d, i) => {
-    const K = BOOT_KINDS[d.k], w = wasOf(d), ch = !same(d, w) || was.drills.indexOf(w!) !== i
-    h += `<details class="drill ${ch ? 'changed' : ''}" data-d="${i}" ${openDrills.has(i) ? 'open' : ''}><summary><b>${i + 1}</b> ${esc(K.name)}${d.men.length && K.olive ? ` <small>· ${esc(d.name)}</small>` : ''}</summary>`
-    h += `<div class="btns"><button data-up="${i}" ${i ? '' : 'disabled'} aria-label="Move drill ${i + 1} up">↑</button><button data-down="${i}" ${i < B.drills.length - 1 ? '' : 'disabled'} aria-label="Move drill ${i + 1} down">↓</button><button data-playd="${i}">▶ Play from here</button><button data-deld="${i}">Take it out</button></div>`
-    h += `<p class="note">${esc(K.done)}</p>`
-    h += area(`dsay${i}`, d.k === 'flare' ? 'The flare call (said by the squad that fires it)' : 'Command’s order when it starts', d.say, w?.say, 3)
-    h += area(`dafter${i}`, 'Command’s line once it’s done', d.after, w?.after, 2, 'Leave empty for none')
-    if (K.olive) {
-      h += `<div class="row txt"><label for="dname${i}">Olive squad</label><input id="dname${i}" value="${esc(d.name)}"></div>`
-      const count = KINDS.map(k => [k, d.men.filter(m => m.k === k).length] as const).filter(([, n]) => n).map(([k, n]) => `${n} ${KIND_NAME[k]}`).join(', ')
-      h += `<div class="btns"><button data-show="${i}">Show them on the map</button><span class="note">${count || 'nobody'}</span></div>`
-    }
-    h += num(`dcp${i}`, 'Top up command points to', d.cp, { min: 0, max: STATS.commandPoints.max, was: w?.cp, help: '0: leave them as they are' })
-    h += `<h3>Hints on the radio strip</h3>`
-    for (const [key, label] of Object.entries(K.tips)) h += `<div class="row ${w && w.tips[key] !== d.tips[key] ? 'changed' : ''}"><label for="dtip${i}-${key}" class="wide">${esc(label)}</label><input id="dtip${i}-${key}" class="wide" value="${esc(d.tips[key] ?? '')}"></div>`
-    h += `</details>`
-  })
-  const missing = BOOT_STEPS.filter(k => !B.drills.some(d => d.k === k))
-  if (missing.length) h += `<div class="newmap"><select id="addKind" aria-label="Drill to add">${missing.map(k => `<option value="${k}">${esc(BOOT_KINDS[k].name)}</option>`).join('')}</select><button id="addDrill">+ Add a drill</button></div>`
-  h += area('bbye', 'Closing line (Command, after the last drill)', B.bye, was.bye)
-  pane.innerHTML = h
-  const text = (id: string, set: (v: string) => void) => { const el = document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | null; el?.addEventListener('change', () => { set(el.value.trim()); changed(false); el.closest('.row')?.classList.add('changed') }) }
-  text('bhello', v => { B.hello = v }); text('bbye', v => { B.bye = v })
-  onNum('bfirst', v => { B.first = Math.max(0, v) }); onNum('bgap', v => { B.gap = Math.max(0, v) })
-  B.drills.forEach((d, i) => {
-    text(`dsay${i}`, v => { d.say = v }); text(`dafter${i}`, v => { d.after = v })
-    for (const key of Object.keys(BOOT_KINDS[d.k].tips)) text(`dtip${i}-${key}`, v => { d.tips[key] = v })
-    const nm = document.getElementById(`dname${i}`) as HTMLInputElement | null
-    nm?.addEventListener('change', () => { d.name = nm.value.trim() || d.name; changed(false); buildPane() })
-    onNum(`dcp${i}`, v => { d.cp = Math.max(0, Math.min(STATS.commandPoints.max, Math.round(v))) })
-  })
-  pane.querySelectorAll<HTMLDetailsElement>('details.drill').forEach(el => el.addEventListener('toggle', () => { const i = +el.dataset.d!; if (el.open) openDrills.add(i); else openDrills.delete(i) }))
-  const move = (i: number, j: number) => {
-    const L = B.drills; [L[i], L[j]] = [L[j], L[i]]
-    const oi = openDrills.has(i), oj = openDrills.has(j); openDrills.delete(i); openDrills.delete(j); if (oi) openDrills.add(j); if (oj) openDrills.add(i)
-    sel = null; changed(false); buildPane()
-  }
-  pane.querySelectorAll<HTMLElement>('[data-up]').forEach(b => b.addEventListener('click', () => move(+b.dataset.up!, +b.dataset.up! - 1)))
-  pane.querySelectorAll<HTMLElement>('[data-down]').forEach(b => b.addEventListener('click', () => move(+b.dataset.down!, +b.dataset.down! + 1)))
-  pane.querySelectorAll<HTMLElement>('[data-deld]').forEach(b => b.addEventListener('click', () => {
-    const i = +b.dataset.deld!
-    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Press again to take it out'; return }
-    B.drills.splice(i, 1); openDrills.clear(); sel = null; changed(false); buildPane()
-  }))
-  pane.querySelectorAll<HTMLElement>('[data-playd]').forEach(b => b.addEventListener('click', () => { save(); window.open(`../play/?maplab=bootcamp&drill=${b.dataset.playd}`, '_blank') }))
-  pane.querySelectorAll<HTMLElement>('[data-show]').forEach(b => b.addEventListener('click', () => {
-    const g = DRILL + +b.dataset.show!; sel = { t: 'gar', g }; tab = 'picked'; buildTabs(); buildPane()
-    const c = centroid(gar(g)!.men); rend.centerOn(c.x, c.y)
-  }))
-  document.getElementById('addDrill')?.addEventListener('click', () => {
-    const k = ($('addKind') as HTMLSelectElement).value as BootKind, d = blankDrill(k)
-    // in the game's usual place: after the last drill that normally comes before it
-    let at = 0; B.drills.forEach((x, j) => { if (KIND_ORDER(x.k) < KIND_ORDER(k)) at = j + 1 })
-    B.drills.splice(at, 0, d); openDrills.clear(); openDrills.add(at); changed(false); buildPane()
-  })
-}
-/** The top of the Mission tab for boot camp: its subtitle, briefing and how it ends. */
-function bootMission() {
-  const B = BC(), was = DEF.bootcamp as BootMap, b = B.briefing, wb = was.briefing
-  let h = `<h3>Mission list</h3><div class="row txt"><label for="bsub">Subtitle</label><input id="bsub" value="${esc(B.sub)}"></div>`
-  h += `<h3>Briefing</h3><p class="note">Plain text. A blank line starts a new paragraph.</p>`
-  h += area('bshort', 'Short briefing', b.short, wb.short, 3) + area('bintro', 'Full briefing', b.intro, wb.intro, 4) + area('btip', 'Tip', b.tip, wb.tip)
-  h += area('brules', 'Rules, one per line', b.rules.join('\n'), wb.rules.join('\n'), 3)
-  h += `<h3>The end</h3><div class="row txt"><label for="bban0">Banner</label><input id="bban0" value="${esc(B.banner[0])}"></div><div class="row txt"><label for="bban1">Banner, small line</label><input id="bban1" value="${esc(B.banner[1])}"></div>`
-  h += `<div class="row txt"><label for="bend0">End screen title</label><input id="bend0" value="${esc(B.end[0])}"></div>` + area('bend1', 'End screen text', B.end[1], was.end[1])
-  return h
-}
-function wireBootMission() {
-  const B = BC(), b = B.briefing
-  const text = (id: string, set: (v: string) => void) => { const el = document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | null; el?.addEventListener('change', () => { set(el.value.trim()); changed(false); el.closest('.row')?.classList.add('changed') }) }
-  text('bsub', v => { B.sub = v }); text('bshort', v => { b.short = v }); text('bintro', v => { b.intro = v }); text('btip', v => { b.tip = v })
-  text('brules', v => { b.rules = v.split('\n').map(x => x.trim()).filter(Boolean) })
-  text('bban0', v => { B.banner = [v, B.banner[1]] }); text('bban1', v => { B.banner = [B.banner[0], v] })
-  text('bend0', v => { B.end = [v, B.end[1]] }); text('bend1', v => { B.end = [B.end[0], v] })
-}
-
 function missionPane() {
   const d = D(), was = (DEFof() ?? D()) as MapBase, pane = $('pane'), M = d.medals
-  if (isBoot()) {
-    if (tab === 'story') { pane.innerHTML = bootMission(); wireBootMission(); return }
-    let h = ''
-    h += `<h3>Sector lines</h3><p class="note">${d.sectors.xs.length + 1} columns, ${d.sectors.ys.length + 1} rows. Drag the dashed lines on the map.</p>`
-    h += `<div class="btns"><button id="addCol">Add a column line</button><button id="addRow">Add a row line</button></div>`
-    h += `<p class="note">Boot camp has no medals or quartermaster: it issues the powers its drills need.</p>`
-    pane.innerHTML = h
-    wireSectorButtons(d)
-    return
-  }
-  const cm = isCustom() ? customMission() : null
+  const cm = customMission()
   const sectors = `<h3>Sector lines</h3><p class="note">${d.sectors.xs.length + 1} columns, ${d.sectors.ys.length + 1} rows. Drag the dashed lines on the map.</p><div class="btns"><button id="addCol">Add a column line</button><button id="addRow">Add a row line</button></div>`
   if (tab === 'ground') { pane.innerHTML = (cm?.ground ?? '') + sectors; if (cm) wireCustomMission(); wireSectorButtons(d); return }
   if (tab === 'story') { pane.innerHTML = cm?.story ?? ''; if (cm) wireCustomMission(); return }
@@ -1458,7 +1310,7 @@ function missionPane() {
   }
   if (tab === 'forces') h += `</div>`
   pane.innerHTML = h
-  if (isCustom()) wireCustomMission()
+  wireCustomMission()
   document.getElementById('mtier')?.addEventListener('change', e => { const v = (e.target as HTMLSelectElement).value as Tier | ''; if (v) d.tier = v; else delete d.tier; changed(false) })
   onNum('ms0', v => { M.speed[0] = v }); onNum('ms1', v => { M.speed[1] = v })
   for (let i = 0; i < 3; i++) { onNum(`mc${i}`, v => { M.carnage[i] = v }); onNum(`mt${i}`, v => { M.thrift[i] = v }) }
@@ -1552,7 +1404,7 @@ function wireCustomMission() {
   document.getElementById('cdel')?.addEventListener('click', () => {
     if (!confirmDel) { confirmDel = true; $('cdel').textContent = 'Press again to delete it'; return }
     confirmDel = false
-    MAPS.custom.splice(MAPS.custom.findIndex(x => x.id === c.id), 1); save(); buildMissions(); pickMap(MAPS.custom[0]?.id ?? 'bootcamp')
+    MAPS.custom.splice(MAPS.custom.findIndex(x => x.id === c.id), 1); save(); buildMissions(); pickMap(MAPS.custom[0]?.id ?? '')
   })
 }
 let confirmDel = false
@@ -2002,7 +1854,7 @@ function markOrders() {
 }
 // ---------------- buttons ----------------
 function buildMissions() {
-  const list = [bootcamp, ...allMissions()].map(M => `<button class="pick" data-m="${M.id}" aria-pressed="${M.id === mid}"><b>${esc(M.name)}</b><small></small></button>`).join('')
+  const list = allMissions().map(M => `<button class="pick" data-m="${M.id}" aria-pressed="${M.id === mid}"><b>${esc(M.name)}</b><small></small></button>`).join('')
   $('missions').innerHTML = list + `<div class="newmap"><select id="newBiome" aria-label="Ground for the new map">${(['swamp', 'urban', 'desert', 'alpine'] as Biome[]).map(b => `<option value="${b}">${BIOME_NAME[b]}</option>`).join('')}</select><button id="newMap">+ New map</button></div>`
   $('missions').querySelectorAll<HTMLElement>('button[data-m]').forEach(b => b.addEventListener('click', () => pickMap(b.dataset.m!)))
   $('newMap').addEventListener('click', () => { const c = newMap(($('newBiome') as HTMLSelectElement).value as Biome); MAPS.custom.push(c); tab = 'ground'; pickMap(c.id); buildTabs(); buildPane() })
@@ -2012,7 +1864,6 @@ function pickMap(m: Mid) {
   if (watching) stopWatch()
   mid = m; sel = null; hover = null; drawing = null; mk = null; draft = null; save()
   $('missions').querySelectorAll<HTMLElement>('button[data-m]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.m === mid)))
-  openDrills.clear(); $('watchBox').hidden = isBoot()
   rend.view.init = false; buildTabs(); buildTools(); rebuild(true); buildPane(); markChanges()
 }
 /** Each ground's name, as set in the terrain lab (src/data/biomes.ts). */
@@ -2051,8 +1902,7 @@ $('speed').addEventListener('click', () => { speed = speed === 1 ? 2 : speed ===
 $('sound').addEventListener('click', () => { soundOn = !soundOn; $('sound').textContent = soundOn ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', String(soundOn)); if (soundOn) audioInit() })
 $('play').addEventListener('click', () => { save(); window.open(`../play/?maplab=${mid}`, '_blank') })
 $('reset').addEventListener('click', () => {
-  if (isBoot()) MAPS.bootcamp = clone(DEF.bootcamp)
-  else { const was = DEFof(); if (!was) { $('copied').textContent = 'This map is new: there is no game version to go back to. Delete it on the Map tab, Ground and size.'; return } MAPS.custom[MAPS.custom.findIndex(c => c.id === mid)] = clone(was) }
+  { const was = DEFof(); if (!was) { $('copied').textContent = 'This map is new: there is no game version to go back to. Delete it on the Map tab, Ground and size.'; return } MAPS.custom[MAPS.custom.findIndex(c => c.id === mid)] = clone(was) }
   if (DEFB[mid]) BRIEF[mid] = clone(DEFB[mid]); else delete BRIEF[mid]
   sel = null; mk = null; changed(true); buildMissions(); buildPane()
 })
@@ -2066,9 +1916,9 @@ function pretty(v: unknown, ind = ''): string {
   if (v && typeof v === 'object') return '{\n' + Object.entries(v).map(([k, x]) => `${ind}  ${JSON.stringify(k)}: ${pretty(x, ind + '  ')}`).join(',\n') + '\n' + ind + '}'
   return JSON.stringify(v)
 }
-// the whole lab against the game every time: both missions in code and the list of maps made here
+// the whole lab against the game every time: the list of maps made here
 wireSend('maps', 'Map lab', () => [
-  ...MIDS.flatMap(m => smallEdits('src/data/maps.ts', ['MAPS', m], (MAPS as any)[m], DEF[m])), ...smallEdits('src/data/maps.ts', ['MAPS', 'custom'], MAPS.custom, DEF.custom),
+  ...smallEdits('src/data/maps.ts', ['MAPS', 'custom'], MAPS.custom, DEF.custom),
   ...smallEdits('src/data/briefings.ts', ['BRIEFINGS'], briefsNow(), DEFB),
 ])
 $('copy').addEventListener('click', async () => {
@@ -2082,7 +1932,7 @@ $('copy').addEventListener('click', async () => {
 })
 new ResizeObserver(() => rend.resize()).observe(cv)
 
-buildMissions(); buildTabs(); buildTools(); rebuild(true); buildPane(); markChanges(); $('watchBox').hidden = isBoot()
+buildMissions(); buildTabs(); buildTools(); rebuild(true); buildPane(); markChanges()
 ;(window as any).__maps = { get sim() { return sim }, MAPS, BRIEF, diff, rend, get watching() { return watching } }
 requestAnimationFrame(frame)
 guardSliders()

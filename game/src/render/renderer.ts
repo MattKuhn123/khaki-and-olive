@@ -105,8 +105,6 @@ export class Renderer {
   mouse: { x: number; y: number } | null = null; armedPreview = false
   /** The power being aimed right now: pressed at `from`, finger now at `to` (world px). */
   aim: { k: string; from: { x: number; y: number }; to: { x: number; y: number } } | null = null
-  /** Boot camp: the map spot to press next, ringed */
-  coach: { x: number; y: number } | null = null
 
   constructor(public cv: HTMLCanvasElement) {
     this.ctx = cv.getContext('2d')!
@@ -746,12 +744,6 @@ export class Renderer {
     for (const c of sim.crates) chute(c.x, c.y, clamp((sim.t - c.t0) / (c.land - c.t0), 0, 1), POWERS.supply.crate!, POWERS.supply.canopy!, POWERS.supply.visuals.chute!)
     for (const g of sim.paraFall) for (const p of g.pts) chute(p.x, p.y, clamp((sim.t - g.t0) / (g.land - g.t0), 0, 1), PAL.khaki, POWERS.para.canopy!, POWERS.para.visuals.chute!)
     if (sim.request) this.drawFlare(sim.request)
-    if (this.coach) { // two gold rings closing in on the spot
-      const T = performance.now() / 1000, c = this.coach
-      const R = 90 / Math.max(0.6, this.view.sc) // a screen-sized ring, so it stays easy to spot at every zoom
-      ctx.fillStyle = `rgba(242,210,122,${0.1 + 0.08 * Math.sin(T * 4)})`; ctx.beginPath(); ctx.arc(c.x, c.y, R * 0.55, 0, 7); ctx.fill()
-      for (const k of [0, 0.5]) { const f = (T * 0.8 + k) % 1; ctx.strokeStyle = `rgba(242,210,122,${0.95 * (1 - f)})`; ctx.lineWidth = 4 / Math.min(1, this.view.sc); ctx.beginPath(); ctx.arc(c.x, c.y, R - f * R * 0.65, 0, 7); ctx.stroke() }
-    }
     if (this.hud) this.drawOverlay(sel, armed, calling)
     if (biomeLook(sim.mission.terrain.biome).snowfall && !reducedMotion) { // falling snow, in screen space
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = 'rgba(255,255,255,.75)'; const T = performance.now() / 1000, cw = this.view.cw, ch = this.view.ch

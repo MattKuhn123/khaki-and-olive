@@ -3,8 +3,8 @@
 // writes the new wording back into this file. Words in {braces} are blanks the game fills in:
 // {s} a sector like C3, {n} a number, {squad} a squad's name, {place} an objective's name, and so on.
 // src/data/line-info.ts says, for every line, when it plays and which blanks it may use.
-// Lines that belong to one thing live with it: support powers in powers.ts (powers lab), boot camp
-// drills in the boot camp mission (map lab), briefings in maps.ts (map lab).
+// Lines that belong to one thing live with it: support powers in powers.ts (powers lab),
+// briefings in maps.ts (map lab).
 import type { Activity } from '../sim/types'
 import type { OrderType } from './stats'
 
