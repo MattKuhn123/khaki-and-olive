@@ -22,26 +22,26 @@ export interface Briefing {
 
 export const BRIEFINGS: Record<string, Briefing> = {
   sandbox: {
-    orders: 'Lieutenant, we need to punch a hole through the enemy defenses. Take this armor, and tear through!. HQ out.',
+    orders: 'Lieutenant, we need to punch a hole through the enemy defenses. Use your engineers to make a lane for the armor. Use the armor to wipeout hostile resistance! HQ out.',
     marks: [
       { k: 'arrow', side: 'olive', pts: [{ x: 696, y: -63 }, { x: 696, y: 632 }, { x: 681, y: 1247 }] },
       { k: 'arrow', side: 'olive', pts: [{ x: 798, y: -63 }, { x: 780, y: 789 }, { x: 711, y: 1326 }] },
-      {
-        k: 'arrow',
-        side: 'khaki',
-        pts: [{ x: 395, y: 2709 }, { x: 311, y: 1824 }, { x: 290, y: 1098 }],
-      },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 395, y: 2709 }, { x: 507, y: 1818 }, { x: 560, y: 219 }] },
       { k: 'box', side: 'khaki', x: 254, y: 2749, w: 220, h: 110 },
       {
         k: 'note',
         side: 'olive',
-        x: 668,
-        y: 297,
+        x: 897,
+        y: 1403,
         text: 'Reinforcements',
         size: 50,
         rot: -6,
         align: 'end',
       },
+      { k: 'note', side: 'khaki', x: 500, y: 149, text: 'TAKE', size: 50, rot: -4 },
+      { k: 'box', side: 'olive', x: 161, y: 2274, w: 569, h: 314 },
+      { k: 'ring', side: 'olive', x: 666, y: 1561, rx: 316, ry: 287, dash: 'dash' },
+      { k: 'note', side: 'olive', x: 487, y: 2431, text: 'Garrison', size: 50, rot: -4 },
     ],
   },
   frost: {
