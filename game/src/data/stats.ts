@@ -80,11 +80,11 @@ export const STATS = {
   units: {
     rifle:   { name: 'Rifleman',     hp: 100, speed: 26, sight: 200, weapon: 'rifle',   armor: 'soft',  size: 5, profile: 1, body: 'infantry', carry: 'rifle', grenades: true },
     mg:      { name: 'Machine gunner', hp: 110, speed: 22, sight: 220, weapon: 'mg',    armor: 'soft',  size: 5, profile: 0.6, body: 'infantry', carry: 'mg' },
-    bazooka: { name: 'Bazooka',      hp: 100, speed: 25, sight: 210, weapon: 'bazooka', armor: 'soft',  size: 5, profile: 1, body: 'infantry', carry: 'bazooka' },
+    bazooka: { name: 'Bazookaman',      hp: 100, speed: 25, sight: 210, weapon: 'bazooka', armor: 'soft',  size: 5, profile: 1, body: 'infantry', carry: 'bazooka' },
     flame:   { name: 'Flamethrower', hp: 130, speed: 35, sight: 180, weapon: 'flame',   armor: 'soft',  size: 5, profile: 1.1, body: 'infantry', carry: 'flame' },
-    tank:    { name: 'Tank',         hp: 520, speed: 30, sight: 230, weapon: 'cannon',  armor: 'armor', size: 16, profile: 1, body: 'tank' },
+    tank:    { name: 'Tank',         hp: 520, speed: 30, sight: 245, weapon: 'cannon',  armor: 'armor', size: 16, profile: 1, body: 'tank' },
     // A light tank: quicker and smaller, thinner armor (a rifle squad's grenades can finish one). A call-in like the others; olive can field it too, placed in the map lab.
-    ltank:   { name: 'Light tank',   hp: 300, speed: 38, sight: 220, weapon: 'lcannon',  armor: 'armor', size: 13, profile: 1, body: 'tank' },
+    ltank:   { name: 'Light tank',   hp: 300, speed: 38, sight: 245, weapon: 'lcannon',  armor: 'armor', size: 13, profile: 1, body: 'tank' },
     // Engineers only fight with pistols: they need riflemen round them to get to the job.
     engineer: { name: 'Engineer',    hp: 90,  speed: 26, sight: 190, weapon: 'pistol',  armor: 'soft',  size: 5, profile: 1, body: 'infantry', carry: 'engineer', engineer: true },
   } as Record<string, UnitRow>,
