@@ -1,5 +1,5 @@
 // Emplacements: olive strongpoints the map maker places in the map lab.
-//   pillbox   a concrete bunker with an MG or bazooka crew who never leave it. The weapon in the slit
+//   pillbox   a concrete bunker with a crew (any unit on foot; MG or bazooka on the army maps) who never leave it. The weapon in the slit
 //             says the answer: a tank for the MG, MGs to pin and riflemen to rush the bazookas, and a
 //             flamer or an engineer's charge for either. Once its crew is dead it's an empty bunker.
 //   flak gun  an anti-aircraft gun in a sandbag ring. While its crew lives, planes and drops called
@@ -21,7 +21,7 @@ export function manEmplacements(sim: Sim): Flak[] {
   for (const o of sim.world.ob) {
     if (o.k === 'bld' && o.pill) {
       const n = STATS.pillbox.crew, spots = Array.from({ length: n }, (_, i) => ({ x: o.x + (o.w * (i + 1)) / (n + 1), y: o.y + o.h * 0.6 }))
-      const sq = sim.makeSquad('olive', 'olive', o.pill === 'mg' ? 'Pillbox MG' : 'Pillbox rockets', 'P', spots, spots.map(() => o.pill!), { ai: 'garrison' })
+      const sq = sim.makeSquad('olive', 'olive', o.pill === 'mg' ? 'Pillbox MG' : o.pill === 'bazooka' ? 'Pillbox rockets' : `Pillbox ${STATS.units[o.pill]?.name ?? o.pill}`, 'P', spots, spots.map(() => o.pill!), { ai: 'garrison' })
       for (const m of sq.members) m.stay = true
     } else if (o.k === 'post' && o.post === 'aa') {
       const n = STATS.flak.crew, spots = Array.from({ length: n }, (_, i) => { const a = Math.PI * 0.35 + (i * Math.PI * 0.3); return { x: o.x + Math.cos(a) * 9, y: o.y + Math.sin(a) * 9 } })

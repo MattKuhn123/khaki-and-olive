@@ -32,7 +32,7 @@ function sim(over: Partial<CustomMap> = {}) {
   MAPS.custom = [...saved, testMap(over)]
   return new Sim(customMission('c-steps'), { seed: 3, noRifles: true, powers: ['arty'] })
 }
-const force = (from = 0, rifles = 3): OliveStep['who'] => ({ k: 'new', from, rifles, mg: 0, bazooka: 0, tanks: 0 })
+const force = (from = 0, rifles = 3): OliveStep['who'] => ({ k: 'new', from, men: [{ k: 'rifle', n: rifles }] })
 const at = (t: number, extra: Partial<OliveStep> = {}): OliveStep => ({ when: { k: 'time', t }, who: force(), do: { k: 'goal' }, ...extra })
 const fresh = (s: Sim) => s.ms.waveSquads as Squad[]
 const wipe = (s: Sim, qs: Squad[]) => { for (const q of qs) for (const u of s.aliveOf(q)) s.kill(u, 'burst') }
@@ -43,7 +43,7 @@ const C1 = { i: 2, j: 0 }, A2 = { i: 0, j: 1 }
 describe('The game keeps olive as steps', () => {
   it("an old map's wave list reads as steps: at its time, a fresh force from its entry goes for the goal", () => {
     expect(oliveSteps({ waves: [{ at: 90, rifles: 5, mg: 1, bazooka: 0, tanks: 1, from: 2, truck: true, mortars: true }] })).toEqual([
-      { when: { k: 'time', t: 90 }, who: { k: 'new', from: 2, rifles: 5, mg: 1, bazooka: 0, tanks: 1, truck: true }, do: { k: 'goal' }, mortars: true },
+      { when: { k: 'time', t: 90 }, who: { k: 'new', from: 2, men: [{ k: 'rifle', n: 5 }, { k: 'mg', n: 1 }, { k: 'bazooka', n: 0 }, { k: 'tank', n: 1 }], truck: true }, do: { k: 'goal' }, mortars: true },
     ])
   })
   it('every game map has its olive as steps now (no old wave lists left), and they all point at real things', () => {
@@ -104,7 +104,7 @@ describe('Who it is for, and what they do', () => {
     expect(fresh(s)[0].order.goal).toBe('defend')
   })
   it('a fresh force on trucks gets its order when it jumps down', () => {
-    const s = sim({ olive: [at(5, { who: { k: 'new', from: 0, rifles: 4, mg: 0, bazooka: 0, tanks: 0, truck: true }, do: { k: 'attack', ...C1 } })] })
+    const s = sim({ olive: [at(5, { who: { k: 'new', from: 0, men: [{ k: 'rifle', n: 4 }], truck: true }, do: { k: 'attack', ...C1 } })] })
     run(s, 5.1); expect(s.transports).toHaveLength(1)
     run(s, 15); expect(fresh(s)).toHaveLength(1); expect(fresh(s)[0].order.sector).toEqual(C1)
   })
@@ -134,7 +134,7 @@ describe('Who it is for, and what they do', () => {
   })
   it('a force on trucks going for the goal of a destroy map heads for a target, like one that walks in', () => {
     const s = sim({ points: [testMap().points[0]], goal: { type: 'destroy', survive: 600, road: 0, trucks: 3, need: 2, targets: [{ name: 'Dump', x: 150, y: 150 }] },
-      olive: [at(5, { who: { k: 'new', from: 0, rifles: 4, mg: 0, bazooka: 0, tanks: 0, truck: true } })] })
+      olive: [at(5, { who: { k: 'new', from: 0, men: [{ k: 'rifle', n: 4 }], truck: true } })] })
     run(s, 20); const q = fresh(s)[0]
     expect(Math.hypot(q.order.x - 150, q.order.y - 150)).toBeLessThan(60)
   })

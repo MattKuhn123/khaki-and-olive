@@ -628,7 +628,7 @@ export class Renderer {
       crew.slice(0, 3).forEach((u, i, crew) => {
         const bx = o.x + o.w * (crew.length > 1 ? 0.33 + 0.34 * i : 0.5), by = o.y + o.h - 4
         const t = u.target?.alive ? u.target : null, a = t ? Math.max(0.35, Math.min(Math.PI - 0.35, Math.atan2(t.y - by, t.x - bx))) : Math.PI / 2 + (crew.length > 1 ? (i ? -0.35 : 0.35) : 0)
-        const baz = u.kind.includes('bazooka'), len = baz ? 10 : 12, wd = baz ? 5 : 2.2
+        const baz = STATS.weapons[STATS.units[u.kind]?.weapon]?.fires === 'rocket', len = baz ? 10 : 12, wd = baz ? 5 : 2.2
         ctx.save(); ctx.translate(bx, by); ctx.rotate(a)
         ctx.fillStyle = u.side === 'olive' ? PAL.crewOlive : PAL.crewKhaki; ctx.strokeStyle = PAL.gunMetal; ctx.lineWidth = 1
         ctx.fillRect(0, -wd / 2, len, wd); ctx.strokeRect(0, -wd / 2, len, wd); if (!baz) { ctx.fillStyle = PAL.gunMetal; ctx.fillRect(len - 3, -wd / 2 - 0.6, 3, wd + 1.2) }

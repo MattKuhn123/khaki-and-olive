@@ -13,8 +13,8 @@
 //
 // Whether a code is winnable is measured by the bots ahead of time (scripts/skirmish-check.ts):
 // the Random button only deals codes in src/data/skirmish-codes.ts.
-import type { Biome, CustomMap, GarrisonSpec, ManSpec, OliveStep, PaintArea, PaintLine, Crossing, TargetSpec } from '../data/maps'
-import type { PowerId } from '../data/stats'
+import { forceMen, legacyMen, type Biome, type CustomMap, type GarrisonSpec, type ManSpec, type OliveStep, type PaintArea, type PaintLine, type Crossing, type TargetSpec } from '../data/maps'
+import { STATS, type PowerId } from '../data/stats'
 import { THEMES } from '../data/songs'
 import type { ObstacleSpec, PointSpec } from './types'
 import type { Tier } from '../sim/difficulty'
@@ -457,7 +457,7 @@ function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = fals
   if (!easy && patrolStops.length >= 2) squadAt('Olive patrol', patrolStops[0], ['rifle', 'rifle', 'rifle', ...(hard ? ['mg' as const] : [])], base, { route: patrolStops.slice(0, 3) })
   // ---- what olive does, and when
   const olive: OliveStep[] = []
-  const force = (from: number, n: number, mg = 1, baz = 0, tanks = 0) => ({ k: 'new' as const, from, rifles: Math.max(2, Math.round(n * S)), mg, bazooka: baz, tanks })
+  const force = (from: number, n: number, mg = 1, baz = 0, tanks = 0) => ({ k: 'new' as const, from, men: legacyMen({ rifles: Math.max(2, Math.round(n * S)), mg, bazooka: baz, tanks }) })
   const E = entries.length - (flank >= 0 ? 1 : 0) // the far entries
   const farE = (k: number) => k % E
   const sec = (p: Pt) => { const s = secOf(p); return { i: s.i, j: s.j } }
@@ -548,7 +548,7 @@ function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = fals
 function withCarnage(g: GarrisonSpec[], steps: OliveStep[], _s: number): { medals: CustomMap['medals'] } {
   let pts = 0
   for (const q of g) if (!q.ally) for (const m of q.men) pts += m.k === 'tank' ? 40 : 10
-  for (const st of steps) if (st.who?.k === 'new') pts += (st.who.rifles + st.who.mg + st.who.bazooka) * 10 + st.who.tanks * 40
+  for (const st of steps) if (st.who?.k === 'new') for (const e of forceMen(st.who)) pts += e.n * (STATS.units[e.k]?.armor === 'armor' ? 40 : 10)
   const r10 = (v: number) => Math.round(v / 10) * 10
   return { medals: { speed: [480, 660], carnage: [r10(pts * 0.9), r10(pts * 0.65), r10(pts * 0.4)], thrift: [1, 3, 5] } }
 }

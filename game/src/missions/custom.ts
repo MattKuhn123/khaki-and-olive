@@ -17,7 +17,7 @@
 import { behaviourOfKind, STATS, type UnitKind } from '../data/stats'
 import { briefHtml } from '../ui/brief-html'
 import { line, LINES } from '../data/lines'
-import { CLIFF_DROP, MAPS, oliveSteps, type CustomMap, type OliveForce, type OliveStep, type OliveWhen } from '../data/maps'
+import { CLIFF_DROP, forceMen, MAPS, oliveSteps, type CustomMap, type ForceMen, type OliveForce, type OliveStep, type OliveWhen } from '../data/maps'
 import { themeId } from '../audio/theme'
 import { biomeLook } from '../data/biomes'
 import { inPoly } from '../sim/world'
@@ -142,11 +142,25 @@ export function detourRoad(m: CustomMap): Pt[] | null {
 /** A live bridge: one sappers come for. */
 interface Span { i: number; x: number; y: number; hp: number; charge: number; blown: boolean; warned: boolean; hurtSaid: boolean }
 
-function waveKinds(w: OliveForce): UnitKind[] {
-  return [...Array(Math.min(1, w.rifles)).fill('rifle'), ...Array(w.mg).fill('mg'), ...Array(Math.max(0, w.rifles - 1)).fill('rifle'), ...Array(w.bazooka).fill('bazooka')]
-}
-
 const isArmor = (k: UnitKind) => STATS.units[k]?.armor === 'armor'
+const rep = (k: UnitKind, n: number): UnitKind[] => Array(Math.max(0, n)).fill(k)
+/** A fresh force's men on foot, in the order they walk in: one of the first kind in front, then all of the
+ *  second kind, then the rest of the first, then the others (the old rifle, MGs, riflemen, bazookas order). */
+function waveKinds(men: ForceMen[]): UnitKind[] {
+  const [a, b, ...rest] = men.filter(e => !isArmor(e.k))
+  if (!a) return []
+  return [...rep(a.k, Math.min(1, a.n)), ...(b ? rep(b.k, b.n) : []), ...rep(a.k, a.n - 1), ...rest.flatMap(e => rep(e.k, e.n))]
+}
+/** A fresh force's armor (tanks), one vehicle a squad, behind the men. */
+const waveArmor = (men: ForceMen[]): UnitKind[] => men.filter(e => isArmor(e.k)).flatMap(e => rep(e.k, e.n))
+/** How the radio names a kind of unit coming in a wave (riflemen go unsaid). */
+function waveWord(k: UnitKind, n: number): string {
+  if (k === 'tank') return words(n, 'tank')
+  if (k === 'mg') return 'machine guns'
+  if (k === 'bazooka') return 'bazookas'
+  const name = (STATS.units[k]?.name ?? k).toLowerCase()
+  return isArmor(k) ? words(n, name) : name.endsWith('s') ? name : name + 's'
+}
 const firesRockets = (k: UnitKind) => STATS.weapons[STATS.units[k]?.weapon]?.fires === 'rocket'
 /** Every kind of man or vehicle the khaki squads of a map can field (as the sim builds them; para drops are riflemen and MGs). */
 function khakiKinds(m: CustomMap): UnitKind[] {
@@ -156,7 +170,7 @@ function khakiKinds(m: CustomMap): UnitKind[] {
 /** How many enemy tanks and light tanks a map holds and sends (a convoy's late tank too). */
 function oliveArmor(m: CustomMap): number {
   let n = m.garrisons.filter(q => !q.ally).reduce((s, q) => s + q.men.filter(u => isArmor(u.k)).length, 0)
-  for (const st of oliveSteps(m)) if (st.who?.k === 'new') n += st.who.tanks
+  for (const st of oliveSteps(m)) if (st.who?.k === 'new') n += waveArmor(forceMen(st.who)).length
   return n + (m.goal.type === 'escort' && m.goal.tankAt != null ? 1 : 0)
 }
 
@@ -176,7 +190,8 @@ export function oliveProblems(m: CustomMap): string[] {
     if (d.k !== 'mortar') {
       if (!who) say('says nobody to do it')
       else if (who.k === 'new' && !m.entries[who.from]) say('brings olive in at an entry the map does not have')
-      else if (who.k === 'new' && who.rifles + who.mg + who.bazooka + who.tanks <= 0) say('brings nobody in')
+      else if (who.k === 'new' && !forceMen(who).some(e => e.n > 0)) say('brings nobody in')
+      else if (who.k === 'new' && forceMen(who).some(e => !STATS.units[e.k])) say(`brings in a unit the game does not have (${forceMen(who).find(e => !STATS.units[e.k])!.k})`)
       else if (who.k === 'squad' && !names.has(who.name)) say(`names an olive squad the map does not have (${who.name})`)
       else if (who.k === 'step' && !other(who.step, i)) say("gives orders to a step's men, but that step is not there")
     }
@@ -252,13 +267,14 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     const goal = st.do.k === 'goal'
     // only what can get from the entry to the fight comes: blow the bridges and the far bank's armor stays there
     const tp0 = aim(sim, at), cut = (heavy: boolean) => { sim.world.findPath(at.x, at.y, tp0.x, tp0.y, 'aggressive', heavy, 'olive'); return !sim.world.pathFound }
-    const noTanks = w.tanks > 0 && cut(true), noMen = waveKinds({ ...w, tanks: 0 }).length > 0 && cut(false)
+    let men = forceMen(w)
+    const noTanks = waveArmor(men).length > 0 && cut(true), noMen = waveKinds(men).length > 0 && cut(false)
     if (noTanks || noMen) {
-      w = { ...w, tanks: noTanks ? 0 : w.tanks, ...(noMen ? { rifles: 0, mg: 0, bazooka: 0 } : {}) }
+      men = men.filter(e => (isArmor(e.k) ? !noTanks : !noMen))
       sim.radio('HQ', line(noTanks && noMen ? LINES.mission.cutOff : noTanks ? LINES.mission.cutOffArmor : LINES.mission.cutOffMen, { s: sectorName(sim.sectorOf(at)) }), { kind: 'good' })
-      if (!waveKinds(w).length && !w.tanks) return
+      if (!waveKinds(men).length && !waveArmor(men).length) return
     }
-    const kinds = waveKinds(w)
+    const kinds = waveKinds(men), armor = waveArmor(men)
     // which way into the map from the entry: away from the nearest edge
     const inX = at.x < 60 ? 1 : at.x > sim.W - 60 ? -1 : 0, inY = inX ? 0 : at.y > sim.H / 2 ? -1 : 1
     const add = (sq: Squad) => { ms.waveSquads.push(sq); if (goal) { (ms.stepSquads[i] ??= []).push(sq); const tp = aim(sim, at); sim.issue(sq, 'attack', tp.x, tp.y, true) } else order(sim, sq, st, at, i) }
@@ -278,14 +294,16 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
         add(sim.makeSquad('olive', 'olive', `Olive wave ${n}`, 'X', pts, g, { ai: 'assault' }))
       })
     }
-    for (let k = 0; k < w.tanks; k++) add(sim.makeSquad('olive', 'olive', `Olive armor ${n}`, 'X', [sim.world.openPoint(at.x + inX * (30 + k * 50), at.y + inY * (30 + k * 50) + (inY ? 0 : k * 40))], ['tank'], { ai: 'assault' }))
+    armor.forEach((kind, k) => add(sim.makeSquad('olive', 'olive', `Olive armor ${n}`, 'X', [sim.world.openPoint(at.x + inX * (30 + k * 50), at.y + inY * (30 + k * 50) + (inY ? 0 : k * 40))], [kind], { ai: 'assault' })))
     sim.addCp(STATS.commandPoints.perWave)
-    const extras = [w.tanks ? words(w.tanks, 'tank') : '', w.mg ? 'machine guns' : '', w.bazooka ? 'bazookas' : '', st.mortars ? 'mortars' : ''].filter(Boolean)
+    // what the radio says comes with it: armor first, then every kind on foot but riflemen, then mortars
+    const said = [...men.filter(e => e.n > 0 && isArmor(e.k)), ...men.filter(e => e.n > 0 && !isArmor(e.k) && e.k !== 'rifle')]
+    const extras = [...said.map(e => waveWord(e.k, e.n)), st.mortars ? 'mortars' : ''].filter(Boolean)
     sim.alert('HQ', line(extras.length ? LINES.mission.waveWith : LINES.mission.wave, { s: sectorName(sim.sectorOf(at)), with: extras.join(', ') }), 'wave')
     if (st.banner) sim.banner(st.banner[0], st.banner[1])
     else if (n === 1) sim.banner(LINES.banners.firstWave.title, line(LINES.banners.firstWave.text, { s: sectorName(sim.sectorOf(at)) }))
-    else if (w.tanks && !ms.tanksCame) sim.banner(LINES.banners.armor.title, LINES.banners.armor.text)
-    if (w.tanks) ms.tanksCame = true
+    else if (armor.length && !ms.tanksCame) sim.banner(LINES.banners.armor.title, LINES.banners.armor.text)
+    if (armor.length) ms.tanksCame = true
     if (st.mortars) shell(sim, aim(sim, at), 5, 5, 1.6)
   }
   /** Step i goes: its order goes to its olive, once. */
@@ -510,7 +528,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
           if (p.later && !p.base && g === 'hold') out.push(`Hold every objective for ${mmss(p.later)} and a new one shows up: the ${esc(p.name)}. Take that too.`)
         }
         if (m.obstacles.some(o => o.k === 'mines' && o.secret)) out.push('The enemy doesn\'t know where our own mines are. They walk straight in.')
-        if (m.crossings.some(c => c.k === 'bridge' && c.blow) && oliveSteps(m).some(st => st.who?.k === 'new' && st.who.tanks > 0)) out.push('The enemy can only come the ways that are open. Blow the bridges and their armor stays on the far side.')
+        if (m.crossings.some(c => c.k === 'bridge' && c.blow) && oliveSteps(m).some(st => st.who?.k === 'new' && waveArmor(forceMen(st.who)).length > 0)) out.push('The enemy can only come the ways that are open. Blow the bridges and their armor stays on the far side.')
         if (oliveSteps(m).some(st => st.who?.k === 'new' && st.who.truck)) out.push('Some waves ride in on trucks from the north. Wreck the trucks before they unload.')
         for (const c of m.crossings.filter(sapped)) out.push(`Enemy sappers will try to blow the bridge in ${sectorWord(c)}. Defend it${g === 'escort' && detourRoad(m) ? ', or the convoy takes the long way round' : ''}. Heavy shelling can bring it down too.`)
         if (m.barrage != null) out.push(`Enemy mortars range on ${g === 'escort' ? 'the convoy' : 'what you hold'} every minute and a half or so.`)
@@ -596,7 +614,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     tick(sim, dt) {
       if (!stopped(sim)) steps().forEach((st, i) => { if (sim.ms.went[i] == null && st.when.k !== 'time' && met(sim, st.when)) go(sim, i) })
       // olive tanks still to come: a fresh force with tanks that hasn't gone yet
-      if ((sim.ms.allyT = (sim.ms.allyT ?? 0) - dt) <= 0) { sim.ms.allyT = 0.5; alliesTick(sim, () => steps().some((st, i) => sim.ms.went[i] == null && st.who?.k === 'new' && st.who.tanks > 0)) }
+      if ((sim.ms.allyT = (sim.ms.allyT ?? 0) - dt) <= 0) { sim.ms.allyT = 0.5; alliesTick(sim, () => steps().some((st, i) => sim.ms.went[i] == null && st.who?.k === 'new' && waveArmor(forceMen(st.who)).length > 0)) }
       const cv = convoyOf(sim); if (cv) { cv.tick(dt); cv.settle() }
       if (sim.ms.targets) targetsTick(sim, dt)
       if (M().beam && sim.ms.targets) beamTick(sim, dt)

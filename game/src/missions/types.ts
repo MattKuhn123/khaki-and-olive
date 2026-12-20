@@ -13,7 +13,7 @@ export type ObstacleSpec =
   | { k: 'bld'; x: number; y: number; w: number; h: number; enter?: boolean; blow?: boolean }
   // a pillbox: a concrete bunker, its olive crew (`crew`: what they carry) never leaves; engineers can blow it when `blow`.
   // slit: the crew only fire out of the gun slit in its front (south) wall, so men coming from behind or the side are safe from it
-  | { k: 'pill'; x: number; y: number; w: number; h: number; crew: 'mg' | 'bazooka'; blow?: boolean; slit?: boolean }
+  | { k: 'pill'; x: number; y: number; w: number; h: number; crew: UnitKind; blow?: boolean; slit?: boolean }
   // a flak gun: shoots down planes and drops within `r` px (its reach) while its crew lives
   | { k: 'flak'; x: number; y: number; r: number }
   | { k: 'bags'; x: number; y: number; w: number; h: number }
