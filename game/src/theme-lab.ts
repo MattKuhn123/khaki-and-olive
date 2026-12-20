@@ -69,7 +69,7 @@ const weightsFor = (name: string): number[] => { const w = (knownWeights(name) ?
 
 // ---------------- settings ----------------
 let S: Theme = copy(THEME)
-try { const saved = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (saved?.colors && saved?.fonts && saved?.panel) S = { ...copy(THEME), ...saved, colors: { ...THEME.colors, ...saved.colors }, battle: { ...THEME.battle, ...saved.battle }, fonts: { ...THEME.fonts, ...saved.fonts } } } catch (_) { /* */ }
+try { const saved = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (saved?.colors && saved?.fonts && saved?.panel) S = { ...copy(THEME), ...saved, colors: { ...THEME.colors, ...saved.colors }, battle: { ...THEME.battle, ...saved.battle }, fonts: { ...THEME.fonts, ...saved.fonts }, buttons: { ...THEME.buttons, ...saved.buttons } } } catch (_) { /* */ }
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const edits = () => smallEdits('src/data/theme.ts', ['THEME'], S, THEME)
 
@@ -92,6 +92,28 @@ function build() {
     seg.appendChild(b)
   }
   r.appendChild(seg)
+  head(box, 'Buttons', 'Every button in the menus and on the battle screen. Tag, banner and shield only fit the big go buttons; small buttons keep rounded corners. Sizes never change, so tapping stays easy.')
+  const B = S.buttons as Record<string, string | number>
+  const pick = (key: string, label: string, opts: [string, string][], help?: string) => {
+    const rr = row(box, 'buttons.' + key, label, help), sg = document.createElement('span'); sg.className = 'seg'; rr.classList.add('wide')
+    for (const [v, l] of opts) {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = l; b.setAttribute('aria-pressed', String(B[key] === v))
+      b.addEventListener('click', () => { B[key] = v; sg.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); changed() })
+      sg.appendChild(b)
+    }
+    rr.appendChild(sg)
+  }
+  const slide = (key: string, label: string, max: number, help?: string) => {
+    const rr = row(box, 'buttons.' + key, label, help), i = document.createElement('input'), out = document.createElement('output')
+    i.type = 'range'; i.min = '0'; i.max = String(max); i.step = '1'; i.value = String(B[key]); out.textContent = String(B[key])
+    i.addEventListener('input', () => { B[key] = +i.value; out.textContent = i.value; changed() })
+    const w = document.createElement('span'); w.className = 'slide'; w.append(i, out); rr.appendChild(w)
+  }
+  pick('shape', 'Shape', [['square', 'Square'], ['rounded', 'Rounded'], ['pill', 'Pill'], ['cut', 'Cut corners'], ['tag', 'Tag'], ['banner', 'Banner'], ['shield', 'Shield'], ['stitched', 'Stitched']])
+  pick('finish', 'Finish', [['flat', 'Flat'], ['raised', 'Raised'], ['glow', 'Glow'], ['embossed', 'Embossed'], ['outline', 'Outline only']])
+  slide('corner', 'Corner size', 12, 'Also the size of cut corners and points')
+  slide('border', 'Border width', 4, 'Small buttons')
+  pick('letters', 'Letters', [['asis', 'As designed'], ['caps', 'CAPITALS'], ['normal', 'Normal']])
   for (const g of COLOR_GROUPS) {
     head(box, g.head, g.note)
     for (const [k, label, help] of g.keys) {

@@ -1,0 +1,37 @@
+/* Button shapes (theme.ts `buttons`, set as data-btn / data-btn-finish / data-btn-case on <html>,
+   with --btn-r corner size and --btn-bw border width). Only shape, finish and letters live here;
+   each button keeps its own colours and sizes, so tap targets never change.
+   Big buttons: the go buttons (.go, .t-start, .skgo). Small: every other game button.
+   Every rule starts with :root:not(#_) so it outranks the panel styles' id selectors. Matt's pick, 2026-12-20:
+   project files screens/buttons/button-shapes-mockup.png. */
+
+/* ---------- shapes ---------- */
+:root:not(#_)[data-btn] :is(.tbtn,.mapctl button,.ptag button,.btab,.th-done,.dsr-nav button:not(.go),.skchip,.skcode button,.cmd,.cb,.c-skip,.setlist button){border-radius:var(--btn-r);border-width:var(--btn-bw)}
+:root:not(#_)[data-btn] :is(.go,.t-start,.skgo){border-radius:calc(var(--btn-r) * 4 / 3)}
+
+:root:not(#_)[data-btn="square"] :is(.go,.t-start,.skgo,.tbtn,.mapctl button,.ptag button,.btab,.th-done,.dsr-nav button,.skchip,.skcode button,.cmd,.cb,.c-skip,.setlist button){border-radius:0}
+:root:not(#_)[data-btn="pill"] :is(.go,.t-start,.skgo,.tbtn,.mapctl button,.ptag button,.btab,.th-done,.dsr-nav button,.skchip,.skcode button,.cmd,.cb,.c-skip,.setlist button){border-radius:999px}
+
+:root:not(#_)[data-btn="cut"] :is(.go,.t-start,.skgo){--c:calc(var(--btn-r) * 3);border-radius:0;clip-path:polygon(var(--c) 0,100% 0,100% calc(100% - var(--c)),calc(100% - var(--c)) 100%,0 100%,0 var(--c))}
+:root:not(#_)[data-btn="cut"] :is(.tbtn,.mapctl button,.ptag button,.btab,.th-done,.dsr-nav button:not(.go),.skchip,.skcode button,.cmd,.cb,.c-skip,.setlist button){--c:calc(var(--btn-r) * 2);border-radius:0;clip-path:polygon(var(--c) 0,100% 0,100% calc(100% - var(--c)),calc(100% - var(--c)) 100%,0 100%,0 var(--c))}
+
+/* tag, banner, shield: big buttons only (small ones keep rounded corners from the first rule) */
+:root:not(#_)[data-btn="tag"] :is(.go,.t-start,.skgo){border-radius:var(--btn-r) 0 0 var(--btn-r);clip-path:polygon(0 0,calc(100% - var(--btn-r) * 4) 0,100% 50%,calc(100% - var(--btn-r) * 4) 100%,0 100%)}
+:root:not(#_)[data-btn="banner"] :is(.go,.t-start,.skgo){border-radius:0;clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - max(9px,var(--btn-r) * 3)),0 100%)}
+:root:not(#_)[data-btn="shield"] :is(.go,.t-start,.skgo){border-radius:var(--btn-r) var(--btn-r) 0 0;clip-path:polygon(0 0,100% 0,100% 60%,50% 100%,0 60%)}
+
+/* stitched: a patch with a dashed seam just inside the edge (outline, so nothing moves) */
+:root:not(#_)[data-btn="stitched"] :is(.go,.t-start,.skgo,.tbtn,.mapctl button,.ptag button,.btab,.th-done,.dsr-nav button,.skchip,.skcode button,.cmd,.cb,.c-skip,.setlist button){outline:max(1px,var(--btn-bw)) dashed color-mix(in srgb,currentColor 55%,transparent);outline-offset:-4px}
+
+/* ---------- finishes (flat = each button as designed). Inset shadows, so they show on clipped shapes too ---------- */
+:root:not(#_)[data-btn-finish="raised"] :is(.go,.t-start,.skgo,.tbtn,.mapctl button,.ptag button,.btab,.th-done,.dsr-nav button,.skchip,.skcode button,.cmd,.cb,.c-skip,.setlist button){box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -3px 0 rgba(0,0,0,.32)}
+:root:not(#_)[data-btn-finish="raised"] :is(.go,.t-start,.skgo,.tbtn,.mapctl button,.ptag button,.btab,.th-done,.dsr-nav button,.skchip,.skcode button,.cmd,.cb,.c-skip,.setlist button):active{box-shadow:inset 0 2px 2px rgba(0,0,0,.3);transform:translateY(1px)}
+:root:not(#_)[data-btn-finish="glow"] :is(.go,.t-start,.skgo){box-shadow:0 0 16px color-mix(in srgb,var(--khaki) 55%,transparent),inset 0 0 12px color-mix(in srgb,white 30%,transparent);text-shadow:0 0 8px color-mix(in srgb,currentColor 40%,transparent)}
+:root:not(#_)[data-btn-finish="glow"] :is(.tbtn,.mapctl button,.ptag button,.btab,.th-done,.dsr-nav button:not(.go),.skchip,.skcode button,.cmd,.cb,.c-skip,.setlist button){box-shadow:0 0 8px color-mix(in srgb,var(--khaki) 30%,transparent),inset 0 0 8px color-mix(in srgb,var(--khaki) 22%,transparent)}
+:root:not(#_)[data-btn-finish="embossed"] :is(.go,.t-start,.skgo,.tbtn,.mapctl button,.ptag button,.btab,.th-done,.dsr-nav button,.skchip,.skcode button,.cmd,.cb,.c-skip,.setlist button){box-shadow:inset 0 2px 0 rgba(255,255,255,.32),inset 0 -3px 0 rgba(0,0,0,.35),0 2px 3px rgba(0,0,0,.45);text-shadow:0 1px 0 rgba(0,0,0,.3)}
+:root:not(#_)[data-btn-finish="outline"] :is(.go,.t-start,.skgo){background:transparent;color:var(--khaki);border:max(2px,var(--btn-bw)) solid var(--khaki);box-shadow:none}
+:root:not(#_)[data-btn-finish="outline"] :is(.tbtn,.mapctl button,.ptag button,.btab,.th-done,.dsr-nav button:not(.go),.skchip,.skcode button,.cmd,.cb,.c-skip,.setlist button){background:transparent}
+
+/* ---------- letters ---------- */
+:root:not(#_)[data-btn-case="caps"] :is(.go,.t-start,.skgo,.tbtn,.mapctl button,.ptag button,.btab,.th-done,.dsr-nav button,.skchip,.skcode button,.cmd,.cb,.c-skip,.setlist button){text-transform:uppercase}
+:root:not(#_)[data-btn-case="normal"] :is(.go,.t-start,.skgo,.tbtn,.mapctl button,.ptag button,.btab,.th-done,.dsr-nav button,.skchip,.skcode button,.cmd,.cb,.c-skip,.setlist button){text-transform:none}

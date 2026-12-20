@@ -14,6 +14,10 @@ export interface ThemeFont {
 }
 
 export type PanelStyle = 'folder' | 'console' | 'parchment'
+/** Button outline. tag, banner and shield only fit the big buttons; small ones get rounded corners. */
+export type ButtonShape = 'square' | 'rounded' | 'pill' | 'cut' | 'tag' | 'banner' | 'shield' | 'stitched'
+/** What sits on top of the shape: flat colour, a raised lip, a glow, an enamel emboss, or just an outline. */
+export type ButtonFinish = 'flat' | 'raised' | 'glow' | 'embossed' | 'outline'
 
 export const THEME = {
   /** Screen colours, one per CSS variable (camelCase here, --kebab-case on the page). */
@@ -72,6 +76,10 @@ export const THEME = {
   /** The shape of the menus and panels: 'folder' (manila folders, stamps, grease pencil),
    *  'console' (glass screens, cut corners, glow) or 'parchment' (old paper, wax seals). */
   panel: 'folder' as PanelStyle,
+  /** Every button in the menus and on the battle screen (src/ui/buttons.css). corner = corner size in px
+   *  (also the size of cut corners and points), border = small buttons' border width in px,
+   *  letters: 'asis' (as each button is designed), 'caps' (all capitals) or 'normal'. */
+  buttons: { shape: 'rounded' as ButtonShape, finish: 'flat' as ButtonFinish, corner: 3, border: 1, letters: 'asis' as 'asis' | 'caps' | 'normal' },
   /** Fonts by job. Each becomes --f-<job>. */
   fonts: {
     display: { google: 'Saira Stencil One', weights: [], fallback: '"Arial Black",Impact,sans-serif' } as ThemeFont, // big stencil headings, buttons
