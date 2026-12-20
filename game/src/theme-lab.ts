@@ -14,6 +14,7 @@ const SAVE = 'kao-themelab'
 const copy = <T,>(o: T): T => JSON.parse(JSON.stringify(o))
 
 type ColorKey = keyof Theme['colors']
+type BattleKey = keyof Theme['battle']
 type FontKey = keyof Theme['fonts']
 const COLOR_GROUPS: { head: string; note?: string; keys: [ColorKey, string, string?][] }[] = [
   { head: 'Battle screen', keys: [
@@ -29,6 +30,19 @@ const COLOR_GROUPS: { head: string; note?: string; keys: [ColorKey, string, stri
   ] },
   { head: 'Marks', keys: [['pencilK', 'Your marks', 'Notes, arrows, next'], ['pencilO', 'Enemy marks', 'Stamps, enemy arrows']] },
   { head: 'Desk', note: 'What the papers lie on.', keys: [['desk1', 'Top'], ['desk2', 'Bottom'], ['deskText', 'Links and buttons']] },
+]
+const BATTLE_GROUPS: { head: string; note?: string; keys: [BattleKey, string, string?][] }[] = [
+  { head: 'Battlefield: vehicles', note: 'Trucks, troop trucks, wrecks and gun crews on the map (Screen: Battle). Soldiers and tanks are in the units lab.', keys: [
+    ['khaki', 'Your paint'], ['khakiDeep', 'Your paint, dark'], ['khakiLight', 'Your paint, light'],
+    ['olive', 'Enemy paint'], ['oliveDeep', 'Enemy paint, dark'], ['oliveLight', 'Enemy paint, light'],
+    ['glass', 'Your windscreen'], ['glassOlive', 'Enemy windscreen'], ['tyre', 'Tyres'],
+    ['wreck', 'Wreck'], ['wreckKhaki', 'Your wreck'], ['wreckOlive', 'Enemy wreck'], ['wreckHub', 'Wreck turret ring'],
+    ['crewKhaki', 'Your gun crew'], ['crewOlive', 'Enemy gun crew'], ['gunMetal', 'Gun metal'],
+  ] },
+  { head: 'Battlefield: fire and marks', keys: [
+    ['tracerKhaki', 'Your rifle shots'], ['tracerOlive', 'Enemy rifle shots'], ['mgKhaki', 'Your machine-gun shots'], ['mgOlive', 'Enemy machine-gun shots'],
+    ['tagBack', 'Map label backing'], ['tagText', 'Map label writing'], ['ghost', 'Last seen enemy'], ['mapEdge', 'Beyond the map edge'],
+  ] },
 ]
 const FONT_JOBS: [FontKey, string, string][] = [
   ['display', 'Headings', 'Big titles and buttons'], ['type', 'Paper writing', 'Briefings, lists, forms'], ['pencil', 'Hand notes', 'Next, done, notes'],
@@ -55,7 +69,7 @@ const weightsFor = (name: string): number[] => { const w = (knownWeights(name) ?
 
 // ---------------- settings ----------------
 let S: Theme = copy(THEME)
-try { const saved = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (saved?.colors && saved?.fonts && saved?.panel) S = { ...copy(THEME), ...saved, colors: { ...THEME.colors, ...saved.colors }, fonts: { ...THEME.fonts, ...saved.fonts } } } catch (_) { /* */ }
+try { const saved = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (saved?.colors && saved?.fonts && saved?.panel) S = { ...copy(THEME), ...saved, colors: { ...THEME.colors, ...saved.colors }, battle: { ...THEME.battle, ...saved.battle }, fonts: { ...THEME.fonts, ...saved.fonts } } } catch (_) { /* */ }
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const edits = () => smallEdits('src/data/theme.ts', ['THEME'], S, THEME)
 
@@ -83,6 +97,13 @@ function build() {
     for (const [k, label, help] of g.keys) {
       const rr = row(box, 'colors.' + k, label, help), i = document.createElement('input'); i.type = 'color'; i.value = S.colors[k]
       i.addEventListener('input', () => { S.colors[k] = i.value; changed() }); rr.appendChild(i)
+    }
+  }
+  for (const g of BATTLE_GROUPS) {
+    head(box, g.head, g.note)
+    for (const [k, label, help] of g.keys) {
+      const rr = row(box, 'battle.' + k, label, help), i = document.createElement('input'); i.type = 'color'; i.value = S.battle[k]
+      i.addEventListener('input', () => { S.battle[k] = i.value; changed() }); rr.appendChild(i)
     }
   }
   head(box, 'Fonts', 'Pick from the list (grouped by look) or type any Google Fonts family name.')

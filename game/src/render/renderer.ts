@@ -4,6 +4,7 @@ import { ACT_LABEL } from '../data/lines'
 import { badgeAlarm, edgeMarks, heatOf, placeTag, tagShowsWords, type Box, type Heat, type TagStyle } from '../ui/map-tags'
 import { behaviourOf, bodyOf, handOf, rowOf, STATS } from '../data/stats'
 import { LOOK } from '../data/look'
+import { THEME } from '../data/theme'
 import { POWERS } from '../data/powers'
 import { drawParts } from './parts'
 import { artySpread, centroid, heading, heliSpot, runSpots, type Sim } from '../sim/sim'
@@ -23,11 +24,14 @@ import * as F from './figures'
 import type { Pal, Grime, ChunkShape, FigKind } from './figures'
 
 /** '#rrggbb' as rgba() with alpha a, each channel shifted by `shade` (negative = darker). */
+/** '#e27a3b' as '226,122,59', for rgba() strings built in place. */
+const rgbOf = (hex: string) => { const n = parseInt(hex.slice(1, 7), 16); return `${n >> 16},${(n >> 8) & 255},${n & 255}` }
 export function rgba(hex: string, a: number, shade = 0) {
   const n = parseInt(hex.slice(1, 7), 16), c = (v: number) => Math.max(0, Math.min(255, v + shade))
   return `rgba(${c(n >> 16)},${c((n >> 8) & 255)},${c(n & 255)},${a})`
 }
-export const PAL = { khaki: '#cdb47b', khakiDeep: '#8a7444', khakiLight: '#e6d39e', olive: '#6f7f3d', oliveDeep: '#434f26', oliveLight: '#93a35a' }
+/** Battlefield colours of this version of the game (theme.ts battle; the theme lab swaps them live). */
+export const PAL = THEME.battle
 const R = (a: number, b: number) => a + Math.random() * (b - a)
 const angDiff = (a: number, b: number) => { let d = (b - a) % 6.2832; if (d > Math.PI) d -= 6.2832; if (d < -Math.PI) d += 6.2832; return d }
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -425,7 +429,7 @@ export class Renderer {
     if (hand === 'bazooka' && v.kick > 0 && vw.view === 'side') ctx.rotate(-v.kick * 0.18)
     F.figure(fk, vw.view, prone, P, false, this.sim!.t - s.flaming < 0.3, v.grime, s.kind)
     ctx.restore()
-    if (s.supp > 0.6) { ctx.strokeStyle = 'rgba(226,122,59,.8)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(s.x, s.y - 12 * k, 10 * k, -2.4, -0.7); ctx.stroke() }
+    if (s.supp > 0.6) { ctx.strokeStyle = rgba(THEME.colors.alert, .8); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(s.x, s.y - 12 * k, 10 * k, -2.4, -0.7); ctx.stroke() }
   }
   private drawTank(s: Unit, ghost = false) {
     const ctx = this.ctx, v = this.vis.get(s); if (!v) return
@@ -435,20 +439,20 @@ export class Renderer {
     if (ghost) ctx.globalAlpha = 0.62
     F.setCtx(ctx); F.tankArrow(v.hull, v.P); F.drawTank(v.hull, v.turret, v.P, v.tread, v.kick, 0, F.tankLookOf(s.kind))
     ctx.restore()
-    if (s.hp < s.maxHp) { const w = 28 * k, f = Math.max(0, s.hp / s.maxHp), y = s.y - 26 * k; ctx.fillStyle = 'rgba(20,22,16,.7)'; ctx.fillRect(s.x - w / 2, y, w, 3.5 * k); ctx.fillStyle = f > 0.4 ? (kd ? '#cdb47b' : '#93a35a') : '#e27a3b'; ctx.fillRect(s.x - w / 2, y, w * f, 3.5 * k) }
+    if (s.hp < s.maxHp) { const w = 28 * k, f = Math.max(0, s.hp / s.maxHp), y = s.y - 26 * k; ctx.fillStyle = 'rgba(20,22,16,.7)'; ctx.fillRect(s.x - w / 2, y, w, 3.5 * k); ctx.fillStyle = f > 0.4 ? (kd ? '#cdb47b' : '#93a35a') : THEME.colors.alert; ctx.fillRect(s.x - w / 2, y, w * f, 3.5 * k) }
   }
   /** A convoy truck: a khaki cargo truck seen from above, cab first. k: scale. */
   private drawTruck(s: Unit, k: number) {
     const ctx = this.ctx
     ctx.save(); ctx.translate(s.x, s.y); ctx.scale(k, k); ctx.rotate(s.face - Math.PI / 2)
     ctx.fillStyle = 'rgba(40,40,50,.25)'; ctx.fillRect(-9, -20, 25, 46)
-    ctx.fillStyle = '#2b2a24'; for (const [x, y] of [[-13, -18], [9, -18], [-13, -6], [9, -6], [-13, 10], [9, 10]]) ctx.fillRect(x, y, 4, 8)
+    ctx.fillStyle = PAL.tyre; for (const [x, y] of [[-13, -18], [9, -18], [-13, -6], [9, -6], [-13, 10], [9, 10]]) ctx.fillRect(x, y, 4, 8)
     ctx.fillStyle = PAL.khakiDeep; ctx.fillRect(-11, -24, 22, 46); ctx.fillStyle = PAL.khaki; ctx.fillRect(-9, -22, 18, 26)
     ctx.strokeStyle = 'rgba(90,70,40,.5)'; ctx.lineWidth = 1; for (let y = -18; y < 3; y += 6) { ctx.beginPath(); ctx.moveTo(-8, y); ctx.lineTo(8, y); ctx.stroke() }
-    ctx.fillStyle = PAL.khakiLight; ctx.fillRect(-8, 7, 16, 11); ctx.fillStyle = '#3d4450'; ctx.fillRect(-6, 10, 12, 4)
+    ctx.fillStyle = PAL.khakiLight; ctx.fillRect(-8, 7, 16, 11); ctx.fillStyle = PAL.glass; ctx.fillRect(-6, 10, 12, 4)
     ctx.fillStyle = 'rgba(250,252,255,.75)'; ctx.fillRect(-8, -21, 9, 3)
     ctx.restore()
-    if (s.hp < s.maxHp) { const w = 28 * k, f = Math.max(0, s.hp / s.maxHp), y = s.y + 22 * k; ctx.fillStyle = 'rgba(20,22,16,.7)'; ctx.fillRect(s.x - w / 2, y, w, 3.5 * k); ctx.fillStyle = f > 0.4 ? '#cdb47b' : '#e27a3b'; ctx.fillRect(s.x - w / 2, y, w * f, 3.5 * k) }
+    if (s.hp < s.maxHp) { const w = 28 * k, f = Math.max(0, s.hp / s.maxHp), y = s.y + 22 * k; ctx.fillStyle = 'rgba(20,22,16,.7)'; ctx.fillRect(s.x - w / 2, y, w, 3.5 * k); ctx.fillStyle = f > 0.4 ? '#cdb47b' : THEME.colors.alert; ctx.fillRect(s.x - w / 2, y, w * f, 3.5 * k) }
   }
   private drawGlyph(s: Unit) {
     const ctx = this.ctx, v = this.vis.get(s); if (!v) return
@@ -503,8 +507,8 @@ export class Renderer {
     if (d.k === 'puddle') { F.setCtx(ctx); F.drawPuddle(d.x, d.y, d.r!, d.pal!, d.n!, 0.95); return }
     if (d.k === 'bit') { const b = d.bit!, k = d.scale || 1; F.setCtx(ctx); ctx.save(); ctx.translate(d.x, d.y); ctx.scale(1, 0.75); ctx.rotate(Math.cos(d.rot!) > 0 ? 0.15 : -0.15); ctx.scale(k, k); if (b.shape === 'helmet') F.drawHelmet(b.P, b.kind); else F.drawChunkShape(b.shape, b.kind, b.P); ctx.restore(); return }
     if (d.k === 'wreck') { F.setCtx(ctx); ctx.save(); ctx.translate(d.x, d.y); ctx.scale(1.15, 1.15); F.drawTank(d.face!, d.face! + 0.5, F.CHAR, 0, 0, 0.3); ctx.restore(); return }
-    if (d.k === 'truckwreck') { ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.face! - Math.PI / 2 + 0.25); ctx.fillStyle = '#2b241b'; ctx.fillRect(-11, -24, 22, 46); ctx.fillStyle = '#4a3c2a'; ctx.fillRect(-8, -20, 16, 22); ctx.fillStyle = '#3a3a36'; ctx.fillRect(-7, 8, 14, 10); ctx.strokeStyle = 'rgba(20,16,10,.6)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-8, -16); ctx.lineTo(8, -4); ctx.moveTo(6, -20); ctx.lineTo(-6, 0); ctx.stroke(); ctx.restore(); return }
-    if (d.k === 'wreckFlat') { ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.face! + 0.2); ctx.fillStyle = '#2b241b'; rr(ctx, -17, -13, 33, 7, 2); ctx.fill(); rr(ctx, -17, 6, 33, 7, 2); ctx.fill(); ctx.fillStyle = d.side === 'olive' ? '#3c4224' : '#4a3c2a'; rr(ctx, -15, -8, 29, 16, 3); ctx.fill(); ctx.fillStyle = '#5c4b34'; ctx.beginPath(); ctx.arc(-1, 1, 6.5, 0, 7); ctx.fill(); ctx.strokeStyle = '#2b241b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(1, 1); ctx.lineTo(14, 8); ctx.stroke(); ctx.restore(); return }
+    if (d.k === 'truckwreck') { ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.face! - Math.PI / 2 + 0.25); ctx.fillStyle = PAL.wreck; ctx.fillRect(-11, -24, 22, 46); ctx.fillStyle = PAL.wreckKhaki; ctx.fillRect(-8, -20, 16, 22); ctx.fillStyle = '#3a3a36'; ctx.fillRect(-7, 8, 14, 10); ctx.strokeStyle = 'rgba(20,16,10,.6)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-8, -16); ctx.lineTo(8, -4); ctx.moveTo(6, -20); ctx.lineTo(-6, 0); ctx.stroke(); ctx.restore(); return }
+    if (d.k === 'wreckFlat') { ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.face! + 0.2); ctx.fillStyle = PAL.wreck; rr(ctx, -17, -13, 33, 7, 2); ctx.fill(); rr(ctx, -17, 6, 33, 7, 2); ctx.fill(); ctx.fillStyle = d.side === 'olive' ? PAL.wreckOlive : PAL.wreckKhaki; rr(ctx, -15, -8, 29, 16, 3); ctx.fill(); ctx.fillStyle = PAL.wreckHub; ctx.beginPath(); ctx.arc(-1, 1, 6.5, 0, 7); ctx.fill(); ctx.strokeStyle = PAL.wreck; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(1, 1); ctx.lineTo(14, 8); ctx.stroke(); ctx.restore(); return }
     if (d.k === 'scorch') { const g = ctx.createRadialGradient(d.x, d.y, 0, d.x, d.y, d.r!); g.addColorStop(0, 'rgba(50,36,22,.55)'); g.addColorStop(0.6, 'rgba(70,52,30,.25)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(d.x, d.y, d.r!, 0, 7); ctx.fill() }
     else if (d.k === 'melt') {
       const p = Math.min(1, (this.sim!.t - d.t0!) / 2.2), r = (4 + 7 * p) * (d.scale || 1)
@@ -551,7 +555,7 @@ export class Renderer {
     const { sc, ox, oy, dpr } = this.view, sim = this.sim
     let ctx = this.ctx
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    if (!sim || !this.terrain) { ctx.fillStyle = '#141510'; ctx.fillRect(0, 0, this.view.cw, this.view.ch); return }
+    if (!sim || !this.terrain) { ctx.fillStyle = PAL.mapEdge; ctx.fillRect(0, 0, this.view.cw, this.view.ch); return }
     this.stepGlide()
     this.checkGround()
     this.screenDrawn = true
@@ -561,7 +565,7 @@ export class Renderer {
     // the dark backdrop only shows where the map doesn't reach the screen's edge (a small map, or a shake):
     // paint just those strips, not the whole screen under the ground
     { const v = this.view, x0 = v.ox + sx * sc, y0 = v.oy + sy * sc
-      const x1 = x0 + W * sc, y1 = y0 + H * sc, e = 0.01; ctx.fillStyle = '#141510'
+      const x1 = x0 + W * sc, y1 = y0 + H * sc, e = 0.01; ctx.fillStyle = PAL.mapEdge
       // only the strips the ground leaves bare (1 px overlap so no seam is left behind)
       if (y0 > e) ctx.fillRect(0, 0, v.cw, y0 + 1)
       if (y1 < v.ch - e) ctx.fillRect(0, y1 - 1, v.cw, v.ch - y1 + 1)
@@ -599,7 +603,7 @@ export class Renderer {
       for (let i = 0; i < FV.flames; i++) { const a = f.seed + i * 0.9 + sim.t * FV.turn, d = (i ? FV.reach : 0) * f.r * (0.7 + 0.3 * Math.sin(sim.t * 5 + i)), x = f.x + Math.cos(a) * d, y = f.y + Math.sin(a) * d * 0.8, r = f.r * (FV.size + FV.wobble * Math.sin(sim.t * FV.flicker + i * 2)) * (0.6 + 0.4 * life)
         const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, rgba(POWERS.napalm.core!, FV.coreAlpha * life)); g.addColorStop(0.45, rgba(POWERS.napalm.flame!, FV.flameAlpha * life)); g.addColorStop(1, rgba(POWERS.napalm.flame!, 0, -40)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill() }
     }
-    for (const sh of sim.shells) { const kind = sh.run?.k === 'air' ? 'air' : 'arty', W = POWERS[kind].visuals.warn!, left = sh.land - sim.t; if (left < W.lead) { const f = 1 - left / W.lead; ctx.strokeStyle = rgba(sh.run?.k === 'arty' ? POWERS.arty.ring! : '#e27a3b', 0.3 + 0.6 * f); ctx.lineWidth = W.width; ctx.beginPath(); ctx.arc(sh.x, sh.y, W.radius * (1 - f * W.shrink), 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(sh.x, sh.y, 3, 0, 7); ctx.stroke() } }
+    for (const sh of sim.shells) { const kind = sh.run?.k === 'air' ? 'air' : 'arty', W = POWERS[kind].visuals.warn!, left = sh.land - sim.t; if (left < W.lead) { const f = 1 - left / W.lead; ctx.strokeStyle = rgba(sh.run?.k === 'arty' ? POWERS.arty.ring! : THEME.colors.alert, 0.3 + 0.6 * f); ctx.lineWidth = W.width; ctx.beginPath(); ctx.arc(sh.x, sh.y, W.radius * (1 - f * W.shrink), 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(sh.x, sh.y, 3, 0, 7); ctx.stroke() } }
     this.drawBeam(sim)
     const selSet = new Set(sel.squads)
     if (this.hud) this.drawSectors(selSet)
@@ -609,7 +613,7 @@ export class Renderer {
     const showAll = !!sim.over || this.reveal
     ctx.font = '600 10px "IBM Plex Mono", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
     for (const v of sim.seenK.values()) { if (!v.e.alive || sim.visK.has(v.e) || showAll) continue; const age = sim.t - v.t; if (age > 20) continue; const a = 0.55 * (1 - age / 20); ctx.strokeStyle = `rgba(67,79,38,${a})`; ctx.lineWidth = 1.4; ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.arc(v.x, v.y, v.e.armored ? 14 : 6.5, 0, 7); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = `rgba(67,79,38,${a})`; ctx.fillText('?', v.x, v.y + 0.5) }
-    ctx.strokeStyle = 'rgba(159,183,201,.7)'; ctx.lineWidth = 1.2 / Math.min(1, sc); ctx.setLineDash([2 / sc, 4 / sc])
+    ctx.strokeStyle = rgba(PAL.ghost, .7); ctx.lineWidth = 1.2 / Math.min(1, sc); ctx.setLineDash([2 / sc, 4 / sc])
     for (const s of sim.units) if (s.alive && s.holding && s.target?.alive) { ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.target.x, s.target.y); ctx.stroke() }
     ctx.setLineDash([])
     // only what is on screen (plus room for a figure's height, a tank's length or an icon) gets drawn: on a big map
@@ -626,9 +630,9 @@ export class Renderer {
         const t = u.target?.alive ? u.target : null, a = t ? Math.max(0.35, Math.min(Math.PI - 0.35, Math.atan2(t.y - by, t.x - bx))) : Math.PI / 2 + (crew.length > 1 ? (i ? -0.35 : 0.35) : 0)
         const baz = u.kind.includes('bazooka'), len = baz ? 10 : 12, wd = baz ? 5 : 2.2
         ctx.save(); ctx.translate(bx, by); ctx.rotate(a)
-        ctx.fillStyle = u.side === 'olive' ? '#4f5a30' : '#a08a52'; ctx.strokeStyle = '#1f2214'; ctx.lineWidth = 1
-        ctx.fillRect(0, -wd / 2, len, wd); ctx.strokeRect(0, -wd / 2, len, wd); if (!baz) { ctx.fillStyle = '#1f2214'; ctx.fillRect(len - 3, -wd / 2 - 0.6, 3, wd + 1.2) }
-        if (baz) { ctx.fillStyle = '#1f2214'; ctx.beginPath(); ctx.arc(len, 0, wd / 2 - 0.6, 0, 7); ctx.fill() }
+        ctx.fillStyle = u.side === 'olive' ? PAL.crewOlive : PAL.crewKhaki; ctx.strokeStyle = PAL.gunMetal; ctx.lineWidth = 1
+        ctx.fillRect(0, -wd / 2, len, wd); ctx.strokeRect(0, -wd / 2, len, wd); if (!baz) { ctx.fillStyle = PAL.gunMetal; ctx.fillRect(len - 3, -wd / 2 - 0.6, 3, wd + 1.2) }
+        if (baz) { ctx.fillStyle = PAL.gunMetal; ctx.beginPath(); ctx.arc(len, 0, wd / 2 - 0.6, 0, 7); ctx.fill() }
         ctx.restore()
       })
     }
@@ -654,10 +658,10 @@ export class Renderer {
       if (LOOK.iconHelmets) for (const b of bits) this.drawBit(b)
       for (const s of shown) this.drawGlyph(s)
     }
-    for (const pg of this.pings) { const f = (sim.t - pg.t0) / 1.2; if (f > 1 || f < 0) continue; ctx.strokeStyle = `rgba(226,122,59,${1 - f})`; ctx.lineWidth = 2 / sc; ctx.beginPath(); ctx.arc(pg.x, pg.y, (8 + f * 22) / Math.min(1, sc * 1.6), 0, 7); ctx.stroke() }
+    for (const pg of this.pings) { const f = (sim.t - pg.t0) / 1.2; if (f > 1 || f < 0) continue; ctx.strokeStyle = `rgba(${rgbOf(THEME.colors.alert)},${1 - f})`; ctx.lineWidth = 2 / sc; ctx.beginPath(); ctx.arc(pg.x, pg.y, (8 + f * 22) / Math.min(1, sc * 1.6), 0, 7); ctx.stroke() }
     this.pings = this.pings.filter(pg => sim.t - pg.t0 < 1.2)
     // olive troop trucks
-    for (const tr of sim.transports) { ctx.save(); ctx.translate(tr.x, tr.y); ctx.fillStyle = 'rgba(40,30,10,.3)'; ctx.fillRect(-11, -24, 26, 52); ctx.fillStyle = PAL.oliveDeep; ctx.fillRect(-13, -28, 26, 50); ctx.fillStyle = PAL.olive; ctx.fillRect(-11, -26, 22, 30); ctx.fillStyle = PAL.oliveLight; ctx.fillRect(-10, 8, 20, 12); ctx.fillStyle = '#2b2f22'; ctx.fillRect(-8, 12, 16, 4); ctx.restore() }
+    for (const tr of sim.transports) { ctx.save(); ctx.translate(tr.x, tr.y); ctx.fillStyle = 'rgba(40,30,10,.3)'; ctx.fillRect(-11, -24, 26, 52); ctx.fillStyle = PAL.oliveDeep; ctx.fillRect(-13, -28, 26, 50); ctx.fillStyle = PAL.olive; ctx.fillRect(-11, -26, 22, 30); ctx.fillStyle = PAL.oliveLight; ctx.fillRect(-10, 8, 20, 12); ctx.fillStyle = PAL.glassOlive; ctx.fillRect(-8, 12, 16, 4); ctx.restore() }
     this.blit(this.layer('scrub', quick ? 1 : 0, g => { g.imageSmoothingEnabled = !quick; g.drawImage(this.scrubLayer!, 0, 0, W, H) }), sx, sy)
     // rockets: a dart with a smoky trail
     for (const r of sim.rockets) {
@@ -678,7 +682,7 @@ export class Renderer {
     ctx.lineCap = 'round'
     for (const t of this.tracers) {
       const a = t.life * 9
-      ctx.strokeStyle = t.mg ? `rgba(255,${t.side === 'khaki' ? 220 : 170},90,${Math.min(1, a * 1.2)})` : t.side === 'khaki' ? `rgba(255,236,170,${a})` : `rgba(255,200,140,${a})`
+      ctx.strokeStyle = t.mg ? rgba(t.side === 'khaki' ? PAL.mgKhaki : PAL.mgOlive, Math.min(1, a * 1.2)) : rgba(t.side === 'khaki' ? PAL.tracerKhaki : PAL.tracerOlive, a)
       ctx.lineWidth = t.heavy ? 3 : t.mg ? 1.9 : 1.3; ctx.beginPath(); ctx.moveTo(t.x1, t.y1); ctx.lineTo(t.x2, t.y2); ctx.stroke()
     }
     const ppad = 130, px0 = vx0 - ppad, px1 = vx1 + ppad, py0 = vy0 - ppad, py1 = vy1 + ppad
@@ -767,8 +771,8 @@ export class Renderer {
     }
     ctx.restore()
     if (!B.blown && (B.hp < B.maxHp || B.charge > 0)) {
-      const f = Math.max(0, B.hp / B.maxHp); ctx.fillStyle = 'rgba(20,20,20,.6)'; ctx.fillRect(cx - 22, cy - 30, 44, 5); ctx.fillStyle = f > 0.5 ? '#cdb47b' : '#e27a3b'; ctx.fillRect(cx - 22, cy - 30, 44 * f, 5)
-      if (B.charge > 0) { ctx.strokeStyle = '#e27a3b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, 26, -Math.PI / 2, -Math.PI / 2 + B.charge * Math.PI * 2); ctx.stroke() }
+      const f = Math.max(0, B.hp / B.maxHp); ctx.fillStyle = 'rgba(20,20,20,.6)'; ctx.fillRect(cx - 22, cy - 30, 44, 5); ctx.fillStyle = f > 0.5 ? '#cdb47b' : THEME.colors.alert; ctx.fillRect(cx - 22, cy - 30, 44 * f, 5)
+      if (B.charge > 0) { ctx.strokeStyle = THEME.colors.alert; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, 26, -Math.PI / 2, -Math.PI / 2 + B.charge * Math.PI * 2); ctx.stroke() }
     }
   }
   /** Engineer jobs: gates, buildings and bridges marked for engineers, minefields with their warning signs.
@@ -784,7 +788,7 @@ export class Renderer {
         if (j.x + j.r < x0 || j.x - j.r > x1 || j.y + j.r < y0 || j.y - j.r > y1) continue
         if (j.k === 'traps') drawTraps(ctx, j.seg, j.done, biome, sc); else drawWire(ctx, j.seg, j.done, biome, sc)
         if (j.done) continue
-        if (eng) { const g = j.seg, nx = -Math.sin(j.a) * (g.w / 2 + 5), ny = Math.cos(j.a) * (g.w / 2 + 5); ctx.strokeStyle = `rgba(226,122,59,${0.45 + 0.3 * Math.sin(t * 4)})`; ctx.lineWidth = 1.6 / sc; ctx.setLineDash([5 / sc, 4 / sc]); ctx.beginPath(); for (const k of [1, -1]) { ctx.moveTo(g.a.x + nx * k, g.a.y + ny * k - 5); ctx.lineTo(g.b.x + nx * k, g.b.y + ny * k - 5) } ctx.stroke(); ctx.setLineDash([]) }
+        if (eng) { const g = j.seg, nx = -Math.sin(j.a) * (g.w / 2 + 5), ny = Math.cos(j.a) * (g.w / 2 + 5); ctx.strokeStyle = `rgba(${rgbOf(THEME.colors.alert)},${0.45 + 0.3 * Math.sin(t * 4)})`; ctx.lineWidth = 1.6 / sc; ctx.setLineDash([5 / sc, 4 / sc]); ctx.beginPath(); for (const k of [1, -1]) { ctx.moveTo(g.a.x + nx * k, g.a.y + ny * k - 5); ctx.lineTo(g.b.x + nx * k, g.b.y + ny * k - 5) } ctx.stroke(); ctx.setLineDash([]) }
         if (j.work > 0) { const R0 = 16; ctx.strokeStyle = 'rgba(20,20,20,.5)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(j.x, j.y - 6, R0, 0, 7); ctx.stroke(); ctx.strokeStyle = '#e6d39e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(j.x, j.y - 6, R0, -Math.PI / 2, -Math.PI / 2 + Math.min(1, j.work / STATS.engineers.work) * Math.PI * 2); ctx.stroke() }
         continue
       }
@@ -798,11 +802,11 @@ export class Renderer {
       }
       if (j.done) continue
       const big = j.box ? Math.hypot(j.box.w, j.box.h) / 2 + 10 : j.k === 'mines' ? j.r + 10 : Math.max(j.r, 30) + 16
-      if (eng) { ctx.strokeStyle = `rgba(226,122,59,${0.55 + 0.3 * Math.sin(t * 4)})`; ctx.lineWidth = 2 / this.view.sc; ctx.setLineDash([6 / this.view.sc, 4 / this.view.sc]); ctx.beginPath(); ctx.arc(j.x, j.y, big, 0, 7); ctx.stroke(); ctx.setLineDash([]) }
+      if (eng) { ctx.strokeStyle = `rgba(${rgbOf(THEME.colors.alert)},${0.55 + 0.3 * Math.sin(t * 4)})`; ctx.lineWidth = 2 / this.view.sc; ctx.setLineDash([6 / this.view.sc, 4 / this.view.sc]); ctx.beginPath(); ctx.arc(j.x, j.y, big, 0, 7); ctx.stroke(); ctx.setLineDash([]) }
       if (j.work > 0) { ctx.strokeStyle = 'rgba(20,20,20,.5)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(j.x, j.y, big, 0, 7); ctx.stroke(); ctx.strokeStyle = '#e6d39e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(j.x, j.y, big, -Math.PI / 2, -Math.PI / 2 + Math.min(1, j.work / STATS.engineers.work) * Math.PI * 2); ctx.stroke() }
       // a small badge on every job: a red charge to blow it, a shovel to fix or clear it
       const bx = j.x + big * 0.7, by = j.y - big * 0.7, r = Math.max(6, 7 / Math.sqrt(this.view.sc))
-      ctx.fillStyle = 'rgba(27,29,22,.85)'; ctx.beginPath(); ctx.arc(bx, by, r, 0, 7); ctx.fill()
+      ctx.fillStyle = rgba(PAL.tagBack, .85); ctx.beginPath(); ctx.arc(bx, by, r, 0, 7); ctx.fill()
       if (j.k.startsWith('blow')) { ctx.fillStyle = '#c0453a'; for (const dx of [-0.45, 0, 0.45]) ctx.fillRect(bx + dx * r - r * 0.18, by - r * 0.5, r * 0.36, r); ctx.strokeStyle = '#e6d39e'; ctx.lineWidth = r * 0.12; ctx.beginPath(); ctx.moveTo(bx, by - r * 0.5); ctx.quadraticCurveTo(bx + r * 0.3, by - r * 0.9, bx + r * 0.6, by - r * 0.75); ctx.stroke() }
       else { ctx.save(); ctx.translate(bx, by); ctx.rotate(0.6); ctx.fillStyle = '#e6d39e'; ctx.fillRect(-r * 0.08, -r * 0.7, r * 0.16, r * 0.8); ctx.beginPath(); ctx.moveTo(-r * 0.3, 0.05 * r); ctx.lineTo(r * 0.3, 0.05 * r); ctx.lineTo(0, r * 0.7); ctx.closePath(); ctx.fill(); ctx.restore() }
     }
@@ -886,11 +890,11 @@ export class Renderer {
     for (const [x, y] of [[-12, -6], [-3, -6], [6, -6], [-8, 3], [1, 3]]) { ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.fill(); ctx.stroke() }
     ctx.fillStyle = '#8a7a4c'; ctx.fillRect(4, 0, 14, 12); ctx.strokeRect(4, 0, 14, 12); ctx.beginPath(); ctx.moveTo(4, 0); ctx.lineTo(18, 12); ctx.stroke()
     ctx.restore()
-    ctx.font = '600 11px "Barlow Condensed", Arial Narrow, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(27,29,22,.85)'
+    ctx.font = '600 11px "Barlow Condensed", Arial Narrow, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = rgba(PAL.tagBack, .85)
     const label = T.name.toUpperCase(), w = ctx.measureText(label).width + 8
-    ctx.fillRect(T.x - w / 2, T.y + 20, w, 13); ctx.fillStyle = '#dfe6c8'; ctx.fillText(label, T.x, T.y + 30)
+    ctx.fillRect(T.x - w / 2, T.y + 20, w, 13); ctx.fillStyle = PAL.tagText; ctx.fillText(label, T.x, T.y + 30)
     if (T.hp < T.maxHp || T.charge > 0) {
-      const f = Math.max(0, T.hp / T.maxHp); ctx.fillStyle = 'rgba(20,20,20,.6)'; ctx.fillRect(T.x - 20, T.y - 22, 40, 5); ctx.fillStyle = '#e27a3b'; ctx.fillRect(T.x - 20, T.y - 22, 40 * f, 5)
+      const f = Math.max(0, T.hp / T.maxHp); ctx.fillStyle = 'rgba(20,20,20,.6)'; ctx.fillRect(T.x - 20, T.y - 22, 40, 5); ctx.fillStyle = THEME.colors.alert; ctx.fillRect(T.x - 20, T.y - 22, 40 * f, 5)
     }
     this.drawCharge(T, 1)
   }
@@ -928,7 +932,7 @@ export class Renderer {
     if (ticking || T.charge > 0) {
       ctx.font = `700 ${Math.round(15 * u)}px "Barlow Condensed", Arial Narrow, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
       const ty = -R - 12 * u, w = 26 * u
-      ctx.fillStyle = 'rgba(27,29,22,.88)'; ctx.fillRect(-w / 2, ty - 9 * u, w, 18 * u)
+      ctx.fillStyle = rgba(PAL.tagBack, .88); ctx.fillRect(-w / 2, ty - 9 * u, w, 18 * u)
       ctx.fillStyle = ticking ? (hurry ? `rgba(255,${120 + 110 * flash | 0},80,1)` : '#f6d9a0') : '#b8b4a2'; ctx.fillText(String(left), 0, ty + 1)
       ctx.textBaseline = 'alphabetic'
     }
@@ -965,11 +969,11 @@ export class Renderer {
     const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 22); g.addColorStop(0, `rgba(255,248,210,${0.25 + 0.7 * glow})`); g.addColorStop(1, `rgba(255,200,90,${0.1 + 0.5 * glow})`)
     ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, 21 * face, 21, 0, 0, 7); ctx.fill()
     ctx.restore()
-    ctx.font = '600 11px "Barlow Condensed", Arial Narrow, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(27,29,22,.85)'
+    ctx.font = '600 11px "Barlow Condensed", Arial Narrow, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = rgba(PAL.tagBack, .85)
     const label = T.name.toUpperCase(), w = ctx.measureText(label).width + 8
-    ctx.fillRect(T.x - w / 2, T.y + 44, w, 13); ctx.fillStyle = '#dfe6c8'; ctx.fillText(label, T.x, T.y + 54)
+    ctx.fillRect(T.x - w / 2, T.y + 44, w, 13); ctx.fillStyle = PAL.tagText; ctx.fillText(label, T.x, T.y + 54)
     if (T.hp < T.maxHp || T.charge > 0) {
-      const f = Math.max(0, T.hp / T.maxHp); ctx.fillStyle = 'rgba(20,20,20,.6)'; ctx.fillRect(T.x - 24, T.y - 66, 48, 5); ctx.fillStyle = '#e27a3b'; ctx.fillRect(T.x - 24, T.y - 66, 48 * f, 5)
+      const f = Math.max(0, T.hp / T.maxHp); ctx.fillStyle = 'rgba(20,20,20,.6)'; ctx.fillRect(T.x - 24, T.y - 66, 48, 5); ctx.fillStyle = THEME.colors.alert; ctx.fillRect(T.x - 24, T.y - 66, 48 * f, 5)
     }
   }
   /** The sector grid, faint, with every sector a khaki squad is ordered into tinted: red for Attack, blue for Defend. */
@@ -1021,7 +1025,7 @@ export class Renderer {
     const ctx = this.ctx, sc = this.view.sc
     ctx.save()
     ctx.beginPath(); for (const p of a.pts) { ctx.moveTo(p.x + a.r, p.y); ctx.arc(p.x, p.y, a.r, 0, 7) }
-    ctx.fillStyle = 'rgba(159,183,201,.24)'; ctx.fill('nonzero')
+    ctx.fillStyle = rgba(PAL.ghost, .24); ctx.fill('nonzero')
     // outline only the outer edge: walk each circle and draw the bits that no other circle covers
     ctx.strokeStyle = 'rgba(200,220,235,.9)'; ctx.lineWidth = 2 / sc; ctx.beginPath()
     const N = 48, r2 = (a.r - 0.5 / sc) ** 2
@@ -1053,7 +1057,7 @@ export class Renderer {
     ctx.fillStyle = own === 'khaki' ? 'rgba(205,180,123,.13)' : own === 'olive' ? 'rgba(80,96,40,.13)' : 'rgba(230,220,190,.1)'
     ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, 7); ctx.fill()
     ctx.setLineDash([6, 6]); ctx.strokeStyle = col; ctx.globalAlpha = pt.base ? 0.45 : 0.8; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1
-    if (pt.k && pt.o) { ctx.strokeStyle = `rgba(226,122,59,${0.5 + 0.4 * Math.sin(this.sim!.t * 6)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r + 4, 0, 7); ctx.stroke() }
+    if (pt.k && pt.o) { ctx.strokeStyle = `rgba(${rgbOf(THEME.colors.alert)},${0.5 + 0.4 * Math.sin(this.sim!.t * 6)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r + 4, 0, 7); ctx.stroke() }
     ctx.restore()
   }
   /** rings: the sight and weapon-range circles, only when ONE squad is picked (a swept group or All would fill the map with them) */
@@ -1098,7 +1102,7 @@ export class Renderer {
       ctx.font = `400 ${fs}px "Saira Stencil One", Impact, sans-serif`; const kw = Math.max(16, Math.ceil(ctx.measureText(sq.key).width) + 6)
       const words = !mk && tagShowsWords(this.tagStyle, s), alarm = !words && badgeAlarm(heat)
       const badge = (x: number, y: number) => {
-        ctx.fillStyle = sq.cutOff ? '#c8452f' : s ? PAL.khaki : alarm ? '#e27a3b' : sq.role === 'special' ? '#4a4a2c' : '#3a3e30'; rr(ctx, x + 2, y - h / 2 + 2, kw, h - 4, 2); ctx.fill()
+        ctx.fillStyle = sq.cutOff ? '#c8452f' : s ? PAL.khaki : alarm ? THEME.colors.alert : sq.role === 'special' ? '#4a4a2c' : '#3a3e30'; rr(ctx, x + 2, y - h / 2 + 2, kw, h - 4, 2); ctx.fill()
         ctx.textBaseline = 'middle'; ctx.textAlign = 'center'
         ctx.font = `400 ${fs}px "Saira Stencil One", Impact, sans-serif`; ctx.fillStyle = sq.cutOff ? '#f3e7c8' : s || alarm ? '#231f12' : PAL.khaki; ctx.fillText(sq.key, x + 2 + kw / 2, y + 1)
       }
@@ -1129,16 +1133,16 @@ export class Renderer {
       ctx.font = `600 ${fs}px "Barlow Condensed", Arial Narrow, sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'
       ctx.fillStyle = scol; ctx.fillText(st, x + kw + 8, y + 1)
       const ex = x + w - 11
-      if (a.some(m => sim.visO.has(m))) { ctx.strokeStyle = '#e27a3b'; ctx.fillStyle = '#e27a3b'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.ellipse(ex, y, 6, 3.6, 0, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(ex, y, 1.8, 0, 7); ctx.fill() }
+      if (a.some(m => sim.visO.has(m))) { ctx.strokeStyle = THEME.colors.alert; ctx.fillStyle = THEME.colors.alert; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.ellipse(ex, y, 6, 3.6, 0, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(ex, y, 1.8, 0, 7); ctx.fill() }
       else { ctx.strokeStyle = '#7f7a66'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(ex - 6, y - 1); ctx.quadraticCurveTo(ex, y + 4, ex + 6, y - 1); ctx.stroke() }
     })
   }
   /** The squad's map tag: what it is doing right now, coloured by how hot it is. */
   private squadStatus(sq: Squad): [string, string, Heat] {
-    if (sq.status) { const h: Heat = /HALTED/.test(sq.status) ? 'hot' : 'calm'; return [sq.status, h === 'hot' ? '#e27a3b' : /WAITING/.test(sq.status) ? '#f3e3a6' : '#ebe4cf', h] }
+    if (sq.status) { const h: Heat = /HALTED/.test(sq.status) ? 'hot' : 'calm'; return [sq.status, h === 'hot' ? THEME.colors.alert : /WAITING/.test(sq.status) ? '#f3e3a6' : '#ebe4cf', h] }
     const sim = this.sim!, a = sim.activity(sq), h = heatOf(a)
     const t = ACT_LABEL[a].toUpperCase()
-    const col = h === 'hot' ? '#e27a3b' : h === 'busy' ? '#f3e3a6' : a === 'cover' ? '#9fb7c9' : a === 'waiting' ? '#a29c86' : '#ebe4cf'
+    const col = h === 'hot' ? THEME.colors.alert : h === 'busy' ? '#f3e3a6' : a === 'cover' ? '#9fb7c9' : a === 'waiting' ? '#a29c86' : '#ebe4cf'
     return [t, col, h]
   }
   /** A squad's red flare: it arcs out from the squad, then burns and smokes on the spot until it's answered or burns out. */
@@ -1188,7 +1192,7 @@ export class Renderer {
       const q = this.w2s(pt.x, pt.y - pt.r), x = q.x, y = q.y - 14
       ctx.font = `400 ${narrow ? 12 : 15}px "Saira Stencil One", Impact, sans-serif`
       const lbl = pt.name.toUpperCase() + (pt.owner === 'khaki' && !pt.base ? ' · CP' : pt.base ? ' · CP' : ''), tw = ctx.measureText(lbl).width
-      ctx.fillStyle = 'rgba(27,29,22,.85)'; rr(ctx, x - tw / 2 - 26, y - 12, tw + 36, 24, 3); ctx.fill()
+      ctx.fillStyle = rgba(PAL.tagBack, .85); rr(ctx, x - tw / 2 - 26, y - 12, tw + 36, 24, 3); ctx.fill()
       ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(lbl, x - tw / 2 + 2, y + 1)
       const cx = x - tw / 2 - 13, f = (pt.prog + 100) / 200
       ctx.strokeStyle = 'rgba(255,255,255,.15)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, y, 6, 0, 7); ctx.stroke()
@@ -1199,7 +1203,7 @@ export class Renderer {
       const q = this.w2s(c.x, c.y), x = q.x, y = q.y - 34
       ctx.font = `400 ${narrow ? 12 : 15}px "Saira Stencil One", Impact, sans-serif`
       const lbl = c.name.toUpperCase() + (c.id === 'convoy' ? '' : ' · CP'), tw = ctx.measureText(lbl).width
-      ctx.fillStyle = 'rgba(27,29,22,.85)'; rr(ctx, x - tw / 2 - 10, y - 12, tw + 20, 24, 3); ctx.fill()
+      ctx.fillStyle = rgba(PAL.tagBack, .85); rr(ctx, x - tw / 2 - 10, y - 12, tw + 20, 24, 3); ctx.fill()
       ctx.fillStyle = PAL.khaki; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(lbl, x, y + 1)
       postTag(c.id, x, y, tw + 20)
     }
@@ -1220,7 +1224,7 @@ export class Renderer {
     }
     this.callouts = this.callouts.filter(c => sim.t - c.t0 < 2.4)
     const at = this.aim ? this.aim.from : armed ? this.mouse : null
-    if (armed && at) { const p = this.w2s(at.x, at.y); ctx.strokeStyle = '#e27a3b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 14, 0, 7); ctx.moveTo(p.x - 20, p.y); ctx.lineTo(p.x + 20, p.y); ctx.moveTo(p.x, p.y - 20); ctx.lineTo(p.x, p.y + 20); ctx.stroke() }
+    if (armed && at) { const p = this.w2s(at.x, at.y); ctx.strokeStyle = THEME.colors.alert; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 14, 0, 7); ctx.moveTo(p.x - 20, p.y); ctx.lineTo(p.x + 20, p.y); ctx.moveTo(p.x, p.y - 20); ctx.lineTo(p.x, p.y + 20); ctx.stroke() }
     // an air power is armed: show the reach of every flak gun still shooting, in red
     if (armed && armed !== 'arty' && armed !== 'smoke') for (const f of sim.flaks) if (flakLive(sim, f)) {
       const p = this.w2s(f.x, f.y), rad = f.reach * this.view.sc
@@ -1234,9 +1238,9 @@ export class Renderer {
   /** Gunship aim: the circle they will rake, and where each heli hovers. */
   private drawHeliAim(at: { x: number; y: number }) {
     const ctx = this.ctx, sc = this.view.sc, p = this.w2s(at.x, at.y), P = STATS.powers.heli
-    ctx.save(); ctx.fillStyle = 'rgba(226,122,59,.10)'; ctx.strokeStyle = 'rgba(226,122,59,.8)'; ctx.lineWidth = 2; ctx.setLineDash([5, 4])
+    ctx.save(); ctx.fillStyle = 'rgba(226,122,59,.10)'; ctx.strokeStyle = rgba(THEME.colors.alert, .8); ctx.lineWidth = 2; ctx.setLineDash([5, 4])
     ctx.beginPath(); ctx.arc(p.x, p.y, P.radius * sc, 0, 7); ctx.fill(); ctx.stroke(); ctx.setLineDash([])
-    ctx.fillStyle = '#e27a3b'
+    ctx.fillStyle = THEME.colors.alert
     for (let i = 0; i < P.helis; i++) { const q = this.w2s(heliSpot(at, i, P.helis).x, heliSpot(at, i, P.helis).y); ctx.beginPath(); ctx.arc(q.x, q.y, 3.5, 0, 7); ctx.fill() }
     ctx.restore()
   }
@@ -1268,7 +1272,7 @@ export class Renderer {
     const r = STATS.powers.arty.radius * sc
     ctx.save(); ctx.fillStyle = 'rgba(226,122,59,.10)'; ctx.strokeStyle = 'rgba(226,122,59,.55)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4])
     ctx.beginPath(); ctx.ellipse(p.x, p.y, sp + r, sp * 0.85 + r, 0, 0, 7); ctx.fill(); ctx.stroke() // where blasts can reach
-    ctx.setLineDash([]); ctx.lineWidth = 2.5; ctx.strokeStyle = '#e27a3b'
+    ctx.setLineDash([]); ctx.lineWidth = 2.5; ctx.strokeStyle = THEME.colors.alert
     ctx.beginPath(); ctx.ellipse(p.x, p.y, sp, sp * 0.85, 0, 0, 7); ctx.stroke() // where shells land
     if (to) { const q = this.w2s(to.x, to.y); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke() }
     ctx.restore()
@@ -1279,7 +1283,7 @@ export class Renderer {
     const r = (k === 'air' ? STATS.powers.air.radius : STATS.powers.napalm.radius) * sc
     ctx.save(); ctx.strokeStyle = 'rgba(226,122,59,.9)'; ctx.fillStyle = 'rgba(226,122,59,.16)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4])
     for (const q of spots) { ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, 7); ctx.fill(); ctx.stroke() }
-    ctx.setLineDash([]); ctx.lineWidth = 3; ctx.strokeStyle = '#e27a3b'; ctx.fillStyle = '#e27a3b'
+    ctx.setLineDash([]); ctx.lineWidth = 3; ctx.strokeStyle = THEME.colors.alert; ctx.fillStyle = THEME.colors.alert
     const a = spots[0], b = spots[spots.length - 1], tip = { x: b.x + h.x * (r + 18), y: b.y + h.y * (r + 18) }
     ctx.beginPath(); ctx.moveTo(a.x - h.x * (r + 10), a.y - h.y * (r + 10)); ctx.lineTo(tip.x, tip.y); ctx.stroke()
     const ang = Math.atan2(h.y, h.x); ctx.beginPath(); ctx.moveTo(tip.x + Math.cos(ang) * 10, tip.y + Math.sin(ang) * 10)

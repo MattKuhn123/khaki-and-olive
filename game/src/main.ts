@@ -48,6 +48,7 @@ import { CINEMATICS } from './data/cinematics'
 import './ui/dossier.css'
 import './ui/panels.css'
 import { applyTheme } from './ui/theme-css'
+import { THEME } from './data/theme'
 import { CHARITY, charityLink, type CharitySettings } from './data/charity'
 import { makeGuard } from './ui/glitch'
 
@@ -1327,7 +1328,7 @@ if (hudLab) {
   screen('ops')
   window.addEventListener('message', e => {
     const d = e.data || {}
-    if (d.theme) applyTheme(document, d.theme)
+    if (d.theme) { applyTheme(document, d.theme); Object.assign(THEME.battle, d.theme.battle) }
     if (d.screen) screen(d.screen)
   })
   window.parent?.postMessage({ themeReady: true }, '*')

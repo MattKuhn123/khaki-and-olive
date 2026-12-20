@@ -50,6 +50,25 @@ export const THEME = {
     desk2: '#35281b', // bottom of the desk
     deskText: '#e2cf9c', // links and buttons on the desk
   },
+  /** Battlefield colours that belong to the version of the game, not to the ground (biomes.ts) or
+   *  the figures (look.ts): vehicles, wrecks, tracers, map tags. */
+  battle: {
+    // the two sides' vehicle paint (trucks, troop trucks, planes when a power sets none)
+    khaki: '#cdb47b', khakiDeep: '#8a7444', khakiLight: '#e6d39e',
+    olive: '#6f7f3d', oliveDeep: '#434f26', oliveLight: '#93a35a',
+    glass: '#3d4450', // your truck's windscreen
+    glassOlive: '#2b2f22', // enemy troop truck's windscreen
+    tyre: '#2b2a24',
+    wreck: '#2b241b', // burnt-out hulls and tracks
+    wreckKhaki: '#4a3c2a', wreckOlive: '#3c4224', wreckHub: '#5c4b34',
+    crewKhaki: '#a08a52', crewOlive: '#4f5a30', // gun crews in pillboxes
+    gunMetal: '#1f2214',
+    tracerKhaki: '#ffecaa', tracerOlive: '#ffc88c', // rifle tracers
+    mgKhaki: '#ffdc5a', mgOlive: '#ffaa5a', // machine-gun tracers
+    tagBack: '#1b1d16', tagText: '#dfe6c8', // labels on the map (targets, objectives)
+    ghost: '#9fb7c9', // where an enemy was last seen
+    mapEdge: '#141510', // beyond the map's edge
+  },
   /** The shape of the menus and panels: 'folder' (manila folders, stamps, grease pencil),
    *  'console' (glass screens, cut corners, glow) or 'parchment' (old paper, wax seals). */
   panel: 'folder' as PanelStyle,
