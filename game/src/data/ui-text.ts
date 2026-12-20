@@ -222,7 +222,6 @@ export const UI = {
     eyebrowFieldTest: '{biome} · Field test',
     eyebrow: 'Chapter {num} · {tab}',
     stamp: 'Orders',
-    foot: 'MG › Bazooka › Tank › MG',
     tabUnits: 'Units',
     tabOrders: 'Controls',
     tabSupport: 'Support',

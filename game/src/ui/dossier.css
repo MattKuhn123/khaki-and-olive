@@ -66,7 +66,6 @@
 .borders ul{margin:.3em 0 .5em;padding-left:1.15em}
 .borders li{margin:0 0 .15em}
 .borders .sub{font-size:.88em;margin:.4em 0 0}
-.bfoot{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--ink-2);margin-top:6px}
 .dossier .btabs{display:flex;gap:4px;padding:0 0 10px;border-bottom:1px dashed var(--rule);margin-bottom:6px}
 .dossier .btab{flex:1;background:var(--manila-2);color:var(--paper-head);border:0;border-radius:3px;font:400 13px var(--f-display);padding:7px 2px}
 .dossier .btab[aria-selected="true"]{background:var(--paper-head);color:var(--paper)}
@@ -280,14 +279,13 @@
   .brief-card{width:min(1500px,100%)}
   .brief-card .ftab{width:170px;height:16px;margin-bottom:-14px}
   .brief-card #briefBody{display:flex;flex-direction:column;padding:22px 26px}
-  .brief-card #bQuick{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,28vw,460px);grid-template-rows:auto auto minmax(0,1fr) auto;column-gap:30px;grid-template-areas:"map where" "map name" "map orders" "map foot"}
+  .brief-card #bQuick{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,28vw,460px);grid-template-rows:auto auto minmax(0,1fr);column-gap:30px;grid-template-areas:"map where" "map name" "map orders"}
   .brief-card #bQuick .mapcell{grid-area:map;min-height:0;container-type:size;display:flex;align-items:center;justify-content:center}
   .brief-card #bQuick .clipmap{margin:14px 10px 10px}
   .brief-card #bQuick .bmap{width:min(100cqw - 34px,(100cqh - 34px) * var(--ar,1.6))}
   .brief-card .bwhere{grid-area:where;font-size:15px;margin-top:64px}
   .brief-card .bname{grid-area:name;font-size:clamp(34px,3.4vw,52px);padding-right:0;margin:10px 0 20px}
   .brief-card .borders{grid-area:orders;font-size:clamp(15px,1.2vw,20px);line-height:1.45;overflow-y:auto;min-height:0}
-  .brief-card .bfoot{grid-area:foot;font-size:15px}
   .brief-card .stamp{font-size:24px;top:22px;right:24px;padding:3px 12px}
   .brief-card.manual-mode .btabs,.brief-card.manual-mode .bpage{width:100%;max-width:980px;margin-left:auto;margin-right:auto}
   .brief-card .btab{font-size:16px;padding:10px 4px}
