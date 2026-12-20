@@ -32,8 +32,23 @@ export interface UnitRow {
   stance?: { walk: Posture; fire: Posture }
   grenades?: boolean // lobs grenades at tanks that come close (STATS.grenade)
   engineer?: boolean // does engineer jobs on the map: blow bridges and buildings, open gates, rebuild bridges, clear mines (STATS.engineers)
+  // Its own words (the radio lab and the unit lab edit them):
+  /** what the radio calls several of them ("machine guns"); default the name with an s */
+  plural?: string
+  /** HQ's radio line when the enemy has one and you first see it ({s} = the sector). Leave out to say nothing. */
+  spotted?: string
+  /** the word over it on the map when spotted (with `spotted`) */
+  callout?: string
+  /** HQ's radio line when you lose one of yours (vehicles; men go unsaid) */
+  lost?: string
 }
-export interface SpecialRow { label: string; short: string; beats: string; men: string[]; cost: number; cooldown: number; firstReady: number }
+export interface SpecialRow {
+  label: string; short: string; beats: string; men: string[]; cost: number; cooldown: number; firstReady: number
+  /** the enemy units this squad is strong against: the test bot calls it when it sees them */
+  counters?: string[]
+  /** the squad's first words on the radio when it reaches the field */
+  arrive?: string
+}
 /** A weapon row. Only the fields that apply to a weapon appear on it. */
 export interface Weapon {
   fires: Family
@@ -61,7 +76,7 @@ export interface Behaviour {
   hitsHeli: boolean
   /** olive carriers of it go for supply trucks first (STATS.convoy.bazookaPull) */
   huntsCargo: boolean
-  /** what command calls it out as when first spotted on the enemy side: none, mg, bazooka or flame */
+  /** what other units take it for when picking targets (likeVsMG, likeVsBazooka) and hints: none, mg, bazooka or flame. HQ's spotting words are the unit's own (UnitRow.spotted). */
   callsAs: 'none' | 'mg' | 'bazooka' | 'flame'
   /** sees targets this many times its range, and walks up to reach them when above 1 */
   sightReach: number
@@ -79,14 +94,14 @@ export const STATS = {
   // can't stand closer together than their two sizes added up.
   units: {
     rifle:   { name: 'Rifleman',     hp: 100, speed: 26, sight: 200, weapon: 'rifle',   armor: 'soft',  size: 5, profile: 1, body: 'infantry', carry: 'rifle', grenades: true },
-    mg:      { name: 'Machine gunner', hp: 110, speed: 22, sight: 220, weapon: 'mg',    armor: 'soft',  size: 5, profile: 0.6, body: 'infantry', carry: 'mg' },
-    bazooka: { name: 'Bazookaman',      hp: 100, speed: 25, sight: 210, weapon: 'bazooka', armor: 'soft',  size: 5, profile: 1, body: 'infantry', carry: 'bazooka' },
-    flame:   { name: 'Flamethrower', hp: 130, speed: 35, sight: 180, weapon: 'flame',   armor: 'soft',  size: 5, profile: 1.1, body: 'infantry', carry: 'flame' },
-    tank:    { name: 'Tank',         hp: 520, speed: 30, sight: 245, weapon: 'cannon',  armor: 'armor', size: 16, profile: 1, body: 'tank' },
+    mg:      { name: 'Machine gunner', hp: 110, speed: 22, sight: 220, weapon: 'mg',    armor: 'soft',  size: 5, profile: 0.6, body: 'infantry', carry: 'mg', plural: 'machine guns', spotted: 'Machine gun in {s}!', callout: 'ENEMY MG' },
+    bazooka: { name: 'Bazookaman',      hp: 100, speed: 25, sight: 210, weapon: 'bazooka', armor: 'soft',  size: 5, profile: 1, body: 'infantry', carry: 'bazooka', plural: 'bazookas', spotted: 'Bazookas in {s}!', callout: 'ENEMY BAZOOKAS' },
+    flame:   { name: 'Flamethrower', hp: 130, speed: 35, sight: 180, weapon: 'flame',   armor: 'soft',  size: 5, profile: 1.1, body: 'infantry', carry: 'flame', plural: 'flamethrowers', spotted: 'Flamer in {s}!', callout: 'ENEMY FLAMER' },
+    tank:    { name: 'Tank',         hp: 520, speed: 30, sight: 245, weapon: 'cannon',  armor: 'armor', size: 16, profile: 1, body: 'tank', plural: 'tanks', spotted: 'Armor in {s}!', callout: 'ENEMY ARMOR', lost: 'Tank down!' },
     // A light tank: quicker and smaller, thinner armor (a rifle squad's grenades can finish one). A call-in like the others; olive can field it too, placed in the map lab.
-    ltank:   { name: 'Light tank',   hp: 300, speed: 38, sight: 245, weapon: 'lcannon',  armor: 'armor', size: 13, profile: 1, body: 'tank' },
+    ltank:   { name: 'Light tank',   hp: 300, speed: 38, sight: 245, weapon: 'lcannon',  armor: 'armor', size: 13, profile: 1, body: 'tank', plural: 'light tanks', spotted: 'Armor in {s}!', callout: 'ENEMY ARMOR', lost: 'Tank down!' },
     // Engineers only fight with pistols: they need riflemen round them to get to the job.
-    engineer: { name: 'Engineer',    hp: 90,  speed: 26, sight: 190, weapon: 'pistol',  armor: 'soft',  size: 5, profile: 1, body: 'infantry', carry: 'engineer', engineer: true },
+    engineer: { name: 'Engineer',    hp: 90,  speed: 26, sight: 190, weapon: 'pistol',  armor: 'soft',  size: 5, profile: 1, body: 'infantry', carry: 'engineer', engineer: true, plural: 'engineers' },
   } as Record<string, UnitRow>,
 
   // ---------------- Weapons ----------------
@@ -191,17 +206,17 @@ export const STATS = {
   // `cooldown`: wait before a replacement can come after one arrives or is lost. `firstReady`: when
   // the first one can arrive. Losing specials is what costs you.
   // label: the squad's name on its card and the requisition form. short: what each squad is called, numbered (MG 1, MG 2...).
-  // beats: the hint under it.
+  // beats: the hint under it. counters: the enemy units it is strong against (the test bot's picks). arrive: its first radio words.
   specials: {
-    mg:      { label: 'MG team',  short: 'MG',      beats: 'counters bazookas', men: ['mg', 'mg'],           cost: 3, cooldown: 15, firstReady: 15 },
-    bazooka: { label: 'Bazookas', short: 'Bazooka', beats: 'counters tanks',    men: ['bazooka', 'bazooka'], cost: 3, cooldown: 15, firstReady: 15 },
-    tank:    { label: 'Tank',     short: 'Tank',    beats: 'counters MGs',      men: ['tank'],               cost: 6, cooldown: 25, firstReady: 25 },
+    mg:      { label: 'MG team',  short: 'MG',      beats: 'counters bazookas', men: ['mg', 'mg'],           cost: 3, cooldown: 15, firstReady: 15, counters: ['bazooka'], arrive: 'MG team on the field.' },
+    bazooka: { label: 'Bazookas', short: 'Bazooka', beats: 'counters tanks',    men: ['bazooka', 'bazooka'], cost: 3, cooldown: 15, firstReady: 15, counters: ['tank', 'ltank'], arrive: 'Bazookas ready.' },
+    tank:    { label: 'Tank',     short: 'Tank',    beats: 'counters MGs',      men: ['tank'],               cost: 6, cooldown: 25, firstReady: 25, counters: ['mg'], arrive: 'Tank, rolling in.' },
     // The light tank: a quicker, smaller tank with thinner armor.
     ltank:   { label: 'Light tank', short: 'L.Tank', beats: 'quick, thin armor', men: ['ltank'],         cost: 4, cooldown: 22, firstReady: 22 },
     // The flamethrower: a panic button that burns out defenders in cover.
-    flame:   { label: 'Flamer',   short: 'Flame',   beats: 'burns cover',    men: ['flame', 'flame'],              cost: 3, cooldown: 20, firstReady: 20 },
+    flame:   { label: 'Flamer',   short: 'Flame',   beats: 'burns cover',    men: ['flame', 'flame'],              cost: 3, cooldown: 20, firstReady: 20, arrive: 'Flamer here.' },
     // Engineers: only on maps with engineer jobs (a special whose men are all engineers is left out everywhere else).
-    engineer: { label: 'Engineers', short: 'Eng',   beats: 'map jobs',       men: ['engineer', 'engineer'], cost: 3, cooldown: 10, firstReady: 0 },
+    engineer: { label: 'Engineers', short: 'Eng',   beats: 'map jobs',       men: ['engineer', 'engineer'], cost: 3, cooldown: 10, firstReady: 0, arrive: 'Ready to work.' },
   } as Record<string, SpecialRow>,
   // Field cap: the most squads you can have out at once, riflemen and specials together
   // (paratroopers and convoys don't count). Full means: a new squad waits until one is lost.

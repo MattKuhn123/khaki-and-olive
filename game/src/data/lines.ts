@@ -45,14 +45,6 @@ export const LINES = {
     contact: 'Contact, {s}!',
     pinned: 'Pinned down in {s}!',
   },
-  /** A special squad's first words when it reaches the field. */
-  specialArrive: {
-    mg: 'MG team on the field.',
-    bazooka: 'Bazookas ready.',
-    tank: 'Tank, rolling in.',
-    flame: 'Flamer here.',
-    engineer: 'Ready to work.',
-  },
   /** When several squads say the same thing at once the radio folds them into one line.
    *  {s} becomes every sector named, like "C3, D4". A kind not listed here never folds. */
   merged: {
@@ -65,13 +57,6 @@ export const LINES = {
     down: 'Taking casualties!',
     fresh: 'Fresh squads, reporting in.',
     arrive: 'Reinforcements on station.',
-  },
-  /** HQ calls out a newly spotted enemy threat and what beats it (a red line), with a word on the map. */
-  threats: {
-    armor: { radio: 'Armor in {s}!', callout: 'ENEMY ARMOR' },
-    mg: { radio: 'Machine gun in {s}!', callout: 'ENEMY MG' },
-    bazooka: { radio: 'Bazookas in {s}!', callout: 'ENEMY BAZOOKAS' },
-    flame: { radio: 'Flamer in {s}!', callout: 'ENEMY FLAMER' },
   },
   /** A squad in trouble pops a flare and asks for support (a red line that stays until answered). */
   requests: {
@@ -239,7 +224,5 @@ export const ORDER_ACK: Record<OrderType, string> = LINES.orders
 export const ORDER_ACK_ARMOR = { get defend() { return LINES.orders.defendArmor } }
 export const ACT_LABEL: Record<Activity, string> = LINES.status
 export const SECTOR_LINES = LINES.sector
-export const SPECIAL_ARRIVE: Record<string, string> = LINES.specialArrive
-export const THREAT_LINES: Record<string, { radio: string; callout: string }> = LINES.threats
 export const REQUEST_LINES = LINES.requests
 export const CHAT_MERGED: Record<string, string> = LINES.merged

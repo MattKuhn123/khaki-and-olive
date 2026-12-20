@@ -155,11 +155,8 @@ function waveKinds(men: ForceMen[]): UnitKind[] {
 const waveArmor = (men: ForceMen[]): UnitKind[] => men.filter(e => isArmor(e.k)).flatMap(e => rep(e.k, e.n))
 /** How the radio names a kind of unit coming in a wave (riflemen go unsaid). */
 function waveWord(k: UnitKind, n: number): string {
-  if (k === 'tank') return words(n, 'tank')
-  if (k === 'mg') return 'machine guns'
-  if (k === 'bazooka') return 'bazookas'
-  const name = (STATS.units[k]?.name ?? k).toLowerCase()
-  return isArmor(k) ? words(n, name) : name.endsWith('s') ? name : name + 's'
+  const U = STATS.units[k], name = (U?.name ?? k).toLowerCase(), many = U?.plural ?? (name.endsWith('s') ? name : name + 's')
+  return isArmor(k) ? words(n, name, many) : many
 }
 const firesRockets = (k: UnitKind) => STATS.weapons[STATS.units[k]?.weapon]?.fires === 'rocket'
 /** Every kind of man or vehicle the khaki squads of a map can field (as the sim builds them; para drops are riflemen and MGs). */

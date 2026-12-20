@@ -2,7 +2,7 @@
 // take the objectives one by one, or ride with the convoy and clear the road ahead, or go for the
 // targets, then hold and answer what olive sends. A cut-off ally on the map comes first: a couple of
 // rifle squads clear the olive round it and walk in, and engineers cut it out of any wire.
-import { behaviourOfKind, STATS, type PowerId, type SpecialId } from '../data/stats'
+import { rowOf, STATS, type PowerId, type SpecialId } from '../data/stats'
 import { flakOver } from '../sim/emplacements'
 import { centroid, Sim } from '../sim/sim'
 import type { Squad } from '../sim/types'
@@ -190,15 +190,18 @@ export class Bot {
   /** Answer what olive brings: the triangle. stuck: burn a dug-in point out. */
   private answer(known: ReturnType<Sim['knownEnemies']>, specials: Squad[], near: { x: number; y: number }, stuck: boolean) {
     const s = this.sim
-    const tanks = known.filter(e => e.e.armored).length
-    const mgs = known.filter(e => behaviourOfKind(e.e.kind).callsAs === 'mg').length
-    const baz = known.filter(e => behaviourOfKind(e.e.kind).callsAs === 'bazooka').length
     const have = (id: SpecialId) => specials.filter(q => q.special === id).length
     const call = (id: SpecialId) => { if (s.specialReady(id)) orders.special(s, id, near) }
-    if (tanks > have('bazooka')) call('bazooka')
-    if (baz > 0 && !have('mg')) call('mg')
-    if (mgs > 0 && !have('tank')) call('tank')
-    if (s.t > 60 && !specials.length && known.length > 5) call('mg')
+    const armorKind = (k: string) => rowOf(k).armor === 'armor'
+    // each special that is strong against something: the ones that beat armor first (one squad per vehicle seen),
+    // then the rest (one squad is enough against men)
+    const ids = Object.keys(STATS.specials).filter(id => STATS.specials[id].counters?.length)
+    const vsArmor = (id: string) => STATS.specials[id].counters!.some(armorKind)
+    for (const id of [...ids.filter(vsArmor), ...ids.filter(id => !vsArmor(id))]) {
+      const seen = known.filter(e => STATS.specials[id].counters!.includes(e.e.kind)).length
+      if (vsArmor(id) ? seen > have(id) : seen > 0 && !have(id)) call(id)
+    }
+    if (s.t > 60 && !specials.length && known.length > 5) call(Object.keys(STATS.specials)[0])
     // stuck on a point for a long time: burn it out
     if (stuck) call('flame')
   }

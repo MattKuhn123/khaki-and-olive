@@ -126,14 +126,17 @@ describe('Weapon families', () => {
     const sc = (e: Unit) => S(sim).targetScore(s, e, 100) - 100
     expect([sc(rifle), sc(tank), sc(mg), sc(baz)]).toEqual([11, -22, -33, -44])
   })
-  it('callsAs: command names the first olive weapon it sees as what the weapon says (STATS.families[f].callsAs)', () => {
-    for (const [as, line] of [['mg', 'mg'], ['bazooka', 'bazooka'], ['flame', 'flame']] as const) {
+  it('spotting: HQ calls out an enemy unit by its own words (STATS.units[k].spotted / callout); a unit without them goes unsaid', () => {
+    for (const k of ['mg', 'bazooka', 'flame', 'tank', 'rifle']) {
       const sim = arena()
-      const e = gunner(sim, 'olive', 450, 300, 'rifle', {}, { callsAs: as })
-      const said: string[] = []
-      S(sim).alert = (_f: string, _t: string, kind: string) => { said.push(kind) }
+      const e = place(sim, 'olive', [k], 450, 300).members[0]
+      const said: string[] = [], words: string[] = []
+      S(sim).alert = (_f: string, t: string) => { said.push(t) }
+      S(sim).callout = (_x: number, _y: number, t: string) => { words.push(t) }
       S(sim).spotThreat(e)
-      expect(said).toEqual([line])
+      const U = STATS.units[k]
+      expect(said.length).toBe(U.spotted ? 1 : 0)
+      if (U.spotted) { expect(said[0]).toContain(U.spotted.split('{s}')[0]); expect(words).toEqual([U.callout]) }
     }
   })
   it('the game\'s own weapons read their family: each family\'s settings reach the weapons that fire it', () => {

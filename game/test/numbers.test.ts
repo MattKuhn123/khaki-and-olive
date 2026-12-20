@@ -7,7 +7,6 @@ import { AIM_MIN, Sim } from '../src/sim/sim'
 import { dist } from '../src/sim/geom'
 import type { Unit } from '../src/sim/types'
 import { arena, place, run } from './helpers'
-import { THREAT_LINES } from '../src/data/lines'
 import { inTargetLength, measuredTier } from '../src/sim/difficulty'
 import { sectorName } from '../src/sim/sectors'
 
@@ -406,12 +405,12 @@ describe('Special units: called in from a command post', () => {
     big(place(sim, 'khaki', ['rifle'], 450, 450).members[0])
     const said = () => sim.drainEvents().flatMap(v => (v.e === 'radio' && v.from === 'HQ' ? [v.text] : []))
     place(sim, 'olive', ['tank'], 450, 330); run(sim, 0.5)
-    expect(said()).toEqual([THREAT_LINES.armor.radio.replace('{s}', sectorName(sim.sectorOf({ x: 450, y: 330 })))])
+    expect(said()).toEqual([STATS.units.tank.spotted!.replace('{s}', sectorName(sim.sectorOf({ x: 450, y: 330 })))])
     place(sim, 'olive', ['mg'], 400, 330); run(sim, 0.5)
     expect(said()).toEqual([]) // too soon after the armor call
     run(sim, STATS.threatCall.anyKind)
     place(sim, 'olive', ['mg'], 500, 330); run(sim, 0.5)
-    expect(said()).toEqual([THREAT_LINES.mg.radio.replace('{s}', sectorName(sim.sectorOf({ x: 500, y: 330 })))])
+    expect(said()).toEqual([STATS.units.mg.spotted!.replace('{s}', sectorName(sim.sectorOf({ x: 500, y: 330 })))])
   })
 })
 

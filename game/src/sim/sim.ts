@@ -3,7 +3,7 @@
 // tests and the balance bots all drive this same class.
 import { CHEAT, DICE_POOL, type CheatId } from '../data/cheats'
 import { behaviourOf, rowOf, STATS, type Behaviour, type OrderType, type PowerId, type SpecialId, type UnitKind } from '../data/stats'
-import { line as fillLine, LINES, ORDER_ACK, REQUEST_LINES, SECTOR_LINES, SPECIAL_ARRIVE, THREAT_LINES } from '../data/lines'
+import { line as fillLine, LINES, ORDER_ACK, REQUEST_LINES, SECTOR_LINES } from '../data/lines'
 import { fill, POWERS } from '../data/powers'
 import type { MissionDef } from '../missions/types'
 import { angleDiff, clamp, dist, mulberry32, type Pt } from './geom'
@@ -548,7 +548,7 @@ export class Sim {
     this.reserves -= S.cost
     const cp = near ? this.nearestCp(near) : this.arrivalPost()
     const sq = this.makeSpecial(id, cp)
-    this.radio(sq.name, SPECIAL_ARRIVE[id] ?? fillLine(LINES.squad.arrived, { unit: S.label }), { key: 'arrive' })
+    this.radio(sq.name, S.arrive ?? fillLine(LINES.squad.arrived, { unit: S.label }), { key: 'arrive' })
     this.callout(cp.x, cp.y, fillLine(LINES.callouts.specialArrived, { unit: S.label.toUpperCase() }), '#e6d39e')
     const men = S.men as UnitKind[]
     if (men.some(k => STATS.units[k].armor === 'armor')) this.emit({ e: 'sfx', kind: 'engine', x: cp.x, y: cp.y })
@@ -767,15 +767,16 @@ export class Sim {
   }
   /** First sight of an olive tank, machine gun, bazooka or flamer: command names it, says where, and what beats it. */
   private spotThreat(e: Unit) {
-    const c = bh(e).callsAs, kind = e.armored ? 'armor' : c === 'none' ? null : c
-    if (!kind) return
-    if (kind === 'armor') this.stats.oliveTanksSeen++
+    const row = rowOf(e.kind)
+    if (!row.spotted) return
+    if (e.armored) this.stats.oliveTanksSeen++
+    // kinds that share a callout (a tank and a light tank: ENEMY ARMOR) share the wait
+    const kind = row.callout || row.spotted
     const T = STATS.threatCall, said = this.ms.threatSaid ?? (this.ms.threatSaid = {})
     if (this.t - (said[kind] ?? -99) < T.sameKind || this.t - (this.ms.threatAny ?? -99) < T.anyKind) return
     said[kind] = this.t; this.ms.threatAny = this.t
-    const L = THREAT_LINES[kind]
-    this.alert('HQ', fillLine(L.radio, { s: sectorName(this.sectorOf(e)) }), kind)
-    this.callout(e.x, e.y, L.callout, '#e27a3b')
+    this.alert('HQ', fillLine(row.spotted, { s: sectorName(this.sectorOf(e)) }), e.armored ? 'armor' : e.kind)
+    if (row.callout) this.callout(e.x, e.y, row.callout, '#e27a3b')
   }
   los(a: Pt, b: Pt) { if (this.smokes.length && this.smokeBlocks(a, b)) return false; return this.world.los(a, b) }
   inSmoke(p: Pt) { return this.smokes.some(m => this.t > m.t0 && (p.x - m.x) ** 2 + (p.y - m.y) ** 2 < (m.R * 0.85) ** 2) }
@@ -1077,7 +1078,7 @@ export class Sim {
     if (t.armored) {
       this.emit({ e: 'decal', k: 'wreck', x: t.x, y: t.y, face: t.face, side: t.side }); this.emit({ e: 'explosion', x: t.x, y: t.y, r: 50 })
       this.callout(t.x, t.y, khaki ? LINES.callouts.tankLost : LINES.callouts.oliveTank, khaki ? '#e27a3b' : '#e6d39e')
-      if (khaki) this.radio('HQ', LINES.command.tankLost, { kind: 'loss' })
+      if (khaki) this.radio('HQ', rowOf(t.kind).lost ?? LINES.command.tankLost, { kind: 'loss' })
       else this.radio('HQ', src && bh(src).travel === 'rocket' ? LINES.command.oliveTankRocket : LINES.command.oliveTank, { kind: 'good' })
       return
     }
