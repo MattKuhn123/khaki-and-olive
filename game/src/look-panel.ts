@@ -2,9 +2,9 @@
 // look, and a sheet that draws a unit's figure in every pose and facing. It draws with the
 // game's own figure code (render/figures.ts) and edits the same LOOK object (data/look.ts) the
 // game reads, so what you see here is what ships.
-import { LOOK, type Hat, type IconMark, type IconShape, type Kit, type Pack, type PartFix, type Shared, type TeamColors, type UnitIcon } from './data/look'
+import { LOOK, type IconMark, type IconShape, type Kit, type PartFix, type Shared, type TeamColors, type UnitIcon } from './data/look'
 import { bodyOf, handOf, STATS, type Hand } from './data/stats'
-import { GEAR } from './data/gear'
+import { GEAR, HATS, PACKS } from './data/gear'
 import * as F from './render/figures'
 import type { FigKind, Grime, Pal, PartName, View } from './render/figures'
 
@@ -102,10 +102,11 @@ const SHARED: [Shared, string, number, number, number][] = [
   ['grime', 'Dirt', 0, 2.5, 0.05],
   ['recoil', 'Recoil', 0, 3, 0.1],
 ]
-const HATS: [Hat, string][] = [['pot', 'Steel pot (WWII)'], ['brodie', 'Dish helmet (WWII)'], ['boonie', 'Boonie hat (Vietnam)'], ['shako', 'Shako (Napoleonic)'], ['bicorne', 'Bicorne (Napoleonic)'], ['ballistic', 'Ballistic helmet with night-vision mount (modern)'], ['cap', 'Patrol cap (modern)']]
-const PACKS: [Pack, string][] = [['none', 'None'], ['field', 'Haversack'], ['bedroll', 'Haversack and bedroll'], ['ammo', 'Ammo box'], ['alice', 'Frame pack (Vietnam)'], ['knapsack', 'Knapsack and blanket (Napoleonic)'], ['assault', 'Assault pack (modern)']]
 type Soldier = Hand
 // the weapon menu: every gear piece made for this soldier (the flamer picks his tanks, his wand is fixed)
+// headgear and pack menus: every hat and pack in data/gear.ts
+const HAT_OPTS: [string, string][] = Object.entries(HATS).map(([k, g]) => [k, g.name])
+const PACK_OPTS: [string, string][] = Object.entries(PACKS).map(([k, g]) => [k, g.name])
 const gunsFor = (h: Soldier): [string, string][] => Object.entries(GEAR).filter(([, g]) => g.fits === h && g.on === (h === 'flame' ? 'back' : 'hands')).map(([k, g]) => [k, g.name])
 const BODY_NAME: Record<Hand, string> = { rifle: 'Rifleman', mg: 'Machine gunner', bazooka: 'Bazooka', flame: 'Flamer', engineer: 'Engineer' }
 const COLORS: [keyof TeamColors, string][] = [['col', 'Body'], ['deep', 'Shade'], ['light', 'Light'], ['ink', 'Outline'], ['tread', 'Treads']]
@@ -160,7 +161,7 @@ function unitControls(id: string, rebuild: () => void): Ctl[] {
     num(k + '.lean', 'Lean forward (degrees)', -10, 25, 1), num(k + '.stride', 'Stance width', 0.6, 1.6, 0.05),
     ...SHARED.slice(0, 4).map(([key, label, min, max, step]): Own => ({ t: 'own', kit: id, key, label, min, max, step })),
     { t: 'h', label: 'Gear', note: id in DEFAULT.kits ? '' : 'Its own gear, separate from the other units.' },
-    { t: 'sel', path: P('hat'), label: 'Headgear', opts: HATS }, { t: 'sel', path: P('pack'), label: 'On the back', opts: PACKS },
+    { t: 'sel', path: P('hat'), label: 'Headgear', opts: HAT_OPTS }, { t: 'sel', path: P('pack'), label: 'On the back', opts: PACK_OPTS },
     { t: 'chk', path: P('canteen'), label: 'Canteen' }, { t: 'chk', path: P('pouches'), label: 'Belt pouches' },
     { t: 'chk', path: P('bandolier'), label: 'Bandolier' }, { t: 'chk', path: P('crossbelts'), label: 'Cross belts (Napoleonic)' },
     { t: 'chk', path: P('radio'), label: 'Field radio' },
