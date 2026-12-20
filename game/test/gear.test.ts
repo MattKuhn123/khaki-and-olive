@@ -40,7 +40,7 @@ describe('gear shape lists', () => {
     }
   })
   it('tanks: every look picks a turret that exists, every turret has a main gun, every extra a switch', () => {
-    const looks = [LOOK.tank, ...Object.values(LOOK.tankOwn)] as Record<string, unknown>[]
+    const looks = [LOOK.tank, ...Object.values(LOOK.tankOwn)] as unknown as Record<string, unknown>[]
     for (const tk of looks) expect(TURRETS[tk.turret as string], String(tk.turret)).toBeTruthy()
     for (const [k, t] of Object.entries(TURRETS)) expect(t.shapes.filter(g => g.s === 'gun').length, k).toBe(1)
     for (const k of Object.keys(TANK_KIT)) expect(typeof (LOOK.tank as unknown as Record<string, unknown>)[k], k).toBe('boolean')
