@@ -147,7 +147,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
     lines: {
       back: 'Top left, back to the operations', backSkirmish: 'Top left, in a skirmish',
       eyebrowFieldTest: ['Top right, a map no campaign lists', 'biome'], eyebrow: ['Top right, a campaign mission', 'num', 'tab'],
-      stamp: 'Red stamp on the folder', foot: 'Typed line at the foot of the folder', tabUnits: 'Manual tab', tabOrders: 'Manual tab', tabSupport: 'Manual tab',
+      stamp: 'Red stamp on the folder', tabUnits: 'Manual tab', tabOrders: 'Manual tab', tabSupport: 'Manual tab',
       prev: 'Bottom left', okay: 'Bottom right (quick view and last manual page)', next: 'Bottom right on the first manual pages', tip: ['Line under the mission text', 'tip'],
     },
   },
