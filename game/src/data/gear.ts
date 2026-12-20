@@ -835,3 +835,94 @@ export const WORN: Record<string, GearPiece> = {
     ],
   },
 }
+
+// ---------- vehicles ----------
+// A tank is drawn in 3D from above at a slant: x runs forward along the hull (or the turret's aim), y across
+// it, z up from the ground. block = a flat-sided block on a footprint (pts in order round the edge) from
+// z0 to z1 ('top' = the top of the hull, set by the hull height), top and side colours; track adds road
+// wheels and moving tread lines; pair draws it on both sides (or only the near side) of the centreline:
+// the far copy before everything else, the near one in its place in the list.
+// drum = a round turret; disc = a flat ellipse lying on top (hatch); dot = a ball; rod = a thin stroke;
+// gun = the main gun (its length and thickness follow the look's barrel settings); shadow = on the ground.
+// Turret shapes sit at the hull's turret point (at), their z measured up from the hull top, all scaled by
+// the turret size. Colours as above, plus tread.
+export type VPt = [number, number] | [number, number, number]
+export type VShape =
+  | { s: 'shadow'; pts: VPt[] }
+  | { s: 'block'; pts: VPt[]; z0: number; z1: number | 'top'; top: string; side: string; track?: boolean; pair?: 'both' | 'near' }
+  | { s: 'drum'; p: VPt; r: number; z0: number; z1: number; top: string; side: string; k?: number }
+  | { s: 'disc'; p: VPt; z: number; rx: number; ry: number; c: string; ink?: string; line?: number }
+  | { s: 'dot'; p: VPt; r: number; c: string; line?: number }
+  | { s: 'rod'; a: VPt; b: VPt; w: number; c?: string }
+  | { s: 'gun'; z: number; len: number; w: number; muzzle: number }
+export interface VehiclePart { name: string; at?: number; on?: 'hull' | 'turret'; shapes: VShape[] }
+
+export const HULLS: Record<string, VehiclePart> = {
+  tracked: {
+    name: 'Tracked hull', at: -2,
+    shapes: [
+      { s: 'shadow', pts: [[19, 13], [19, -13], [-18, -13], [-18, 13]] },
+      { s: 'block', pts: [[15.5, 6], [15.5, -6], [-15.5, -6], [-15.5, 6]], z0: 2, z1: 'top', top: 'col', side: 'deep' },
+      { s: 'block', pts: [[17.5, 11.5], [17.5, 5.5], [-17.5, 5.5], [-17.5, 11.5]], z0: 0, z1: 6, top: 'tread', side: 'tread', track: true, pair: 'both' },
+    ],
+  },
+}
+
+// turrets: TankLook.turret picks one
+export const TURRETS: Record<string, VehiclePart> = {
+  round: {
+    name: 'Round',
+    shapes: [
+      { s: 'drum', p: [0, 0], r: 6.8, z0: 0, z1: 4.5, top: 'light', side: 'deep', k: 0.92 },
+      { s: 'gun', z: 2.2, len: 20, w: 3, muzzle: 1.9 },
+    ],
+  },
+  box: {
+    name: 'Boxy',
+    shapes: [
+      { s: 'block', pts: [[6.5, 5.5], [6.5, -5.5], [-8.5, -5.5], [-8.5, 5.5]], z0: 0, z1: 4.5, top: 'light', side: 'deep' },
+      { s: 'gun', z: 2.2, len: 20, w: 3, muzzle: 1.9 },
+    ],
+  },
+  wedge: {
+    name: 'Angled wedge (modern)',
+    shapes: [
+      { s: 'block', pts: [[9.5, 0], [4.5, 6.2], [-8.5, 6.2], [-10, 4.5], [-10, -4.5], [-8.5, -6.2], [4.5, -6.2]], z0: 0, z1: 4, top: 'light', side: 'deep' },
+      { s: 'gun', z: 2.2, len: 20, w: 3, muzzle: 1.9 },
+    ],
+  },
+}
+
+// extras a tank look switches on (TankLook.skirts and the like), drawn in this order after the turret or hull
+export const TANK_KIT: Record<string, VehiclePart> = {
+  skirts: {
+    name: 'Armor skirts (modern)', on: 'hull',
+    shapes: [
+      { s: 'block', pts: [[15, 11.76], [15, 10.86], [-15, 10.86], [-15, 11.76]], z0: 2.4, z1: 6.4, top: 'col', side: 'col', pair: 'near' },
+    ],
+  },
+  hatch: {
+    name: 'Hatch on the turret', on: 'turret',
+    shapes: [
+      { s: 'disc', p: [-2, 0], z: 4.5, rx: 2.4, ry: 1.3, c: 'col', ink: 'deep', line: 0.6 },
+    ],
+  },
+  smoke: {
+    name: 'Smoke launchers (modern)', on: 'turret',
+    shapes: [
+      { s: 'dot', p: [1.5, -7, 3], r: 0.75, c: 'deep', line: 0.4 },
+      { s: 'dot', p: [2.8, -7, 3], r: 0.75, c: 'deep', line: 0.4 },
+      { s: 'dot', p: [4.1, -7, 3], r: 0.75, c: 'deep', line: 0.4 },
+      { s: 'dot', p: [1.5, 7, 3], r: 0.75, c: 'deep', line: 0.4 },
+      { s: 'dot', p: [2.8, 7, 3], r: 0.75, c: 'deep', line: 0.4 },
+      { s: 'dot', p: [4.1, 7, 3], r: 0.75, c: 'deep', line: 0.4 },
+    ],
+  },
+  turretMg: {
+    name: 'Machine gun on the roof', on: 'turret',
+    shapes: [
+      { s: 'rod', a: [0, 3, 5.7], b: [7, 3, 5.7], w: 1, c: 'ink' },
+      { s: 'rod', a: [0, 3, 4.5], b: [0, 3, 5.7], w: 1.4, c: 'ink' },
+    ],
+  },
+}

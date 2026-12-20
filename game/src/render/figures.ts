@@ -5,7 +5,7 @@
 
 import { LOOK, type IconMark, type IconShape, type Kit, type Shared, type TankLook, type UnitIcon } from '../data/look'
 import { STATS, bodyOf, handOf, type Hand, type Posture } from '../data/stats'
-import { GEAR, GEAR_DEFAULT, HATS, PACKS, WORN, type GearPiece, type GearPt, type GearShape } from '../data/gear'
+import { GEAR, GEAR_DEFAULT, HATS, PACKS, TANK_KIT, TURRETS, HULLS, WORN, type VShape, type GearPiece, type GearPt, type GearShape } from '../data/gear'
 
 const TAU = Math.PI * 2
 let ctx: CanvasRenderingContext2D
@@ -172,6 +172,7 @@ function gearColor(c: string, P: Pal, k = 1): string {
     case 'deep': return P.deep
     case 'light': return P.light
     case 'ink': return P.ink
+    case 'tread': return P.tread
     case 'steel': return STEEL
     case 'brass': return BRASS
     case 'shine': return shineCol(k)
@@ -633,84 +634,79 @@ export function drawHelmet(P: Pal, kind = 'rifle') {
 
 // ---------- tanks: a 3D box hull on a top-down table ----------
 // hull and turret are angles; kick recoils the barrel; melt (0..1) sags a burning wreck.
+// tanks come from the shape lists in data/gear.ts (HULLS, TURRETS, TANK_KIT), drawn in 3D at a slant
+type F3 = (fx: number, fy: number, z: number) => number[]
+// a flat-sided block on any outline (points in order, convex): visible walls, then the top.
+// A track also gets road wheels on its long walls and tread lines that roll with `tread`.
+function vBlock(F: F3, c: number, s: number, pts: number[][], z0: number, z1: number, cTop: string, cSide: string, P: Pal, track: { tread: number; wheels: number; hz: number } | null) {
+  let area = 0; pts.forEach((a, i) => { const b = pts[(i + 1) % pts.length]; area += a[0] * b[1] - b[0] * a[1] })
+  const o = area > 0 ? 1 : -1, xs = pts.map(p => p[0]), ys = pts.map(p => p[1])
+  const x0 = (Math.min(...xs) + Math.max(...xs)) / 2, l = Math.max(...xs) - Math.min(...xs), y0 = (Math.min(...ys) + Math.max(...ys)) / 2, w = Math.max(...ys) - Math.min(...ys)
+  pts.forEach((a, i) => {
+    const b = pts[(i + 1) % pts.length]; let nx = (b[1] - a[1]) * o, ny = -(b[0] - a[0]) * o; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl
+    const wy = nx * s + ny * c, wx = nx * c - ny * s
+    if (wy <= 0.001) return
+    const q = [F(a[0], a[1], z0), F(b[0], b[1], z0), F(b[0], b[1], z1), F(a[0], a[1], z1)]
+    ctx.fillStyle = cSide; ctx.beginPath(); q.forEach((p, j) => (j ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath(); ctx.fill()
+    if (wx < 0) { ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.fill() }
+    ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.stroke()
+    if (track && Math.abs(ny) > 0.5) {
+      const n = Math.max(2, Math.round(track.wheels))
+      for (let k = 0; k < n; k++) { const fx = x0 - l / 2 + 4 + (k * (l - 8)) / (n - 1), q2 = F(fx, (a[1] + b[1]) / 2, (z0 + z1) / 2); ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(q2[0], q2[1], 1.9, 1.9 * track.hz + 0.2, 0, 0, TAU); ctx.fill() }
+    }
+  })
+  const q = pts.map(([a, b]) => F(a, b, z1))
+  ctx.fillStyle = cTop; ctx.beginPath(); q.forEach((p, j) => (j ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath(); ctx.fill(); ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.stroke()
+  if (track) {
+    ctx.strokeStyle = 'rgba(20,14,6,.5)'; ctx.lineWidth = 0.8
+    const n = Math.ceil((l + 1) / 4), start = x0 - l / 2 + 1.5
+    for (let i = 0; i < n; i++) { const fx = start + (((i * 4 + track.tread) % (l + 1)) + (l + 1)) % (l + 1); if (fx > x0 + l / 2 - 1) continue; const p1 = F(fx, y0 - w / 2, z1), p2 = F(fx, y0 + w / 2, z1); ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.stroke() }
+  }
+}
 export function drawTank(hull: number, turret: number, P: Pal, tread: number, kick: number, melt = 0, TK: TankLook = LOOK.tank) {
   const K = 0.5, ch = Math.cos(hull), sh = Math.sin(hull), hz = 1 - melt * 0.85
-  const frame = (ox: number, oy: number, c: number, s: number) => (fx: number, fy: number, z: number) => [ox + fx * c - fy * s, oy + (fx * s + fy * c) * K - z * hz]
-  const pt = frame(0, 0, ch, sh)
-  ctx.fillStyle = 'rgba(70,48,18,.3)'; ctx.beginPath()
-  ;[[19, 13], [19, -13], [-18, -13], [-18, 13]].forEach(([a, b], i) => { const q = pt(a, b, 0); i ? ctx.lineTo(q[0] + 3, q[1] + 2) : ctx.moveTo(q[0] + 3, q[1] + 2) }); ctx.closePath(); ctx.fill()
-  const box = (P3: (fx: number, fy: number, z: number) => number[], c: number, s: number, fx0: number, fy0: number, l: number, w: number, z0: number, z1: number, cTop: string, cSide: string, treads: boolean) => {
-    const cr = [[fx0 + l / 2, fy0 + w / 2], [fx0 + l / 2, fy0 - w / 2], [fx0 - l / 2, fy0 - w / 2], [fx0 - l / 2, fy0 + w / 2]]
-    for (let i = 0; i < 4; i++) {
-      const a = cr[i], b = cr[(i + 1) % 4]
-      let nx = (a[0] + b[0]) / 2 - fx0, ny = (a[1] + b[1]) / 2 - fy0; const nl = Math.hypot(nx, ny); nx /= nl; ny /= nl
-      const wy = nx * s + ny * c, wx = nx * c - ny * s
-      if (wy <= 0.001) continue
-      const q = [P3(a[0], a[1], z0), P3(b[0], b[1], z0), P3(b[0], b[1], z1), P3(a[0], a[1], z1)]
-      ctx.fillStyle = cSide; ctx.beginPath(); q.forEach((p, j) => (j ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath(); ctx.fill()
-      if (wx < 0) { ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.fill() }
-      ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.stroke()
-      const n = Math.max(2, Math.round(TK.wheels))
-      if (treads && Math.abs(ny) > 0.5) for (let k = 0; k < n; k++) { const fx = fx0 - l / 2 + 4 + (k * (l - 8)) / (n - 1), q2 = P3(fx, (a[1] + b[1]) / 2, (z0 + z1) / 2); ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(q2[0], q2[1], 1.9, 1.9 * hz + 0.2, 0, 0, TAU); ctx.fill() }
-    }
-    const q = cr.map(([a, b]) => P3(a, b, z1))
-    ctx.fillStyle = cTop; ctx.beginPath(); q.forEach((p, j) => (j ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath(); ctx.fill(); ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.stroke()
-    if (treads) {
-      ctx.strokeStyle = 'rgba(20,14,6,.5)'; ctx.lineWidth = 0.8
-      for (let i = 0; i < 9; i++) { const fx = -16 + (((i * 4 + tread) % 36) + 36) % 36; if (fx > 16.5) continue; const p1 = P3(fx, fy0 - w / 2, z1), p2 = P3(fx, fy0 + w / 2, z1); ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.stroke() }
-    }
+  const frame = (ox: number, oy: number, c: number, s: number): F3 => (fx, fy, z) => [ox + fx * c - fy * s, oy + (fx * s + fy * c) * K - z * hz]
+  const pt = frame(0, 0, ch, sh), hullTop = 2 + 7 * TK.hullHeight, ts = TK.turretSize, far = ch >= 0 ? -1 : 1
+  const H = HULLS.tracked, T = TURRETS[TK.turret] ?? TURRETS.round
+  const kit = (on: 'hull' | 'turret') => (Object.keys(TANK_KIT) as (keyof TankLook)[]).filter(k => TK[k] && TANK_KIT[k].on === on).flatMap(k => TANK_KIT[k].shapes)
+  const track = { tread, wheels: TK.wheels, hz }
+  // hull shapes; side = which copy of a paired shape (1 = as written, -1 = mirrored across the centreline)
+  const hullShape = (g: VShape, side: number) => {
+    if (g.s !== 'block') return
+    const pts = g.pts.map(p => [p[0], p[1] * side]), z1 = g.z1 === 'top' ? hullTop : g.z1
+    vBlock(pt, ch, sh, pts, g.z0, z1, gearColor(g.top, P), gearColor(g.side, P), P, g.track ? track : null)
   }
-  // a flat-sided block on any outline (points in order, convex): visible walls, then the top
-  const prism = (P3: (fx: number, fy: number, z: number) => number[], c: number, s: number, pts: number[][], z0: number, z1: number, cTop: string, cSide: string) => {
-    let area = 0; pts.forEach((a, i) => { const b = pts[(i + 1) % pts.length]; area += a[0] * b[1] - b[0] * a[1] })
-    const o = area > 0 ? 1 : -1
-    pts.forEach((a, i) => {
-      const b = pts[(i + 1) % pts.length]; let nx = (b[1] - a[1]) * o, ny = -(b[0] - a[0]) * o; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl
-      const wy = nx * s + ny * c, wx = nx * c - ny * s
-      if (wy <= 0.001) return
-      const q = [P3(a[0], a[1], z0), P3(b[0], b[1], z0), P3(b[0], b[1], z1), P3(a[0], a[1], z1)]
-      ctx.fillStyle = cSide; ctx.beginPath(); q.forEach((p, j) => (j ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath(); ctx.fill()
-      if (wx < 0) { ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.fill() }
-      ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.stroke()
-    })
-    const q = pts.map(([a, b]) => P3(a, b, z1))
-    ctx.fillStyle = cTop; ctx.beginPath(); q.forEach((p, j) => (j ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath(); ctx.fill(); ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.stroke()
+  for (const g of H.shapes) if (g.s === 'shadow') {
+    ctx.fillStyle = 'rgba(70,48,18,.3)'; ctx.beginPath()
+    g.pts.forEach(([a, b], i) => { const q = pt(a, b, 0); i ? ctx.lineTo(q[0] + 3, q[1] + 2) : ctx.moveTo(q[0] + 3, q[1] + 2) }); ctx.closePath(); ctx.fill()
   }
-  const far = ch >= 0 ? -8.5 : 8.5, near = -far, hullTop = 2 + 7 * TK.hullHeight
-  // modern armor skirts: thin plates hung over the outside of each track
-  // (only the near one shows: the hull hides the far one)
-  const skirt = (fy: number) => box(pt, ch, sh, 0, fy * 1.33, 30, 0.9, 2.4, 6.4, P.col, P.col, false)
-  box(pt, ch, sh, 0, far, 35, 6, 0, 6, P.tread, P.tread, true)
-  box(pt, ch, sh, 0, 0, 31, 12, 2, hullTop, P.col, P.deep, false)
-  box(pt, ch, sh, 0, near, 35, 6, 0, 6, P.tread, P.tread, true)
-  if (TK.skirts) skirt(near)
-  const t = turret, ts = TK.turretSize, tc = pt(-2, 0, 0), zb = hullTop * hz, zt = (hullTop + 4.5 * ts) * hz, rx = 6.8 * ts, ry = rx * K
-  const bl = 20 * TK.barrelLength - kick * 3, bz = (hullTop + 2.2 * ts) * hz, bw = TK.barrelThick
-  const b0 = [tc[0], tc[1] - bz], b1 = [tc[0] + Math.cos(t) * bl, tc[1] + Math.sin(t) * bl * K - bz]
-  const barrel = () => { limb(b0[0], b0[1], b1[0], b1[1], 3 * bw, P.deep, P.ink); ctx.fillStyle = P.ink; ctx.beginPath(); ctx.arc(b1[0], b1[1], 1.9 * bw, 0, TAU); ctx.fill() }
-  if (Math.sin(t) < 0) barrel()
-  const ct = Math.cos(t), st = Math.sin(t)
-  if (TK.turret === 'box') {
-    box(frame(tc[0], tc[1], ct, st), ct, st, -1, 0, 15 * ts, 11 * ts, hullTop, hullTop + 4.5 * ts, P.light, P.deep, false)
-  } else if (TK.turret === 'wedge') {
-    // modern turret: low and wide, its front armor swept back into a point, a long bustle behind
-    const w = [[9.5, 0], [4.5, 6.2], [-8.5, 6.2], [-10, 4.5], [-10, -4.5], [-8.5, -6.2], [4.5, -6.2]].map(([a, b]) => [a * ts, b * ts])
-    prism(frame(tc[0], tc[1], ct, st), ct, st, w, hullTop, hullTop + 4 * ts, P.light, P.deep)
-  } else {
-    ctx.fillStyle = P.deep; ctx.fillRect(tc[0] - rx, tc[1] - zt, rx * 2, zt - zb)
-    ctx.beginPath(); ctx.ellipse(tc[0], tc[1] - zb, rx, ry, 0, 0, Math.PI); ctx.fill()
-    ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.ellipse(tc[0], tc[1] - zb, rx, ry, 0, 0, Math.PI); ctx.moveTo(tc[0] - rx, tc[1] - zb); ctx.lineTo(tc[0] - rx, tc[1] - zt); ctx.moveTo(tc[0] + rx, tc[1] - zb); ctx.lineTo(tc[0] + rx, tc[1] - zt); ctx.stroke()
-    ell(tc[0], tc[1] - zt, rx, ry, P.light, P.ink, 0.7)
-    ctx.strokeStyle = shineCol(0.92); ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(tc[0], tc[1] - zt, rx * 0.7, ry * 0.6, 0, Math.PI * 1.1, Math.PI * 1.6); ctx.stroke()
+  // paired shapes: the far copy first, behind everything; the near one in its place in the list
+  for (const g of H.shapes) if (g.s === 'block' && g.pair === 'both') hullShape(g, far)
+  for (const g of [...H.shapes, ...kit('hull')]) hullShape(g, g.s === 'block' && g.pair ? -far : 1)
+  // the turret: its own frame at the hull's turret point, turned to its aim, z up from the hull top
+  const t = turret, ct = Math.cos(t), st = Math.sin(t), tc = pt(H.at ?? 0, 0, 0), F0 = frame(tc[0], tc[1], ct, st)
+  const F: F3 = (fx, fy, z) => F0(fx * ts, fy * ts, hullTop + z * ts)
+  const main = T.shapes.find(g => g.s === 'gun')
+  const barrel = () => {
+    if (main?.s !== 'gun') return
+    const b0 = F(0, 0, main.z), b1 = F0(main.len * TK.barrelLength - kick * 3, 0, hullTop + main.z * ts), bw = TK.barrelThick
+    limb(b0[0], b0[1], b1[0], b1[1], main.w * bw, P.deep, P.ink); ctx.fillStyle = P.ink; ctx.beginPath(); ctx.arc(b1[0], b1[1], main.muzzle * bw, 0, TAU); ctx.fill()
   }
-  if (TK.hatch) ell(tc[0] - ct * 2 * ts, tc[1] - zt - st * 1 * ts, 2.4 * ts, 1.3 * ts, P.col, P.deep, 0.6)
-  if (TK.smoke) {
-    // modern smoke launchers: a little bank of tubes on each side of the turret front
-    const F = frame(tc[0], tc[1], ct, st), z = hullTop + 3 * ts
-    for (const side of [-1, 1]) for (const k of [0, 1, 2]) { const q = F((1.5 + k * 1.3) * ts, side * 7 * ts, z); ball(q[0], q[1], 0.75, P.deep, P.ink, 0.4) }
+  if (st < 0) barrel()
+  for (const g of [...T.shapes, ...kit('turret')]) {
+    if (g.s === 'block') vBlock(F, ct, st, g.pts, g.z0, g.z1 === 'top' ? 0 : g.z1, gearColor(g.top, P), gearColor(g.side, P), P, null)
+    else if (g.s === 'drum') {
+      const c = F(g.p[0], g.p[1], 0), zb = (hullTop + g.z0 * ts) * hz, zt = (hullTop + g.z1 * ts) * hz, rx = g.r * ts, ry = rx * K, cx = c[0], cy = c[1] + hullTop * hz
+      ctx.fillStyle = gearColor(g.side, P); ctx.fillRect(cx - rx, cy - zt, rx * 2, zt - zb)
+      ctx.beginPath(); ctx.ellipse(cx, cy - zb, rx, ry, 0, 0, Math.PI); ctx.fill()
+      ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.ellipse(cx, cy - zb, rx, ry, 0, 0, Math.PI); ctx.moveTo(cx - rx, cy - zb); ctx.lineTo(cx - rx, cy - zt); ctx.moveTo(cx + rx, cy - zb); ctx.lineTo(cx + rx, cy - zt); ctx.stroke()
+      ell(cx, cy - zt, rx, ry, gearColor(g.top, P), P.ink, 0.7)
+      if (g.k) { ctx.strokeStyle = shineCol(g.k); ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(cx, cy - zt, rx * 0.7, ry * 0.6, 0, Math.PI * 1.1, Math.PI * 1.6); ctx.stroke() }
+    } else if (g.s === 'disc') { const q = F(g.p[0], g.p[1], g.z); ell(q[0], q[1], g.rx * ts, g.ry * ts, gearColor(g.c, P), g.ink ? gearColor(g.ink, P) : null, g.line) }
+    else if (g.s === 'dot') { const q = F(g.p[0], g.p[1], g.p[2] ?? 0); ball(q[0], q[1], g.r, gearColor(g.c, P), g.line ? P.ink : null, g.line) }
+    else if (g.s === 'rod') { const a = F(g.a[0], g.a[1], g.a[2] ?? 0), b = F(g.b[0], g.b[1], g.b[2] ?? 0); gun(a[0], a[1], b[0], b[1], g.w, gearColor(g.c ?? 'ink', P)) }
   }
-  if (TK.turretMg) { const px = tc[0] - st * 3 * ts, py = tc[1] - zt + ct * 1.5 * ts - 1.2; gun(px, py, px + ct * 7, py + st * 3.5, 1, P.ink); gun(px, py + 1.2, px, py, 1.4, P.ink) }
-  if (Math.sin(t) >= 0) barrel()
+  if (st >= 0) barrel()
 }
 /** a tank unit's hull and turret look: its own if it has one (the light tank), else the shared one */
 export const tankLookOf = (kind: string): TankLook => (LOOK.tankOwn as Record<string, TankLook>)[kind] ?? LOOK.tank
