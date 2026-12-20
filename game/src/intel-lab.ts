@@ -1,6 +1,7 @@
 // The Intel lab: every file in src/data/intel.ts as a spinning blueprint with its code name, tag line,
 // the Khaki's guess and its parts as numbers. Send to game writes the changes into intel.ts;
 // Copy settings gives them to paste to Claude. Uses the game's own viewer (src/render/blueprint.ts).
+import './ui/pack' // first: keeps each pack's saves apart (ui/pack.ts)
 import { INTELS, type Intel, type Part } from './data/intel'
 import { mountBlueprint, partsToSegments } from './render/blueprint'
 import { mountLabNav } from './ui/lab-nav'

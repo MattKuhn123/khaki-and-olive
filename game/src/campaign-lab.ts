@@ -2,6 +2,7 @@
 // (any number, any biome) in the order players meet them; slots "in planning" hold a place for a
 // mission not made yet. The phone frame shows the game's real operations screen with this campaign.
 // Send to game writes CAMPAIGNS in src/data/briefings.ts; the unlock rules are in src/sim/campaign.ts.
+import './ui/pack' // first: keeps each pack's saves apart (ui/pack.ts)
 import { CAMPAIGNS, type Campaign, type CampaignSlot } from './data/briefings'
 import { CINEMATICS, cineIds } from './data/cinematics'
 import { MAPS, type CustomMap } from './data/maps'

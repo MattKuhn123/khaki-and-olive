@@ -1,5 +1,6 @@
 // The HUD lab: every setting in src/data/hud.ts as a switch or slider, applied live to the real
 // game running in a phone frame and a laptop frame. "Copy settings" gives the changes to paste to Claude.
+import './ui/pack' // first: keeps each pack's saves apart (ui/pack.ts)
 import { HUD, hudDefaults, type HudSettings } from './data/hud'
 import { mountLabNav } from './ui/lab-nav'
 import { wireSend } from './ui/lab-send'

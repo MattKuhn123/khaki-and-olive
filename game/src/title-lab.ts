@@ -1,5 +1,6 @@
 // The title lab: every setting in src/data/title.ts as a slider, colour, switch or text box, applied
 // live to the real game's title screen in a phone frame and a laptop frame. Send to game or Copy settings.
+import './ui/pack' // first: keeps each pack's saves apart (ui/pack.ts)
 import { THEMES } from './data/songs'
 import { TITLE, titleDefaults, type TitleSettings } from './data/title'
 import { mountLabNav } from './ui/lab-nav'

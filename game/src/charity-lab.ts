@@ -1,5 +1,6 @@
 // The charity lab: every setting in src/data/charity.ts (tab name, paragraph, button words, link),
 // applied live to the real game's charity tab in a phone frame and a laptop frame. Send to game or Copy settings.
+import './ui/pack' // first: keeps each pack's saves apart (ui/pack.ts)
 import { CHARITY, charityDefaults, charityLink, type CharitySettings } from './data/charity'
 import { mountLabNav } from './ui/lab-nav'
 import { wireSend } from './ui/lab-send'

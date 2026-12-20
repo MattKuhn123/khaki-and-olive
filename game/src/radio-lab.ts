@@ -2,6 +2,7 @@
 // plays (src/data/line-info.ts), a ▶ that says it in the radio voice, and a radio check that runs
 // the lines through the game's own radio rules (src/ui/radio-feed.ts) on a phone strip and a laptop log.
 // Send to game writes the new wording into lines.ts; Copy settings gives it to paste to Claude.
+import './ui/pack' // first: keeps each pack's saves apart (ui/pack.ts)
 import { line, LINES } from './data/lines'
 import { BLANK_HELP, LINE_INFO, SAMPLE, type LineHow, type LineInfo } from './data/line-info'
 import { HUD } from './data/hud'

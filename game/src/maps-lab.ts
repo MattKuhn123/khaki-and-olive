@@ -3,6 +3,7 @@
 // report against the game's own version, or open it in the real game. Everything it edits is
 // MAPS in src/data/maps.ts, which the real missions read. "Copy settings" gives the changed
 // sections to paste to Claude; nothing is saved to the game from here.
+import './ui/pack' // first: keeps each pack's saves apart (ui/pack.ts)
 import { themeId } from './audio/theme'
 import { INTELS } from './data/intel'
 import { THEMES } from './data/songs'

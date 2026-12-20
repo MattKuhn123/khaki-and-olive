@@ -8,6 +8,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { PACKED } from '../src/ui/lab-send'
 import { applyEdit, readPatch, type Change, type Patch } from './lab-patch'
+import { copyToPack, makePack } from './pack-files'
 
 const [summaryFile, ...bodyFiles] = process.argv.slice(2)
 if (!summaryFile || !bodyFiles.length) { console.error('usage: apply-lab.ts <summary file> <issue body file>...'); process.exit(2) }
@@ -26,6 +27,10 @@ try {
   const texts = new Map<string, string>()
   const changes: Change[] = []
   for (const patch of latest.values()) for (const e of patch.edits) {
+    // "+ New pack" in the lab bar: make the pack's folder and starting files
+    if (e.path[0] === 'NEW_PACK') { for (const [f, t] of texts) writeFileSync(f, t); texts.clear(); changes.push(...makePack(String(e.value), String(e.path[1]))); continue }
+    // a pack's first change to a file starts from the army men copy
+    if (!texts.has(e.file)) copyToPack(e.file)
     const before = texts.get(e.file) ?? readFileSync(e.file, 'utf8')
     const { text, change } = applyEdit(before, e)
     texts.set(e.file, text)
