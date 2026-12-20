@@ -2308,7 +2308,7 @@ export const MAPS: { custom: CustomMap[] } = {
         intro: 'Three trucks, one road down the pass to the Pass Station.\n- Get at least 2 of the 3 trucks to the Pass Station (E4).\n- Blow a gap in the steel line across the road, with the engineers.\n- Get bazookas in place first: their tanks wait behind the line.',
         tip: 'Men walk through tank traps. Get bazookas through the line before the engineers start.',
       },
-      medals: { speed: [630, 580], carnage: [580, 550, 350], thrift: [10, 15, 20] },
+      medals: { speed: [580, 630], carnage: [580, 550, 350], thrift: [10, 15, 20] },
       roster: [
         { id: 'rifles', start: true },
         { id: 'rifles', start: true },

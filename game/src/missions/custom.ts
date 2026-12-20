@@ -146,6 +146,20 @@ function waveKinds(w: OliveForce): UnitKind[] {
   return [...Array(Math.min(1, w.rifles)).fill('rifle'), ...Array(w.mg).fill('mg'), ...Array(Math.max(0, w.rifles - 1)).fill('rifle'), ...Array(w.bazooka).fill('bazooka')]
 }
 
+const isArmor = (k: UnitKind) => STATS.units[k]?.armor === 'armor'
+const firesRockets = (k: UnitKind) => STATS.weapons[STATS.units[k]?.weapon]?.fires === 'rocket'
+/** Every kind of man or vehicle the khaki squads of a map can field (as the sim builds them; para drops are riflemen and MGs). */
+function khakiKinds(m: CustomMap): UnitKind[] {
+  const ids = (m.roster ? m.roster.map(r => r.id) : ['rifles', ...(m.specials ?? Object.keys(STATS.specials))]).slice(0, STATS.fieldCap)
+  return [...new Set(ids.flatMap(id => (id === 'rifles' ? ['rifle'] : STATS.specials[id]?.men ?? []) as UnitKind[]))]
+}
+/** How many enemy tanks and light tanks a map holds and sends (a convoy's late tank too). */
+function oliveArmor(m: CustomMap): number {
+  let n = m.garrisons.filter(q => !q.ally).reduce((s, q) => s + q.men.filter(u => isArmor(u.k)).length, 0)
+  for (const st of oliveSteps(m)) if (st.who?.k === 'new') n += st.who.tanks
+  return n + (m.goal.type === 'escort' && m.goal.tankAt != null ? 1 : 0)
+}
+
 /** What's wrong with a map's olive steps (the lab shows these; the game's maps must have none):
  *  each must point at an entry, objective, squad, sector and other step the map really has. */
 export function oliveProblems(m: CustomMap): string[] {
@@ -429,10 +443,13 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     return { x: t.x, y: t.y, phase: st.phase, a, a0: st.a0, a1: st.a1, k, len: B.len, width: B.width }
   }
 
+  // Only commendations the map makes possible: Tank buster needs bazookas (yours or an ally's) and 2+ enemy tanks,
+  // Steel rain needs artillery, Big gun needs a tank of yours and a point to take.
   const goalRibbons = (m: CustomMap) => {
-    const g = goalOf(m)
-    return [...(g === 'escort' ? ['convoy'] : []), ...(m.crossings.some(sapped) ? ['bridge'] : []), 'buster', ...(m.powers.includes('air') ? ['bombs'] : []), 'rain',
-      ...(m.points.some(p => !p.base) ? ['biggun'] : []), ...(oliveSteps(m).some(st => st.who?.k === 'new' && st.who.truck) ? ['road'] : []), ...(m.garrisons.some(q => q.ally && q.cut) ? ['rescue'] : [])]
+    const g = goalOf(m), mine = khakiKinds(m)
+    const buster = (mine.some(firesRockets) || m.garrisons.some(q => q.ally && q.men.some(u => firesRockets(u.k)))) && oliveArmor(m) >= 2
+    return [...(g === 'escort' ? ['convoy'] : []), ...(m.crossings.some(sapped) ? ['bridge'] : []), ...(buster ? ['buster'] : []), ...(m.powers.includes('air') ? ['bombs'] : []), ...(m.powers.includes('arty') ? ['rain'] : []),
+      ...(m.points.some(p => !p.base) && mine.some(isArmor) ? ['biggun'] : []), ...(oliveSteps(m).some(st => st.who?.k === 'new' && st.who.truck) ? ['road'] : []), ...(m.garrisons.some(q => q.ally && q.cut) ? ['rescue'] : [])]
   }
 
   return {
