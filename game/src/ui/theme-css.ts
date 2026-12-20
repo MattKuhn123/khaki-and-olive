@@ -12,6 +12,7 @@ export function themeVars(t: Theme): [string, string][] {
   return [
     ...Object.entries(t.colors).map(([k, v]) => [`--${kebab(k)}`, v] as [string, string]),
     ...Object.entries(t.fonts).map(([k, f]) => [`--f-${kebab(k)}`, fontStack(f)] as [string, string]),
+    ['--btn-r', `${t.buttons.corner}px`], ['--btn-bw', `${t.buttons.border}px`],
   ]
 }
 
@@ -35,6 +36,9 @@ export function fontsHref(t: Theme): string {
 export function applyTheme(doc: Document, t: Theme) {
   for (const [k, v] of themeVars(t)) doc.documentElement.style.setProperty(k, v)
   doc.documentElement.dataset.panel = t.panel
+  doc.documentElement.dataset.btn = t.buttons.shape
+  doc.documentElement.dataset.btnFinish = t.buttons.finish
+  doc.documentElement.dataset.btnCase = t.buttons.letters
   const href = fontsHref(t)
   let link = doc.querySelector<HTMLLinkElement>('link[data-theme-fonts]')
   if (!link) { link = doc.createElement('link'); link.rel = 'stylesheet'; link.dataset.themeFonts = ''; doc.head.appendChild(link) }

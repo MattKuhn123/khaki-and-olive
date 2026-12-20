@@ -28,6 +28,8 @@ h2{margin:10px 0 2px;font:600 13px var(--f-body);letter-spacing:.1em;text-transf
 .row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;min-height:30px;position:relative;padding-left:10px}
 .row.changed::before{content:"";position:absolute;left:0;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--orange)}
 .row label{font-size:15px}
+.row.wide{grid-template-columns:1fr;padding-top:4px;padding-bottom:4px}
+.slide{display:flex;align-items:center;gap:8px}.slide output{min-width:2ch;text-align:right;font-variant-numeric:tabular-nums}
 .row small{display:block;color:var(--muted);font-size:12.5px;line-height:1.2}
 .rng{display:flex;align-items:center;gap:6px}
 .rng input{width:120px;accent-color:var(--khaki)}

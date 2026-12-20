@@ -9,7 +9,7 @@ import { THEME_PRESETS } from '../src/data/theme-presets'
 import { fontsHref, themeCss, themeVars } from '../src/ui/theme-css'
 import { packFile } from '../packs'
 
-const css = readFileSync('index.html', 'utf8') + readFileSync('src/ui/dossier.css', 'utf8') + readFileSync('src/ui/panels.css', 'utf8')
+const css = readFileSync('index.html', 'utf8') + readFileSync('src/ui/dossier.css', 'utf8') + readFileSync('src/ui/panels.css', 'utf8') + readFileSync('src/ui/buttons.css', 'utf8')
 const game = readdirSync('src', { recursive: true }).map(String).filter(f => f.endsWith('.ts') && !f.startsWith('data')).map(f => readFileSync(join('src', f), 'utf8')).join('\n')
 const used = new Set([...(css + game).matchAll(/var\((--[a-z0-9-]+)/g)].map(m => m[1]))
 const declared = new Set([...css.matchAll(/(--[a-z0-9-]+)\s*:/g)].map(m => m[1]))
@@ -35,7 +35,7 @@ describe('The screen theme', () => {
   })
   it('the build writes the theme into the game page', () => {
     const page = readFileSync('index.html', 'utf8')
-    for (const slot of ['%THEME_FONTS%', '%THEME_VARS%', '%THEME_TABLE%', '%THEME_PANEL%']) expect(page).toContain(slot)
+    for (const slot of ['%THEME_FONTS%', '%THEME_VARS%', '%THEME_TABLE%', '%THEME_PANEL%', '%THEME_BTN%', '%THEME_BTN_FINISH%', '%THEME_BTN_CASE%']) expect(page).toContain(slot)
     expect(themeCss(THEME)).toMatch(/^:root\{--table:#/)
   })
   it('fonts come from one Google Fonts link, each family once with all its weights', () => {
@@ -56,6 +56,20 @@ describe('Panel styles', () => {
   })
   it('panel styles take every colour from the theme (no colour of their own)', () => {
     expect(panels.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/#[0-9a-f]{3,8}\b/i)
+  })
+})
+
+describe('Button shapes', () => {
+  const btn = readFileSync('src/ui/buttons.css', 'utf8'), lab = readFileSync('src/theme-lab.ts', 'utf8')
+  it('every shape, finish and letters choice in the lab has its own rule (rounded, flat and as-designed are the plain look)', () => {
+    for (const [attr, key, plain] of [['data-btn', 'shape', 'rounded'], ['data-btn-finish', 'finish', 'flat'], ['data-btn-case', 'letters', 'asis']]) {
+      const opts = [...lab.matchAll(new RegExp(`pick\\('${key}'[^\\n]*`, 'g'))][0][0], vals = [...opts.matchAll(/\['([a-z]+)', '/g)].map(m => m[1])
+      expect(vals.length, key).toBeGreaterThan(1)
+      for (const v of vals) if (v !== plain) expect(btn, `${attr}=${v}`).toContain(`[${attr}="${v}"]`)
+    }
+  })
+  it('button rules change shape, finish and letters only, never size, so tap targets stay the same', () => {
+    expect(btn.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/[{;](width|height|min-height|min-width|padding|font-size|margin)[^-]/)
   })
 })
 

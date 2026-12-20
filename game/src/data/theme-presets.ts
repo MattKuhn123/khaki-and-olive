@@ -7,6 +7,7 @@ export const THEME_PRESETS: Record<'folder' | 'console' | 'parchment', Theme> = 
   folder: { ...THEME, panel: 'folder' },
   console: {
     panel: 'console',
+    buttons: { shape: 'cut', finish: 'glow', corner: 4, border: 1, letters: 'caps' },
     battle: {
       khaki: '#d8e4ec', khakiDeep: '#6f8494', khakiLight: '#f2f8fb', olive: '#7a3a34', oliveDeep: '#4a1f1c', oliveLight: '#b0574c',
       glass: '#4fd8ff', glassOlive: '#ff5b4a', tyre: '#1c2228', wreck: '#15191d', wreckKhaki: '#3a4650', wreckOlive: '#4a2a26', wreckHub: '#56626c',
@@ -31,6 +32,7 @@ export const THEME_PRESETS: Record<'folder' | 'console' | 'parchment', Theme> = 
   },
   parchment: {
     panel: 'parchment',
+    buttons: { shape: 'rounded', finish: 'embossed', corner: 3, border: 1, letters: 'asis' },
     battle: {
       khaki: '#b48a52', khakiDeep: '#6b4a26', khakiLight: '#d9b878', olive: '#5b6a3a', oliveDeep: '#3a4524', oliveLight: '#7d8c52',
       glass: '#6b4a26', glassOlive: '#3a2a16', tyre: '#3a2414', wreck: '#22140a', wreckKhaki: '#4e3218', wreckOlive: '#3a3a1e', wreckHub: '#6b4a26',
