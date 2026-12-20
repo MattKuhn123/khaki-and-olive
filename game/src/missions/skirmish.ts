@@ -536,7 +536,7 @@ function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = fals
     briefing: { intro: `${pitch} Battle code ${codeText(c)}.`, tip: tips[0] ?? '' },
     roster,
     reserves: easy ? 120 : hard ? 90 : 100,
-    powers: ALL_POWERS,
+    powers: standard,
     standardPowers: standard,
     tier,
     seeds: { map: seedN % 100000, ground: (seedN >>> 7) % 100000 },

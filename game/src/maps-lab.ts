@@ -47,6 +47,8 @@ const esc = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const round = (v: number) => Math.round(v)
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`
+/** The most powers the lab lets a map issue (Matt 2026-12-20). */
+const MAX_POWERS = 3
 const parseT = (v: string) => { const m = /^\s*(\d+)\s*:\s*(\d{1,2})\s*$/.exec(v); return m ? +m[1] * 60 + +m[2] : Number(v) }
 const KINDS: UnitKind[] = ['rifle', 'mg', 'bazooka', 'flame', 'tank', 'ltank']
 const KIND_NAME: Record<string, string> = { rifle: 'Rifle', mg: 'MG', bazooka: 'Bazooka', flame: 'Flamer', tank: 'Tank', ltank: 'Light tank' }
@@ -1303,8 +1305,8 @@ function missionPane() {
   if (tab === 'goal') h += num('ms0', 'Speed: gold if won within (s)', M.speed[0], { was: was.medals.speed[0], help: mmss(M.speed[0]) }) + num('ms1', 'Speed: silver within (s)', M.speed[1], { was: was.medals.speed[1], help: mmss(M.speed[1]) })
   if (tab === 'goal') h += ['gold', 'silver', 'bronze'].map((m, i) => num(`mc${i}`, `Carnage: ${m} at olive melted`, M.carnage[i], { was: was.medals.carnage[i] })).join('')
   if (tab === 'goal') h += ['gold', 'silver', 'bronze'].map((m, i) => num(`mt${i}`, `Thrift: ${m} with specials lost under`, M.thrift[i], { was: was.medals.thrift[i] })).join('')
-  if (tab === 'forces') h += `<h3>Powers</h3><p class="note">Issued: the powers the player gets on this map. The requisition form just shows them. The bots use them too.</p><div class="pw" style="grid-template-columns:1fr auto"><span class="hd">Power</span><span class="hd">Issued</span>`
-  if (tab === 'forces') h += POWER_IDS.map(k => `<span>${esc(POWERS[k].name)}</span><input type="checkbox" data-pw="${k}" ${d.powers.includes(k) ? 'checked' : ''} aria-label="${esc(POWERS[k].name)} issued">`).join('') + `</div>`
+  if (tab === 'forces') h += `<h3>Powers</h3><p class="note">Issued: the powers the player gets on this map, up to ${MAX_POWERS}. The requisition form just shows them. The bots use them too.${d.standardPowers.length >= MAX_POWERS ? ` ${MAX_POWERS} issued: untick one to swap.` : ''}</p><div class="pw" style="grid-template-columns:1fr auto"><span class="hd">Power</span><span class="hd">Issued</span>`
+  if (tab === 'forces') h += POWER_IDS.map(k => `<span>${esc(POWERS[k].name)}</span><input type="checkbox" data-pw="${k}" ${d.standardPowers.includes(k) ? 'checked' : d.standardPowers.length >= MAX_POWERS ? 'disabled' : ''} aria-label="${esc(POWERS[k].name)} issued">`).join('') + `</div>`
   const noJobs = !sim.jobs.length
   const ros = effectiveRoster(d)
   if (tab === 'forces') h += `<h3>Squads and reserves</h3><p class="note">Up to ${STATS.fieldCap} squads. A squad that starts is on the field at the beginning; the others arrive on their own. When a squad is lost, a new one of its kind comes from the reserves (each kind has a cost). Out of reserves with nobody left on the field: mission lost.${noJobs ? ' Engineers only come on a map with engineer jobs, and this one has none.' : ''}</p>`
@@ -1323,8 +1325,9 @@ function missionPane() {
   const order = (a: PowerId[]) => a.sort((x, y) => POWER_IDS.indexOf(x) - POWER_IDS.indexOf(y))
   pane.querySelectorAll<HTMLInputElement>('[data-pw]').forEach(c => c.addEventListener('change', () => {
     const k = c.dataset.pw as PowerId
-    d.powers = c.checked ? order([...d.powers, k]) : d.powers.filter(x => x !== k)
-    d.standardPowers = d.powers.slice()
+    // the game gives the player standardPowers (only those also in powers), so the lab keeps the two lists the same
+    d.standardPowers = c.checked ? order([...d.standardPowers.filter(x => x !== k), k]) : d.standardPowers.filter(x => x !== k)
+    d.powers = d.standardPowers.slice()
     changed(false); buildPane()
   }))
   onNum('rsv', v => { if (v === STATS.reserves.start && !(DEFof() as MapBase | undefined)?.reserves) delete d.reserves; else d.reserves = v })
