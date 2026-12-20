@@ -46,6 +46,7 @@ import { applyTitleLook, paintTitleScene, setTitleSettings, stopTitleScene, titl
 import { playCinematic, skipCinematic, cinematicPlaying } from './ui/cinematic'
 import { CINEMATICS } from './data/cinematics'
 import './ui/dossier.css'
+import './ui/panels.css'
 import { CHARITY, charityLink, type CharitySettings } from './data/charity'
 import { makeGuard } from './ui/glitch'
 
