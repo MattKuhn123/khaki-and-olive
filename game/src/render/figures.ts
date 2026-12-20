@@ -3,9 +3,9 @@
 // the context set with setCtx(), in local coordinates where the figure's feet sit at
 // (0, 0), up is -y, and side views face +x.
 
-import { LOOK, type Hat, type IconMark, type IconShape, type Kit, type Shared, type TankLook, type UnitIcon } from '../data/look'
+import { LOOK, type IconMark, type IconShape, type Kit, type Shared, type TankLook, type UnitIcon } from '../data/look'
 import { STATS, bodyOf, handOf, type Hand, type Posture } from '../data/stats'
-import { GEAR, GEAR_DEFAULT, type GearPiece, type GearPt, type GearShape } from '../data/gear'
+import { GEAR, GEAR_DEFAULT, HATS, PACKS, WORN, type GearPiece, type GearPt, type GearShape } from '../data/gear'
 
 const TAU = Math.PI * 2
 let ctx: CanvasRenderingContext2D
@@ -149,157 +149,20 @@ function small(x: number, y: number, f: () => void) { ctx.save(); ctx.translate(
 export function headSide(x: number, y: number, P: Pal) {
   small(x, y, () => { ball(x, y, 2.3, P.col, P.ink, 0.7); hatSide(x, y, P, K.hat) })
 }
-// hats seen from the side (facing +x), sitting on a head centred at (x, y)
-function hatSide(x: number, y: number, P: Pal, hat: Hat) {
-  const { col, deep, light, ink } = P
-  ctx.fillStyle = col; ctx.strokeStyle = ink; ctx.lineWidth = 0.7
-  if (hat === 'pot') {
-    ctx.beginPath(); ctx.ellipse(x - 0.2, y - 0.5, 3.6, 3.1, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke()
-    limb(x - 4.1, y - 0.4, x + 3.9, y - 0.6, 0.9, col, ink)
-    ctx.strokeStyle = shineCol(1); ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(x - 0.2, y - 0.6, 2.4, 2, 0, Math.PI * 1.15, Math.PI * 1.5); ctx.stroke()
-  } else if (hat === 'brodie') {
-    ctx.beginPath(); ctx.ellipse(x - 0.2, y - 0.9, 2.6, 2.3, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke()
-    limb(x - 5.2, y - 0.8, x + 4.9, y - 1.1, 0.8, col, ink)
-    ctx.strokeStyle = shineCol(1); ctx.lineWidth = 0.7; ctx.beginPath(); ctx.ellipse(x - 0.2, y - 1, 1.7, 1.5, 0, Math.PI * 1.15, Math.PI * 1.5); ctx.stroke()
-  } else if (hat === 'boonie') {
-    rr(x - 2.4, y - 4, 4.7, 3.4, 1.3); ctx.fill(); ctx.stroke()
-    ctx.fillStyle = deep; ctx.fillRect(x - 2.35, y - 1.6, 4.6, 0.8)
-    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x - 3.7, y - 0.1); ctx.quadraticCurveTo(x, y - 1.7, x + 3.7, y - 0.1); ctx.lineTo(x + 3.5, y + 0.5); ctx.quadraticCurveTo(x, y - 1, x - 3.5, y + 0.5); ctx.closePath(); ctx.fill(); ctx.stroke()
-  } else if (hat === 'shako') {
-    ctx.beginPath(); ctx.moveTo(x - 2.2, y - 0.6); ctx.lineTo(x + 2.2, y - 0.6); ctx.lineTo(x + 2.7, y - 7.2); ctx.lineTo(x - 2.7, y - 7.2); ctx.closePath(); ctx.fill(); ctx.stroke()
-    ctx.beginPath(); ctx.moveTo(x - 2.6, y - 6.2); ctx.lineTo(x + 2.6, y - 6.2); ctx.stroke()
-    limb(x + 1.4, y - 0.7, x + 4.2, y + 0.3, 0.8, deep, ink)
-    ell(x + 0.9, y - 8.5, 1, 1.5, light, ink, 0.5)
-    ctx.strokeStyle = shineCol(1); ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(x - 1.4, y - 1.4); ctx.lineTo(x - 1.7, y - 5.6); ctx.stroke()
-  } else if (hat === 'ballistic') {
-    // modern high-cut helmet: low at the back, cut high over the ear, rails on the side, a
-    // night-vision mount on the brow with the goggles folded up, a counterweight pouch behind
-    ctx.beginPath(); ctx.moveTo(x - 3.3, y + 0.6); ctx.lineTo(x - 3.3, y - 0.6); ctx.ellipse(x, y - 0.6, 3.3, 3.1, 0, Math.PI, 0)
-    ctx.lineTo(x + 3.1, y - 0.3); ctx.lineTo(x + 1.3, y - 0.5); ctx.lineTo(x + 0.5, y - 1.3); ctx.lineTo(x - 1.5, y - 1.3); ctx.lineTo(x - 2.3, y + 0.6); ctx.closePath(); ctx.fill(); ctx.stroke()
-    limb(x - 1.6, y - 2, x + 1.7, y - 2, 0.7, deep, ink)
-    ctx.fillStyle = deep; rr(x - 4.3, y - 2.6, 1.2, 2, 0.3); ctx.fill(); ctx.stroke()
-    rr(x + 2.1, y - 3.3, 1.6, 1.4, 0.3); ctx.fill(); ctx.stroke()
-    limb(x + 3.2, y - 3, x + 4.6, y - 5, 1.4, deep, ink); ball(x + 4.6, y - 5, 0.45, ink)
-    ctx.strokeStyle = shineCol(1); ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(x - 0.2, y - 0.8, 2.2, 2, 0, Math.PI * 1.15, Math.PI * 1.5); ctx.stroke()
-  } else if (hat === 'cap') {
-    // modern patrol cap: a soft square-ish crown and a stiff bill
-    ctx.beginPath(); ctx.moveTo(x - 2.5, y - 0.4); ctx.lineTo(x - 2.5, y - 2.2); ctx.quadraticCurveTo(x - 0.4, y - 3.9, x + 2.1, y - 2.6); ctx.lineTo(x + 2.5, y - 0.6); ctx.closePath(); ctx.fill(); ctx.stroke()
-    limb(x + 1.4, y - 0.8, x + 4.6, y - 0.4, 0.8, col, ink)
-    ctx.strokeStyle = deep; ctx.lineWidth = 0.5; ctx.beginPath(); ctx.moveTo(x - 0.3, y - 3.2); ctx.lineTo(x - 0.1, y - 0.6); ctx.stroke()
-  } else {
-    // worn side to side, so from the side we see its thin rounded edge
-    ctx.beginPath(); ctx.ellipse(x - 0.1, y - 0.5, 2.5, 5.6, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke()
-    ball(x + 1, y - 3.4, 0.75, light, ink, 0.4)
-  }
-}
-// the bicorne seen from the front or back: worn side to side, a tall fan whose points reach past the
-// ears and droop a little, sitting low on the head (not perched above it), with a dark band along
-// the bottom, a light trim along the top edge and, in front, a round cockade on one side
-function bicorneFace(x: number, y: number, P: Pal, front: boolean) {
-  const { col, deep, light, ink } = P
-  ctx.fillStyle = col; ctx.strokeStyle = ink; ctx.lineWidth = 0.7; ctx.lineJoin = 'miter'
-  // after Matt's reference photo: an almost straight bottom resting low on the brow, pointed tips
-  // that lift a little at the ends, sides that sweep up in a hollow curve, and a broad, flattish crown
-  ctx.beginPath(); ctx.moveTo(x - 7.6, y - 1.3)
-  ctx.quadraticCurveTo(x - 5.9, y - 2, x - 4.9, y - 3.9)
-  ctx.bezierCurveTo(x - 3.6, y - 5.6, x + 3.6, y - 5.6, x + 4.9, y - 3.9)
-  ctx.quadraticCurveTo(x + 5.9, y - 2, x + 7.6, y - 1.3)
-  ctx.quadraticCurveTo(x + 3.8, y - 0.5, x, y - 0.5); ctx.quadraticCurveTo(x - 3.8, y - 0.5, x - 7.6, y - 1.3)
-  ctx.closePath(); ctx.fill(); ctx.stroke()
-  // band along the bottom edge
-  ctx.strokeStyle = deep; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(x - 6.2, y - 1.45); ctx.quadraticCurveTo(x - 3.1, y - 1.05, x, y - 1.05); ctx.quadraticCurveTo(x + 3.1, y - 1.05, x + 6.2, y - 1.45); ctx.stroke()
-  // trim just inside the top edge
-  ctx.strokeStyle = light; ctx.lineWidth = 0.45; ctx.beginPath(); ctx.moveTo(x - 6.7, y - 1.75); ctx.quadraticCurveTo(x - 5.4, y - 2.4, x - 4.5, y - 3.8); ctx.bezierCurveTo(x - 3.3, y - 4.95, x + 3.3, y - 4.95, x + 4.5, y - 3.8); ctx.quadraticCurveTo(x + 5.4, y - 2.4, x + 6.7, y - 1.75); ctx.stroke()
-  // cockade high on one side, as in the photo
-  if (front) { ball(x + 3.5, y - 3.2, 1.05, deep, ink, 0.45); ball(x + 3.5, y - 3.2, 0.4, light) }
-  ctx.strokeStyle = shineCol(1); ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(x - 1.4, y - 4.6); ctx.quadraticCurveTo(x - 3.2, y - 4.4, x - 4.2, y - 3.4); ctx.stroke()
-}
-// the modern high-cut helmet seen from the front or back: a dome cut up at the temples with rails
-// down each side; in front the night-vision mount with its goggles folded up, behind a counterweight pouch
-function ballisticFace(x: number, y: number, P: Pal, front: boolean) {
-  const { col, deep, ink } = P
-  ctx.fillStyle = col; ctx.strokeStyle = ink; ctx.lineWidth = 0.7
-  ctx.beginPath(); ctx.moveTo(x - 3.6, y - 0.6); ctx.ellipse(x, y - 0.6, 3.6, 3.1, 0, Math.PI, 0)
-  ctx.lineTo(x + 3.4, y + 0.4); ctx.lineTo(x + 2.5, y - 0.2); ctx.lineTo(x - 2.5, y - 0.2); ctx.lineTo(x - 3.4, y + 0.4); ctx.closePath(); ctx.fill(); ctx.stroke()
-  limb(x - 3.4, y - 2.4, x - 3.4, y - 0.6, 0.7, deep, ink); limb(x + 3.4, y - 2.4, x + 3.4, y - 0.6, 0.7, deep, ink)
-  ctx.fillStyle = deep
-  if (front) {
-    rr(x - 1, y - 3.1, 2, 1.3, 0.3); ctx.fill(); ctx.stroke()
-    ball(x - 1, y - 4.3, 0.85, deep, ink, 0.5); ball(x + 1, y - 4.3, 0.85, deep, ink, 0.5); ball(x - 1, y - 4.3, 0.35, ink); ball(x + 1, y - 4.3, 0.35, ink)
-  } else { rr(x - 1.3, y - 1.9, 2.6, 1.6, 0.3); ctx.fill(); ctx.stroke() }
-  ctx.strokeStyle = shineCol(1); ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(x, y - 0.8, 2.4, 2, 0, Math.PI * 1.15, Math.PI * 1.5); ctx.stroke()
-}
-// the modern patrol cap from the front (bill toward us) or back (an adjuster strap)
-function capFace(x: number, y: number, P: Pal, front: boolean) {
-  const { col, deep, ink } = P
-  ctx.fillStyle = col; ctx.strokeStyle = ink; ctx.lineWidth = 0.7
-  ctx.beginPath(); ctx.moveTo(x - 2.7, y - 0.6); ctx.lineTo(x - 2.6, y - 2.2); ctx.quadraticCurveTo(x, y - 4, x + 2.6, y - 2.2); ctx.lineTo(x + 2.7, y - 0.6); ctx.closePath(); ctx.fill(); ctx.stroke()
-  if (front) { ctx.beginPath(); ctx.moveTo(x - 2.7, y - 0.8); ctx.lineTo(x + 2.7, y - 0.8); ctx.lineTo(x + 2.2, y + 0.3); ctx.lineTo(x - 2.2, y + 0.3); ctx.closePath(); ctx.fill(); ctx.stroke() }
-  else { ctx.fillStyle = deep; ctx.fillRect(x - 0.9, y - 1.4, 1.8, 0.7) }
-}
+// hats come from the shape lists in data/gear.ts (HATS), drawn round the head's centre (x, y)
+const hatOf = (): GearPiece => HATS[K.hat] ?? HATS.pot
+function hatSide(x: number, y: number, P: Pal, hat: string) { gearAt((HATS[hat] ?? HATS.pot).side, x, y, P, false, 1) }
 function headFront(x: number, y: number, P: Pal) {
   small(x, y, () => {
-    const { col, deep, light, ink } = P, hat = K.hat
+    const { light, ink } = P
     ball(x, y, 2.5, light, ink, 0.7)
     ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(x - 0.95, y + 0.3, 0.42, 0, TAU); ctx.arc(x + 0.95, y + 0.3, 0.42, 0, TAU); ctx.fill()
-    ctx.fillStyle = col; ctx.strokeStyle = ink; ctx.lineWidth = 0.7
-    if (hat === 'pot') {
-      ctx.beginPath(); ctx.ellipse(x, y - 0.7, 3.9, 2.9, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke()
-      limb(x - 4.3, y - 0.6, x + 4.3, y - 0.6, 0.9, col, ink)
-      ctx.strokeStyle = shineCol(1); ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(x, y - 0.8, 2.6, 2, 0, Math.PI * 1.15, Math.PI * 1.5); ctx.stroke()
-    } else if (hat === 'brodie') {
-      ctx.beginPath(); ctx.ellipse(x, y - 1.2, 2.8, 2.3, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke()
-      limb(x - 5.6, y - 1.1, x + 5.6, y - 1.1, 0.9, col, ink)
-    } else if (hat === 'boonie') {
-      ell(x, y - 0.9, 4, 0.95, col, ink, 0.7)
-      rr(x - 2.6, y - 4.4, 5.2, 3.4, 1.3); ctx.fillStyle = col; ctx.fill(); ctx.stroke()
-      ctx.fillStyle = deep; ctx.fillRect(x - 2.55, y - 2, 5.1, 0.8)
-    } else if (hat === 'shako') {
-      ctx.beginPath(); ctx.moveTo(x - 2.5, y - 0.9); ctx.lineTo(x + 2.5, y - 0.9); ctx.lineTo(x + 3.1, y - 7.6); ctx.lineTo(x - 3.1, y - 7.6); ctx.closePath(); ctx.fill(); ctx.stroke()
-      ctx.beginPath(); ctx.moveTo(x - 3, y - 6.6); ctx.lineTo(x + 3, y - 6.6); ctx.stroke()
-      ctx.fillStyle = light; ctx.beginPath(); ctx.moveTo(x, y - 5.2); ctx.lineTo(x + 1.1, y - 3.8); ctx.lineTo(x, y - 2.4); ctx.lineTo(x - 1.1, y - 3.8); ctx.closePath(); ctx.fill(); ctx.stroke()
-      ctx.fillStyle = deep; ctx.beginPath(); ctx.ellipse(x, y - 0.9, 2.9, 0.9, 0, 0, Math.PI); ctx.fill(); ctx.stroke()
-      ell(x, y - 8.9, 1.1, 1.5, light, ink, 0.5)
-    } else if (hat === 'ballistic') {
-      ballisticFace(x, y, P, true)
-    } else if (hat === 'cap') {
-      capFace(x, y, P, true)
-    } else {
-      bicorneFace(x, y, P, true)
-    }
+    gearAt(hatOf().front, x, y, P, false, 1)
   })
 }
+// from behind: the neck, then the hat's back view (which draws the back of the head unless the hat covers it)
 function headBack(x: number, y: number, P: Pal) {
-  small(x, y, () => {
-    const { col, deep, light, ink } = P, hat = K.hat
-    limb(x, y + 1.5, x, y + 2.6, 2, deep, ink)
-    if (hat === 'pot') {
-      ell(x, y - 0.3, 3.9, 3.3, col, ink, 0.7)
-      limb(x - 4.1, y + 1.2, x + 4.1, y + 1.2, 0.9, col, ink)
-      ctx.strokeStyle = shineCol(1); ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(x, y - 0.5, 2.6, 2.2, 0, Math.PI * 1.15, Math.PI * 1.5); ctx.stroke()
-      return
-    }
-    ball(x, y + 0.2, 2.5, col, ink, 0.7)
-    ctx.fillStyle = col; ctx.strokeStyle = ink; ctx.lineWidth = 0.7
-    if (hat === 'brodie') {
-      ctx.beginPath(); ctx.ellipse(x, y - 1, 2.8, 2.3, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke()
-      limb(x - 5.6, y - 0.8, x + 5.6, y - 0.8, 0.9, col, ink)
-    } else if (hat === 'boonie') {
-      ell(x, y - 0.7, 4, 1, col, ink, 0.7)
-      rr(x - 2.6, y - 4.2, 5.2, 3.4, 1.3); ctx.fillStyle = col; ctx.fill(); ctx.stroke()
-      ctx.fillStyle = deep; ctx.fillRect(x - 2.55, y - 1.8, 5.1, 0.8)
-    } else if (hat === 'shako') {
-      ctx.beginPath(); ctx.moveTo(x - 2.5, y - 0.7); ctx.lineTo(x + 2.5, y - 0.7); ctx.lineTo(x + 3.1, y - 7.4); ctx.lineTo(x - 3.1, y - 7.4); ctx.closePath(); ctx.fill(); ctx.stroke()
-      ctx.beginPath(); ctx.moveTo(x - 3, y - 6.4); ctx.lineTo(x + 3, y - 6.4); ctx.stroke()
-      ell(x, y - 8.7, 1.1, 1.5, light, ink, 0.5)
-    } else if (hat === 'ballistic') {
-      ballisticFace(x, y, P, false)
-    } else if (hat === 'cap') {
-      capFace(x, y, P, false)
-    } else {
-      bicorneFace(x, y, P, false)
-    }
-  })
+  small(x, y, () => { limb(x, y + 1.5, x, y + 2.6, 2, P.deep, P.ink); gearAt(hatOf().back, x, y, P, false, 1) })
 }
 const BRASS = '#b89a4a', STEEL = '#8c8a7c'
 // ---------- held gear: drawn from the shape lists in data/gear.ts ----------
@@ -330,11 +193,18 @@ function drawShapes(list: GearShape[], m: (p: GearPt) => number[], s: number, fl
       ctx.fillStyle = col('deep')
       if (!g.r && !g.line) ctx.fillRect(x, Math.min(y, y + h), g.w * s, Math.abs(h))
       else { rr(x, Math.min(y, y + h), g.w * s, Math.abs(h), g.r ?? 0); ctx.fill(); if (g.line) { ctx.strokeStyle = P.ink; ctx.lineWidth = g.line; ctx.stroke() } }
+    } else if (g.s === 'ell') {
+      const [x, y] = m(g.p), D = Math.PI / 180
+      ctx.beginPath(); ctx.ellipse(x, y, g.rx * s, g.ry * s, (g.rot ?? 0) * D * flip, (g.a0 ?? 0) * D, (g.a1 ?? 360) * D)
+      if (g.close) ctx.closePath()
+      if (g.open) { ctx.strokeStyle = col('ink'); ctx.lineWidth = g.line ?? 0.6; ctx.stroke() }
+      else { ctx.fillStyle = col('deep'); ctx.fill(); if (g.line) { ctx.strokeStyle = P.ink; ctx.lineWidth = g.line; ctx.stroke() } }
     } else {
-      const pts = g.pts.map(m), curve = g.curve ?? []
+      const pts = g.pts.map(m), curve = g.curve ?? [], cubic = g.cubic ?? []
       ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1])
       for (let i = 1; i < pts.length; i++) {
-        if (curve.includes(i) && i + 1 < pts.length) { ctx.quadraticCurveTo(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]); i++ }
+        if (cubic.includes(i) && i + 2 < pts.length) { ctx.bezierCurveTo(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], pts[i + 2][0], pts[i + 2][1]); i += 2 }
+        else if (curve.includes(i) && i + 1 < pts.length) { ctx.quadraticCurveTo(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]); i++ }
         else ctx.lineTo(pts[i][0], pts[i][1])
       }
       if (g.open) { ctx.strokeStyle = col('ink'); ctx.lineWidth = g.line ?? 0.6; ctx.stroke() }
@@ -358,16 +228,15 @@ function gearLine(g: GearPiece, view: GearShape[] | undefined, x1: number, y1: n
   ctx.setTransform(was)
 }
 // a piece seen end-on, or worn on the back, around the point (x, y)
-function gearAt(view: GearShape[] | undefined, x: number, y: number, P: Pal, lit = false) {
+function gearAt(view: GearShape[] | undefined, x: number, y: number, P: Pal, lit = false, scale = K.gunThick) {
   if (!view?.length) return
-  const T = K.gunThick; drawShapes(view, p => [x + p[0] * T, y + p[1] * T], T, 1, P, lit)
+  drawShapes(view, p => [x + p[0] * scale, y + p[1] * scale], scale, 1, P, lit)
 }
 // (x1, y1) is the butt, (x2, y2) the muzzle. The kit picks the style, length and thickness.
 export function rifle(x1: number, y1: number, x2: number, y2: number, P: Pal) {
   gearLine(gearFor('rifle'), undefined, x1, y1, x2, y2, P)
   if (K.bayonet) gearLine(GEAR.bayonet, undefined, x1, y1, x2, y2, P)
 }
-function bedroll(x: number, y: number, w: number, P: Pal) { limb(x - w / 2, y, x + w / 2, y, 2.4, P.col, P.ink); ctx.strokeStyle = P.ink; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(x - w / 4, y - 1.2); ctx.lineTo(x - w / 4, y + 1.2); ctx.moveTo(x + w / 4, y - 1.2); ctx.lineTo(x + w / 4, y + 1.2); ctx.stroke() }
 function belt(pts: number[][]) { for (const [x, y] of pts) { ctx.fillStyle = '#5a4512'; ctx.fillRect(x - 0.9, y - 0.5, 1.8, 1.2); ctx.fillStyle = BRASS; ctx.fillRect(x - 0.6, y - 0.4, 1.2, 0.9) } }
 export function mgSide(x0: number, y0: number, x1: number, y1: number, P: Pal) { gearLine(gearFor('mg'), undefined, x0, y0, x1, y1, P) }
 // flamethrower kit: two fuel tanks on the back, a wand with a pilot nozzle
@@ -375,106 +244,42 @@ export function mgSide(x0: number, y0: number, x1: number, y1: number, P: Pal) {
 function tanksSide(x: number, y: number, P: Pal) { gearAt(gearFor('tanks').side, x, y, P) }
 function tanksBack(x: number, y: number, P: Pal) { gearAt(gearFor('tanks').rear, x, y, P) }
 function wand(x1: number, y1: number, x2: number, y2: number, P: Pal, lit: boolean) { gearLine(gearFor('flame'), undefined, x1, y1, x2, y2, P, lit) }
-// ---------- gear ----------
+// ---------- worn gear: packs, straps, pouches, canteen and radio, from the shape lists in data/gear.ts ----------
+const packOf = (): GearPiece => PACKS[K.pack] ?? PACKS.none
+const WORN_ORDER = ['plates', 'crossbelts', 'bandolier', 'pouches', 'canteen', 'radio'] as const
+const worn = () => WORN_ORDER.filter(k => K[k]).map(k => WORN[k]).filter(Boolean)
 // packs seen from behind, on a standing torso (dy shifts it down for a kneeling one)
 function packBack(dy: number, P: Pal) {
-  const { col, deep, ink } = P, pk = K.pack
-  // kneeling: the small packs show as one low box (the head hides the bedroll)
-  const small = pk === 'field' || pk === 'bedroll' || pk === 'ammo'
-  if (dy && small) { ctx.fillStyle = deep; rr(-2.8, -9.8, 5.6, 5, 1); ctx.fill(); ctx.strokeStyle = ink; ctx.lineWidth = 0.7; ctx.stroke() }
-  ctx.save(); ctx.translate(0, dy); ctx.strokeStyle = ink; ctx.lineWidth = 0.7
-  if (small && !dy) { ctx.fillStyle = deep; rr(-2.8, -17, 5.6, 5.4, 1); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-2.8, -15.3); ctx.lineTo(2.8, -15.3); ctx.stroke() }
-  if (pk === 'ammo' && !dy) { ctx.fillStyle = deep; rr(-3.6, -16.4, 7.2, 6.4, 1); ctx.fill(); ctx.stroke() }
-  if (pk === 'bedroll' && !dy) bedroll(0, -17.3, 7.5, P)
-  if (pk === 'alice') {
-    ctx.fillStyle = deep; rr(-4.7, -14.6, 1.8, 3.2, 0.5); ctx.fill(); ctx.stroke(); rr(2.9, -14.6, 1.8, 3.2, 0.5); ctx.fill(); ctx.stroke()
-    rr(-3.3, -18.4, 6.6, 7.4, 1.3); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-3.3, -15.8); ctx.quadraticCurveTo(0, -14.8, 3.3, -15.8); ctx.stroke()
-    ctx.fillStyle = col; ctx.fillRect(-0.5, -15.6, 1, 2.2)
-  }
-  if (pk === 'assault') {
-    // modern assault pack: a squared-off bag with rows of webbing loops and a grab handle
-    ctx.fillStyle = deep; rr(-3.3, -17.8, 6.6, 7.2, 1); ctx.fill(); ctx.stroke()
-    limb(-1, -18.3, 1, -18.3, 0.7, deep, ink)
-    ctx.strokeStyle = col; ctx.lineWidth = 0.45; for (const y of [-15.8, -14.4, -13]) { ctx.beginPath(); ctx.moveTo(-2.6, y); ctx.lineTo(2.6, y); ctx.stroke() }
-    ctx.strokeStyle = ink; ctx.lineWidth = 0.4; for (const x of [-1.3, 0, 1.3]) { ctx.beginPath(); ctx.moveTo(x, -16.2); ctx.lineTo(x, -12.6); ctx.stroke() }
-  }
-  if (pk === 'knapsack') {
-    ctx.fillStyle = deep; rr(-3.5, -16.9, 7, 6.2, 0.5); ctx.fill(); ctx.stroke()
-    ctx.strokeStyle = col; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(-1.8, -16.9); ctx.lineTo(-1.8, -10.7); ctx.moveTo(1.8, -16.9); ctx.lineTo(1.8, -10.7); ctx.stroke()
-    bedroll(0, -18, 8.4, P)
-  }
-  if (K.radio) {
-    ctx.fillStyle = deep; ctx.strokeStyle = ink; ctx.lineWidth = 0.7; rr(-2.7, -20.2, 5.4, 7, 0.8); ctx.fill(); ctx.stroke()
-    ball(-1.1, -18.6, 0.6, col); ball(1.1, -18.6, 0.6, col)
-    ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(1.8, -20.2); ctx.lineTo(2.8, -29.5); ctx.stroke()
-  }
-  ctx.restore()
+  const pk = packOf(); gearAt(dy && pk.kneel ? pk.kneel : pk.back, 0, dy, P, false, 1)
+  if (K.radio) gearAt(WORN.radio?.back, 0, dy, P, false, 1)
 }
-// packs seen from the side on a standing figure facing +x (hy = hip height); field packs and bedrolls are flat and hide behind the body
+// packs seen from the side on a standing figure facing +x (hy = hip height)
 function packSide(hy: number, P: Pal) {
-  const { col, deep, ink } = P, pk = K.pack
-  ctx.fillStyle = deep; ctx.strokeStyle = ink; ctx.lineWidth = 0.7
-  if (pk === 'ammo') { ctx.fillRect(-5.6, hy - 5, 3.6, 5); ctx.strokeRect(-5.6, hy - 5, 3.6, 5) }
-  if (pk === 'alice') { rr(-6.4, hy - 7, 4.6, 7.2, 1.3); ctx.fill(); ctx.stroke(); rr(-5.6, hy - 3.2, 2.2, 2.6, 0.5); ctx.fill(); ctx.stroke() }
-  if (pk === 'assault') { rr(-6, hy - 7.6, 4, 6.8, 1); ctx.fill(); ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = 0.45; for (const y of [5.6, 4.2, 2.8]) { ctx.beginPath(); ctx.moveTo(-5.5, hy - y); ctx.lineTo(-2.5, hy - y); ctx.stroke() } ctx.strokeStyle = ink; ctx.lineWidth = 0.7 }
-  if (pk === 'knapsack') { ctx.fillRect(-5.8, hy - 6, 4, 5.4); ctx.strokeRect(-5.8, hy - 6, 4, 5.4); ell(-3.9, hy - 6.9, 2.6, 1.5, col, ink, 0.6) }
-  if (K.radio) { ctx.fillStyle = deep; rr(-5.6, hy - 7.6, 3.4, 5.6, 0.8); ctx.fill(); ctx.stroke(); ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(-4.6, hy - 7.6); ctx.lineTo(-6.8, hy - 16.5); ctx.stroke() }
+  gearAt(packOf().side, 0, hy, P, false, 1)
+  if (K.radio) gearAt(WORN.radio?.side, 0, hy, P, false, 1)
 }
-// straps, pouches and canteen on a standing torso; dy shifts them down for a kneeling one
+// straps, pouches and canteen on a standing torso; dy shifts them down for a kneeling one (the radio's aerial in front)
 function strapsFront(dy: number, P: Pal, back: boolean) {
-  const { deep, light, ink } = P, m = back ? -1 : 1
-  ctx.save(); ctx.translate(0, dy)
-  if (K.plates) {
-    // modern plate carrier: a squared vest over the chest with shoulder straps; magazine pouches in
-    // front, rows of webbing loops behind
-    ctx.fillStyle = P.col; ctx.strokeStyle = ink; ctx.lineWidth = 0.7
-    limb(-2.3, -17.3, -2.3, -15.6, 1.3, P.col, ink); limb(2.3, -17.3, 2.3, -15.6, 1.3, P.col, ink)
-    ctx.beginPath(); ctx.moveTo(-3.6, -16.4); ctx.lineTo(3.6, -16.4); ctx.lineTo(3.7, -11.2); ctx.lineTo(-3.7, -11.2); ctx.closePath(); ctx.fill(); ctx.stroke()
-    ctx.fillStyle = deep; ctx.lineWidth = 0.55
-    if (!back) for (const x of [-2.8, -0.8, 1.2]) { rr(x, -13.7, 1.6, 2.4, 0.3); ctx.fill(); ctx.stroke() }
-    else { ctx.strokeStyle = deep; ctx.lineWidth = 0.5; for (const y of [-15.2, -13.8, -12.4]) { ctx.beginPath(); ctx.moveTo(-3, y); ctx.lineTo(3, y); ctx.stroke() } limb(-0.9, -16.8, 0.9, -16.8, 0.7, deep, ink) }
-  }
-  if (K.crossbelts) { limb(-2.5, -16.1, 2.4, -11, 1, light, ink); limb(2.5, -16.1, -2.4, -11, 1, light, ink); if (!back) ball(0, -13.5, 0.75, light, ink, 0.4) }
-  if (K.bandolier) { limb(-2.5 * m, -16.1, 2.5 * m, -10.9, 1.4, deep, ink); for (const t of [0.25, 0.5, 0.75]) ball((-2.5 + 5 * t) * m, -16.1 + 5.2 * t, 0.45, light) }
-  if (K.pouches) { limb(-3, -11.1, 3, -11.1, 0.8, deep, ink); ctx.fillStyle = deep; ctx.strokeStyle = ink; ctx.lineWidth = 0.6; for (const x of back ? [-0.8] : [-2.5, 1]) { rr(x, -12.4, 1.5, 1.7, 0.3); ctx.fill(); ctx.stroke() } }
-  if (K.canteen) ell(3.5 * m, -10.7, 1.1, 1.5, deep, ink, 0.6)
-  if (K.radio && !back) { ctx.strokeStyle = ink; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(2.4, -17); ctx.lineTo(3.4, -27.5); ctx.stroke() }
-  ctx.restore()
+  for (const w of worn()) if (!(back && w === WORN.radio)) gearAt(back ? w.back : w.front, 0, dy, P, false, 1)
 }
-function strapsSide(hy: number, top: number, P: Pal) {
-  const { deep, light, ink } = P
-  if (K.plates) {
-    // the vest's front and back plates stand proud of the chest and back, with pouches on the front
-    limb(-0.1, hy - 0.9, 0.85, top + 0.9, 7, P.col, ink)
-    ctx.fillStyle = deep; ctx.strokeStyle = ink; ctx.lineWidth = 0.55; rr(2.4, hy - 3.7, 1.5, 2.6, 0.3); ctx.fill(); ctx.stroke()
-  }
-  if (K.crossbelts) limb(-0.9, top + 0.8, 2.3, hy - 0.8, 1, light, ink)
-  if (K.bandolier) { limb(-0.9, top + 0.8, 2.3, hy - 0.6, 1.4, deep, ink); ball(0.7, (top + hy) / 2, 0.45, light) }
-  if (K.pouches) { limb(-2.6, hy - 0.8, 2.8, hy - 1.1, 0.8, deep, ink); ctx.fillStyle = deep; ctx.strokeStyle = ink; ctx.lineWidth = 0.6; rr(0.9, hy - 2.4, 1.6, 1.8, 0.3); ctx.fill(); ctx.stroke() }
-  if (K.canteen) ell(-2.4, hy - 0.4, 1.1, 1.5, deep, ink, 0.6)
+// the same seen side-on, round the hip (0, hy); the radio is drawn with the pack
+function strapsSide(hy: number, P: Pal) {
+  for (const w of worn()) if (w !== WORN.radio) gearAt(w.side, 0, hy, P, false, 1)
 }
 // side-view gear (pack, radio, straps, pouches, canteen) on a torso that isn't upright: the
 // standing torso (hip at (0, -10)) is turned by a around the hip and moved to (hx, hy)
 function gearSide(hx: number, hy: number, a: number, P: Pal, back: boolean) {
   ctx.save(); ctx.translate(hx, hy); ctx.rotate(a); ctx.translate(0, 10)
-  if (back) packSide(-10, P); else strapsSide(-10, -16.5, P)
+  if (back) packSide(-10, P); else strapsSide(-10, P)
   ctx.restore()
 }
 // straps, pouches and canteen seen side-on on a leaning or lying torso from the hip (hx, hy) to
-// the shoulders (sx, sy), w wide: belts run corner to corner across it so they read clearly
-function strapsTorso(hx: number, hy: number, sx: number, sy: number, w: number, P: Pal) {
-  const { deep, light, ink } = P, L = Math.hypot(sx - hx, sy - hy), ux = (sx - hx) / L, uy = (sy - hy) / L
-  let nx = -uy, ny = ux; if (nx < 0) { nx = -nx; ny = -ny } // across the torso, toward the chest
-  const at = (t: number, o: number) => [hx + (sx - hx) * t + nx * o, hy + (sy - hy) * t + ny * o]
-  const h = w / 2 - 0.5, [a, b] = at(0.92, -h), [c, d] = at(0.12, h)
-  if (K.plates) {
-    const [p0, p1] = at(0.14, 0), [p2, p3] = at(0.86, 0); limb(p0, p1, p2, p3, w + 1.6, P.col, ink)
-    const [m0, m1] = at(0.42, w / 2 + 0.5); ctx.fillStyle = deep; ctx.strokeStyle = ink; ctx.lineWidth = 0.55; rr(m0 - 0.8, m1 - 0.9, 1.6, 1.8, 0.3); ctx.fill(); ctx.stroke()
-  }
-  if (K.crossbelts) { limb(a, b, c, d, 1.1, light, ink); const [e, f] = at(0.92, h), [g, i] = at(0.12, -h); limb(e, f, g, i, 1.1, light, ink); const [m, n] = at(0.52, 0); ball(m, n, 0.7, light, ink, 0.4) }
-  if (K.bandolier) { limb(a, b, c, d, 1.4, deep, ink); for (const t of [0.3, 0.55, 0.8]) { const x = a + (c - a) * t, y = b + (d - b) * t; ball(x, y, 0.45, light) } }
-  if (K.pouches) { const [p0, p1] = at(0.1, -h - 0.3), [q0, q1] = at(0.1, h + 0.3); limb(p0, p1, q0, q1, 0.8, deep, ink); const [r0, r1] = at(0.18, h * 0.4); ctx.fillStyle = deep; ctx.strokeStyle = ink; ctx.lineWidth = 0.6; rr(r0 - 0.8, r1 - 0.9, 1.6, 1.8, 0.3); ctx.fill(); ctx.stroke() }
-  if (K.canteen) { const [c0, c1] = at(0.1, -h - 0.4); ell(c0, c1, 1.1, 1.5, deep, ink, 0.6) }
+// the shoulders (sx, sy): the torso view, x = 0 at the hip and 10 at the shoulders, y across towards the chest
+function strapsTorso(hx: number, hy: number, sx: number, sy: number, P: Pal) {
+  const dx = sx - hx, dy = sy - hy, L = Math.hypot(dx, dy) || 1, flip = -dy / L < 0 ? -1 : 1
+  const was = ctx.getTransform(); ctx.translate(hx, hy); ctx.rotate(Math.atan2(dy, dx))
+  for (const w of worn()) if (w.torso) drawShapes(w.torso, p => [p[0] * L / 10, p[1] * flip], 1, flip, P, false)
+  ctx.setTransform(was)
 }
 function dirtLegs(pts: number[][]) { if (legsPosed()) return; ctx.lineCap = 'butt'; ctx.strokeStyle = dirtCol('112,86,52', .42); ctx.lineWidth = 3; for (const [a, b, c, d] of pts) { ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke() } }
 function grime(dx: number) {
@@ -571,7 +376,7 @@ function proneBody(body: Soldier, view: View, P: Pal, lit: boolean) {
       gearSide(-8, -2.6, Math.PI / 2 - 0.09, P, true)
       if (body === 'flame') { ctx.save(); ctx.translate(-5, -5.4); ctx.rotate(Math.PI / 2 - 0.09); tanksSide(0, 0, P); ctx.restore() }
       limb(-8, -2.6, 1, -3.4, 5, col, ink); shine(-7, -4.4, 0, -5)
-      strapsTorso(-8, -2.6, 1, -3.4, 5, P)
+      strapsTorso(-8, -2.6, 1, -3.4, P)
       part('head', 3.4, -3.7, () => headSide(3.4, -6, P))
       part('weapon', 0.2, -2.4, () => {
         if (body === 'mg') { mgSide(0.2, -2.4, 15.5, -2.6, P); if (gearFor('mg').bipod) { gun(11.5, -2.6, 10.4, 0, 1, ink); gun(11.5, -2.6, 12.8, 0, 1, ink) } }
@@ -621,7 +426,7 @@ function rifleKneelUpper(view: View, P: Pal) {
     part('arm2', 1.8, -10, () => arm(1.8, -10, 2.4, -8.6, 2.1, col, ink)) // the far arm is behind the body
     gearSide(0, -4.6, 0.535, P, true)
     limb(0, -4.6, 3.2, -10, 5.4, col, ink); shine(-1, -5.2, 1.6, -9.4); ctx.save(); ctx.translate(1.8, 4.2); grime(0.9); ctx.restore()
-    strapsTorso(0, -4.6, 3.2, -10, 5.4, P) // over the far arm: the straps are on the near side
+    strapsTorso(0, -4.6, 3.2, -10, P) // over the far arm: the straps are on the near side
     part('weapon', -0.5, -9.6, () => rifle(-0.5, -9.6, 15.1, -10.2, P))
     part('arm1', 3.2, -9.8, () => arm(3.2, -9.8, 8, -9.6, 2.1, col, ink))
     part('head', 4.6, -10.1, () => headSide(4.6, -12.4, P))
@@ -660,7 +465,7 @@ function standUpper(kind: Soldier, view: View, P: Pal, stump: boolean, lit: bool
     packSide(hy, P)
     if (kind === 'flame') tanksSide(-3, hy - 0.5, P)
     limb(0, hy, 1, top, 5.4, col, ink); shine(-1.4, hy - 0.5, -0.6, top + 1); ctx.save(); ctx.translate(0.5, hy + 10 - (kneel ? 2 : 0)); grime(0.9); ctx.restore()
-    strapsSide(hy, top, P)
+    strapsSide(hy, P)
     if (stump) { ctx.fillStyle = deep; ctx.strokeStyle = ink; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(-2, top + 1); ctx.lineTo(-1, top - 1.2); ctx.lineTo(0.2, top + 0.4); ctx.lineTo(1.4, top - 1.4); ctx.lineTo(3.6, top + 0.8); ctx.closePath(); ctx.fill(); ctx.stroke(); return }
     const hd = (x: number, y: number) => part('head', x, y + 2.3, () => headSide(x, y, P))
     if (kind === 'rifle') {
@@ -732,7 +537,7 @@ function engineerUpper(work: boolean, view: View, P: Pal, stump: boolean) {
       if (!stump) part('arm2', 3, -9.6, () => arm(3, -9.6, 5.4, -6.4, 2.1, col, ink)) // the far arm is behind the body
       limb(0, -4.6, 4, -9.6, 5.4, col, ink); shine(-1, -5.2, 2, -9)
       holster(-1.2, -5.6, P)
-      strapsTorso(0, -4.6, 4, -9.6, 5.4, P)
+      strapsTorso(0, -4.6, 4, -9.6, P)
       if (stump) return
       part('weapon', 3.6, -9.4, () => shovel(3.6, -9.4, 12.6, 0.4, P))
       part('arm1', 4, -9.4, () => arm(4, -9.4, 8.4, -5.2, 2.1, col, ink))
@@ -743,7 +548,7 @@ function engineerUpper(work: boolean, view: View, P: Pal, stump: boolean) {
     packSide(-10, P)
     limb(0, -10, 1, -16.5, 5.4, col, ink); shine(-1.4, -10.5, -0.6, -15.5); ctx.save(); ctx.translate(0.5, 0); grime(0.9); ctx.restore()
     holster(-1.4, -11, P)
-    strapsSide(-10, -16.5, P)
+    strapsSide(-10, P)
     if (stump) return
     part('head', 1.6, -16.9, () => headSide(1.6, -19.2, P))
     part('weapon', 4.8, -13.2, () => shovel(4.8, -13.2, -5.4, -21.4, P))

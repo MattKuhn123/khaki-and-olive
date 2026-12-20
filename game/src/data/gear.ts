@@ -15,7 +15,9 @@
 // Colours: col, deep, light, ink (the team's plastic), steel, brass, shine (a highlight, k = how
 // bright), flame, or any CSS colour. line = outline width in ink (for poly with open: the stroke).
 // slab = a molded bar with an outline, bar = a flat stroke, ball, box (p = top-left corner,
-// r = rounded corners), poly (curve lists the points that are curve handles). lit = only while firing.
+// r = rounded corners), ell (an ellipse; a0..a1 in degrees for part of one, close joins the ends,
+// open draws only the curve), poly (curve lists the points that are curve handles, cubic the
+// first of two handles). lit = only while firing.
 
 export type GearPt = [number, number] | [number, number, number]
 export type GearShape = { lit?: boolean; k?: number } & (
@@ -23,11 +25,12 @@ export type GearShape = { lit?: boolean; k?: number } & (
   | { s: 'bar'; a: GearPt; b: GearPt; w: number; c?: string }
   | { s: 'ball'; p: GearPt; r: number; c?: string; line?: number }
   | { s: 'box'; p: GearPt; w: number; h: number; c?: string; r?: number; line?: number }
-  | { s: 'poly'; pts: GearPt[]; c?: string; line?: number; open?: boolean; curve?: number[] })
+  | { s: 'ell'; p: GearPt; rx: number; ry: number; c?: string; line?: number; rot?: number; a0?: number; a1?: number; close?: boolean; open?: boolean }
+  | { s: 'poly'; pts: GearPt[]; c?: string; line?: number; open?: boolean; curve?: number[]; cubic?: number[] })
 export interface GearPiece {
   name: string // shown in the unit lab's weapon menu
-  fits: string // which soldier's menu offers it (rifle, mg, bazooka, flame, engineer)
-  on: 'hands' | 'back' | 'muzzle' // held, worn on the back (flamer tanks), or fixed to the muzzle (bayonet)
+  fits: string // which menu offers it: a soldier's weapons (rifle, mg, bazooka, flame, engineer), hat, pack or worn
+  on: 'hands' | 'back' | 'muzzle' | 'head' | 'pack' | 'body' // held, worn on the back (flamer tanks), fixed to the muzzle (bayonet), hat, pack, worn kit
   len: number
   mid?: boolean // the kit's length setting stretches it about its middle, not from the grip
   noFlip?: boolean // keep +y on the same side of the line whichever way it points
@@ -38,6 +41,10 @@ export interface GearPiece {
   end?: GearShape[]
   low?: GearShape[] // the end view when lying down behind it (falls back to end)
   rear?: GearShape[]
+  front?: GearShape[] // hats, packs and worn kit
+  back?: GearShape[]
+  kneel?: GearShape[]
+  torso?: GearShape[]
 }
 
 export const GEAR: Record<string, GearPiece> = {
@@ -450,3 +457,381 @@ export const GEAR: Record<string, GearPiece> = {
 
 // the piece each kind of soldier holds when its kit names none
 export const GEAR_DEFAULT: Record<string, string> = { rifle: 'rifle', mg: 'heavy', bazooka: 'tube', flame: 'wand', engineer: 'shovel', tanks: 'twin' }
+
+// Hats, drawn round the centre of the head: side (facing +x), front and back views.
+export const HATS: Record<string, GearPiece> = {
+  pot: {
+    name: 'Steel pot (WWII)', fits: 'hat', on: 'head', len: 0,
+    side: [
+      { s: 'ell', p: [-0.2, -0.5], rx: 3.6, ry: 3.1, c: 'col', a0: 180, a1: 360, close: true, line: 0.7 },
+      { s: 'slab', a: [-4.1, -0.4], b: [3.9, -0.6], w: 0.9, c: 'col' },
+      { s: 'ell', p: [-0.2, -0.6], rx: 2.4, ry: 2, c: 'shine', a0: 207, a1: 270, open: true, line: 0.8 },
+    ],
+    front: [
+      { s: 'ell', p: [0, -0.7], rx: 3.9, ry: 2.9, c: 'col', a0: 180, a1: 360, close: true, line: 0.7 },
+      { s: 'slab', a: [-4.3, -0.6], b: [4.3, -0.6], w: 0.9, c: 'col' },
+      { s: 'ell', p: [0, -0.8], rx: 2.6, ry: 2, c: 'shine', a0: 207, a1: 270, open: true, line: 0.8 },
+    ],
+    back: [
+      { s: 'ell', p: [0, -0.3], rx: 3.9, ry: 3.3, c: 'col', line: 0.7 },
+      { s: 'slab', a: [-4.1, 1.2], b: [4.1, 1.2], w: 0.9, c: 'col' },
+      { s: 'ell', p: [0, -0.5], rx: 2.6, ry: 2.2, c: 'shine', a0: 207, a1: 270, open: true, line: 0.8 },
+    ],
+  },
+  brodie: {
+    name: 'Dish helmet (WWII)', fits: 'hat', on: 'head', len: 0,
+    side: [
+      { s: 'ell', p: [-0.2, -0.9], rx: 2.6, ry: 2.3, c: 'col', a0: 180, a1: 360, close: true, line: 0.7 },
+      { s: 'slab', a: [-5.2, -0.8], b: [4.9, -1.1], w: 0.8, c: 'col' },
+      { s: 'ell', p: [-0.2, -1], rx: 1.7, ry: 1.5, c: 'shine', a0: 207, a1: 270, open: true, line: 0.7 },
+    ],
+    front: [
+      { s: 'ell', p: [0, -1.2], rx: 2.8, ry: 2.3, c: 'col', a0: 180, a1: 360, close: true, line: 0.7 },
+      { s: 'slab', a: [-5.6, -1.1], b: [5.6, -1.1], w: 0.9, c: 'col' },
+    ],
+    back: [
+      { s: 'ball', p: [0, 0.2], r: 2.5, c: 'col', line: 0.7 },
+      { s: 'ell', p: [0, -1], rx: 2.8, ry: 2.3, c: 'col', a0: 180, a1: 360, close: true, line: 0.7 },
+      { s: 'slab', a: [-5.6, -0.8], b: [5.6, -0.8], w: 0.9, c: 'col' },
+    ],
+  },
+  boonie: {
+    name: 'Boonie hat (Vietnam)', fits: 'hat', on: 'head', len: 0,
+    side: [
+      { s: 'box', p: [-2.4, -4], w: 4.7, h: 3.4, c: 'col', r: 1.3, line: 0.7 },
+      { s: 'box', p: [-2.35, -1.6], w: 4.6, h: 0.8, c: 'deep' },
+      { s: 'poly', pts: [[-3.7, -0.1], [0, -1.7], [3.7, -0.1], [3.5, 0.5], [0, -1], [-3.5, 0.5]], c: 'col', line: 0.7, curve: [1, 4] },
+    ],
+    front: [
+      { s: 'ell', p: [0, -0.9], rx: 4, ry: 0.95, c: 'col', line: 0.7 },
+      { s: 'box', p: [-2.6, -4.4], w: 5.2, h: 3.4, c: 'col', r: 1.3, line: 0.7 },
+      { s: 'box', p: [-2.55, -2], w: 5.1, h: 0.8, c: 'deep' },
+    ],
+    back: [
+      { s: 'ball', p: [0, 0.2], r: 2.5, c: 'col', line: 0.7 },
+      { s: 'ell', p: [0, -0.7], rx: 4, ry: 1, c: 'col', line: 0.7 },
+      { s: 'box', p: [-2.6, -4.2], w: 5.2, h: 3.4, c: 'col', r: 1.3, line: 0.7 },
+      { s: 'box', p: [-2.55, -1.8], w: 5.1, h: 0.8, c: 'deep' },
+    ],
+  },
+  shako: {
+    name: 'Shako (Napoleonic)', fits: 'hat', on: 'head', len: 0,
+    side: [
+      { s: 'poly', pts: [[-2.2, -0.6], [2.2, -0.6], [2.7, -7.2], [-2.7, -7.2]], c: 'col', line: 0.7 },
+      { s: 'poly', pts: [[-2.6, -6.2], [2.6, -6.2]], c: 'ink', line: 0.7, open: true },
+      { s: 'slab', a: [1.4, -0.7], b: [4.2, 0.3], w: 0.8, c: 'deep' },
+      { s: 'ell', p: [0.9, -8.5], rx: 1, ry: 1.5, c: 'light', line: 0.5 },
+      { s: 'poly', pts: [[-1.4, -1.4], [-1.7, -5.6]], c: 'shine', line: 0.7, open: true },
+    ],
+    front: [
+      { s: 'poly', pts: [[-2.5, -0.9], [2.5, -0.9], [3.1, -7.6], [-3.1, -7.6]], c: 'col', line: 0.7 },
+      { s: 'poly', pts: [[-3, -6.6], [3, -6.6]], c: 'ink', line: 0.7, open: true },
+      { s: 'poly', pts: [[0, -5.2], [1.1, -3.8], [0, -2.4], [-1.1, -3.8]], c: 'light', line: 0.7 },
+      { s: 'ell', p: [0, -0.9], rx: 2.9, ry: 0.9, c: 'deep', a0: 0, a1: 180, line: 0.7 },
+      { s: 'ell', p: [0, -8.9], rx: 1.1, ry: 1.5, c: 'light', line: 0.5 },
+    ],
+    back: [
+      { s: 'ball', p: [0, 0.2], r: 2.5, c: 'col', line: 0.7 },
+      { s: 'poly', pts: [[-2.5, -0.7], [2.5, -0.7], [3.1, -7.4], [-3.1, -7.4]], c: 'col', line: 0.7 },
+      { s: 'poly', pts: [[-3, -6.4], [3, -6.4]], c: 'ink', line: 0.7, open: true },
+      { s: 'ell', p: [0, -8.7], rx: 1.1, ry: 1.5, c: 'light', line: 0.5 },
+    ],
+  },
+  bicorne: {
+    name: 'Bicorne (Napoleonic)', fits: 'hat', on: 'head', len: 0,
+    side: [
+      { s: 'ell', p: [-0.1, -0.5], rx: 2.5, ry: 5.6, c: 'col', a0: 180, a1: 360, close: true, line: 0.7 },
+      { s: 'ball', p: [1, -3.4], r: 0.75, c: 'light', line: 0.4 },
+    ],
+    front: [
+      { s: 'poly', pts: [[-7.6, -1.3], [-5.9, -2], [-4.9, -3.9], [-3.6, -5.6], [3.6, -5.6], [4.9, -3.9], [5.9, -2], [7.6, -1.3], [3.8, -0.5], [0, -0.5], [-3.8, -0.5], [-7.6, -1.3]], c: 'col', line: 0.7, curve: [1, 6, 8, 10], cubic: [3] },
+      { s: 'poly', pts: [[-6.2, -1.45], [-3.1, -1.05], [0, -1.05], [3.1, -1.05], [6.2, -1.45]], c: 'deep', line: 0.8, open: true, curve: [1, 3] },
+      { s: 'poly', pts: [[-6.7, -1.75], [-5.4, -2.4], [-4.5, -3.8], [-3.3, -4.95], [3.3, -4.95], [4.5, -3.8], [5.4, -2.4], [6.7, -1.75]], c: 'light', line: 0.45, open: true, curve: [1, 6], cubic: [3] },
+      { s: 'ball', p: [3.5, -3.2], r: 1.05, c: 'deep', line: 0.45 },
+      { s: 'ball', p: [3.5, -3.2], r: 0.4, c: 'light' },
+      { s: 'poly', pts: [[-1.4, -4.6], [-3.2, -4.4], [-4.2, -3.4]], c: 'shine', line: 0.7, open: true, curve: [1] },
+    ],
+    back: [
+      { s: 'ball', p: [0, 0.2], r: 2.5, c: 'col', line: 0.7 },
+      { s: 'poly', pts: [[-7.6, -1.3], [-5.9, -2], [-4.9, -3.9], [-3.6, -5.6], [3.6, -5.6], [4.9, -3.9], [5.9, -2], [7.6, -1.3], [3.8, -0.5], [0, -0.5], [-3.8, -0.5], [-7.6, -1.3]], c: 'col', line: 0.7, curve: [1, 6, 8, 10], cubic: [3] },
+      { s: 'poly', pts: [[-6.2, -1.45], [-3.1, -1.05], [0, -1.05], [3.1, -1.05], [6.2, -1.45]], c: 'deep', line: 0.8, open: true, curve: [1, 3] },
+      { s: 'poly', pts: [[-6.7, -1.75], [-5.4, -2.4], [-4.5, -3.8], [-3.3, -4.95], [3.3, -4.95], [4.5, -3.8], [5.4, -2.4], [6.7, -1.75]], c: 'light', line: 0.45, open: true, curve: [1, 6], cubic: [3] },
+      { s: 'poly', pts: [[-1.4, -4.6], [-3.2, -4.4], [-4.2, -3.4]], c: 'shine', line: 0.7, open: true, curve: [1] },
+    ],
+  },
+  ballistic: {
+    name: 'Ballistic helmet with night-vision mount (modern)', fits: 'hat', on: 'head', len: 0,
+    side: [
+      { s: 'poly', pts: [[-3.3, 0.6], [-3.3, -0.6], [-3.3, -2.31], [-1.82, -3.7], [0, -3.7], [1.82, -3.7], [3.3, -2.31], [3.3, -0.6], [3.1, -0.3], [1.3, -0.5], [0.5, -1.3], [-1.5, -1.3], [-2.3, 0.6]], c: 'col', line: 0.7, cubic: [2, 5] },
+      { s: 'slab', a: [-1.6, -2], b: [1.7, -2], w: 0.7, c: 'deep' },
+      { s: 'box', p: [-4.3, -2.6], w: 1.2, h: 2, c: 'deep', r: 0.3, line: 0.7 },
+      { s: 'box', p: [2.1, -3.3], w: 1.6, h: 1.4, c: 'deep', r: 0.3, line: 0.7 },
+      { s: 'slab', a: [3.2, -3], b: [4.6, -5], w: 1.4, c: 'deep' },
+      { s: 'ball', p: [4.6, -5], r: 0.45, c: 'ink' },
+      { s: 'ell', p: [-0.2, -0.8], rx: 2.2, ry: 2, c: 'shine', a0: 207, a1: 270, open: true, line: 0.8 },
+    ],
+    front: [
+      { s: 'poly', pts: [[-3.6, -0.6], [-3.6, -2.31], [-1.99, -3.7], [0, -3.7], [1.99, -3.7], [3.6, -2.31], [3.6, -0.6], [3.4, 0.4], [2.5, -0.2], [-2.5, -0.2], [-3.4, 0.4]], c: 'col', line: 0.7, cubic: [1, 4] },
+      { s: 'slab', a: [-3.4, -2.4], b: [-3.4, -0.6], w: 0.7, c: 'deep' },
+      { s: 'slab', a: [3.4, -2.4], b: [3.4, -0.6], w: 0.7, c: 'deep' },
+      { s: 'box', p: [-1, -3.1], w: 2, h: 1.3, c: 'deep', r: 0.3, line: 0.7 },
+      { s: 'ball', p: [-1, -4.3], r: 0.85, c: 'deep', line: 0.5 },
+      { s: 'ball', p: [1, -4.3], r: 0.85, c: 'deep', line: 0.5 },
+      { s: 'ball', p: [-1, -4.3], r: 0.35, c: 'ink' },
+      { s: 'ball', p: [1, -4.3], r: 0.35, c: 'ink' },
+      { s: 'ell', p: [0, -0.8], rx: 2.4, ry: 2, c: 'shine', a0: 207, a1: 270, open: true, line: 0.8 },
+    ],
+    back: [
+      { s: 'ball', p: [0, 0.2], r: 2.5, c: 'col', line: 0.7 },
+      { s: 'poly', pts: [[-3.6, -0.6], [-3.6, -2.31], [-1.99, -3.7], [0, -3.7], [1.99, -3.7], [3.6, -2.31], [3.6, -0.6], [3.4, 0.4], [2.5, -0.2], [-2.5, -0.2], [-3.4, 0.4]], c: 'col', line: 0.7, cubic: [1, 4] },
+      { s: 'slab', a: [-3.4, -2.4], b: [-3.4, -0.6], w: 0.7, c: 'deep' },
+      { s: 'slab', a: [3.4, -2.4], b: [3.4, -0.6], w: 0.7, c: 'deep' },
+      { s: 'box', p: [-1.3, -1.9], w: 2.6, h: 1.6, c: 'deep', r: 0.3, line: 0.7 },
+      { s: 'ell', p: [0, -0.8], rx: 2.4, ry: 2, c: 'shine', a0: 207, a1: 270, open: true, line: 0.8 },
+    ],
+  },
+  cap: {
+    name: 'Patrol cap (modern)', fits: 'hat', on: 'head', len: 0,
+    side: [
+      { s: 'poly', pts: [[-2.5, -0.4], [-2.5, -2.2], [-0.4, -3.9], [2.1, -2.6], [2.5, -0.6]], c: 'col', line: 0.7, curve: [2] },
+      { s: 'slab', a: [1.4, -0.8], b: [4.6, -0.4], w: 0.8, c: 'col' },
+      { s: 'poly', pts: [[-0.3, -3.2], [-0.1, -0.6]], c: 'deep', line: 0.5, open: true },
+    ],
+    front: [
+      { s: 'poly', pts: [[-2.7, -0.6], [-2.6, -2.2], [0, -4], [2.6, -2.2], [2.7, -0.6]], c: 'col', line: 0.7, curve: [2] },
+      { s: 'poly', pts: [[-2.7, -0.8], [2.7, -0.8], [2.2, 0.3], [-2.2, 0.3]], c: 'col', line: 0.7 },
+    ],
+    back: [
+      { s: 'ball', p: [0, 0.2], r: 2.5, c: 'col', line: 0.7 },
+      { s: 'poly', pts: [[-2.7, -0.6], [-2.6, -2.2], [0, -4], [2.6, -2.2], [2.7, -0.6]], c: 'col', line: 0.7, curve: [2] },
+      { s: 'box', p: [-0.9, -1.4], w: 1.8, h: 0.7, c: 'deep' },
+    ],
+  },
+}
+
+// Packs: the back view sits on the standing back (y = 0 at the feet; moved down for a kneeling man), kneel is
+// the back view when kneeling (falls back to back), side sits on the hip, facing +x.
+export const PACKS: Record<string, GearPiece> = {
+  none: {
+    name: 'None', fits: 'pack', on: 'pack', len: 0,
+    side: [],
+    back: [],
+  },
+  field: {
+    name: 'Haversack', fits: 'pack', on: 'pack', len: 0,
+    side: [],
+    back: [
+      { s: 'box', p: [-2.8, -17], w: 5.6, h: 5.4, c: 'deep', r: 1, line: 0.7 },
+      { s: 'poly', pts: [[-2.8, -15.3], [2.8, -15.3]], c: 'ink', line: 0.7, open: true },
+    ],
+    kneel: [
+      { s: 'box', p: [-2.8, -17], w: 5.6, h: 5, c: 'deep', r: 1, line: 0.7 },
+    ],
+  },
+  bedroll: {
+    name: 'Haversack and bedroll', fits: 'pack', on: 'pack', len: 0,
+    side: [],
+    back: [
+      { s: 'box', p: [-2.8, -17], w: 5.6, h: 5.4, c: 'deep', r: 1, line: 0.7 },
+      { s: 'poly', pts: [[-2.8, -15.3], [2.8, -15.3]], c: 'ink', line: 0.7, open: true },
+      { s: 'slab', a: [-3.75, -17.3], b: [3.75, -17.3], w: 2.4, c: 'col' },
+      { s: 'poly', pts: [[-1.87, -18.5], [-1.87, -16.1]], c: 'ink', line: 0.6, open: true },
+      { s: 'poly', pts: [[1.88, -18.5], [1.88, -16.1]], c: 'ink', line: 0.6, open: true },
+    ],
+    kneel: [
+      { s: 'box', p: [-2.8, -17], w: 5.6, h: 5, c: 'deep', r: 1, line: 0.7 },
+    ],
+  },
+  ammo: {
+    name: 'Ammo box', fits: 'pack', on: 'pack', len: 0,
+    side: [
+      { s: 'box', p: [-5.6, -5], w: 3.6, h: 5, c: 'deep', line: 0.7 },
+    ],
+    back: [
+      { s: 'box', p: [-2.8, -17], w: 5.6, h: 5.4, c: 'deep', r: 1, line: 0.7 },
+      { s: 'poly', pts: [[-2.8, -15.3], [2.8, -15.3]], c: 'ink', line: 0.7, open: true },
+      { s: 'box', p: [-3.6, -16.4], w: 7.2, h: 6.4, c: 'deep', r: 1, line: 0.7 },
+    ],
+    kneel: [
+      { s: 'box', p: [-2.8, -17], w: 5.6, h: 5, c: 'deep', r: 1, line: 0.7 },
+    ],
+  },
+  alice: {
+    name: 'Frame pack (Vietnam)', fits: 'pack', on: 'pack', len: 0,
+    side: [
+      { s: 'box', p: [-6.4, -7], w: 4.6, h: 7.2, c: 'deep', r: 1.3, line: 0.7 },
+      { s: 'box', p: [-5.6, -3.2], w: 2.2, h: 2.6, c: 'deep', r: 0.5, line: 0.7 },
+    ],
+    back: [
+      { s: 'box', p: [-4.7, -14.6], w: 1.8, h: 3.2, c: 'deep', r: 0.5, line: 0.7 },
+      { s: 'box', p: [2.9, -14.6], w: 1.8, h: 3.2, c: 'deep', r: 0.5, line: 0.7 },
+      { s: 'box', p: [-3.3, -18.4], w: 6.6, h: 7.4, c: 'deep', r: 1.3, line: 0.7 },
+      { s: 'poly', pts: [[-3.3, -15.8], [0, -14.8], [3.3, -15.8]], c: 'ink', line: 0.7, open: true, curve: [1] },
+      { s: 'box', p: [-0.5, -15.6], w: 1, h: 2.2, c: 'col' },
+    ],
+  },
+  knapsack: {
+    name: 'Knapsack and blanket (Napoleonic)', fits: 'pack', on: 'pack', len: 0,
+    side: [
+      { s: 'box', p: [-5.8, -6], w: 4, h: 5.4, c: 'deep', line: 0.7 },
+      { s: 'ell', p: [-3.9, -6.9], rx: 2.6, ry: 1.5, c: 'col', line: 0.6 },
+    ],
+    back: [
+      { s: 'box', p: [-3.5, -16.9], w: 7, h: 6.2, c: 'deep', r: 0.5, line: 0.7 },
+      { s: 'poly', pts: [[-1.8, -16.9], [-1.8, -10.7]], c: 'col', line: 0.6, open: true },
+      { s: 'poly', pts: [[1.8, -16.9], [1.8, -10.7]], c: 'col', line: 0.6, open: true },
+      { s: 'slab', a: [-4.2, -18], b: [4.2, -18], w: 2.4, c: 'col' },
+      { s: 'poly', pts: [[-2.1, -19.2], [-2.1, -16.8]], c: 'ink', line: 0.6, open: true },
+      { s: 'poly', pts: [[2.1, -19.2], [2.1, -16.8]], c: 'ink', line: 0.6, open: true },
+    ],
+  },
+  assault: {
+    name: 'Assault pack (modern)', fits: 'pack', on: 'pack', len: 0,
+    side: [
+      { s: 'box', p: [-6, -7.6], w: 4, h: 6.8, c: 'deep', r: 1, line: 0.7 },
+      { s: 'poly', pts: [[-5.5, -5.6], [-2.5, -5.6]], c: 'col', line: 0.45, open: true },
+      { s: 'poly', pts: [[-5.5, -4.2], [-2.5, -4.2]], c: 'col', line: 0.45, open: true },
+      { s: 'poly', pts: [[-5.5, -2.8], [-2.5, -2.8]], c: 'col', line: 0.45, open: true },
+    ],
+    back: [
+      { s: 'box', p: [-3.3, -17.8], w: 6.6, h: 7.2, c: 'deep', r: 1, line: 0.7 },
+      { s: 'slab', a: [-1, -18.3], b: [1, -18.3], w: 0.7, c: 'deep' },
+      { s: 'poly', pts: [[-2.6, -15.8], [2.6, -15.8]], c: 'col', line: 0.45, open: true },
+      { s: 'poly', pts: [[-2.6, -14.4], [2.6, -14.4]], c: 'col', line: 0.45, open: true },
+      { s: 'poly', pts: [[-2.6, -13], [2.6, -13]], c: 'col', line: 0.45, open: true },
+      { s: 'poly', pts: [[-1.3, -16.2], [-1.3, -12.6]], c: 'ink', line: 0.4, open: true },
+      { s: 'poly', pts: [[0, -16.2], [0, -12.6]], c: 'ink', line: 0.4, open: true },
+      { s: 'poly', pts: [[1.3, -16.2], [1.3, -12.6]], c: 'ink', line: 0.4, open: true },
+    ],
+  },
+}
+
+// Worn kit the unit lab switches on and off (LOOK.kits.*.plates and the like), drawn in this order. front and
+// back sit on the standing body like packs, side on the hip, torso along a leaning or lying torso (x = 0 at the
+// hip, 10 at the shoulders, y across it towards the chest).
+export const WORN: Record<string, GearPiece> = {
+  plates: {
+    name: 'Plate carrier vest (modern)', fits: 'worn', on: 'body', len: 0,
+    side: [
+      { s: 'slab', a: [-0.1, -0.9], b: [0.85, -5.6], w: 7, c: 'col' },
+      { s: 'box', p: [2.4, -3.7], w: 1.5, h: 2.6, c: 'deep', r: 0.3, line: 0.55 },
+    ],
+    front: [
+      { s: 'slab', a: [-2.3, -17.3], b: [-2.3, -15.6], w: 1.3, c: 'col' },
+      { s: 'slab', a: [2.3, -17.3], b: [2.3, -15.6], w: 1.3, c: 'col' },
+      { s: 'poly', pts: [[-3.6, -16.4], [3.6, -16.4], [3.7, -11.2], [-3.7, -11.2]], c: 'col', line: 0.7 },
+      { s: 'box', p: [-2.8, -13.7], w: 1.6, h: 2.4, c: 'deep', r: 0.3, line: 0.55 },
+      { s: 'box', p: [-0.8, -13.7], w: 1.6, h: 2.4, c: 'deep', r: 0.3, line: 0.55 },
+      { s: 'box', p: [1.2, -13.7], w: 1.6, h: 2.4, c: 'deep', r: 0.3, line: 0.55 },
+    ],
+    back: [
+      { s: 'slab', a: [-2.3, -17.3], b: [-2.3, -15.6], w: 1.3, c: 'col' },
+      { s: 'slab', a: [2.3, -17.3], b: [2.3, -15.6], w: 1.3, c: 'col' },
+      { s: 'poly', pts: [[-3.6, -16.4], [3.6, -16.4], [3.7, -11.2], [-3.7, -11.2]], c: 'col', line: 0.7 },
+      { s: 'poly', pts: [[-3, -15.2], [3, -15.2]], c: 'deep', line: 0.5, open: true },
+      { s: 'poly', pts: [[-3, -13.8], [3, -13.8]], c: 'deep', line: 0.5, open: true },
+      { s: 'poly', pts: [[-3, -12.4], [3, -12.4]], c: 'deep', line: 0.5, open: true },
+      { s: 'slab', a: [-0.9, -16.8], b: [0.9, -16.8], w: 0.7, c: 'deep' },
+    ],
+    torso: [
+      { s: 'slab', a: [1.4, 0], b: [8.6, 0], w: 6.8, c: 'col' },
+      { s: 'box', p: [3.4, 2.3], w: 1.6, h: 1.8, c: 'deep', r: 0.3, line: 0.55 },
+    ],
+  },
+  crossbelts: {
+    name: 'Crossed belts (Napoleonic)', fits: 'worn', on: 'body', len: 0,
+    side: [
+      { s: 'slab', a: [-0.9, -5.7], b: [2.3, -0.8], w: 1, c: 'light' },
+    ],
+    front: [
+      { s: 'slab', a: [-2.5, -16.1], b: [2.4, -11], w: 1, c: 'light' },
+      { s: 'slab', a: [2.5, -16.1], b: [-2.4, -11], w: 1, c: 'light' },
+      { s: 'ball', p: [0, -13.5], r: 0.75, c: 'light', line: 0.4 },
+    ],
+    back: [
+      { s: 'slab', a: [-2.5, -16.1], b: [2.4, -11], w: 1, c: 'light' },
+      { s: 'slab', a: [2.5, -16.1], b: [-2.4, -11], w: 1, c: 'light' },
+    ],
+    torso: [
+      { s: 'slab', a: [9.2, -2.1], b: [1.2, 2.1], w: 1.1, c: 'light' },
+      { s: 'slab', a: [9.2, 2.1], b: [1.2, -2.1], w: 1.1, c: 'light' },
+      { s: 'ball', p: [5.2, 0], r: 0.7, c: 'light', line: 0.4 },
+    ],
+  },
+  bandolier: {
+    name: 'Ammo bandolier', fits: 'worn', on: 'body', len: 0,
+    side: [
+      { s: 'slab', a: [-0.9, -5.7], b: [2.3, -0.6], w: 1.4, c: 'deep' },
+      { s: 'ball', p: [0.7, -3.25], r: 0.45, c: 'light' },
+    ],
+    front: [
+      { s: 'slab', a: [-2.5, -16.1], b: [2.5, -10.9], w: 1.4, c: 'deep' },
+      { s: 'ball', p: [-1.25, -14.8], r: 0.45, c: 'light' },
+      { s: 'ball', p: [0, -13.5], r: 0.45, c: 'light' },
+      { s: 'ball', p: [1.25, -12.2], r: 0.45, c: 'light' },
+    ],
+    back: [
+      { s: 'slab', a: [2.5, -16.1], b: [-2.5, -10.9], w: 1.4, c: 'deep' },
+      { s: 'ball', p: [1.25, -14.8], r: 0.45, c: 'light' },
+      { s: 'ball', p: [0, -13.5], r: 0.45, c: 'light' },
+      { s: 'ball', p: [-1.25, -12.2], r: 0.45, c: 'light' },
+    ],
+    torso: [
+      { s: 'slab', a: [9.2, -2.1], b: [1.2, 2.1], w: 1.4, c: 'deep' },
+      { s: 'ball', p: [6.8, -0.84], r: 0.45, c: 'light' },
+      { s: 'ball', p: [4.8, 0.21], r: 0.45, c: 'light' },
+      { s: 'ball', p: [2.8, 1.26], r: 0.45, c: 'light' },
+    ],
+  },
+  pouches: {
+    name: 'Belt pouches', fits: 'worn', on: 'body', len: 0,
+    side: [
+      { s: 'slab', a: [-2.6, -0.8], b: [2.8, -1.1], w: 0.8, c: 'deep' },
+      { s: 'box', p: [0.9, -2.4], w: 1.6, h: 1.8, c: 'deep', r: 0.3, line: 0.6 },
+    ],
+    front: [
+      { s: 'slab', a: [-3, -11.1], b: [3, -11.1], w: 0.8, c: 'deep' },
+      { s: 'box', p: [-2.5, -12.4], w: 1.5, h: 1.7, c: 'deep', r: 0.3, line: 0.6 },
+      { s: 'box', p: [1, -12.4], w: 1.5, h: 1.7, c: 'deep', r: 0.3, line: 0.6 },
+    ],
+    back: [
+      { s: 'slab', a: [-3, -11.1], b: [3, -11.1], w: 0.8, c: 'deep' },
+      { s: 'box', p: [-0.8, -12.4], w: 1.5, h: 1.7, c: 'deep', r: 0.3, line: 0.6 },
+    ],
+    torso: [
+      { s: 'slab', a: [1, -2.4], b: [1, 2.4], w: 0.8, c: 'deep' },
+      { s: 'box', p: [1, -0.06], w: 1.6, h: 1.8, c: 'deep', r: 0.3, line: 0.6 },
+    ],
+  },
+  canteen: {
+    name: 'Canteen', fits: 'worn', on: 'body', len: 0,
+    side: [
+      { s: 'ell', p: [-2.4, -0.4], rx: 1.1, ry: 1.5, c: 'deep', line: 0.6 },
+    ],
+    front: [
+      { s: 'ell', p: [3.5, -10.7], rx: 1.1, ry: 1.5, c: 'deep', line: 0.6 },
+    ],
+    back: [
+      { s: 'ell', p: [-3.5, -10.7], rx: 1.1, ry: 1.5, c: 'deep', line: 0.6 },
+    ],
+    torso: [
+      { s: 'ell', p: [1, -2.5], rx: 1.1, ry: 1.5, c: 'deep', line: 0.6 },
+    ],
+  },
+  radio: {
+    name: 'Field radio', fits: 'worn', on: 'body', len: 0,
+    side: [
+      { s: 'box', p: [-5.6, -7.6], w: 3.4, h: 5.6, c: 'deep', r: 0.8, line: 0.7 },
+      { s: 'poly', pts: [[-4.6, -7.6], [-6.8, -16.5]], c: 'ink', line: 0.6, open: true },
+    ],
+    front: [
+      { s: 'poly', pts: [[2.4, -17], [3.4, -27.5]], c: 'ink', line: 0.6, open: true },
+    ],
+    back: [
+      { s: 'box', p: [-2.7, -20.2], w: 5.4, h: 7, c: 'deep', r: 0.8, line: 0.7 },
+      { s: 'ball', p: [-1.1, -18.6], r: 0.6, c: 'col' },
+      { s: 'ball', p: [1.1, -18.6], r: 0.6, c: 'col' },
+      { s: 'poly', pts: [[1.8, -20.2], [2.8, -29.5]], c: 'ink', line: 0.6, open: true },
+    ],
+  },
+}
