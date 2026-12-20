@@ -1035,7 +1035,8 @@ export class Sim {
         this.blast = { x: r.sx, y: r.sy, run: null, kills: 0, side: r.side }
         this.damage(tgt, W.damage * (tgt.armored ? W.vsArmor : 1), 'burst', shooter ?? null)
         this.blast = null
-        if (before && !tgt.alive && tgt.armored) this.stats.bazookaTankKills++
+        // Tank buster: only rockets fired by khaki (allies too) count, never the enemy's rockets killing khaki tanks
+        if (before && !tgt.alive && tgt.armored && r.side === 'khaki') this.stats.bazookaTankKills++
       }
       this.explode(cx, cy, W.splash ?? 0, W.splashDamage ?? 0, { k: 'rocket', kills: 0, left: 1 }, 0.5, r.side, true)
     }
