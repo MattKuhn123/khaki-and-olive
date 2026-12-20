@@ -6,7 +6,7 @@
 <title>Khaki and Olive</title>
 <!-- installable app: home-screen icon, full-screen launch, offline play (public/manifest.webmanifest, public/sw.js) -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#1b1d16">
+<meta name="theme-color" content="%THEME_TABLE%">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -14,18 +14,12 @@
 <meta name="apple-mobile-web-app-title" content="Khaki &amp; Olive">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Special+Elite&family=Permanent+Marker&family=Barlow+Condensed:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<!-- theme fonts and colours: src/data/theme.ts, written in by vite.config.ts -->
+<link rel="stylesheet" data-theme-fonts href="%THEME_FONTS%">
+<style>%THEME_VARS%</style>
 <style>
 /* Layout: a commander's map table. The battlefield fills the left, the order console docks on the right and stacks under the map on phones. One deliberate dark look. */
-:root{
-  --table:#1b1d16; --panel:#24271d; --panel-2:#2d3125; --line:#41463a; --text:#ebe4cf; --muted:#a29c86;
-  --khaki:#cdb47b; --khaki-deep:#8f7a48; --olive:#71813f; --olive-deep:#4a5629; --olive-text:#b9c98a;
-  --alert:#e27a3b; --ink:#231f12;
-  --f-display:"Saira Stencil One","Arial Black",Impact,sans-serif;
-  --f-body:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
-  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
-  color-scheme:dark;
-}
+:root{color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{height:100%}

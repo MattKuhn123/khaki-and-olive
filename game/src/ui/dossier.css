@@ -2,10 +2,7 @@
    stencil headings, rubber stamps and grease pencil (blue = khaki, red = olive). The battle screen
    keeps its layout and only changes dress: tape, paper tags, a typed radio strip, manila squad cards. */
 :root{
-  --paper:#ece0bd; --paper-2:#f3ecd6; --manila:#d9c79a; --manila-2:#bfae82; --pencil-k:#2f5d8a; --pencil-o:#b0362a;
-  --ink-2:#5a4c2e; --rule:#8f7a48;
-  --f-type:"Special Elite","Courier New",ui-monospace,monospace;
-  --f-pencil:"Permanent Marker","Comic Sans MS",cursive;
+  /* paper, manila, pencil colours and the type/pencil fonts: src/data/theme.ts */
   /* struck metal for earned medals: a lit spot top-left fading to a dark rim */
   --m-b:radial-gradient(circle at 34% 30%,#f6d2a8 0 10%,#c98e55 34%,#9a5f2e 70%,#6e3f1a);
   --m-s:radial-gradient(circle at 34% 30%,#ffffff 0 10%,#d6d8d6 34%,#9ea2a0 70%,#6d706e);
