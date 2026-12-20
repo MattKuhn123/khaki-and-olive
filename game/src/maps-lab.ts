@@ -13,7 +13,7 @@ import { loadPlans, needsWho, PlanBot, storePlans, type Do, type Plan, type Step
 import { inTargetLength, measuredTier, TIER_LABEL, TIERS, TOOLKIT, type Tier } from './sim/difficulty'
 import type { LabGame } from './bot/lab-games'
 import { BRIEFINGS, type Briefing, type Mark, type MarkSide } from './data/briefings'
-import { MAPS, oliveSteps, PROP_KINDS, type Biome, type CustomMap, type GarrisonSpec, type MapBase, type OliveDo, type OliveStep, type OliveWhen, type OliveWho, type Prop, type PropKind } from './data/maps'
+import { forceMen, MAPS, oliveSteps, PROP_KINDS, type Biome, type CustomMap, type GarrisonSpec, type MapBase, type OliveDo, type OliveForce, type OliveStep, type OliveWhen, type OliveWho, type Prop, type PropKind } from './data/maps'
 import { dropPitch, labMaps } from './data/maplab-save'
 import { MAP_SIZE, overRecommended, resizeMap, resizeMarks } from './data/map-size'
 import { POWERS } from './data/powers'
@@ -926,7 +926,7 @@ function pickedPane() {
     h += num('fx', 'Across (x)', o.x, { was: was?.x }) + num('fy', 'Down (y)', o.y, { was: was?.y })
     if ('w' in o) h += num('fw', 'Width', o.w, { min: 6 }) + num('fh', 'Height', o.h, { min: 6 })
     else h += num('fr', o.k === 'flak' ? 'Reach (red circle)' : 'Radius', o.r, { min: 4 })
-    if (o.k === 'pill') h += `<div class="row"><label for="fcrew">Crew<small>${STATS.pillbox.crew} men who never leave it. MG: send a tank. Bazookas: pin them with MGs, then rush. Flamers burn out either.</small></label><select id="fcrew"><option value="mg" ${o.crew === 'mg' ? 'selected' : ''}>Machine gun</option><option value="bazooka" ${o.crew === 'bazooka' ? 'selected' : ''}>Bazookas</option></select></div>`
+    if (o.k === 'pill') h += `<div class="row"><label for="fcrew">Crew<small>${STATS.pillbox.crew} men who never leave it. MG: send a tank. Bazookas: pin them with MGs, then rush. Flamers burn out either.</small></label><select id="fcrew">${Object.entries(STATS.units).filter(([, u]) => u.armor !== 'armor').map(([k, u]) => `<option value="${k}" ${o.crew === k ? 'selected' : ''}>${u.name}</option>`).join('')}</select></div>`
     if (o.k === 'pill') h += `<div class="row"><label for="fblow">Engineers can blow it up<small>Pick engineers and hold on it: it goes up with its crew.</small></label><input type="checkbox" id="fblow" ${o.blow ? 'checked' : ''}></div>`
     if (o.k === 'pill') h += `<div class="row"><label for="fslit">Fires out of its slit only<small>The crew only shoot south, out of the gun slit, ${Math.round(STATS.pillbox.arc * 180 / Math.PI)}° either side. Men coming from behind or the side are safe from it. Off: it fires all round.</small></label><input type="checkbox" id="fslit" ${o.slit ? 'checked' : ''}></div>`
     if (o.k === 'flak') h += `<p class="note">${STATS.flak.crew} olive riflemen work it. While one lives, each plane, supply drop or UAV called inside the circle is shot down ${Math.round(STATS.flak.shootDown * 100)}% of the time, and gunships take fire. Artillery still works. Shells, rockets or an engineer's charge wreck it; killing the crew silences it.</p>`
@@ -1144,7 +1144,7 @@ function newOWhen(k: OliveWhen['k'], prev: OliveWhen, i: number): OliveWhen {
   return { k: 'targets', n: 1 }
 }
 function newOWho(k: OliveWho['k'], i: number): OliveWho {
-  if (k === 'new') return { k, from: 0, rifles: 6, mg: 1, bazooka: 0, tanks: 0 }
+  if (k === 'new') return { k, from: 0, men: [{ k: 'rifle', n: 6 }, { k: 'mg', n: 1 }] }
   if (k === 'squad') return { k, name: oliveNames()[0] ?? '' }
   if (k === 'step') return { k, step: i > 0 ? i - 1 : 1 }
   return { k: 'garrisons' }
@@ -1173,7 +1173,9 @@ function oliveRow(st: OliveStep, i: number, n: number, was: OliveStep | undefine
   let hp = ''
   if (who?.k === 'new') {
     const north = (c.entries[who.from]?.y ?? 0) < 80
-    hp = `${(['rifles', 'mg', 'bazooka', 'tanks'] as const).map(f => `<label class="inl" style="gap:3px">${{ rifles: 'Rifle', mg: 'MG', bazooka: 'Baz', tanks: 'Tank' }[f]}<input class="n" style="width:42px" type="number" min="0" max="30" data-f="${f}" value="${who[f]}"></label>`).join('')}
+    // the force's men: any unit the game has, as many rows as you like (one of the first row's kind walks in front)
+    const units = Object.entries(STATS.units)
+    hp = `${forceMen(who).map((e, j) => `<span class="inl" style="gap:3px"><input class="n" style="width:42px" type="number" min="0" max="30" data-mn="${j}" value="${e.n}" aria-label="How many"> × <select data-mk="${j}" aria-label="Unit">${units.map(([k, u]) => opt(k, u.name, k === e.k)).join('')}${STATS.units[e.k] ? '' : opt(e.k, `${e.k} (not in the game)`, true)}</select><button type="button" class="mini" data-mdel="${j}" title="Take this row out">✕</button></span>`).join('')}<button type="button" class="mini" data-madd title="Another kind of unit in this force">+ Unit</button>
       <label class="inl">Entry <select data-f="from">${c.entries.map((_, k) => opt(String(k), String(k + 1), k === who.from)).join('')}</select></label>
       <label class="inl" ${!north && !who.truck ? 'title="Only from an entry on the north edge"' : ''}><input type="checkbox" data-f="truck" ${who.truck ? 'checked' : ''} ${!north && !who.truck ? 'disabled' : ''}> Truck</label>
       <label class="inl"><input type="checkbox" data-f="mortars" ${st.mortars ? 'checked' : ''}> Mortars</label>`
@@ -1251,6 +1253,12 @@ function olivePane() {
       else { const x = Number(v); if (Number.isFinite(x)) o[f] = Math.max(f === 'wait' ? 0 : f === 'n' ? 1 : 0, Math.min(f === 'wait' ? 3600 : 30, Math.round(x))) }
       redo()
     }))
+    // a fresh force's men rows (an old draft's four numbers turn into rows on the first change)
+    const menOf = () => { const w = st.who as OliveForce; const m = forceMen(w).map(e => ({ ...e })); for (const f of ['rifles', 'mg', 'bazooka', 'tanks']) delete (w as any)[f]; w.men = m; return m }
+    row.querySelectorAll<HTMLInputElement>('[data-mn]').forEach(el => el.addEventListener('change', () => { const x = Number(el.value); if (Number.isFinite(x)) menOf()[+el.dataset.mn!].n = Math.max(0, Math.min(30, Math.round(x))); redo() }))
+    row.querySelectorAll<HTMLSelectElement>('[data-mk]').forEach(el => el.addEventListener('change', () => { menOf()[+el.dataset.mk!].k = el.value; redo() }))
+    row.querySelectorAll<HTMLElement>('[data-mdel]').forEach(el => el.addEventListener('click', () => { menOf().splice(+el.dataset.mdel!, 1); redo() }))
+    row.querySelector<HTMLElement>('[data-madd]')?.addEventListener('click', () => { const m = menOf(); m.push({ k: Object.keys(STATS.units).find(k => !m.some(e => e.k === k)) ?? 'rifle', n: 1 }); redo() })
     row.querySelectorAll<HTMLInputElement>('[data-ob]').forEach(el => el.addEventListener('change', () => {
       const b: [string, string] = [...(st.banner ?? ['', ''])] as [string, string]; b[+el.dataset.ob!] = el.value.trim().slice(0, 80)
       if (b[0] || b[1]) st.banner = b; else delete st.banner
@@ -1882,7 +1890,7 @@ function newMap(biome: Biome): CustomMap {
     anchors: { rally: { x: 750, y: 880 }, rifles1: { x: 670, y: 870 }, rifles2: { x: 830, y: 870 } },
     tape: { x: 600, y: 800, w: 300, h: 140 },
     garrisons: [{ name: 'Olive squad 1', key: 'X', men: [{ k: 'rifle', x: 724, y: 300 }, { k: 'rifle', x: 750, y: 290 }, { k: 'rifle', x: 776, y: 300 }] }],
-    olive: [{ when: { k: 'time', t: 120 }, who: { k: 'new', from: 0, rifles: 4, mg: 0, bazooka: 0, tanks: 0 }, do: { k: 'goal' } }],
+    olive: [{ when: { k: 'time', t: 120 }, who: { k: 'new', from: 0, men: [{ k: 'rifle', n: 4 }] }, do: { k: 'goal' } }],
     entries: [{ x: 750, y: 15 }],
     goal: { type: 'hold', survive: 600, road: 0, trucks: 3, need: 2, targets: [] },
     briefing: { intro: 'Take the objective and hold it.', tip: '' },

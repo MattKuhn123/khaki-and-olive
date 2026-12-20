@@ -20,7 +20,7 @@ export interface Obstacle {
   /** engineers can blow it up (a building) */
   blow?: boolean
   /** a pillbox (an enterable building): what its crew carries */
-  pill?: 'mg' | 'bazooka'
+  pill?: string // a pillbox: the unit kind of its crew
   /** a pillbox whose crew only fire out of the slit in its front (south) wall */
   slit?: boolean
   /** a flak gun (k 'post', post 'aa'): how far it reaches */
