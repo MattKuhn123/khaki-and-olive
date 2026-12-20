@@ -20,7 +20,7 @@
 // first of two handles). lit = only while firing.
 
 export type GearPt = [number, number] | [number, number, number]
-export type GearShape = { lit?: boolean; k?: number; name?: string } & (
+export type GearShape = { lit?: boolean; k?: number; name?: string; o?: number } & (
   | { s: 'slab'; a: GearPt; b: GearPt; w: number; c?: string }
   | { s: 'bar'; a: GearPt; b: GearPt; w: number; c?: string }
   | { s: 'ball'; p: GearPt; r: number; c?: string; line?: number }

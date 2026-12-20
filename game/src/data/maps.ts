@@ -67,11 +67,9 @@ export interface PaintArea { k: 'marsh' | 'water' | 'paved'; pts: Pt[] }
  *  sappers: olive sapper teams come for the bridge at these times (seconds in), walking in at wave entry
  *  `from`. Olive standing on it with no khaki near sets a charge; heavy shelling can bring it down too. */
 export interface Crossing { k: 'ford' | 'bridge'; x: number; y: number; r: number; blow?: boolean; broken?: boolean; sappers?: { at: number[]; from: number } }
-/** Everyday things from a yard or a house, painted into the ground as quiet scenery (looks only: nobody
- *  can pick them out on the map, no radio or briefing mentions them, no marker, no prize).
- *  Relics are small (cap, button, match, coin); the rest are wrong-sized landscape (ring, groove, marble, can). */
-export const PROP_KINDS = ['cap', 'button', 'match', 'coin', 'ring', 'groove', 'marble', 'can'] as const
-export type PropKind = typeof PROP_KINDS[number]
+/** Scenery painted into the ground (looks only); the kinds and how they look are in data/props.ts. */
+/** A prop's kind: a key of PROPS in data/props.ts (each pack has its own list). */
+export type PropKind = string
 /** One everyday object: r is its size in map px (half its length for a match or a groove), a its turn in degrees. */
 export interface Prop { k: PropKind; x: number; y: number; r: number; a: number }
 /** Something khaki has to blow up (the destroy goal). */

@@ -17,7 +17,7 @@ import { DT, Sim } from './sim/sim'
 import type { Side } from './sim/types'
 import { mountLabNav } from './ui/lab-nav'
 import { keyEdits, wireSend, type Edit } from './ui/lab-send'
-import { attachGearEditor, buildGearPanel, drawGearEditor, drawGearPreview, gearCount, gearDiff, gearEdits, gearTag, GEAR_ID, loadGear, mountGear, resetGear } from './gear-maker'
+import { attachGearEditor, buildGearPanel, drawGearEditor, drawGearPreview, gearPrevTag, gearCount, gearDiff, gearEdits, gearTag, GEAR_ID, loadGear, mountGear, resetGear } from './gear-maker'
 mountLabNav('units')
 loadGear() // before anything reads the gear lists: saved new pieces show up in the menus
 
@@ -179,7 +179,7 @@ function buildRoster() {
   rules.innerHTML = '<b>Fight rules</b><span class="ut">every unit</span>'
   rules.addEventListener('click', () => pick(RULES)); box.appendChild(rules)
   const gear = document.createElement('button'); gear.type = 'button'; gear.className = 'ucard army'; gear.dataset.id = GEAR_ID; gear.setAttribute('aria-pressed', String(sel === GEAR_ID))
-  gear.innerHTML = '<b>Gear maker</b><span class="ut">every weapon, hat, pack, tank</span>'
+  gear.innerHTML = '<b>Gear maker</b><span class="ut">every weapon, hat, pack, tank, map prop</span>'
   gear.addEventListener('click', () => pick(GEAR_ID)); box.appendChild(gear)
   for (const id of Object.keys(T.units)) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'ucard'; b.dataset.id = id; b.setAttribute('aria-pressed', String(id === sel))
@@ -676,7 +676,7 @@ let last = performance.now(), acc = 0
 function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now
   if (sel === GEAR_ID) {
-    drawGearEditor($('gearedit') as HTMLCanvasElement); drawGearPreview($('gearprev') as HTMLCanvasElement, now / 1000); $('geartag').textContent = gearTag()
+    drawGearEditor($('gearedit') as HTMLCanvasElement); drawGearPreview($('gearprev') as HTMLCanvasElement, now / 1000); $('geartag').textContent = gearTag(); $('gearprevtag').textContent = gearPrevTag()
     requestAnimationFrame(frame); return
   }
   if (!document.hidden) { acc += dt * (testMode ? speed : 1); let n = 0; while (acc >= DT && n < 40) { if (!sim.over) sim.tick(DT); acc -= DT; n++ } if (n >= 40) acc = 0 }

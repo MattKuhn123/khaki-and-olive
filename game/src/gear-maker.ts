@@ -4,12 +4,15 @@
 // a copy that shows up in the soldiers' menus. Changes stay in this browser until Send to game.
 import { GEAR, HATS, HULLS, PACKS, TANK_KIT, TURRETS, WORN, type GearPiece, type GearPt, type GearShape, type VehiclePart, type VPt, type VShape } from './data/gear'
 import { LOOK } from './data/look'
+import { PROPS } from './data/props'
+import { BIOMES } from './data/biomes'
+import { drawPropShapes, propColor } from './render/props'
 import { drawSheet } from './look-panel'
 import * as F from './render/figures'
 import type { Edit } from './ui/lab-send'
 
 export const GEAR_ID = '@gear' // the roster entry
-type Lib = 'GEAR' | 'HATS' | 'PACKS' | 'WORN' | 'TURRETS' | 'HULLS' | 'TANK_KIT'
+type Lib = 'GEAR' | 'HATS' | 'PACKS' | 'WORN' | 'TURRETS' | 'HULLS' | 'TANK_KIT' | 'PROPS'
 type Obj = Record<string, any>
 // newOk: a copy can be worn (soldiers pick weapons, hats, packs and turrets by name; straps, hulls and
 // tank extras are switched on by name in the code, so a new one would never show)
@@ -21,6 +24,7 @@ const LIBS: { id: Lib; name: string; rec: Obj; vehicle: boolean; newOk: boolean 
   { id: 'TURRETS', name: 'Tank turrets', rec: TURRETS, vehicle: true, newOk: true },
   { id: 'HULLS', name: 'Tank hull', rec: HULLS, vehicle: true, newOk: false },
   { id: 'TANK_KIT', name: 'Tank extras', rec: TANK_KIT, vehicle: true, newOk: false },
+  { id: 'PROPS', name: 'Map props (scenery)', rec: PROPS, vehicle: false, newOk: true },
 ]
 const libOf = (id: Lib) => LIBS.find(l => l.id === id)!
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v))
@@ -47,7 +51,7 @@ export function resetGear() {
 /** Send to game: each changed or new piece goes whole into data/gear.ts */
 export function gearEdits(): Edit[] {
   const out: Edit[] = []
-  for (const [lib, o] of Object.entries(gearDiff())) for (const [k, v] of Object.entries(o ?? {})) out.push({ file: 'src/data/gear.ts', path: [lib, k], value: v })
+  for (const [lib, o] of Object.entries(gearDiff())) for (const [k, v] of Object.entries(o ?? {})) out.push({ file: lib === 'PROPS' ? 'src/data/props.ts' : 'src/data/gear.ts', path: [lib, k], value: v })
   return out
 }
 
@@ -57,10 +61,12 @@ try { Object.assign(ed, JSON.parse(localStorage.getItem(STORE + '-at') || '{}'))
 const remember = () => { try { localStorage.setItem(STORE + '-at', JSON.stringify(ed)) } catch (_) { /* */ } }
 const lib = () => libOf(ed.lib)
 const piece = (): Obj => lib().rec[ed.key] ?? lib().rec[(ed.key = Object.keys(lib().rec)[0])]
+/** a map prop: flat scenery seen from above, in the ground's own colours */
+const isProp = () => ed.lib === 'PROPS'
 const isBack = () => ed.lib === 'GEAR' && piece().on === 'back'
 /** the views a piece has, with their names */
 function viewsOf(): [string, string][] {
-  if (lib().vehicle) return [['shapes', 'Seen from above']]
+  if (lib().vehicle || isProp()) return [['shapes', 'Seen from above']]
   if (ed.lib === 'GEAR') return isBack() ? [['side', 'Side'], ['rear', 'Back'], ['end', 'Front (peeking out)']]
     : [['side', 'Side'], ['top', 'From above'], ['end', 'Muzzle at you'], ['low', 'Lying down, muzzle at you'], ['rear', 'Back end at you']]
   if (ed.lib === 'HATS') return [['side', 'Side'], ['front', 'Front'], ['back', 'Back']]
@@ -70,7 +76,7 @@ function viewsOf(): [string, string][] {
 // a held piece's side and top views run along its length; everything else is drawn round a point
 const lineView = () => ed.lib === 'GEAR' && !isBack() && (ed.view === 'side' || ed.view === 'top')
 const list = (): (GearShape | VShape)[] => {
-  const p = piece(); if (lib().vehicle) return p.shapes
+  const p = piece(); if (lib().vehicle || isProp()) return p.shapes
   if (!p[ed.view]) p[ed.view] = []
   return p[ed.view]
 }
@@ -81,6 +87,7 @@ let S = 10, OX = 0, OY = 0 // pixels per unit, screen position of (0, 0)
 function frameOf(): { cx: number; cy: number; span: number } {
   const p = piece()
   if (lib().vehicle) return { cx: 0, cy: 0, span: ed.lib === 'HULLS' ? 46 : 30 }
+  if (isProp()) return { cx: 0, cy: 0, span: 34 }
   if (lineView()) return { cx: p.len / 2, cy: 0, span: p.len + 12 }
   if (ed.lib === 'GEAR') return isBack() ? { cx: 0, cy: -3, span: 18 } : { cx: 0, cy: 0, span: 14 }
   if (ed.lib === 'HATS') return { cx: 0, cy: -2.5, span: 18 }
@@ -107,7 +114,7 @@ export function drawGearEditor(cv: HTMLCanvasElement) {
   if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr) }
   const ctx = cv.getContext('2d')!, f = frameOf()
   S = Math.min(r.width, r.height * 1.6) / f.span; OX = r.width / 2 - f.cx * S; OY = r.height / 2 - f.cy * S
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = BG; ctx.fillRect(0, 0, r.width, r.height)
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = isProp() ? propGround().ground.base : BG; ctx.fillRect(0, 0, r.width, r.height)
   // the grid: a line every unit, darker every five
   const x0 = Math.floor(-OX / S), x1 = Math.ceil((r.width - OX) / S), y0 = Math.floor(-OY / S), y1 = Math.ceil((r.height - OY) / S)
   for (let i = x0; i <= x1; i++) { ctx.fillStyle = i % 5 ? 'rgba(120,96,50,.13)' : 'rgba(120,96,50,.3)'; ctx.fillRect(OX + i * S, 0, 1, r.height) }
@@ -117,9 +124,15 @@ export function drawGearEditor(cv: HTMLCanvasElement) {
   if (lineView()) {
     ctx.strokeStyle = '#8a7a55'; ctx.setLineDash([7, 5]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(OX, OY); ctx.lineTo(OX + piece().len * S, OY); ctx.stroke(); ctx.setLineDash([])
     ctx.fillText('GRIP', OX - 12, OY + 18); ctx.fillText('MUZZLE', OX + piece().len * S - 20, OY + 18); ctx.fillText('↓ GROUND SIDE', OX + 4, r.height - 10)
+  } else if (isProp()) {
+    // its size: the circle the map lab's size is (half the length, for a long one)
+    ctx.strokeStyle = 'rgba(60,50,30,.45)'; ctx.setLineDash([6, 5]); ctx.lineWidth = 1.2; ctx.beginPath()
+    if (piece().long) { ctx.moveTo(OX - 10 * S, OY); ctx.lineTo(OX + 10 * S, OY) } else ctx.arc(OX, OY, 10 * S, 0, Math.PI * 2)
+    ctx.stroke(); ctx.setLineDash([]); ctx.fillText(piece().long ? 'ITS LENGTH' : 'ITS SIZE', OX - 10 * S, OY - 10.6 * S)
   } else if (!lib().vehicle) ghost(ctx, dpr, P)
   F.setCtx(ctx)
-  if (lib().vehicle) drawPlan(ctx, dpr, P)
+  if (isProp()) { ctx.setTransform(S * dpr, 0, 0, S * dpr, OX * dpr, OY * dpr); drawPropShapes(ctx, list() as GearShape[], propGround()) }
+  else if (lib().vehicle) drawPlan(ctx, dpr, P)
   else { ctx.setTransform(S * dpr, 0, 0, S * dpr, OX * dpr, OY * dpr); F.drawPieceView(piece() as GearPiece, ed.view, P, lineView()) }
   // handles: every point of the picked shape; the dragged one filled
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -188,6 +201,7 @@ export function attachGearEditor(cv: HTMLCanvasElement, onChange: () => void) {
 // ---------------- the soldier (or tank) wearing it ----------------
 /** draw the poses sheet of whoever wears the piece, with the piece put on for the moment */
 export function drawGearPreview(cv: HTMLCanvasElement, t: number) {
+  if (isProp()) { drawPropGrounds(cv); return }
   const p = piece(), kits = LOOK.kits as Obj, tank = LOOK.tank as Obj
   let who = 'rifle'; const undo: (() => void)[] = []
   const put = (o: Obj, k: string, v: unknown) => { const was = o[k]; o[k] = v; undo.push(() => { o[k] = was }) }
@@ -201,12 +215,40 @@ export function drawGearPreview(cv: HTMLCanvasElement, t: number) {
   try { drawSheet(cv, who, t) } finally { undo.reverse().forEach(f => f()) }
 }
 
+/** a prop on each kind of ground, at the size the map lab starts it at */
+function drawPropGrounds(cv: HTMLCanvasElement) {
+  const r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1)
+  if (!r.width || !r.height) return
+  if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr) }
+  const ctx = cv.getContext('2d')!, p = piece(), keys = Object.keys(BIOMES) as (keyof typeof BIOMES)[], w = r.width / keys.length
+  // as big as the map lab starts it, but never bigger than a tile
+  const k = Math.min(p.size?.[2] ?? 40, w * (p.long ? 0.42 : 0.36), r.height * 0.36) / 10
+  keys.forEach((b, i) => {
+    const L = BIOMES[b]
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = L.ground.base; ctx.fillRect(i * w, 0, w, r.height)
+    ctx.fillStyle = 'rgba(40,32,20,.6)'; ctx.font = '600 12px "Barlow Condensed", "Arial Narrow", sans-serif'; ctx.fillText(L.name.toUpperCase(), i * w + 8, r.height - 10)
+    ctx.setTransform(k * dpr, 0, 0, k * dpr, (i * w + w / 2) * dpr, (r.height / 2) * dpr)
+    drawPropShapes(ctx, p.shapes, L)
+  })
+}
+/** the ground the editor shows a prop on: the one it's made for */
+const propGround = () => BIOMES[(piece().ground as keyof typeof BIOMES) ?? 'desert'] ?? BIOMES.desert
+
 // ---------------- the shapes list, under the grid ----------------
 const KINDS: Record<string, string> = { slab: 'Slab', bar: 'Bar', ball: 'Ball', box: 'Box', ell: 'Ellipse', poly: 'Outline', block: 'Block', drum: 'Round turret', disc: 'Disc', dot: 'Dot', rod: 'Rod', gun: 'Main gun', shadow: 'Shadow' }
 const COLOR_NAME: Record<string, string> = { col: 'body', deep: 'shade', light: 'light', ink: 'line', steel: 'steel', brass: 'brass', shine: 'shine', flame: 'flame', tread: 'treads' }
-const colorOf = (g: Obj) => g.c ?? g.top ?? (g.s === 'bar' || g.s === 'rod' ? 'ink' : g.s === 'gun' ? 'deep' : 'deep')
+// a prop's colours: the ground's own, so it sits right on every map
+const PROP_COLORS: [string, string][] = [['ground', 'ground'], ['snow', 'snow or ground'], ['snowfall', 'snow, if snowy'], ['water', 'water'], ['waterEdge', 'water edge'], ['ripple', 'ripples'], ['pools', 'mud'], ['reeds', 'reeds'], ['shade', 'shadow'], ['ink', 'outline']]
+const PROP_NAMES: Record<string, string> = Object.fromEntries(PROP_COLORS)
+const colorOf = (g: Obj) => g.c ?? g.top ?? (isProp() ? (g.s === 'bar' || g.open ? 'ink' : 'shade') : g.s === 'bar' || g.s === 'rod' ? 'ink' : g.s === 'gun' ? 'deep' : 'deep')
 let listBox: HTMLElement | null = null, panelBox: HTMLElement | null = null, changedCb: () => void = () => {}
 function newShape(kind: string): Obj {
+  const g = newShapeOf(kind)
+  // a prop has no army colours: a plain grey to start, outlines and strokes in the outline colour
+  if (isProp()) g.c = g.s === 'bar' ? 'ink' : '#8d8a80'
+  return g
+}
+function newShapeOf(kind: string): Obj {
   const f = frameOf(), cx = +f.cx.toFixed(1), cy = +f.cy.toFixed(1), name = `New ${KINDS[kind].toLowerCase()}`
   switch (kind) {
     case 'slab': return { s: 'slab', a: [cx - 3, cy], b: [cx + 3, cy], w: 1.5, c: 'deep', name }
@@ -236,8 +278,8 @@ function buildList() {
   const P = LOOK.khaki as Obj
   list().forEach((g0, i) => {
     const g = g0 as Obj, row = document.createElement('div'); row.className = 'gl-row' + (i === ed.shape ? ' on' : '')
-    const c = colorOf(g), sw = P[c] ?? (c === 'steel' ? '#8c8a7c' : c === 'brass' ? '#b89a4a' : c === 'shine' ? '#fff8e6' : c === 'flame' ? '#ffaa3c' : c)
-    row.innerHTML = `<span class="gl-n">${i + 1}</span><span>${KINDS[g.s] ?? g.s}</span><span class="gl-name"><i class="sw" style="background:${sw}"></i><b></b></span><span class="gl-c">${COLOR_NAME[c] ?? c}</span>`
+    const c = colorOf(g), sw = isProp() ? propColor(c, propGround()) : P[c] ?? (c === 'steel' ? '#8c8a7c' : c === 'brass' ? '#b89a4a' : c === 'shine' ? '#fff8e6' : c === 'flame' ? '#ffaa3c' : c)
+    row.innerHTML = `<span class="gl-n">${i + 1}</span><span>${KINDS[g.s] ?? g.s}</span><span class="gl-name"><i class="sw" style="background:${sw}"></i><b></b></span><span class="gl-c">${(isProp() ? PROP_NAMES[c] : COLOR_NAME[c]) ?? c}</span>`
     row.querySelector('b')!.textContent = g.name ?? `${KINDS[g.s] ?? g.s} ${i + 1}`
     const tools = document.createElement('span'); tools.className = 'gl-tools'
     const tool = (label: string, title: string, run: () => void, off = false) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.title = title; b.disabled = off; b.addEventListener('click', e => { e.stopPropagation(); run() }); tools.appendChild(b) }
@@ -294,10 +336,10 @@ function buttons(box: HTMLElement, list: [string, () => void, boolean?][]) {
 const COLORS = (vehicle: boolean): [string, string][] => [['col', 'body'], ['deep', 'shade'], ['light', 'light'], ['ink', 'line'], ['steel', 'steel'], ['brass', 'brass'], ...(vehicle ? [['tread', 'treads'] as [string, string]] : [['shine', 'shine'], ['flame', 'flame']] as [string, string][])]
 function colorPicker(box: HTMLElement, label: string, get: () => string, set: (v: string) => void, vehicle: boolean) {
   h(box, label)
-  const opts = COLORS(vehicle), c = document.createElement('div'); c.className = 'chips'; box.appendChild(c)
+  const opts = isProp() ? PROP_COLORS : COLORS(vehicle), c = document.createElement('div'); c.className = 'chips'; box.appendChild(c)
   for (const [v, t] of opts) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', String(get() === v)); b.addEventListener('click', () => { set(v); edited(true) }); c.appendChild(b) }
   const own = document.createElement('input'); own.type = 'color'; own.title = 'Its own colour: stays the same in both armies'
-  own.value = /^#[0-9a-f]{6}$/i.test(get()) ? get() : '#222222'; own.addEventListener('change', () => { set(own.value); edited(true) }); c.appendChild(own)
+  own.value = /^#[0-9a-f]{6}$/i.test(get()) ? get() : '#222222'; if (isProp()) own.title = 'Its own colour, the same on every ground'; own.addEventListener('change', () => { set(own.value); edited(true) }); c.appendChild(own)
 }
 
 export function buildGearPanel(box: HTMLElement, onChange: () => void) {
@@ -309,7 +351,7 @@ export function buildGearPanel(box: HTMLElement, onChange: () => void) {
   buttons(box, [
     ['Save as new piece', () => {
       let n = 1; while (`custom${n}` in L.rec) n++
-      L.rec[`custom${n}`] = { ...clone(p), name: `${p.name} (copy)` }; ed.key = `custom${n}`; edited(true)
+      L.rec[`custom${n}`] = { ...clone(p), name: `${p.name} (copy)` }; if (isProp()) delete L.rec[`custom${n}`].ground; ed.key = `custom${n}`; edited(true)
     }, !L.newOk],
     [isNewPiece ? 'Delete piece' : 'Reset piece', () => {
       if (isNewPiece) { delete L.rec[ed.key]; ed.key = Object.keys(L.rec)[0] } else L.rec[ed.key] = clone(DEFAULT[ed.lib][ed.key])
@@ -321,8 +363,23 @@ export function buildGearPanel(box: HTMLElement, onChange: () => void) {
   if (ed.lib === 'GEAR' && p.on === 'hands') {
     select(box, 'Who can carry it', [['rifle', 'Rifleman'], ['mg', 'Machine gunner'], ['bazooka', 'Bazookaman'], ['engineer', 'Engineer'], ...(p.fits === 'flame' ? [['flame', 'Flamer (his wand)'] as [string, string]] : [])], () => p.fits, v => { p.fits = v; edited(true) })
   }
+  if (isProp()) {
+    h(box, 'On the map', 'The map lab offers every prop here. Sizes are in map pixels.')
+    const sz = p.size as number[]
+    slider(box, 'Smallest size', () => sz[0], v => { sz[0] = v; sz[1] = Math.max(sz[1], v); sz[2] = Math.max(sz[2], v) }, 4, 400, 2)
+    slider(box, 'Largest size', () => sz[1], v => { sz[1] = v; sz[0] = Math.min(sz[0], v); sz[2] = Math.min(sz[2], v) }, 4, 600, 2)
+    slider(box, 'Size it starts at', () => sz[2], v => { sz[2] = Math.max(sz[0], Math.min(sz[1], v)) }, 4, 600, 2)
+    select(box, 'Waits in the Prop tool on', [['', 'No ground (pick it from the menu)'], ['desert', 'Desert'], ['swamp', 'Swamp'], ['alpine', 'Alpine'], ['urban', 'Town']], () => p.ground ?? '', v => {
+      // one prop per ground: another that waited there steps aside
+      if (v) { for (const q of Object.values(L.rec) as Obj[]) if (q !== p && q.ground === v) delete q.ground; p.ground = v } else delete p.ground
+      edited(true)
+    })
+    check(box, 'Long: drawn along a line (its size is half its length)', () => !!p.long, v => { if (v) p.long = true; else delete p.long })
+    check(box, 'Hollow: picked in the map lab by its rim only', () => !!p.hollow, v => { if (v) p.hollow = true; else delete p.hollow })
+    text(box, 'A word on it in the map lab', () => p.note ?? '', v => { if (v) p.note = v; else delete p.note })
+  }
   if (lineView() || (ed.lib === 'GEAR' && p.on !== 'back')) slider(box, 'Length it is drawn at', () => p.len, v => { p.len = v }, 2, 30, 0.5)
-  if (!L.vehicle) {
+  if (!L.vehicle && !isProp()) {
     h(box, 'View')
     chips(box, viewsOf(), () => ed.view, v => { ed.view = v; ed.shape = 0; ed.point = -1; rebuild() })
     const others = viewsOf().filter(([v]) => v !== ed.view && (p[v]?.length ?? 0) > 0)
@@ -359,7 +416,8 @@ export function buildGearPanel(box: HTMLElement, onChange: () => void) {
   if (g.s === 'ell' || g.s === 'poly') check(box, 'Just the line, not filled', () => !!g.open, v => { if (v) g.open = true; else delete g.open })
   if (g.s === 'ell') check(box, 'Close an arc with a straight edge', () => !!g.close, v => { if (v) g.close = true; else delete g.close })
   if (colorOf(g) === 'shine' || (g.s === 'drum')) num('Shine brightness', 'k', 0, 2, 0.05)
-  if (!L.vehicle) check(box, 'Only while firing', () => !!g.lit, v => { if (v) g.lit = true; else delete g.lit })
+  if (isProp()) slider(box, 'Opacity', () => g.o ?? 1, v => { if (v >= 1) delete g.o; else g.o = v }, 0.05, 1, 0.05)
+  if (!L.vehicle && !isProp()) check(box, 'Only while firing', () => !!g.lit, v => { if (v) g.lit = true; else delete g.lit })
   if (g.s === 'poly') {
     buttons(box, [
       ['Add a point', () => { const i = ed.point >= 0 ? ed.point : g.pts.length - 1, a = g.pts[i], b = g.pts[(i + 1) % g.pts.length]; g.pts.splice(i + 1, 0, [+((a[0] + b[0]) / 2).toFixed(2), +((a[1] + b[1]) / 2).toFixed(2), ...(a[2] ? [a[2]] : [])]); ed.point = i + 1; edited(true) }],
@@ -389,4 +447,6 @@ export function mountGear(listEl: HTMLElement, tagEl: HTMLElement) {
   paintPoint = () => { tagEl.textContent = `${piece().name} · ${(viewsOf().find(([v]) => v === ed.view) ?? ['', ''])[1]} · drag a point` }
   paintPoint(); buildList()
 }
+/** the tag over the preview */
+export const gearPrevTag = () => isProp() ? 'On every ground, at its start size' : 'On the soldier, live'
 export function gearTag() { return `${piece().name} · ${lib().vehicle ? 'seen from above' : (viewsOf().find(([v]) => v === ed.view) ?? ['', ''])[1].toLowerCase()} · drag a point` }
