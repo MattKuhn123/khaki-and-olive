@@ -1,0 +1,52 @@
+/* Panel styles (theme.ts `panel`, set as data-panel on <html>): the shape of the menus and panels.
+   'folder' is dossier.css as it is. 'console' and 'parchment' reshape it here; every colour still
+   comes from the theme variables, so the theme lab can recolour any style.
+   Drafts Matt approved 2026-12-20: project files screens/theme-lab/. */
+
+/* ---------- console: glass screens, cut corners, glow ---------- */
+[data-panel="console"]{--glow:color-mix(in srgb,var(--pencil-k) 45%,transparent);--glow-o:color-mix(in srgb,var(--pencil-o) 45%,transparent);--cut:14px}
+[data-panel="console"] #ms.dossier,[data-panel="console"] #brief.dossier,[data-panel="console"] #qm.dossier,[data-panel="console"] .modal.dossier{background:
+  linear-gradient(color-mix(in srgb,var(--pencil-k) 7%,transparent) 1px,transparent 1px) 0 0/24px 24px,
+  linear-gradient(90deg,color-mix(in srgb,var(--pencil-k) 7%,transparent) 1px,transparent 1px) 0 0/24px 24px,
+  radial-gradient(ellipse at 50% 40%,var(--desk-1),var(--desk-2) 80%)}
+[data-panel="console"] :is(#ms,#brief,#qm,.modal) .sheet,[data-panel="console"] .folder{background:linear-gradient(180deg,color-mix(in srgb,var(--pencil-k) 6%,transparent),transparent 40%),var(--paper);border:1px solid var(--rule);border-radius:0;clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut));box-shadow:inset 0 0 24px color-mix(in srgb,var(--pencil-k) 12%,transparent)}
+[data-panel="console"] .ftab,[data-panel="console"] .clipmap::before{display:none}
+[data-panel="console"] .stencil,[data-panel="console"] .op b,[data-panel="console"] .camp-h,[data-panel="console"] .ctab,[data-panel="console"] .optab,[data-panel="console"] .stamp{text-transform:uppercase;letter-spacing:.06em}
+[data-panel="console"] .stencil,[data-panel="console"] .op b{font-weight:700}
+[data-panel="console"] .op b{font-size:16px}
+[data-panel="console"] .camp-h{font-size:20px}
+[data-panel="console"] .op,[data-panel="console"] .qrow,[data-panel="console"] .dossier .manual td{border-bottom-style:solid}
+[data-panel="console"] .ctab{border-radius:0;font-size:11px;letter-spacing:.08em;clip-path:polygon(8px 0,100% 0,100% 100%,0 100%,0 8px)}
+[data-panel="console"] .ctab[aria-selected="true"]{color:var(--pencil-k);box-shadow:inset 0 2px 0 var(--pencil-k)}
+[data-panel="console"] .optab{border-radius:0;font-size:7px;letter-spacing:0}
+[data-panel="console"] .optab.on{color:var(--pencil-k);border-color:var(--pencil-k);box-shadow:0 0 10px var(--glow)}
+[data-panel="console"] :is(#ms,#brief,#qm,.modal) .dsr-top,[data-panel="console"] .dsr-top a,[data-panel="console"] .dlink{font-family:var(--f-type)}
+[data-panel="console"] .stamp{border-width:2px;border-style:solid;transform:none;font-size:12px;letter-spacing:.2em;box-shadow:0 0 8px var(--glow-o)}
+[data-panel="console"] :is(#ms,#brief,#qm,.modal) .dsr-nav .go,[data-panel="console"] .skgo{border-radius:0;clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);letter-spacing:.15em;box-shadow:0 0 18px var(--glow)}
+[data-panel="console"] .clipmap{transform:none;background:var(--desk-2);border:1px solid var(--rule);box-shadow:0 0 12px var(--glow)}
+[data-panel="console"] .clipmap canvas{filter:grayscale(1) brightness(.7) sepia(1) hue-rotate(160deg) saturate(1.6) contrast(1.1)}
+[data-panel="console"] .pencil-w,[data-panel="console"] .op .next{transform:none;text-shadow:0 0 6px var(--glow)}
+[data-panel="console"] .dmedals i{border-radius:0;transform:rotate(45deg) scale(.8)}
+[data-panel="console"] .squad{border-radius:0;clip-path:polygon(8px 0,100% 0,100% 100%,0 100%,0 8px)}
+
+/* ---------- parchment: old paper, wax seals, illuminated capitals ---------- */
+[data-panel="parchment"] #ms.dossier,[data-panel="parchment"] #brief.dossier,[data-panel="parchment"] #qm.dossier,[data-panel="parchment"] .modal.dossier{background:
+  radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 35%,rgba(0,0,0,.65) 100%),
+  repeating-linear-gradient(0deg,rgba(0,0,0,.08) 0 3px,transparent 3px 17px,rgba(255,200,140,.04) 17px 19px,transparent 19px 41px),
+  linear-gradient(180deg,var(--desk-1),var(--desk-2))}
+[data-panel="parchment"] :is(#ms,#brief,#qm,.modal) .sheet,[data-panel="parchment"] .folder{background:radial-gradient(ellipse at 50% 40%,var(--paper-2) 0,var(--paper) 55%,var(--manila) 100%);border-radius:2px;box-shadow:inset 0 0 40px color-mix(in srgb,var(--ink-2) 45%,transparent),0 10px 26px rgba(0,0,0,.6)}
+[data-panel="parchment"] .ftab,[data-panel="parchment"] .clipmap::before{display:none}
+[data-panel="parchment"] .stencil,[data-panel="parchment"] .op b,[data-panel="parchment"] .camp-h,[data-panel="parchment"] .ctab,[data-panel="parchment"] .optab{font-weight:700}
+[data-panel="parchment"] .camp-h::first-letter,[data-panel="parchment"] h2.stencil::first-letter{color:var(--pencil-o);font-size:1.3em}
+[data-panel="parchment"] .op,[data-panel="parchment"] .qrow{border-bottom-style:solid}
+[data-panel="parchment"] .ctab{border-radius:2px 2px 0 0}
+[data-panel="parchment"] .ctab[aria-selected="true"]{background:var(--paper-2);color:var(--pencil-o)}
+[data-panel="parchment"] .optab{border-radius:2px;font-size:8px;letter-spacing:-.03em}
+[data-panel="parchment"] .optab.on{background:var(--paper-2)}
+[data-panel="parchment"] :is(#ms,#brief,#qm,.modal) .dsr-top,[data-panel="parchment"] .dsr-top a,[data-panel="parchment"] .dlink{font-family:var(--f-display)}
+[data-panel="parchment"] .stamp{width:64px;height:64px;border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--pencil-o) 75%,white),var(--pencil-o) 70%);color:var(--paper-2);display:flex;align-items:center;justify-content:center;font-size:10px;padding:0;box-shadow:0 2px 4px rgba(0,0,0,.5),inset 0 0 0 5px rgba(0,0,0,.18);transform:rotate(-12deg);opacity:1}
+[data-panel="parchment"] .stamp.blue{background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--pencil-k) 75%,white),var(--pencil-k) 70%)}
+[data-panel="parchment"] :is(#ms,#brief,#qm,.modal) .dsr-nav .go,[data-panel="parchment"] .skgo{background:linear-gradient(180deg,var(--pencil-o),color-mix(in srgb,var(--pencil-o) 65%,black));color:var(--paper-2);border-radius:3px;font-weight:900;letter-spacing:.12em;border:2px solid var(--manila)}
+[data-panel="parchment"] .clipmap{transform:rotate(-.6deg);background:var(--manila);box-shadow:inset 0 0 18px color-mix(in srgb,var(--ink-2) 50%,transparent)}
+[data-panel="parchment"] .clipmap canvas{filter:sepia(.85) contrast(1.05) brightness(.95)}
+[data-panel="parchment"] .pencil-w,[data-panel="parchment"] .op .next{color:var(--pencil-o)}

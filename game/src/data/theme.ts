@@ -13,6 +13,8 @@ export interface ThemeFont {
   fallback: string
 }
 
+export type PanelStyle = 'folder' | 'console' | 'parchment'
+
 export const THEME = {
   /** Screen colours, one per CSS variable (camelCase here, --kebab-case on the page). */
   colors: {
@@ -39,7 +41,18 @@ export const THEME = {
     pencilO: '#b0362a', // grease pencil for the enemy, rubber stamps
     ink2: '#5a4c2e',
     rule: '#8f7a48',
+    paperHead: '#231f12', // headings and names on paper
+    paperInk: '#2a2418', // writing on paper
+    paperSub: '#3d3420', // second lines on paper
+    paperFaint: '#8a7d5c', // greyed-out writing on paper (locked, not earned)
+    // the desk the menu papers lie on (laptop, and the operations list on a phone)
+    desk1: '#4b3a27', // top of the desk
+    desk2: '#35281b', // bottom of the desk
+    deskText: '#e2cf9c', // links and buttons on the desk
   },
+  /** The shape of the menus and panels: 'folder' (manila folders, stamps, grease pencil),
+   *  'console' (glass screens, cut corners, glow) or 'parchment' (old paper, wax seals). */
+  panel: 'folder' as PanelStyle,
   /** Fonts by job. Each becomes --f-<job>. */
   fonts: {
     display: { google: 'Saira Stencil One', weights: [], fallback: '"Arial Black",Impact,sans-serif' } as ThemeFont, // big stencil headings, buttons

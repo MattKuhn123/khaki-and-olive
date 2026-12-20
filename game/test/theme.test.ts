@@ -8,7 +8,7 @@ import { THEME } from '../src/data/theme'
 import { fontsHref, themeCss, themeVars } from '../src/ui/theme-css'
 import { packFile } from '../packs'
 
-const css = readFileSync('index.html', 'utf8') + readFileSync('src/ui/dossier.css', 'utf8')
+const css = readFileSync('index.html', 'utf8') + readFileSync('src/ui/dossier.css', 'utf8') + readFileSync('src/ui/panels.css', 'utf8')
 const game = readdirSync('src', { recursive: true }).map(String).filter(f => f.endsWith('.ts') && !f.startsWith('data')).map(f => readFileSync(join('src', f), 'utf8')).join('\n')
 const used = new Set([...(css + game).matchAll(/var\((--[a-z0-9-]+)/g)].map(m => m[1]))
 const declared = new Set([...css.matchAll(/(--[a-z0-9-]+)\s*:/g)].map(m => m[1]))
@@ -26,7 +26,7 @@ describe('The screen theme', () => {
   })
   it('the build writes the theme into the game page', () => {
     const page = readFileSync('index.html', 'utf8')
-    for (const slot of ['%THEME_FONTS%', '%THEME_VARS%', '%THEME_TABLE%']) expect(page).toContain(slot)
+    for (const slot of ['%THEME_FONTS%', '%THEME_VARS%', '%THEME_TABLE%', '%THEME_PANEL%']) expect(page).toContain(slot)
     expect(themeCss(THEME)).toMatch(/^:root\{--table:#/)
   })
   it('fonts come from one Google Fonts link, each family once with all its weights', () => {
@@ -35,6 +35,18 @@ describe('The screen theme', () => {
     const fams = [...href.matchAll(/family=([^:&]+)/g)].map(m => m[1])
     expect(new Set(fams).size).toBe(fams.length)
     expect(fontsHref({ ...THEME, fonts: { ...THEME.fonts, display: { google: '', weights: [], fallback: 'serif' }, type: { google: '', weights: [], fallback: 'serif' }, pencil: { google: '', weights: [], fallback: 'serif' }, body: { google: '', weights: [], fallback: 'serif' }, mono: { google: '', weights: [], fallback: 'serif' } } })).toBe('')
+  })
+})
+
+describe('Panel styles', () => {
+  const panels = readFileSync('src/ui/panels.css', 'utf8')
+  it('the theme picks one of the three styles', () => { expect(['folder', 'console', 'parchment']).toContain(THEME.panel) })
+  it('console and parchment each reshape the menus; folder is dossier.css as it is', () => {
+    for (const st of ['console', 'parchment']) expect(panels).toContain(`[data-panel="${st}"] :is(#ms,#brief,#qm,.modal) .sheet`)
+    expect(panels).not.toContain('[data-panel="folder"]')
+  })
+  it('panel styles take every colour from the theme (no colour of their own)', () => {
+    expect(panels.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/#[0-9a-f]{3,8}\b/i)
   })
 })
 

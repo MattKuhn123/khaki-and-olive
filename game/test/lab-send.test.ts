@@ -10,6 +10,7 @@ import { HUD } from '../src/data/hud'
 import { LINES } from '../src/data/lines'
 import { UI } from '../src/data/ui-text'
 import { TITLE } from '../src/data/title'
+import { THEME } from '../src/data/theme'
 import { CHARITY } from '../src/data/charity'
 import { BIOMES } from '../src/data/biomes'
 import { LOOK } from '../src/data/look'
@@ -92,7 +93,7 @@ const ROOTS: [string, string, unknown][] = [
   ['src/data/stats.ts', 'STATS', STATS], ['src/data/look.ts', 'LOOK', LOOK], ['src/data/hud.ts', 'HUD', HUD], ['src/data/title.ts', 'TITLE', TITLE], ['src/data/charity.ts', 'CHARITY', CHARITY], ['src/data/biomes.ts', 'BIOMES', BIOMES],
   ['src/data/powers.ts', 'POWERS', POWERS], ['src/data/maps.ts', 'MAPS', MAPS], ['src/data/briefings.ts', 'BRIEFINGS', BRIEFINGS],
   ['src/data/sounds.ts', 'SOUNDS', SOUNDS], ['src/data/sounds.ts', 'RADIO', RADIO], ['src/data/sounds.ts', 'MASTER', MASTER],
-  ['src/data/lines.ts', 'LINES', LINES], ['src/data/ui-text.ts', 'UI', UI],
+  ['src/data/lines.ts', 'LINES', LINES], ['src/data/ui-text.ts', 'UI', UI], ['src/data/theme.ts', 'THEME', THEME],
 ]
 
 describe('Lab changes: the real data files', () => {

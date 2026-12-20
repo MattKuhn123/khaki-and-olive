@@ -34,6 +34,7 @@ export function fontsHref(t: Theme): string {
 /** Applies a theme to a live page: variables on <html>, fonts link swapped (theme lab previews). */
 export function applyTheme(doc: Document, t: Theme) {
   for (const [k, v] of themeVars(t)) doc.documentElement.style.setProperty(k, v)
+  doc.documentElement.dataset.panel = t.panel
   const href = fontsHref(t)
   let link = doc.querySelector<HTMLLinkElement>('link[data-theme-fonts]')
   if (!link) { link = doc.createElement('link'); link.rel = 'stylesheet'; link.dataset.themeFonts = ''; doc.head.appendChild(link) }

@@ -48,7 +48,7 @@ export function packTheme(pack = packName()): Plugin {
       const css = await tsImport(join(ROOT, 'src', 'ui', 'theme-css.ts'), import.meta.url)
       const fonts = css.fontsHref(THEME)
       if (!fonts) html = html.replace(/<link [^>]*%THEME_FONTS%[^>]*>\n?/, '')
-      return html.replace('%THEME_FONTS%', fonts).replace('%THEME_VARS%', css.themeCss(THEME)).replace('%THEME_TABLE%', THEME.colors.table)
+      return html.replace('%THEME_FONTS%', fonts).replace('%THEME_VARS%', css.themeCss(THEME)).replace('%THEME_TABLE%', THEME.colors.table).replace('%THEME_PANEL%', THEME.panel)
     } },
   }
 }
