@@ -1,6 +1,7 @@
 // The terrain lab: every look setting in src/data/biomes.ts, one ground at a time, as colours, sliders
 // and switches. The map on the right is a real game map drawn by the game's own renderer, painted in
 // the ground being tuned. Send to game or Copy settings.
+import './ui/pack' // first: keeps each pack's saves apart (ui/pack.ts)
 import { BIOMES, biomeDefaults, type BiomeLook } from './data/biomes'
 import { MAPS, type CustomMap } from './data/maps'
 import { customMission } from './missions/custom'

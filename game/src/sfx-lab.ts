@@ -1,6 +1,7 @@
 // The sound lab: hear every sound effect and the radio voice, and tune their recipes with
 // sliders. It plays through the game's own audio code (audio/audio.ts) and edits the same
 // SOUNDS / RADIO / MASTER objects (data/sounds.ts) the game reads, so what you hear ships.
+import './ui/pack' // first: keeps each pack's saves apart (ui/pack.ts)
 import { applyRadio, audioInit, AUD, radioAlarm, radioKey, radioTag, radioVoice, sfx } from './audio/audio'
 import { RADIO_ICON } from './ui/radio-icons'
 import type { RadioKind } from './sim/types'

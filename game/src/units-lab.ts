@@ -4,6 +4,7 @@
 // The Fight rules card holds the numbers every unit shares, and the Test fight tab pits any two
 // armies against each other with powers to drop (both were the battle lab's). Changes stay in this
 // browser until Send to game or Copy settings.
+import './ui/pack' // first: keeps each pack's saves apart (ui/pack.ts)
 import { audioInit, sfx } from './audio/audio'
 import { POWERS as POWERS_LOOK } from './data/powers'
 import { guardSliders } from './lab-touch'

@@ -2,6 +2,7 @@
 // pickers and font pickers, applied live to the real game in a phone frame and a laptop frame.
 // Start from folder (army men), console (sci-fi) or parchment (medieval): src/data/theme-presets.ts.
 // Send to game writes THEME in src/data/theme.ts; a theme pack keeps its own copy (packs.ts).
+import './ui/pack' // first: keeps each pack's saves apart (ui/pack.ts)
 import { THEME, type PanelStyle, type Theme, type ThemeFont } from './data/theme'
 import { THEME_PRESETS } from './data/theme-presets'
 import { mountLabNav } from './ui/lab-nav'

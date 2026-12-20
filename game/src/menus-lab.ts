@@ -1,6 +1,7 @@
 // The menus lab: every word of the menus and screens in src/data/ui-text.ts as a text box, with where it
 // shows (src/data/ui-info.ts) and a preview of how it will read. Send to game writes the new wording
 // into ui-text.ts; Copy settings gives it to paste to Claude.
+import './ui/pack' // first: keeps each pack's saves apart (ui/pack.ts)
 import { UI, richHtml } from './data/ui-text'
 import { line } from './data/lines'
 import { UI_BLANK_HELP, UI_INFO, UI_SAMPLE, noteBlanks, noteWhen } from './data/ui-info'

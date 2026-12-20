@@ -18,7 +18,7 @@ export interface Patch { lab: string; edits: Edit[] }
 /** What one edit did, for the pull request's description. */
 export interface Change { file: string; path: string; was: string | null; now: string | null }
 
-const FILE_OK = /^src\/(data|missions)\/[\w-]+\.ts$/
+const FILE_OK = /^src\/(data|missions|packs\/[a-z][a-z0-9]{1,19})\/[\w-]+\.ts$/
 const IDENT = /^[A-Za-z_$][\w$]*$/
 
 /** Pull the patch out of an issue body: a packed block (big sends), the ```json block, or failing
@@ -29,7 +29,7 @@ export function readPatch(body: string): Patch {
   try { p = JSON.parse(text) } catch (e) { throw new Error(copied(body) ?? `The changes aren't readable JSON (${(e as Error).message}).`) }
   if (!p || typeof p.lab !== 'string' || !Array.isArray(p.edits)) throw new Error(copied(body) ?? 'The changes need a lab name and a list of edits.')
   for (const e of p.edits) {
-    if (typeof e.file !== 'string' || !FILE_OK.test(e.file)) throw new Error(`Labs may only change files in src/data or src/missions, not ${e.file}.`)
+    if (typeof e.file !== 'string' || !FILE_OK.test(e.file)) throw new Error(`Labs may only change files in src/data, src/missions or a pack's folder, not ${e.file}.`)
     if (!Array.isArray(e.path) || e.path.length < 2 || !e.path.every(k => typeof k === 'string' || Number.isInteger(k))) throw new Error(`Bad path ${JSON.stringify(e.path)}.`)
     if (!IDENT.test(String(e.path[0]))) throw new Error(`Bad object name ${e.path[0]}.`)
     if (e.wrap !== undefined && !IDENT.test(e.wrap)) throw new Error(`Bad wrap ${e.wrap}.`)

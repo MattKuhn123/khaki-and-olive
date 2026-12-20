@@ -1,4 +1,5 @@
 // The browser game: wires the simulation to the screen, the controls and the sound.
+import './ui/pack' // first: keeps each pack's saves apart (ui/pack.ts)
 import { medalRoom } from './sim/medal-room'
 import { soundtrack } from './sim/soundtrack'
 import { intelFile, medalsMissing } from './sim/intel'

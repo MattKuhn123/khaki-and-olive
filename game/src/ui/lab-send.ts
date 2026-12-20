@@ -7,6 +7,8 @@
 // Each lab turns its changes into edits: which data file, the path to the value, the new value.
 // scripts/lab-patch.ts does the writing; see there for the rules.
 
+import { PACK } from './pack'
+
 export interface Edit { file: string; path: (string | number)[]; value: unknown; wrap?: string }
 
 export const REPO = 'MattKuhn123/khaki-and-olive'
@@ -74,7 +76,9 @@ export async function pack(json: string): Promise<string> {
 
 /** The issue for these edits: its title, body and the link that opens it pre-filled. Readable JSON
  *  when it fits the link, else packed; only past that do the changes go on the clipboard. */
-export async function issueFor(lab: string, labName: string, edits: Edit[]) {
+export async function issueFor(lab: string, labName: string, edits: Edit[], inPack = PACK) {
+  // in a pack, the changes go into the pack's own copy of each data file, and each lab's latest send counts per pack
+  if (inPack) { edits = edits.map(e => ({ ...e, file: e.file.replace(/^src\/data\//, `src/packs/${inPack}/`) })); lab = `${lab}@${inPack}`; labName = `${labName} (${inPack} pack)` }
   const n = edits.length
   const title = `${SEND_TITLE}: ${labName}, ${n} change${n === 1 ? '' : 's'}`
   const json = (indent?: number) => JSON.stringify({ lab, edits }, null, indent)

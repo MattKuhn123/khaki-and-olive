@@ -1,0 +1,24 @@
+// Which pack this page was built for (packs.ts): '' for the army men game, else e.g. 'scifi',
+// served at /<pack>/play/, /<pack>/maps/ ... Every page imports this FIRST, before anything reads
+// a save: in a pack, every save key starting 'kao' gets the pack's name in front, so each pack
+// keeps its own progress, settings and lab work even though all packs share one web address.
+declare const __PACK__: string | undefined
+declare const __PACKS__: string[] | undefined
+
+/** This page's pack ('' = the army men game). */
+export const PACK: string = typeof __PACK__ !== 'undefined' ? __PACK__ : ''
+/** Every pack there was when the page was built. */
+export const PACKS: string[] = typeof __PACKS__ !== 'undefined' ? __PACKS__ : []
+
+/** A pack's name: lower-case letters and digits, starting with a letter (it becomes part of the address). */
+export const PACK_NAME = /^[a-z][a-z0-9]{1,19}$/
+
+/** The key a save is kept under in a pack. */
+export function packKey(key: string, pack = PACK): string { return pack && key.startsWith('kao') ? `kao@${pack}:${key}` : key }
+
+if (PACK && typeof Storage !== 'undefined') {
+  const S = Storage.prototype, get = S.getItem, set = S.setItem, del = S.removeItem
+  S.getItem = function (k: string) { return get.call(this, packKey(String(k))) }
+  S.setItem = function (k: string, v: string) { set.call(this, packKey(String(k)), v) }
+  S.removeItem = function (k: string) { del.call(this, packKey(String(k))) }
+}

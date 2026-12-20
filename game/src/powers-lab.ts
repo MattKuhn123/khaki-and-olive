@@ -3,6 +3,7 @@
 // and HUD icons come from data/powers.ts. The controls edit those same objects, so the test
 // field (the real sim and renderer) plays each drop exactly as the game would.
 // "Copy settings" gives the changes to paste to Claude; nothing is saved to the game from here.
+import './ui/pack' // first: keeps each pack's saves apart (ui/pack.ts)
 import { audioInit, sfx } from './audio/audio'
 import { guardSliders } from './lab-touch'
 import { HUD } from './data/hud'

@@ -3,6 +3,7 @@
 // It only decides what is AVAILABLE. Which song plays where is picked in the map lab (each map's
 // Mission tab) and the title lab. It plays through the game's own MusicDirector, and edits the same
 // THEMES list (data/songs.ts) the game reads, so what you hear ships.
+import './ui/pack' // first: keeps each pack's saves apart (ui/pack.ts)
 import { loadBeepbox, MusicDirector } from './audio/music-director'
 import { beepboxLink, clock, hashOf, SHORT_LOOP_SECONDS, songInfo, type SongInfo } from './audio/song-info'
 import { themeId } from './audio/theme'

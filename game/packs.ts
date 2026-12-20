@@ -4,16 +4,34 @@
 // PACK=<name> and every import of src/data/<file> picks the pack's copy when it has one.
 // The theme (colours, fonts) is also written straight into play/index.html here, so the page never
 // flashes the wrong colours while the script loads.
-import { existsSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
+import { PACK_NAME } from './src/ui/pack'
+
+export { PACK_NAME }
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url))
 const DATA = join(ROOT, 'src', 'data')
 
 /** The pack being built: PACK=<name>, or '' for the army men game (src/data as it is). */
 export function packName(): string { return (process.env.PACK ?? '').trim() }
+
+
+/** Every pack there is: the folders in src/packs (the army men game itself is not one). */
+export function packList(root = ROOT): string[] {
+  const dir = join(root, 'src', 'packs')
+  return existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).filter(d => d.isDirectory() && PACK_NAME.test(d.name)).map(d => d.name).sort() : []
+}
+
+/** Where a page builds to in a pack: '../play' becomes '../scifi/play', '../../units' becomes '../../scifi/units'. */
+export function packOut(dir: string, pack = packName()): string { return pack ? dir.replace(/([^/]+)$/, `${pack}/$1`) : dir }
+
+/** The build settings every page shares: the pack's data files, its theme, its name and the pack list for the lab bar. */
+export function packed(pack = packName()) {
+  return { plugins: [packData(pack), packTheme(pack)], define: { __PACK__: JSON.stringify(pack), __PACKS__: JSON.stringify(packList()) } }
+}
 
 /** The file a data import resolves to in a pack: the pack's copy if it has one, else src/data's. */
 export function packFile(file: string, pack = packName(), root = ROOT): string {
