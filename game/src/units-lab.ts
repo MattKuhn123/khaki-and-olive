@@ -213,12 +213,12 @@ function slider(box: HTMLElement, label: string, get: () => number, set: (v: num
   inp.addEventListener('input', () => { set(Number(inp.value)); paint(); changed() })
   box.appendChild(row)
 }
-function text(box: HTMLElement, label: string, get: () => string, set: (v: string) => void, after?: () => void) {
+function text(box: HTMLElement, label: string, get: () => string, set: (v: string) => void, after?: () => void, empty = false) {
   const id = 'c' + uid++, row = document.createElement('div'); row.className = 'srow sel'
   row.innerHTML = `<label class="sl" for="${id}"></label><input type="text" id="${id}" maxlength="48">`
   row.querySelector('label')!.textContent = label
   const inp = row.querySelector('input')!; inp.value = get()
-  inp.addEventListener('input', () => { set(inp.value.trim() || get()); changed() })
+  inp.addEventListener('input', () => { set(empty ? inp.value.trim() : inp.value.trim() || get()); changed() })
   if (after) inp.addEventListener('change', after)
   box.appendChild(row)
 }
@@ -342,8 +342,31 @@ function buildRecipe(box: HTMLElement) {
       slider(box, 'Cost from the reserves', () => sp.cost, v => { sp.cost = v }, 1, 12, 1, ds?.cost)
       slider(box, 'Wait after a call (s)', () => sp.cooldown, v => { sp.cooldown = v }, 5, 180, 1, ds?.cooldown)
       slider(box, 'First ready after (s)', () => sp.firstReady, v => { sp.firstReady = v }, 0, 180, 1, ds?.firstReady)
+      // strong against: the test bot calls this squad when it sees these
+      const sa = document.createElement('div'); sa.className = 'srow picks'
+      sa.innerHTML = '<span class="sl">Strong against (the test bot calls it when it sees these)</span>'
+      for (const k of Object.keys(T.units)) {
+        const lb = document.createElement('label'), cb = document.createElement('input')
+        cb.type = 'checkbox'; cb.checked = !!sp.counters?.includes(k); lb.className = 'pick'
+        cb.addEventListener('change', () => {
+          const now = (sp.counters ?? []).filter(x => x !== k), all = cb.checked ? [...now, k] : now
+          if (all.length) sp.counters = Object.keys(T.units).filter(x => all.includes(x)); else delete sp.counters
+          changed()
+        })
+        lb.append(cb, ' ' + nameOf(k)); sa.appendChild(lb)
+      }
+      box.appendChild(sa)
     }
   }
+
+  // --- its own words
+  h(box, 'Words', 'What the radio and the map say about this unit. Leave a box empty to say nothing (the plural falls back to the name with an s).')
+  const word = (label: string, o: Obj, f: string) => text(box, label, () => o[f] ?? '', v => { if (v) o[f] = v; else delete o[f] }, undefined, true)
+  word('Plural, on the radio (machine guns)', u, 'plural')
+  word('Enemy one spotted: HQ says ({s} = sector)', u, 'spotted')
+  word('Enemy one spotted: word on the map', u, 'callout')
+  if (u.body === 'tank') word('One of yours lost: HQ says', u, 'lost')
+  if (T.specials[id]) word('Squad arrives: first words', T.specials[id], 'arrive')
   if (isNew(id)) {
     const del = document.createElement('button'); del.type = 'button'; del.className = 'danger'; del.textContent = 'Delete this unit'
     del.addEventListener('click', () => {
@@ -375,7 +398,7 @@ type BKey = keyof Behaviour
 const BENUMS: [BKey, string, [string, string][]][] = [
   ['travel', 'How a shot travels', [['instant', 'Lands at once'], ['rocket', 'Rocket that flies and blasts'], ['cone', 'Flame cone (never misses, ignores cover)']]],
   ['sound', 'Tracer and sound', [['rifle', 'Rifle crack'], ['mg', 'Machine-gun rattle'], ['cannon', 'Cannon boom']]],
-  ['callsAs', 'Command calls it out as', [['none', 'Nothing'], ['mg', 'Machine gun'], ['bazooka', 'Bazooka'], ['flame', 'Flamethrower']]],
+  ['callsAs', 'Others treat it as', [['none', 'Nothing'], ['mg', 'Machine gun'], ['bazooka', 'Bazooka'], ['flame', 'Flamethrower']]],
 ]
 const BCHECKS: [BKey, string][] = [
   ['blast', 'Blasts where it lands'], ['strays', 'Misses keep flying and can hit the next enemy'], ['pins', 'Its squad pins enemies down'],

@@ -67,16 +67,6 @@ export const LINE_INFO: Record<string, GroupInfo> = {
       pinned: { when: 'Half a squad or more is pinned down.', blanks: ['s'] },
     },
   },
-  specialArrive: {
-    title: 'Special squad arrives', note: 'First words of a special squad reaching the field.', how: 'chat', kind: 'arrive',
-    lines: {
-      mg: { when: 'An MG team arrives.', from: 'MG 1' },
-      bazooka: { when: 'A bazooka team arrives.', from: 'Bazooka 1' },
-      tank: { when: 'A tank arrives.', from: 'Tank 1' },
-      flame: { when: 'A flamer arrives.', from: 'Flamer 1' },
-      engineer: { when: 'An engineer team arrives.', from: 'Engineers 1' },
-    },
-  },
   merged: {
     title: 'Folded chatter', note: 'Several squads saying the same thing within a few seconds fold into one line. {s} lists every sector, like C3, D4.', how: 'chat', from: 'Rifles 1 & Rifles 2',
     lines: {
@@ -89,19 +79,6 @@ export const LINE_INFO: Record<string, GroupInfo> = {
       down: { when: 'Several squads lose men at once.' },
       fresh: { when: 'Several fresh rifle squads come in at once.' },
       arrive: { when: 'Several specials arrive at once.', kind: 'arrive' },
-    },
-  },
-  threats: {
-    title: 'Threats spotted', note: 'HQ calls out a newly seen enemy threat and what beats it: a red line with an alarm, and a word on the map.', how: 'act', from: 'HQ',
-    lines: {
-      'armor.radio': { when: 'An olive tank is first seen.', blanks: ['s'] },
-      'armor.callout': { when: 'On the map, over the tank.', how: 'word' },
-      'mg.radio': { when: 'An olive machine gun is first seen.', blanks: ['s'] },
-      'mg.callout': { when: 'On the map, over the MG.', how: 'word' },
-      'bazooka.radio': { when: 'Olive bazookas are first seen.', blanks: ['s'] },
-      'bazooka.callout': { when: 'On the map, over them.', how: 'word' },
-      'flame.radio': { when: 'An olive flamer is first seen.', blanks: ['s'] },
-      'flame.callout': { when: 'On the map, over him.', how: 'word' },
     },
   },
   requests: {

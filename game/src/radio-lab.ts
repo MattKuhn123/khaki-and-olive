@@ -124,7 +124,6 @@ function keyOf(r: Row): string | undefined {
   if (r.how === 'act') return r.g === 'requests' ? 'request' : r.g + '.' + r.p.split('.')[0]
   if (r.g === 'sector' || r.g === 'merged') return r.p === 'arriveAttack' ? 'inAttack' : r.p === 'arriveDefend' ? 'inDefend' : r.p
   return ({ 'squad.fresh': 'fresh', 'squad.manDown': 'down', 'squad.shellHit': 'down', 'squad.lostOne': 'down', 'squad.burning': 'down', 'squad.capture': 'capture' } as Record<string, string>)[id(r)]
-    ?? (r.g === 'specialArrive' ? 'arrive' : undefined)
 }
 function play(r: Row, from = r.from) {
   audioInit()
@@ -156,9 +155,9 @@ $('clear').addEventListener('click', () => { feed.clear(); heard.length = 0; str
 
 /** Twenty seconds of a busy fight: who says what, and when (seconds, halved here; see the timer below). */
 const BURST: [number, string, string?][] = [
-  [0, 'squad.fresh', 'Rifles 3'], [0.4, 'sector.contact', 'Rifles 1'], [0.8, 'sector.contact', 'Rifles 2'], [1.2, 'threats.armor.radio'],
+  [0, 'squad.fresh', 'Rifles 3'], [0.4, 'sector.contact', 'Rifles 1'], [0.8, 'sector.contact', 'Rifles 2'],
   [1.8, 'squad.manDown', 'Rifles 1'], [2.2, 'orders.attack', 'Bazooka 1'], [2.8, 'sector.pinned', 'Rifles 2'], [3.4, 'requests.pinned', 'Rifles 2'],
-  [4.0, 'squad.shellHit', 'Rifles 3'], [4.6, 'command.oliveTankRocket'], [5.0, 'sector.clear', 'Rifles 1'], [5.4, 'specialArrive.mg', 'MG 1'],
+  [4.0, 'squad.shellHit', 'Rifles 3'], [4.6, 'command.oliveTankRocket'], [5.0, 'sector.clear', 'Rifles 1'],
   [6.0, 'command.losing'], [6.6, 'sector.contact', 'Rifles 3'], [7.0, 'squad.capture', 'Rifles 1'], [7.6, 'command.captured'],
   [8.2, 'squad.lostOne', 'MG 1'], [8.8, 'requests.gone', 'Rifles 2'], [9.4, 'mission.mortars'], [10.0, 'sector.clearArmor', 'Tank 1'],
 ]
