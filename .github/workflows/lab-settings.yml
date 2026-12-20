@@ -94,7 +94,7 @@ jobs:
 
       - name: Commit and push
         run: |
-          git add -A -- . ../play ../sfx ../units ../hud ../powers ../maps ../campaign ../title ../music ../radio ../intel ../menus ../terrain ../charity
+          git add -A -- . ../play ../sfx ../units ../hud ../powers ../maps ../campaign ../title ../theme ../music ../radio ../intel ../menus ../terrain ../charity
           if git diff --cached --quiet; then echo "Every one of these values is already in the game (or the open Lab settings PR)." > /tmp/fail.txt; exit 1; fi
           sends=$(for n in ${{ steps.base.outputs.earlier }} $ISSUE; do printf '#%s ' "$n"; done)
           git commit -m "Lab settings from ${sends% }" -m "$(cat /tmp/summary.md)"

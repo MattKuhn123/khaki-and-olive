@@ -47,6 +47,7 @@ import { playCinematic, skipCinematic, cinematicPlaying } from './ui/cinematic'
 import { CINEMATICS } from './data/cinematics'
 import './ui/dossier.css'
 import './ui/panels.css'
+import { applyTheme } from './ui/theme-css'
 import { CHARITY, charityLink, type CharitySettings } from './data/charity'
 import { makeGuard } from './ui/glitch'
 
@@ -1290,6 +1291,7 @@ const hudLab = new URLSearchParams(location.search).has('hudlab')
 const titleLab = new URLSearchParams(location.search).has('titlelab')
 const cinePreview = new URLSearchParams(location.search).get('cine')
 const charityLab = new URLSearchParams(location.search).has('charitylab')
+const themeLab = new URLSearchParams(location.search).has('themelab')
 if (hudLab) {
   AUD.on = false; tipsSeen = Object.fromEntries(Object.keys(TIPS).map(k => [k, 1]))
   startGame(mission.standardPowers)
@@ -1312,6 +1314,23 @@ if (hudLab) {
     if (d.wake) { if ($('title').hidden || titleAwake) { musicStop(); openTitle(); requestAnimationFrame(() => requestAnimationFrame(wakeTitle)) } else wakeTitle() }
   })
   window.parent?.postMessage({ titleReady: true }, '*')
+} else if (themeLab) {
+  // Inside the theme lab (/theme/ loads this page with ?themelab&playtest): one screen of the game at
+  // a time (operations, briefing, quartermaster, battle), recoloured live as the lab's theme changes.
+  AUD.on = false; tipsSeen = Object.fromEntries(Object.keys(TIPS).map(k => [k, 1]))
+  const firstOp = () => CAMPAIGNS.flatMap(c => c.slots).map(s => ('mission' in s ? s.mission : '')).find(id => id && missionById(id) && openingChapter(id) < 0) ?? MISSIONS[0].id
+  const screen = (k: string) => {
+    $('title').hidden = true; musicStop()
+    if (k === 'ops') openMissions()
+    else { pickMission(firstOp()); if (k === 'qm') { $('brief').hidden = true; openQM() } else if (k === 'battle') { startGame(mission.standardPowers); const a = liveSquads()[0]; if (a) select(a) } }
+  }
+  screen('ops')
+  window.addEventListener('message', e => {
+    const d = e.data || {}
+    if (d.theme) applyTheme(document, d.theme)
+    if (d.screen) screen(d.screen)
+  })
+  window.parent?.postMessage({ themeReady: true }, '*')
 } else if (charityLab) {
   // Inside the charity lab (/charity/ loads this page with ?charitylab): the Operations screen with
   // the charity tab open, redrawn as the lab's settings change. Quiet: no music.
