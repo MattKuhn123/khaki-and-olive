@@ -4,6 +4,7 @@
 // game reads, so what you see here is what ships.
 import { LOOK, type Hat, type IconMark, type IconShape, type Kit, type Pack, type PartFix, type Shared, type TeamColors, type UnitIcon } from './data/look'
 import { bodyOf, handOf, STATS, type Hand } from './data/stats'
+import { GEAR } from './data/gear'
 import * as F from './render/figures'
 import type { FigKind, Grime, Pal, PartName, View } from './render/figures'
 
@@ -53,7 +54,7 @@ export function dropKit(id: string) { if (!(id in DEFAULT.kits)) delete kits[id]
 // a unit's body changed: keep its gear, but give it a weapon style its new body can carry
 export function fitKit(id: string) {
   const k = kits[id], h = handOf(id)
-  if (k && h && !GUNS[h].some(([g]) => g === k.gun)) k.gun = DEFAULT.kits[h].gun
+  if (k && h && !gunsFor(h).some(([g]) => g === k.gun)) k.gun = DEFAULT.kits[h].gun
 }
 
 // only what differs from the game, nested like LOOK; a new unit's own gear comes in full
@@ -104,13 +105,8 @@ const SHARED: [Shared, string, number, number, number][] = [
 const HATS: [Hat, string][] = [['pot', 'Steel pot (WWII)'], ['brodie', 'Dish helmet (WWII)'], ['boonie', 'Boonie hat (Vietnam)'], ['shako', 'Shako (Napoleonic)'], ['bicorne', 'Bicorne (Napoleonic)'], ['ballistic', 'Ballistic helmet with night-vision mount (modern)'], ['cap', 'Patrol cap (modern)']]
 const PACKS: [Pack, string][] = [['none', 'None'], ['field', 'Haversack'], ['bedroll', 'Haversack and bedroll'], ['ammo', 'Ammo box'], ['alice', 'Frame pack (Vietnam)'], ['knapsack', 'Knapsack and blanket (Napoleonic)'], ['assault', 'Assault pack (modern)']]
 type Soldier = Hand
-const GUNS: Record<Soldier, [string, string][]> = {
-  rifle: [['rifle', 'Bolt rifle (WWII)'], ['musket', 'Musket (Napoleonic)'], ['assault', 'Assault rifle (Vietnam)'], ['carbine', 'Carbine with optic (modern)']],
-  mg: [['heavy', 'Heavy, water-cooled (WWII)'], ['light', 'Light, belt-fed (Vietnam)'], ['lmg', 'Light machine gun with optic (modern)']],
-  bazooka: [['tube', 'Bazooka tube'], ['flared', 'Tube with blast cone'], ['rocket', 'Rocket launcher with warhead'], ['atgm', 'Guided missile launcher (modern)'], ['disposable', 'Disposable launcher (modern)']],
-  flame: [['twin', 'Twin tanks'], ['single', 'One big tank'], ['triple', 'Three tanks'], ['modern', 'Framed tank with gauge (modern)']],
-  engineer: [['shovel', 'Entrenching shovel'], ['spade', 'Long spade'], ['pick', 'Pickaxe']],
-}
+// the weapon menu: every gear piece made for this soldier (the flamer picks his tanks, his wand is fixed)
+const gunsFor = (h: Soldier): [string, string][] => Object.entries(GEAR).filter(([, g]) => g.fits === h && g.on === (h === 'flame' ? 'back' : 'hands')).map(([k, g]) => [k, g.name])
 const BODY_NAME: Record<Hand, string> = { rifle: 'Rifleman', mg: 'Machine gunner', bazooka: 'Bazooka', flame: 'Flamer', engineer: 'Engineer' }
 const COLORS: [keyof TeamColors, string][] = [['col', 'Body'], ['deep', 'Shade'], ['light', 'Light'], ['ink', 'Outline'], ['tread', 'Treads']]
 
@@ -170,7 +166,7 @@ function unitControls(id: string, rebuild: () => void): Ctl[] {
     { t: 'chk', path: P('radio'), label: 'Field radio' },
     { t: 'chk', path: P('plates'), label: 'Plate carrier vest (modern)' }, { t: 'chk', path: P('kneepads'), label: 'Knee pads (modern)' },
     { t: 'h', label: 'Weapon' },
-    { t: 'sel', path: P('gun'), label: 'Style', opts: GUNS[body] },
+    { t: 'sel', path: P('gun'), label: 'Style', opts: gunsFor(body) },
     num(k + '.gunLength', 'Length', 0.6, 1.5, 0.05), num(k + '.gunThick', 'Thickness', 0.6, 1.6, 0.05),
     ...(body === 'rifle' ? [{ t: 'chk', path: P('bayonet'), label: 'Bayonet' } as Chk] : []),
     { t: 'h', label: 'Finish', note: 'Its own, or the same as the Army look.' },

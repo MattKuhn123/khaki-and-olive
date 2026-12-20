@@ -22,6 +22,7 @@ on:
       - '!game/src/data/title.ts'
       - '!game/src/data/theme.ts'
       - '!game/src/data/theme-presets.ts'
+      - '!game/src/data/gear.ts'
       - '!game/src/data/charity.ts'
       - '!game/src/data/songs.ts'
       - '!game/src/data/sounds.ts'

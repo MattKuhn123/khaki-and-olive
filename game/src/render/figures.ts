@@ -5,6 +5,7 @@
 
 import { LOOK, type Hat, type IconMark, type IconShape, type Kit, type Shared, type TankLook, type UnitIcon } from '../data/look'
 import { STATS, bodyOf, handOf, type Hand, type Posture } from '../data/stats'
+import { GEAR, GEAR_DEFAULT, type GearPiece, type GearPt, type GearShape } from '../data/gear'
 
 const TAU = Math.PI * 2
 let ctx: CanvasRenderingContext2D
@@ -301,81 +302,79 @@ function headBack(x: number, y: number, P: Pal) {
   })
 }
 const BRASS = '#b89a4a', STEEL = '#8c8a7c'
-// rifle: long and slim in the figure's darker plastic with a fat stock
+// ---------- held gear: drawn from the shape lists in data/gear.ts ----------
+function gearColor(c: string, P: Pal, k = 1): string {
+  switch (c) {
+    case 'col': return P.col
+    case 'deep': return P.deep
+    case 'light': return P.light
+    case 'ink': return P.ink
+    case 'steel': return STEEL
+    case 'brass': return BRASS
+    case 'shine': return shineCol(k)
+    case 'flame': return 'rgba(255,170,60,.95)'
+    default: return c
+  }
+}
+// draw a shape list; m places a point, s scales widths and sizes, flip turns boxes over with a flipped line
+function drawShapes(list: GearShape[], m: (p: GearPt) => number[], s: number, flip: number, P: Pal, lit: boolean) {
+  for (const g of list) {
+    if (g.lit && !lit) continue
+    const col = (d: string) => gearColor(g.c ?? d, P, g.k)
+    if (g.s === 'slab' || g.s === 'bar') {
+      const [a, b] = m(g.a), [c, d] = m(g.b)
+      if (g.s === 'slab') limb(a, b, c, d, g.w * s, col('deep'), P.ink); else gun(a, b, c, d, g.w * s, col('ink'))
+    } else if (g.s === 'ball') { const [x, y] = m(g.p); ball(x, y, g.r * s, col('ink'), g.line ? P.ink : null, g.line) }
+    else if (g.s === 'box') {
+      const [x, y] = m(g.p), h = g.h * s * flip
+      ctx.fillStyle = col('deep')
+      if (!g.r && !g.line) ctx.fillRect(x, Math.min(y, y + h), g.w * s, Math.abs(h))
+      else { rr(x, Math.min(y, y + h), g.w * s, Math.abs(h), g.r ?? 0); ctx.fill(); if (g.line) { ctx.strokeStyle = P.ink; ctx.lineWidth = g.line; ctx.stroke() } }
+    } else {
+      const pts = g.pts.map(m), curve = g.curve ?? []
+      ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1])
+      for (let i = 1; i < pts.length; i++) {
+        if (curve.includes(i) && i + 1 < pts.length) { ctx.quadraticCurveTo(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]); i++ }
+        else ctx.lineTo(pts[i][0], pts[i][1])
+      }
+      if (g.open) { ctx.strokeStyle = col('ink'); ctx.lineWidth = g.line ?? 0.6; ctx.stroke() }
+      else { ctx.closePath(); ctx.fillStyle = col('deep'); ctx.fill(); if (g.line) { ctx.strokeStyle = P.ink; ctx.lineWidth = g.line; ctx.stroke() } }
+    }
+  }
+}
+// the piece a hand holds (or, for 'tanks', the flamer wears): the kit's style if it fits, else the default
+function gearFor(hand: string): GearPiece {
+  const want = hand === 'flame' ? GEAR_DEFAULT.flame : K.gun, g = GEAR[want], on = hand === 'tanks' ? 'back' : 'hands'
+  return g && g.on === on ? g : GEAR[GEAR_DEFAULT[hand] ?? 'rifle']
+}
+// a held piece along the line from the grip (x1, y1) to the muzzle (x2, y2), stretched by the kit's length and thickness
+function gearLine(g: GearPiece, view: GearShape[] | undefined, x1: number, y1: number, x2: number, y2: number, P: Pal, lit = false) {
+  const L = K.gunLength, T = K.gunThick
+  let ax = x1, ay = y1, bx = x1 + (x2 - x1) * L, by = y1 + (y2 - y1) * L
+  if (g.mid) { const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, hx = (x2 - x1) / 2 * L, hy = (y2 - y1) / 2 * L; ax = mx - hx; ay = my - hy; bx = mx + hx; by = my + hy }
+  const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1, flip = !g.noFlip && dx < 0 ? -1 : 1, sa = len / (g.len || 1)
+  const was = ctx.getTransform(); ctx.translate(ax, ay); ctx.rotate(Math.atan2(dy, dx))
+  drawShapes(view ?? g.side, p => [p[2] === 1 ? len + p[0] : p[2] === -1 ? p[0] : p[0] * sa, p[1] * T * flip], T, flip, P, lit)
+  ctx.setTransform(was)
+}
+// a piece seen end-on, or worn on the back, around the point (x, y)
+function gearAt(view: GearShape[] | undefined, x: number, y: number, P: Pal, lit = false) {
+  if (!view?.length) return
+  const T = K.gunThick; drawShapes(view, p => [x + p[0] * T, y + p[1] * T], T, 1, P, lit)
+}
 // (x1, y1) is the butt, (x2, y2) the muzzle. The kit picks the style, length and thickness.
 export function rifle(x1: number, y1: number, x2: number, y2: number, P: Pal) {
-  const L = K.gunLength, T = K.gunThick, dx = (x2 - x1) * L, dy = (y2 - y1) * L, ex = x1 + dx, ey = y1 + dy
-  const len = Math.hypot(dx, dy) || 1; let nx = -dy / len, ny = dx / len; if (ny < 0) { nx = -nx; ny = -ny }
-  const at = (t: number, o = 0) => [x1 + dx * t + nx * o, y1 + dy * t + ny * o]
-  if (K.gun === 'musket') {
-    limb(x1, y1, ex, ey, 1.1 * T, P.deep, P.ink); limb(x1, y1, x1 + dx * 0.2, y1 + dy * 0.2, 2.2 * T, P.deep, P.ink)
-    ctx.strokeStyle = P.ink; ctx.lineWidth = 0.5; for (const t of [0.55, 0.8]) { const [a, b] = at(t, -0.8 * T), [c, d] = at(t, 0.8 * T); ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke() }
-  } else if (K.gun === 'assault') {
-    const [m0, m1] = at(0.4), [m2, m3] = at(0.43, 2.6 * T); limb(m0, m1, m2, m3, 1.2 * T, P.deep, P.ink)
-    limb(x1, y1, ex, ey, 1.4 * T, P.deep, P.ink); limb(x1, y1, x1 + dx * 0.18, y1 + dy * 0.18, 2.2 * T, P.deep, P.ink)
-    const [h0, h1] = at(0.3, -1.1 * T), [h2, h3] = at(0.46, -1.1 * T); limb(h0, h1, h2, h3, 0.8 * T, P.deep, P.ink)
-  } else if (K.gun === 'carbine') {
-    // modern carbine: slab stock, thick receiver, railed handguard, curved magazine, foregrip and a dark optic on top
-    const L2 = (a: number, oa: number, b: number, ob: number, w: number) => { const [p, q] = at(a, oa), [r, t] = at(b, ob); limb(p, q, r, t, w, P.deep, P.ink) }
-    L2(0.34, 0.4, 0.42, 2.8 * T, 1.3 * T) // magazine
-    L2(0.26, 0.3, 0.23, 2 * T, 1 * T) // pistol grip
-    L2(0.68, 0.5, 0.68, 1.7 * T, 0.9 * T) // foregrip
-    L2(0.2, 0, 1, 0, 0.9 * T) // barrel
-    L2(0.2, 0, 0.78, 0, 1.9 * T) // receiver and handguard
-    L2(0, 0.5, 0.2, 0, 2 * T) // stock
-    const [o0, o1] = at(0.36, -1.5 * T), [o2, o3] = at(0.5, -1.5 * T); gun(o0, o1, o2, o3, 1.3 * T, P.ink) // optic
-  } else { limb(x1, y1, ex, ey, 1.4 * T, P.deep, P.ink); limb(x1, y1, x1 + dx * 0.22, y1 + dy * 0.22, 2.4 * T, P.deep, P.ink) }
-  if (K.bayonet) { const [b0, b1] = at(1 + 3.4 / len); limb(ex, ey, b0, b1, 0.7, P.light, P.ink) }
+  gearLine(gearFor('rifle'), undefined, x1, y1, x2, y2, P)
+  if (K.bayonet) gearLine(GEAR.bayonet, undefined, x1, y1, x2, y2, P)
 }
 function bedroll(x: number, y: number, w: number, P: Pal) { limb(x - w / 2, y, x + w / 2, y, 2.4, P.col, P.ink); ctx.strokeStyle = P.ink; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(x - w / 4, y - 1.2); ctx.lineTo(x - w / 4, y + 1.2); ctx.moveTo(x + w / 4, y - 1.2); ctx.lineTo(x + w / 4, y + 1.2); ctx.stroke() }
 function belt(pts: number[][]) { for (const [x, y] of pts) { ctx.fillStyle = '#5a4512'; ctx.fillRect(x - 0.9, y - 0.5, 1.8, 1.2); ctx.fillStyle = BRASS; ctx.fillRect(x - 0.6, y - 0.4, 1.2, 0.9) } }
-// heavy machine gun, side-on: boxy receiver, fat cooling jacket with holes, belt hanging down
-export function mgSide(x0: number, y0: number, x1: number, y1: number, P: Pal) {
-  const ink = P.ink, T = K.gunThick, dx = (x1 - x0) * K.gunLength, dy = (y1 - y0) * K.gunLength; x1 = x0 + dx; y1 = y0 + dy
-  if (K.gun === 'lmg') {
-    // modern light machine gun: slab stock, boxy receiver with a dark optic, soft ammo pouch, ribbed handguard, thin barrel
-    const at = (t: number) => [x0 + dx * t, y0 + dy * t]
-    const [s0, s1] = at(-0.08), [r0, r1] = at(0.14), [r2, r3] = at(0.46), [h2, h3] = at(0.7)
-    gun(s0, s1 + 0.5, r0, r1, 2.4 * T, ink); gun(r0, r1, r2, r3, 3.4 * T, ink)
-    const [o0, o1] = at(0.22), [o2, o3] = at(0.36); gun(o0, o1 - 2.6 * T, o2, o3 - 2.6 * T, 1.3 * T, ink)
-    ctx.fillStyle = P.deep; ctx.strokeStyle = ink; ctx.lineWidth = 0.6; rr(r0 + dx * 0.06 - 0.4, r1 + 1.4 * T, 3.2 * T, 3.2 * T, 0.8); ctx.fill(); ctx.stroke()
-    gun(r2, r3, h2, h3, 2.1 * T, ink); ctx.strokeStyle = P.deep; ctx.lineWidth = 0.4; for (const t of [0.52, 0.58, 0.64]) { const [a, b] = at(t); ctx.beginPath(); ctx.moveTo(a, b - 0.8 * T); ctx.lineTo(a, b + 0.8 * T); ctx.stroke() }
-    gun(h2, h3, x1, y1, 1 * T, ink); ctx.fillStyle = ink; ctx.fillRect(x1 - 0.6, y1 - 0.9, 1.2, 1.8)
-    return
-  }
-  if (K.gun === 'light') {
-    gun(x0 - dx * 0.08, y0 - dy * 0.08 + 0.6, x0 + dx * 0.35, y0 + dy * 0.35, 3.2 * T, ink)
-    ctx.fillStyle = ink; ctx.fillRect(x0 + dx * 0.18 - 0.9, y0 + 1, 1.8 * T, 2.6 * T)
-    gun(x0 + dx * 0.35, y0 + dy * 0.35, x1, y1, 1.3 * T, ink)
-    ctx.fillRect(x1 - 0.6, y1 - 1.1, 1.2, 2.2)
-  } else {
-    gun(x0, y0, x0 + dx * 0.3, y0 + dy * 0.3, 4.6 * T, ink)
-    gun(x0 + dx * 0.3, y0 + dy * 0.3, x0 + dx * 0.85, y0 + dy * 0.85, 3.6 * T, ink)
-    for (let i = 0; i < 4; i++) { const t = 0.38 + i * 0.13; ball(x0 + dx * t, y0 + dy * t, 0.55, P.light) }
-    gun(x0 + dx * 0.85, y0 + dy * 0.85, x1, y1, 1.6 * T, ink)
-    ctx.fillStyle = ink; ctx.fillRect(x1 - 0.8, y1 - 1.6, 1.6, 3.2)
-  }
-  belt([[x0 + 1, y0 + 2.4], [x0 - 0.2, y0 + 3.8], [x0 - 1.6, y0 + 5], [x0 - 3, y0 + 5.8]])
-}
+export function mgSide(x0: number, y0: number, x1: number, y1: number, P: Pal) { gearLine(gearFor('mg'), undefined, x0, y0, x1, y1, P) }
 // flamethrower kit: two fuel tanks on the back, a wand with a pilot nozzle
 // fuel tanks: twin (two cylinders), single (one fat cylinder) or triple
-function tanksSide(x: number, y: number, P: Pal) {
-  const T = K.gunThick, w = (K.gun === 'single' ? 4.4 : K.gun === 'modern' ? 3.8 : 3.4) * T
-  if (K.gun === 'modern') { limb(x + 0.6, y + 1.2, x + 0.6, y - 7.4, 1, P.deep, P.ink); ball(x + 0.8 - w / 2, y - 7, 1, P.light, P.ink, 0.5) }
-  ctx.fillStyle = STEEL; rr(x + 0.8 - w, y - 6.2, w, 7, 1.6); ctx.fill(); ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.stroke(); ctx.fillStyle = shineCol(1.4); ctx.fillRect(x + 1.4 - w, y - 5.4, 0.8, 5.4)
-}
-function tanksBack(x: number, y: number, P: Pal) {
-  const T = K.gunThick, set = K.gun === 'single' ? [[0, 5.2]] : K.gun === 'modern' ? [[0, 4.4]] : K.gun === 'triple' ? [[-2.6, 2.5], [0, 2.5], [2.6, 2.5]] : [[-1.9, 3.4], [1.9, 3.4]]
-  for (const [o, w] of set) { ctx.fillStyle = STEEL; rr(x + o * T - w * T / 2, y - 7, w * T, 7.6, 1.6); ctx.fill(); ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.stroke() }
-  ctx.fillStyle = shineCol(1.4); ctx.fillRect(x + set[0][0] * T - set[0][1] * T / 2 + 0.6, y - 6.2, 0.7, 5.6)
-  // modern: a backpack frame around the one tank and a pressure gauge on top
-  if (K.gun === 'modern') { const h = 2.9 * T; limb(x - h, y + 0.8, x - h, y - 7.6, 0.9, P.deep, P.ink); limb(x + h, y + 0.8, x + h, y - 7.6, 0.9, P.deep, P.ink); limb(x - h, y - 3, x + h, y - 3, 0.8, P.deep, P.ink); ball(x + 1.2, y - 7.4, 1, P.light, P.ink, 0.5); gun(x + 1.2, y - 7.4, x + 1.6, y - 7.9, 0.3, P.ink) }
-}
-function wand(x1: number, y1: number, x2: number, y2: number, P: Pal, lit: boolean) {
-  x2 = x1 + (x2 - x1) * K.gunLength; y2 = y1 + (y2 - y1) * K.gunLength
-  gun(x1, y1, x2, y2, 1.5 * K.gunThick, P.ink); ball(x1 + (x2 - x1) * 0.3, y1 + (y2 - y1) * 0.3, 0.9, P.deep, P.ink, 0.5)
-  ball(x2, y2, 0.9, P.ink); if (lit) ball(x2 + 0.6, y2, 1.2, 'rgba(255,170,60,.95)')
-}
+function tanksSide(x: number, y: number, P: Pal) { gearAt(gearFor('tanks').side, x, y, P) }
+function tanksBack(x: number, y: number, P: Pal) { gearAt(gearFor('tanks').rear, x, y, P) }
+function wand(x1: number, y1: number, x2: number, y2: number, P: Pal, lit: boolean) { gearLine(gearFor('flame'), undefined, x1, y1, x2, y2, P, lit) }
 // ---------- gear ----------
 // packs seen from behind, on a standing torso (dy shifts it down for a kneeling one)
 function packBack(dy: number, P: Pal) {
@@ -575,7 +574,7 @@ function proneBody(body: Soldier, view: View, P: Pal, lit: boolean) {
       strapsTorso(-8, -2.6, 1, -3.4, 5, P)
       part('head', 3.4, -3.7, () => headSide(3.4, -6, P))
       part('weapon', 0.2, -2.4, () => {
-        if (body === 'mg') { mgSide(0.2, -2.4, 15.5, -2.6, P); gun(11.5, -2.6, 10.4, 0, 1, ink); gun(11.5, -2.6, 12.8, 0, 1, ink) }
+        if (body === 'mg') { mgSide(0.2, -2.4, 15.5, -2.6, P); if (gearFor('mg').bipod) { gun(11.5, -2.6, 10.4, 0, 1, ink); gun(11.5, -2.6, 12.8, 0, 1, ink) } }
         else if (body === 'rifle') rifle(-1, -3, 13.5, -3.4, P)
         else if (body === 'bazooka') tube(-6, -4.8, 10, -5.2, P)
         else if (body === 'flame') wand(1, -2.6, 12, -2.8, P, lit)
@@ -592,22 +591,19 @@ function proneBody(body: Soldier, view: View, P: Pal, lit: boolean) {
       part('head', 0, -3.1, () => headFront(0, -5.6, P))
       part('arm1', -2.4, -4.2, () => arm(-2.4, -4.2, -3.6, -1.4, 2, col, ink), true); part('arm2', 2.4, -4.2, () => arm(2.4, -4.2, 3.6, -1.4, 2, col, ink), true)
       part('weapon', 0, -2.4, () => {
-        if (body === 'mg') {
-          gun(0, -3.6, 0, -0.6, 2.8, ink); ctx.strokeStyle = ink; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(0, -2.4); ctx.lineTo(-4, 0.4); ctx.moveTo(0, -2.4); ctx.lineTo(4, 0.4); ctx.stroke()
-          ball(0, -0.6, 1.2 * T, '#111', null)
-        } else if (body === 'bazooka') { ball(0, -1.6, 2.8 * T, deep, ink, 0.8); ball(0, -1.6, 1.5 * T, '#111') }
-        else if (body === 'flame') { ball(0, -1.6, 1.6, deep, ink, 0.6); ball(0, -1.6, 0.8, '#111'); if (lit) ball(0, -1.6, 1.5, 'rgba(255,170,60,.95)') }
-        else { ball(0, -1.6, 1.7 * T, deep, ink, 0.7); ball(0, -1.6, 0.8 * T, '#111') }
+        const g = gearFor(body)
+        if (g.bipod) { ctx.strokeStyle = ink; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(0, -2.4); ctx.lineTo(-4, 0.4); ctx.moveTo(0, -2.4); ctx.lineTo(4, 0.4); ctx.stroke() }
+        gearAt(g.low ?? g.end, 0, -1.6, P, lit)
       })
     })
   } else {
     baseDisc(0, 7.5, 3.3, P); ctx.translate(0, -1.6)
     part('torso', 0, -4, () => {
       part('weapon', 0, -11, () => {
-        if (body === 'mg') { gun(0, -11, 0, -11 - 6.5 * GL, 2.4 * T, ink); ctx.strokeStyle = ink; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(-3, -13); ctx.moveTo(0, -15); ctx.lineTo(3, -13); ctx.stroke() }
-        else if (body === 'bazooka') gun(0, -11, 0, -11 - 6 * GL, 3.4 * T, ink)
-        else if (body === 'engineer') shovel(0, -10, 0, -17, P)
-        else gun(0, -11, 0, -11 - 5.5 * GL, (body === 'flame' ? 1.6 : 1.4) * T, ink)
+        const g = gearFor(body)
+        if (body === 'engineer') shovel(0, -10, 0, -17, P)
+        else gearLine(g, g.top, 0, -11, 0, -11 - (body === 'mg' ? 6.5 : body === 'bazooka' ? 6 : 5.5), P)
+        if (g.bipod) { ctx.strokeStyle = ink; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(-3, -13); ctx.moveTo(0, -15); ctx.lineTo(3, -13); ctx.stroke() }
       })
       if (body === 'flame') tanksBack(0, -4.4, P)
       limb(0, -4, 0, -9.5, 5.2, col, ink)
@@ -638,7 +634,7 @@ function rifleKneelUpper(view: View, P: Pal) {
   if (front) {
     part('head', 1.3, -9.5, () => headFront(1.3, -12, P))
     part('arm1', -2.8, -8.8, () => arm(-2.8, -8.8, 0.4, -8.4, 2.1, col, ink)); part('arm2', 2.8, -9.2, () => arm(2.8, -9.2, 1.4, -8.6, 2.1, col, ink))
-    part('weapon', 1, -8.6, () => { ball(1, -8.6, 1.7 * T, P.deep, ink, 0.7); ball(1, -8.6, 0.8 * T, '#111') })
+    part('weapon', 1, -8.6, () => gearAt(gearFor('rifle').end, 1, -8.6, P))
   } else {
     packBack(7.2, P)
     part('arm2', -2.6, -9.2, () => arm(-2.6, -9.2, -1.6, -6, 2.1, col, ink), true)
@@ -674,7 +670,7 @@ function standUpper(kind: Soldier, view: View, P: Pal, stump: boolean, lit: bool
     }
     if (kind === 'mg') {
       hd(1.6, -19.2)
-      part('weapon', -2.5, -12, () => { mgSide(-2.5, -12, 14, -13, P); const bx = -2.5 + 12.5 * GL; gun(bx, -12.8, bx - 1.5, -8.6, 1, ink); gun(bx, -12.8, bx + 1.8, -8.6, 1, ink) })
+      part('weapon', -2.5, -12, () => { mgSide(-2.5, -12, 14, -13, P); const bx = -2.5 + 12.5 * GL; if (gearFor('mg').bipod) { gun(bx, -12.8, bx - 1.5, -8.6, 1, ink); gun(bx, -12.8, bx + 1.8, -8.6, 1, ink) } })
       part('arm1', 1.6, -15.4, () => arm(1.6, -15.4, 6, -12.6, 2.3, col, ink))
     }
     if (kind === 'bazooka') { hd(1.2, -17.4); part('weapon', 0.5, -16, () => tube(-8.5, -15.6, 9.5, -16.4, P)); part('arm1', 1.4, -13, () => arm(1.4, -13, 4.5, -15, 2.1, col, ink)) }
@@ -684,7 +680,7 @@ function standUpper(kind: Soldier, view: View, P: Pal, stump: boolean, lit: bool
       part('arm1', 1.4, -15.2, () => arm(1.4, -15.2, 6.4, -10.6, 2.2, col, ink))
     }
   } else if (view === 'front') {
-    if (kind === 'flame' && K.gun !== 'single' && K.gun !== 'modern') { ctx.fillStyle = STEEL; ctx.fillRect(-4.6, -16, 1.6, 5); ctx.fillRect(3, -16, 1.6, 5) }
+    if (kind === 'flame') gearAt(gearFor('tanks').end, 0, -10.4, P)
     limb(0, -10.5, 0, -16.5, 6.2, col, ink); shine(-2.2, -11, -2.2, -15.6); grime(1.4)
     strapsFront(0, P, false)
     const hf = (x: number) => part('head', x, -16.8, () => headFront(x, -19.3, P))
@@ -694,43 +690,35 @@ function standUpper(kind: Soldier, view: View, P: Pal, stump: boolean, lit: bool
     }
     if (kind === 'mg') {
       hf(0); part('arm1', -3, -16, () => arm(-3, -16, -1.8, -11.8, 2.3, col, ink)); part('arm2', 3, -16, () => arm(3, -16, 1.8, -11.8, 2.3, col, ink))
-      part('weapon', 0, -11.2, () => {
-        if (K.gun === 'light') { ball(0, -11.2, 1.7 * T, ink); ball(0, -11.2, 0.8 * T, '#111') }
-        else if (K.gun === 'lmg') { ctx.fillStyle = ink; ctx.fillRect(-1.1 * T, -15.4, 2.2 * T, 1.6); ball(0, -11.2, 1.9 * T, ink); ball(0, -11.2, 0.7 * T, '#111'); ctx.fillStyle = P.deep; ctx.strokeStyle = ink; ctx.lineWidth = 0.6; rr(-4.2, -10.4, 3, 3, 0.8); ctx.fill(); ctx.stroke(); return }
-        else { ball(0, -11.2, 3.6 * T, ink); for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; ball(Math.cos(a) * 2.5 * T, -11.2 + Math.sin(a) * 2.5 * T, 0.5, P.light) } ball(0, -11.2, 1.3 * T, '#111') }
-        belt([[-3.2, -9.4], [-4.2, -8], [-4.8, -6.4], [-5, -4.8]])
-      })
+      part('weapon', 0, -11.2, () => gearAt(gearFor('mg').end, 0, -11.2, P))
     }
     if (kind === 'bazooka') {
       hf(-0.6)
       part('weapon', 3.6, -17.2, () => {
         limb(3.6, -17.4, 4.2, -19.5, 3.8 * T, deep, ink)
-        if (K.gun === 'rocket') { ball(3.6, -17.2, 3.2 * T, deep, ink, 0.8); ball(3.6, -17.2, 1 * T, ink) }
-        else if (K.gun === 'atgm') { ball(3.6, -17.2, 3.6 * T, deep, ink, 0.8); ball(3.6, -17.2, 2.6 * T, P.col, ink, 0.5); ctx.fillStyle = deep; ctx.strokeStyle = ink; ctx.lineWidth = 0.6; rr(5.8, -18.8, 3 * T, 3 * T, 0.5); ctx.fill(); ctx.stroke(); ball(5.8 + 1.5 * T, -18.8 + 1.5 * T, 0.7 * T, ink) }
-        else if (K.gun === 'disposable') { ball(3.6, -17.2, 2.2 * T, deep, ink, 0.8); ball(3.6, -17.2, 1.4 * T, '#111') }
-        else { ball(3.6, -17.2, 2.8 * T, deep, ink, 0.8); ball(3.6, -17.2, 1.5 * T, '#111') }
+        gearAt(gearFor('bazooka').end, 3.6, -17.2, P)
       })
       part('arm1', -2.8, -16, () => arm(-2.8, -16, -1.6, -13, 2.1, col, ink))
       part('arm2', 2.8, -16, () => arm(2.8, -16, 3.4, -17.6, 2.1, col, ink), true)
     }
     if (kind === 'flame') {
       hf(0); part('arm1', -2.8, -16, () => arm(-2.8, -16, -0.6, -11.6, 2.2, col, ink)); part('arm2', 2.8, -16, () => arm(2.8, -16, 0.8, -11, 2.2, col, ink))
-      part('weapon', 0.2, -10.6, () => { ball(0.2, -10.6, 1.6, P.deep, ink, 0.6); ball(0.2, -10.6, 0.8, '#111'); if (lit) ball(0.2, -10.6, 1.5, 'rgba(255,170,60,.95)') })
+      part('weapon', 0.2, -10.6, () => gearAt(gearFor('flame').end, 0.2, -10.6, P, lit))
     }
   } else {
     if (kind === 'rifle') part('weapon', 4.6, -15.8, () => rifle(4.6, -15.8, -8.0, -10.8, P))
-    if (kind === 'mg') part('weapon', -1.5, -12, () => { const w = K.gun === 'light' ? 2.2 : K.gun === 'lmg' ? 2.8 : 3.8; gun(-1.5, -12, -1.5 + 6.3 * GL, -12 - 12.5 * GL, w * T, ink); if (K.gun !== 'light') for (let i = 0; i < 3; i++) ball(0.5 + i * 1.3, -16 - i * 2.5, 0.5, P.light) })
+    if (kind === 'mg') part('weapon', -1.5, -12, () => { const g = gearFor('mg'); gearLine(g, g.top, -1.5, -12, 4.8, -24.5, P) })
     limb(0, -10.5, 0, -16.5, 6.2, col, ink); grime(1.4)
     strapsFront(0, P, true)
     packBack(0, P)
     if (kind === 'flame') tanksBack(0, -10.4, P)
-    if (kind === 'mg' && K.gun !== 'lmg') part('weapon', -1.5, -12, () => belt([[2.8, -11], [3.6, -9.6], [4, -8]]))
+    if (kind === 'mg' && gearFor('mg').belt) part('weapon', -1.5, -12, () => belt([[2.8, -11], [3.6, -9.6], [4, -8]]))
     if (kind === 'flame') part('weapon', 2.6, -11, () => wand(2.6, -11, 3.4, -17, P, false), true)
     backArms(-16, col, ink, kind === 'mg' ? 2.3 : 2.1)
     part('head', 0, -16.8, () => headBack(0, -19.3, P))
     if (kind === 'bazooka') part('weapon', 3.8, -17.6, () => {
       limb(3.8, -17.4, 3.4, -15.2, 3.8 * T, deep, ink)
-      const R = (K.gun === 'flared' ? 4.2 : K.gun === 'atgm' ? 3.8 : K.gun === 'disposable' ? 2.6 : 3.3) * T; ball(3.8, -17.6, R, deep, ink, 0.8); ball(3.8, -17.6, 1.9 * T, '#111')
+      const g = gearFor('bazooka'); gearAt(g.rear ?? g.end, 3.8, -17.6, P)
     })
   }
 }
@@ -795,50 +783,9 @@ function engineerUpper(work: boolean, view: View, P: Pal, stump: boolean) {
 function holster(x: number, y: number, P: Pal) { ctx.fillStyle = P.deep; ctx.strokeStyle = P.ink; ctx.lineWidth = 0.5; rr(x - 1.2, y, 2.4, 3.4, 0.6); ctx.fill(); ctx.stroke() }
 // the engineer's tool: a shaft from the grip (x1, y1) to the head (x2, y2). shovel: a D-grip and a pointed
 // blade; spade: a long shaft with a square blade; pick: a curved double head across the end.
-function shovel(x1: number, y1: number, x2: number, y2: number, P: Pal) {
-  const L = K.gunLength, T = K.gunThick, ex = x1 + (x2 - x1) * L, ey = y1 + (y2 - y1) * L
-  const len = Math.hypot(ex - x1, ey - y1) || 1, ux = (ex - x1) / len, uy = (ey - y1) / len, nx = -uy, ny = ux
-  limb(x1, y1, ex, ey, 1 * T, P.deep, P.ink)
-  if (K.gun === 'pick') {
-    ctx.fillStyle = P.deep; ctx.strokeStyle = P.ink; ctx.lineWidth = 0.6; ctx.beginPath()
-    ctx.moveTo(ex - nx * 5 * T - ux * 1.6, ey - ny * 5 * T - uy * 1.6); ctx.quadraticCurveTo(ex + ux * 1.4, ey + uy * 1.4, ex + nx * 5 * T - ux * 1.6, ey + ny * 5 * T - uy * 1.6)
-    ctx.lineTo(ex + nx * 3 * T, ey + ny * 3 * T); ctx.quadraticCurveTo(ex - ux * 0.4, ey - uy * 0.4, ex - nx * 3 * T, ey - ny * 3 * T); ctx.closePath(); ctx.fill(); ctx.stroke()
-    return
-  }
-  const long = K.gun === 'spade', bw = (long ? 2.3 : 2) * T, bl = (long ? 4.2 : 4.6) * T
-  if (!long) { ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(x1 - nx * 1.3, y1 - ny * 1.3); ctx.lineTo(x1 - ux * 1.6, y1 - uy * 1.6); ctx.lineTo(x1 + nx * 1.3, y1 + ny * 1.3); ctx.stroke() }
-  ctx.fillStyle = P.col; ctx.strokeStyle = P.ink; ctx.lineWidth = 0.6; ctx.beginPath()
-  ctx.moveTo(ex - nx * bw, ey - ny * bw); ctx.lineTo(ex + nx * bw, ey + ny * bw)
-  if (long) { ctx.lineTo(ex + nx * bw + ux * bl, ey + ny * bw + uy * bl); ctx.lineTo(ex - nx * bw + ux * bl, ey - ny * bw + uy * bl) }
-  else { ctx.lineTo(ex + nx * bw * 0.8 + ux * bl * 0.75, ey + ny * bw * 0.8 + uy * bl * 0.75); ctx.lineTo(ex + ux * bl, ey + uy * bl); ctx.lineTo(ex - nx * bw * 0.8 + ux * bl * 0.75, ey - ny * bw * 0.8 + uy * bl * 0.75) }
-  ctx.closePath(); ctx.fill(); ctx.stroke()
-  ctx.strokeStyle = shineCol(0.9); ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(ex - nx * bw * 0.5 + ux * 0.8, ey - ny * bw * 0.5 + uy * 0.8); ctx.lineTo(ex - nx * bw * 0.4 + ux * bl * 0.6, ey - ny * bw * 0.4 + uy * bl * 0.6); ctx.stroke()
-}
+function shovel(x1: number, y1: number, x2: number, y2: number, P: Pal) { gearLine(gearFor('engineer'), undefined, x1, y1, x2, y2, P) }
 // the bazooka tube, side-on: (x1, y1) is the back end; flared adds a blast cone, rocket shows the warhead
-function tube(x1: number, y1: number, x2: number, y2: number, P: Pal) {
-  const T = K.gunThick, mx = (x1 + x2) / 2, my = (y1 + y2) / 2, hx = (x2 - x1) / 2 * K.gunLength, hy = (y2 - y1) / 2 * K.gunLength
-  const ax = mx - hx, ay = my - hy, bx = mx + hx, by = my + hy, w = (K.gun === 'atgm' ? 4.4 : K.gun === 'disposable' ? 2.8 : 3.8) * T
-  limb(ax, ay, bx, by, w, P.deep, P.ink)
-  const along = (t: number, o = 0) => { const L = Math.hypot(bx - ax, by - ay) || 1; return [ax + (bx - ax) * t - (by - ay) / L * o, ay + (by - ay) * t + (bx - ax) / L * o] }
-  if (K.gun === 'atgm') {
-    // modern guided missile launcher: a fat tube with end caps and a boxy sight unit clamped on the side
-    for (const t of [0.04, 0.96]) { const [a, b] = along(t - 0.03), [c, d] = along(t + 0.03); limb(a, b, c, d, w * 1.2, P.deep, P.ink) }
-    const [c0, c1] = along(0.38, -w * 0.7), [c2, c3] = along(0.62, -w * 0.7); limb(c0, c1, c2, c3, 2.8 * T, P.deep, P.ink)
-    const [l0, l1] = along(0.64, -w * 0.7); ball(l0, l1, 0.8 * T, P.ink)
-    return
-  }
-  if (K.gun === 'disposable') {
-    // modern disposable launcher: a slim ribbed tube, small flared back end, pop-up sight
-    ctx.strokeStyle = P.ink; ctx.lineWidth = 0.45; for (const t of [0.3, 0.45, 0.6]) { const [a, b] = along(t, -w / 2), [c, d] = along(t, w / 2); ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke() }
-    const [s0, s1] = along(0.55, -w / 2), [s2, s3] = along(0.55, -w / 2 - 1.4); gun(s0, s1, s2, s3, 0.7, P.ink)
-    ctx.fillStyle = P.deep; ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(ax + 1, ay - w / 2); ctx.lineTo(ax - 1, ay - w * 0.75); ctx.lineTo(ax - 1, ay + w * 0.75); ctx.lineTo(ax + 1, ay + w / 2); ctx.closePath(); ctx.fill(); ctx.stroke()
-    ball(bx, by, 0.9 * T, '#111')
-    return
-  }
-  if (K.gun === 'flared') { ctx.fillStyle = P.deep; ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(ax + 1.6, ay - w / 2); ctx.lineTo(ax - 1.4, ay - w * 0.85); ctx.lineTo(ax - 1.4, ay + w * 0.85); ctx.lineTo(ax + 1.6, ay + w / 2); ctx.closePath(); ctx.fill(); ctx.stroke() }
-  if (K.gun === 'rocket') { ctx.fillStyle = P.deep; ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(bx, by - w * 0.35); ctx.lineTo(bx + 1.6, by - w * 0.62); ctx.lineTo(bx + 4.6, by); ctx.lineTo(bx + 1.6, by + w * 0.62); ctx.lineTo(bx, by + w * 0.35); ctx.closePath(); ctx.fill(); ctx.stroke() }
-  else ball(bx, by, 1.1 * T, '#111')
-}
+function tube(x1: number, y1: number, x2: number, y2: number, P: Pal) { gearLine(gearFor('bazooka'), undefined, x1, y1, x2, y2, P) }
 
 // Pick which side of the figure we see from its heading; flip mirrors side views facing left.
 export function viewFor(a: number): { view: View; flip: boolean } {
