@@ -7,6 +7,13 @@ export const THEME_PRESETS: Record<'folder' | 'console' | 'parchment', Theme> = 
   folder: { ...THEME, panel: 'folder' },
   console: {
     panel: 'console',
+    battle: {
+      khaki: '#d8e4ec', khakiDeep: '#6f8494', khakiLight: '#f2f8fb', olive: '#7a3a34', oliveDeep: '#4a1f1c', oliveLight: '#b0574c',
+      glass: '#4fd8ff', glassOlive: '#ff5b4a', tyre: '#1c2228', wreck: '#15191d', wreckKhaki: '#3a4650', wreckOlive: '#4a2a26', wreckHub: '#56626c',
+      crewKhaki: '#b9c7d1', crewOlive: '#7a3a34', gunMetal: '#14181c',
+      tracerKhaki: '#7fe6ff', tracerOlive: '#ff8a7a', mgKhaki: '#4fd8ff', mgOlive: '#ff5b4a',
+      tagBack: '#071018', tagText: '#cdefff', ghost: '#ff8a7a', mapEdge: '#03080d',
+    },
     colors: {
       table: '#071018', panel: '#0d1823', panel2: '#12212f', line: '#2f7da0', text: '#cdefff', muted: '#6f9bb0',
       khaki: '#4fd8ff', khakiDeep: '#2a8fb0', oliveDeep: '#6b2a24', oliveText: '#ff8a7a', alert: '#ffb84a', ink: '#04121c',
@@ -24,6 +31,13 @@ export const THEME_PRESETS: Record<'folder' | 'console' | 'parchment', Theme> = 
   },
   parchment: {
     panel: 'parchment',
+    battle: {
+      khaki: '#b48a52', khakiDeep: '#6b4a26', khakiLight: '#d9b878', olive: '#5b6a3a', oliveDeep: '#3a4524', oliveLight: '#7d8c52',
+      glass: '#6b4a26', glassOlive: '#3a2a16', tyre: '#3a2414', wreck: '#22140a', wreckKhaki: '#4e3218', wreckOlive: '#3a3a1e', wreckHub: '#6b4a26',
+      crewKhaki: '#a07a4a', crewOlive: '#4e5a30', gunMetal: '#2a1709',
+      tracerKhaki: '#e8d8b0', tracerOlive: '#d8c090', mgKhaki: '#f0c870', mgOlive: '#e0a060',
+      tagBack: '#2a1709', tagText: '#f0e2c0', ghost: '#d99a7a', mapEdge: '#1e140b',
+    },
     colors: {
       table: '#1e140b', panel: '#2a1c10', panel2: '#352414', line: '#5a4128', text: '#f0e2c0', muted: '#b59d74',
       khaki: '#d9b878', khakiDeep: '#8a6a3c', oliveDeep: '#5e2a1a', oliveText: '#d99a7a', alert: '#d9822b', ink: '#2a1709',

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { THEME } from '../src/data/theme'
+import { THEME_PRESETS } from '../src/data/theme-presets'
 import { fontsHref, themeCss, themeVars } from '../src/ui/theme-css'
 import { packFile } from '../packs'
 
@@ -16,7 +17,15 @@ const vars = new Map(themeVars(THEME))
 
 describe('The screen theme', () => {
   it('every colour is #rrggbb', () => {
-    for (const [k, v] of Object.entries(THEME.colors)) expect(v, k).toMatch(/^#[0-9a-f]{6}$/i)
+    for (const [k, v] of Object.entries({ ...THEME.colors, ...THEME.battle })) expect(v, k).toMatch(/^#[0-9a-f]{6}$/i)
+  })
+  it('every battlefield colour is drawn by the renderer, so none is a dead setting', () => {
+    const r = readFileSync('src/render/renderer.ts', 'utf8')
+    for (const k of Object.keys(THEME.battle)) expect(r, k).toMatch(new RegExp(`PAL\\.${k}\\b`))
+  })
+  it('the starting looks set every setting the theme has', () => {
+    const shape = (o: any): string[] => Object.entries(o).flatMap(([k, v]) => v && typeof v === 'object' && !Array.isArray(v) && !('google' in (v as object)) ? shape(v).map(x => k + '.' + x) : [k])
+    for (const [id, t] of Object.entries(THEME_PRESETS)) expect(shape(t).sort(), id).toEqual(shape(THEME).sort())
   })
   it('every theme value is used by the page, so none is a dead setting', () => {
     for (const k of vars.keys()) expect(used.has(k), k).toBe(true)
