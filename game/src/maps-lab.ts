@@ -13,8 +13,9 @@ import { loadPlans, needsWho, PlanBot, storePlans, type Do, type Plan, type Step
 import { inTargetLength, measuredTier, TIER_LABEL, TIERS, TOOLKIT, type Tier } from './sim/difficulty'
 import type { LabGame } from './bot/lab-games'
 import { BRIEFINGS, type Briefing, type Mark, type MarkSide } from './data/briefings'
-import { forceMen, MAPS, oliveSteps, PROP_KINDS, type Biome, type CustomMap, type GarrisonSpec, type MapBase, type OliveDo, type OliveForce, type OliveStep, type OliveWhen, type OliveWho, type Prop, type PropKind } from './data/maps'
+import { forceMen, MAPS, oliveSteps, type Biome, type CustomMap, type GarrisonSpec, type MapBase, type OliveDo, type OliveForce, type OliveStep, type OliveWhen, type OliveWho, type Prop, type PropKind } from './data/maps'
 import { dropPitch, labMaps } from './data/maplab-save'
+import { PROPS } from './data/props'
 import { MAP_SIZE, overRecommended, resizeMap, resizeMarks } from './data/map-size'
 import { POWERS } from './data/powers'
 import { bodyOf, rowOf, STATS, type PowerId, type UnitKind } from './data/stats'
@@ -161,24 +162,19 @@ function sizeHandle(s: Sel | null): Pt | null {
   return null
 }
 
-// ---- everyday objects (scenery) ----
-const PROP_NAME: Record<PropKind, string> = { cap: 'Bottle cap', button: 'Shirt button', match: 'Burnt match', coin: 'Coin', ring: 'Ring crater', groove: 'Straight groove', marble: 'Half-buried marble', can: 'Smooth tower' }
-const PROP_NOTE: Record<PropKind, string> = {
-  cap: 'A small relic: a bottle cap half sunk in the sand, like a bunker hatch. Best on desert.', button: 'A small relic: a shirt button in the reeds, like a drain cover. Best on swamp.',
-  match: 'A small relic: a burnt match on a ridge, like a charred log. Best on alpine.', coin: 'A small relic: a coin set in a plaza, like a worn monument disc. Best on town.',
-  ring: 'A wrong-sized shape: a perfectly round crater, like a bucket pressed into sand.', groove: 'A wrong-sized shape: a dead-straight, too-clean channel, like a hose groove.',
-  marble: 'A wrong-sized shape: a smooth ball with a seam, half buried.', can: 'A wrong-sized shape: a smooth, doorless, windowless tower, like a drinks can seen from above.',
-}
+// ---- map props (scenery; the kinds are this game's PROPS, data/props.ts) ----
+const PROP_NAME = new Proxy({} as Record<PropKind, string>, { get: (_, k: string) => PROPS[k]?.name ?? `${k} (not in this game)` })
+const PROP_NOTE = new Proxy({} as Record<PropKind, string>, { get: (_, k: string) => PROPS[k]?.note ?? '' })
 /** [smallest, largest, first] size of each kind, in map px. */
-const PROP_SIZE: Record<PropKind, [number, number, number]> = { cap: [16, 60, 30], button: [14, 60, 26], match: [30, 160, 70], coin: [18, 80, 40], ring: [80, 320, 170], groove: [80, 400, 220], marble: [40, 200, 90], can: [40, 200, 80] }
-/** The kind that waits in the tool for each ground: its relic. */
-const PROP_DEFAULT: Record<Biome, PropKind> = { desert: 'cap', swamp: 'button', alpine: 'match', urban: 'coin' }
-const isLong = (k: PropKind) => k === 'groove' || k === 'match'
+const PROP_SIZE = new Proxy({} as Record<PropKind, [number, number, number]>, { get: (_, k: string) => PROPS[k]?.size ?? [10, 400, 40] })
+/** The kind that waits in the tool on a ground: the prop made for it, else the first there is. */
+const propDefault = (b: Biome): PropKind => Object.keys(PROPS).find(k => PROPS[k].ground === b) ?? Object.keys(PROPS)[0]
+const isLong = (k: PropKind) => !!PROPS[k]?.long
 /** The size handle: out from the middle along its turn (the end of a long thing). */
 function propEnd(q: Prop): Pt { const a = q.a * Math.PI / 180; return { x: q.x + Math.cos(a) * q.r, y: q.y + Math.sin(a) * q.r } }
 function onProp(q: Prop, p: Pt, tol: number): boolean {
   const d = Math.hypot(p.x - q.x, p.y - q.y)
-  if (q.k === 'ring') return Math.abs(d - q.r) <= Math.max(tol, q.r * 0.14)
+  if (PROPS[q.k]?.hollow) return Math.abs(d - q.r) <= Math.max(tol, q.r * 0.14)
   if (isLong(q.k)) { const e = propEnd(q), o = { x: 2 * q.x - e.x, y: 2 * q.y - e.y }; return segPointDist(o.x, o.y, e.x, e.y, p.x, p.y) <= Math.max(tol, q.r * 0.14) }
   return d <= Math.max(tol, q.r)
 }
@@ -382,7 +378,7 @@ function place(p: Pt) {
   }
   const c = C()
   if (tool === 'ford' || tool === 'bridge') { c.crossings.push({ k: tool, x, y, r: 36 }); sel = { t: 'cross', i: c.crossings.length - 1 }; done(true); return }
-  if (tool === 'prop') { const k = PROP_DEFAULT[c.biome]; (c.props ??= []).push({ k, x, y, r: PROP_SIZE[k][2], a: 0 }); sel = { t: 'prop', i: c.props.length - 1 }; done(true); return }
+  if (tool === 'prop') { const k = propDefault(c.biome); if (!k) return; (c.props ??= []).push({ k, x, y, r: PROP_SIZE[k][2], a: 0 }); sel = { t: 'prop', i: c.props.length - 1 }; done(true); return }
   if (tool === 'target') { c.goal.targets.push({ name: `Target ${c.goal.targets.length + 1}`, x, y }); sel = { t: 'target', i: c.goal.targets.length - 1 }; done(false); return }
   if (tool === 'entry') { c.entries.push({ x, y }); sel = { t: 'entry', i: c.entries.length - 1 }; done(false); return }
   if (tool === 'objective') {
@@ -685,7 +681,7 @@ function overlay() {
     drawing.pts.forEach(q => handle(q.x, q.y, false, '#e27a3b'))
   }
   c.crossings.forEach((q, i) => { const on = isSel({ t: 'cross', i }); ctx.strokeStyle = on ? '#e27a3b' : 'rgba(235,228,207,.8)'; ctx.lineWidth = (on ? 2.2 : 1.2) * px; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 7); ctx.stroke(); if (on) label(q.k === 'ford' ? 'Ford' : 'Bridge', q.x, q.y - q.r - 10 * px); else if (q.sappers && show.olive) label(`Sappers: ${q.sappers.at.length}`, q.x, q.y - q.r - 10 * px, '#dfe6c8', 'rgba(67,79,38,.92)') })
-  ;(c.props ?? []).forEach((q, i) => { if (!isSel({ t: 'prop', i })) return; ctx.strokeStyle = '#e27a3b'; ctx.lineWidth = 2.2 * px; ctx.setLineDash([5 * px, 4 * px]); ctx.beginPath(); ctx.arc(q.x, q.y, q.k === 'groove' || q.k === 'match' ? Math.max(14, q.r * 0.25) : q.r, 0, 7); ctx.stroke(); ctx.setLineDash([]); if (q.k === 'groove' || q.k === 'match') { const e = propEnd(q), o = { x: 2 * q.x - e.x, y: 2 * q.y - e.y }; ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(e.x, e.y); ctx.stroke() } label(PROP_NAME[q.k], q.x, q.y - (q.k === 'groove' || q.k === 'match' ? 18 : q.r) - 10 * px) })
+  ;(c.props ?? []).forEach((q, i) => { if (!isSel({ t: 'prop', i })) return; ctx.strokeStyle = '#e27a3b'; ctx.lineWidth = 2.2 * px; ctx.setLineDash([5 * px, 4 * px]); ctx.beginPath(); ctx.arc(q.x, q.y, isLong(q.k) ? Math.max(14, q.r * 0.25) : q.r, 0, 7); ctx.stroke(); ctx.setLineDash([]); if (isLong(q.k)) { const e = propEnd(q), o = { x: 2 * q.x - e.x, y: 2 * q.y - e.y }; ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(e.x, e.y); ctx.stroke() } label(PROP_NAME[q.k], q.x, q.y - (isLong(q.k) ? 18 : q.r) - 10 * px) })
   const g = c.goal.type
   c.goal.targets.forEach((t, i) => { const on = isSel({ t: 'target', i }); ctx.strokeStyle = on ? '#e27a3b' : g === 'destroy' ? '#e6d39e' : 'rgba(235,228,207,.4)'; ctx.lineWidth = 2 * px; ctx.strokeRect(t.x - 16, t.y - 14, 32, 28); if (g !== 'destroy') label(`${t.name} (only for the destroy goal)`, t.x, t.y - 26 * px); else if (on) label(t.name, t.x, t.y - 26 * px) })
   if (show.olive) c.entries.forEach((q, i) => {
@@ -1088,8 +1084,8 @@ function customPicked(s: Sel, h: string, del: (t: string) => string) {
     onNum('fr', v => { q.r = Math.max(20, v) }, true)
   } else if (s.t === 'prop') {
     const q = c.props![s.i], m = PROP_SIZE[q.k]
-    h += `<div class="row"><label for="fkind">Kind</label><select id="fkind">${PROP_KINDS.map(k => `<option value="${k}" ${q.k === k ? 'selected' : ''}>${PROP_NAME[k]}</option>`).join('')}</select></div>`
-    h += num('fr', q.k === 'groove' || q.k === 'match' ? 'Half length' : 'Size (radius)', q.r, { min: m[0], max: m[1], step: 2 })
+    h += `<div class="row"><label for="fkind">Kind</label><select id="fkind">${Object.keys(PROPS).map(k => `<option value="${k}" ${q.k === k ? 'selected' : ''}>${PROP_NAME[k]}</option>`).join('')}</select></div>`
+    h += num('fr', isLong(q.k) ? 'Half length' : 'Size (radius)', q.r, { min: m[0], max: m[1], step: 2 })
     h += num('fa', 'Turn (degrees)', q.a, { min: 0, max: 359, step: 5 })
     h += `<p class="note">${PROP_NOTE[q.k]} Scenery only: it never gets a marker, a radio line or a prize, and it changes nothing in a fight. Drag the small square to size it.</p>` + del('Delete it')
     pane.innerHTML = h
