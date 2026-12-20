@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { GEAR, GEAR_DEFAULT, HATS, PACKS, WORN, type GearPt, type GearShape } from '../src/data/gear'
+import { GEAR, GEAR_DEFAULT, HATS, HULLS, PACKS, TANK_KIT, TURRETS, WORN, type GearPt, type GearShape } from '../src/data/gear'
 import { LOOK } from '../src/data/look'
 
 // Gear is drawn from shape lists (data/gear.ts), so a new game can bring its own weapons.
@@ -38,5 +38,12 @@ describe('gear shape lists', () => {
       expect(g, `${kind}: ${kit.gun}`).toBeTruthy()
       expect(g.on, kind).toBe(g.fits === 'flame' ? 'back' : 'hands')
     }
+  })
+  it('tanks: every look picks a turret that exists, every turret has a main gun, every extra a switch', () => {
+    const looks = [LOOK.tank, ...Object.values(LOOK.tankOwn)] as unknown as Record<string, unknown>[]
+    for (const tk of looks) expect(TURRETS[tk.turret as string], String(tk.turret)).toBeTruthy()
+    for (const [k, t] of Object.entries(TURRETS)) expect(t.shapes.filter(g => g.s === 'gun').length, k).toBe(1)
+    for (const k of Object.keys(TANK_KIT)) expect(typeof (LOOK.tank as unknown as Record<string, unknown>)[k], k).toBe('boolean')
+    expect(HULLS.tracked.shapes.some(g => g.s === 'block' && g.track)).toBe(true)
   })
 })

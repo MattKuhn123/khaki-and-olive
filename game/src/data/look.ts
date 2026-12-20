@@ -39,7 +39,7 @@ export type IconShape = 'circle' | 'square' | 'triangle' | 'diamond' | 'pill' | 
 export type IconMark = 'none' | 'rifle' | 'rifles' | 'mgun' | 'bazooka' | 'rocket' | 'flamer' | 'tank' | 'truck' | 'mortar' | 'grenade' | 'helmet' | 'shovel' | 'dot' | 'dots' | 'ring' | 'bar' | 'flame' | 'gun' | 'star' | 'knife' | 'plus' | 'chevron' | 'bolt' | 'crosshair' | 'skull' | 'letter'
 export interface UnitIcon { shape: IconShape; mark: IconMark; letter: string }
 export interface TankLook {
-  turret: 'round' | 'box' | 'wedge' // turret shape (wedge = modern angled armor)
+  turret: string // turret shape, a key of TURRETS in data/gear.ts (round, box, or wedge = modern angled armor)
   turretSize: number
   barrelLength: number
   barrelThick: number

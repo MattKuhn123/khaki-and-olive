@@ -4,7 +4,7 @@
 // game reads, so what you see here is what ships.
 import { LOOK, type IconMark, type IconShape, type Kit, type PartFix, type Shared, type TeamColors, type UnitIcon } from './data/look'
 import { bodyOf, handOf, STATS, type Hand } from './data/stats'
-import { GEAR, HATS, PACKS } from './data/gear'
+import { GEAR, HATS, PACKS, TURRETS } from './data/gear'
 import * as F from './render/figures'
 import type { FigKind, Grime, Pal, PartName, View } from './render/figures'
 
@@ -143,7 +143,7 @@ function unitControls(id: string, rebuild: () => void): Ctl[] {
     { t: 'h', label: 'Hull', note: !own && Object.keys(STATS.units).filter(k => bodyOf(k) === 'tank' && !(k in LOOK.tankOwn)).length > 1 ? 'Every tank without its own look shares this one.' : '' },
     num(Z, 'Tank size', 0.7, 1.8, 0.05), num(`${T}.hullHeight`, 'Hull height', 0.5, 1.6, 0.05), num(`${T}.wheels`, 'Road wheels', 3, 8, 1), { t: 'chk', path: [...T.split('.'), 'skirts'], label: 'Armor skirts (modern)' },
     { t: 'h', label: 'Turret' },
-    { t: 'sel', path: [...T.split('.'), 'turret'], label: 'Turret shape', opts: [['round', 'Round'], ['box', 'Boxy'], ['wedge', 'Angled wedge (modern)']] },
+    { t: 'sel', path: [...T.split('.'), 'turret'], label: 'Turret shape', opts: Object.entries(TURRETS).map(([k, g]): [string, string] => [k, g.name]) },
     num(`${T}.turretSize`, 'Turret size', 0.6, 1.5, 0.05), { t: 'chk', path: [...T.split('.'), 'hatch'], label: "Commander's hatch" }, { t: 'chk', path: [...T.split('.'), 'turretMg'], label: 'Machine gun on the roof' }, { t: 'chk', path: [...T.split('.'), 'smoke'], label: 'Smoke launchers (modern)' },
     { t: 'h', label: 'Gun' }, num(`${T}.barrelLength`, 'Barrel length', 0.5, 1.6, 0.05), num(`${T}.barrelThick`, 'Barrel thickness', 0.5, 2, 0.05),
     ]
