@@ -8,6 +8,8 @@
 // Not here: radio lines and map words (lines.ts, radio lab), support power names and hints (powers.ts),
 // mission names, briefings (map lab), unit names (units lab), the title screen (title lab).
 import { line } from './lines'
+import { overlay } from './overlay'
+import { UI_CHANGES } from './pack-words'
 
 export const UI = {
   /** The bar along the top of the battle, and the objective chips. */
@@ -377,6 +379,9 @@ export const UI = {
     rescueHow: 'Freed every cut-off squad',
   },
 }
+
+// a pack's own wording goes over these (pack-words.ts); the army men game changes nothing
+overlay(UI, UI_CHANGES)
 
 /** Every string in UI by its dotted path, like 'ops.soon'. */
 export function uiAt(path: string): string {

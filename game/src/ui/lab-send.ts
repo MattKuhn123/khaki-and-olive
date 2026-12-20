@@ -74,11 +74,20 @@ export async function pack(json: string): Promise<string> {
   return packed.replace(/.{1,100}/g, '$&\n').trimEnd()
 }
 
+/** Word files a pack doesn't copy: it lists only the lines it changes, in pack-words.ts, over the army men game's. */
+export const PACK_WORDS: Record<string, [string, string]> = { 'src/data/lines.ts': ['LINES', 'LINES_CHANGES'], 'src/data/ui-text.ts': ['UI', 'UI_CHANGES'] }
+/** Where an edit of a game data file goes in a pack: the pack's own copy of the file, or for wording, its pack-words.ts. */
+export function packEdit(e: Edit, inPack: string): Edit {
+  const w = PACK_WORDS[e.file]
+  if (w && e.path[0] === w[0]) return { ...e, file: `src/packs/${inPack}/pack-words.ts`, path: [w[1], ...e.path.slice(1)] }
+  return { ...e, file: e.file.replace(/^src\/data\//, `src/packs/${inPack}/`) }
+}
+
 /** The issue for these edits: its title, body and the link that opens it pre-filled. Readable JSON
  *  when it fits the link, else packed; only past that do the changes go on the clipboard. */
 export async function issueFor(lab: string, labName: string, edits: Edit[], inPack = PACK) {
   // in a pack, the changes go into the pack's own copy of each data file, and each lab's latest send counts per pack
-  if (inPack) { edits = edits.map(e => ({ ...e, file: e.file.replace(/^src\/data\//, `src/packs/${inPack}/`) })); lab = `${lab}@${inPack}`; labName = `${labName} (${inPack} pack)` }
+  if (inPack) { edits = edits.map(e => packEdit(e, inPack)); lab = `${lab}@${inPack}`; labName = `${labName} (${inPack} pack)` }
   const n = edits.length
   const title = `${SEND_TITLE}: ${labName}, ${n} change${n === 1 ? '' : 's'}`
   const json = (indent?: number) => JSON.stringify({ lab, edits }, null, indent)

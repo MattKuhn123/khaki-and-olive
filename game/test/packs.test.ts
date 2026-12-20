@@ -8,7 +8,9 @@ import { packOut } from '../packs'
 import { readPatch } from '../scripts/lab-patch'
 import { copyToPack, makePack, NEW_CAMPAIGN, packCopyText } from '../scripts/pack-files'
 import { packKey } from '../src/ui/pack'
-import { issueFor } from '../src/ui/lab-send'
+import { issueFor, packEdit } from '../src/ui/lab-send'
+import { overlay } from '../src/data/overlay'
+import { LINES_CHANGES, UI_CHANGES } from '../src/data/pack-words'
 import { labNavHtml, packPath } from '../src/ui/lab-nav'
 
 const fresh = () => {
@@ -62,6 +64,17 @@ describe('Packs', () => {
     expect(maps).not.toContain("id: 'c-wellhead'")
     expect(() => makePack('scifi', 'console', root)).toThrow(/already/)
     expect(() => makePack('Sci Fi', 'console', root)).toThrow(/lower-case/)
+  })
+  it('wording in a pack: only the changed lines go in its pack-words.ts; every other line stays the army men game\'s', () => {
+    expect(packEdit({ file: 'src/data/lines.ts', path: ['LINES', 'sector', 'contact'], value: 'Bogeys, {s}!' }, 'scifi'))
+      .toEqual({ file: 'src/packs/scifi/pack-words.ts', path: ['LINES_CHANGES', 'sector', 'contact'], value: 'Bogeys, {s}!' })
+    expect(packEdit({ file: 'src/data/ui-text.ts', path: ['UI', 'ops', 'soon'], value: 'later' }, 'scifi').file).toBe('src/packs/scifi/pack-words.ts')
+    expect(packEdit({ file: 'src/data/stats.ts', path: ['STATS', 'units'], value: 1 }, 'scifi').file).toBe('src/packs/scifi/stats.ts')
+    const base = { sector: { contact: 'Contact, {s}!', pinned: 'Pinned in {s}!' }, n: 3 }
+    overlay(base, { sector: { contact: 'Bogeys, {s}!', gone: 'x' }, n: 'no' })
+    expect(base).toEqual({ sector: { contact: 'Bogeys, {s}!', pinned: 'Pinned in {s}!' }, n: 3 }) // unknown lines and wrong types are left out
+    // the army men game changes nothing
+    expect(LINES_CHANGES).toEqual({}); expect(UI_CHANGES).toEqual({})
   })
   it('the lab bar picks a pack and keeps you on the same lab', () => {
     expect(labNavHtml('maps', '../', '', ['scifi'])).toContain('<option value="scifi">scifi</option>')
