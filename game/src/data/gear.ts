@@ -20,7 +20,7 @@
 // first of two handles). lit = only while firing.
 
 export type GearPt = [number, number] | [number, number, number]
-export type GearShape = { lit?: boolean; k?: number } & (
+export type GearShape = { lit?: boolean; k?: number; name?: string } & (
   | { s: 'slab'; a: GearPt; b: GearPt; w: number; c?: string }
   | { s: 'bar'; a: GearPt; b: GearPt; w: number; c?: string }
   | { s: 'ball'; p: GearPt; r: number; c?: string; line?: number }
@@ -847,14 +847,14 @@ export const WORN: Record<string, GearPiece> = {
 // Turret shapes sit at the hull's turret point (at), their z measured up from the hull top, all scaled by
 // the turret size. Colours as above, plus tread.
 export type VPt = [number, number] | [number, number, number]
-export type VShape =
+export type VShape = { name?: string } & (
   | { s: 'shadow'; pts: VPt[] }
   | { s: 'block'; pts: VPt[]; z0: number; z1: number | 'top'; top: string; side: string; track?: boolean; pair?: 'both' | 'near' }
   | { s: 'drum'; p: VPt; r: number; z0: number; z1: number; top: string; side: string; k?: number }
   | { s: 'disc'; p: VPt; z: number; rx: number; ry: number; c: string; ink?: string; line?: number }
   | { s: 'dot'; p: VPt; r: number; c: string; line?: number }
   | { s: 'rod'; a: VPt; b: VPt; w: number; c?: string }
-  | { s: 'gun'; z: number; len: number; w: number; muzzle: number }
+  | { s: 'gun'; z: number; len: number; w: number; muzzle: number })
 export interface VehiclePart { name: string; at?: number; on?: 'hull' | 'turret'; shapes: VShape[] }
 
 export const HULLS: Record<string, VehiclePart> = {

@@ -105,8 +105,8 @@ const SHARED: [Shared, string, number, number, number][] = [
 type Soldier = Hand
 // the weapon menu: every gear piece made for this soldier (the flamer picks his tanks, his wand is fixed)
 // headgear and pack menus: every hat and pack in data/gear.ts
-const HAT_OPTS: [string, string][] = Object.entries(HATS).map(([k, g]) => [k, g.name])
-const PACK_OPTS: [string, string][] = Object.entries(PACKS).map(([k, g]) => [k, g.name])
+const hatOpts = (): [string, string][] => Object.entries(HATS).map(([k, g]) => [k, g.name])
+const packOpts = (): [string, string][] => Object.entries(PACKS).map(([k, g]) => [k, g.name])
 const gunsFor = (h: Soldier): [string, string][] => Object.entries(GEAR).filter(([, g]) => g.fits === h && g.on === (h === 'flame' ? 'back' : 'hands')).map(([k, g]) => [k, g.name])
 const BODY_NAME: Record<Hand, string> = { rifle: 'Rifleman', mg: 'Machine gunner', bazooka: 'Bazooka', flame: 'Flamer', engineer: 'Engineer' }
 const COLORS: [keyof TeamColors, string][] = [['col', 'Body'], ['deep', 'Shade'], ['light', 'Light'], ['ink', 'Outline'], ['tread', 'Treads']]
@@ -161,7 +161,7 @@ function unitControls(id: string, rebuild: () => void): Ctl[] {
     num(k + '.lean', 'Lean forward (degrees)', -10, 25, 1), num(k + '.stride', 'Stance width', 0.6, 1.6, 0.05),
     ...SHARED.slice(0, 4).map(([key, label, min, max, step]): Own => ({ t: 'own', kit: id, key, label, min, max, step })),
     { t: 'h', label: 'Gear', note: id in DEFAULT.kits ? '' : 'Its own gear, separate from the other units.' },
-    { t: 'sel', path: P('hat'), label: 'Headgear', opts: HAT_OPTS }, { t: 'sel', path: P('pack'), label: 'On the back', opts: PACK_OPTS },
+    { t: 'sel', path: P('hat'), label: 'Headgear', opts: hatOpts() }, { t: 'sel', path: P('pack'), label: 'On the back', opts: packOpts() },
     { t: 'chk', path: P('canteen'), label: 'Canteen' }, { t: 'chk', path: P('pouches'), label: 'Belt pouches' },
     { t: 'chk', path: P('bandolier'), label: 'Bandolier' }, { t: 'chk', path: P('crossbelts'), label: 'Cross belts (Napoleonic)' },
     { t: 'chk', path: P('radio'), label: 'Field radio' },

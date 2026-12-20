@@ -166,7 +166,7 @@ function headBack(x: number, y: number, P: Pal) {
 }
 const BRASS = '#b89a4a', STEEL = '#8c8a7c'
 // ---------- held gear: drawn from the shape lists in data/gear.ts ----------
-function gearColor(c: string, P: Pal, k = 1): string {
+export function gearColor(c: string, P: Pal, k = 1): string {
   switch (c) {
     case 'col': return P.col
     case 'deep': return P.deep
@@ -232,6 +232,13 @@ function gearLine(g: GearPiece, view: GearShape[] | undefined, x1: number, y1: n
 function gearAt(view: GearShape[] | undefined, x: number, y: number, P: Pal, lit = false, scale = K.gunThick) {
   if (!view?.length) return
   drawShapes(view, p => [x + p[0] * scale, y + p[1] * scale], scale, 1, P, lit)
+}
+// one view of a piece at its own size, for the gear maker: a held piece along x from its grip (0) to its
+// muzzle (len), anything else round (0, 0)
+export function drawPieceView(g: GearPiece, view: string, P: Pal, line: boolean, lit = true) {
+  const list = (g as unknown as Record<string, GearShape[] | undefined>)[view]; if (!list) return
+  const was = K; K = BLANK
+  try { if (line) gearLine(g, list, 0, 0, g.len, 0, P, lit); else gearAt(list, 0, 0, P, lit, 1) } finally { K = was }
 }
 // (x1, y1) is the butt, (x2, y2) the muzzle. The kit picks the style, length and thickness.
 export function rifle(x1: number, y1: number, x2: number, y2: number, P: Pal) {

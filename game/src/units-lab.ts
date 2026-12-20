@@ -16,7 +16,9 @@ import { DT, Sim } from './sim/sim'
 import type { Side } from './sim/types'
 import { mountLabNav } from './ui/lab-nav'
 import { keyEdits, wireSend, type Edit } from './ui/lab-send'
+import { attachGearEditor, buildGearPanel, drawGearEditor, drawGearPreview, gearCount, gearDiff, gearEdits, gearTag, GEAR_ID, loadGear, mountGear, resetGear } from './gear-maker'
 mountLabNav('units')
+loadGear() // before anything reads the gear lists: saved new pieces show up in the menus
 
 const $ = (id: string) => document.getElementById(id)!
 type Obj = Record<string, any>
@@ -145,14 +147,14 @@ function recipeChanged(id: string) {
   return isNew(id) || !!d.units?.[id] || !!d.specials?.[id] || !!(w && d.weapons?.[w]) || (id === 'rifle' && Object.keys(rifleDiff()).length > 0)
 }
 function changed(repaint = false) {
-  const a = count(diff()) + Object.keys(rifleDiff()).length, b = countLook(lookDiff()), nr = Object.keys(rulesDiff()).length
-  const parts = [a && `${a} in recipes`, b && `${b} in looks`, nr && `${nr} in fight rules`].filter(Boolean)
+  const a = count(diff()) + Object.keys(rifleDiff()).length, b = countLook(lookDiff()), nr = Object.keys(rulesDiff()).length, ng = gearCount()
+  const parts = [a && `${a} in recipes`, b && `${b} in looks`, nr && `${nr} in fight rules`, ng && `${ng} gear pieces`].filter(Boolean)
   $('changed').textContent = parts.length ? `Changed from the game: ${parts.join(', ')}` : 'Same as the game'
   save(); saveLook(); saveRules()
   if (repaint) newShades()
   // a dot on each card and tab that holds changes
-  for (const c of $('roster').querySelectorAll<HTMLElement>('.ucard')) c.classList.toggle('dot', c.dataset.id === RULES ? nr > 0 : c.dataset.id === ARMY ? lookChanged(ARMY) : recipeChanged(c.dataset.id!) || lookChanged(c.dataset.id!))
-  if (sel !== ARMY && sel !== RULES) { $('tab-recipe').classList.toggle('dot', recipeChanged(sel)); $('tab-look').classList.toggle('dot', lookChanged(sel)) }
+  for (const c of $('roster').querySelectorAll<HTMLElement>('.ucard')) c.classList.toggle('dot', c.dataset.id === GEAR_ID ? ng > 0 : c.dataset.id === RULES ? nr > 0 : c.dataset.id === ARMY ? lookChanged(ARMY) : recipeChanged(c.dataset.id!) || lookChanged(c.dataset.id!))
+  if (sel !== ARMY && sel !== RULES && sel !== GEAR_ID) { $('tab-recipe').classList.toggle('dot', recipeChanged(sel)); $('tab-look').classList.toggle('dot', lookChanged(sel)) }
 }
 
 // ---------------- roster: one card per unit ----------------
@@ -163,7 +165,9 @@ function pick(id: string) {
   if (id !== sel) { running++; const b = $('match') as HTMLButtonElement; b.disabled = false; b.textContent = 'Run matchups'; $('matchups').innerHTML = '' }
   // fight rules belong to no one unit: try them in a test fight
   if (id === RULES && id !== sel) testMode = true
-  sel = id; buildRoster(); buildEditor(); buildArmies(); showBench(); newFight(); changed()
+  sel = id; document.body.classList.toggle('gearmode', id === GEAR_ID); $('gearstage').hidden = id !== GEAR_ID
+  if (id === GEAR_ID) { buildRoster(); buildEditor(); changed(); return }
+  buildRoster(); buildEditor(); buildArmies(); showBench(); newFight(); changed()
 }
 function buildRoster() {
   const box = $('roster'); box.innerHTML = ''
@@ -173,6 +177,9 @@ function buildRoster() {
   const rules = document.createElement('button'); rules.type = 'button'; rules.className = 'ucard army'; rules.dataset.id = RULES; rules.setAttribute('aria-pressed', String(sel === RULES))
   rules.innerHTML = '<b>Fight rules</b><span class="ut">every unit</span>'
   rules.addEventListener('click', () => pick(RULES)); box.appendChild(rules)
+  const gear = document.createElement('button'); gear.type = 'button'; gear.className = 'ucard army'; gear.dataset.id = GEAR_ID; gear.setAttribute('aria-pressed', String(sel === GEAR_ID))
+  gear.innerHTML = '<b>Gear maker</b><span class="ut">every weapon, hat, pack, tank</span>'
+  gear.addEventListener('click', () => pick(GEAR_ID)); box.appendChild(gear)
   for (const id of Object.keys(T.units)) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'ucard'; b.dataset.id = id; b.setAttribute('aria-pressed', String(id === sel))
     const sp = T.specials[id]
@@ -186,7 +193,7 @@ function buildRoster() {
 let newN = 1
 $('add').addEventListener('click', () => {
   while (`new${newN}` in T.units) newN++
-  const id = `new${newN}`, base = T.units[sel === ARMY || sel === RULES ? 'rifle' : sel]
+  const id = `new${newN}`, base = T.units[sel === ARMY || sel === RULES || sel === GEAR_ID ? 'rifle' : sel]
   T.units[id] = { ...JSON.parse(JSON.stringify(base)), name: `New unit ${newN}` }
   T.specials[id] = { label: `New unit ${newN}`, short: `New ${newN}`, beats: 'new!', men: [id, id], cost: 4, cooldown: 40, firstReady: 0 }
   pane = 'recipe'; pick(id)
@@ -240,10 +247,11 @@ try { if (localStorage.getItem('kao-units-pane') === 'look') pane = 'look' } cat
 for (const p of ['recipe', 'look'] as const) $('tab-' + p).addEventListener('click', () => { pane = p; try { localStorage.setItem('kao-units-pane', p) } catch (_) { /* */ } buildEditor(); changed() })
 function buildEditor() {
   const box = $('editor')
-  $('tabs').hidden = sel === ARMY || sel === RULES
-  $('edtitle').textContent = sel === ARMY ? 'Army look' : sel === RULES ? 'Fight rules' : nameOf(sel)
+  $('tabs').hidden = sel === ARMY || sel === RULES || sel === GEAR_ID
+  $('edtitle').textContent = sel === ARMY ? 'Army look' : sel === RULES ? 'Fight rules' : sel === GEAR_ID ? 'Gear maker' : nameOf(sel)
   for (const p of ['recipe', 'look'] as const) $('tab-' + p).setAttribute('aria-selected', String(p === pane))
-  posing.on = sel !== ARMY && sel !== RULES && pane === 'look' && bodyOf(sel) !== 'tank'
+  posing.on = sel !== ARMY && sel !== RULES && sel !== GEAR_ID && pane === 'look' && bodyOf(sel) !== 'tank'
+  if (sel === GEAR_ID) { buildGearPanel(box, () => changed()); return }
   if (sel === RULES) { buildRules(box); return }
   if (sel === ARMY || pane === 'look') { buildLook(box, sel, changed); return }
   buildRecipe(box); foldSections(box)
@@ -643,6 +651,10 @@ function verdict(s: Sim) {
 let last = performance.now(), acc = 0
 function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now
+  if (sel === GEAR_ID) {
+    drawGearEditor($('gearedit') as HTMLCanvasElement); drawGearPreview($('gearprev') as HTMLCanvasElement, now / 1000); $('geartag').textContent = gearTag()
+    requestAnimationFrame(frame); return
+  }
   if (!document.hidden) { acc += dt * (testMode ? speed : 1); let n = 0; while (acc >= DT && n < 40) { if (!sim.over) sim.tick(DT); acc -= DT; n++ } if (n >= 40) acc = 0 }
   for (const ev of sim.drainEvents()) if (ev.e !== 'radio' && ev.e !== 'banner' && ev.e !== 'end') rend.apply(ev, sound)
   rend.step(dt); rend.render({ squads: [], all: false }, null)
@@ -673,21 +685,24 @@ function edits(): Edit[] {
   }
   walk(lookDiff(), ['LOOK'])
   out.push(...keyEdits(stats, 'STATS', { ...rulesDiff(), ...rifleDiff() }))
+  out.push(...gearEdits())
   return out
 }
 wireSend('units', 'Unit lab', edits)
 $('copy').addEventListener('click', async () => {
-  const look = lookDiff(), rules = rulesDiff(), rifles = rifleDiff(), all = { ...diff(), ...(Object.keys(rifles).length ? { riflemen: rifles } : {}), ...(Object.keys(look).length ? { look } : {}), ...(Object.keys(rules).length ? { rules } : {}) }
+  const look = lookDiff(), rules = rulesDiff(), rifles = rifleDiff(), all = { ...diff(), ...(Object.keys(rifles).length ? { riflemen: rifles } : {}), ...(Object.keys(look).length ? { look } : {}), ...(Object.keys(rules).length ? { rules } : {}), ...(gearCount() ? { gear: gearDiff() } : {}) }
   const text = 'Unit lab (changes from the game):\n' + JSON.stringify(all, null, 2)
   const out = $('copied')
   try { await navigator.clipboard.writeText(text); out.textContent = 'Copied. Paste it to Claude to put it in the game.' }
   catch (_) { const ta = $('copytext') as HTMLTextAreaElement; ta.hidden = false; ta.value = text; ta.select(); out.textContent = 'Copy the text below and paste it to Claude.' }
 })
-$('reset').addEventListener('click', () => { reset(); resetLook(); resetRules(); foe = 'rifle'; pick('rifle'); changed(true); $('copied').textContent = '' })
+$('reset').addEventListener('click', () => { reset(); resetLook(); resetRules(); resetGear(); foe = 'rifle'; pick('rifle'); changed(true); $('copied').textContent = '' })
 $('shuffle').addEventListener('click', () => newShades())
 
 pick('rifle')
 requestAnimationFrame(frame)
 guardSliders()
 attachPosing($('sheet') as HTMLCanvasElement, () => changed())
+mountGear($('gearlist'), $('geartag'))
+attachGearEditor($('gearedit') as HTMLCanvasElement, () => changed())
 ;(window as any).__units = { T, diff, lookDiff, rulesDiff, pick, setMode, get sim() { return sim }, handles: () => handlesOf($('sheet') as HTMLCanvasElement) }

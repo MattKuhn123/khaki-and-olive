@@ -18,6 +18,7 @@ import { MAPS } from '../src/data/maps'
 import { POWERS } from '../src/data/powers'
 import { MASTER, RADIO, SOUNDS } from '../src/data/sounds'
 import { STATS } from '../src/data/stats'
+import * as GEARS from '../src/data/gear'
 import { issueFor, MAX_URL, listEdits, PACKED, type Edit } from '../src/ui/lab-send'
 import { RANGE } from './test-range'
 
@@ -111,6 +112,20 @@ describe('Lab changes: the real data files', () => {
       }
     }
     expect(lost).toEqual([])
+  })
+  it('the gear maker can rewrite any built-in piece, add a new one and take it out again', () => {
+    const file = 'src/data/gear.ts', text = readFileSync(file, 'utf8'), bad: string[] = []
+    for (const lib of ['GEAR', 'HATS', 'PACKS', 'WORN', 'HULLS', 'TURRETS', 'TANK_KIT']) {
+      const all = (GEARS as unknown as Record<string, Record<string, unknown>>)[lib]
+      for (const [k, v] of Object.entries(all)) {
+        try { if (applyEdit(text, { file, path: [lib, k], value: v }).change.was === null) bad.push(`${lib}.${k} (not in the file)`) } catch (e) { bad.push(`${lib}.${k}: ${(e as Error).message}`) }
+      }
+    }
+    expect(bad).toEqual([])
+    const piece = { ...GEARS.GEAR.carbine, name: 'Ray gun', side: [{ s: 'box', p: [0, -1], w: 4, h: 2, c: '#33ccff', name: 'Barrel' }] }
+    const out = applyEdit(text, { file, path: ['GEAR', 'custom1'], value: piece }).text
+    expect(out).toContain("'Ray gun'")
+    expect(applyEdit(out, { file, path: ['GEAR', 'custom1'], value: null }).text).toBe(text)
   })
   it('the map lab can set which specials a map\'s command post offers, and take the list out again', () => {
     const file = 'src/data/maps.ts', text = readFileSync(file, 'utf8')
