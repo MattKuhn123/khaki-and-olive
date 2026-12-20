@@ -7,6 +7,8 @@
 // briefings in maps.ts (map lab).
 import type { Activity } from '../sim/types'
 import type { OrderType } from './stats'
+import { overlay } from './overlay'
+import { LINES_CHANGES } from './pack-words'
 
 export const LINES = {
   /** A squad answers your order straight away. These always show, however busy the radio is. */
@@ -213,6 +215,8 @@ export const LINES = {
     attack: 'Attacking', capture: 'Capturing', moving: 'Moving', fighting: 'Fighting', cover: 'In cover', waiting: 'Waiting', working: 'Working',
   },
 }
+// a pack's own wording goes over these (pack-words.ts); the army men game changes nothing
+overlay(LINES, LINES_CHANGES)
 
 /** Fill a line's blanks: line('Contact, {s}!', { s: 'C3' }) gives 'Contact, C3!'. A blank with no value stays as it is. */
 export function line(text: string, blanks: Record<string, string | number> = {}): string {

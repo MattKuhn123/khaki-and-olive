@@ -1,6 +1,7 @@
 // Theme packs: one engine, one pack per version of the game (army men today; sci-fi and medieval later).
 // The army men game is src/data itself. A pack is a folder src/packs/<name>/ holding only the data
-// files it changes, named like the ones in src/data (theme.ts, ui-text.ts, look.ts...). Build with
+// files it changes, named like the ones in src/data (theme.ts, stats.ts, look.ts...). Wording is the exception: a pack
+// lists only the radio and menu lines it rewords, in pack-words.ts, over the army men game's (data/overlay.ts). Build with
 // PACK=<name> and every import of src/data/<file> picks the pack's copy when it has one.
 // The theme (colours, fonts) is also written straight into play/index.html here, so the page never
 // flashes the wrong colours while the script loads.
