@@ -88,7 +88,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
     lines: {
       title: 'Heading of the sheet', count: ['Line under the heading', 'on', 'n'], empty: 'When there is nothing to list',
       hint: 'Small hint under the blueprint', reset: 'Button that turns the blueprint back to the start', locked: ['Under a file not yet opened, before its operation is won', 'name'],
-      lockedLeft: ['Under a file not yet opened, once its operation is won', 'name', 'list'], guess: 'Small heading above what the Khaki think the object is', sealed: 'Name shown on a file not yet opened',
+      lockedLeft: ['Under a file not yet opened, once its operation is won', 'name', 'list'], guess: 'Small heading above the survey team notes on the object', sealed: 'Name shown on a file not yet opened',
     },
   },
   theater: {

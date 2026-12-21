@@ -17,7 +17,7 @@ export const LABS: SitePage[] = [
   { id: 'sfx', path: 'sfx/', name: 'Sound', what: 'Every sound effect and the radio voice, with sliders.' },
   { id: 'radio', path: 'radio/', name: 'Radio', what: 'Every radio line and map word: when each plays. Reword them and hear them on the radio.' },
   { id: 'menus', path: 'menus/', name: 'Menus', what: 'Every word on the menus and screens: top bar, operations, briefing, manual, requisition form, pause and report. Reword them.' },
-  { id: 'intel', path: 'intel/', name: 'Intel', what: 'The blueprints: spin each odd object, edit its parts, code name and what the Khaki think it is.' },
+  { id: 'intel', path: 'intel/', name: 'Intel', what: 'The blueprints: spin each odd object, edit its parts, code name and the survey team\'s notes.' },
   { id: 'charity', path: 'charity/', name: 'Charity', what: 'The charity tab on the Operations screen: its name, a paragraph, and the button out to a donation site.' },
   { id: 'music', path: 'music/', name: 'Music', what: 'The soundtrack library: add a song from a BeepBox link, take one out, hear it, see its length.' },
 ]

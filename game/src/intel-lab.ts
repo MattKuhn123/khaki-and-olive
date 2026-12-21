@@ -1,5 +1,5 @@
 // The Intel lab: every file in src/data/intel.ts as a spinning blueprint with its code name, tag line,
-// the Khaki's guess and its parts as numbers. Send to game writes the changes into intel.ts;
+// the survey notes and its parts as numbers. Send to game writes the changes into intel.ts;
 // Copy settings copies them out (README, Copy settings). Uses the game's own viewer (src/render/blueprint.ts).
 import './ui/pack' // first: keeps each pack's saves apart (ui/pack.ts)
 import { INTELS, type Intel, type Part } from './data/intel'
@@ -68,7 +68,7 @@ $('viewReset').addEventListener('click', () => view.reset())
 $('newFile').addEventListener('click', () => {
   const name = (prompt('A short id for the new file, like "teapot" (letters only):') || '').trim().replace(/[^A-Za-z]/g, '')
   if (!name || now[name]) return
-  now[name] = { name: 'OBJECT NEW', tag: 'FOUND: SOMEWHERE', guess: 'Write what the Khaki think this is, in a few serious, punchy sentences.', parts: [clone(NEW.cyl)] }
+  now[name] = { name: 'OBJECT NEW', tag: 'FOUND: SOMEWHERE', guess: 'Write the survey team\'s notes: what they measured and what they make of it, in a few serious, punchy sentences.', parts: [clone(NEW.cyl)] }
   sel = name; changedNow(true)
 })
 $('delFile').addEventListener('click', () => {

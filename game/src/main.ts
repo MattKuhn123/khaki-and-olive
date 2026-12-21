@@ -1127,7 +1127,7 @@ function renderSoundtrack() {
     renderSoundtrack()
   }))
 }
-/** The Intel file: a blueprint you can spin and zoom, its code name and what the Khaki think it is. Files open when their operation is won with all three medals. */
+/** The Intel file: a blueprint you can spin and zoom, its code name and the survey team's notes. Files open when their operation is won with all three medals. */
 function renderIntel() {
   if (ioView) { ioView.stop(); ioView = null }
   const F = intelFile(MISSIONS, brass() ? () => ({ won: true, speed: 1, carnage: 1, thrift: 1 }) : bestOf), on = F.filter(r => r.unlocked).length

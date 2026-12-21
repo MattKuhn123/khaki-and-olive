@@ -20,3 +20,13 @@ export function intelFile(missions: { id: string; name: string; intel?: string }
   }
   return [...out.values()]
 }
+
+/** A map's props after its intel changes from `from` to `to`: the old file's object leaves the map and the new
+ *  file's object is laid on it (a prop of the same key, where the pack has one), so the object a file is drawn
+ *  from always lies on the map that opens it. An object already on the map stays where it is. `at` is where a
+ *  new one goes (the map lab passes a quiet spot); its size is the prop's start size. */
+export function propsForIntel<P extends { k: string; x: number; y: number; r: number; a: number }>(props: P[] | undefined, from: string | undefined, to: string | undefined, kinds: Record<string, { size: [number, number, number] }>, at: { x: number; y: number }): P[] {
+  let out = (props ?? []).filter(q => q.k !== from || from === to || !kinds[q.k])
+  if (to && kinds[to] && !out.some(q => q.k === to)) out = [...out, { k: to, x: Math.round(at.x), y: Math.round(at.y), r: kinds[to].size[2], a: 0 } as P]
+  return out
+}

@@ -5,10 +5,26 @@ import { PROPS } from '../src/data/props'
 const PROP_KINDS = Object.keys(PROPS)
 import { resizeMap } from '../src/data/map-size'
 import { customMission } from '../src/missions/custom'
+import { INTELS } from '../src/data/intel'
+import { propsForIntel } from '../src/sim/intel'
 
 describe('Everyday objects', () => {
-  it('there are four relics and four wrong-sized shapes', () => {
-    expect([...PROP_KINDS].sort()).toEqual(['button', 'can', 'cap', 'coin', 'groove', 'marble', 'match', 'ring'])
+  it('there are four relics and four wrong-sized shapes, plus one object for every Intel file', () => {
+    for (const k of ['button', 'can', 'cap', 'coin', 'groove', 'marble', 'match', 'ring']) expect(PROP_KINDS).toContain(k)
+    for (const k of Object.keys(INTELS)) expect(PROP_KINDS, k).toContain(k)
+  })
+  it('every map that opens an Intel file shows that file\'s object', () => {
+    for (const m of MAPS.custom) if (m.intel && PROPS[m.intel]) expect((m.props ?? []).map(q => q.k), m.id).toContain(m.intel)
+  })
+  it('picking a map\'s intel swaps the old file\'s object for the new one and keeps the rest', () => {
+    const kinds = { cap: PROPS.cap, spoon: PROPS.spoon, fork: PROPS.fork }
+    const start = [{ k: 'cap', x: 1, y: 1, r: 30, a: 0 }, { k: 'spoon', x: 5, y: 5, r: 90, a: 10 }]
+    const next = propsForIntel(start, 'spoon', 'fork', kinds, { x: 50, y: 60 })
+    expect(next.map(q => q.k)).toEqual(['cap', 'fork'])
+    expect(next[1]).toMatchObject({ x: 50, y: 60, r: PROPS.fork.size[2] })
+    expect(propsForIntel(start, 'spoon', 'spoon', kinds, { x: 0, y: 0 })).toEqual(start)
+    expect(propsForIntel(start, 'spoon', undefined, kinds, { x: 0, y: 0 }).map(q => q.k)).toEqual(['cap'])
+    expect(propsForIntel(undefined, undefined, 'nothing-drawn', kinds, { x: 0, y: 0 })).toEqual([])
   })
   it('every prop is a shape list with a name and a size range that holds its start size; at most one waits on each ground', () => {
     const grounds: string[] = []

@@ -207,7 +207,7 @@ export const MAPS: { custom: CustomMap[] } = {
       intel: 'spoon',
       size: { w: 900, h: 3000 },
       // everyday objects, scenery only (world bible: relics + wrong-sized landscape)
-      props: [{ k: 'cap', x: 684, y: 2621, r: 30, a: 25 }],
+      props: [{ k: 'cap', x: 684, y: 2621, r: 30, a: 25 }, { k: 'spoon', x: 128, y: 178, r: 88, a: -18 }],
       sectors: { xs: [177, 459, 720], ys: [285, 569, 853, 1137, 1335, 1598, 1926, 2226, 2526, 2763] },
       lines: [
         {
@@ -543,7 +543,7 @@ export const MAPS: { custom: CustomMap[] } = {
       intel: 'thumbtack',
       size: { w: 1500, h: 950 },
       // everyday objects, scenery only (world bible: relics + wrong-sized landscape)
-      props: [{ k: 'marble', x: 260, y: 300, r: 85, a: 0 }, { k: 'match', x: 1360, y: 440, r: 60, a: -20 }],
+      props: [{ k: 'marble', x: 260, y: 300, r: 85, a: 0 }, { k: 'match', x: 1360, y: 440, r: 60, a: -20 }, { k: 'thumbtack', x: 568, y: 388, r: 48, a: 0 }],
       sectors: { xs: [270, 540, 815, 1140], ys: [260, 570, 780] },
       lines: [
         { k: 'road', w: 17, pts: [{ x: 70, y: 940 }, { x: 200, y: 890 }, { x: 330, y: 840 }, { x: 450, y: 770 }, { x: 540, y: 690 }, { x: 610, y: 600 }, { x: 660, y: 535 }, { x: 698, y: 507 }, { x: 788, y: 553 }, { x: 870, y: 540 }, { x: 960, y: 480 }, { x: 1050, y: 410 }, { x: 1140, y: 330 }, { x: 1230, y: 250 }, { x: 1290, y: 190 }, { x: 1322, y: 160 }] },
@@ -706,7 +706,7 @@ export const MAPS: { custom: CustomMap[] } = {
       intel: 'pencil',
       size: { w: 1500, h: 950 },
       // everyday objects, scenery only (world bible: relics + wrong-sized landscape)
-      props: [{ k: 'groove', x: 1120, y: 840, r: 160, a: 0 }, { k: 'button', x: 900, y: 760, r: 26, a: 0 }],
+      props: [{ k: 'groove', x: 1120, y: 840, r: 160, a: 0 }, { k: 'button', x: 900, y: 760, r: 26, a: 0 }, { k: 'pencil', x: 1402, y: 822, r: 62, a: 25 }],
       sectors: { xs: [300, 600, 900, 1200], ys: [240, 460, 710] },
       lines: [
         { k: 'river', w: 44, pts: [{ x: -10, y: 440 }, { x: 260, y: 475 }, { x: 520, y: 425 }, { x: 800, y: 470 }, { x: 1080, y: 430 }, { x: 1510, y: 465 }] },
@@ -798,6 +798,7 @@ export const MAPS: { custom: CustomMap[] } = {
       music: 'swamp5',
       intel: 'mug',
       size: { w: 1500, h: 950 },
+      props: [{ k: 'mug', x: 1212, y: 842, r: 72, a: 0 }], // the Intel object (see data/intel.ts)
       sectors: { xs: [300, 600, 920, 1200], ys: [300, 470, 700] },
       lines: [
         { k: 'river', w: 44, pts: [{ x: -10, y: 480 }, { x: 300, y: 452 }, { x: 620, y: 490 }, { x: 900, y: 462 }, { x: 1200, y: 492 }, { x: 1510, y: 468 }] },
@@ -892,7 +893,7 @@ export const MAPS: { custom: CustomMap[] } = {
       intel: 'key',
       size: { w: 1500, h: 950 },
       // everyday objects, scenery only (world bible: relics + wrong-sized landscape)
-      props: [{ k: 'can', x: 1360, y: 700, r: 80, a: 0 }, { k: 'coin', x: 750, y: 520, r: 40, a: 0 }],
+      props: [{ k: 'can', x: 1360, y: 700, r: 80, a: 0 }, { k: 'coin', x: 750, y: 520, r: 40, a: 0 }, { k: 'key', x: 1224, y: 844, r: 64, a: 35 }],
       sectors: { xs: [380, 750, 1120], ys: [300, 560, 780] },
       lines: [
         { k: 'river', w: 40, pts: [{ x: 190, y: -10 }, { x: 205, y: 300 }, { x: 190, y: 600 }, { x: 205, y: 960 }] },
@@ -1036,6 +1037,7 @@ export const MAPS: { custom: CustomMap[] } = {
       music: 'desert2',
       intel: 'clothespin',
       size: { w: 2400, h: 1600 },
+      props: [{ k: 'clothespin', x: 940, y: 1430, r: 110, a: -30 }], // the Intel object (see data/intel.ts)
       sectors: { xs: [360, 720, 1080, 1440, 1800, 2160], ys: [320, 640, 960, 1280] },
       lines: [
         { k: 'road', w: 18, pts: [{ x: 1317, y: 1610 }, { x: 1317, y: 1188 }, { x: 1360, y: 792 }, { x: 1332, y: 429 }, { x: 1346, y: -10 }] },
@@ -1168,6 +1170,7 @@ export const MAPS: { custom: CustomMap[] } = {
       music: 'desert5',
       intel: 'fork',
       size: { w: 2400, h: 1600 },
+      props: [{ k: 'fork', x: 2091, y: 1431, r: 121, a: 15 }], // the Intel object (see data/intel.ts)
       sectors: { xs: [400, 800, 1200, 1600, 2000], ys: [400, 800, 1200] },
       lines: [
         { k: 'road', w: 18, pts: [{ x: -10, y: 800 }, { x: 500, y: 820 }, { x: 950, y: 800 }, { x: 1500, y: 780 }, { x: 2000, y: 700 }, { x: 2410, y: 620 }] },
@@ -1326,6 +1329,7 @@ export const MAPS: { custom: CustomMap[] } = {
       music: 'urban2',
       intel: 'screw',
       size: { w: 2400, h: 1600 },
+      props: [{ k: 'screw', x: 1891, y: 1301, r: 121, a: -22 }], // the Intel object (see data/intel.ts)
       sectors: { xs: [400, 800, 1200, 1600, 2000], ys: [400, 800, 1200] },
       lines: [
         { k: 'road', w: 20, pts: [{ x: -10, y: 800 }, { x: 700, y: 800 }, { x: 1450, y: 800 }, { x: 2410, y: 800 }] },
@@ -1486,6 +1490,7 @@ export const MAPS: { custom: CustomMap[] } = {
       music: 'swamp4',
       intel: 'spool',
       size: { w: 2400, h: 1600 },
+      props: [{ k: 'spool', x: 1538, y: 1398, r: 88, a: 8 }], // the Intel object (see data/intel.ts)
       sectors: { xs: [400, 800, 1200, 1600, 2000], ys: [400, 800, 1200] },
       lines: [
         { k: 'road', w: 17, pts: [{ x: 300, y: 1420 }, { x: 600, y: 1250 }, { x: 900, y: 1100 }, { x: 1200, y: 920 }, { x: 1450, y: 750 }, { x: 1700, y: 560 }, { x: 1900, y: 420 }] },
@@ -1647,6 +1652,7 @@ export const MAPS: { custom: CustomMap[] } = {
       music: 'song-song-7',
       intel: 'paperclip',
       size: { w: 2400, h: 1600 },
+      props: [{ k: 'paperclip', x: 2181, y: 1091, r: 121, a: 28 }], // the Intel object (see data/intel.ts)
       sectors: { xs: [400, 800, 1200, 1600, 2000], ys: [400, 800, 1200] },
       lines: [
         { k: 'road', w: 18, pts: [{ x: 2150, y: 1610 }, { x: 2000, y: 1250 }, { x: 1500, y: 1000 }, { x: 1150, y: 850 }, { x: 700, y: 700 }, { x: 450, y: 450 }] },
@@ -1800,6 +1806,7 @@ export const MAPS: { custom: CustomMap[] } = {
       music: 'desert3',
       intel: 'nut',
       size: { w: 2400, h: 1600 },
+      props: [{ k: 'nut', x: 1427, y: 647, r: 77, a: 0 }], // the Intel object (see data/intel.ts)
       sectors: { xs: [400, 800, 1200, 1600, 2000], ys: [760, 800, 1200] },
       lines: [
         { k: 'traps', w: 16, pts: [{ x: 1591, y: 417 }, { x: 1587, y: 1192 }, { x: 1284, y: 1355 }] },
@@ -2032,6 +2039,7 @@ export const MAPS: { custom: CustomMap[] } = {
       music: 'swamp2',
       intel: 'comb',
       size: { w: 2400, h: 1600 },
+      props: [{ k: 'comb', x: 1641, y: 181, r: 121, a: 20 }], // the Intel object (see data/intel.ts)
       sectors: { xs: [400, 800, 1200, 1600, 2000], ys: [400, 800, 1200] },
       lines: [
         { k: 'road', w: 18, pts: [
@@ -2187,6 +2195,7 @@ export const MAPS: { custom: CustomMap[] } = {
       music: 'alpine4',
       intel: 'dice',
       size: { w: 2400, h: 1600 },
+      props: [{ k: 'dice', x: 1136, y: 406, r: 66, a: 0 }], // the Intel object (see data/intel.ts)
       sectors: { xs: [400, 800, 1200, 1600, 2000], ys: [400, 800, 1200] },
       lines: [
         { k: 'road', w: 17, pts: [{ x: 260, y: 260 }, { x: 500, y: 400 }, { x: 750, y: 560 }, { x: 1000, y: 740 }, { x: 1250, y: 920 }, { x: 1500, y: 1090 }, { x: 1750, y: 1250 }, { x: 1880, y: 1330 }] },
@@ -2337,6 +2346,7 @@ export const MAPS: { custom: CustomMap[] } = {
       music: 'desert4',
       intel: 'funnel',
       size: { w: 2400, h: 1600 },
+      props: [{ k: 'funnel', x: 220, y: 470, r: 110, a: 5 }], // the Intel object (see data/intel.ts)
       sectors: { xs: [400, 800, 1200, 1600, 2000], ys: [400, 800, 1200] },
       lines: [
         { k: 'ravine', w: 56, pts: [{ x: 1150, y: -10 }, { x: 1200, y: 300 }, { x: 1280, y: 550 }, { x: 1250, y: 760 }, { x: 1220, y: 1000 }, { x: 1280, y: 1200 }] },
@@ -2496,6 +2506,7 @@ export const MAPS: { custom: CustomMap[] } = {
       music: 'urban3',
       intel: 'thimble',
       size: { w: 2400, h: 1600 },
+      props: [{ k: 'thimble', x: 746, y: 1266, r: 66, a: 0 }], // the Intel object (see data/intel.ts)
       sectors: { xs: [400, 800, 1200, 1600, 2000], ys: [400, 800, 1200] },
       lines: [
         { k: 'road', w: 20, pts: [{ x: 500, y: 140 }, { x: 500, y: 1260 }] },
@@ -2679,6 +2690,7 @@ export const MAPS: { custom: CustomMap[] } = {
       music: 'swamp3',
       intel: 'hammer',
       size: { w: 2400, h: 1600 },
+      props: [{ k: 'hammer', x: 2191, y: 591, r: 121, a: 18 }], // the Intel object (see data/intel.ts)
       sectors: { xs: [400, 800, 1200, 1600, 2000], ys: [400, 800, 1200] },
       lines: [
         { k: 'river', w: 50, pts: [{ x: 950, y: 1610 }, { x: 1000, y: 1350 }, { x: 1030, y: 1010 }, { x: 1000, y: 750 }, { x: 1050, y: 620 }] },
@@ -2832,6 +2844,7 @@ export const MAPS: { custom: CustomMap[] } = {
       music: 'alpine3',
       intel: 'dominoes',
       size: { w: 2400, h: 1600 },
+      props: [{ k: 'dominoes', x: 1321, y: 801, r: 121, a: 0 }], // the Intel object (see data/intel.ts)
       sectors: { xs: [400, 800, 1150, 1500, 1900], ys: [400, 800, 1200] },
       lines: [
         { k: 'river', w: 44, pts: [{ x: 1570, y: -10 }, { x: 1555, y: 220 }, { x: 1545, y: 380 }, { x: 1520, y: 620 }, { x: 1490, y: 900 }, { x: 1500, y: 1130 }] },
@@ -3018,6 +3031,7 @@ export const MAPS: { custom: CustomMap[] } = {
       areas: [],
       crossings: [],
       props: [
+        { k: 'flashlight', x: 675, y: 1385, r: 145, a: -15 }, // the Intel object (see data/intel.ts)
         { k: 'groove', x: 2160, y: 800, r: 330, a: 0 },
         { k: 'ring', x: 1500, y: 800, r: 90, a: 0 },
         { k: 'cap', x: 2230, y: 800, r: 60, a: 0 },
