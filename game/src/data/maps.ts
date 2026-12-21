@@ -2183,8 +2183,8 @@ export const MAPS: { custom: CustomMap[] } = {
         { id: 'tank' },
         { id: 'flame' },
       ],
-      powers: ['uav', 'smoke', 'arty', 'para'],
-      standardPowers: ['uav', 'smoke', 'arty', 'para'],
+      powers: ['uav', 'arty', 'para'],
+      standardPowers: ['uav', 'arty', 'para'],
       tier: 'hard',
     },
     {
