@@ -2,7 +2,7 @@
 // script olive's steps and the briefing folder's pencil marks, then see what it does: watch the commander bot play it on the map, run a bot
 // report against the game's own version, or open it in the real game. Everything it edits is
 // MAPS in src/data/maps.ts, which the real missions read. "Copy settings" gives the changed
-// sections to paste to Claude; nothing is saved to the game from here.
+// sections (README, Copy settings). Send to game puts them in the game.
 import './ui/pack' // first: keeps each pack's saves apart (ui/pack.ts)
 import { themeId } from './audio/theme'
 import { INTELS } from './data/intel'
@@ -34,7 +34,7 @@ import { deleteRecent, deleteReplay, describe as describeOrder, makeReplay, MAX_
 import type { Unit } from './sim/types'
 import ReportWorker from './maps-worker?worker&inline'
 import { mountLabNav } from './ui/lab-nav'
-import { smallEdits, wireSend } from './ui/lab-send'
+import { smallEdits, wireSend, copySettings } from './ui/lab-send'
 import { briefingFor, drawBriefMap, marksSvg } from './ui/dossier'
 import { arrowPath, hitMark, markName, movedMark, noteBox, resizedMark, sizeHandleOf, type MarkHit } from './ui/marks-edit'
 mountLabNav('maps')
@@ -1935,9 +1935,7 @@ $('copy').addEventListener('click', async () => {
   if (deleted().length) d.deletedMaps = deleted()
   const bd = briefDiff(), nb = Object.keys(bd).length
   const text = (n ? 'Map lab (changed sections, for src/data/maps.ts):\n' + pretty(d) : '') + (nb ? (n ? '\n\n' : '') + 'Briefing folders (whole entries, for BRIEFINGS in src/data/briefings.ts):\n' + pretty(bd) : '') || 'Map lab: no changes.'
-  const out = $('copied')
-  try { await navigator.clipboard.writeText(text); out.textContent = 'Copied. Paste it to Claude to put it in the game.' }
-  catch (_) { const ta = $('copytext') as HTMLTextAreaElement; ta.hidden = false; ta.value = text; ta.select(); out.textContent = 'Copy the text below and paste it to Claude.' }
+  await copySettings(text)
 })
 new ResizeObserver(() => rend.resize()).observe(cv)
 

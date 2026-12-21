@@ -3,6 +3,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { GAME, LABS, PROTOTYPE } from '../src/data/pages'
+import { guideHref } from '../src/ui/lab-nav'
 
 const root = new URL('../../', import.meta.url)
 const read = (p: string) => readFileSync(new URL(p, root), 'utf8')
@@ -36,5 +37,16 @@ describe('Finding your way: start page and lab bar', () => {
     const code = read('game/src/main.ts').replace(/\/\*[^]*?\*\/|\/\/.*$/gm, '')
     const shown = code.match(/'[^'\n]*'|`[^`]*`|"[^"\n]*"/g) ?? []
     expect(shown.filter(t => /\blabs?\b/i.test(t))).toEqual([])
+  })
+  it("every lab's Guide link opens that lab's own section of the README", () => {
+    const readme = read('README.md')
+    for (const l of LABS) {
+      expect(readme, l.name).toContain(`\n### ${l.name} lab\n`)
+      expect(guideHref(l.id), l.name).toMatch(new RegExp(`#${l.name.toLowerCase()}-lab$`))
+    }
+  })
+  it('labs point to the README for how-tos, not to a person or a chat to ask', () => {
+    const files = [...LABS.map(l => `game/src/${labEntry[l.id]}.ts`), 'game/src/ui/lab-send.ts', 'game/src/ui/lab-nav.ts', 'game/src/gear-maker.ts', 'game/src/look-panel.ts', 'index.html']
+    for (const f of files) expect(read(f), f).not.toMatch(/\bClaude\b/)
   })
 })

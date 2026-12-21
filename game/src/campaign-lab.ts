@@ -11,7 +11,7 @@ import { mountLabNav } from './ui/lab-nav'
 import { MEASURED, MEASURED_ON } from './data/measured'
 import { inTargetLength, TIER_LABEL, type Tier } from './sim/difficulty'
 import { chapterUnlocks } from './sim/campaign'
-import { listEdits, wireSend } from './ui/lab-send'
+import { listEdits, wireSend, copySettings } from './ui/lab-send'
 mountLabNav('campaign')
 
 const $ = (id: string) => document.getElementById(id)!
@@ -226,9 +226,7 @@ wireSend('campaign', 'Campaign lab', () => listEdits(FILE, 'CAMPAIGNS', C, DEF))
 $('copy').addEventListener('click', async () => {
   const same = JSON.stringify(C) === JSON.stringify(DEF)
   const text = same ? 'Campaign lab: no changes.' : 'Campaign lab (the whole campaign, CAMPAIGNS in src/data/briefings.ts):\n' + JSON.stringify(C, null, 1)
-  const out = $('copied')
-  try { await navigator.clipboard.writeText(text); out.textContent = 'Copied. Paste it to Claude to put it in the game.' }
-  catch (_) { const ta = $('copytext') as HTMLTextAreaElement; ta.hidden = false; ta.value = text; ta.select(); out.textContent = 'Copy the text below and paste it to Claude.' }
+  await copySettings(text)
 })
 $('reset').addEventListener('click', () => { C = clone(DEF); changed() })
 

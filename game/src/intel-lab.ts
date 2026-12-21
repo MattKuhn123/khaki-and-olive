@@ -1,11 +1,11 @@
 // The Intel lab: every file in src/data/intel.ts as a spinning blueprint with its code name, tag line,
 // the Khaki's guess and its parts as numbers. Send to game writes the changes into intel.ts;
-// Copy settings gives them to paste to Claude. Uses the game's own viewer (src/render/blueprint.ts).
+// Copy settings copies them out (README, Copy settings). Uses the game's own viewer (src/render/blueprint.ts).
 import './ui/pack' // first: keeps each pack's saves apart (ui/pack.ts)
 import { INTELS, type Intel, type Part } from './data/intel'
 import { mountBlueprint, partsToSegments } from './render/blueprint'
 import { mountLabNav } from './ui/lab-nav'
-import { smallEdits, wireSend } from './ui/lab-send'
+import { smallEdits, wireSend, copySettings } from './ui/lab-send'
 mountLabNav('intel')
 
 const $ = (id: string) => document.getElementById(id)!
@@ -81,9 +81,7 @@ const edits = () => smallEdits(FILE, ['INTELS'], now, was)
 wireSend('intel', 'Intel lab', edits)
 $('copy').addEventListener('click', async () => {
   const e = edits(), text = e.length ? 'Intel lab (changes from the game, INTELS in src/data/intel.ts):\n' + JSON.stringify(e.map(x => ({ path: x.path.slice(1), value: x.value })), null, 1) : 'Intel lab: no changes.'
-  const out = $('copied')
-  try { await navigator.clipboard.writeText(text); out.textContent = 'Copied. Paste it to Claude to put it in the game.' }
-  catch (_) { const ta = $('copytext') as HTMLTextAreaElement; ta.hidden = false; ta.value = text; ta.select(); out.textContent = 'Copy the text below and paste it to Claude.' }
+  await copySettings(text)
 })
 $('reset').addEventListener('click', () => { now = clone(was); sel = Object.keys(now)[0] ?? ''; save(); build() })
 

@@ -14,6 +14,24 @@ export interface Edit { file: string; path: (string | number)[]; value: unknown;
 export const REPO = 'MattKuhn123/khaki-and-olive'
 /** Issue titles start with this; the Action ignores other issues. */
 export const SEND_TITLE = 'Lab settings'
+/** The README's address; `section` is a heading's anchor, e.g. 'copy-settings' or 'units-lab'. */
+export const readme = (section = '') => `https://github.com/${REPO}#${section}`
+
+/** A lab's Copy settings button: the changes go on the clipboard (or into the lab's text box when the
+ *  clipboard is blocked), with a link to the README section that says what they're for. */
+export async function copySettings(text: string, status = 'copied', box = 'copytext') {
+  const out = document.getElementById(status)!
+  let lead = 'Copied. For what to do with it, see '
+  try { await navigator.clipboard.writeText(text) } catch (_) {
+    const ta = document.getElementById(box) as HTMLTextAreaElement
+    ta.hidden = false; ta.value = text; ta.select()
+    lead = 'Copy the text below. For what to do with it, see '
+  }
+  const a = document.createElement('a')
+  a.href = readme('copy-settings'); a.style.color = 'inherit'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Copy settings in the README'
+  out.replaceChildren(lead, a, '.')
+}
+
 /** Past this, GitHub may cut the link short, so the changes go on the clipboard instead. */
 export const MAX_URL = 7500
 
@@ -112,7 +130,7 @@ export function wireSend(lab: string, labName: string, edits: () => Edit[], butt
     if (it.onClipboard) {
       try { await navigator.clipboard.writeText(it.block) } catch (_) {
         tab?.close()
-        out.textContent = "Too many changes for one send and the clipboard is blocked here. Use Copy settings and paste them to Claude."
+        out.textContent = "Too many changes for one send and the clipboard is blocked here. Use Copy settings instead (see Copy settings in the README)."
         return
       }
     }

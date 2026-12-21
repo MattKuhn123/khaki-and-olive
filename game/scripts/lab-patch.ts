@@ -54,7 +54,7 @@ function unpack(body: string): string | undefined {
 /** A plain sentence when the body holds a lab's Copy settings text instead of its Send to game changes. */
 function copied(body: string): string | undefined {
   if (/changed sections|Briefing folders|Paste it to Claude|^\s*[\w ]+ lab[^\n]*:\s*\n/im.test(body))
-    return "This is the lab's Copy settings text, which is for pasting to Claude, not the Send to game changes. Go back to the lab and press Send to game again (don't press Copy settings in between), or paste this text to Claude."
+    return "This is the lab's Copy settings text, a readable list for a developer, not the Send to game changes. Go back to the lab and press Send to game again (don't press Copy settings in between). More in the README under Troubleshooting."
   return undefined
 }
 

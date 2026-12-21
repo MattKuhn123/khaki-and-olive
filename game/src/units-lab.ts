@@ -16,7 +16,7 @@ import * as F from './render/figures'
 import { DT, Sim } from './sim/sim'
 import type { Side } from './sim/types'
 import { mountLabNav } from './ui/lab-nav'
-import { keyEdits, wireSend, type Edit } from './ui/lab-send'
+import { keyEdits, wireSend, type Edit, copySettings } from './ui/lab-send'
 import { attachGearEditor, buildGearPanel, drawGearEditor, drawGearPreview, gearPrevTag, gearCount, gearDiff, gearEdits, gearTag, GEAR_ID, loadGear, mountGear, resetGear } from './gear-maker'
 mountLabNav('units')
 loadGear() // before anything reads the gear lists: saved new pieces show up in the menus
@@ -716,9 +716,7 @@ wireSend('units', 'Unit lab', edits)
 $('copy').addEventListener('click', async () => {
   const look = lookDiff(), rules = rulesDiff(), rifles = rifleDiff(), all = { ...diff(), ...(Object.keys(rifles).length ? { riflemen: rifles } : {}), ...(Object.keys(look).length ? { look } : {}), ...(Object.keys(rules).length ? { rules } : {}), ...(gearCount() ? { gear: gearDiff() } : {}) }
   const text = 'Unit lab (changes from the game):\n' + JSON.stringify(all, null, 2)
-  const out = $('copied')
-  try { await navigator.clipboard.writeText(text); out.textContent = 'Copied. Paste it to Claude to put it in the game.' }
-  catch (_) { const ta = $('copytext') as HTMLTextAreaElement; ta.hidden = false; ta.value = text; ta.select(); out.textContent = 'Copy the text below and paste it to Claude.' }
+  await copySettings(text)
 })
 $('reset').addEventListener('click', () => { reset(); resetLook(); resetRules(); resetGear(); foe = 'rifle'; pick('rifle'); changed(true); $('copied').textContent = '' })
 $('shuffle').addEventListener('click', () => newShades())

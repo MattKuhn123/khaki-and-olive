@@ -2,7 +2,7 @@
 // STATS.powers (plus the command-point and squad-flare rules); names, words, colours, sounds
 // and HUD icons come from data/powers.ts. The controls edit those same objects, so the test
 // field (the real sim and renderer) plays each drop exactly as the game would.
-// "Copy settings" gives the changes to paste to Claude; nothing is saved to the game from here.
+// "Copy settings" copies the changes out (README, Copy settings); Send to game puts them in the game.
 import './ui/pack' // first: keeps each pack's saves apart (ui/pack.ts)
 import { audioInit, sfx } from './audio/audio'
 import { guardSliders } from './lab-touch'
@@ -17,7 +17,7 @@ import { DT, Sim } from './sim/sim'
 import type { Unit } from './sim/types'
 import { ICON_GALLERY } from './ui/power-icon-gallery'
 import { mountLabNav } from './ui/lab-nav'
-import { keyEdits, wireSend } from './ui/lab-send'
+import { keyEdits, wireSend, copySettings } from './ui/lab-send'
 mountLabNav('powers')
 
 const $ = (id: string) => document.getElementById(id)!
@@ -506,9 +506,7 @@ wireSend('powers', 'Powers lab', () => { const d = diff(); return [...keyEdits('
 $('copy').addEventListener('click', async () => {
   const d = diff(), n = Object.keys(d.stats).length + Object.keys(d.look).length
   const text = n ? 'Powers lab (changes from the game):\n' + JSON.stringify(d, null, 2) : 'Powers lab: no changes.'
-  const out = $('copied')
-  try { await navigator.clipboard.writeText(text); out.textContent = 'Copied. Paste it to Claude to put it in the game.' }
-  catch (_) { const ta = $('copytext') as HTMLTextAreaElement; ta.hidden = false; ta.value = text; ta.select(); out.textContent = 'Copy the text below and paste it to Claude.' }
+  await copySettings(text)
 })
 function resetPower(k: PowerId) {
   const p = STATS.powers[k] as any; for (const key of Object.keys(p)) delete p[key]; Object.assign(p, clone(DEF.stats.powers[k]))

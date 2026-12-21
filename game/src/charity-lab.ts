@@ -3,7 +3,7 @@
 import './ui/pack' // first: keeps each pack's saves apart (ui/pack.ts)
 import { CHARITY, charityDefaults, charityLink, type CharitySettings } from './data/charity'
 import { mountLabNav } from './ui/lab-nav'
-import { wireSend } from './ui/lab-send'
+import { wireSend, copySettings } from './ui/lab-send'
 mountLabNav('charity')
 
 const $ = (id: string) => document.getElementById(id)!
@@ -73,9 +73,7 @@ window.addEventListener('message', e => { if (e.data?.charityReady) (e.source as
 wireSend('charity', 'Charity lab', () => Object.entries(diff()).map(([k, value]) => ({ file: 'src/data/charity.ts', path: ['CHARITY', k], value })))
 $('copy').addEventListener('click', async () => {
   const d = diff(), text = Object.keys(d).length ? 'Charity lab (changes from the game):\n' + JSON.stringify(d, null, 2) : 'Charity lab: no changes.'
-  const out = $('copied')
-  try { await navigator.clipboard.writeText(text); out.textContent = 'Copied. Paste it to Claude to put it in the game.' }
-  catch (_) { const ta = $('copytext') as HTMLTextAreaElement; ta.hidden = false; ta.value = text; ta.select(); out.textContent = 'Copy the text below and paste it to Claude.' }
+  await copySettings(text)
 })
 $('reset').addEventListener('click', () => { S = charityDefaults(); build(); changed() })
 

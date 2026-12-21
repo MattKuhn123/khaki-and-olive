@@ -8,7 +8,7 @@ import { customMission } from './missions/custom'
 import { Renderer } from './render/renderer'
 import { Sim } from './sim/sim'
 import { mountLabNav } from './ui/lab-nav'
-import { wireSend, type Edit } from './ui/lab-send'
+import { wireSend, type Edit, copySettings } from './ui/lab-send'
 mountLabNav('terrain')
 
 const $ = (id: string) => document.getElementById(id)!
@@ -249,9 +249,7 @@ function edits(): Edit[] {
 wireSend('terrain', 'Terrain lab', edits)
 $('copy').addEventListener('click', async () => {
   const d = diff(), text = Object.keys(d).length ? 'Terrain lab (changes from the game):\n' + JSON.stringify(d, null, 2) : 'Terrain lab: no changes.'
-  const out = $('copied')
-  try { await navigator.clipboard.writeText(text); out.textContent = 'Copied. Paste it to Claude to put it in the game.' }
-  catch (_) { const ta = $('copytext') as HTMLTextAreaElement; ta.hidden = false; ta.value = text; ta.select(); out.textContent = 'Copy the text below and paste it to Claude.' }
+  await copySettings(text)
 })
 $('reset').addEventListener('click', () => {
   for (const p of paths) put(BIOMES[tab], p, get(DEF[tab], p))
