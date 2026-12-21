@@ -32,7 +32,6 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
       speed: ['Speed button on a laptop', 'x'], speedShort: ['Speed button on a phone', 'x'],
       cp: ['Command points chip', 'n'],
       reserves: ['Reserves chip', 'n'],
-      lost: ['Specials lost chip', 'n'],
     },
   },
   panels: {
@@ -195,7 +194,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
     title: 'After-action report', note: 'Form AAR-1: stamp, stats, medals and commendations.',
     lines: {
       top: 'Top right', form: 'Form number', title: 'Form title', eyebrowFieldTest: ['Top left, a map no campaign lists', 'biome'], eyebrow: ['Top left, a campaign mission', 'tab', 'num'],
-      intelNew: ['Line on the report when a win opens intel', 'name'], secured: 'Stamp after a win', failed: 'Stamp after a loss', time: 'Stats line', specialsLost: 'Stats line', oliveLost: 'Stats line',
+      intelNew: ['Line on the report when a win opens intel', 'name'], secured: 'Stamp after a win', failed: 'Stamp after a loss', time: 'Stats line', reservesLeft: 'Stats line', oliveLost: 'Stats line',
       commendations: ['Heading over the ribbons', 'on', 'n'], newBest: ['Pencilled note after a better medal', 'list'], chapterOpen: ['Pencilled note: a chapter opened', 'num', 'tab'], opOpen: ['Pencilled note: an operation opened', 'name'],
       operations: 'Button back to the operations', skirmish: 'The same button after a skirmish', watch: 'Replay button', newMap: 'Skirmish button', again: 'Replay button',
       medalSpeed: 'Medal name', medalCarnage: 'Medal name', medalThrift: 'Medal name', noWin: 'Under a medal after a loss', winToEarn: 'Under a medal you cannot earn yet', topMarks: 'Under a gold medal',

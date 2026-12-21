@@ -1304,7 +1304,7 @@ function missionPane() {
   if (tab === 'goal') h += `<h3>Medals</h3>`
   if (tab === 'goal') h += num('ms0', 'Speed: gold if won within (s)', M.speed[0], { was: was.medals.speed[0], help: mmss(M.speed[0]) }) + num('ms1', 'Speed: silver within (s)', M.speed[1], { was: was.medals.speed[1], help: mmss(M.speed[1]) })
   if (tab === 'goal') h += ['gold', 'silver', 'bronze'].map((m, i) => num(`mc${i}`, `Carnage: ${m} at olive melted`, M.carnage[i], { was: was.medals.carnage[i] })).join('')
-  if (tab === 'goal') h += ['gold', 'silver', 'bronze'].map((m, i) => num(`mt${i}`, `Thrift: ${m} with specials lost under`, M.thrift[i], { was: was.medals.thrift[i] })).join('')
+  if (tab === 'goal') h += ['gold', 'silver', 'bronze'].map((m, i) => num(`mt${i}`, `Thrift: ${m} with reserves left at least`, M.thrift[i], { was: was.medals.thrift[i] })).join('')
   if (tab === 'forces') h += `<h3>Powers</h3><p class="note">Issued: the powers the player gets on this map, up to ${MAX_POWERS}. The requisition form just shows them. The bots use them too.${d.standardPowers.length >= MAX_POWERS ? ` ${MAX_POWERS} issued: untick one to swap.` : ''}</p><div class="pw" style="grid-template-columns:1fr auto"><span class="hd">Power</span><span class="hd">Issued</span>`
   if (tab === 'forces') h += POWER_IDS.map(k => `<span>${esc(POWERS[k].name)}</span><input type="checkbox" data-pw="${k}" ${d.standardPowers.includes(k) ? 'checked' : d.standardPowers.length >= MAX_POWERS ? 'disabled' : ''} aria-label="${esc(POWERS[k].name)} issued">`).join('') + `</div>`
   const noJobs = !sim.jobs.length
@@ -1508,7 +1508,7 @@ function difficultyLine(Y: Record<string, Rep>) {
 function stats(rs: LabGame[]) {
   const avg = (f: (r: LabGame) => number, of = rs) => of.length ? of.reduce((a, r) => a + f(r), 0) / of.length : NaN
   const wins = rs.filter(r => r.result === 'win')
-  return { n: rs.length, win: rs.length ? (100 * wins.length) / rs.length : NaN, len: avg(r => r.time), winLen: avg(r => r.time, wins), rifles: avg(r => r.riflesLost), specials: avg(r => r.specialsLost), olive: avg(r => r.oliveLost), losses: rs.filter(r => r.result !== 'win').map(r => r.wave) }
+  return { n: rs.length, win: rs.length ? (100 * wins.length) / rs.length : NaN, len: avg(r => r.time), winLen: avg(r => r.time, wins), rifles: avg(r => r.riflesLost), reserves: avg(r => r.reservesLeft), olive: avg(r => r.oliveLost), losses: rs.filter(r => r.result !== 'win').map(r => r.wave) }
 }
 function compare(Y: LabGame[], G: LabGame[]) {
   const y = stats(Y), g = stats(G)
@@ -1519,7 +1519,7 @@ function compare(Y: LabGame[], G: LabGame[]) {
   const pct = (v: number) => `${Math.round(v)}%`, t = (v: number) => mmss(v), n0 = (v: number) => v.toFixed(0), n1 = (v: number) => v.toFixed(1)
   return `<table class="rep"><tr><th></th><th>Yours (${y.n})</th><th>${DEFof() ? `Game (${g.n})` : 'Game: new map'}</th></tr>` +
     row('Bot wins', y.win, g.win, pct, null) + row('Average length', y.len, g.len, t, null) + row('Length of a win', y.winLen, g.winLen, t, null) +
-    row('Riflemen lost', y.rifles, g.rifles, n0, null) + row('Specials lost', y.specials, g.specials, n1, null) + row('Olive melted', y.olive, g.olive, n0, null) +
+    row('Riflemen lost', y.rifles, g.rifles, n0, null) + row('Reserves left', y.reserves, g.reserves, n0, null) + row('Olive melted', y.olive, g.olive, n0, null) +
     `<tr><td>Losses reached wave</td><td>${y.losses.length ? y.losses.join(', ') : 'none'}</td><td>${g.n ? (g.losses.length ? g.losses.join(', ') : 'none') : '…'}</td></tr></table>`
 }
 function hotspots(Y: LabGame[]) {
@@ -1744,7 +1744,7 @@ function plansPane() {
     // steps that never went, and in how many games
     const miss = new Map<number, number>(); for (const g of G) for (const i of g.missed ?? []) miss.set(i, (miss.get(i) ?? 0) + 1)
     if (miss.size) h += `<p class="warn">${[...miss].sort((a, b) => a[0] - b[0]).map(([i, n]) => `Step ${i + 1} never went in ${n} of ${G.length}`).join(' · ')}. It waits for its moment and for its squad: a squad that's wiped out never comes back by that name.</p>`
-    h += `<div class="rlist">${G.map(g => `<div class="rcard ${g.result === 'timeout' ? '' : g.result}"><b>${g.result === 'win' ? 'Won' : g.result === 'lose' ? 'Lost' : 'Ran out of time'} at ${mmss(g.time)}</b> <small>specials lost ${g.specialsLost} · olive melted ${g.oliveLost}</small>${g.missed?.length ? `<small class="warn">never went: step ${g.missed.map(i => i + 1).join(', ')}</small>` : ''}<div class="btns"><button data-ps="${g.seed}">Watch this game</button></div></div>`).join('')}</div>`
+    h += `<div class="rlist">${G.map(g => `<div class="rcard ${g.result === 'timeout' ? '' : g.result}"><b>${g.result === 'win' ? 'Won' : g.result === 'lose' ? 'Lost' : 'Ran out of time'} at ${mmss(g.time)}</b> <small>reserves left ${g.reservesLeft} · olive melted ${g.oliveLost}</small>${g.missed?.length ? `<small class="warn">never went: step ${g.missed.map(i => i + 1).join(', ')}</small>` : ''}<div class="btns"><button data-ps="${g.seed}">Watch this game</button></div></div>`).join('')}</div>`
   }
   pane.innerHTML = h
   const changedPlan = (rebuild = true) => { savePlans(); if (rebuild) buildPane() }
@@ -1893,7 +1893,7 @@ function newMap(biome: Biome): CustomMap {
     entries: [{ x: 750, y: 15 }],
     goal: { type: 'hold', survive: 600, road: 0, trucks: 3, need: 2, targets: [] },
     briefing: { intro: 'Take the objective and hold it.', tip: '' },
-    medals: { speed: [600, 840], carnage: [1000, 700, 400], thrift: [1, 3, 5] },
+    medals: { speed: [600, 840], carnage: [1000, 700, 400], thrift: [55, 35, 15] },
     powers: ['uav', 'smoke', 'supply', 'arty', 'napalm', 'para', 'air', 'heli'], standardPowers: ['uav', 'arty', 'air'],
   }
 }

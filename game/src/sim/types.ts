@@ -106,7 +106,7 @@ export interface GameStats {
   kLost: number; riflesLost: number;
   /** allies (src/sim/allies.ts): men lost (never counted in kLost), cut-off squads on the map, and how many were freed */
   alliesLost: number; holdouts: number; rescued: number
-  specialsLost: number; oLost: number
+  oLost: number
   specialsCalled: number; respawns: number
   multi: number; multiBonus: number; bestBlast: number
   trucks: number; tanksKilled: number; bazookaTankKills: number

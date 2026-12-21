@@ -122,7 +122,7 @@ export class Sim {
   arrivePost: string | null = null
   private lastArrive = -99
   stats: GameStats = {
-    kLost: 0, alliesLost: 0, holdouts: 0, rescued: 0, riflesLost: 0, specialsLost: 0, oLost: 0, specialsCalled: 0, respawns: 0, multi: 0, multiBonus: 0, bestBlast: 0,
+    kLost: 0, alliesLost: 0, holdouts: 0, rescued: 0, riflesLost: 0, oLost: 0, specialsCalled: 0, respawns: 0, multi: 0, multiBonus: 0, bestBlast: 0,
     trucks: 0, tanksKilled: 0, bazookaTankKills: 0, ff: 0, squadsWiped: 0, airBest: 0, artyBest: 0, tankCap: false, oliveTanksSeen: 0,
   }
   over: { result: 'win' | 'lose'; t: number } | null = null
@@ -1069,7 +1069,7 @@ export class Sim {
       return
     }
     if (khaki && sq.role === 'ally') this.stats.alliesLost++
-    else if (khaki) { this.stats.kLost++; if (sq.role === 'special') this.stats.specialsLost++; else this.stats.riflesLost++ }
+    else if (khaki) { this.stats.kLost++; if (sq.role !== 'special') this.stats.riflesLost++ }
     else { this.stats.oLost++; this.addCp(STATS.commandPoints.perKill); if (t.armored) { this.stats.tanksKilled++; this.addCp(1) } }
     if (khaki && (this.burning || (src && src.side === 'khaki'))) this.stats.ff++
     if (this.blast && how === 'burst') { if (!khaki) this.blast.kills++; else if (this.blast.side === 'khaki') this.stats.ff++ }
