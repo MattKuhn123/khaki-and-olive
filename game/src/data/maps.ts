@@ -143,8 +143,8 @@ export interface OliveStep {
 }
 /** A light rig (the finale's super weapon): one of the destroy targets (by its number in goal.targets) is a
  *  lens on a turntable. Every `gap` seconds it swings toward the khaki force, glows for `windup` seconds
- *  (the sweep's wedge and its start line show on the map), then a burn line sweeps `arc` degrees over `sweep`
- *  seconds. The line reaches `len` px, is `width` px wide and burns khaki only (`dps` damage a second).
+ *  (the sweep's wedge, its start line and arrows for its turn show on the map), then a burn line sweeps `arc`
+ *  degrees over `sweep` seconds. The line reaches `len` px (a cliff face stops it short, so cliffs cast a safe shadow), is `width` px wide and burns khaki only (`dps` damage a second).
  *  It stops for good when the rig is destroyed. */
 export interface BeamSpec { target: number; firstAt: number; gap: number; windup: number; sweep: number; arc: number; len: number; width: number; dps: number }
 export interface CustomMap extends MapBase {
@@ -3224,7 +3224,7 @@ export const MAPS: { custom: CustomMap[] } = {
       ],
       entries: [{ x: 2385, y: 300 }, { x: 2385, y: 800 }, { x: 2385, y: 1300 }, { x: 1950, y: 15 }, { x: 1950, y: 1585 }],
       goal: { type: 'destroy', survive: 600, road: 0, trucks: 3, need: 2, targets: [{ name: 'Halo rig', x: 2000, y: 800 }] },
-      beam: { target: 0, firstAt: 60, gap: 22, windup: 5, sweep: 7, arc: 80, len: 1000, width: 26, dps: 220 },
+      beam: { target: 0, firstAt: 60, gap: 22, windup: 7, sweep: 6, arc: 45, len: 1000, width: 18, dps: 220 },
       briefing: {
         intro: 'The enemy has bolted a giant rig together at the far end of the field. When it wakes, it burns a line of light across the ground.\n- Hold the two rock gaps while the waves come through.\n- Destroy the Halo rig (F3).\n- Keep the landing in sector A3.',
         tip: 'The enemy has to squeeze through the gaps: that is where gunships and artillery pay off. The ring glows and shows its wedge before it fires: get out of the wedge.',

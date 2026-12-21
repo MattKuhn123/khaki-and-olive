@@ -856,21 +856,51 @@ export class Renderer {
   }
   /** The light rig's beam: while it charges, a faint wedge shows where the line will sweep and a pulsing
    *  line marks where it starts; while it fires, a white-hot line with a glow crawls across. */
+  /** The light rig's beam. Charging: the whole wedge it will sweep (cut short where a cliff casts its safe shadow)
+   *  glows and pulses faster and faster, with a hard edge, the line it starts on and arrows showing which way it
+   *  will turn; the last moments flash. Firing: the burn line (stopped at a cliff, with a splash of light where it
+   *  hits) and, faintly, the part of the wedge still to come. */
   private drawBeam(sim: Sim) {
     const b = sim.mission.beam?.(sim), ctx = this.ctx
     if (!b || b.phase === 'idle' || b.phase === 'dead') return
-    const ex = (a: number) => ({ x: b.x + Math.cos(a) * b.len, y: b.y + Math.sin(a) * b.len })
-    ctx.save(); ctx.lineCap = 'round'
+    const n = b.prof.length, angAt = (i: number) => b.a0 + ((b.a1 - b.a0) * i) / (n - 1), rAt = (i: number) => b.prof[i] ?? b.len
+    const pt = (a: number, r: number) => ({ x: b.x + Math.cos(a) * r, y: b.y + Math.sin(a) * r })
+    /** the wedge from fraction f0 to f1 of the sweep, following the cliff shadow */
+    const wedge = (f0: number) => {
+      ctx.beginPath(); ctx.moveTo(b.x, b.y)
+      const i0 = Math.floor(f0 * (n - 1))
+      const s = pt(b.a0 + (b.a1 - b.a0) * f0, rAt(i0)); ctx.lineTo(s.x, s.y)
+      for (let i = i0 + 1; i < n; i++) { const p = pt(angAt(i), rAt(i)); ctx.lineTo(p.x, p.y) }
+      ctx.closePath()
+    }
+    const px = 1 / Math.min(1, this.view.sc)
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'
     if (b.phase === 'wind') {
-      const lo = Math.min(b.a0, b.a1), hi = Math.max(b.a0, b.a1), pulse = 0.5 + 0.5 * Math.sin(sim.t * (6 + b.k * 14))
-      ctx.fillStyle = `rgba(255,214,110,${0.09 + 0.14 * b.k})`; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.arc(b.x, b.y, b.len, lo, hi); ctx.closePath(); ctx.fill()
-      ctx.strokeStyle = `rgba(255,226,140,${0.25 + 0.4 * pulse * (0.4 + b.k)})`; ctx.lineWidth = 2; ctx.setLineDash([10, 8]); const e0 = ex(b.a0); ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(e0.x, e0.y); ctx.stroke()
-      const e1 = ex(b.a1); ctx.strokeStyle = 'rgba(255,226,140,.18)'; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(e1.x, e1.y); ctx.stroke(); ctx.setLineDash([])
+      const flash = b.k > 0.75 ? (Math.sin(sim.t * 30) > 0 ? 1 : 0.35) : 0.5 + 0.5 * Math.sin(sim.t * (5 + b.k * 16))
+      wedge(0)
+      ctx.fillStyle = `rgba(255,110,30,${0.16 + 0.24 * b.k * flash})`; ctx.fill()
+      ctx.strokeStyle = `rgba(230,70,20,${0.55 + 0.45 * flash})`; ctx.lineWidth = 3.5 * px; ctx.setLineDash([12 * px, 7 * px]); ctx.lineDashOffset = -sim.t * 40 * px; ctx.stroke(); ctx.setLineDash([])
+      // the line it starts on: grows from a thread to the beam's own width
+      const e0 = pt(b.a0, rAt(0))
+      ctx.strokeStyle = `rgba(255,244,200,${0.5 + 0.5 * flash})`; ctx.lineWidth = Math.max(3 * px, b.width * b.k); ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(e0.x, e0.y); ctx.stroke()
+      // arrows along the wedge: which way it will turn
+      const dir = Math.sign(b.a1 - b.a0) || 1
+      ctx.strokeStyle = `rgba(255,236,170,${0.5 + 0.4 * flash})`; ctx.lineWidth = 3 * px
+      for (const f of [0.3, 0.55, 0.8]) for (const rf of [0.45, 0.75]) {
+        const i = Math.round(f * (n - 1)), r = Math.min(rAt(i) - 20, b.len * rf); if (r < 60) continue
+        const a = angAt(i), p = pt(a, r), tx = -Math.sin(a) * dir, ty = Math.cos(a) * dir, nx = Math.cos(a), ny = Math.sin(a), h = 11 * px
+        ctx.beginPath(); ctx.moveTo(p.x - tx * h + nx * h, p.y - ty * h + ny * h); ctx.lineTo(p.x, p.y); ctx.lineTo(p.x - tx * h - nx * h, p.y - ty * h - ny * h); ctx.stroke()
+      }
     } else {
-      const e = ex(b.a)
+      wedge(b.k); ctx.fillStyle = 'rgba(255,110,30,.14)'; ctx.fill()
+      const e = pt(b.a, b.reach)
       ctx.strokeStyle = 'rgba(255,200,80,.22)'; ctx.lineWidth = b.width * 1.5; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(e.x, e.y); ctx.stroke()
       ctx.strokeStyle = 'rgba(255,236,170,.65)'; ctx.lineWidth = b.width; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(e.x, e.y); ctx.stroke()
       ctx.strokeStyle = 'rgba(255,255,245,.95)'; ctx.lineWidth = b.width * 0.35; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(e.x, e.y); ctx.stroke()
+      if (b.reach < b.len - 1) { // it splashes on the cliff face
+        const g = ctx.createRadialGradient(e.x, e.y, 0, e.x, e.y, b.width * 1.6); g.addColorStop(0, 'rgba(255,250,220,.9)'); g.addColorStop(1, 'rgba(255,180,60,0)')
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(e.x, e.y, b.width * 1.6, 0, 7); ctx.fill()
+      }
     }
     ctx.restore()
   }
