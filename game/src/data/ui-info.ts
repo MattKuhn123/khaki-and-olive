@@ -119,7 +119,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
   backup: {
     title: 'Save progress', note: 'Copy campaign progress out as a code and paste it back in on another device.',
     lines: {
-      open: 'Button on the operations screen and in Settings', title: 'Top of the save sheet', hint: 'Under the code box',
+      open: 'Button on the operations screen', title: 'Top of the save sheet', hint: 'Under the code box',
       copy: 'Button', copied: 'The copy button after copying', restore: 'Button', sure: 'What Restore asks on the first press',
       done: ['After a restore', 'n'], empty: 'Restore with nothing pasted', notCode: 'Restore with a wrong code', broken: 'Restore with a damaged code', close: 'Bottom button',
     },
