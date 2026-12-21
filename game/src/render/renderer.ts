@@ -40,7 +40,8 @@ type Part = { k: string; x: number; y: number; vx?: number; vy?: number; life: n
 type Decal = { pal?: Pal; bit?: Bit; k: string; x: number; y: number; t0?: number; col?: string; deep?: string; n?: number[]; face?: number; r?: number; rot?: number; sz?: number; scale?: number; side?: Side }
 type Flyer = { x: number; y: number; z: number; vx: number; vy: number; vz: number; rot: number; vr: number; col: string; deep: string; light: string; done?: boolean; bounced?: boolean; n: number[] }
 // per-figure look and animation state, purely visual
-type Vis = { P: Pal; grime: Grime; kick: number; aim: number; setup: number; hull: number; turret: number; tread: number; lx: number; ly: number; fired: number; moving: boolean }
+type Sprite = { cv: HTMLCanvasElement; ox: number; oy: number; made: number; used: number }
+type Vis = { sprites?: Map<string, Sprite>; P: Pal; grime: Grime; kick: number; aim: number; setup: number; hull: number; turret: number; tread: number; lx: number; ly: number; fired: number; moving: boolean }
 // a fallen figure: tips over (or flies), then melts into a puddle
 type Corpse = { x: number; y: number; kind: string; side: Side; P: Pal; t: number; land: number; dir: number; sign: number; maimed: boolean; burn: boolean; n: number[]; fling: { z: number; vx: number; vy: number; vz: number; rot: number; spin: number } | null; done?: boolean }
 // a flying piece of plastic: an arm, a leg, a head, a gun or a helmet
@@ -124,6 +125,7 @@ export class Renderer {
   repaintGround() {
     if (!this.sim) return
     for (const c of [this.terrain, this.scrubLayer]) if (c) { c.width = 0; c.height = 0 } // hand the old memory back now (phones count it)
+    this.dropSprites()
     this.holes.clear() // the fog's ready-made holes could have been wiped too: make them again as needed
     const t = paintTerrain(this.sim.mission, this.sim.world); this.terrain = t.terrain; this.scrubLayer = t.scrubLayer
     for (const c of [this.terrain, this.scrubLayer]) c.addEventListener?.('contextrestored', () => this.repaintGround())
@@ -138,7 +140,7 @@ export class Renderer {
     const ms = resFor(sim.W, sim.H, this.MS); this.mess.width = Math.round(sim.W * ms); this.mess.height = Math.round(sim.H * ms); this.mctx.setTransform(ms, 0, 0, ms, 0, 0); this.messUsed = false
     this.layerGen++; this.fogAt = -1; this.fogSimT = NaN
     this.parts = []; this.decals = []; this.flyers = []; this.tracers = []; this.callouts = []; this.pings = []; this.orderFlash = null
-    this.vis = new Map(); this.corpses = []; this.bits = []
+    this.dropSprites(); this.vis = new Map(); this.corpses = []; this.bits = []
     if (!keepView) this.view.init = false
     this.resize()
   }
@@ -427,10 +429,42 @@ export class Renderer {
     const fk: FigKind = working ? 'engineerWork' : hand
     ctx.scale(F.lk(s.kind, 'bodyWidth') * (vw.flip ? -1 : 1), F.lk(s.kind, 'bodyHeight'))
     if (hand === 'bazooka' && v.kick > 0 && vw.view === 'side') ctx.rotate(-v.kick * 0.18)
-    F.figure(fk, vw.view, prone, P, false, this.sim!.t - s.flaming < 0.3, v.grime, s.kind)
+    const lit = this.sim!.t - s.flaming < 0.3, turned = hand === 'bazooka' && v.kick > 0 && vw.view === 'side'
+    // The labs change the look while you watch, so only the game keeps ready-made figures
+    if (!this.useLevels || !Renderer.SPRITES || turned) F.figure(fk, vw.view, prone, P, false, lit, v.grime, s.kind)
+    else {
+      const m = ctx.getTransform(), sp = this.sprite(v, `${fk}|${vw.view}|${prone}|${lit}|${m.a.toFixed(3)}|${m.d.toFixed(3)}`, m.a, m.d, () => F.figure(fk, vw.view, prone, P, false, lit, v.grime, s.kind))
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(sp.cv, Math.round(m.e) - sp.ox, Math.round(m.f) - sp.oy)
+    }
     ctx.restore()
     if (s.supp > 0.6) { ctx.strokeStyle = rgba(THEME.colors.alert, .8); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(s.x, s.y - 12 * k, 10 * k, -2.4, -0.7); ctx.stroke() }
   }
+  /** Keep each man's figure as a small picture and copy that, instead of drawing its dozens of shapes every frame. */
+  static SPRITES = true
+  /** Room round the feet for any figure in any pose, in figure units: to each side, above, below. */
+  static SPRITE_BOX = { side: 32, up: 44, down: 12 }
+  /** One man's figure in one pose, ready made at this size (a, d: its scale in canvas pixels; a < 0 = facing left). */
+  private sprite(v: Vis, key: string, a: number, d: number, draw: () => void): Sprite {
+    const now = performance.now(), all = (v.sprites ??= new Map<string, Sprite>())
+    let sp = all.get(key)
+    if (!sp) {
+      const B = Renderer.SPRITE_BOX, ox = Math.ceil(B.side * Math.abs(a)), oy = Math.ceil(B.up * d), cv = document.createElement('canvas')
+      cv.width = 2 * ox; cv.height = oy + Math.ceil(B.down * d)
+      const g = cv.getContext('2d')
+      if (g) { g.setTransform(a, 0, 0, d, ox, oy); F.setCtx(g); try { draw() } finally { F.setCtx(this.ctx) } }
+      sp = { cv, ox, oy, made: now, used: now }; all.set(key, sp)
+    }
+    sp.used = now; return sp
+  }
+  private spritesAt = 0
+  /** Once a second, let go of figures nobody drew lately (a phone counts the memory) and of old ones, which are then
+   *  drawn afresh: a phone can quietly wipe a picture, and a wiped man must not stay invisible. */
+  private tidySprites(now = performance.now()) {
+    if (now < this.spritesAt) return
+    this.spritesAt = now + 1000
+    for (const v of this.vis.values()) if (v.sprites) for (const [k, sp] of v.sprites) if (now - sp.used > 2000 || now - sp.made > 15000) { sp.cv.width = 0; v.sprites.delete(k) }
+  }
+  private dropSprites() { for (const v of this.vis.values()) { if (v.sprites) for (const sp of v.sprites.values()) sp.cv.width = 0; v.sprites = undefined } }
   private drawTank(s: Unit, ghost = false) {
     const ctx = this.ctx, v = this.vis.get(s); if (!v) return
     // a smaller tank (a light tank) is drawn smaller, by its body size against the standard tank's
@@ -557,7 +591,7 @@ export class Renderer {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     if (!sim || !this.terrain) { ctx.fillStyle = PAL.mapEdge; ctx.fillRect(0, 0, this.view.cw, this.view.ch); return }
     this.stepGlide()
-    this.checkGround()
+    this.checkGround(); this.tidySprites()
     this.screenDrawn = true
     this.scales()
     const W = sim.W, H = sim.H
