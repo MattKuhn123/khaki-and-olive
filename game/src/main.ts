@@ -1198,7 +1198,7 @@ function playOpening(c: number, film = CINEMATICS[CAMPAIGNS[c]?.opening ?? ''], 
 }
 $('cine').addEventListener('click', () => skipCinematic())
 window.addEventListener('keydown', e => { if (!cinematicPlaying()) return; e.stopImmediatePropagation(); e.preventDefault(); skipCinematic() }, true)
-// ---------------- progress backup: copy a code out, paste one in (Operations screen and Settings) ----------------
+// ---------------- progress backup: copy a code out, paste one in (Operations screen) ----------------
 const bkMsg = (t: string) => { $('bkMsg').textContent = t }
 const bkCode = $('bkCode') as HTMLTextAreaElement
 function openBackup() { bkCode.value = exportCode(localStorage); bkMsg(''); $('bkCopy').textContent = ut('backup.copy'); $('bkRestore').textContent = ut('backup.restore'); $('bkRestore').classList.remove('warn'); $('bk').hidden = false }
@@ -1224,7 +1224,7 @@ $('codeGo').addEventListener('click', addCode)
 $('codeIn').addEventListener('keydown', e => { e.stopPropagation(); if ((e as KeyboardEvent).key === 'Enter') addCode() })
 const codeIn = $('codeIn') as HTMLInputElement; codeIn.placeholder = ut('cheats.hint'); codeIn.setAttribute('aria-label', ut('cheats.label'))
 codesUi()
-$('bkOpen').addEventListener('click', openBackup); $('bkOpen2').addEventListener('click', openBackup)
+$('bkOpen').addEventListener('click', openBackup)
 $('bkClose').addEventListener('click', () => { $('bk').hidden = true })
 $('bkCopy').addEventListener('click', async () => {
   bkCode.select()
