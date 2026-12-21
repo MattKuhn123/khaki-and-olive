@@ -68,7 +68,11 @@ export const pointShort = (name: string, owner: string, contested: boolean) => c
 
 /** The beam as the renderer sees it: where the rig is, which way it points (radians), what it's doing.
  *  idle: waiting; wind: charging, the wedge from a0 to a1 shows (k 0..1 is how charged); fire: burning, a is where the line is now. */
-export interface BeamView { x: number; y: number; phase: 'idle' | 'wind' | 'fire' | 'dead'; a: number; a0: number; a1: number; k: number; len: number; width: number }
+export interface BeamView { x: number; y: number; phase: 'idle' | 'wind' | 'fire' | 'dead'; a: number; a0: number; a1: number; k: number; len: number; width: number
+  /** how far the light reaches right now (a cliff stops it short of len) */
+  reach: number
+  /** how far it reaches along the wedge, from a0 to a1 in even steps (cliffs cast a safe shadow) */
+  prof: number[] }
 export interface MissionDef {
   id: string
   number: number

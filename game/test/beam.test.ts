@@ -47,6 +47,16 @@ describe('The light rig', () => {
     expect(a.alive).toBe(false)
     expect(b.alive).toBe(true)
   })
+  it('a cliff stops the light: a man behind it is safe, one in front of it burns', () => {
+    const cliff = { k: 'cliff' as const, w: 30, pts: [{ x: 300, y: 250 }, { x: 600, y: 250 }] }
+    const s = sim({ lines: [cliff] })
+    const [front] = place(s, 'khaki', ['rifle'], 450, 170).members
+    const [behind] = place(s, 'khaki', ['rifle'], 450, 420).members
+    run(s, 11); expect(view(s).prof.some(r => r < 250)).toBe(true)
+    run(s, BEAM.windup + BEAM.sweep)
+    expect(front.alive).toBe(false)
+    expect(behind.alive).toBe(true)
+  })
   it('does not burn olive', () => {
     const s = sim()
     place(s, 'khaki', ['rifle'], 450, 500)

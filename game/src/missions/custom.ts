@@ -419,13 +419,30 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
   }
 
   // ---- the light rig's beam (CustomMap.beam) ----
-  type BeamState = { phase: 'idle' | 'wind' | 'fire'; next: number; t0: number; a0: number; a1: number; fired: boolean }
+  // prof: how far the light reaches along the wedge (BEAM_SAMPLES angles from a0 to a1): a cliff stops it
+  type BeamState = { phase: 'idle' | 'wind' | 'fire'; next: number; t0: number; a0: number; a1: number; fired: boolean; prof?: number[] }
+  const BEAM_SAMPLES = 33
   const beamOf = (sim: Sim): BeamState => (sim.ms.beam ??= { phase: 'idle', next: M().beam!.firstAt, t0: 0, a0: 0, a1: 0, fired: false })
   /** The rig: the target the beam comes from, while it still stands. */
   const rigOf = (sim: Sim) => { const B = M().beam; const t = B ? targetsOf(sim)[B.target] : undefined; return t && !t.dead ? t : null }
-  /** Does the beam's line (from the rig at angle a) touch this spot? */
-  const beamHits = (rig: Pt, a: number, B: NonNullable<CustomMap['beam']>, x: number, y: number) =>
-    segPointDist(rig.x, rig.y, rig.x + Math.cos(a) * B.len, rig.y + Math.sin(a) * B.len, x, y) < B.width / 2
+  /** How far the light reaches from the rig at angle a: its full length, or to the first cliff face in the way. */
+  function beamReach(sim: Sim, rig: Pt, a: number, len: number) {
+    const dx = Math.cos(a), dy = Math.sin(a)
+    let reach = len
+    for (const o of sim.world.ob) {
+      if (o.k !== 'cliff' || !o.r) continue
+      const cx = o.x - rig.x, cy = o.y - rig.y, t = cx * dx + cy * dy
+      if (t <= 0 || t - o.r > reach) continue
+      const perp2 = cx * cx + cy * cy - t * t
+      if (perp2 >= o.r * o.r) continue
+      if (cx * cx + cy * cy < o.r * o.r) continue // the rig sits on this piece of cliff: it shines out of it
+      reach = Math.min(reach, Math.max(0, t - Math.sqrt(o.r * o.r - perp2)))
+    }
+    return reach
+  }
+  /** Does the beam's line (from the rig at angle a, reaching `reach` px) touch this spot? */
+  const beamHits = (rig: Pt, a: number, reach: number, B: NonNullable<CustomMap['beam']>, x: number, y: number) =>
+    segPointDist(rig.x, rig.y, rig.x + Math.cos(a) * reach, rig.y + Math.sin(a) * reach, x, y) < B.width / 2
   function beamTick(sim: Sim, dt: number) {
     const B = M().beam!, st = beamOf(sim), rig = rigOf(sim)
     if (!rig) { if (st.fired && st.phase !== 'idle') st.phase = 'idle'; if (!sim.ms.beamDown && targetsOf(sim)[B.target]?.dead) { sim.ms.beamDown = true; sim.alert('HQ', LINES.mission.beamDown, 'beam') } return }
@@ -437,14 +454,15 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       const near = k.reduce((a, b) => (Math.hypot(a.x - rig.x, a.y - rig.y) <= Math.hypot(b.x - rig.x, b.y - rig.y) ? a : b))
       const aim = Math.atan2(near.y - rig.y, near.x - rig.x), half = (B.arc * Math.PI) / 360, dir = sim.R(0, 1) < 0.5 ? -1 : 1
       st.a0 = aim - dir * half; st.a1 = aim + dir * half; st.phase = 'wind'; st.t0 = sim.t
+      st.prof = Array.from({ length: BEAM_SAMPLES }, (_, i) => beamReach(sim, rig, st.a0 + ((st.a1 - st.a0) * i) / (BEAM_SAMPLES - 1), B.len))
       sim.alert('HQ', st.fired ? LINES.mission.beamCharging : LINES.mission.beamFirst, 'beam')
       if (!st.fired) sim.banner(LINES.banners.beam.title, LINES.banners.beam.text)
       st.fired = true
     } else if (st.phase === 'wind') {
       if (sim.t - st.t0 >= B.windup) { st.phase = 'fire'; st.t0 = sim.t }
     } else {
-      const k = Math.min(1, (sim.t - st.t0) / B.sweep), a = st.a0 + (st.a1 - st.a0) * k
-      for (const u of sim.units) if (u.alive && u.side === 'khaki' && beamHits(rig, a, B, u.x, u.y)) sim.damage(u, B.dps * dt, 'burn', null)
+      const k = Math.min(1, (sim.t - st.t0) / B.sweep), a = st.a0 + (st.a1 - st.a0) * k, reach = beamReach(sim, rig, a, B.len)
+      for (const u of sim.units) if (u.alive && u.side === 'khaki' && beamHits(rig, a, reach, B, u.x, u.y)) sim.damage(u, B.dps * dt, 'burn', null)
       if (k >= 1) { st.phase = 'idle'; st.next = sim.t + B.gap }
     }
   }
@@ -452,10 +470,11 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     const B = M().beam; if (!B) return null
     const t = targetsOf(sim)[B.target]; if (!t) return null
     const st = beamOf(sim)
-    if (t.dead) return { x: t.x, y: t.y, phase: 'dead', a: 0, a0: 0, a1: 0, k: 0, len: B.len, width: B.width }
+    if (t.dead) return { x: t.x, y: t.y, phase: 'dead', a: 0, a0: 0, a1: 0, k: 0, len: B.len, width: B.width, reach: 0, prof: [] }
     const k = st.phase === 'wind' ? Math.min(1, (sim.t - st.t0) / B.windup) : st.phase === 'fire' ? Math.min(1, (sim.t - st.t0) / B.sweep) : 0
     const a = st.phase === 'fire' ? st.a0 + (st.a1 - st.a0) * k : st.a0
-    return { x: t.x, y: t.y, phase: st.phase, a, a0: st.a0, a1: st.a1, k, len: B.len, width: B.width }
+    const reach = st.phase === 'idle' ? B.len : beamReach(sim, t, a, B.len)
+    return { x: t.x, y: t.y, phase: st.phase, a, a0: st.a0, a1: st.a1, k, len: B.len, width: B.width, reach, prof: st.prof ?? [] }
   }
 
   // Only commendations the map makes possible: Tank buster needs bazookas (yours or an ally's) and 2+ enemy tanks,
