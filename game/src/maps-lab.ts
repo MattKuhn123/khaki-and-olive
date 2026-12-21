@@ -6,6 +6,7 @@
 import './ui/pack' // first: keeps each pack's saves apart (ui/pack.ts)
 import { themeId } from './audio/theme'
 import { INTELS } from './data/intel'
+import { propsForIntel } from './sim/intel'
 import { THEMES } from './data/songs'
 import { audioInit, sfx } from './audio/audio'
 import { Bot, type BotStyle } from './bot/bot'
@@ -1398,7 +1399,14 @@ function wireCustomMission() {
   }
   for (const id of ['cw', 'ch']) document.getElementById(id)?.addEventListener('change', () => resize(Number(($('cw') as HTMLInputElement).value), Number(($('ch') as HTMLInputElement).value)))
   document.getElementById('cmusic')?.addEventListener('change', e => { const v = (e.target as HTMLSelectElement).value; if (v) c.music = v; else delete c.music; changed(false); buildPane() })
-  document.getElementById('cintel')?.addEventListener('change', e => { const v = (e.target as HTMLSelectElement).value; if (v) c.intel = v; else delete c.intel; changed(false); buildPane() })
+  document.getElementById('cintel')?.addEventListener('change', e => {
+    const v = (e.target as HTMLSelectElement).value
+    // the file's object lies on the map that opens it: swap the old file's object for the new one (middle of the map; drag it somewhere quiet)
+    const ps = propsForIntel(c.props, c.intel, v || undefined, PROPS, { x: c.size.w / 2, y: c.size.h / 2 })
+    if (ps.length) c.props = ps; else delete c.props
+    if (v) c.intel = v; else delete c.intel
+    changed(true); buildPane()
+  })
   document.getElementById('cbiome')?.addEventListener('change', e => { c.biome = (e.target as HTMLSelectElement).value as Biome; changed(true); buildPane() })
   document.getElementById('cgoal')?.addEventListener('change', e => { g.type = (e.target as HTMLSelectElement).value as any; changed(false); buildPane() })
   document.getElementById('croad')?.addEventListener('change', e => { g.road = Number((e.target as HTMLSelectElement).value); if (g.detour === g.road) delete g.detour; changed(false); buildPane() })

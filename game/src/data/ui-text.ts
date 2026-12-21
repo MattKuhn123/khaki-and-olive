@@ -119,7 +119,7 @@ export const UI = {
     reset: 'Reset',
     locked: 'Win {name} with all three medals',
     lockedLeft: 'Win {name}, still needed: {list}',
-    guess: 'Field assessment',
+    guess: 'Survey notes',
     sealed: '???',
   },
   /** The Theater: the sheet that opens from its slip on the operations screen. */

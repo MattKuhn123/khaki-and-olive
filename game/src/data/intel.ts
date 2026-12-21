@@ -1,6 +1,9 @@
 // KHAKI & OLIVE: the Intel file. Each piece of intel is a blueprint of one wrong-sized everyday object (built from
-// simple solid parts, drawn as a wireframe you can spin), a code name, and what the Khaki THINK it is.
-// A map names its intel in the map lab (Mission tab); beating that map with all three medals opens it on the Intel sheet.
+// simple solid parts, drawn as a wireframe you can spin), a code name, and the khaki survey team's notes on it: what
+// the scientists measured and what they make of it, never naming what it really is.
+// A map names its intel in the map lab (Mission tab), and the object itself lies on that map as scenery (a prop in
+// data/props.ts under the same key; the map lab places it when you pick the intel). The tag says where: the map's
+// place name and sector. Beating that map with all three medals opens the file on the Intel sheet.
 // Units: the object's own size in blueprint units (about 100 across); y points up. Played straight: the text never jokes.
 
 /** A solid part of an object. Axes: an `axis` part is laid along that axis. */
@@ -13,7 +16,7 @@ export type Part =
 export interface Intel {
   /** the file's code name, like "OBJECT KETTLE" */
   name: string
-  /** what the Khaki think it is: a short paragraph in the field officer's voice */
+  /** the survey team's notes: what the scientists measured, and what they make of it (a short paragraph) */
   guess: string
   /** a short plain-words line stamped under the drawing, like "FOUND: SOUTH DUNES" */
   tag: string
@@ -23,8 +26,8 @@ export interface Intel {
 export const INTELS: Record<string, Intel> = {
   spoon: {
     name: 'OBJECT CISTERN',
-    tag: 'FOUND: NORTH MARSH · 90 YARDS LONG',
-    guess: 'Heavy cylindrical cistern with a long intake stem and a wide open basin at the top. Set on a footing of flat plate and rim, it is built to hold a great deal of water under pressure. Likely a reservoir feed for the eastern pumping run. Treat as a fixed position and keep clear of its open mouth.',
+    tag: 'FOUND: DRY WADI CROSSING · SECTOR A1 · 105 YARDS LONG',
+    guess: 'One piece of stainless alloy, polished, with no weld, seam or rivet anywhere along it. The shallow bowl is a near-perfect ellipse, and the stem thins toward it to put the strength where the load would be. Hardness tests blunted three drill bits. The shape is made for scooping a liquid, but no vessel on this scale has ever been recorded.',
     parts: [
       { k: 'box', x: 0, y: -8, z: 0, w: 6, h: 70, d: 3 },
       { k: 'cyl', x: 0, y: -46, z: 0, r: 6, h: 8 },
@@ -34,8 +37,8 @@ export const INTELS: Record<string, Intel> = {
   },
   thumbtack: {
     name: 'OBJECT BOLLARD',
-    tag: 'FOUND: RIVER LANDING · 60 YARDS WIDE',
-    guess: 'Broad round post with a flat cap, anchored by a short tapered spike driven into the ground. The cap is wide enough for a vehicle to strike and stop against. Probably a mooring bollard for a river landing or a barrier stake at a crossing. Mark it on the map and do not engage the cap directly.',
+    tag: 'FOUND: ALPINE PASS · SECTOR C2 · 60 YARDS ACROSS',
+    guess: 'A flat disc of red polymer set on a single steel spike driven straight down into the rock. Ground readings put the spike deep, with no footing and no cracking around the entry. The crown is dished, as if shaped to take pressure from above. Whatever drove it in did it in one stroke, and we cannot account for the force.',
     parts: [
       { k: 'cyl', x: 0, y: 20, z: 0, r: 30, h: 6 },
       { k: 'cyl', x: 0, y: -2, z: 0, r: 4, h: 40 },
@@ -44,8 +47,8 @@ export const INTELS: Record<string, Intel> = {
   },
   pencil: {
     name: 'OBJECT GANTRY',
-    tag: 'FOUND: HIGH RIDGE · 120 YARDS TALL',
-    guess: 'Tall tapering shaft on a squared core, with a short banded collar and a flat cap at one end and a sharpened point at the other. The structure carries a signal line up the ridge. Probably a radio mast base or a survey tower, set on its own footing. Its point end faces the open ground, so treat it as a sighting marker.',
+    tag: 'FOUND: BAYOU CROSSING · SECTOR E4 · 75 YARDS LONG',
+    guess: 'A six-sided shaft of wood under a coat of yellow lacquer, a rubber plug at one end held by a crimped metal band. The other end is cut to a cone around a core of pure graphite that leaves a dark streak on anything it touches. Ring counts say an ordinary tree, but no tree has ever grown this large. Wear on the point says it has been used.',
     parts: [
       { k: 'cyl', x: 0, y: 0, z: 0, r: 10, h: 100, axis: 'y' },
       { k: 'cyl', x: 0, y: 57, z: 0, r: 10, h: 14, axis: 'y' },
@@ -56,8 +59,8 @@ export const INTELS: Record<string, Intel> = {
   },
   mug: {
     name: 'OBJECT KILN',
-    tag: 'FOUND: CANAL BANK · 130 YARDS ACROSS',
-    guess: 'Hollow round drum with a thick outer wall and a smaller inner liner, open at the top and sealed at the base. A single loop is fixed to one side for hauling. Probably a kiln or a pressure vessel for the signal works. Do not approach the open top until the area is swept.',
+    tag: 'FOUND: RIVER BARGES · SECTOR E4 · 85 YARDS ACROSS',
+    guess: 'Fired clay, glazed inside and out, with one loop handle fused to the wall. The bottom holds a dark dried residue: roasted plant matter and traces of sugar. Wall thickness is even to a fraction of an inch all the way round. By every test we have, it is a cup. We have no theory for who drinks from it.',
     parts: [
       { k: 'cyl', x: 0, y: 0, z: 0, r: 35, h: 70 },
       { k: 'cyl', x: 0, y: 3, z: 0, r: 31, h: 64 },
@@ -68,8 +71,8 @@ export const INTELS: Record<string, Intel> = {
   },
   key: {
     name: 'OBJECT WINCH',
-    tag: 'FOUND: SLUICE ROAD · 100 YARDS LONG',
-    guess: 'Long narrow shaft with a round eye at the head and a stepped set of teeth cut into the lower end. The teeth match a mechanism on the far lock gate. Probably a winch handle or a sluice gate lever, held upright and worked by hand. Report any movement at the eye, which may be under tension.',
+    tag: 'FOUND: CANAL TOWN · SECTOR D4 · 75 YARDS LONG',
+    guess: 'Cast brass, worn smooth at the bow, with a straight shaft and a row of cut steps along one edge. The steps are cut to tight tolerances and match no lock, gate or vault on record. The hole in the bow has a ring of wear, as if it hung from something for years. The lock it fits must be bigger than anything we have built.',
     parts: [
       { k: 'box', x: 0, y: 0, z: 0, w: 8, h: 80, d: 6 },
       { k: 'ring', x: 0, y: 52, z: 0, r: 14, t: 4, axis: 'z' },
@@ -79,8 +82,8 @@ export const INTELS: Record<string, Intel> = {
   },
   clothespin: {
     name: 'OBJECT TRELLIS',
-    tag: 'FOUND: WEST SCRUB · 90 YARDS TALL',
-    guess: 'Two upright members joined at the top by a coiled spring pivot, with their lower ends set apart to grip. The frame is light but very stiff under load. Probably a trellis support or a pair of gate posts set in the scrub, with the spring holding the tops together. Keep both posts in view and advance only on the spring side.',
+    tag: 'FOUND: OIL FIELDS · SECTOR C5 · 130 YARDS LONG',
+    guess: 'Two strips of plain hardwood held together by a coiled steel spring. The spring still holds its load: four men on a lever could not open the jaws more than an inch. The jaws are notched to grip something thin and soft. Fibres pulled from the notch are woven cloth, the threads thick enough to see from across a road.',
     parts: [
       { k: 'box', x: -18, y: 0, z: 0, w: 8, h: 90, d: 14 },
       { k: 'box', x: 18, y: 0, z: 0, w: 8, h: 90, d: 14 },
@@ -90,8 +93,8 @@ export const INTELS: Record<string, Intel> = {
   },
   fork: {
     name: 'OBJECT CATWALK',
-    tag: 'FOUND: RIDGE TOP · 120 YARDS HIGH',
-    guess: 'A long upright stem ends in a crossbar carrying four evenly spaced prongs that point away from the stem. The prongs are equal in length and braced at the root. Probably a catwalk frame or a radar gantry for the upper ridge, the four legs spreading the load. Do not climb the crossbar; its spacing is too wide to trust.',
+    tag: 'FOUND: MINEFIELD · SECTOR F4 · 145 YARDS LONG',
+    guess: 'One piece of stainless steel: a long handle widening to a flat head that splits into four even tines. Every edge is rounded and polished, and no casting seam survives. Residue between the tines tests as cooked starch and animal fat. The proportions match the forks in our own mess kits almost exactly, many times over.',
     parts: [
       { k: 'box', x: 0, y: -20, z: 0, w: 8, h: 80, d: 4 },
       { k: 'box', x: 0, y: 26, z: 0, w: 30, h: 12, d: 4 },
@@ -103,8 +106,8 @@ export const INTELS: Record<string, Intel> = {
   },
   screw: {
     name: 'OBJECT CAPSTAN',
-    tag: 'FOUND: DOCK ROAD · 110 YARDS TALL',
-    guess: 'A broad round cap sits on a long threaded shank, with a cross-cut recess on its top face and a bevelled point below. Ridged bands run down the shank at even intervals. Probably a hydraulic ram housing or an anchor bolt for a pier, set into the ground by turning it. Approach from the cap side only, and mark the point as the deep end.',
+    tag: 'FOUND: VILLAGE · SECTOR E4 · 145 YARDS LONG',
+    guess: 'A steel shank wound with a single thread at a constant pitch, a slotted head at one end and a sharp point at the other. The thread was cut, not cast: tool marks run unbroken from head to point. Wood fibre is packed into the grooves, as if it was backed out of a beam. We have found no beam it could have come from.',
     parts: [
       { k: 'cyl', x: 0, y: 40, z: 0, r: 20, h: 10 },
       { k: 'box', x: 0, y: 46, z: 0, w: 30, h: 3, d: 4 },
@@ -118,8 +121,8 @@ export const INTELS: Record<string, Intel> = {
   },
   spool: {
     name: 'OBJECT REACTOR',
-    tag: 'FOUND: SOUTH DUNES · 80 YARDS ACROSS',
-    guess: 'Two broad flanges clamp a short central drum, with a ribbed winding band between them and a small bore through the middle. The drum is sealed at both faces. Probably a fuel drum or a cable reel for the lower works, wound with line under load. Do not puncture or open the drum; winding is under tension.',
+    tag: 'FOUND: BAYOU BRIDGE · SECTOR D4 · 105 YARDS LONG',
+    guess: 'Two turned wooden flanges on a hollow core, wound with one unbroken strand of dyed cotton. We unwound four hundred yards before we stopped, and it had not been cut once. The bore is polished smooth from turning on a pin. It stores thread, plainly. No mill we know of spins thread this thick.',
     parts: [
       { k: 'cyl', x: 0, y: 28, z: 0, r: 40, h: 4 },
       { k: 'cyl', x: 0, y: -28, z: 0, r: 40, h: 4 },
@@ -131,8 +134,8 @@ export const INTELS: Record<string, Intel> = {
   },
   paperclip: {
     name: 'OBJECT GRATING',
-    tag: 'FOUND: LOWER MEADOW · 100 YARDS LONG',
-    guess: 'A double loop sits above two parallel legs that run down to a small curl at the base. The loops are set on the same plane and the legs are equal in length. Probably a grating frame or a fence gate section, with the curl anchoring it to the ground. Keep the legs in sight; the frame is flexible and may spring.',
+    tag: 'FOUND: WIRE BELT · SECTOR F3 · 145 YARDS LONG',
+    guess: 'One length of drawn steel wire bent into nested loops, every bend the same radius. Pried apart, it springs back and closes again: it was made to grip. The surface is bright, with almost no rust despite months in wet snow. There is no join anywhere. We know of no press that could bend wire this thick.',
     parts: [
       { k: 'ring', x: 0, y: 36, z: 0, r: 24, t: 2.5, axis: 'z' },
       { k: 'ring', x: 0, y: 36, z: 0, r: 17, t: 2.5, axis: 'z' },
@@ -143,8 +146,8 @@ export const INTELS: Record<string, Intel> = {
   },
   nut: {
     name: 'OBJECT SOCKET',
-    tag: 'FOUND: STEEL RING · 60 YARDS ACROSS',
-    guess: 'Squat round block with flat faces top and bottom, and a bore cut straight through its centre. A raised ring sits on each face around the opening, and the bore walls run clean through. Probably a locking collar for a threaded shaft, holding the line under torque. Keep the bore clear and report any movement in the collar, which may still be under load.',
+    tag: 'FOUND: STEEL RING · SECTOR D1 · 90 YARDS ACROSS',
+    guess: 'A six-sided block of carbon steel with a threaded hole through the centre. The thread is clean and right-handed, its pitch constant end to end, and the outer corners are worn bright as if turned by a wrench many times. Compass needles swing hard near it. The bolt it fits has not been found. If it exists, it is somewhere in this country.',
     parts: [
       { k: 'cyl', x: 0, y: 0, z: 0, r: 40, h: 20 },
       { k: 'cyl', x: 0, y: 0, z: 0, r: 24, h: 20 },
@@ -154,8 +157,8 @@ export const INTELS: Record<string, Intel> = {
   },
   comb: {
     name: 'OBJECT HARROW',
-    tag: 'FOUND: CAUSEWAY · 100 YARDS LONG',
-    guess: 'Long flat bar with a row of narrow prongs hanging from one edge, spaced evenly along its length. The prongs are equal in length and set close enough to pass a fine cord between them. Probably a harrow head for working the causeway verges, dragged so the prongs catch loose material. Keep out of the gaps between the prongs; they are narrow enough to trap a boot.',
+    tag: 'FOUND: CAUSEWAY · SECTOR E1 · 145 YARDS LONG',
+    guess: 'A single moulded strip of black polymer: a straight spine and a row of fine, evenly spaced teeth, each tapered and rounded at the tip. Strands caught between the teeth are hair, each one thicker than a tent rope. No animal we know of grows hair like that. The polymer matches the other objects we have recovered.',
     parts: [
       { k: 'box', x: 0, y: 20, z: 0, w: 90, h: 12, d: 10 },
       { k: 'box', x: -40, y: -6, z: 0, w: 3, h: 40, d: 4 },
@@ -171,8 +174,8 @@ export const INTELS: Record<string, Intel> = {
   },
   dice: {
     name: 'OBJECT BUNKER',
-    tag: 'FOUND: STEEL PASS · 60 YARDS WIDE',
-    guess: 'Solid square block with sharp edges, each face marked with small raised studs set in fixed patterns. A ring is set around the centre of the front face. Probably a marker block used to pass counts and signals across the pass. Watch the top face most closely: a change in its studs means the line has shifted, so hold fire until it settles.',
+    tag: 'FOUND: STEEL IN THE PASS · SECTOR C2 · 80 YARDS ACROSS',
+    guess: 'A cube of dense white polymer with rounded edges. Each face carries painted pits, one to six, and opposite faces always add up to seven. The weight is even through the block, with no hidden cavity. It is a counting system, without doubt. What it counts, and who reads it, the team will not guess.',
     parts: [
       { k: 'box', x: 0, y: 0, z: 0, w: 60, h: 60, d: 60 },
       { k: 'sphere', x: 0, y: 0, z: 31, r: 4 },
@@ -186,8 +189,8 @@ export const INTELS: Record<string, Intel> = {
   },
   funnel: {
     name: 'OBJECT HOPPER',
-    tag: 'FOUND: RAVINE FORD · 80 YARDS WIDE',
-    guess: 'Wide open mouth tapering down into a narrow straight spout, with a reinforced lip around its top edge and a band marking the middle of the taper. A short foot sits at the base of the spout. Probably a channel head for the ford, collecting water and feeding it through the spout into a holding trough. Do not approach the wide mouth in flood; the spout runs fast and carries debris.',
+    tag: 'FOUND: RAVINE FORD · SECTOR A2 · 130 YARDS LONG',
+    guess: 'Moulded orange polymer: a wide cone narrowing into a straight spout, the wall the same thickness throughout. Inside is a faint tide line of refined motor oil, the same grade we put in our own trucks. It was made to pour from a large opening into a small one. The opening it pours into has not been found.',
     parts: [
       { k: 'cyl', x: 0, y: 20, z: 0, r: 8, h: 40, r2: 40 },
       { k: 'cyl', x: 0, y: -20, z: 0, r: 8, h: 40 },
@@ -198,8 +201,8 @@ export const INTELS: Record<string, Intel> = {
   },
   thimble: {
     name: 'OBJECT TURRET',
-    tag: 'FOUND: HOUSE TO HOUSE · 50 YARDS',
-    guess: 'Short squat cup with a rounded, closed crown and a flat rim at the open end. Three shallow pits are set into the sides. Probably an armoured cap for a sentry post or a small turret, with the pits marking fixing points. Approach from the rim side only, since the crown is sealed and the cap is hardened.',
+    tag: 'FOUND: HOUSE TO HOUSE · SECTOR B4 · 80 YARDS ACROSS',
+    guess: 'A domed cup of pressed steel, open at the base, covered in rows of small, even dimples. The dimples are stamped, not drilled, and are worn shallow on the crown, as if something pushed against them again and again. It is armour for a single point of contact. The dome would shelter a whole platoon.',
     parts: [
       { k: 'cyl', x: 0, y: -6, z: 0, r: 26, h: 40 },
       { k: 'sphere', x: 0, y: 14, z: 0, r: 26 },
@@ -211,8 +214,8 @@ export const INTELS: Record<string, Intel> = {
   },
   hammer: {
     name: 'OBJECT RAM',
-    tag: 'FOUND: MAIN BRIDGE · 110 YARDS LONG',
-    guess: 'Long straight grip ending in a heavy blunt head squared off at one end, with a forked hook at the other that curves back toward the grip. A round cap closes the base of the grip. Probably a lever or pry bar for the bridge decking, with the hooked end used to lift fixings. Keep clear of the squared end; it carries load in one direction only.',
+    tag: 'FOUND: MAIN BRIDGE · SECTOR F2 · 145 YARDS LONG',
+    guess: 'A forged steel head on a hardwood handle, a flat striking face at one end and a split, curved claw at the other. The face is pitted with hundreds of overlapping impact marks. The claw is shaped to grip and pull a nail far bigger than any we have seen. The grip is worn smooth where a hand would hold it.',
     parts: [
       { k: 'cyl', x: 0, y: -10, z: 0, r: 4, h: 96 },
       { k: 'box', x: 6, y: 40, z: 0, w: 40, h: 12, d: 12 },
@@ -224,8 +227,8 @@ export const INTELS: Record<string, Intel> = {
   },
   dominoes: {
     name: 'OBJECT PALISADE',
-    tag: 'FOUND: THE NARROWS · 90 YARDS LONG',
-    guess: 'Three flat panels stand upright in a line, each with a dividing bar across its middle and set a short gap apart. The panels are the same size and the gaps are even. Probably a line of upright barriers across the Narrows, placed so that a push at one end carries down the whole row. Do not stand in the line; one strike would run its full length.',
+    tag: 'FOUND: THE NARROWS · SECTOR D3 · 145 YARDS LONG',
+    guess: 'Three flat tiles of the same white composite, each split across the middle with painted pits on either half, one to six. They lie in a line, the gaps between them even to within an inch. The numbers on each tile meet the next end to end, like links in a chain. We think they were laid in order. We do not know who is keeping score.',
     parts: [
       { k: 'box', x: -32, y: 0, z: 0, w: 12, h: 60, d: 30 },
       { k: 'box', x: -32, y: 0, z: 0, w: 13, h: 1.5, d: 30 },
@@ -237,8 +240,8 @@ export const INTELS: Record<string, Intel> = {
   },
   flashlight: {
     name: 'OBJECT MONOLITH',
-    tag: 'FOUND: THE FIELD · 130 YARDS LONG',
-    guess: 'Long cylindrical structure lying flat, tapering to a broad glass-faced head with a bright ring set just behind the face. A raised control housing sits along one flank, and the tail is capped and sealed. Our best reading is that this is the objective every operation on this ground has been fighting over, and it must be secured intact. Approach from the tail only, and keep everyone off the face until it is secured.',
+    tag: 'FOUND: THE FIELD · SECTOR B4 · 175 YARDS LONG',
+    guess: 'A long black casing of ridged alloy, a sealed cap at one end and a flared head with a polished reflector and a thick glass lens at the other. The red switch on its side still moves, and a meter across the casing reads live current. Every other object we have recovered is inert. This one is not. Keep men clear of the lens.',
     parts: [
       { k: 'cyl', x: -18, y: 0, z: 0, r: 10, h: 88, axis: 'x' },
       { k: 'cyl', x: 44, y: 0, z: 0, r: 18, h: 36, axis: 'x', r2: 26 },
