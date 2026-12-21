@@ -9,7 +9,7 @@ import { guardSliders } from './lab-touch'
 import { MASTER, RADIO, SOUNDS, type Layer } from './data/sounds'
 import { radioLength } from './audio/radio-length'
 import { mountLabNav } from './ui/lab-nav'
-import { keyEdits, wireSend } from './ui/lab-send'
+import { keyEdits, wireSend, copySettings } from './ui/lab-send'
 mountLabNav('sfx')
 
 const $ = (id: string) => document.getElementById(id)!
@@ -236,9 +236,7 @@ $('mix').addEventListener('click', () => {
 // ---------------- copy / reset ----------------
 $('copy').addEventListener('click', async () => {
   const text = 'Sound lab settings (changes from the game):\n' + JSON.stringify(diff(), null, 2)
-  const out = $('copied')
-  try { await navigator.clipboard.writeText(text); out.textContent = 'Copied. Paste it to Claude to put it in the game.' }
-  catch (_) { const ta = $('copytext') as HTMLTextAreaElement; ta.hidden = false; ta.value = text; ta.select(); out.textContent = 'Copy the text below and paste it to Claude.' }
+  await copySettings(text)
 })
 const ROOT: Record<string, string> = { sounds: 'SOUNDS', radio: 'RADIO', master: 'MASTER' }
 wireSend('sfx', 'Sound lab', () => Object.entries(diff()).flatMap(([k, v]) => {

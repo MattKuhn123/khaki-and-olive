@@ -1,7 +1,7 @@
 // The radio lab: every radio line and map word in src/data/lines.ts as a text box, with when it
 // plays (src/data/line-info.ts), a ▶ that says it in the radio voice, and a radio check that runs
 // the lines through the game's own radio rules (src/ui/radio-feed.ts) on a phone strip and a laptop log.
-// Send to game writes the new wording into lines.ts; Copy settings gives it to paste to Claude.
+// Send to game writes the new wording into lines.ts; Copy settings copies it out (README, Copy settings).
 import './ui/pack' // first: keeps each pack's saves apart (ui/pack.ts)
 import { line, LINES } from './data/lines'
 import { BLANK_HELP, LINE_INFO, SAMPLE, type LineHow, type LineInfo } from './data/line-info'
@@ -11,7 +11,7 @@ import { RadioFeed, radioKind, type Heard } from './ui/radio-feed'
 import { radioIcon } from './ui/radio-icons'
 import type { RadioKind } from './sim/types'
 import { mountLabNav } from './ui/lab-nav'
-import { wireSend } from './ui/lab-send'
+import { wireSend, copySettings } from './ui/lab-send'
 mountLabNav('radio')
 
 const $ = (id: string) => document.getElementById(id)!
@@ -170,9 +170,7 @@ $('burst').addEventListener('click', () => {
 wireSend('radio', 'Radio lab', () => ROWS.filter(changed).map(r => ({ file: 'src/data/lines.ts', path: ['LINES', r.g, ...r.p.split('.')], value: now[id(r)] })))
 $('copy').addEventListener('click', async () => {
   const d = diff(), text = Object.keys(d).length ? 'Radio lab (changes from the game, LINES in src/data/lines.ts):\n' + JSON.stringify(d, null, 2) : 'Radio lab: no changes.'
-  const out = $('copied')
-  try { await navigator.clipboard.writeText(text); out.textContent = 'Copied. Paste it to Claude to put it in the game.' }
-  catch (_) { const ta = $('copytext') as HTMLTextAreaElement; ta.hidden = false; ta.value = text; ta.select(); out.textContent = 'Copy the text below and paste it to Claude.' }
+  await copySettings(text)
 })
 $('reset').addEventListener('click', () => { now = {}; save(); build() })
 ;['find', 'how', 'onlyChanged'].forEach(k => $(k).addEventListener('input', build))

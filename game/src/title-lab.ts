@@ -4,7 +4,7 @@ import './ui/pack' // first: keeps each pack's saves apart (ui/pack.ts)
 import { THEMES } from './data/songs'
 import { TITLE, titleDefaults, type TitleSettings } from './data/title'
 import { mountLabNav } from './ui/lab-nav'
-import { wireSend } from './ui/lab-send'
+import { wireSend, copySettings } from './ui/lab-send'
 mountLabNav('title')
 
 const $ = (id: string) => document.getElementById(id)!
@@ -174,9 +174,7 @@ wireSend('title', 'Title lab', () => Object.entries(diff()).flatMap(([g, keys]) 
   Object.entries(keys as object).map(([k, value]) => ({ file: 'src/data/title.ts', path: ['TITLE', g, k], value }))))
 $('copy').addEventListener('click', async () => {
   const d = diff(), text = Object.keys(d).length ? 'Title lab (changes from the game):\n' + JSON.stringify(d, null, 2) : 'Title lab: no changes.'
-  const out = $('copied')
-  try { await navigator.clipboard.writeText(text); out.textContent = 'Copied. Paste it to Claude to put it in the game.' }
-  catch (_) { const ta = $('copytext') as HTMLTextAreaElement; ta.hidden = false; ta.value = text; ta.select(); out.textContent = 'Copy the text below and paste it to Claude.' }
+  await copySettings(text)
 })
 $('reset').addEventListener('click', () => { S = titleDefaults(); build(); changed() })
 

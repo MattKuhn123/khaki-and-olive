@@ -109,7 +109,7 @@ jobs:
             cat /tmp/summary.md
             echo
             if [ "$TESTS" = success ]; then echo "Rulebook tests pass and the pages are rebuilt."
-            else printf 'Rulebook tests **fail** with these changes. Ask Claude to look, or send again.\n\n<details><summary>Test output</summary>\n\n```\n'; cat /tmp/tests.txt; printf '```\n</details>\n'; fi
+            else printf 'Rulebook tests **fail** with these changes. See [Troubleshooting](https://github.com/${{ github.repository }}#troubleshooting) in the README, or send again.\n\n<details><summary>Test output</summary>\n\n```\n'; cat /tmp/tests.txt; printf '```\n</details>\n'; fi
             echo
             echo "Balance badges are not re-measured here. After merging, the Balance check workflow measures them in the background and opens a Balance badges PR."
           } > /tmp/round.md
@@ -135,5 +135,5 @@ jobs:
       - name: Say what went wrong
         if: failure()
         run: |
-          { echo "Couldn't put these changes in the game:"; echo; echo '```'; tail -n 40 /tmp/fail.txt 2>/dev/null; echo '```'; echo; echo "The game is unchanged. Ask Claude, or send again."; } > /tmp/err.md
+          { echo "Couldn't put these changes in the game:"; echo; echo '```'; tail -n 40 /tmp/fail.txt 2>/dev/null; echo '```'; echo; echo "The game is unchanged. See [Troubleshooting](https://github.com/${{ github.repository }}#troubleshooting) in the README, or send again."; } > /tmp/err.md
           gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" -F body=@/tmp/err.md > /dev/null

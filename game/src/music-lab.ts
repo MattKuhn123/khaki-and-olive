@@ -12,7 +12,7 @@ import { STINGS, THEMES, type LayerName, type Layers, type Theme } from './data/
 import { TITLE } from './data/title'
 import { guardSliders } from './lab-touch'
 import { mountLabNav } from './ui/lab-nav'
-import { smallEdits, wireSend } from './ui/lab-send'
+import { smallEdits, wireSend, copySettings } from './ui/lab-send'
 mountLabNav('music')
 
 const $ = (id: string) => document.getElementById(id)!
@@ -191,9 +191,7 @@ $('add').addEventListener('click', () => {
 // ---------------- mix, copy, send, reset ----------------
 $('copy').addEventListener('click', async () => {
   const lines = ['Music lab (changes from the game):', ...Object.keys(LIVE).filter(k => !DEFAULT[k]).map(k => `Added ${k}: ${LIVE[k].name}`), ...Object.keys(DEFAULT).filter(k => !LIVE[k]).map(k => `Removed ${k}: ${DEFAULT[k].name}`), JSON.stringify(edits())]
-  const out = $('copied')
-  try { await navigator.clipboard.writeText(lines.join('\n')); out.textContent = 'Copied. Paste it to Claude to put it in the game.' }
-  catch (_) { const ta = $('copytext') as HTMLTextAreaElement; ta.hidden = false; ta.value = lines.join('\n'); ta.select(); out.textContent = 'Copy the text below and paste it to Claude.' }
+  await copySettings(lines.join('\n'))
 })
 wireSend('music', 'Music lab', () => {
   if (!Object.keys(LIVE).length) { $('copied').textContent = 'The game needs at least one song. Add one before sending.'; return [] }

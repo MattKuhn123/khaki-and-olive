@@ -1,12 +1,12 @@
 // The menus lab: every word of the menus and screens in src/data/ui-text.ts as a text box, with where it
 // shows (src/data/ui-info.ts) and a preview of how it will read. Send to game writes the new wording
-// into ui-text.ts; Copy settings gives it to paste to Claude.
+// into ui-text.ts; Copy settings copies it out (README, Copy settings).
 import './ui/pack' // first: keeps each pack's saves apart (ui/pack.ts)
 import { UI, richHtml } from './data/ui-text'
 import { line } from './data/lines'
 import { UI_BLANK_HELP, UI_INFO, UI_SAMPLE, noteBlanks, noteWhen } from './data/ui-info'
 import { mountLabNav } from './ui/lab-nav'
-import { wireSend } from './ui/lab-send'
+import { wireSend, copySettings } from './ui/lab-send'
 mountLabNav('menus')
 
 const $ = (id: string) => document.getElementById(id)!
@@ -91,9 +91,7 @@ function nav() {
 wireSend('menus', 'Menus lab', () => ROWS.filter(changed).map(r => ({ file: 'src/data/ui-text.ts', path: ['UI', r.g, r.k], value: now[id(r)] })))
 $('copy').addEventListener('click', async () => {
   const d = diff(), text = Object.keys(d).length ? 'Menus lab (changes from the game, UI in src/data/ui-text.ts):\n' + JSON.stringify(d, null, 2) : 'Menus lab: no changes.'
-  const out = $('copied')
-  try { await navigator.clipboard.writeText(text); out.textContent = 'Copied. Paste it to Claude to put it in the game.' }
-  catch (_) { const ta = $('copytext') as HTMLTextAreaElement; ta.hidden = false; ta.value = text; ta.select(); out.textContent = 'Copy the text below and paste it to Claude.' }
+  await copySettings(text)
 })
 $('reset').addEventListener('click', () => { now = {}; save(); build() })
 ;['find', 'onlyChanged'].forEach(k => $(k).addEventListener('input', build))

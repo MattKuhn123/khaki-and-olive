@@ -6,7 +6,7 @@ import './ui/pack' // first: keeps each pack's saves apart (ui/pack.ts)
 import { THEME, type PanelStyle, type Theme, type ThemeFont } from './data/theme'
 import { THEME_PRESETS } from './data/theme-presets'
 import { mountLabNav } from './ui/lab-nav'
-import { smallEdits, wireSend } from './ui/lab-send'
+import { smallEdits, wireSend, copySettings } from './ui/lab-send'
 import { fontsHref, fontStack } from './ui/theme-css'
 mountLabNav('theme')
 
@@ -203,9 +203,7 @@ window.addEventListener('message', e => { if (e.data?.themeReady) (e.source as W
 wireSend('theme', 'Theme lab', edits)
 $('copy').addEventListener('click', async () => {
   const text = same(S, THEME) ? 'Theme lab: no changes.' : 'Theme lab (the whole theme, THEME in src/data/theme.ts):\n' + JSON.stringify(S, null, 1)
-  const out = $('copied')
-  try { await navigator.clipboard.writeText(text); out.textContent = 'Copied. Paste it to Claude to put it in the game.' }
-  catch (_) { const ta = $('copytext') as HTMLTextAreaElement; ta.hidden = false; ta.value = text; ta.select(); out.textContent = 'Copy the text below and paste it to Claude.' }
+  await copySettings(text)
 })
 $('reset').addEventListener('click', () => { S = copy(THEME); build(); changed() })
 

@@ -1,9 +1,9 @@
 // The HUD lab: every setting in src/data/hud.ts as a switch or slider, applied live to the real
-// game running in a phone frame and a laptop frame. "Copy settings" gives the changes to paste to Claude.
+// game running in a phone frame and a laptop frame. "Copy settings" copies the changes out (README, Copy settings).
 import './ui/pack' // first: keeps each pack's saves apart (ui/pack.ts)
 import { HUD, hudDefaults, type HudSettings } from './data/hud'
 import { mountLabNav } from './ui/lab-nav'
-import { wireSend } from './ui/lab-send'
+import { wireSend, copySettings } from './ui/lab-send'
 mountLabNav('hud')
 
 const $ = (id: string) => document.getElementById(id)!
@@ -156,9 +156,7 @@ wireSend('hud', 'HUD lab', () => Object.entries(diff()).flatMap(([g, keys]) =>
   Object.entries(keys as object).map(([k, value]) => ({ file: 'src/data/hud.ts', path: ['HUD', g, k], value }))))
 $('copy').addEventListener('click', async () => {
   const d = diff(), text = Object.keys(d).length ? 'HUD lab (changes from the game):\n' + JSON.stringify(d, null, 2) : 'HUD lab: no changes.'
-  const out = $('copied')
-  try { await navigator.clipboard.writeText(text); out.textContent = 'Copied. Paste it to Claude to put it in the game.' }
-  catch (_) { const ta = $('copytext') as HTMLTextAreaElement; ta.hidden = false; ta.value = text; ta.select(); out.textContent = 'Copy the text below and paste it to Claude.' }
+  await copySettings(text)
 })
 $('reset').addEventListener('click', () => { H = hudDefaults(); build(); changed() })
 

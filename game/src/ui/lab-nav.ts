@@ -1,10 +1,10 @@
 // The slim bar along the top of every lab: home (the start page), the game, then every lab,
-// with the current one lit. Labs are PC-first; on a phone the bar scrolls sideways.
+// with the current one lit, the pack picker, and a Guide link to the lab's section of the README. Labs are PC-first; on a phone the bar scrolls sideways.
 // It is a div with ln- class names so each lab's own nav and .tag styles leave it alone.
 // Labs fill the window (html, body at 100%), so the bar sits in body's top padding and the lab keeps the rest.
 import { GAME, LABS } from '../data/pages'
 import { PACK, PACK_NAME, PACKS } from './pack'
-import { issueFor } from './lab-send'
+import { issueFor, readme } from './lab-send'
 
 const CSS = `
 body.has-labnav{box-sizing:border-box;padding-top:33px}
@@ -16,6 +16,7 @@ body.has-labnav{box-sizing:border-box;padding-top:33px}
 .labnav .ln-home{color:#cdb47b;font-family:"Saira Stencil One","Barlow Condensed",sans-serif;letter-spacing:.04em;margin-right:6px}
 .labnav .ln-sep{width:1px;height:16px;background:#41463a;margin:0 6px}
 .labnav>*{flex:none}
+.labnav .ln-guide{color:#cdb47b;margin-left:6px}
 .labnav .ln-tag{color:#6f6b5c;margin-left:2px}
 .labnav .ln-pack{margin-left:auto;display:flex;align-items:center;gap:6px;padding-left:12px;color:#6f6b5c}
 .labnav .ln-pack select{font:inherit;letter-spacing:inherit;text-transform:none;color:#cdb47b;background:#2d3125;border:1px solid #41463a;border-radius:3px;padding:2px 4px}
@@ -34,6 +35,12 @@ body.has-labnav{box-sizing:border-box;padding-top:33px}
 /** The army men game's name in the pack picker. */
 const ARMY = 'Army men'
 
+/** The README section about a lab (its heading is "<Name> lab"); the README top for anything else. */
+export function guideHref(current: string): string {
+  const lab = LABS.find(p => p.id === current)
+  return readme(lab ? lab.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-lab' : '')
+}
+
 /** Build the bar's HTML. `base` is the path from the lab page to its pack's root (the site root
  *  for the army men game, /<pack>/ in a pack), so every link stays inside the pack. */
 export function labNavHtml(current: string, base = '../', pack = PACK, packs = PACKS): string {
@@ -42,7 +49,8 @@ export function labNavHtml(current: string, base = '../', pack = PACK, packs = P
   const home = pack ? base + '../' : base
   const opts = ['', ...packs].map(p => `<option value="${p}"${p === pack ? ' selected' : ''}>${p ? p : ARMY}</option>`).join('')
   return `<a class="ln-home" href="${home}">Khaki &amp; Olive</a>${link(GAME)}<span class="ln-sep"></span><span class="ln-tag">Labs</span>${LABS.map(link).join('')}` +
-    `<label class="ln-pack">Pack <select aria-label="Pack">${opts}<option value="+">+ New pack…</option></select></label>`
+    `<label class="ln-pack">Pack <select aria-label="Pack">${opts}<option value="+">+ New pack…</option></select></label>` +
+    `<a class="ln-guide" href="${guideHref(current)}" target="_blank" rel="noopener" title="How to use this lab, in the README">Guide</a>`
 }
 
 /** Where the same page lives in another pack: '' is the army men game at the site root. */
