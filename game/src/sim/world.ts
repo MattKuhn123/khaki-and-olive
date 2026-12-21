@@ -36,6 +36,8 @@ export interface Obstacle {
 }
 
 export const CELL = 15
+/** How far from the middle of a cell its short list of obstacles reaches (see World.nearOb). */
+const NEAR = 45
 type StanceCost = 'aggressive' | 'cautious'
 
 export class World {
@@ -61,6 +63,9 @@ export class World {
   trapG: Uint8Array
   trapOb: Obstacle[] = []
   enterOb: Obstacle[] = []
+  /** Each cell's short list of nearby obstacles, made when first needed: for men, and for tanks (heavy). */
+  private nearMen: (Obstacle[] | undefined)[] = []
+  private nearHeavy: (Obstacle[] | undefined)[] = []
   // pathfinding scratch
   private hIdx: Int32Array; private hF: Float32Array; private hN = 0
   private gS: Float32Array; private came: Int32Array; private seen: Int32Array; private done: Int32Array; private gen = 0
@@ -79,10 +84,22 @@ export class World {
   }
 
   private index() {
+    this.nearMen = []; this.nearHeavy = []
     this.losOb = this.ob.filter(o => o.los); this.coverOb = this.ob.filter(o => o.cover)
     this.blockOb = this.ob.filter(o => o.block); this.scrubOb = this.ob.filter(o => o.k === 'scrub')
     this.enterOb = this.ob.filter(o => o.enter); this.wireOb = this.ob.filter(o => o.k === 'wire'); this.trapOb = this.ob.filter(o => o.k === 'traps')
   }
+
+  /** What stops a man (or, heavy, a tank): everything on the map, in a fixed order. */
+  private stops(heavy: boolean) { return heavy ? [...this.blockOb, ...this.enterOb, ...this.trapOb] : [...this.blockOb, ...this.wireOb] }
+  /** The obstacles from stops() within NEAR of the middle of cell i. A big map has thousands of them and every
+   *  man asks 60 times a second, so only these few are looked at. Same order as stops(), so results are the same. */
+  private nearOb(i: number, heavy: boolean) {
+    const lists = heavy ? this.nearHeavy : this.nearMen, mid = { x: this.ccx(i), y: this.ccy(i) }
+    return (lists[i] ??= this.stops(heavy).filter(o => edgeDist(mid, o) < NEAR))
+  }
+  /** Is everything within `reach` of (x, y) sure to be on cell i's short list? */
+  private nearCovers(i: number, x: number, y: number, reach: number) { return Math.hypot(x - this.ccx(i), y - this.ccy(i)) + reach < NEAR }
 
   /** Recompute grid cells inside a rectangle (e.g. after a bridge is blown). */
   rebuildRegion(x0: number, y0: number, x1: number, y1: number) {
@@ -170,10 +187,11 @@ export class World {
   }
   /** Is this spot in something? Barbed wire counts for men, tank traps for tanks and trucks (heavy). */
   pointBlocked(x: number, y: number, heavy = false) {
-    const p = { x, y }
-    for (const o of this.blockOb) if (edgeDist(p, o) < 6) return true
-    if (!heavy) for (const o of this.wireOb) if (edgeDist(p, o) < 6) return true
-    if (heavy) for (const o of this.trapOb) if (edgeDist(p, o) < 8) return true
+    const p = { x, y }, i = this.cellOf(x, y)
+    for (const o of this.nearCovers(i, x, y, 8) ? this.nearOb(i, heavy) : this.stops(heavy)) {
+      if (o.enter) continue // a building tanks can't enter isn't "something in the way" of a spot
+      if (edgeDist(p, o) < (o.k === 'traps' ? 8 : 6)) return true
+    }
     return false
   }
   /** The nearest spot a man (or, heavy, a tank) can stand. */
@@ -185,8 +203,8 @@ export class World {
   }
 
   /** Line of sight. Rocks are low (a man hugging one sees over it); buildings always block. */
-  los(a: Pt, b: Pt) {
-    for (const o of this.losOb) {
+  los(a: Pt, b: Pt, among = this.losOb) {
+    for (const o of among) {
       if (o.k === 'bld') {
         if (!segHits(a, b, o, -3)) continue
         // men inside an enterable building see out (and can be seen) through its windows
@@ -236,9 +254,10 @@ export class World {
     const { GW, GH } = this, rc = Math.ceil(r / CELL)
     for (const e of known) {
       const ex = Math.floor(e.x / CELL), ey = Math.floor(e.y / CELL)
+      const near = this.losOb.filter(o => edgeDist(e, o) < r) // nothing further off can be in the way
       for (let y = Math.max(0, ey - rc); y <= Math.min(GH - 1, ey + rc); y++) for (let x = Math.max(0, ex - rc); x <= Math.min(GW - 1, ex + rc); x++) {
         const p = { x: x * CELL + CELL / 2, y: y * CELL + CELL / 2 }, d = Math.hypot(p.x - e.x, p.y - e.y)
-        if (d < r && this.los(e, p)) this.danger[y * GW + x] += w * (1 - d / r)
+        if (d < r && this.los(e, p, near)) this.danger[y * GW + x] += w * (1 - d / r)
       }
     }
   }
@@ -351,7 +370,15 @@ export class World {
 
   /** Keep a point out of obstacles (used by the soft physics step). */
   pushOut(s: Pt, rad: number, heavy = false) {
-    for (const o of heavy ? [...this.blockOb, ...this.enterOb, ...this.trapOb] : this.wireOb.length ? [...this.blockOb, ...this.wireOb] : this.blockOb) {
+    const i = this.cellOf(s.x, s.y), x0 = s.x, y0 = s.y
+    // shoved past what the short list covers (or off the map): start over with every obstacle
+    if (!this.nearCovers(i, x0, y0, rad) || !this.pushFrom(s, rad, this.nearOb(i, heavy), i)) { s.x = x0; s.y = y0; this.pushFrom(s, rad, this.stops(heavy)) }
+    s.x = clamp(s.x, 6, this.W - 6); s.y = clamp(s.y, 6, this.H - 6)
+  }
+  /** Push s out of each obstacle in turn. With `cell`, gives up (false) once s is too far from it for the short list. */
+  private pushFrom(s: Pt, rad: number, list: Obstacle[], cell?: number) {
+    for (const o of list) {
+      const x = s.x, y = s.y
       if (o.c) {
         const dx = s.x - o.x, dy = s.y - o.y, d = Math.hypot(dx, dy), m = o.r + rad
         if (d < m && d > 0.01) { s.x = o.x + (dx / d) * m; s.y = o.y + (dy / d) * m }
@@ -365,8 +392,9 @@ export class World {
           }
         }
       }
+      if (cell !== undefined && (s.x !== x || s.y !== y) && !this.nearCovers(cell, s.x, s.y, rad)) return false
     }
-    s.x = clamp(s.x, 6, this.W - 6); s.y = clamp(s.y, 6, this.H - 6)
+    return true
   }
 }
 

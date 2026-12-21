@@ -1494,10 +1494,10 @@ export class Sim {
 
   // ---------------- physics ----------------
   private physics() {
-    const al = this.units.filter(s => s.alive)
+    const al = this.units.filter(s => s.alive), size = al.map(s => rowOf(s.kind).size * this.scaleOf(s))
     for (let i = 0; i < al.length; i++) for (let j = i + 1; j < al.length; j++) {
       const a = al[i], b = al[j], dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy
-      const md = rowOf(a.kind).size * this.scaleOf(a) + rowOf(b.kind).size * this.scaleOf(b)
+      const md = size[i] + size[j]
       if (d2 < md * md) {
         // trucks on the road don't get shoved: men step round them, like round a tank
         const ha = a.armored || isCargo(a), hb = b.armored || isCargo(b)
