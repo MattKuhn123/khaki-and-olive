@@ -102,6 +102,9 @@ export const BRIEFINGS: Record<string, Briefing> = {
       { k: 'note', side: 'olive', x: 1490, y: 140, text: 'snipers?', align: 'end', rot: -4 },
       { k: 'note', side: 'olive', x: 960, y: 560, text: 'from every side', size: 46, rot: -5 },
       { k: 'note', side: 'khaki', x: 900, y: 900, text: 'keep the motor pool', size: 44, rot: -3 },
+      { k: 'note', side: 'olive', x: 26, y: 389, text: 'Armor', size: 50, rot: -4 },
+      { k: 'note', side: 'olive', x: 762, y: 77, text: 'Infantry', size: 50, rot: -4 },
+      { k: 'note', side: 'olive', x: 1291, y: 388, text: 'Infantry', size: 50, rot: -4 },
     ],
   },
   'c-wellhead': {
