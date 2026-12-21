@@ -130,27 +130,45 @@ export const endingOpen = () => !!live
 export function runEnding(host: HTMLElement, deps: EndingDeps) {
   live?.cleanup()
   const $ = <T extends HTMLElement>(sel: string) => host.querySelector<T>(sel)!
-  const floor = $<HTMLCanvasElement>('.e-floor'), zoom = $('.e-zoom'), rim = $('.e-rim'), stage = $('.e-stage'), scene = $('.e-scene'),
+  const floor = $<HTMLCanvasElement>('.e-floor'), world = $('.e-world'), zoom = $('.e-zoom'), rim = $('.e-rim'), stage = $('.e-stage'), scene = $('.e-scene'),
     night = $<HTMLCanvasElement>('.e-night'), lit = $<HTMLCanvasElement>('.e-lit'), black = $('.e-black')
   const timers: number[] = []
   const at = (secs: number, f: () => void) => { timers.push(window.setTimeout(f, secs * 1000)) }
   let over = false
 
-  host.hidden = false; zoom.style.cssText = ''; night.style.cssText = 'opacity:0'; lit.style.cssText = 'opacity:0'; black.style.cssText = 'opacity:1;transition:none'
+  host.hidden = false; zoom.style.cssText = ''; world.style.cssText = ''; night.style.cssText = 'opacity:0'; lit.style.cssText = 'opacity:0'; black.style.cssText = 'opacity:1;transition:none'
   const paint = () => {
     if (deps.frame) { scene.textContent = ''; deps.frame.className = 'e-frame'; scene.appendChild(deps.frame) } else paintTitleScene(scene)
     rim.style.inset = `-${Math.min(host.clientWidth, host.clientHeight) * 0.14}px`
     paintFloor(floor); paintNight(night, false); paintNight(lit, true)
+    // the sandbox sits where it ends up, on the floor; the camera (the world layer) starts close enough that it fills the screen
+    const L = layout(host.clientWidth, host.clientHeight)
+    zoom.style.transform = `translateY(${L.ty}px) scale(${L.s})`
+    camera(L)
+  }
+  // The pull-back is a camera move: the floor, the toys and the sandbox all shrink together about one fixed point,
+  // at an even rate in log scale (equal times halve the size equally), so nothing slides or drops onto anything.
+  let pulled = 0, raf = 0
+  const camera = (L = layout(host.clientWidth, host.clientHeight)) => {
+    const z0 = 1 / L.s, z = Math.exp(Math.log(z0) * (1 - pulled))
+    const f = z0 === 1 ? 0 : (z - 1) / (z0 - 1) // 1 at the start (box centered on screen), 0 at the end (box where layout puts it)
+    const qx = L.cx + (host.clientWidth / 2 - L.cx) * f, qy = L.cy + (host.clientHeight / 2 - L.cy) * f
+    world.style.transform = `translate(${qx - z * L.cx}px,${qy - z * L.cy}px) scale(${z})`
   }
   requestAnimationFrame(() => { paint(); void black.offsetWidth; black.style.transition = `opacity ${ENDING.fadeIn}s`; black.style.opacity = '0' })
 
   // 1. a beat on the battle, then the slow pull-back; the room darkens as it goes
   at(ENDING.fadeIn + ENDING.beat, () => {
     if (over) return
-    const L = layout(host.clientWidth, host.clientHeight), ease = 'cubic-bezier(.45,.05,.25,1)'
-    zoom.style.transition = `transform ${ENDING.pullBack}s ${ease}`
     night.style.transition = `opacity ${ENDING.pullBack * 0.8}s ease-in ${ENDING.pullBack * 0.2}s`
-    requestAnimationFrame(() => { zoom.style.transform = `translateY(${L.ty}px) scale(${L.s})`; night.style.opacity = '1' })
+    requestAnimationFrame(() => { night.style.opacity = '1' })
+    const t0 = performance.now(), ease = (t: number) => t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t) // gentle start, gentle settle
+    const step = (now: number) => {
+      if (over) return
+      const t = Math.min(1, (now - t0) / (ENDING.pullBack * 1000)); pulled = ease(t); camera()
+      if (t < 1) raf = requestAnimationFrame(step)
+    }
+    raf = requestAnimationFrame(step)
   })
   // 2. a dark beat, then the light switches on: it catches once, then holds
   const lightAt = ENDING.fadeIn + ENDING.beat + ENDING.pullBack + ENDING.dark
@@ -173,7 +191,7 @@ export function runEnding(host: HTMLElement, deps: EndingDeps) {
   const onResize = () => { if (!over) paint() }
   addEventListener('resize', onResize)
   function cleanup() {
-    timers.forEach(clearTimeout); timers.length = 0; stopTitleScene(); deps.music.stop()
+    timers.forEach(clearTimeout); timers.length = 0; cancelAnimationFrame(raf); stopTitleScene(); deps.music.stop()
     removeEventListener('resize', onResize); removeEventListener('keydown', key, true); host.removeEventListener('click', tap); live = null
   }
   live = { cleanup }
