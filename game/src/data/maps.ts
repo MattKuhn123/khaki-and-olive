@@ -31,7 +31,7 @@ export interface MapBase {
   /** dashed tape around the khaki start area */
   tape: { x: number; y: number; w: number; h: number }
   garrisons: GarrisonSpec[]
-  /** speed: gold and silver times in seconds; carnage: olive melted for gold/silver/bronze; thrift: specials lost */
+  /** speed: gold and silver times in seconds; carnage: olive melted for gold/silver/bronze; thrift: reserves left at the end for gold/silver/bronze */
   medals: Medals
   /** powers the quartermaster offers, and the ones picked by Standard issue (and the bots) */
   powers: PowerId[]
@@ -520,7 +520,7 @@ export const MAPS: { custom: CustomMap[] } = {
         intro: 'We need to punch a hole through the enemy defenses.\n- Use the engineers to open a lane for the armor.\n- Use the armor to wipe out the resistance.\n- Take the Stronghold in sector C1 and hold it.\n- Keep the trucks in sector B11.',
         tip: 'Watch for mortars and patrols.',
       },
-      medals: { speed: [250, 280], carnage: [720, 650, 600], thrift: [5, 10, 15] },
+      medals: { speed: [250, 280], carnage: [720, 650, 600], thrift: [55, 35, 15] },
       powers: ['uav', 'supply', 'air'],
       standardPowers: ['uav', 'supply', 'air'],
       tier: 'easy',
@@ -692,7 +692,7 @@ export const MAPS: { custom: CustomMap[] } = {
         intro: 'Four supply trucks have to get up an alpine pass to the hilltop outpost, which the enemy holds. Sappers will try to blow the bridge.\n- Take the Outpost in sector E1.\n- Get at least two trucks to the Outpost.\n- Keep the Outpost under our control when they arrive.',
         tip: 'Send squads to the ridges ahead of the trucks, and hold the bridge in C2.',
       },
-      medals: { speed: [480, 540], carnage: [820, 750, 600], thrift: [10, 12, 15] },
+      medals: { speed: [480, 540], carnage: [820, 750, 600], thrift: [70, 45, 20] },
       powers: ['smoke', 'arty', 'supply'],
       standardPowers: ['smoke', 'arty', 'supply'],
       seeds: { map: 2024, ground: 2024 },
@@ -786,7 +786,7 @@ export const MAPS: { custom: CustomMap[] } = {
       entries: [{ x: 760, y: 15 }, { x: 15, y: 300 }, { x: 1485, y: 300 }],
       goal: { type: 'destroy', survive: 600, road: 0, trucks: 3, need: 2, targets: [{ name: 'Fuel dump', x: 410, y: 235 }, { name: 'Radio truck', x: 1130, y: 255 }, { name: 'Ammo barge', x: 690, y: 95 }] },
       briefing: { intro: 'The enemy runs this stretch of bayou from a fuel dump, a radio truck and an ammo barge.\n- Destroy all three targets: the Fuel dump (B1), the Radio truck (D2) and the Ammo barge (C1).\n- Hold the landing in sector C4.', tip: 'Shell the targets, or put men on them with no enemy close and they set charges.' },
-      medals: { speed: [210, 240], carnage: [470, 440, 400], thrift: [3, 5, 7] },
+      medals: { speed: [210, 240], carnage: [470, 440, 400], thrift: [70, 45, 20] },
       powers: ['uav', 'arty', 'air'],
       standardPowers: ['uav', 'arty', 'air'],
     },
@@ -870,7 +870,7 @@ export const MAPS: { custom: CustomMap[] } = {
       entries: [{ x: 400, y: 15 }, { x: 1485, y: 250 }, { x: 1485, y: 700 }],
       goal: { type: 'destroy', survive: 600, road: 0, trucks: 3, need: 2, targets: [{ name: 'Fuel barge', x: 680, y: 160 }, { name: 'Ammo barge', x: 840, y: 120 }] },
       briefing: { intro: 'The enemy blew the road bridge and walled in its barges behind a gate.\n- Destroy both barges: the Fuel barge and the Ammo barge, in sector C1.\n- Use the engineers to fix the road bridge or open the gate.\n- Hold the landing in sector C4.', tip: 'Pick the engineers and hold on a bridge, gate or minefield. Keep riflemen round them: they only have pistols.' },
-      medals: { speed: [100, 109], carnage: [170, 150, 120], thrift: [4, 6, 8] },
+      medals: { speed: [100, 109], carnage: [170, 150, 120], thrift: [65, 40, 20] },
       // engineers for the map jobs, in place of one rifle squad
       roster: [
         { id: 'rifles', start: true },
@@ -1024,7 +1024,7 @@ export const MAPS: { custom: CustomMap[] } = {
       entries: [{ x: 750, y: 15 }, { x: 15, y: 430 }, { x: 1485, y: 430 }],
       goal: { type: 'hold', survive: 600, road: 0, trucks: 3, need: 2, targets: [] },
       briefing: { intro: 'The enemy has fortified a canal town on the road to the capital.\n- Take the Town Square (C2).\n- Take the Brickworks (B2).\n- Hold both until the counter-attacks are beaten.\n- Keep the motor pool in sector C4.', tip: 'The enemy hides in the open buildings. Flamers and tanks burn and blast them out.' },
-      medals: { speed: [300, 330], carnage: [690, 650, 599], thrift: [16, 18, 20] },
+      medals: { speed: [300, 330], carnage: [690, 650, 599], thrift: [65, 40, 20] },
       powers: ['uav', 'smoke', 'arty'],
       standardPowers: ['uav', 'smoke', 'arty'],
     },
@@ -1146,7 +1146,7 @@ export const MAPS: { custom: CustomMap[] } = {
         intro: 'The enemy fuels its armor from the oil fields, with five tanks on guard.\n- Destroy all three targets: the Pump station (D1), the Fuel farm (E1) and the Loading rack (F1).\n- Free Hatchet One (D4) and Hatchet Two (A3): they hunt the tanks for you.\n- Keep the staging area in sector D5.',
         tip: 'Hatchet One alone may not be enough. For Hatchet Two, clear the camp guards first, then send engineers to cut the wire.',
       },
-      medals: { speed: [450, 600], carnage: [650, 600, 350], thrift: [2, 4, 6] },
+      medals: { speed: [450, 600], carnage: [650, 600, 350], thrift: [60, 40, 18] },
       powers: ['uav', 'smoke', 'arty'],
       standardPowers: ['uav', 'smoke', 'arty'],
       specials: ['mg', 'flame', 'engineer'],
@@ -1305,7 +1305,7 @@ export const MAPS: { custom: CustomMap[] } = {
         intro: 'Our engineers sowed a belt of mines down the middle of the flats last night, with a lane round each end.\n- Take the Pump House (C2) on our side of the mines.\n- Take the Signal Mast (E3) out past the mines.\n- Hold both until the last enemy push is beaten.\n- Keep the staging area in sector A3.',
         tip: 'The mines only work if the enemy has to cross them. Give up the Mast when a wave comes, let them chase you over the belt, and take it back later.',
       },
-      medals: { speed: [520, 560], carnage: [760, 700, 400], thrift: [27, 30, 33] },
+      medals: { speed: [520, 560], carnage: [760, 700, 400], thrift: [60, 40, 18] },
       roster: [
         { id: 'rifles', start: true },
         { id: 'rifles', start: true },
@@ -1465,7 +1465,7 @@ export const MAPS: { custom: CustomMap[] } = {
         intro: 'A market village on the west road, held by the enemy.\n- Phase one: take the Crossroads (D3), the Chapel (D1) and the Mill (D4).\n- Hold all three while the enemy attacks.\n- Phase two: take the Town Hall (B3).\n- Keep the motor pool in sector F3.',
         tip: 'Men in a house shrug off rifle fire, but shells and fire hit them half again as hard. Save your napalm for the village.',
       },
-      medals: { speed: [500, 550], carnage: [830, 650, 500], thrift: [20, 23, 25] },
+      medals: { speed: [500, 550], carnage: [830, 650, 500], thrift: [55, 35, 16] },
       roster: [
         { id: 'rifles', start: true },
         { id: 'rifles', start: true },
@@ -1626,7 +1626,7 @@ export const MAPS: { custom: CustomMap[] } = {
         intro: 'Four trucks, one bayou road, north-east to the Landing Stage.\n- Get at least 2 of the 4 trucks to the Landing Stage (E2).\n- Clear the guards on the west and east bridges.\n- Blow both bridges so enemy armor cannot cross.',
         tip: 'Engineers on a bridge blow it. Everyone on it goes in the river. Clear the guards first.',
       },
-      medals: { speed: [250, 330], carnage: [450, 400, 350], thrift: [5, 8, 10] },
+      medals: { speed: [250, 330], carnage: [450, 400, 350], thrift: [55, 35, 16] },
       roster: [
         { id: 'rifles', start: true },
         { id: 'rifles', start: true },
@@ -1779,7 +1779,7 @@ export const MAPS: { custom: CustomMap[] } = {
         intro: 'The enemy holds the west of the valley behind cliffs, with wire across every gap.\n- Destroy both the Gun park (B1) and the Fuel dump (B4).\n- Watch the road gap: two rocket pillboxes guard it.\n- Keep the staging area in sector F4.',
         tip: 'The wired gaps hold machine-gun pillboxes. A tank shrugs those off.',
       },
-      medals: { speed: [450, 480], carnage: [850, 600, 350], thrift: [16, 19, 22] },
+      medals: { speed: [450, 480], carnage: [850, 600, 350], thrift: [25, 16, 8] },
       roster: [
         { id: 'rifles', start: true },
         { id: 'rifles', start: true },
@@ -2011,7 +2011,7 @@ export const MAPS: { custom: CustomMap[] } = {
         intro: 'The depot sits inside the old steel ring, with one gap left by the north road.\n- Hold the Depot (D3) for seven minutes.\n- Expect tanks to come round the ring to the north gap.',
         tip: 'The hedges outside the ring look like good cover. Their tanks drive right past them. Stay inside the steel.',
       },
-      medals: { speed: [425, 450], carnage: [570, 500, 350], thrift: [25, 30, 35] },
+      medals: { speed: [425, 450], carnage: [570, 500, 350], thrift: [40, 25, 12] },
       roster: [
         { id: 'rifles', start: true },
         { id: 'rifles', start: true },
@@ -2166,7 +2166,7 @@ export const MAPS: { custom: CustomMap[] } = {
         intro: 'The great marsh has one dry road across it, the causeway.\n- Phase one: take the Pumping Station (E2) and the Boathouse (D4), and hold both.\n- Phase two: cross the causeway and take the Fish Camp (A2).\n- Drop the paratroopers behind the camp.\n- Optional: free the allied anti-tank team in the hut in sector E1.\n- Keep the staging area in sector F3.',
         tip: 'Every tank comes down the causeway. For phase two, drop the paratroopers on the far side of the camp, then push over the causeway.',
       },
-      medals: { speed: [600, 630], carnage: [840, 600, 350], thrift: [12, 15, 18] },
+      medals: { speed: [600, 630], carnage: [840, 600, 350], thrift: [55, 35, 16] },
       roster: [
         { id: 'rifles', start: true },
         { id: 'rifles', start: true },
@@ -2316,7 +2316,7 @@ export const MAPS: { custom: CustomMap[] } = {
         intro: 'Three trucks, one road down the pass to the Pass Station.\n- Get at least 2 of the 3 trucks to the Pass Station (E4).\n- Blow a gap in the steel line across the road, with the engineers.\n- Get bazookas in place first: their tanks wait behind the line.',
         tip: 'Men walk through tank traps. Get bazookas through the line before the engineers start.',
       },
-      medals: { speed: [580, 630], carnage: [580, 550, 350], thrift: [10, 15, 20] },
+      medals: { speed: [580, 630], carnage: [580, 550, 350], thrift: [65, 40, 20] },
       roster: [
         { id: 'rifles', start: true },
         { id: 'rifles', start: true },
@@ -2475,7 +2475,7 @@ export const MAPS: { custom: CustomMap[] } = {
         intro: 'A ravine runs down to the mesa, with enemy batteries on the far side.\n- Destroy both batteries: the North battery (B2) and the South battery (B3).\n- Hold the ford and destroy the tanks that come through it.\n- Keep the staging area in sector F3.',
         tip: 'Bazookas behind the bags on our side of the ford. Then cross.',
       },
-      medals: { speed: [450, 480], carnage: [850, 600, 350], thrift: [30, 33, 36] },
+      medals: { speed: [450, 480], carnage: [850, 600, 350], thrift: [45, 30, 14] },
       roster: [
         { id: 'rifles', start: true },
         { id: 'rifles', start: true },
@@ -2657,7 +2657,7 @@ export const MAPS: { custom: CustomMap[] } = {
         intro: 'The enemy has the whole town, with men in the windows of every house.\n- Take the Market (C2), the Telegraph Office (E1) and the Rail Yard (E3).\n- Hold all three against the counter-attacks.\n- Keep the laundry yard in sector A4.',
         tip: 'Flamers on the houses, riflemen to cover them, a bazooka for each tank. Do not walk a street past a house you have not cleared.',
       },
-      medals: { speed: [480, 560], carnage: [860, 600, 350], thrift: [40, 45, 50] },
+      medals: { speed: [480, 560], carnage: [860, 600, 350], thrift: [75, 50, 20] },
       roster: [
         { id: 'rifles', start: true },
         { id: 'rifles', start: true },
@@ -2811,7 +2811,7 @@ export const MAPS: { custom: CustomMap[] } = {
         intro: 'Two barges sit on the far bank, behind machine-gun pillboxes.\n- Destroy both barges: the Signal barge (E2) and the Fuel barge (F4).\n- Keep the main bridge standing: it is the only way over for tanks, and enemy sappers will try to blow it.\n- Hold the landing in sector A3.',
         tip: 'Leave one squad on the bridge. One man there stops the sappers.',
       },
-      medals: { speed: [510, 540], carnage: [900, 600, 350], thrift: [13, 15, 17] },
+      medals: { speed: [510, 540], carnage: [900, 600, 350], thrift: [35, 25, 10] },
       roster: [
         { id: 'rifles', start: true },
         { id: 'rifles', start: true },
@@ -2982,7 +2982,7 @@ export const MAPS: { custom: CustomMap[] } = {
         intro: 'An allied regiment, the Lancers, is fighting up the Narrows. Enemy pillboxes and flak guns seal the pass.\n- Get the Lancers through: smoke the flak guns, or cross the river and hit the pillboxes from behind.\n- Rebuild the depot-road bridge with the engineers.\n- Take the Command post (B1) and hold it.\n- Keep the Depot in sector F3.',
         tip: 'The pillboxes only fire out of the slit in front. Smoke them as a Lancer wave closes in, or come at them from behind. Flak shoots down planes: blow the flak guns before you call napalm.',
       },
-      medals: { speed: [250, 300], carnage: [260, 230, 200], thrift: [10, 12, 15] },
+      medals: { speed: [250, 300], carnage: [260, 230, 200], thrift: [7, 5, 2] },
       roster: [
         { id: 'engineer', start: true },
         { id: 'flame', start: true },
@@ -3229,7 +3229,7 @@ export const MAPS: { custom: CustomMap[] } = {
         intro: 'The enemy has bolted a giant rig together at the far end of the field. When it wakes, it burns a line of light across the ground.\n- Hold the two rock gaps while the waves come through.\n- Destroy the Halo rig (F3).\n- Keep the landing in sector A3.',
         tip: 'The enemy has to squeeze through the gaps: that is where gunships and artillery pay off. The ring glows and shows its wedge before it fires: get out of the wedge.',
       },
-      medals: { speed: [420, 600], carnage: [160, 110, 70], thrift: [1, 3, 5] },
+      medals: { speed: [420, 600], carnage: [160, 110, 70], thrift: [85, 55, 25] },
       roster: [
         { id: 'rifles', start: true },
         { id: 'rifles', start: true },

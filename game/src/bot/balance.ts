@@ -22,7 +22,7 @@ const measured: Record<string, Measured> = {}
 const body: string[] = []
 for (const mission of allMissions()) {
   body.push(`## ${mission.name}`, '')
-  body.push('| Play style | Win rate | Avg length | Riflemen lost | Specials lost | Specials called | Olive melted | Losses reached wave |', '|---|---|---|---|---|---|---|---|')
+  body.push('| Play style | Win rate | Avg length | Riflemen lost | Reserves left | Specials called | Olive melted | Losses reached wave |', '|---|---|---|---|---|---|---|---|')
   console.log(mission.name)
   const win: Partial<Record<BotStyle, number>> = {}, winTime: Partial<Record<BotStyle, number>> = {}
   for (const style of styles) {
@@ -32,7 +32,7 @@ for (const mission of allMissions()) {
     const wins = rs.filter(r => r.result === 'win'), losses = rs.filter(r => r.result !== 'win')
     win[style] = wins.length / rs.length
     if (wins.length) winTime[style] = wins.reduce((a, r) => a + r.time, 0) / wins.length
-    body.push(`| ${style} | ${Math.round((100 * wins.length) / rs.length)}% | ${fmtT(avg(r => r.time))} (wins ${wins.length ? fmtT(winTime[style]!) : 'n/a'}) | ${avg(r => r.riflesLost).toFixed(0)} | ${avg(r => r.specialsLost).toFixed(1)} | ${avg(r => r.specialsCalled).toFixed(1)} | ${avg(r => r.oliveLost).toFixed(0)} | ${losses.length ? losses.map(r => r.wave).join(', ') : 'none'} |`)
+    body.push(`| ${style} | ${Math.round((100 * wins.length) / rs.length)}% | ${fmtT(avg(r => r.time))} (wins ${wins.length ? fmtT(winTime[style]!) : 'n/a'}) | ${avg(r => r.riflesLost).toFixed(0)} | ${avg(r => r.reservesLeft).toFixed(0)} | ${avg(r => r.specialsCalled).toFixed(1)} | ${avg(r => r.oliveLost).toFixed(0)} | ${losses.length ? losses.map(r => r.wave).join(', ') : 'none'} |`)
     console.log(body[body.length - 1])
   }
   body.push('')

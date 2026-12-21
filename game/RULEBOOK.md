@@ -24,6 +24,7 @@ Regenerate with `npm run rulebook`.
 
 - ✓ Waits until its first moment, then charges toward the nearest khaki man and shows its wedge
 - ✓ Burns a man standing in the line when it fires, but not one outside the wedge
+- ✓ A cliff stops the light: a man behind it is safe, one in front of it burns
 - ✓ Does not burn olive
 - ✓ Rests for its gap between sweeps, then charges again
 - ✓ Goes dark for good once the rig is destroyed
@@ -31,7 +32,7 @@ Regenerate with `npm run rulebook`.
 
 ## Briefing marks: drawing them in the Map lab
 
-- ✓ Every mission has a briefing folder with orders, and its marks sit on or just off its map
+- ✓ Every mission has a briefing text, and its marks sit on or just off its map
 - ✓ A click picks the topmost mark under it: a note by its text, an arrow along its curve, a ring by its line
 - ✓ The picked arrow's dots and the picked ring's size square come before anything else
 - ✓ Moving and sizing keep whole map pixels; rings and boxes never shrink to nothing
@@ -114,6 +115,16 @@ Regenerate with `npm run rulebook`.
 - ✓ Never gives BRASS, and gives every other word
 - ✓ Gives a word not found yet while any are left, then any word
 
+## which commendations a map lists
+
+- ✓ Steel rain only with artillery, Bombs away only with the airstrike
+- ✓ Big gun only when khaki can field a tank
+- ✓ Tank buster needs bazookas (own or allied) and 2+ enemy tanks
+
+## Tank buster count
+
+- ✓ Counts khaki rockets killing olive tanks, not olive rockets killing khaki tanks
+
 ## Pillboxes
 
 - ✓ Come manned: 2 olive men carrying what the map maker picked (MG or bazooka)
@@ -180,7 +191,7 @@ Regenerate with `npm run rulebook`.
 - ✓ SightReach: above 1 a weapon picks targets that many times its range away, and walks up to them (flamers: x1.9)
 - ✓ Fight bands: a weapon with a band (120-200 px, 110-190 against tanks) fights from there; 0 means the standard one
 - ✓ Likes: a weapon scores what it wants lower, in pixels: men 60, tanks -180, machine gunners -70, bazooka men -40
-- ✓ CallsAs: command names the first olive weapon it sees as what the weapon says (STATS.families[f].callsAs)
+- ✓ Spotting: HQ calls out an enemy unit by its own words (STATS.units[k].spotted / callout); a unit without them goes unsaid
 - ✓ The game's own weapons read their family: each family's settings reach the weapons that fire it
 
 ## Figures: draw order
@@ -235,6 +246,16 @@ Regenerate with `npm run rulebook`.
 - ✓ The same seed plays out exactly the same way
 - ✓ A bot that plays the triangle plays Operation Sandbox (on the test range) through to a win or a loss
 
+## gear shape lists
+
+- ✓ Every weapon has a side view, every piece a name
+- ✓ Every hat has all three views, every pack a back and side view
+- ✓ Every kit wears a hat and pack that exist, and every switchable piece of kit has a drawing
+- ✓ Every shape is well formed
+- ✓ The defaults exist and sit where they belong
+- ✓ Every kit names a piece its soldier can carry
+- ✓ Tanks: every look picks a turret that exists, every turret has a main gun, every extra a switch
+
 ## The screen: keeping the map clear
 
 - ✓ Squad tags over your men follow the HUD setting (now: full); with "picked", only the squad you picked spells out what it is doing
@@ -281,6 +302,7 @@ Regenerate with `npm run rulebook`.
 ## Lab changes: the real data files
 
 - ✓ Every setting a lab can send is written out plainly in its data file, so Send to game can find it
+- ✓ The gear maker can rewrite any built-in piece, add a new one and take it out again
 - ✓ The map lab can set which specials a map's command post offers, and take the list out again
 - ✓ The campaign lab can rewrite the whole campaign: new chapters, missions moved, slots taken out
 - ✓ The campaign lab can also cut the campaign down to fewer chapters
@@ -643,7 +665,7 @@ Regenerate with `npm run rulebook`.
 - ✓ Every squad is named by its type and a number: Rifles 1, Rifles 2... tagged R1, R2... on the map, like MG 1 (M1) or Tank 1 (T1)
 - ✓ Riflemen are tuned like any special: their card and requisition line say "Riflemen" with the hint "Generalist", and a new name carries into the field
 - ✓ A wiped-out rifle squad is gone for good: its card disappears
-- ✓ Losing riflemen does not count against Thrift
+- ✓ Lost riflemen are counted
 - ✓ Riflemen lob grenades at a tank that gets close: grunts can kill armor, slowly
 
 ## Special units: called in from a command post
@@ -655,7 +677,6 @@ Regenerate with `npm run rulebook`.
 - ✓ A squad the reserves cannot pay for does not come
 - ✓ After one arrives, the next of its kind waits out the cooldown
 - ✓ Specials arrive at the command post nearest where you need them
-- ✓ Every special lost counts against Thrift
 - ✓ The tank is the first special that isn't ready at the start: it arrives after 25 s
 
 ## Support powers
@@ -756,6 +777,18 @@ Regenerate with `npm run rulebook`.
 - ✓ A step waiting on something khaki never did doesn't hold up the win
 - ✓ But a counter-attack on taking the last objective has to be beaten first
 
+## Packs
+
+- ✓ Every page builds into the pack's own folder
+- ✓ Every page loads ui/pack first, so a pack's saves never mix with another's
+- ✓ A pack keeps its saves under its own name; the army men game keeps today's keys
+- ✓ A pack's copy of a data file still finds the game's code from the pack folder
+- ✓ Send to game in a pack writes into the pack's files and counts per pack
+- ✓ A pack's first change to a file starts from the army men copy
+- ✓ New pack: the starting look, its own campaign and only the practice map
+- ✓ Wording in a pack: only the changed lines go in its pack-words.ts; every other line stays the army men game's
+- ✓ The lab bar picks a pack and keeps you on the same lab
+
 ## Player plans
 
 - ✓ A step at a set time gives its order then, and not before
@@ -800,6 +833,7 @@ Regenerate with `npm run rulebook`.
 ## Everyday objects
 
 - ✓ There are four relics and four wrong-sized shapes
+- ✓ Every prop is a shape list with a name and a size range that holds its start size; at most one waits on each ground
 - ✓ Every object on a real map is a known kind, sized, and inside the map
 - ✓ They reach the painter, and resizing the map moves them with it
 - ✓ They change nothing in a fight: no cover, no objective, no radio
@@ -907,7 +941,7 @@ Regenerate with `npm run rulebook`.
 
 ## Report card
 
-- ✓ Thrift counts only special units lost
+- ✓ Thrift is the reserves left at the end of a won mission: more is better
 - ✓ No commendation depends on riflemen only: an old saved grunt ribbon is just ignored
 
 ## Reserves: reinforcements arrive on their own
@@ -942,6 +976,8 @@ Regenerate with `npm run rulebook`.
 - ✓ Every lab page in the site has a place on the start page
 - ✓ Every lab shows the lab bar along its top: home, the game, then every lab
 - ✓ The game never mentions or links to the labs: they are dev tools, not part of the game
+- ✓ Every lab's Guide link opens that lab's own section of the README
+- ✓ Labs point to the README for how-tos, not to a person or a chat to ask
 
 ## Skirmish: battle codes
 
@@ -1038,6 +1074,33 @@ Regenerate with `npm run rulebook`.
 
 - ✓ A battle copied out as a code comes back the same
 - ✓ A wrong or damaged code is refused, not crashed on
+
+## The screen theme
+
+- ✓ Every colour is #rrggbb
+- ✓ Every battlefield colour is drawn by the renderer, so none is a dead setting
+- ✓ The starting looks set every setting the theme has
+- ✓ Every theme value is used by the page, so none is a dead setting
+- ✓ The page declares no colours or fonts of its own that the theme should own
+- ✓ The build writes the theme into the game page
+- ✓ Fonts come from one Google Fonts link, each family once with all its weights
+
+## Panel styles
+
+- ✓ The theme picks one of the three styles
+- ✓ Console and parchment each reshape the menus; folder is dossier.css as it is
+- ✓ Panel styles take every colour from the theme (no colour of their own)
+
+## Button shapes
+
+- ✓ Every shape, finish and letters choice in the lab has its own rule (rounded, flat and as-designed are the plain look)
+- ✓ Button rules change shape, finish and letters only, never size, so tap targets stay the same
+
+## Theme packs
+
+- ✓ A pack uses its own copy of a data file when it has one
+- ✓ And the army men copy for every file it leaves out
+- ✓ The army men game (no pack) is src/data as it is
 
 ## Tank traps
 

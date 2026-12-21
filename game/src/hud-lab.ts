@@ -20,7 +20,6 @@ const CTLS: Ctl[] = [
   { kind: 'bool', path: 'top.brand', label: 'Game name', help: 'Laptop only, top-left corner' },
   { kind: 'bool', path: 'top.objectiveChips', label: 'Objective chips', help: 'Who holds what, the wave timer' },
   { kind: 'bool', path: 'top.cpChip', label: 'Command points chip' },
-  { kind: 'bool', path: 'top.lostChip', label: 'Specials lost chip' },
   { kind: 'bool', path: 'top.speedButton', label: 'Speed button' },
   { kind: 'head', label: 'Map' },
   { kind: 'bool', path: 'map.zoomButtons', label: 'Zoom buttons', help: '+ and − step between Out (icons) and In (figures) (the mouse wheel steps too; no pinch)' },

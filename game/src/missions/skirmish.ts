@@ -540,17 +540,18 @@ function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = fals
     standardPowers: standard,
     tier,
     seeds: { map: seedN % 100000, ground: (seedN >>> 7) % 100000 },
-    ...withCarnage(garrisons, olive, S),
+    ...withCarnage(garrisons, olive, S, easy ? 120 : hard ? 90 : 100),
   }
 }
 
-/** Carnage medal marks from how many olive the map holds and sends (10 points a man, 30 a tank). */
-function withCarnage(g: GarrisonSpec[], steps: OliveStep[], _s: number): { medals: CustomMap['medals'] } {
+/** Carnage medal marks from how many olive the map holds and sends (10 points a man, 30 a tank).
+ *  Thrift marks: reserves left at the end, as a share of what the map starts with. */
+function withCarnage(g: GarrisonSpec[], steps: OliveStep[], _s: number, reserves: number): { medals: CustomMap['medals'] } {
   let pts = 0
   for (const q of g) if (!q.ally) for (const m of q.men) pts += m.k === 'tank' ? 40 : 10
   for (const st of steps) if (st.who?.k === 'new') for (const e of forceMen(st.who)) pts += e.n * (STATS.units[e.k]?.armor === 'armor' ? 40 : 10)
   const r10 = (v: number) => Math.round(v / 10) * 10
-  return { medals: { speed: [480, 660], carnage: [r10(pts * 0.9), r10(pts * 0.65), r10(pts * 0.4)], thrift: [1, 3, 5] } }
+  return { medals: { speed: [480, 660], carnage: [r10(pts * 0.9), r10(pts * 0.65), r10(pts * 0.4)], thrift: [Math.round(reserves * 0.55), Math.round(reserves * 0.35), Math.round(reserves * 0.15)] } }
 }
 
 /** Quick checks on a made map, before any battle: everything on the map and clear of water and cliffs.

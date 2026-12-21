@@ -83,11 +83,10 @@ describe('Riflemen: cheap, endless grunts', () => {
     run(sim, 5)
     expect(sim.squads.includes(first)).toBe(false)
   })
-  it('losing riflemen does not count against Thrift', () => {
+  it('lost riflemen are counted', () => {
     const sim = arena({ rifles: true })
     for (const m of sim.squads[0].members) sim.kill(m, 'melt')
     expect(sim.stats.riflesLost).toBe(STATS.riflemen.squadSize)
-    expect(sim.stats.specialsLost).toBe(0)
   })
   it('riflemen lob grenades at a tank that gets close: grunts can kill armor, slowly', () => {
     const sim = arena()
@@ -135,16 +134,6 @@ describe('Special units: called in from a command post', () => {
     sim.specials.mg.readyAt = 0
     const sq = sim.callSpecial('mg', { x: 450, y: 150 })!
     expect(sq.members[0].y).toBeLessThan(200)
-  })
-  it('every special lost counts against Thrift', () => {
-    const sim = arena()
-    sim.specials.tank.readyAt = 0
-    const sq = sim.callSpecial('tank')!
-    const tank = sq.members[0]
-    sim.kill(tank, 'burst')
-    run(sim, 60)
-    expect(tank.alive).toBe(false)
-    expect(sim.stats.specialsLost).toBe(1)
   })
   it(`the tank is the first special that isn't ready at the start: it arrives after ${STATS.specials.tank.firstReady} s`, () => {
     const sim = arena()
@@ -642,15 +631,16 @@ describe('Support powers', () => {
 })
 
 describe('Report card', () => {
-  it('Thrift counts only special units lost', () => {
-    const sim = arena({ rifles: true })
-    for (const m of sim.squads[0].members) sim.kill(m, 'melt')
-    sim.end('win')
-    expect(reportData(sim).medals.find(m => m.id === 'thrift')!.rank).toBe(3)
-    const sim2 = arena()
-    for (let i = 0; i < 6; i++) { sim2.specials.mg.readyAt = 0; sim2.reserves = 99; sim2.slots.push({ id: 'mg', start: false }); const q = sim2.callSpecial('mg')!; for (const m of q.members) sim2.kill(m, 'melt') }
-    sim2.end('win')
-    expect(reportData(sim2).medals.find(m => m.id === 'thrift')!.rank).toBe(0)
+  it('Thrift is the reserves left at the end of a won mission: more is better', () => {
+    const rank = (left: number, result: 'win' | 'lose' = 'win') => {
+      const sim = arena(); sim.mission.medals = { ...sim.mission.medals, thrift: [40, 25, 10] }
+      sim.reserves = left; sim.end(result)
+      return reportData(sim).medals.find(m => m.id === 'thrift')!
+    }
+    expect(rank(50).rank).toBe(3); expect(rank(40).rank).toBe(3)
+    expect(rank(30).rank).toBe(2); expect(rank(10).rank).toBe(1); expect(rank(9).rank).toBe(0)
+    expect(rank(50, 'lose').rank).toBe(0)
+    expect(rank(30).val).toBe('30 reserves left')
   })
   it('no commendation depends on riflemen only: an old saved grunt ribbon is just ignored', () => {
     const a = arena(); a.mission.ribbons = ['grunt']; a.end('win'); expect(reportData(a).ribbons).toEqual([])

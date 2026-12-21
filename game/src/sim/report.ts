@@ -22,15 +22,15 @@ export function reportData(sim: Sim) {
   const sp = M.speed, ca = M.carnage, th = M.thrift
   const speedRank = win ? low(t, [sp[0], sp[1], 1e9]) : 0
   const carnRank = high(sc, ca)
-  // Thrift counts only special units lost: riflemen are free.
-  const thriftRank = win ? low(st.specialsLost, th) : 0
-  const goals = (k: string, [g, sv, b]: number[], mode: 'under' | 'fewer') => mode === 'under'
+  // Thrift: reserves still unspent when the mission is won (more is better).
+  const thriftRank = win ? high(sim.reserves, th) : 0
+  const goals = (k: string, [g, sv, b]: number[], mode: 'under' | 'atLeast') => mode === 'under'
     ? [ut('report.winToEarn'), ut('report.speedSilver', { t: fmtT(sv) }), ut('report.speedGold', { t: fmtT(g) }), ut('report.topMarks')]
     : [win ? ut(`report.${k}Bronze`, { n: b }) : ut('report.winToEarn'), ut(`report.${k}Silver`, { n: sv }), ut(`report.${k}Gold`, { n: g }), ut('report.topMarks')]
   const medals: Medal[] = [
     { id: 'speed', name: ut('report.medalSpeed'), rank: speedRank, val: win ? fmtT(t) : ut('report.noWin'), goal: goals('speed', [sp[0], sp[1], 0], 'under')[speedRank] },
     { id: 'carnage', name: ut('report.medalCarnage'), rank: carnRank, val: ut('report.carnagePts', { n: sc }), goal: [ut('report.carnageBronze', { n: ca[2] }), ut('report.carnageSilver', { n: ca[1] }), ut('report.carnageGold', { n: ca[0] }), ut('report.topMarks')][carnRank] },
-    { id: 'thrift', name: ut('report.medalThrift'), rank: thriftRank, val: win ? ut('report.thriftVal', { n: st.specialsLost }) : ut('report.noWin'), goal: goals('thrift', th, 'fewer')[thriftRank] },
+    { id: 'thrift', name: ut('report.medalThrift'), rank: thriftRank, val: win ? ut('report.thriftVal', { n: sim.reserves }) : ut('report.noWin'), goal: goals('thrift', th, 'atLeast')[thriftRank] },
   ]
   const all: Ribbon[] = [
     { id: 'buster', name: ut('report.busterName'), on: st.bazookaTankKills >= 2, how: ut('report.busterHow') },

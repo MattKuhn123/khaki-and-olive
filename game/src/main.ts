@@ -394,7 +394,6 @@ function ui() {
   $('chips').innerHTML = (hud.top.objectiveChips ? mission.hud(sim).map(c => chip(c.text, c.own)).join('') : '')
     + (hud.top.cpChip ? chip(ut('top.cp', { n: Math.floor(sim.cp) }), 'khaki') : '')
     + chip(ut('top.reserves', { n: sim.reserves }), sim.reserves < Math.min(...sim.slots.map(sl => sim!.costOf(sl.id)), 99) ? 'alert' : 'khaki')
-    + (hud.top.lostChip ? chip(ut('top.lost', { n: sim.stats.specialsLost }), sim.stats.specialsLost ? 'alert' : '') : '')
   const t = Math.floor(sim.t); if (!theater) $('clock').textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
   $('pauseBtn').textContent = (theater ? theater.paused : paused) ? ut(phone || theater ? 'top.play' : 'top.resume') : ut('top.pause')
   const sp = speedMul === 0.5 ? '½' : String(speedMul); $('speedBtn').textContent = ut(phone ? 'top.speedShort' : 'top.speed', { x: sp });
@@ -421,7 +420,7 @@ function endGame(result: 'win' | 'lose') {
   $('watchBtn').hidden = !lastGame
   selected = null; allSel = false; group = null; armedPower = null; musicSting(result === 'win')
   const win = result === 'win', c = fileNo(mission)
-  $('stTime').textContent = fmtT(sim.t); $('stK').textContent = String(sim.stats.specialsLost); $('stO').textContent = String(sim.stats.oLost)
+  $('stTime').textContent = fmtT(sim.t); $('stK').textContent = String(sim.reserves); $('stO').textContent = String(sim.stats.oLost)
   $('endEyebrow').textContent = isSk(mission) ? skLabel(mission) : c == null ? ut('report.eyebrowFieldTest', { biome: mission.biome }) : ut('report.eyebrow', { tab: CAMPAIGNS[c].tab, num: roman(c + 1) })
   $('endOp').textContent = mission.name
   $('endStamp').textContent = ut(win ? 'report.secured' : 'report.failed'); $('endStamp').classList.toggle('lost', !win)

@@ -19,7 +19,7 @@ export function applyHud(h: HudSettings, root: HTMLElement = document.body) {
   const c = (name: string, on: boolean) => root.classList.toggle('hud-' + name, on)
   c('no-brand', !h.top.brand)
   c('no-speed', !h.top.speedButton)
-  c('no-chips', !h.top.objectiveChips && !h.top.cpChip && !h.top.lostChip)
+  c('no-chips', !h.top.objectiveChips && !h.top.cpChip)
   c('no-zoom', !h.map.zoomButtons)
   c('no-all', !h.squads.allCard)
   c('no-pips', !h.squads.pips)
