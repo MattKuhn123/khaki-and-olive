@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { MAPS, type Biome } from '../src/data/maps'
 import { SKIRMISH_CODES } from '../src/data/skirmish-codes'
 import { oliveProblems } from '../src/missions/custom'
-import { codeText, codeTraits, codesFor, dealCode, isSkirmishId, layoutProblems, parseCode, reachProblems, skirmishId, skirmishMap, SK_BIOMES, type SkCode } from '../src/missions/skirmish'
+import { UI } from '../src/data/ui-text'
+import { codeOfId, codeText, codeTraits, codesFor, dealCode, isSkirmishId, layoutProblems, parseCode, reachProblems, skirmishId, skirmishMap, SK_BIOMES, type SkCode } from '../src/missions/skirmish'
 
 // a few codes on every ground, the same ones every run
 const SAMPLE: SkCode[] = SK_BIOMES.flatMap(biome => [3, 17, 58].map(n => ({ biome, n })))
@@ -98,5 +99,46 @@ describe('Skirmish: the Random button', () => {
       expect(Number.isInteger(n) && n >= 0 && n < 10000).toBe(true)
       expect(t).toBeGreaterThan(0); expect(t).toBeLessThanOrEqual(720)
     }
+  })
+})
+
+describe('Skirmish: the names and lines are the menus lab\'s', () => {
+  const N = UI.skNames as Record<string, string>, B = UI.skBrief as Record<string, string>
+  /** Run with some words changed, then put them back. */
+  const withWords = <T>(o: Record<string, string>, change: Record<string, string>, f: () => T): T => {
+    const was = { ...o }; Object.assign(o, change)
+    try { return f() } finally { Object.assign(o, was) }
+  }
+  /** Everything about a map but its words. */
+  const bare = (m: ReturnType<typeof skirmishMap>) => JSON.stringify({ ...m, name: 0, sub: 0, briefing: 0 }, (k, v) => k === 'name' || k === 'banner' ? undefined : v)
+  const lists = { operations: 'Moon', placesDesert: 'Crater', placesAlpine: 'Crater', placesSwamp: 'Crater', placesUrban: 'Crater', starts: 'Landing pad, Hangar' }
+
+  it('changing the names, or how many there are, never moves anything on a map', () => {
+    const points = 'Aa, Bb, Cc, Dd, Ee, Ff, Gg, Hh, Ii, Jj'
+    for (const c of SAMPLE.filter((_, i) => i % 2 === 0)) {
+      const before = skirmishMap(c)
+      const long = withWords(N, { ...lists, pointsDesert: points, pointsAlpine: points, pointsSwamp: points, pointsUrban: points, targets: 'Xx, Yy, Zz' }, () => skirmishMap(c))
+      expect(bare(long)).toBe(bare(before))
+      expect(long.name).toBe(UI.skNames.operation.replace('{name}', 'Moon')); expect(long.sub).toBe('Crater')
+      const used = [...long.points.filter(p => !p.base), ...long.goal.targets].map(p => p.name)
+      expect(used.every(n => /^([A-J])[a-j]$|^(Xx|Yy|Zz)$/.test(n))).toBe(true); expect(new Set(used).size).toBe(used.length)
+    }
+  })
+  it('the briefing and the banners say what the lab says', () => {
+    let n = 0
+    while (codeTraits({ biome: 'desert', n }).goal !== 'hold') n++
+    const m = withWords(B, { intro: '{code}: {job}', hold: 'Seize {places}, then {last}!', counterTitle: 'Incoming' }, () => skirmishMap({ biome: 'desert', n }))
+    expect(m.briefing.intro).toMatch(/^DUNE-\d{4}: Seize .+, then .+!$/)
+    expect(m.olive!.some(st => st.banner?.[0] === 'Incoming')).toBe(true)
+  })
+  it('a ground\'s code word can change; the battle\'s id does not, so saved battles still open', () => {
+    const c = { biome: 'desert' as Biome, n: 42 }, id = skirmishId(c)
+    withWords(N, { codeDesert: 'Mars 1' }, () => {
+      expect(codeText(c)).toBe('MARS-0042'); expect(parseCode('mars 42')).toEqual(c); expect(parseCode('DUNE-0042')).toBeNull()
+      expect(skirmishId(c)).toBe(id); expect(codeOfId(id)).toEqual(c)
+    })
+  })
+  it('no Skirmish word names the enemy\'s side', () => {
+    for (const t of [...Object.values(N), ...Object.values(B)]) expect(t).not.toMatch(/olive|junta|khaki/i)
   })
 })

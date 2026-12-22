@@ -1018,6 +1018,13 @@ Regenerate with `npm run rulebook`.
 - ✓ Doesn't deal a map played lately while there are others to choose from
 - ✓ The checked list holds only real codes, each with the bot's win time inside 12 minutes
 
+## Skirmish: the names and lines are the menus lab's
+
+- ✓ Changing the names, or how many there are, never moves anything on a map
+- ✓ The briefing and the banners say what the lab says
+- ✓ A ground's code word can change; the battle's id does not, so saved battles still open
+- ✓ No Skirmish word names the enemy's side
+
 ## The soundtrack: every song can play
 
 - ✓ The game always has at least one song, and every song has a name and a BeepBox song that reads
