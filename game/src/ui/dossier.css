@@ -212,7 +212,13 @@
 #title.leaving{opacity:0;pointer-events:none}
 #title.awake{cursor:default}
 #titleCv{position:absolute;inset:0;overflow:hidden;pointer-events:none}
-.t-layer{position:absolute;left:0;display:block;will-change:transform}
+/* one depth layer of a painted scene (ui/scene-paint.ts), and the muzzle flashes that blink on it */
+.p-layer{position:absolute;left:0;display:block;will-change:transform}
+.p-layer canvas{position:absolute;left:0;top:0;display:block}
+.p-flick{position:absolute;border-radius:50%;background:radial-gradient(circle,rgba(255,248,210,1) 0,rgba(255,196,90,.85) 35%,rgba(255,120,40,0) 70%);opacity:0;animation:pflick 1s steps(1,end) infinite}
+.p-flick.hot{background:radial-gradient(circle,rgba(255,220,200,1) 0,rgba(255,80,50,.8) 35%,rgba(255,40,20,0) 70%);animation-name:pflare}
+@keyframes pflick{0%{opacity:1}9%{opacity:.4}14%,100%{opacity:0}}
+@keyframes pflare{0%,100%{opacity:.6}50%{opacity:1}}
 .t-wrap{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:max(var(--t-top,9vh),env(safe-area-inset-top,0px)) 16px max(24px,env(safe-area-inset-bottom,0px));gap:3vh}
 .t-logo{margin:0;display:flex;flex-direction:column;align-items:center;font:400 calc(var(--t-size,1)*clamp(56px,13vw,170px))/.86 var(--f-display);letter-spacing:.02em;text-transform:uppercase;opacity:var(--t-faint,.18);filter:blur(1px);transform:scale(.96)}
 .t-logo span{display:block}
@@ -502,12 +508,6 @@
 #cine[hidden]{display:none}
 @media (orientation:portrait){#cine{--cbt:8vh;--cbb:20vh}}
 #cine .c-scene{position:absolute;left:0;right:0;top:var(--cbt);bottom:var(--cbb);overflow:hidden;pointer-events:none;transform-origin:50% 60%}
-.c-layer{position:absolute;left:0;display:block;will-change:transform}
-.c-layer canvas{position:absolute;left:0;top:0;display:block}
-.c-flick{position:absolute;border-radius:50%;background:radial-gradient(circle,rgba(255,248,210,1) 0,rgba(255,196,90,.85) 35%,rgba(255,120,40,0) 70%);opacity:0;animation:cflick 1s steps(1,end) infinite}
-.c-flick.hot{background:radial-gradient(circle,rgba(255,220,200,1) 0,rgba(255,80,50,.8) 35%,rgba(255,40,20,0) 70%);animation-name:cflare}
-@keyframes cflick{0%{opacity:1}9%{opacity:.4}14%,100%{opacity:0}}
-@keyframes cflare{0%,100%{opacity:.6}50%{opacity:1}}
 .c-bar{position:absolute;left:0;right:0;background:#050505;pointer-events:none}
 .c-top{top:0;height:var(--cbt)}.c-bot{bottom:0;height:var(--cbb)}
 .c-sub{position:absolute;left:50%;bottom:0;height:var(--cbb);transform:translateX(-50%);width:min(760px,calc(100% - 32px));display:flex;flex-direction:column;justify-content:center;padding:0 0 env(safe-area-inset-bottom,0px);color:#ece0bd;font:500 clamp(16px,2.1vw,21px)/1.35 var(--f-body);text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}
@@ -516,13 +516,17 @@
 .c-from::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:#e2483a;margin-right:7px;vertical-align:1px;animation:tblink 1s steps(2,start) infinite}
 .c-chap{position:absolute;left:0;right:0;top:calc(var(--cbt) + 5vh);display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 12px;opacity:0;pointer-events:none}
 .c-no{font:600 clamp(14px,1.9vw,20px) var(--f-body);letter-spacing:.42em;text-transform:uppercase;color:#ece0bd;text-shadow:0 2px 6px #000}
-.c-title{margin:.1em 0 0;font:400 clamp(48px,10vw,132px)/.9 var(--f-display);letter-spacing:.02em;text-transform:uppercase;color:#e6d39e;text-shadow:0 4px 0 #5a4524,0 10px 24px rgba(0,0,0,.7)}
-#cine.slam .c-chap{opacity:1;animation:tslam .42s cubic-bezier(.2,.9,.3,1.2) both}
+.c-title{margin:.1em 0 0;font:400 calc(var(--c-size,1)*clamp(48px,10vw,132px))/.9 var(--f-display);letter-spacing:.02em;text-transform:uppercase;color:var(--c-ink,#e6d39e);text-shadow:0 4px 0 #5a4524,0 10px 24px rgba(0,0,0,.7)}
+#cine.slam .c-chap{opacity:1;animation:tslam var(--t-slam,.42s) cubic-bezier(.2,.9,.3,1.2) both}
 #cine.slam{animation:tshake .5s .2s both}
 .c-skip{position:absolute;right:max(12px,env(safe-area-inset-right,0px));top:calc(var(--cbt) + 10px);z-index:2;min-height:40px;padding:0 16px;background:rgba(8,10,8,.55);color:#ece0bd;border:1px solid rgba(236,224,189,.4);border-radius:4px;font:600 14px var(--f-body);letter-spacing:.2em;text-transform:uppercase;cursor:pointer}
 .c-skip::after{content:' \25B8\25B8';letter-spacing:0}
-.c-black{position:absolute;inset:0;background:#000;pointer-events:none;opacity:0;animation:cfadein 1s ease-out backwards;transition:opacity 1.2s ease-in}
+.c-black{position:absolute;inset:0;background:#000;pointer-events:none;opacity:0;animation:cfadein 1s ease-out backwards;transition:opacity var(--c-fade,1.2s) ease-in}
 #cine.out .c-black{opacity:1}
 #cine.quick .c-black{transition-duration:.35s}
+/* the title lab: a film held still at one moment (held), or started partway in (mid) */
+#cine.held,#cine.held.slam .c-chap,#cine.held .c-black,#cine.mid .c-black{animation:none}
+#cine.held .c-sub,#cine.held .c-black{transition:none}
+#cine.held{cursor:default}
 @keyframes cfadein{from{opacity:1}to{opacity:0}}
-@media (prefers-reduced-motion:reduce){#cine.slam,#cine.slam .c-chap{animation:none}.c-flick{animation:none;opacity:.7}}
+@media (prefers-reduced-motion:reduce){#cine.slam,#cine.slam .c-chap{animation:none}.p-flick{animation:none;opacity:.7}}

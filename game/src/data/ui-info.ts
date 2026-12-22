@@ -151,7 +151,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
     },
   },
   cine: {
-    title: 'Chapter openings', note: 'The short film before the briefing of a chapter\'s first operation (its radio lines are in data/cinematics.ts).',
+    title: 'Chapter openings', note: 'The short film before the briefing of a chapter\'s first operation (its radio lines are in the title lab).',
     lines: { chapter: ['Small line over the chapter title as it slams in', 'num'], skip: 'Button in the corner that jumps to the briefing' },
   },
   ending: {

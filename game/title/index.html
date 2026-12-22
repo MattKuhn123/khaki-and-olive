@@ -34,6 +34,7 @@ h2{margin:10px 0 2px;font:600 13px var(--f-body);letter-spacing:.1em;text-transf
 .rng output{width:34px;text-align:right;font-variant-numeric:tabular-nums}
 input[type=checkbox]{width:20px;height:20px;accent-color:var(--khaki)}
 .seg{display:flex;flex-wrap:wrap;gap:2px}
+.row:has(> .seg){grid-template-columns:minmax(0,1fr)}
 button,select{font:600 13px var(--f-body);letter-spacing:.06em;text-transform:uppercase;background:var(--panel-2);color:var(--text);border:1px solid var(--line);border-radius:3px;padding:6px 10px;cursor:pointer}
 button:hover,select:hover{border-color:var(--khaki)}
 .seg button{padding:5px 8px;letter-spacing:.02em}
@@ -53,15 +54,38 @@ button:hover,select:hover{border-color:var(--khaki)}
 .screen iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;background:var(--table)}
 input[type=color]{width:44px;height:26px;padding:0 2px;background:var(--panel-2);border:1px solid var(--line);border-radius:3px;cursor:pointer}
 input[type=text]{width:150px;font:500 15px var(--f-body);background:var(--table);color:var(--text);border:1px solid var(--line);border-radius:3px;padding:3px 6px}
-#wake{background:var(--orange);border-color:var(--orange);color:var(--ink)}
+input[type=number]{width:58px;font:500 15px var(--f-body);background:var(--table);color:var(--text);border:1px solid var(--line);border-radius:3px;padding:3px 4px}
+#what{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#what button{position:relative}
+#what button[aria-pressed=true]{background:var(--khaki);color:var(--ink);border-color:var(--khaki)}
+#what button.changed::after{content:"";position:absolute;right:5px;top:5px;width:6px;height:6px;border-radius:50%;background:var(--orange)}
+.lines{display:flex;flex-direction:column;align-items:stretch;gap:8px}
+.lines.changed::before{top:12px}
+.line{display:flex;flex-direction:column;gap:4px}
+.lh{display:flex;gap:5px;align-items:center}
+.lh input[type=text]{flex:1;min-width:0}
+.lh button{padding:3px 9px}
+textarea{resize:vertical;font:500 15px/1.25 var(--f-body);background:var(--table);color:var(--text);border:1px solid var(--line);border-radius:3px;padding:4px 6px}
+.row small.warn{color:var(--orange)}
+.timebar{flex:1;display:flex;align-items:center;gap:10px;min-width:280px}
+.track{position:relative;flex:1;height:30px;display:flex;align-items:center}
+.track input{width:100%;margin:0;accent-color:var(--khaki)}
+/* the marks line up with the middle of the slider's 16px thumb */
+.ticks{position:absolute;left:8px;right:8px;top:0;height:5px;pointer-events:none}
+.ticks i{position:absolute;width:2px;height:6px;margin-left:-1px;background:var(--muted)}
+.ticks i.ch{background:var(--orange);width:4px;margin-left:-2px}
+.ticks i.end{background:#000;outline:1px solid var(--muted)}
+#timeOut{min-width:92px;font-variant-numeric:tabular-nums;color:var(--muted)}
+#play,#wake{background:var(--orange);border-color:var(--orange);color:var(--ink)}
 </style>
 </head>
 <body>
 <div class="app">
   <aside class="side">
     <h1>Title Lab</h1>
-    <p class="note">Tune the title screen. Both frames run the real game's title: press inside a frame to wake it (the laptop frame has the sound). When you like it, press Send to game. An orange dot marks a change.</p>
-    <div class="bar"><button type="button" id="send" title="Opens a GitHub issue with your changes; it gets a pull request link">Send to game</button><button type="button" id="copy">Copy settings</button><button type="button" id="reset">Reset all</button></div>
+    <p class="note">Tune the title screen and the films that open each chapter. Both frames run the real game (the laptop frame has the sound). When you like it, press Send to game: it sends every change on this page. An orange dot marks a change.</p>
+    <div id="what" role="group" aria-label="What to tune"></div>
+    <div class="bar"><button type="button" id="send" title="Opens a GitHub issue with your changes; it gets a pull request link">Send to game</button><button type="button" id="copy">Copy settings</button><button type="button" id="reset">Reset title</button></div>
     <p id="copied"></p>
     <textarea id="copytext" hidden readonly aria-label="Settings to copy"></textarea>
     <div id="ctls"></div>
@@ -71,9 +95,16 @@ input[type=text]{width:150px;font:500 15px var(--f-body);background:var(--table)
       <label>Show <select id="view"><option value="both">Both</option><option value="phone">Phone only</option><option value="lap">Laptop only</option></select></label>
       <label>Phone <select id="phoneSize"></select></label>
       <label>Laptop <select id="lapSize"></select></label>
+    </div>
+    <div class="stagebar" id="titleBar">
       <button type="button" id="wake">Slam again</button>
       <button type="button" id="sleep">Back to sleep</button>
       <span class="note">Back to sleep = the silent first look. Slam again needs one press in a frame first for sound.</span>
+    </div>
+    <div class="stagebar" id="filmBar" hidden>
+      <button type="button" id="play">Play film</button>
+      <button type="button" id="playHere">Play from here</button>
+      <div class="timebar"><div class="track"><input type="range" id="time" min="0" max="16" step="0.1" value="5" aria-label="Moment in the film"><div class="ticks" id="ticks"></div></div><span id="timeOut"></span></div>
     </div>
     <div class="frames" id="frames">
       <div class="frame" id="phoneFrame"><span class="cap" id="phoneCap">Phone</span><div class="screen" id="phoneScreen"><iframe id="phone" title="The title screen on a phone"></iframe></div></div>
