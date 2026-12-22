@@ -105,8 +105,8 @@ export function paintTerrain(m: MissionDef, world: World, res = resFor(m.size.w,
 }
 
 /** A building, painted from above: an open one (men can go in) as walls round a floor, a solid one with its roof. */
-export function drawBuilding(g: CanvasRenderingContext2D, o: { x: number; y: number; w: number; h: number; enter?: boolean; pill?: string }, L: BiomeLook) {
-  if (o.pill) { drawPillbox(g, o); return }
+export function drawBuilding(g: CanvasRenderingContext2D, o: { x: number; y: number; w: number; h: number; enter?: boolean; pill?: string; slit?: boolean }, L: BiomeLook) {
+  if (o.pill) { if (o.slit) drawPillbox(g, o); else drawRoundPillbox(g, o); return }
   const B = L.buildings
   if (o.enter) {
     // a building men can go into: roofless walls round a floor, with a doorway on each long side
@@ -332,12 +332,35 @@ export function drawFlakGun(g: CanvasRenderingContext2D, x: number, y: number, a
   g.restore()
 }
 
-/** A pillbox from above: a squat concrete bunker with a roof slab, sandbags at the back and a dark gun slit in the front (south) wall. */
+/** A pillbox that fires all round, from above: a round concrete drum under a round cap, with the dark gun slit running
+ *  the whole way round between them. No front and no back, so it can't be mistaken for the one-way kind. */
+function drawRoundPillbox(g: CanvasRenderingContext2D, o: { x: number; y: number; w: number; h: number }) {
+  const cx = o.x + o.w / 2, cy = o.y + o.h / 2, rx = o.w / 2, ry = o.h / 2 + 2
+  const disc = (dx: number, dy: number, ins: number) => { g.beginPath(); g.ellipse(cx + dx, cy + dy, rx - ins, ry - ins, 0, 0, Math.PI * 2) }
+  g.fillStyle = 'rgba(60,50,30,.35)'; disc(5, 6, 0); g.fill()
+  g.fillStyle = '#9e998c'; disc(0, 0, 0); g.fill(); g.strokeStyle = 'rgba(40,36,30,.75)'; g.lineWidth = 1.2; g.stroke()
+  g.fillStyle = '#1e1b16'; disc(0, 0, 3); g.fill() // the slit
+  g.fillStyle = '#aaa597'; disc(0, -0.5, 6.5); g.fill()
+  const gr = g.createLinearGradient(o.x, o.y, o.x + o.w, o.y + o.h); gr.addColorStop(0, 'rgba(255,250,235,.35)'); gr.addColorStop(0.6, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(30,26,20,.3)'); g.fillStyle = gr; g.fill()
+  // a hatch in the middle of the cap, and a crack
+  g.strokeStyle = 'rgba(40,36,30,.5)'; g.lineWidth = 1; g.beginPath(); g.ellipse(cx, cy - 0.5, 4.5, 3.6, 0, 0, Math.PI * 2); g.stroke()
+  g.strokeStyle = 'rgba(50,44,36,.45)'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(cx + 7, cy + 4); g.lineTo(cx + 10, cy + 2); g.lineTo(cx + 12, cy + 3); g.stroke()
+}
+
+/** A pillbox that only fires out of its front, from above: a squat concrete bunker dug into a bank of earth that buries
+ *  its back and sides, with a dark gun slit in the front (south) wall and the ground in front scraped bare in a fan. */
 function drawPillbox(g: CanvasRenderingContext2D, o: { x: number; y: number; w: number; h: number }) {
+  // the bare fan: which way it fires, as wide as its field of fire
+  const fx = o.x + o.w / 2, fy = o.y + o.h - 6, A = STATS.pillbox.arc, R = 62
+  const fan = g.createRadialGradient(fx, fy, 10, fx, fy, R); fan.addColorStop(0, 'rgba(244,230,190,.75)'); fan.addColorStop(0.6, 'rgba(244,230,190,.45)'); fan.addColorStop(1, 'rgba(244,230,190,0)')
+  g.fillStyle = fan; g.beginPath(); g.moveTo(fx, fy); g.arc(fx, fy, R, Math.PI / 2 - A, Math.PI / 2 + A); g.closePath(); g.fill()
+  // the bank of earth: a horseshoe, open to the front
+  const bank = (dx: number, dy: number, out: number) => { const L = o.x - out + dx, Rt = o.x + o.w + out + dx, T = o.y - out + dy, B = o.y + o.h - 4 + dy, k = 16; g.beginPath(); g.moveTo(L - 2, B); g.lineTo(L, T + k); g.quadraticCurveTo(L + 2, T, L + k + 4, T); g.lineTo(Rt - k - 4, T); g.quadraticCurveTo(Rt - 2, T, Rt, T + k); g.lineTo(Rt + 2, B); g.lineTo(o.x + o.w - 2 + dx, B); g.lineTo(o.x + 2 + dx, B); g.closePath() }
+  g.fillStyle = 'rgba(60,50,30,.3)'; bank(4, 5, 11); g.fill()
+  g.fillStyle = '#6f5a3a'; bank(0, 0, 11); g.fill(); g.strokeStyle = 'rgba(50,38,22,.7)'; g.lineWidth = 1.2; g.stroke()
+  g.fillStyle = '#846c48'; bank(0, 0, 6); g.fill()
   const { x, y, w, h } = o, c = 7, t = 6
   const oct = (dx: number, dy: number, ins: number) => { const X = x + ins + dx, Y = y + ins + dy, W = w - ins * 2, H = h - ins * 2, k = Math.max(2, c - ins * 0.6); g.beginPath(); g.moveTo(X + k, Y); g.lineTo(X + W - k, Y); g.lineTo(X + W, Y + k); g.lineTo(X + W, Y + H - k); g.lineTo(X + W - k, Y + H); g.lineTo(X + k, Y + H); g.lineTo(X, Y + H - k); g.lineTo(X, Y + k); g.closePath() }
-  // sandbags banked round the back corners
-  for (const [bx, by] of [[x - 6, y + 2], [x + w - 2, y + 2], [x - 7, y + 12], [x + w - 1, y + 12]]) { g.fillStyle = '#a8956a'; rr(g, bx, by, 9, 8, 2.5); g.fill(); g.strokeStyle = 'rgba(80,64,40,.5)'; g.lineWidth = 0.8; g.stroke() }
   g.fillStyle = 'rgba(60,50,30,.35)'; oct(5, 6, 0); g.fill()
   g.fillStyle = '#9e998c'; oct(0, 0, 0); g.fill()
   const gr = g.createLinearGradient(x, y, x + w, y + h); gr.addColorStop(0, 'rgba(255,250,235,.28)'); gr.addColorStop(0.6, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(30,26,20,.3)'); g.fillStyle = gr; oct(0, 0, 0); g.fill()

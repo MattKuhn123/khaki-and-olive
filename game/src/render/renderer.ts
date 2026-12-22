@@ -662,11 +662,21 @@ export class Renderer {
     const shown = sim.units.filter(s => s.alive && near(s) && (s.side === 'khaki' || showAll || sim.visK.has(s)) && !sim.world.buildingAt(s)?.pill)
     const corpses = this.corpses.filter(near), bits = this.bits.filter(near)
     // a pillbox hides whoever is inside under its roof; only their guns poke out of the slit, turning to their target
+    // (one that fires out of its front only keeps them in that slit)
     for (const o of sim.world.enterOb) if (o.pill) {
       const crew = sim.units.filter(u => u.alive && sim.world.buildingAt(u) === o && (u.side === 'khaki' || showAll || sim.visK.has(u)))
       crew.slice(0, 3).forEach((u, i, crew) => {
-        const bx = o.x + o.w * (crew.length > 1 ? 0.33 + 0.34 * i : 0.5), by = o.y + o.h - 4
-        const t = u.target?.alive ? u.target : null, a = t ? Math.max(0.35, Math.min(Math.PI - 0.35, Math.atan2(t.y - by, t.x - bx))) : Math.PI / 2 + (crew.length > 1 ? (i ? -0.35 : 0.35) : 0)
+        const t = u.target?.alive ? u.target : null, two = crew.length > 1, cx = o.x + o.w / 2, cy = o.y + o.h / 2
+        let bx: number, by: number, a: number
+        if (o.slit) {
+          bx = o.x + o.w * (two ? 0.33 + 0.34 * i : 0.5); by = o.y + o.h - 4
+          a = t ? Math.max(0.35, Math.min(Math.PI - 0.35, Math.atan2(t.y - by, t.x - bx))) : Math.PI / 2 + (two ? (i ? -0.35 : 0.35) : 0)
+        } else {
+          // the round kind: a gun comes out of the slit on whichever side its target is; at rest they watch opposite ways
+          a = t ? Math.atan2(t.y - cy, t.x - cx) : Math.PI * (0.85 + i)
+          const off = t && two ? (i - (Math.min(3, crew.length) - 1) / 2) * 8 : 0 // side by side on the same target
+          bx = cx + Math.cos(a) * (o.w / 2 - 5) - Math.sin(a) * off; by = cy + Math.sin(a) * (o.h / 2 - 3) + Math.cos(a) * off
+        }
         const baz = STATS.weapons[STATS.units[u.kind]?.weapon]?.fires === 'rocket', len = baz ? 10 : 12, wd = baz ? 5 : 2.2
         ctx.save(); ctx.translate(bx, by); ctx.rotate(a)
         ctx.fillStyle = u.side === 'olive' ? PAL.crewOlive : PAL.crewKhaki; ctx.strokeStyle = PAL.gunMetal; ctx.lineWidth = 1
@@ -832,7 +842,7 @@ export class Renderer {
         continue
       }
       if (j.k === 'gate') this.drawGate(j)
-      else if (j.k === 'blowBld') { if (!j.done) { if (!j.flak) { const ob = sim.world.ob.find(o => o.k === 'bld' && o.x === j.box!.x && o.y === j.box!.y); drawBuilding(ctx, { ...j.box!, enter: !!ob?.enter, pill: ob?.pill }, biome) } } else if (!j.flak) this.drawRubble(j) }
+      else if (j.k === 'blowBld') { if (!j.done) { if (!j.flak) { const ob = sim.world.ob.find(o => o.k === 'bld' && o.x === j.box!.x && o.y === j.box!.y); drawBuilding(ctx, { ...j.box!, enter: !!ob?.enter, pill: ob?.pill, slit: ob?.slit }, biome) } } else if (!j.flak) this.drawRubble(j) }
       else if (j.k === 'mines') this.drawMinefield(j)
       else {
         const c = { k: 'bridge' as const, x: j.x, y: j.y, r: j.r, a: j.a }
