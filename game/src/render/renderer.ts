@@ -1,5 +1,6 @@
 // Draws the battle. The sim says what happened (events); everything purely visual,
 // like puddles, flying plastic men, smoke and sparks, lives here and uses Math.random freely.
+import { SOUNDS } from '../data/sounds'
 import { ACT_LABEL } from '../data/lines'
 import { badgeAlarm, clearOf, edgeMarks, heatOf, placeTag, tagShowsWords, type Box, type EdgeMark, type Heat, type TagStyle } from '../ui/map-tags'
 import { behaviourOf, bodyOf, handOf, rowOf, STATS } from '../data/stats'
@@ -35,6 +36,8 @@ export function rgba(hex: string, a: number, shade = 0) {
 /** Battlefield colours of this version of the game (theme.ts battle; the theme lab swaps them live). */
 export const PAL = THEME.battle
 const R = (a: number, b: number) => a + Math.random() * (b - a)
+/** The enemy's own version of a sound, when the game has one (data/sounds.ts: 'rifleFoe' beside 'rifle'); else the shared one. */
+const voiced = (kind: string, side: Side) => side === 'olive' && SOUNDS[kind + 'Foe'] ? kind + 'Foe' : kind
 const angDiff = (a: number, b: number) => { let d = (b - a) % 6.2832; if (d > Math.PI) d -= 6.2832; if (d < -Math.PI) d += 6.2832; return d }
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
@@ -301,7 +304,7 @@ export class Renderer {
         if (ev.from !== 'heli') this.parts.push({ k: 'flash', x: ev.x1, y: ev.y1 - z1, life: 0.06, max: 0.06 })
         if (!ev.hit && ev.at !== 'heli') this.parts.push({ k: 'dust', x: ev.x2, y: ev.y2, life: 0.5, max: 0.5, r: 2 })
         if (ev.at === 'heli' && ev.hit) this.parts.push({ k: 'spark', x: ev.x2, y: ev.y2 - z2, vx: R(-80, 80), vy: R(-80, 80), life: 0.2, max: 0.2 })
-        play(ev.from === 'heli' ? 'minigun' : ev.heavy ? 'cannon' : burst ? 'mg' : 'rifle', ev.x1, ev.y1)
+        play(ev.from === 'heli' ? 'minigun' : voiced(ev.heavy ? 'cannon' : burst ? 'mg' : 'rifle', ev.side), ev.x1, ev.y1)
         break
       }
       case 'spark':
@@ -310,7 +313,7 @@ export class Renderer {
       case 'rocket': play('rocket', ev.x, ev.y); break
       case 'flame': {
         for (let i = 0; i < 7; i++) { const a = ev.a + R(-0.35, 0.35), v = R(170, 320); this.parts.push({ k: 'fire', x: ev.x + Math.cos(ev.a) * 8, y: ev.y + Math.sin(ev.a) * 8, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: R(0.25, 0.4), max: 0.4, r: R(3, 6) }) }
-        play('flame', ev.x, ev.y); break
+        play(voiced('flame', ev.side), ev.x, ev.y); break
       }
       case 'explosion':
         if (ev.air) { this.parts.push({ k: 'boom', x: ev.x, y: ev.y - HELI_ALT, life: 0.3, max: 0.3, r: ev.r }); for (let i = 0; i < 5; i++) this.parts.push({ k: 'smoke', x: ev.x, y: ev.y - HELI_ALT, vx: R(-20, 20), vy: R(-20, 10), life: R(0.8, 1.4), max: 1.4, r: R(3, 6), delay: 0, gray: 90 }) }
@@ -347,7 +350,7 @@ export class Renderer {
       if (ev.how !== 'burn' && Math.random() < 0.35) this.bit(c, 'helmet', 0.8)
       if (ev.how !== 'burn' && Math.random() < 0.3) this.bit(c, 'arm', 0.6)
       for (let i = 0; i < 5; i++) this.parts.push({ k: 'smoke', x: ev.x + R(-3, 3), y: ev.y - 6 + R(-3, 3), vx: R(-4, 4), vy: R(-14, -6), life: R(1.2, 2.2), max: 2.2, r: R(2, 4), delay: 0.8 + i * 0.25, gray: ev.how === 'burn' ? 50 : 90 + Math.random() * 40 })
-      play('sizzle', ev.x, ev.y)
+      play(voiced('sizzle', ev.side), ev.x, ev.y)
     }
     this.corpses.push(c); if (this.corpses.length > 60) this.corpses.shift()
   }

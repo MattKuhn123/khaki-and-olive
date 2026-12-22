@@ -68,7 +68,7 @@ export function sfx(kind: string, v = 1, r = 44) {
   const S = SOUNDS[kind]
   if (!ok() || !S) return
   try {
-    const now = AUD.ctx!.currentTime, key = kind === 'mg' ? 'rifle' : kind // rifles and MGs share one limiter
+    const now = AUD.ctx!.currentTime, key = kind === 'mg' ? 'rifle' : kind === 'mgFoe' ? 'rifleFoe' : kind // rifles and MGs share one limiter
     if (S.gap) { if (now - (AUD.last[key] ?? -1) < S.gap) return; AUD.last[key] = now }
     const big = Math.min(1.4, Math.max(0.7, r / 44)), vol = v * S.volume
     for (let i = 0; i < (S.repeat ?? 1); i++) for (const L of S.layers) {
