@@ -26,7 +26,7 @@ import { goalName, oliveProblems } from './missions/custom'
 import { inPoly } from './sim/world'
 import { segPointDist } from './sim/geom'
 import type { ObstacleSpec } from './missions/types'
-import { BIOMES } from './data/biomes'
+import { BIOMES, DEFAULT_TIME, TIMES, type TimeOfDay } from './data/biomes'
 import { Renderer } from './render/renderer'
 import type { Pt } from './sim/geom'
 import { gridFor, sectorAt, sectorCenter, sectorName } from './sim/sectors'
@@ -831,7 +831,7 @@ function syncMarks() {
 function drawPreview() {
   const host = document.getElementById('bprev')
   if (!host || !sim) return
-  drawBriefMap(host, mission(), sim, [rend.terrain, rend.scrubLayer], marks())
+  drawBriefMap(host, mission(), sim, rend.paperGround(), marks())
   const o = document.getElementById('bprevOrders'); if (o) o.innerHTML = briefingFor(mission()).html
 }
 function briefPane() {
@@ -888,7 +888,7 @@ function changed(ground: boolean) {
 }
 function markChanges() {
   const d = diff(), here = d[mid] ?? {}
-  const names: Record<string, string> = { lines: 'roads and rivers', areas: 'marsh, lakes, town ground', crossings: 'fords and bridges', props: 'everyday objects', goal: 'goal', entries: 'wave entries', briefing: 'briefing', name: 'name', sub: 'name', biome: 'ground', music: 'music', intel: 'intel', size: 'size', id: 'new map', obstacles: 'cover', points: 'objectives', sectors: 'sector lines', anchors: 'rally spots', tape: 'start area', garrisons: 'olive squads', patrol: 'patrol', waves: 'waves', lanes: 'wave lanes', mastReveal: 'Mast reveal', medals: 'medals', tier: 'difficulty', powers: 'powers', standardPowers: 'standard powers', specials: 'call-ins', roster: 'squads', reserves: 'reserves', ski: 'ski waves', sappers: 'sappers', armorAt: 'olive tank', armorFrom: 'olive tank', mortarsFrom: 'mortars', drills: 'drills', hello: 'opening line', first: 'drill timing', gap: 'drill timing', bye: 'closing line', banner: 'closing banner', end: 'end screen' }
+  const names: Record<string, string> = { lines: 'roads and rivers', areas: 'marsh, lakes, town ground', crossings: 'fords and bridges', props: 'everyday objects', goal: 'goal', entries: 'wave entries', briefing: 'briefing', name: 'name', sub: 'name', biome: 'ground', time: 'time of day', music: 'music', intel: 'intel', size: 'size', id: 'new map', obstacles: 'cover', points: 'objectives', sectors: 'sector lines', anchors: 'rally spots', tape: 'start area', garrisons: 'olive squads', patrol: 'patrol', waves: 'waves', lanes: 'wave lanes', mastReveal: 'Mast reveal', medals: 'medals', tier: 'difficulty', powers: 'powers', standardPowers: 'standard powers', specials: 'call-ins', roster: 'squads', reserves: 'reserves', ski: 'ski waves', sappers: 'sappers', armorAt: 'olive tank', armorFrom: 'olive tank', mortarsFrom: 'mortars', drills: 'drills', hello: 'opening line', first: 'drill timing', gap: 'drill timing', bye: 'closing line', banner: 'closing banner', end: 'end screen' }
   const bd = briefDiff()
   const list = [...new Set(Object.keys(here).map(k => names[k] ?? k)), ...(bd[mid] ? ['briefing folder'] : [])]
   const other = allMids().filter(m => m !== mid && (d[m] || bd[m])).map(m => missionOf(m).name.replace('Operation ', ''))
@@ -896,7 +896,7 @@ function markChanges() {
   $('stale').hidden = !old.length
   $('stale').textContent = old.length ? `Your version of ${old.join(', ')} may be older than the game's. Sending puts yours over it. To take the game's, open the mission and press Reset this mission.` : ''
   $('changed').textContent = (!DEFof() ? 'New map, not in the game yet' : list.length ? `Changed: ${list.join(', ')}` : 'No changes yet') + (other.length ? ` · also changed: ${other.join(', ')}` : '') + (gone.length ? ` · deleted: ${gone.join(', ')}` : '')
-  const tabDirty: Record<string, string[]> = { olive: ['garrisons', 'patrol', 'waves', 'lanes', 'ski', 'sappers', 'armorAt', 'armorFrom', 'mortarsFrom', 'entries'], ground: ['name', 'biome', 'size', 'sectors'], story: ['briefing', 'sub', 'music', 'intel', 'banner', 'end'], goal: ['tier', 'medals', 'goal', 'mastReveal'], forces: ['powers', 'standardPowers', 'specials', 'roster', 'reserves'] }
+  const tabDirty: Record<string, string[]> = { olive: ['garrisons', 'patrol', 'waves', 'lanes', 'ski', 'sappers', 'armorAt', 'armorFrom', 'mortarsFrom', 'entries'], ground: ['name', 'biome', 'time', 'size', 'sectors'], story: ['briefing', 'sub', 'music', 'intel', 'banner', 'end'], goal: ['tier', 'medals', 'goal', 'mastReveal'], forces: ['powers', 'standardPowers', 'specials', 'roster', 'reserves'] }
   const dirty = (t: string) => !!tabDirty[t]?.some(k => k in here) || (t === 'brief' && !!bd[mid])
   document.querySelectorAll<HTMLElement>('#subtabs button').forEach(b => { b.querySelector('.dot')?.remove(); if (dirty(b.dataset.tab!)) b.insertAdjacentHTML('beforeend', '<span class="dot">•</span>') })
   document.querySelectorAll<HTMLElement>('#tabs button').forEach(b => { b.querySelector('.dot')?.remove(); if (groupsHere().find(g => g.id === b.dataset.group)?.tabs.some(dirty)) b.insertAdjacentHTML('beforeend', '<span class="dot">•</span>') })
@@ -1448,6 +1448,7 @@ function customMission(): { ground: string; story: string; goal: string } {
   st += `<div class="row txt"><label for="cmusic">Music<small>${labLink('Hear it in the Music lab', 'music', themeId(c.music))}</small></label><select id="cmusic"><option value="">The usual song (${esc(THEMES[themeId(undefined)]?.name ?? 'none')})</option>${Object.entries(THEMES).map(([id, t]) => `<option value="${id}" ${id === c.music ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>`
   st += `<div class="row txt"><label for="cintel">Intel<small>${c.intel ? labLink('Edit it in the Intel lab', 'intel', c.intel) : labLink('Intel lab', 'intel')}</small></label><select id="cintel"><option value="">None</option>${Object.entries(INTELS).map(([id, t]) => `<option value="${id}" ${id === c.intel ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>`
   h += `<div class="row txt"><label for="cbiome">Ground<small>${labLink('Its look, in the Terrain lab', 'terrain', c.biome)}</small></label><select id="cbiome">${(['swamp', 'urban', 'desert', 'alpine'] as Biome[]).map(b => `<option value="${b}" ${b === c.biome ? 'selected' : ''}>${BIOME_NAME[b]}</option>`).join('')}</select></div>`
+  h += `<div class="row txt"><label for="ctime">Time of day<small>Looks only: the light and the shadows</small></label><select id="ctime">${(Object.keys(TIMES) as TimeOfDay[]).map(t => `<option value="${t}" ${t === (c.time ?? DEFAULT_TIME) ? 'selected' : ''}>${TIMES[t]}</option>`).join('')}</select></div>`
   const S = MAP_SIZE, wasSize = (DEFof() as CustomMap | undefined)?.size
   h += num('cw', 'Width', c.size.w, { min: S.minW, max: S.maxW, step: S.step, was: wasSize?.w, help: `${S.minW} to ${S.maxW}, up to ${S.recW} recommended` }) + num('ch', 'Height', c.size.h, { min: S.minH, max: S.maxH, step: S.step, was: wasSize?.h, help: `${S.minH} to ${S.maxH}, up to ${S.recH} recommended` })
   h += `<p class="note">Sandbox is 1500 by 950. Everything on the map moves with the edges and keeps its own size.</p>`
@@ -1494,6 +1495,7 @@ function wireCustomMission() {
     if (v) c.intel = v; else delete c.intel
     changed(true); buildPane()
   })
+  document.getElementById('ctime')?.addEventListener('change', e => { c.time = (e.target as HTMLSelectElement).value as TimeOfDay; changed(true); buildPane() })
   document.getElementById('cbiome')?.addEventListener('change', e => { c.biome = (e.target as HTMLSelectElement).value as Biome; changed(true); buildPane() })
   document.getElementById('cgoal')?.addEventListener('change', e => { g.type = (e.target as HTMLSelectElement).value as any; changed(false); buildPane() })
   document.getElementById('croad')?.addEventListener('change', e => { g.road = Number((e.target as HTMLSelectElement).value); if (g.detour === g.road) delete g.detour; changed(false); buildPane() })
@@ -1977,7 +1979,7 @@ function newMap(biome: Biome): CustomMap {
   let n = 1; while (MAPS.custom.some(c => c.id === `c-map${n}`)) n++
   const W = 1500, H = 950
   return {
-    id: `c-map${n}`, name: `New map ${n}`, sub: BIOME_NAME[biome], biome, size: { w: W, h: H },
+    id: `c-map${n}`, name: `New map ${n}`, sub: BIOME_NAME[biome], biome, time: DEFAULT_TIME, size: { w: W, h: H },
     sectors: { xs: [375, 750, 1125], ys: [317, 633] },
     lines: [], areas: [], crossings: [], obstacles: [],
     points: [{ id: 'obj1', name: 'Objective 1', x: 750, y: 300, r: 55, owner: 'olive' }, { id: 'start', name: 'Start', x: 750, y: 860, r: 60, owner: 'khaki', base: true }],

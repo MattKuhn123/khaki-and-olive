@@ -91,6 +91,7 @@ The list of labs lives in [`game/src/data/pages.ts`](game/src/data/pages.ts).
 `/maps/`. Missions are made here. Pick a mission or make a new one, then:
 
 - paint ground (roads, rivers with fords and bridges, marsh, lakes, town), drop buildings, cover, props, barbed wire, tank traps, minefields, gates, pillboxes, flak guns and allies;
+- pick the **time of day** (noon, sunset, dusk or night): looks only, it changes the ground's colours and the shadows, never the rules;
 - place objectives and pick the goal (take and hold, escort a convoy, destroy targets, survive, and more);
 - script the enemy as **when / who / do** steps (waves, squads, attacks): each step is one line on a timeline under Rules > Olive; click it to change it;
 - write the briefing (story, then objective bullets), pick the music;
@@ -110,7 +111,7 @@ Unlock rules: operations open one at a time in order; clearing every built opera
 
 ### Terrain lab
 
-`/terrain/`. How each ground looks (sand, snow, mud, town) and everything on it: rocks, bushes, houses, water, roads, cliffs. Colours, sliders and switches on a real map drawn by the game. Writes `biomes.ts`.
+`/terrain/`. How each ground looks (sand, snow, mud, town) and everything on it: rocks, bushes, houses, water, roads, cliffs. Each ground also has its colours at noon, sunset, dusk and night. Colours, sliders and switches on a real map drawn by the game. Players can turn the light down or off (Settings > Lighting). Writes `biomes.ts`.
 
 ### Theme lab
 

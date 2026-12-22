@@ -6,6 +6,7 @@ import type { PowerId, UnitKind } from './stats'
 import type { Pt } from '../sim/geom'
 import type { ObstacleSpec, PointSpec } from '../missions/types'
 import type { Tier } from '../sim/difficulty'
+import type { TimeOfDay } from './biomes'
 
 /** One soldier in a starting olive squad (dropped on the nearest open ground). */
 export interface ManSpec { k: UnitKind; x: number; y: number }
@@ -154,6 +155,8 @@ export interface CustomMap extends MapBase {
   name: string
   sub: string
   biome: Biome
+  /** when it's fought, looks only (left out: sunset) */
+  time?: TimeOfDay
   /** the song behind the mission: an id from data/songs.ts (left out: the ground's usual song) */
   music?: string
   /** the intel (an id from data/intel.ts) this map can unlock: win it with all three medals */
@@ -203,6 +206,7 @@ export const MAPS: { custom: CustomMap[] } = {
       name: 'Operation Fox',
       sub: 'Dry wadi crossing',
       biome: 'desert',
+      time: 'sunset',
       music: 'theme1',
       intel: 'spoon',
       size: { w: 900, h: 3000 },
@@ -539,6 +543,7 @@ export const MAPS: { custom: CustomMap[] } = {
       name: 'Operation Frostbite',
       sub: 'Alpine pass',
       biome: 'alpine',
+      time: 'noon',
       music: 'theme2',
       intel: 'thumbtack',
       size: { w: 1500, h: 950 },
@@ -702,6 +707,7 @@ export const MAPS: { custom: CustomMap[] } = {
       name: 'Operation Mudlark',
       sub: 'Bayou crossing',
       biome: 'swamp',
+      time: 'sunset',
       music: 'ironColumn',
       intel: 'pencil',
       size: { w: 1500, h: 950 },
@@ -795,6 +801,7 @@ export const MAPS: { custom: CustomMap[] } = {
       name: 'Operation Spillway',
       sub: 'River barges',
       biome: 'swamp',
+      time: 'night',
       music: 'swamp5',
       intel: 'mug',
       size: { w: 1500, h: 950 },
@@ -889,6 +896,7 @@ export const MAPS: { custom: CustomMap[] } = {
       name: 'Operation Brickyard',
       sub: 'Canal town',
       biome: 'urban',
+      time: 'noon',
       music: 'theme4',
       intel: 'key',
       size: { w: 1500, h: 950 },
@@ -1034,6 +1042,7 @@ export const MAPS: { custom: CustomMap[] } = {
       name: 'Operation Wellhead',
       sub: 'Oil fields',
       biome: 'desert',
+      time: 'noon',
       music: 'desert2',
       intel: 'clothespin',
       size: { w: 2400, h: 1600 },
@@ -1167,6 +1176,7 @@ export const MAPS: { custom: CustomMap[] } = {
       name: 'Operation Tripwire',
       sub: 'Minefield',
       biome: 'desert',
+      time: 'night',
       music: 'desert5',
       intel: 'fork',
       size: { w: 2400, h: 1600 },
@@ -1326,6 +1336,7 @@ export const MAPS: { custom: CustomMap[] } = {
       name: 'Operation Lantern',
       sub: 'Village',
       biome: 'urban',
+      time: 'sunset',
       music: 'urban2',
       intel: 'screw',
       size: { w: 2400, h: 1600 },
@@ -1487,6 +1498,7 @@ export const MAPS: { custom: CustomMap[] } = {
       name: 'Operation Undertow',
       sub: 'Bayou bridge',
       biome: 'swamp',
+      time: 'dusk',
       music: 'swamp4',
       intel: 'spool',
       size: { w: 2400, h: 1600 },
@@ -1649,6 +1661,7 @@ export const MAPS: { custom: CustomMap[] } = {
       name: 'Operation Breakwire',
       sub: 'Wire belt',
       biome: 'alpine',
+      time: 'sunset',
       music: 'song-song-7',
       intel: 'paperclip',
       size: { w: 2400, h: 1600 },
@@ -1803,6 +1816,7 @@ export const MAPS: { custom: CustomMap[] } = {
       name: 'Operation Turnstile',
       sub: 'Steel ring',
       biome: 'desert',
+      time: 'noon',
       music: 'desert3',
       intel: 'nut',
       size: { w: 2400, h: 1600 },
@@ -2036,6 +2050,7 @@ export const MAPS: { custom: CustomMap[] } = {
       name: 'Operation Boardwalk',
       sub: 'Causeway',
       biome: 'swamp',
+      time: 'noon',
       music: 'swamp2',
       intel: 'comb',
       size: { w: 2400, h: 1600 },
@@ -2192,6 +2207,7 @@ export const MAPS: { custom: CustomMap[] } = {
       name: 'Operation Stopwatch',
       sub: 'Steel in the pass',
       biome: 'alpine',
+      time: 'night',
       music: 'alpine4',
       intel: 'dice',
       size: { w: 2400, h: 1600 },
@@ -2343,6 +2359,7 @@ export const MAPS: { custom: CustomMap[] } = {
       name: 'Operation Gully',
       sub: 'Ravine ford',
       biome: 'desert',
+      time: 'dusk',
       music: 'desert4',
       intel: 'funnel',
       size: { w: 2400, h: 1600 },
@@ -2503,6 +2520,7 @@ export const MAPS: { custom: CustomMap[] } = {
       name: 'Operation Alleycat',
       sub: 'House to house',
       biome: 'urban',
+      time: 'dusk',
       music: 'urban3',
       intel: 'thimble',
       size: { w: 2400, h: 1600 },
@@ -2692,6 +2710,7 @@ export const MAPS: { custom: CustomMap[] } = {
       name: 'Operation Kingfisher',
       sub: 'Main bridge',
       biome: 'swamp',
+      time: 'sunset',
       music: 'swamp3',
       intel: 'hammer',
       size: { w: 2400, h: 1600 },
@@ -2846,6 +2865,7 @@ export const MAPS: { custom: CustomMap[] } = {
       name: 'Operation Stampede',
       sub: 'The Narrows',
       biome: 'alpine',
+      time: 'dusk',
       music: 'alpine3',
       intel: 'dominoes',
       size: { w: 2400, h: 1600 },
@@ -3019,6 +3039,7 @@ export const MAPS: { custom: CustomMap[] } = {
       name: 'Operation Last Light',
       sub: 'The Field',
       biome: 'desert',
+      time: 'night',
       music: 'finale',
       intel: 'flashlight',
       size: { w: 2400, h: 1600 },
@@ -3268,6 +3289,7 @@ export const MAPS: { custom: CustomMap[] } = {
       name: 'Operation Reveille',
       sub: 'Road outpost',
       biome: 'desert',
+      time: 'sunset',
       size: { w: 1400, h: 1100 },
       sectors: { xs: [350, 700, 1050], ys: [370, 730] },
       lines: [

@@ -1,6 +1,7 @@
 // A mission is data plus a few hooks. The simulation only ever calls into
 // this interface, so new missions never need edits inside the sim.
 import type { Tier } from '../sim/difficulty'
+import type { TimeOfDay } from '../data/biomes'
 import type { PowerId, UnitKind } from '../data/stats'
 import type { Pt } from '../sim/geom'
 import type { Sim } from '../sim/sim'
@@ -41,6 +42,8 @@ export interface PointSpec { id: string; name: string; x: number; y: number; r: 
 /** Painted ground features, drawn once into the terrain layer. */
 export interface TerrainSpec {
   biome: 'desert' | 'alpine' | 'swamp' | 'urban'
+  /** when it's fought (looks only); left out: the usual time (data/biomes.ts) */
+  time?: TimeOfDay
   seed: number
   /** Wide pale bands (dry river beds). Cubic bezier: start, c1, c2, end. */
   wadis: [Pt, Pt, Pt, Pt][]

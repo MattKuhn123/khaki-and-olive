@@ -2,7 +2,7 @@
 // and switches. The map on the right is a real game map drawn by the game's own renderer, painted in
 // the ground being tuned. Send to game or Copy settings.
 import './ui/pack' // first: keeps each pack's saves apart (ui/pack.ts)
-import { BIOMES, biomeDefaults, type BiomeLook } from './data/biomes'
+import { BIOMES, biomeDefaults, DEFAULT_TIME, TIMES, type BiomeLook, type TimeOfDay } from './data/biomes'
 import { MAPS, type CustomMap } from './data/maps'
 import { customMission } from './missions/custom'
 import { Renderer } from './render/renderer'
@@ -112,6 +112,22 @@ const CTLS: Ctl[] = [
   { kind: 'color', path: 'camp.tape', label: 'Tape line' },
   { kind: 'color', path: 'camp.label', label: 'Tape words' },
   { kind: 'bool', path: 'camp.trucks', label: 'Parked trucks' },
+  // the same light settings for each time of day (src/render/light.ts paints them)
+  ...(Object.keys(TIMES) as TimeOfDay[]).flatMap((t): Ctl[] => [
+    { kind: 'head', label: `Light: ${TIMES[t].toLowerCase()}` },
+    ...[0, 1, 2, 3].map((i): Ctl => ({ kind: 'color', path: `light.${t}.ramp.${i}`, label: `Ground ${i + 1}`, ...(i ? {} : { help: 'The bare ground in four bands, low to high' }) })),
+    { kind: 'color', path: `light.${t}.edge`, label: 'Band edge, shade side' },
+    { kind: 'color', path: `light.${t}.lit`, label: 'Band edge, sunny side' },
+    { kind: 'color', path: `light.${t}.shadow`, label: 'Shadows' },
+    { kind: 'range', path: `light.${t}.shadowLength`, label: 'Shadow length', min: 0, max: 2, step: 0.05 },
+    { kind: 'color', path: `light.${t}.warm`, label: 'Light, top left' },
+    { kind: 'color', path: `light.${t}.cool`, label: 'Shade, bottom right' },
+    { kind: 'color', path: `light.${t}.unseen`, label: 'Out of sight', help: 'Over ground none of your men can see (this map shows everything)' },
+    { kind: 'color', path: `light.${t}.tint`, label: 'Tint', help: 'On rocks, water, roofs and the rest; white leaves them alone' },
+    { kind: 'color', path: `light.${t}.road`, label: 'Road' },
+    { kind: 'color', path: `light.${t}.water`, label: 'Water' },
+    { kind: 'range', path: `light.${t}.men`, label: 'Brighten the men', min: 1, max: 2, step: 0.05, help: 'Lifts both sides off dark ground' },
+  ]),
 ]
 
 // ---------------- settings: get, set, diff ----------------
@@ -217,12 +233,17 @@ function pickMap() {
   if (!list.some(m => m.id === mapId) || (mapId && MAPS.custom.find(m => m.id === mapId)!.biome !== tab && list[0].biome === tab)) mapId = list[0].id
   sel.innerHTML = list.map(m => `<option value="${m.id}" ${m.id === mapId ? 'selected' : ''}>${m.name}${m.biome === tab ? '' : ` (${BIOMES[m.biome as Id]?.name ?? m.biome} map)`}</option>`).join('')
 }
+// the light to look at: each time of day, or none (what a player with Lighting off sees)
+let time = (localStorage.getItem(SAVE + '-time') || DEFAULT_TIME) as TimeOfDay | 'off'
+const timeSel = $('time') as HTMLSelectElement
+timeSel.innerHTML = [...Object.entries(TIMES), ['off', 'No light (Lighting off)']].map(([v, l]) => `<option value="${v}" ${v === time ? 'selected' : ''}>${l}</option>`).join('')
+timeSel.addEventListener('change', () => { time = timeSel.value as typeof time; localStorage.setItem(SAVE + '-time', time); rebuild() })
 sel.addEventListener('change', () => { mapId = sel.value; rebuild() })
 function rebuild() {
   const src = MAPS.custom.find(m => m.id === mapId)!
-  const copy: CustomMap = { ...src, biome: tab }
+  const copy: CustomMap = { ...src, biome: tab, ...(time === 'off' ? {} : { time }) }
   sim = new Sim(customMission(copy.id, () => [copy]), { seed: 7, events: false })
-  rend.view.init = false
+  rend.view.init = false; rend.lighting = time === 'off' ? 'off' : 'full'
   rend.setSim(sim)
 }
 

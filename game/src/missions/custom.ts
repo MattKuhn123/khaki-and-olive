@@ -502,7 +502,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     get terrain() {
       const m = M()
       return {
-        biome: m.biome, seed: m.seeds?.ground ?? 3000 + list().indexOf(m), wadis: [], tracks: [],
+        biome: m.biome, time: m.time, seed: m.seeds?.ground ?? 3000 + list().indexOf(m), wadis: [], tracks: [],
         tape: { ...m.tape, label: (goalOf(m) === 'escort' ? ut('map.startConvoy') : ut('map.startPost')).toUpperCase() },
         // the convoy's detour road is a rough track: drawn paler and thinner
         paint: { lines: m.lines.map(l => (l.pts === detourRoad(m) ? { ...l, track: true } : l)), areas: m.areas, crossings: m.crossings.map(c => ({ k: c.k, x: c.x, y: c.y, r: c.r, a: crossingAngle(m, c), ...(c.blow ? { blow: true } : {}), ...(c.broken ? { broken: true } : {}), ...(sapped(c) ? { live: true } : {}) })), ...(m.props?.length ? { props: m.props } : {}) },

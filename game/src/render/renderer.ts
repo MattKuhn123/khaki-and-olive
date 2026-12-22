@@ -16,8 +16,9 @@ import type { Heli, Job, Side, SimEvent, Squad, Unit } from '../sim/types'
 
 /** How high gunships fly above their shadows, in map px. */
 const HELI_ALT = 42
-import { biomeLook } from '../data/biomes'
+import { biomeLook, type BiomeLook, type LightLook } from '../data/biomes'
 import { ut } from '../data/ui-text'
+import { castShadow, darkGround, FALL, glow, lifted, lightOf, litLook, star, type Lighting } from './light'
 import { drawBuilding, drawCrossing, drawFlakGun, drawTraps, drawWire, paintTerrain, resFor, rr } from './terrain'
 import { flakLive } from '../sim/emplacements'
 import { hasEngineers } from '../sim/jobs'
@@ -42,7 +43,7 @@ type Decal = { pal?: Pal; bit?: Bit; k: string; x: number; y: number; t0?: numbe
 type Flyer = { x: number; y: number; z: number; vx: number; vy: number; vz: number; rot: number; vr: number; col: string; deep: string; light: string; done?: boolean; bounced?: boolean; n: number[] }
 // per-figure look and animation state, purely visual
 type Sprite = { cv: HTMLCanvasElement; ox: number; oy: number; made: number; used: number }
-type Vis = { sprites?: Map<string, Sprite>; P: Pal; grime: Grime; kick: number; aim: number; setup: number; hull: number; turret: number; tread: number; lx: number; ly: number; fired: number; moving: boolean }
+type Vis = { sprites?: Map<string, Sprite>; own: Pal; P: Pal; grime: Grime; kick: number; aim: number; setup: number; hull: number; turret: number; tread: number; lx: number; ly: number; fired: number; moving: boolean }
 // a fallen figure: tips over (or flies), then melts into a puddle
 type Corpse = { x: number; y: number; kind: string; side: Side; P: Pal; t: number; land: number; dir: number; sign: number; maimed: boolean; burn: boolean; n: number[]; fling: { z: number; vx: number; vy: number; vz: number; rot: number; spin: number } | null; done?: boolean }
 // a flying piece of plastic: an arm, a leg, a head, a gun or a helmet
@@ -125,14 +126,36 @@ export class Renderer {
     for (const c of [cv, this.mess]) c.addEventListener?.('contextrestored', restored)
     globalThis.document?.addEventListener?.('visibilitychange', () => { if (document.visibilityState === 'visible') this.repaintGround() })
   }
+  /** How much of the light of the mission's time of day is drawn (Settings > Lighting). */
+  lighting: Lighting = 'full'
+  /** The light this mission is painted in (null: Lighting is off) and the ground's colours as they look in it. */
+  private light: LightLook | null = null; private look: BiomeLook = biomeLook('desert')
+  /** Long shadows under the men, and firelight round blasts: the only light drawn every frame. */
+  private get live() { return this.lighting === 'full' ? this.light : null }
+  setLighting(to: Lighting) {
+    const repaint = (to === 'off') !== (this.lighting === 'off')
+    this.lighting = to; if (repaint) this.repaintGround()
+  }
+  /** A man's own colours as they show in this light (the same man, drawn brighter on dark ground). */
+  private seenPal(own: Pal): Pal { const by = this.light?.men ?? 1; return by === 1 ? own : { ...own, col: lifted(own.col, by), deep: lifted(own.deep, by), light: lifted(own.light, by) } }
+  private plain: HTMLCanvasElement[] | null = null
+  /** The ground for a map on paper (briefing, pause): always in plain colours, so the pencil marks read at night too. */
+  paperGround(): (HTMLCanvasElement | null)[] {
+    if (!this.light || !this.sim) return [this.terrain, this.scrubLayer]
+    if (!this.plain) { const t = paintTerrain(this.sim.mission, this.sim.world, false, 0.5); this.plain = [t.terrain, t.scrubLayer] }
+    return this.plain
+  }
   /** Paint the ground (sand, roads, rocks, scrub) for the current mission from scratch.
    *  It is the same picture every time (seeded), so this is safe whenever the old one may be gone. */
   repaintGround() {
     if (!this.sim) return
     for (const c of [this.terrain, this.scrubLayer]) if (c) { c.width = 0; c.height = 0 } // hand the old memory back now (phones count it)
+    const T = this.sim.mission.terrain, light = this.lighting === 'off' ? null : lightOf(T.biome, T.time)
+    this.light = light; this.look = light ? litLook(T.biome, light) : biomeLook(T.biome); this.plain = null
+    for (const v of this.vis.values()) v.P = this.seenPal(v.own)
     this.dropSprites()
     this.holes.clear() // the fog's ready-made holes could have been wiped too: make them again as needed
-    const t = paintTerrain(this.sim.mission, this.sim.world); this.terrain = t.terrain; this.scrubLayer = t.scrubLayer
+    const t = paintTerrain(this.sim.mission, this.sim.world, !!light); this.terrain = t.terrain; this.scrubLayer = t.scrubLayer
     for (const c of [this.terrain, this.scrubLayer]) c.addEventListener?.('contextrestored', () => this.repaintGround())
     this.layerGen++
   }
@@ -358,7 +381,7 @@ export class Renderer {
     const sim = this.sim!
     for (const u of sim.units) {
       let v = this.vis.get(u)
-      if (!v) { v = { P: F.variedPal(u.squad?.role === 'ally' ? 'ally' : u.side), grime: F.makeGrime(), kick: 0, aim: 0, setup: 0, hull: u.face, turret: u.face, tread: 0, lx: u.x, ly: u.y, fired: u.lastFired, moving: false }; this.vis.set(u, v) }
+      if (!v) { const own = F.variedPal(u.squad?.role === 'ally' ? 'ally' : u.side); v = { own, P: this.seenPal(own), grime: F.makeGrime(), kick: 0, aim: 0, setup: 0, hull: u.face, turret: u.face, tread: 0, lx: u.x, ly: u.y, fired: u.lastFired, moving: false }; this.vis.set(u, v) }
       if (!u.alive) { v.lx = u.x; v.ly = u.y; v.aim = 0; v.setup = 0; v.hull = u.face; v.turret = u.face; continue }
       const d = Math.hypot(u.x - v.lx, u.y - v.ly); v.lx = u.x; v.ly = u.y
       const moving = dt > 0 && d / dt > 3; v.moving = moving
@@ -414,6 +437,28 @@ export class Renderer {
     const ctx = this.ctx, v = this.vis.get(s), sh = 1, k = this.FS * this.own(s.kind)
     const prone = v && F.stanceOf(s.kind).fire === 'prone' && v.setup > 0.5
     ctx.fillStyle = 'rgba(70,48,18,.3)'; ctx.beginPath(); ctx.ellipse(s.x + 2.5 * k, s.y + 0.8 * k, (prone ? 12 : 8.5) * sh * k, 3.2 * sh * k, 0, 0, 7); ctx.fill()
+  }
+  /** Everyone's long shadow in one go: a simple leaning shape each, filled together (a picture per man was twice as slow). */
+  private longShadows(men: Unit[], light: LightLook) {
+    const ctx = this.ctx
+    ctx.beginPath()
+    for (const s of men) {
+      const v = this.vis.get(s); if (!v || s.kind === 'truck') continue
+      if (s.armored) {
+        const k = this.TS * F.tankSizeOf(s.kind) * (rowOf(s.kind).size / STATS.units.tank.size), c = Math.cos(v.hull), n = Math.sin(v.hull)
+        castShadow(ctx, [[-17, -9], [17, -9], [17, 9], [-17, 9]].map(([u, w]) => [s.x + (u * c - w * n) * k, s.y + (u * n + w * c) * 0.7 * k] as [number, number]), 26 * k * light.shadowLength); continue
+      }
+      const k = this.FS * this.own(s.kind) * this.sim!.scaleOf(s), prone = F.stanceOf(s.kind).fire === 'prone' && v.setup > 0.5, long = (prone ? 0.3 : v.aim > 0.5 ? 0.72 : 1) * light.shadowLength
+      // a slab from a to b along the fall of the shadow, w0 wide at one end and w1 at the other
+      const slab = (a: number, b: number, w0: number, w1: number) => {
+        const { x, y } = FALL, px = -y * 0.7, py = x * 0.7
+        ctx.moveTo(s.x + (x * a + px * w0) * k, s.y + (y * a + py * w0) * k); ctx.lineTo(s.x + (x * a - px * w0) * k, s.y + (y * a - py * w0) * k)
+        ctx.lineTo(s.x + (x * b - px * w1) * k, s.y + (y * b - py * w1) * k); ctx.lineTo(s.x + (x * b + px * w1) * k, s.y + (y * b + py * w1) * k); ctx.closePath()
+      }
+      ctx.moveTo(s.x + ((prone ? 12 : 8.5) + 1.5) * k, s.y + 0.6 * k); ctx.ellipse(s.x + 1.5 * k, s.y + 0.6 * k, (prone ? 12 : 8.5) * k, 3.6 * k, 0, 0, 7); ctx.closePath()
+      slab(0, 15 * long, 3.2, 3.6); slab(14 * long, 27 * long, 5, 4.2); slab(27 * long, 34 * long, 3.4, 1.8) // legs, body, head
+    }
+    ctx.fillStyle = light.shadow; ctx.fill('nonzero')
   }
   private drawUnit(s: Unit, ghost = false) {
     if (s.armored) return this.drawTank(s, ghost)
@@ -686,6 +731,11 @@ export class Renderer {
       })
     }
     const fk = this.FS, fig = this.figMode
+    if (this.live) { // firelight on the ground, under the men so neither side changes colour
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'
+      for (const p of this.parts) if ((p.k === 'boom' || p.k === 'flash') && !(p.delay! > 0) && near(p)) { const r = p.k === 'boom' ? (p.r || 46) * 2.6 : 26; ctx.globalAlpha = p.k === 'boom' ? p.life / p.max : 0.8; ctx.drawImage(glow(), p.x - r, p.y - r, 2 * r, 2 * r) }
+      ctx.restore()
+    }
     // selection rings sit on the ground under the selected figures
     ctx.strokeStyle = 'rgba(244,232,196,.9)'; ctx.lineWidth = 1.4 * (fig ? fk * 0.8 : 1 / sc)
     for (const q of sel.squads) for (const m of q.members) if (m.alive) {
@@ -696,7 +746,8 @@ export class Renderer {
       ctx.stroke()
     }
     if (fig) {
-      for (const s of shown) this.drawShadow(s)
+      if (this.live) this.longShadows(shown, this.live)
+      else for (const s of shown) this.drawShadow(s)
       const list: { y: number; f: () => void }[] = []
       for (const s of shown) list.push({ y: s.y, f: () => this.drawUnit(s) })
       for (const c of corpses) list.push({ y: c.y - 0.5, f: () => this.drawCorpse(c) })
@@ -744,6 +795,7 @@ export class Renderer {
       else if (p.k === 'dust') { ctx.globalAlpha = 0.7 * f; ctx.fillStyle = 'rgb(200,176,128)'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r! + (1 - f) * 5, 0, 7); ctx.fill(); ctx.globalAlpha = 1 }
       else if (p.k === 'smoke') { ctx.globalAlpha = 0.45 * f; ctx.fillStyle = smokeCol(p.gray! | 0); ctx.beginPath(); ctx.arc(p.x, p.y, p.r! * (1 + (1 - f) * 1.6), 0, 7); ctx.fill(); ctx.globalAlpha = 1 }
       else if (p.k === 'ring') { ctx.globalAlpha = 0.7 * f; ctx.strokeStyle = 'rgb(214,190,140)'; ctx.lineWidth = 6 * f + 1; ctx.beginPath(); ctx.arc(p.x, p.y, p.r! * (0.6 + (1 - f) * 1.4), 0, 7); ctx.stroke(); ctx.globalAlpha = 1 }
+      else if (p.k === 'boom' && this.live) { const r = (p.r || 46) * (1.35 - f * 0.35); star(ctx, p.x, p.y, r * 1.12, 11, p.x, '#7a2412'); star(ctx, p.x, p.y, r, 11, p.x, '#f0702a'); star(ctx, p.x, p.y, r * 0.66, 9, p.y, '#ffb53d'); star(ctx, p.x, p.y, r * 0.34, 8, 1, '#fff3c9') }
       else if (p.k === 'boom') { const br = p.r || 46; const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, br * (1.2 - f * 0.4)); g.addColorStop(0, `rgba(255,240,190,${f})`); g.addColorStop(0.4, `rgba(240,150,60,${0.8 * f})`); g.addColorStop(1, 'rgba(240,120,40,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, br * 1.1, 0, 7); ctx.fill() }
       else if (p.k === 'fire') { ctx.globalAlpha = 0.85 * f; ctx.fillStyle = fireCol(120 + 100 * f | 0); ctx.beginPath(); ctx.arc(p.x, p.y, p.r! * (1.6 - f), 0, 7); ctx.fill(); ctx.globalAlpha = 1 }
       else if (p.k === 'spark') { ctx.globalAlpha = f; ctx.strokeStyle = 'rgb(255,240,170)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx! * 0.03, p.y - p.vy! * 0.03); ctx.stroke(); ctx.globalAlpha = 1 }
@@ -768,7 +820,7 @@ export class Renderer {
       this.blit(this.layer('fog', this.fogGen, (f, px) => {
         const m = 2 * Renderer.LAYER_MARGIN + 1, hw = this.view.cw * m / sc / 2, hh = this.view.ch * m / sc / 2, cx = (this.view.cw / 2 - ox) / sc, cy = (this.view.ch / 2 - oy) / sc
         const seen = (x: number, y: number, r: number) => Math.abs(x - cx) < hw + r && Math.abs(y - cy) < hh + r
-        f.fillStyle = 'rgba(22,24,16,.36)'; f.fillRect(0, 0, W, H)
+        f.fillStyle = this.light?.unseen ?? 'rgba(22,24,16,.36)'; f.fillRect(0, 0, W, H)
         f.globalCompositeOperation = 'destination-out'
         // The sight rings are soft holes. With a big army, painting each as a gradient was most of the frame, so
         // they are stamped (ready-made, see hole()) into a mask at half the fog's resolution, which is then cut out
@@ -798,7 +850,7 @@ export class Renderer {
     for (const g of sim.paraFall) for (const p of g.pts) chute(p.x, p.y, clamp((sim.t - g.t0) / (g.land - g.t0), 0, 1), PAL.khaki, POWERS.para.canopy!, POWERS.para.visuals.chute!)
     if (sim.request) this.drawFlare(sim.request)
     if (this.hud) this.drawOverlay(sel, armed, calling)
-    if (biomeLook(sim.mission.terrain.biome).snowfall && !reducedMotion) { // falling snow, in screen space
+    if (this.look.snowfall && !reducedMotion) { // falling snow, in screen space
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = 'rgba(255,255,255,.75)'; const T = performance.now() / 1000, cw = this.view.cw, ch = this.view.ch
       for (let i = 0; i < 70; i++) { const sp = 18 + (i % 5) * 7, x = ((i * 137.5 + T * (6 + (i % 4) * 3) + Math.sin(T + i) * 8) % cw + cw) % cw, y = (i * 91.7 + T * sp) % ch; ctx.beginPath(); ctx.arc(x, y, 0.8 + (i % 3) * 0.5, 0, 7); ctx.fill() }
     }
@@ -827,7 +879,7 @@ export class Renderer {
   /** Engineer jobs: gates, buildings and bridges marked for engineers, minefields with their warning signs.
    *  While engineers are picked, every job left gets a dashed ring; one being worked on shows its progress. */
   private drawJobs(sel: SelState) {
-    const sim = this.sim!, ctx = this.ctx, biome = biomeLook(sim.mission.terrain.biome), t = sim.t
+    const sim = this.sim!, ctx = this.ctx, biome = this.look, t = sim.t
     const eng = sel.squads.some(q => hasEngineers(q))
     const { sc, ox, oy, cw, ch } = this.view, x0 = -ox / sc - 40, y0 = -oy / sc - 40, x1 = (cw - ox) / sc + 40, y1 = (ch - oy) / sc + 40
     for (const j of sim.jobs) {
@@ -894,7 +946,7 @@ export class Renderer {
   }
   /** A bridge that's down: stumps on both banks, wreckage in the water between. */
   private drawBrokenBridge(j: Job) {
-    const ctx = this.ctx, X = biomeLook(this.sim!.mission.terrain.biome).crossing, len = 78
+    const ctx = this.ctx, X = this.look.crossing, len = 78
     ctx.save(); ctx.translate(j.x, j.y); ctx.rotate(j.a)
     ctx.fillStyle = X.rails
     ctx.fillRect(-j.r, -len / 2, j.r * 2, 13); ctx.fillRect(-j.r, len / 2 - 13, j.r * 2, 13)
@@ -1071,7 +1123,7 @@ export class Renderer {
       ctx.fillStyle = `rgba(${col},${t.sel ? 0.16 : 0.09})`; for (const q of sim.secRects(t.s)) ctx.fillRect(q.x, q.y, q.w, q.h)
       ctx.strokeStyle = `rgba(${col},${(t.sel ? 0.85 : 0.45) * (half ? 0.45 : 1)})`; ctx.lineWidth = (t.sel ? 2 : 1.4) / sc; ctx.strokeRect(r.x + 1 / sc, r.y + 1 / sc, r.w - 2 / sc, r.h - 2 / sc)
     }
-    ctx.strokeStyle = 'rgba(40,34,20,.28)'; ctx.lineWidth = 1 / sc; ctx.setLineDash([6 / sc, 5 / sc]); ctx.beginPath()
+    ctx.strokeStyle = this.light && darkGround(this.light) ? 'rgba(235,228,207,.2)' : 'rgba(40,34,20,.28)'; ctx.lineWidth = 1 / sc; ctx.setLineDash([6 / sc, 5 / sc]); ctx.beginPath()
     // only the part of each line on screen: a dashed line is drawn dash by dash, and zoomed in on a big map
     // most of it is off screen
     const { ox, oy, cw, ch } = this.view, x0 = Math.max(0, -ox / sc - 8), y0 = Math.max(0, -oy / sc - 8), x1 = Math.min(sim.W, (cw - ox) / sc + 8), y1 = Math.min(sim.H, (ch - oy) / sc + 8)

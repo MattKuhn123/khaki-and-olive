@@ -10,6 +10,31 @@ export type RoofStyle = 'roof' | 'yard'             // solid houses: tiled roofs
 export type RoadStyle = 'dirt' | 'street' | 'packed' | 'causeway' // plain dirt, tarmac with a centre line, packed snow with a dashed middle, raised causeway with a rut
 export type CliffTouch = 'sand' | 'snow' | 'moss' | 'brick' | 'none' // the extra on a cliff: drifted sand at the foot, snow on the lip, hanging moss, broken brick
 
+/** When a mission is fought: looks only. Picked per map in the map lab. */
+export type TimeOfDay = 'noon' | 'sunset' | 'dusk' | 'night'
+export const TIMES: Record<TimeOfDay, string> = { noon: 'Noon', sunset: 'Sunset', dusk: 'Dusk', night: 'Night' }
+/** A map that doesn't say when it's fought. */
+export const DEFAULT_TIME: TimeOfDay = 'sunset'
+/** The light of one time of day on one kind of ground (src/render/light.ts paints it). */
+export interface LightLook {
+  /** the bare ground, low to high */
+  ramp: string[]
+  /** the rims where one band meets the next: away from the sun, and toward it */
+  edge: string; lit: string
+  shadow: string
+  /** how long shadows are (1 = a low sun) */
+  shadowLength: number
+  /** light over the map's top left corner, and shade over its bottom right */
+  warm: string; cool: string
+  /** ground none of your men can see */
+  unseen: string
+  /** what this light does to every other colour (white = nothing) */
+  tint: string
+  road: string; water: string
+  /** how much brighter the men are drawn, so both sides stand out from dark ground (1 = as they are) */
+  men: number
+}
+
 /** Everything the painter needs to draw one kind of ground. */
 export interface BiomeLook {
   name: string
@@ -35,6 +60,8 @@ export interface BiomeLook {
   crossing: { ford: string; fordStones: string; deck: string; planks: string; rails: string }
   wire: { posts: string; wire: string }
   traps: { steel: string; shine: string }
+  /** The same ground at each time of day. With Lighting off (Settings), only the colours above are used. */
+  light: Record<TimeOfDay, LightLook>
 }
 
 export const BIOMES: Record<'desert' | 'alpine' | 'swamp' | 'urban', BiomeLook> = {
@@ -70,6 +97,28 @@ export const BIOMES: Record<'desert' | 'alpine' | 'swamp' | 'urban', BiomeLook> 
     crossing: { ford: '#96a082e6', fordStones: '#6e6854e6', deck: '#7a5e3e', planks: '#3c2c1cb3', rails: '#5a4430' },
     wire: { posts: '#5d4630', wire: '#38362f' },
     traps: { steel: '#45464a', shine: '#aaacaabf' },
+    light: {
+      noon: {
+        ramp: ['#e8a987', '#f2c3a0', '#f8dcbd', '#fdf0d8'], edge: '#d98a72', lit: '#fffaf0',
+        shadow: '#1f8f94b8', shadowLength: 0.55, warm: '#fffae61a', cool: '#f0786e24',
+        unseen: '#1e6e7d66', tint: '#fff2e6', road: '#fff6e6cc', water: '#3f9aa6', men: 1,
+      },
+      sunset: {
+        ramp: ['#94592f', '#b06f39', '#c78646', '#d99c56'], edge: '#7d4527', lit: '#eab874',
+        shadow: '#2c16269e', shadowLength: 1, warm: '#ffbe604d', cool: '#300e346b',
+        unseen: '#26102299', tint: '#ffd2a4', road: '#e2b06ecc', water: '#5a6a72', men: 1.1,
+      },
+      dusk: {
+        ramp: ['#4b2a5c', '#6d3565', '#93456a', '#b75a67'], edge: '#38204d', lit: '#e07f6c',
+        shadow: '#160c2cb8', shadowLength: 1.15, warm: '#ff825a40', cool: '#100a4680',
+        unseen: '#0c08289e', tint: '#d8a2b8', road: '#d9786ab3', water: '#4a3a72', men: 1.25,
+      },
+      night: {
+        ramp: ['#182a46', '#203858', '#2b4a6d', '#395d80'], edge: '#101d34', lit: '#7fa6c8',
+        shadow: '#040913b8', shadowLength: 1, warm: '#96bef02e', cool: '#04081866',
+        unseen: '#030712a8', tint: '#7c98c8', road: '#5c7f9eb3', water: '#1c4668', men: 1.5,
+      },
+    },
   },
   alpine: {
     name: 'Alpine',
@@ -103,6 +152,28 @@ export const BIOMES: Record<'desert' | 'alpine' | 'swamp' | 'urban', BiomeLook> 
     crossing: { ford: '#dcecf6f2', fordStones: '#8ca0b4cc', deck: '#7a5e3e', planks: '#3c2c1cb3', rails: '#5a4430' },
     wire: { posts: '#4e3e2c', wire: '#3a3c40' },
     traps: { steel: '#3c3f44', shine: '#ebf0f5d9' },
+    light: {
+      noon: {
+        ramp: ['#bcdcea', '#d6ecf4', '#ecf7fa', '#ffffff'], edge: '#9cc6da', lit: '#ffffff',
+        shadow: '#3a86b096', shadowLength: 0.55, warm: '#fffdf01a', cool: '#78a0e624',
+        unseen: '#34648a66', tint: '#f6fbff', road: '#d8cfc6d9', water: '#5fb4d8', men: 1,
+      },
+      sunset: {
+        ramp: ['#a9bdd4', '#c3d2e2', '#dde4ea', '#f3ede0'], edge: '#8ba3c0', lit: '#fff6e2',
+        shadow: '#24406e80', shadowLength: 1.05, warm: '#ffce8c42', cool: '#28428257',
+        unseen: '#1a2c5685', tint: '#ffecd8', road: '#a89a92d9', water: '#7fa6cc', men: 1.1,
+      },
+      dusk: {
+        ramp: ['#6a63a0', '#8c7ab2', '#b592bc', '#dfb0bd'], edge: '#54508c', lit: '#ffd0c4',
+        shadow: '#221c589e', shadowLength: 1.15, warm: '#ff967840', cool: '#1c1a6470',
+        unseen: '#16124a94', tint: '#d8bcdc', road: '#a07a98cc', water: '#6e6cb8', men: 1.25,
+      },
+      night: {
+        ramp: ['#34507c', '#46658f', '#5d7ea6', '#7c9cbf'], edge: '#284066', lit: '#c2dcf2',
+        shadow: '#081230a8', shadowLength: 1, warm: '#b4d2ff29', cool: '#060c2866',
+        unseen: '#050a22a8', tint: '#8aa6d4', road: '#8492aebf', water: '#2c5c9c', men: 1.5,
+      },
+    },
   },
   swamp: {
     name: 'Swamp',
@@ -136,6 +207,28 @@ export const BIOMES: Record<'desert' | 'alpine' | 'swamp' | 'urban', BiomeLook> 
     crossing: { ford: '#96a082e6', fordStones: '#6e6854e6', deck: '#7a5e3e', planks: '#3c2c1cb3', rails: '#5a4430' },
     wire: { posts: '#5d4630', wire: '#38362f' },
     traps: { steel: '#45464a', shine: '#aaacaabf' },
+    light: {
+      noon: {
+        ramp: ['#6d9a6a', '#8ab477', '#aac986', '#cadb98'], edge: '#558258', lit: '#eef0b8',
+        shadow: '#14606296', shadowLength: 0.55, warm: '#fffae01a', cool: '#28788224',
+        unseen: '#12485066', tint: '#f4fff0', road: '#ecd69ecc', water: '#3c8e8c', men: 1,
+      },
+      sunset: {
+        ramp: ['#3f4f37', '#53623d', '#6b7343', '#87824d'], edge: '#2d3b2d', lit: '#b8a462',
+        shadow: '#0f1c2299', shadowLength: 1, warm: '#ffaa6447', cool: '#081e2c70',
+        unseen: '#08141c94', tint: '#f0d4a8', road: '#b8905ccc', water: '#2f5a5e', men: 1.1,
+      },
+      dusk: {
+        ramp: ['#2f3a55', '#454a66', '#6a5a74', '#946e78'], edge: '#232b44', lit: '#d09a84',
+        shadow: '#0c0e269e', shadowLength: 1.15, warm: '#ff8c6440', cool: '#0c0c3c75',
+        unseen: '#08081e99', tint: '#c8a8bc', road: '#a87c7cbf', water: '#3a4478', men: 1.25,
+      },
+      night: {
+        ramp: ['#142c30', '#1c3b3e', '#28504e', '#366660'], edge: '#0c1f24', lit: '#7cb4a4',
+        shadow: '#030c10b8', shadowLength: 1, warm: '#96dcdc29', cool: '#03080e66',
+        unseen: '#020a0ea8', tint: '#7ca8b0', road: '#5e8280b3', water: '#123c50', men: 1.5,
+      },
+    },
   },
   urban: {
     name: 'Town',
@@ -169,6 +262,28 @@ export const BIOMES: Record<'desert' | 'alpine' | 'swamp' | 'urban', BiomeLook> 
     crossing: { ford: '#96a082e6', fordStones: '#6e6854e6', deck: '#8d8a84', planks: '#3c3c3c66', rails: '#6b6964' },
     wire: { posts: '#5d4630', wire: '#38362f' },
     traps: { steel: '#45464a', shine: '#aaacaabf' },
+    light: {
+      noon: {
+        ramp: ['#d6b49e', '#e4c8b0', '#efdac4', '#f8ebda'], edge: '#c0937c', lit: '#fffaf0',
+        shadow: '#2c7a8c9e', shadowLength: 0.6, warm: '#fffae61a', cool: '#e6786e24',
+        unseen: '#22607066', tint: '#fff6ee', road: '#8a8688', water: '#4a9cae', men: 1,
+      },
+      sunset: {
+        ramp: ['#6c5a55', '#7e6a60', '#94806f', '#ab937c'], edge: '#54443f', lit: '#c8ab8a',
+        shadow: '#1c142499', shadowLength: 1.05, warm: '#ff965a47', cool: '#2810366b',
+        unseen: '#180e2094', tint: '#ffd4b0', road: '#4a4148', water: '#4f6470', men: 1.1,
+      },
+      dusk: {
+        ramp: ['#46365e', '#5e446c', '#7e5678', '#a26c80'], edge: '#33284c', lit: '#e09a90',
+        shadow: '#120c2ab0', shadowLength: 1.15, warm: '#ff78643d', cool: '#0e0a4678',
+        unseen: '#0c08289e', tint: '#d4a4c0', road: '#352c4c', water: '#443a74', men: 1.25,
+      },
+      night: {
+        ramp: ['#1c2740', '#283653', '#374968', '#4a5e7e'], edge: '#121a2e', lit: '#90acc8',
+        shadow: '#03060fb8', shadowLength: 1, warm: '#a0c0f029', cool: '#04081866',
+        unseen: '#030610a8', tint: '#7e94c2', road: '#141c30', water: '#1a3a60', men: 1.5,
+      },
+    },
   },
 }
 
