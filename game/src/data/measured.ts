@@ -26,9 +26,9 @@ export const MEASURED: Record<string, Measured> = {
     "win": {
       "grunts": 0,
       "army": 0,
-      "commander": 0.9166666666666666
+      "commander": 1
     },
-    "winTime": 422
+    "winTime": 417
   },
   "c-mudlark": {
     "tier": "medium",
@@ -44,7 +44,7 @@ export const MEASURED: Record<string, Measured> = {
     "win": {
       "grunts": 0,
       "army": 1,
-      "commander": 0.9166666666666666
+      "commander": 1
     },
     "winTime": 291
   },
@@ -58,20 +58,22 @@ export const MEASURED: Record<string, Measured> = {
     "winTime": 299
   },
   "c-wellhead": {
-    "tier": "too hard",
+    "tier": "hard",
     "win": {
       "grunts": 0,
       "army": 0.5833333333333334,
-      "commander": 0.5833333333333334
-    }
+      "commander": 0.9166666666666666
+    },
+    "winTime": 403
   },
   "c-tripwire": {
-    "tier": "too hard",
+    "tier": "hard",
     "win": {
       "grunts": 0.16666666666666666,
       "army": 0.5833333333333334,
-      "commander": 0.75
-    }
+      "commander": 0.8333333333333334
+    },
+    "winTime": 376
   },
   "c-lantern": {
     "tier": "medium",
@@ -87,7 +89,7 @@ export const MEASURED: Record<string, Measured> = {
     "win": {
       "grunts": 0,
       "army": 0.9166666666666666,
-      "commander": 0.75
+      "commander": 0.9166666666666666
     },
     "winTime": 275
   },
@@ -98,7 +100,7 @@ export const MEASURED: Record<string, Measured> = {
       "army": 0.4166666666666667,
       "commander": 1
     },
-    "winTime": 293
+    "winTime": 289
   },
   "c-turnstile": {
     "tier": "medium",
@@ -119,12 +121,13 @@ export const MEASURED: Record<string, Measured> = {
     "winTime": 535
   },
   "c-stopwatch": {
-    "tier": "too hard",
+    "tier": "hard",
     "win": {
       "grunts": 0,
       "army": 0.4166666666666667,
-      "commander": 0.25
-    }
+      "commander": 0.8333333333333334
+    },
+    "winTime": 510
   },
   "c-gully": {
     "tier": "hard",
@@ -133,7 +136,7 @@ export const MEASURED: Record<string, Measured> = {
       "army": 0.25,
       "commander": 1
     },
-    "winTime": 314
+    "winTime": 317
   },
   "c-alleycat": {
     "tier": "medium",
@@ -151,7 +154,7 @@ export const MEASURED: Record<string, Measured> = {
       "army": 0,
       "commander": 1
     },
-    "winTime": 443
+    "winTime": 383
   },
   "c-stampede": {
     "tier": "easy",
@@ -169,7 +172,7 @@ export const MEASURED: Record<string, Measured> = {
       "army": 0,
       "commander": 1
     },
-    "winTime": 294
+    "winTime": 263
   },
   "c-reveille": {
     "tier": "easy",
