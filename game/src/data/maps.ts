@@ -2661,6 +2661,11 @@ export const MAPS: { custom: CustomMap[] } = {
         { when: { k: 'captured', id: 'yard' }, who: { k: 'new', from: 1, men: [{ k: 'rifle', n: 5 }, { k: 'mg', n: 1 }, { k: 'bazooka', n: 1 }] }, do: { k: 'attack', i: 4, j: 2 }, banner: ['Counter-attack', 'Armor for the Rail Yard'] },
         { when: { k: 'time', t: 240 }, who: { k: 'new', from: 0, men: [{ k: 'rifle', n: 5 }, { k: 'mg', n: 1 }, { k: 'bazooka', n: 1 }] }, do: { k: 'goal' } },
         { when: { k: 'time', t: 360 }, who: { k: 'new', from: 1, men: [{ k: 'rifle', n: 6 }, { k: 'mg', n: 1 }, { k: 'bazooka', n: 1 }, { k: 'tank', n: 1 }] }, do: { k: 'goal' }, banner: ['Last push', 'Tanks and rockets, both ends of town'] },
+        // a minute after an objective falls, whoever is left in the houses round it comes out for it: hidden there, they would hold up the win
+        { when: { k: 'after', step: 0, wait: 60 }, who: { k: 'squad', name: 'Market houses' }, do: { k: 'goal' } },
+        { when: { k: 'after', step: 1, wait: 60 }, who: { k: 'squad', name: 'Telegraph houses' }, do: { k: 'goal' } },
+        { when: { k: 'after', step: 2, wait: 60 }, who: { k: 'squad', name: 'Yard houses' }, do: { k: 'goal' } },
+        { when: { k: 'after', step: 2, wait: 60 }, who: { k: 'squad', name: 'Yard tank' }, do: { k: 'goal' } },
       ],
       entries: [{ x: 1400, y: 15 }, { x: 2385, y: 700 }],
       goal: { type: 'hold', survive: 600, road: 0, trucks: 3, need: 2, targets: [] },
