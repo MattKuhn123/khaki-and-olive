@@ -38,6 +38,8 @@ export interface Obstacle {
 export const CELL = 15
 /** How far from the middle of a cell its short list of obstacles reaches (see World.nearOb). */
 const NEAR = 45
+/** The farthest an obstacle marks the grid (hard cover, in World.rebuildRegion): keep it at least as big as every distance there. */
+const MARK = 20
 type StanceCost = 'aggressive' | 'cautious'
 
 export class World {
@@ -108,19 +110,26 @@ export class World {
     const gx0 = clamp(Math.floor(x0 / CELL) - 2, 0, GW - 1), gx1 = clamp(Math.ceil(x1 / CELL) + 2, 0, GW - 1)
     const gy0 = clamp(Math.floor(y0 / CELL) - 2, 0, GH - 1), gy1 = clamp(Math.ceil(y1 / CELL) + 2, 0, GH - 1)
     for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++) {
-      const i = gy * GW + gx, p = { x: gx * CELL + CELL / 2, y: gy * CELL + CELL / 2 }
-      let b = p.x > W - 4 || p.y > H - 4 ? 1 : 0, sc = 0, cv = 0, hv = 0, mn = 0, wr = 0, tr = 0
-      for (const o of this.ob) {
-        const d = edgeDist(p, o)
-        if (o.k === 'mines') { if (d < 6) mn = o.secret && mn !== 1 ? 2 : 1; continue }
-        if (o.k === 'wire') { if (d < 7) wr = 1; continue }
-        if (o.k === 'traps') { if (d < 9) tr = 1; continue }
-        if (o.block && d < 7) b = 1
-        if (o.enter && d < 9) hv = 1
-        if (o.k === 'scrub' && d < -2) sc = 1
-        if (o.cover === 'hard' && d < 20) cv = 1
+      const i = gy * GW + gx
+      this.blocked[i] = gx * CELL + CELL / 2 > W - 4 || gy * CELL + CELL / 2 > H - 4 ? 1 : 0
+      this.scrubG[i] = this.coverG[i] = this.heavyG[i] = this.mineG[i] = this.wireG[i] = this.trapG[i] = 0
+    }
+    // Each obstacle only marks the cells near it: asking every cell about every obstacle took seconds
+    // on a phone for a big map (the wait before the briefing).
+    for (const o of this.ob) {
+      const r = o.c ? o.r : 0, w = o.c ? 0 : o.w, h = o.c ? 0 : o.h
+      const ax = Math.max(gx0, Math.floor((o.x - r - MARK) / CELL)), bx = Math.min(gx1, Math.floor((o.x + w + r + MARK) / CELL))
+      const ay = Math.max(gy0, Math.floor((o.y - r - MARK) / CELL)), by = Math.min(gy1, Math.floor((o.y + h + r + MARK) / CELL))
+      for (let gy = ay; gy <= by; gy++) for (let gx = ax; gx <= bx; gx++) {
+        const i = gy * GW + gx, d = edgeDist({ x: gx * CELL + CELL / 2, y: gy * CELL + CELL / 2 }, o)
+        if (o.k === 'mines') { if (d < 6) this.mineG[i] = o.secret && this.mineG[i] !== 1 ? 2 : 1; continue }
+        if (o.k === 'wire') { if (d < 7) this.wireG[i] = 1; continue }
+        if (o.k === 'traps') { if (d < 9) this.trapG[i] = 1; continue }
+        if (o.block && d < 7) this.blocked[i] = 1
+        if (o.enter && d < 9) this.heavyG[i] = 1
+        if (o.k === 'scrub' && d < -2) this.scrubG[i] = 1
+        if (o.cover === 'hard' && d < 20) this.coverG[i] = 1
       }
-      this.blocked[i] = b; this.scrubG[i] = sc; this.coverG[i] = cv; this.heavyG[i] = hv; this.mineG[i] = mn; this.wireG[i] = wr; this.trapG[i] = tr
     }
   }
 
