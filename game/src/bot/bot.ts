@@ -22,6 +22,9 @@ export interface GameResult { seed: number; style: BotStyle; result: 'win' | 'lo
 
 /** watch: called with the new sim before play starts (the map lab counts where men fall). */
 /** plan: a player plan written in the map lab plays instead of the bot (style is then only a label). */
+/** With this many enemies alive at once a bot game is called off as not won. Where the enemy keeps coming without
+ *  end (Last Light), a bot that can't win would otherwise play on for many minutes against a thousand men. */
+export const OVERRUN = 400
 export function runBotGame(mission: MissionDef, seed: number, style: BotStyle, maxTime = 30 * 60, watch?: (sim: Sim) => void, plan?: Plan): GameResult {
   const powers: PowerId[] = plan ? mission.standardPowers : style === 'commander' ? mission.standardPowers : []
   const sim = new Sim(mission, { seed, powers, events: false, ...(!plan && style === 'grunts' ? { onlyRifles: true } : {}) })
@@ -29,7 +32,10 @@ export function runBotGame(mission: MissionDef, seed: number, style: BotStyle, m
   const bot = plan ? new PlanBot(sim, plan) : new Bot(sim, style)
   while (!sim.over && sim.t < maxTime) {
     sim.tick()
-    if (Math.floor(sim.t * 2) !== Math.floor((sim.t - 1 / 60) * 2)) bot.think()
+    if (Math.floor(sim.t * 2) !== Math.floor((sim.t - 1 / 60) * 2)) {
+      bot.think()
+      if (sim.units.length > OVERRUN && sim.units.filter(u => u.alive && u.side === 'olive').length >= OVERRUN) break
+    }
   }
   return {
     seed, style, result: sim.over ? sim.over.result : 'timeout', time: sim.t,

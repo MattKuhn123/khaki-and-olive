@@ -1,10 +1,11 @@
 name: Balance check
 
-# The bots play every mission (about 35 minutes for the full run), so this never blocks a send or a merge.
+# The bots play every mission, dealt out over several machines, so this never blocks a send or a merge.
 # It runs in the background after game changes land on main, or when started by hand (Actions tab ->
-# Balance check -> Run workflow). When done it opens (or updates) a "Balance badges" pull request that
-# holds the new src/data/measured.ts and the rebuilt lab pages, and puts the full report on it.
-# A newer run cancels an older one. Changes that cannot alter a fight (wording, art, music, HUD...) don't start it.
+# Balance check -> Run workflow). When done it puts the new src/data/measured.ts and the rebuilt lab pages in
+# the game through a "Balance badges" pull request it merges itself (Matt, 2026-12-22), with the full report on it.
+# A running check always finishes; changes that land meanwhile are measured together by one more check after it.
+# Changes that cannot alter a fight (wording, art, music, HUD...) don't start it.
 
 on:
   workflow_dispatch:
@@ -38,26 +39,60 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  pages: write # ask for a site build after merging
+  actions: read # wait for a lab send that is running
 
 concurrency:
   group: balance
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   BRANCH: balance-badges
   GH_TOKEN: ${{ github.token }}
 
 jobs:
-  balance:
+  play:
+    name: Bots play (machine ${{ matrix.machine }})
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        machine: [1, 2, 3, 4, 5]
+    defaults:
+      run:
+        working-directory: game
+    steps:
+      # every machine plays the same version: the one that started the check
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: game/package-lock.json
+      - run: npm ci
+      - name: Play this machine's share of the games
+        env:
+          GAMES: ${{ github.event.inputs.games || 12 }}
+        run: npm run balance -- "$GAMES" --machine ${{ matrix.machine }}/5 --out /tmp/games
+      - uses: actions/upload-artifact@v4
+        with:
+          name: games-${{ matrix.machine }}
+          path: /tmp/games
+          retention-days: 3
+
+  badges:
+    name: Put the new badges in
+    needs: play
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: game
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
@@ -65,27 +100,54 @@ jobs:
           cache: npm
           cache-dependency-path: game/package-lock.json
       - run: npm ci
-      - name: Bots play every mission
-        run: npm run balance -- "${{ github.event.inputs.games || 12 }}" > /tmp/balance.log 2>&1
-      - name: Rebuild the pages that show the badges
-        run: npm run build > /tmp/build.log 2>&1
-      - name: Open or update the Balance badges PR
+      - uses: actions/download-artifact@v4
+        with:
+          path: /tmp/games
+          merge-multiple: true
+      - name: Write the report and the badges
+        env:
+          GAMES: ${{ github.event.inputs.games || 12 }}
+        run: |
+          npm run balance -- "$GAMES" --from /tmp/games
+          cp balance-report.md /tmp/report.md
+          cp src/data/measured.ts /tmp/measured.ts
+          cat balance-report.md >> "$GITHUB_STEP_SUMMARY"
+          git checkout -- .
+      - name: Merge the badges
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           sha=$(git rev-parse --short HEAD)
-          cp balance-report.md /tmp/report.md
-          git checkout -- balance-report.md 2>/dev/null || true
-          git checkout -B "$BRANCH"
-          git add -A -- . ../play ../sfx ../units ../hud ../powers ../maps ../campaign ../title ../theme ../music ../radio ../intel ../menus ../terrain ../charity $(for d in src/packs/*/; do [ -d "$d" ] && printf '../%s ' "$(basename "$d")"; done)
-          if git diff --cached --quiet; then echo "Badges unchanged."; exit 0; fi
-          git commit -q -m "Balance badges measured on $sha"
-          git push --force origin "$BRANCH"
-          { echo "Bots re-measured every mission on main at $sha. Merging only updates the badges in the campaign and map labs."; echo; echo '<details><summary>Balance report</summary>'; echo; cat /tmp/report.md; echo; echo '</details>'; } > /tmp/body.md
-          pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=${GITHUB_REPOSITORY_OWNER}:$BRANCH" --jq '.[0].number // empty')
-          if [ -z "$pr" ]; then
-            pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f head="$BRANCH" -f base=main -f title="Balance badges" -F body=@/tmp/body.md --jq .number)
-            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$pr/assignees" -f "assignees[]=$GITHUB_REPOSITORY_OWNER" > /dev/null || true
-          else
-            gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$pr" -F body=@/tmp/body.md > /dev/null
-          fi
+          { echo "Bots played every mission at $sha. This only updates the badges in the campaign and map labs. It merges itself."; echo; echo '<details><summary>Balance report</summary>'; echo; cat /tmp/report.md; echo; echo '</details>'; } > /tmp/body.md
+          # the badges go on top of today's main; if main moves while the pages build, start again from there
+          for try in 1 2 3; do
+            # a lab send only merges when main stands still, so let one that is running go first
+            for wait in $(seq 20); do
+              busy=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/lab-settings.yml/runs?per_page=10" --jq '[.workflow_runs[] | select(.status != "completed")] | length')
+              [ "$busy" = 0 ] && break; sleep 30
+            done
+            git fetch -q origin main
+            git checkout -q -f -B "$BRANCH" origin/main
+            cp /tmp/measured.ts src/data/measured.ts
+            if git diff --quiet; then echo "Badges unchanged."; exit 0; fi
+            npm ci > /dev/null
+            npm run typecheck
+            npm test > /tmp/tests.log 2>&1 || { tail -n 60 /tmp/tests.log; exit 1; }
+            npm run build > /tmp/build.log 2>&1 || { tail -n 60 /tmp/build.log; exit 1; }
+            git add -A -- . ../play ../sfx ../units ../hud ../powers ../maps ../campaign ../title ../theme ../music ../radio ../intel ../menus ../terrain ../charity $(for d in src/packs/*/; do [ -d "$d" ] && printf '../%s ' "$(basename "$d")"; done)
+            git commit -q -m "Balance badges measured on $sha"
+            git push -q --force origin "$BRANCH"
+            pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=${GITHUB_REPOSITORY_OWNER}:$BRANCH" --jq '.[0].number // empty')
+            if [ -z "$pr" ]; then pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f head="$BRANCH" -f base=main -f title="Balance badges" -F body=@/tmp/body.md --jq .number)
+            else gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$pr" -F body=@/tmp/body.md > /dev/null; fi
+            for ask in 1 2 3 4 5; do
+              sleep 5
+              [ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$(git rev-parse origin/main)" ] || { echo "main moved, starting again from it"; continue 2; }
+              if gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$pr/merge" -f merge_method=merge -f sha="$(git rev-parse HEAD)" > /dev/null; then
+                # merges made by an Action's own token don't set off a site build
+                gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" > /dev/null || echo "::warning::Couldn't ask GitHub Pages for a build."
+                echo "Merged as #$pr."; exit 0
+              fi
+            done
+          done
+          echo "::error::The badges are ready in pull request #$pr but couldn't be merged."; exit 1

@@ -163,7 +163,8 @@ A pack is another version of the game on the same engine (a sci-fi or a medieval
 Bots play every mission many times with three toolkits (riflemen only, all units, all units and powers). A mission's **measured tier** is the first toolkit that wins most of its games: Easy, Medium or Hard. Missions should be won in 5 to 10 minutes.
 
 - **Badges** in the campaign lab come from [`game/src/data/measured.ts`](game/src/data/measured.ts).
-- The **Balance check** Action ([`.github/workflows/balance.yml`](.github/workflows/balance.yml)) runs after any change that can alter a fight lands on `main` (about 35 minutes), then opens or updates a **Balance badges** pull request with the new badges and the full report. Merge it to update the badges. You can also start it by hand: Actions tab, Balance check, Run workflow.
+- The **Balance check** Action ([`.github/workflows/balance.yml`](.github/workflows/balance.yml)) runs after any change that can alter a fight lands on `main`. Five machines share the games, then the new badges merge themselves through a **Balance badges** pull request that holds the full report. A running check always finishes; whatever changed meanwhile is measured by one more check after it. You can also start it by hand: Actions tab, Balance check, Run workflow.
+- A game where 400 enemies are alive at once is called off as not won (`OVERRUN` in [`game/src/bot/bot.ts`](game/src/bot/bot.ts)), because on Last Light the enemy never stops coming.
 - Locally: `cd game && npm run balance -- 12` (games per toolkit per mission) writes [`game/balance-report.md`](game/balance-report.md) and `measured.ts`.
 - For one mission while you work on it, use the maps lab's bot report.
 - Targets (win time, win bar, difficulty tiers) live in the `difficulty` section of [`game/src/data/stats.ts`](game/src/data/stats.ts).
