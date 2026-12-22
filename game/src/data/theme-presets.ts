@@ -7,6 +7,8 @@ export const THEME_PRESETS: Record<'folder' | 'console' | 'parchment', Theme> = 
   folder: { ...THEME, panel: 'folder' },
   console: {
     panel: 'console',
+    pencil: { khaki: '#eaf8ff', olive: '#ff3b2e' },
+    shots: { glow: 1 },
     buttons: { shape: 'cut', finish: 'glow', corner: 4, border: 1, letters: 'caps' },
     battle: {
       khaki: '#d8e4ec', khakiDeep: '#6f8494', khakiLight: '#f2f8fb', olive: '#7a3a34', oliveDeep: '#4a1f1c', oliveLight: '#b0574c',
@@ -32,6 +34,8 @@ export const THEME_PRESETS: Record<'folder' | 'console' | 'parchment', Theme> = 
   },
   parchment: {
     panel: 'parchment',
+    pencil: { khaki: '#2f5d8a', olive: '#b0362a' },
+    shots: { glow: 0 },
     buttons: { shape: 'rounded', finish: 'embossed', corner: 3, border: 1, letters: 'asis' },
     battle: {
       khaki: '#b48a52', khakiDeep: '#6b4a26', khakiLight: '#d9b878', olive: '#5b6a3a', oliveDeep: '#3a4524', oliveLight: '#7d8c52',

@@ -18,7 +18,8 @@ type Tones = { col: string; deep: string; light: string; ink: string; tread: str
 export interface Pal extends Tones { side?: Team; own?: Pal; gear?: Record<keyof GearColors, Tones> }
 // team colors live in data/look.ts so the unit lab can tune them
 export const BASE_PAL: Record<'khaki' | 'olive' | 'ally', Pal> = { get khaki() { return LOOK.khaki }, get olive() { return LOOK.olive }, get ally() { return LOOK.ally } } as Record<'khaki' | 'olive' | 'ally', Pal>
-export const CHAR: Pal = { col: '#4a3c2a', deep: '#2b241b', light: '#5c4b34', ink: '#16120c', tread: '#221c15' }
+/** Burnt-out hulls. */
+export const CHAR: Pal = LOOK.char
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 const rnd = (a: number, b: number) => a + Math.random() * (b - a)
@@ -736,12 +737,16 @@ function vBlock(F: F3, c: number, s: number, pts: number[][], z0: number, z1: nu
     for (let i = 0; i < n; i++) { const fx = start + (((i * 4 + track.tread) % (l + 1)) + (l + 1)) % (l + 1); if (fx > x0 + l / 2 - 1) continue; const p1 = F(fx, y0 - w / 2, z1), p2 = F(fx, y0 + w / 2, z1); ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.stroke() }
   }
 }
-export function drawTank(hull: number, turret: number, P: Pal, tread: number, kick: number, melt = 0, TK: TankLook = LOOK.tank) { inSun(P, () => tankBody(hull, turret, P, tread, kick, melt, TK)) }
+export function drawTank(hull: number, turret: number, P: Pal, tread: number, kick: number, melt = 0, TK: TankLook = LOOK.tank) {
+  // a hull with pointed corners would grow long spikes where its outlines meet
+  const was = ctx.miterLimit; if (TK.hull) ctx.miterLimit = 1.8
+  try { inSun(P, () => tankBody(hull, turret, P, tread, kick, melt, TK)) } finally { if (TK.hull) ctx.miterLimit = was }
+}
 function tankBody(hull: number, turret: number, P: Pal, tread: number, kick: number, melt: number, TK: TankLook) {
   const K = 0.5, ch = Math.cos(hull), sh = Math.sin(hull), hz = 1 - melt * 0.85
   const frame = (ox: number, oy: number, c: number, s: number): F3 => (fx, fy, z) => [ox + fx * c - fy * s, oy + (fx * s + fy * c) * K - z * hz]
   const pt = frame(0, 0, ch, sh), hullTop = 2 + 7 * TK.hullHeight, ts = TK.turretSize, far = ch >= 0 ? -1 : 1
-  const H = HULLS.tracked, T = TURRETS[TK.turret] ?? TURRETS.round
+  const H = HULLS[TK.hull ?? 'tracked'] ?? HULLS.tracked, T = TURRETS[TK.turret] ?? TURRETS.round
   const kit = (on: 'hull' | 'turret') => (Object.keys(TANK_KIT) as (keyof TankLook)[]).filter(k => TK[k] && TANK_KIT[k].on === on).flatMap(k => TANK_KIT[k].shapes)
   const track = { tread, wheels: TK.wheels, hz }
   // hull shapes; side = which copy of a paired shape (1 = as written, -1 = mirrored across the centreline)

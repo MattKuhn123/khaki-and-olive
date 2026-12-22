@@ -152,6 +152,7 @@
 .radio div.hq b{color:var(--pencil-o);font-weight:400}
 .radio div.old{opacity:1;background:var(--manila);color:#3a3020}
 .radio div.cue{background:var(--khaki);color:var(--ink);border-left:0}
+.radio div.cue b{color:inherit}
 /* Each line's kind stamp: a tiny picture in its own ink, so you know what a line is about without reading it. */
 .radio .rk{display:inline-block;width:1.05em;height:1.05em;margin-right:.4em;vertical-align:-.17em;font-style:normal}
 .radio .rk svg{display:block;width:100%;height:100%}

@@ -6,9 +6,12 @@
 // Parallax (Matt 2026-12-08): the battle is frozen mid-action and the camera slowly pans across
 // it. The scene is painted ONCE into depth layers (sky, far mesas, olive ridge, mid dune, near
 // charge, foreground wire); ui/scene-paint.ts paints and slides them, for the chapter films too.
+import { THEME } from '../data/theme'
 import * as F from '../render/figures'
 import { TITLE, type TitleSettings } from '../data/title'
-import { khaki as kh, olive as ol, paintLayers, rng, put, ridge, dune, smoke, plane, tracer, burst, flash, sandbags, blownApart, type Base, type PaintLayer } from './scene-paint'
+import { khaki as kh, foe, foeTank, paintLayers, rng, put, ridge, dune, smoke, plane, tracer, burst, flash, sandbags, blownApart, type Base, type PaintLayer } from './scene-paint'
+/** Shots in the painted scene: tracer yellow, or the sides' own beam colours when a game's shots glow. */
+const SHOT = THEME.shots.glow ? { khaki: THEME.battle.tracerKhaki, olive: THEME.battle.tracerOlive } : { khaki: '#ffe3a0', olive: '#ff9b6a' }
 
 const TAU = Math.PI * 2
 /** The settings in use: src/data/title.ts, or the title lab's while it tunes them. */
@@ -99,22 +102,22 @@ const LAYERS: Layer[] = [
       // a burning olive wreck, sagging
       const wx = Lw * 0.22, wy = hz + 40 * u
       smoke(g, wx, wy - 8 * u, 120 * u, 16 * u, 2, true)
-      put(g, wx, wy, tk * 0.9, false, () => F.drawTank(Math.PI - 0.6, Math.PI + 0.4, F.CHAR, 0, 0, 0.45))
+      put(g, wx, wy, tk * 0.9, false, () => foeTank(Math.PI - 0.6, Math.PI + 0.4, 0, 0.45, F.CHAR))
       // live olive tanks, one taking a hit, one firing
       const tx = Lw * (portrait ? 0.7 : 0.66), ty = hz + 36 * u
-      put(g, tx, ty, tk, false, () => F.drawTank(Math.PI - 0.25, Math.PI - 0.1, ol(), 0, 0))
+      put(g, tx, ty, tk, false, () => foeTank(Math.PI - 0.25, Math.PI - 0.1))
       burst(g, tx - 92 * u, ty - 6 * u, 46 * u)
       flash(g, tx - 62 * u, ty - 24 * u, 14 * u)
       const t2 = Lw * 0.9
-      put(g, t2, hz + 44 * u, tk * 1.05, false, () => F.drawTank(Math.PI + 0.2, Math.PI - 0.15, ol(), 0, 2))
+      put(g, t2, hz + 44 * u, tk * 1.05, false, () => foeTank(Math.PI + 0.2, Math.PI - 0.15, 2))
       flash(g, t2 - 70 * u, hz + 24 * u, 18 * u)
       // sandbags and olive riflemen behind them, small with distance
       for (const [fx, fy] of [[0.42, 54], [0.47, 58], [0.52, 50], [0.78, 52], [0.83, 56]] as const) {
-        put(g, Lw * fx, hz + fy * u, 2.4 * u, true, () => F.figure('rifleAim', 'side', false, ol()))
+        put(g, Lw * fx, hz + fy * u, 2.4 * u, true, () => foe('rifleAim'))
         flash(g, Lw * fx - 16 * u, hz + (fy - 8) * u, 4 * u)
         sandbags(g, Lw * fx - 6 * u, hz + (fy + 2) * u, 2.4 * u)
       }
-      put(g, Lw * 0.36, hz + 62 * u, 2.4 * u, true, () => F.figure('mg', 'side', true, ol()))
+      put(g, Lw * 0.36, hz + 62 * u, 2.4 * u, true, () => foe('mg', true))
       flash(g, Lw * 0.36 - 20 * u, hz + 58 * u, 5 * u)
     },
   },
@@ -131,11 +134,11 @@ const LAYERS: Layer[] = [
       }
       // tracers to and from the ridge
       g.lineCap = 'round'
-      tracer(g, Lw * 0.12, dy + 40 * u, Lw * 0.4, hz + 40 * u, '#ffe3a0', u)
-      tracer(g, Lw * 0.3, dy + 30 * u, Lw * 0.6, hz + 30 * u, '#ffe3a0', u)
-      tracer(g, Lw * 0.62, dy + 50 * u, Lw * 0.85, hz + 36 * u, '#ffe3a0', u)
-      tracer(g, Lw * 0.5, hz + 50 * u, Lw * 0.28, dy + 30 * u, '#ff9b6a', u)
-      tracer(g, Lw * 0.8, hz + 54 * u, Lw * 0.6, dy + 40 * u, '#ff9b6a', u)
+      tracer(g, Lw * 0.12, dy + 40 * u, Lw * 0.4, hz + 40 * u, SHOT.khaki, u)
+      tracer(g, Lw * 0.3, dy + 30 * u, Lw * 0.6, hz + 30 * u, SHOT.khaki, u)
+      tracer(g, Lw * 0.62, dy + 50 * u, Lw * 0.85, hz + 36 * u, SHOT.khaki, u)
+      tracer(g, Lw * 0.5, hz + 50 * u, Lw * 0.28, dy + 30 * u, SHOT.olive, u)
+      tracer(g, Lw * 0.8, hz + 54 * u, Lw * 0.6, dy + 40 * u, SHOT.olive, u)
       // a rocket on its way to the tank
       const rx = Lw * (portrait ? 0.6 : 0.56), ry = hz + 62 * u
       g.fillStyle = 'rgba(220,210,190,.5)'; for (let i = 0; i < 9; i++) { g.beginPath(); g.arc(rx - i * 12 * u, ry + i * 4 * u, (3 + i * 1.3) * u, 0, TAU); g.fill() }

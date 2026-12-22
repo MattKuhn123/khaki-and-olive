@@ -73,6 +73,10 @@ export const THEME = {
     ghost: '#9fb7c9', // where an enemy was last seen
     mapEdge: '#141510', // beyond the map's edge
   },
+  /** The hand-drawn marks on the briefing map: yours and the enemy's. */
+  pencil: { khaki: '#2f5d8a', olive: '#b0362a' },
+  /** Shots in flight: how strongly each streak glows (0 = a plain thin tracer, 1 = a bright energy bolt). */
+  shots: { glow: 0 },
   /** The shape of the menus and panels: 'folder' (manila folders, stamps, grease pencil),
    *  'console' (glass screens, cut corners, glow) or 'parchment' (old paper, wax seals). */
   panel: 'folder' as PanelStyle,

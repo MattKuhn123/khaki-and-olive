@@ -41,6 +41,7 @@ export type IconShape = 'circle' | 'square' | 'triangle' | 'diamond' | 'pill' | 
 export type IconMark = 'none' | 'rifle' | 'rifles' | 'mgun' | 'bazooka' | 'rocket' | 'flamer' | 'tank' | 'truck' | 'mortar' | 'grenade' | 'helmet' | 'shovel' | 'dot' | 'dots' | 'ring' | 'bar' | 'flame' | 'gun' | 'star' | 'knife' | 'plus' | 'chevron' | 'bolt' | 'crosshair' | 'skull' | 'letter'
 export interface UnitIcon { shape: IconShape; mark: IconMark; letter: string }
 export interface TankLook {
+  hull?: string // hull shape, a key of HULLS in data/gear.ts; left out = tracked
   turret: string // turret shape, a key of TURRETS in data/gear.ts (round, box, or wedge = modern angled armor)
   turretSize: number
   barrelLength: number
@@ -55,6 +56,8 @@ export interface TankLook {
 const kit = (k: Partial<Kit>): Kit => ({ own: {}, parts: {}, hat: 'pot', pack: 'field', canteen: false, pouches: false, bandolier: false, crossbelts: false, radio: false, plates: false, kneepads: false, gun: '', gunLength: 1, gunThick: 1, bayonet: false, lean: 0, stride: 1, ...k })
 
 export const LOOK = {
+  /** Burnt-out tank hulls, in the battle and in painted scenes. */
+  char: { col: '#4a3c2a', deep: '#2b241b', light: '#5c4b34', ink: '#16120c', tread: '#221c15' },
   // plastic colors: body, darker shade (back limbs, guns), lighter shade (faces, icons), outline, tank treads
   khaki: { col: '#bfab7f', deep: '#86744f', light: '#d2c29b', ink: '#3b3120', tread: '#665639' } as TeamColors,
   // allies you don't command (loyal holdouts, other companies): blue-gray plastic
@@ -123,6 +126,9 @@ export const LOOK = {
     tank: { shape: 'pill', mark: 'tank', letter: '' },
     rifle: { shape: 'circle', mark: 'chevron', letter: '' },
   } as Record<string, UnitIcon>,
+  // painted scenes (title screen, chapter films): the unit each of the enemy's men and tanks is drawn as, for a
+  // game whose enemy has units of its own. Left out = the same unit as yours, in the enemy's colours.
+  foes: {} as Partial<Record<'rifle' | 'mg' | 'bazooka' | 'flame' | 'tank', string>>,
   tank: { turret: 'round', turretSize: 1, barrelLength: 1, barrelThick: 1, hullHeight: 1, wheels: 5, hatch: true, turretMg: false, skirts: false, smoke: false } as TankLook,
   // a tank with a look of its own, by unit id (the light tank), so changing it leaves the Tank alone; size multiplies the map size
   tankOwn: { ltank: { turret: 'wedge', turretSize: 1, barrelLength: 1.35, barrelThick: 0.55, hullHeight: 0.5, wheels: 8, hatch: false, turretMg: false, skirts: false, smoke: true, size: 1 } } as Record<string, TankLook & { size: number }>,

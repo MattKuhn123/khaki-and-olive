@@ -6,7 +6,7 @@
 // The theme (colours, fonts) is also written straight into play/index.html here, so the page never
 // flashes the wrong colours while the script loads.
 import { createHash } from 'node:crypto'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
@@ -80,11 +80,25 @@ export function packTheme(pack = packName()): Plugin {
     transformIndexHtml: { order: 'pre', async handler(html) {
       if (!html.includes('%THEME_')) return html
       const { tsImport } = await import('tsx/esm/api')
+      // the game's own name on the page (browser tab, home screen, top bar) comes from the pack's title screen
+      if (pack) {
+        const { first, second } = (await tsImport(packFile('title.ts', pack), import.meta.url)).TITLE.logo
+        html = html.replaceAll('Khaki and Olive', `${first} and ${second}`).replaceAll('Khaki &amp; Olive', `${first} &amp; ${second}`)
+      }
       const { THEME } = await tsImport(packFile('theme.ts', pack), import.meta.url)
       const css = await tsImport(join(ROOT, 'src', 'ui', 'theme-css.ts'), import.meta.url)
       const fonts = css.fontsHref(THEME)
       if (!fonts) html = html.replace(/<link [^>]*%THEME_FONTS%[^>]*>\n?/, '')
       return html.replace('%THEME_FONTS%', fonts).replace('%THEME_VARS%', css.themeCss(THEME)).replace('%THEME_TABLE%', THEME.colors.table).replace('%THEME_PANEL%', THEME.panel).replace('%THEME_BTN%', THEME.buttons.shape).replace('%THEME_BTN_FINISH%', THEME.buttons.finish).replace('%THEME_BTN_CASE%', THEME.buttons.letters)
     } },
+    // the installed app's name (public/manifest.webmanifest, copied next to the page)
+    async writeBundle(opts) {
+      const file = join(opts.dir ?? '', 'manifest.webmanifest')
+      if (!pack || !opts.dir || !existsSync(file)) return
+      const { tsImport } = await import('tsx/esm/api')
+      const { first, second } = (await tsImport(packFile('title.ts', pack), import.meta.url)).TITLE.logo
+      const m = JSON.parse(readFileSync(file, 'utf8'))
+      writeFileSync(file, JSON.stringify({ ...m, name: `${first} and ${second}`, short_name: `${first} & ${second}`, description: 'Real-time battles.' }, null, 2) + '\n')
+    },
   }
 }

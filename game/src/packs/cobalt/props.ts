@@ -1,0 +1,84 @@
+// Map props: things painted into the ground as quiet scenery (looks only: nobody can pick them out,
+// no radio or briefing mentions them, no marker, no prize). The map lab's Prop tool offers every one
+// here, and a pack lists its own (a crashed probe, a fallen statue...). Shape them in the unit lab's
+// Gear maker (Map props), and Send to game writes them back here.
+//
+// A prop is drawn from above, laid out for a size of 10: its shapes sit round (0, 0) with x to the
+// right and y down, and the whole drawing scales with the size the map gives it (a long one, like the
+// match or the groove, runs from x = -10 to 10, and its size is half its length). Shadows fall to
+// the south-east, like the rocks.
+// Shapes are the gear maker's (see gear.ts): slab (a round-ended stroke), bar (a square-ended stroke),
+// ball, box, ell, poly. Every width scales with the prop. o = opacity (1 = as the colour says).
+// Colours: any CSS colour, or one of the ground's own (so a prop sits right on every map):
+// ground (the bare ground), snow (snow on snowy ground, else bare ground), snowfall (snow, or nothing
+// where it doesn't snow), water, waterEdge, ripple, pools (marsh mud), reeds, shade (a soft shadow),
+// ink (an outline).
+import type { GearShape } from '../../data/gear'
+
+export interface PropPiece {
+  name: string // in the map lab's menu
+  /** the size the map lab allows, and starts it at: [smallest, largest, start] */
+  size: [number, number, number]
+  /** the ground it waits in the Prop tool for (one prop per ground at most) */
+  ground?: 'desert' | 'swamp' | 'alpine' | 'urban'
+  /** drawn along a line: its size is half its length, and the map lab turns it by its end */
+  long?: boolean
+  /** a ring: the map lab picks it by its rim only, so you can click things inside it */
+  hollow?: boolean
+  /** a word on it in the map lab */
+  note?: string
+  shapes: GearShape[]
+}
+
+export const PROPS: Record<string, PropPiece> = {
+  wreck: {
+    name: 'Crashed ship', size: [50, 170, 90], ground: 'desert',
+    shapes: [
+      { s: 'ell', p: [1, 3.2], rx: 11, ry: 3.6, c: 'shade', name: 'Shadow' },
+      { s: 'ell', p: [0, 0.6], rx: 11.4, ry: 4, c: 'rgba(60,24,24,.35)', name: 'Scorched ground' },
+      { s: 'poly', pts: [[-10, -0.8], [-6.4, -2.8], [1.4, -3.2], [6.4, -2], [9.8, 0.2], [6.2, 2.2], [0.8, 3], [-6.8, 2.6], [-9.4, 1]], c: '#8d99a3', line: 0.14, name: 'Hull' },
+      { s: 'poly', pts: [[-10, -0.8], [-6.4, -2.8], [1.4, -3.2], [6.4, -2], [9.8, 0.2], [-9.6, 0]], c: '#aeb9c1', name: 'Lit side' },
+      { s: 'poly', pts: [[-5.6, 2.6], [-8, 6.8], [-4.8, 6.4], [-0.6, 3]], c: '#6f7b86', line: 0.14, name: 'Wing' },
+      { s: 'poly', pts: [[-4, -3], [-6.6, -6], [-5, -6.2], [-0.8, -3.1]], c: '#7e8a94', line: 0.14, name: 'Broken wing' },
+      { s: 'poly', pts: [[4.4, -1.6], [7, -0.7], [6.8, 0.7], [4.4, 1.1]], c: '#1a2c3c', line: 0.12, name: 'Cockpit' },
+      { s: 'poly', pts: [[-3.6, -1.6], [-0.6, -2.2], [0.6, 0.4], [-1.4, 1.6], [-3.4, 0.6]], c: '#2a2428', line: 0.12, name: 'Torn hole' },
+      { s: 'slab', a: [-9.6, -0.2], b: [-9.6, 1], w: 1.1, c: '#3a3d44', name: 'Engine' },
+      { s: 'poly', pts: [[1.8, -3], [1.8, 2.8]], c: 'rgba(30,40,50,.5)', line: 0.14, open: true },
+      { s: 'poly', pts: [[-6, -2.6], [-6, 2.5]], c: 'rgba(30,40,50,.5)', line: 0.14, open: true },
+      { s: 'poly', pts: [[-9, 3.4], [-4, 2.2], [0, 3.6], [4, 2.8], [8.6, 2], [9.6, 4], [0, 5], [-9.4, 4.8]], c: 'ground', name: 'Drifted sand' },
+    ],
+  },
+  dish: {
+    name: 'Relay dish', size: [18, 60, 30],
+    shapes: [
+      { s: 'ell', p: [2, 3], rx: 10, ry: 5.6, c: 'shade', name: 'Shadow' },
+      { s: 'ball', p: [0, 0], r: 9.4, c: '#c3ccd2', line: 0.3 },
+      { s: 'ell', p: [0.6, 0.6], rx: 7, ry: 7, c: '#93a1ab', name: 'Bowl' },
+      { s: 'ell', p: [1.4, 1.4], rx: 3.6, ry: 3.6, c: '#76848f' },
+      { s: 'slab', a: [-5, 5], b: [1, 0], w: 0.7, c: '#46525e' },
+      { s: 'slab', a: [6, 4], b: [1, 0], w: 0.7, c: '#46525e' },
+      { s: 'ball', p: [1, 0], r: 1.3, c: '#7ff0ff', line: 0.2 },
+    ],
+  },
+  pod: {
+    name: 'Drop pod', size: [14, 46, 24],
+    shapes: [
+      { s: 'ell', p: [2.4, 3.2], rx: 9.6, ry: 6.4, c: 'shade', name: 'Shadow' },
+      { s: 'poly', pts: [[-8, -4], [-4, -8], [4, -8], [8, -4], [8, 4], [4, 8], [-4, 8], [-8, 4]], c: '#a9b5bd', line: 0.4, name: 'Shell' },
+      { s: 'poly', pts: [[-4.6, -2.4], [-2.4, -4.6], [2.4, -4.6], [4.6, -2.4], [4.6, 2.4], [2.4, 4.6], [-2.4, 4.6], [-4.6, 2.4]], c: '#5f86ad', line: 0.3, name: 'Hatch' },
+      { s: 'slab', a: [-1.6, 0], b: [1.6, 0], w: 1, c: '#7ff0ff' },
+    ],
+  },
+  spire: {
+    name: 'Rock fins', size: [24, 90, 46],
+    shapes: [
+      { s: 'poly', pts: [[-7, 2], [6, 7], [10, 5.6], [-2, 0]], c: 'shade', name: 'Shadow' },
+      { s: 'poly', pts: [[-9, 1.6], [-6.4, -5.8], [-4.2, -1], [-3, 2.4]], c: '#8c4630', line: 0.14 },
+      { s: 'poly', pts: [[-6.4, -5.8], [-4.2, -1], [-3, 2.4], [-5.4, 1.4]], c: '#6a3026' },
+      { s: 'poly', pts: [[-3.4, 3], [-0.6, -9], [2.4, -1.6], [3.4, 3.6]], c: '#a05237', line: 0.14 },
+      { s: 'poly', pts: [[-0.6, -9], [2.4, -1.6], [3.4, 3.6], [0.4, 2.8]], c: '#74362a' },
+      { s: 'poly', pts: [[3, 3.4], [6, -4], [8.4, 0.6], [9, 4]], c: '#8c4630', line: 0.14 },
+      { s: 'poly', pts: [[6, -4], [8.4, 0.6], [9, 4], [6.6, 3.2]], c: '#6a3026' },
+    ],
+  },
+}
