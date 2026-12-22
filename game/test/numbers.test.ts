@@ -455,6 +455,17 @@ describe('Support powers', () => {
     run(sim, STATS.powers.smoke.duration)
     expect(sim.los({ x: 450, y: 150 }, { x: 450, y: 450 })).toBe(true)
   })
+  it('a squad told to attack walks on through smoke until it can see, instead of waiting for it to clear', () => {
+    const sim = arena()
+    place(sim, 'olive', ['rifle', 'rifle'], 440, 150)
+    const sq = place(sim, 'khaki', ['rifle', 'rifle', 'rifle', 'rifle'], 420, 420)
+    sim.uavs.push({ x: 450, y: 200, r: 240, t0: 0, until: 99 }) // the enemy is marked the whole time, so the squad knows where he is
+    sim.smokes.push({ x: 450, y: 150, R: 78, t0: -1, until: 99, seed: 1 }) // and the cloud over him never clears
+    sim.spotOrder(sq, 450, 150, 60, undefined, true)
+    let fired = false
+    for (let i = 0; i < 20 * 60 && !fired; i++) { sim.tick(); fired = sq.members.some(m => m.lastFired > 0) }
+    expect(fired).toBe(true)
+  })
   it(`supply drop: patches up every khaki soldier within ${STATS.powers.supply.radius} px of the crate`, () => {
     const sim = arena()
     const near = place(sim, 'khaki', ['rifle'], 450 + STATS.powers.supply.radius - 10, 300).members[0]

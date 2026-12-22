@@ -241,8 +241,9 @@ export const STATS = {
   // Names, words, colours, sounds and HUD icons live in data/powers.ts (the powers lab tunes both).
   powers: {
     uav:    { kind: 'timer', cooldown: 15, firstReady: 0,  radius: 240, duration: 15 },
-    // fadeIn: the canister takes this long to bloom before it blocks sight.
-    smoke:  { kind: 'timer', cooldown: 10, firstReady: 0,  radius: 78, duration: 22, fadeIn: 1.2 },
+    // Smoke blocks sight both ways; squads told to attack walk on through it. Keep cooldown longer than fadeIn +
+    // duration, or one spot can stay smoked for good. fadeIn: how long the canister takes to bloom before it blocks sight.
+    smoke:  { kind: 'timer', cooldown: 35, firstReady: 0,  radius: 78, duration: 22, fadeIn: 1.2 },
     // fall: seconds the crate hangs under its chute.
     supply: { kind: 'timer', cooldown: 15, firstReady: 20, radius: 100, specialCooldownCut: 15, fall: 2.6 },
     // delay: first shell lands this long after the call; gap: seconds between shells.

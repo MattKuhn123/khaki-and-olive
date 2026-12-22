@@ -722,10 +722,11 @@ Regenerate with `npm run rulebook`.
 
 ## Support powers
 
-- ✓ Timer powers recharge on their own (first ready / cooldown): uav 0 s / 15 s, smoke 0 s / 10 s, supply 20 s / 15 s
+- ✓ Timer powers recharge on their own (first ready / cooldown): uav 0 s / 15 s, smoke 0 s / 35 s, supply 20 s / 15 s
 - ✓ Command-point powers cost: arty 3 CP, napalm 4 CP, para 4 CP, air 5 CP, heli 5 CP; after a call, that power can't be called again for 8 s
 - ✓ UAV: everything within 240 px is marked for 15 s
 - ✓ Smoke: a 78 px cloud that blocks sight for about 22 s
+- ✓ A squad told to attack walks on through smoke until it can see, instead of waiting for it to clear
 - ✓ Supply drop: patches up every khaki soldier within 100 px of the crate
 - ✓ Artillery: 7 shells scattered up to 70 px around the mark, each 130 damage across 44 px
 - ✓ Artillery spread is yours to pick: drag out from the mark to scatter the shells anywhere from 20 px (one spot) to 180 px (a whole area)
