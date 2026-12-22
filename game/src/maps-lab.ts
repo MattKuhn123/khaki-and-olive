@@ -35,6 +35,7 @@ import { deleteRecent, deleteReplay, describe as describeOrder, makeReplay, MAX_
 import type { Unit } from './sim/types'
 import ReportWorker from './maps-worker?worker&inline'
 import { mountLabNav } from './ui/lab-nav'
+import { labLink, labOpen, onLabOpen } from './ui/lab-link'
 import { smallEdits, wireSend, copySettings } from './ui/lab-send'
 import { briefingFor, drawBriefMap, marksSvg } from './ui/dossier'
 import { arrowPath, hitMark, markName, movedMark, noteBox, resizedMark, sizeHandleOf, type MarkHit } from './ui/marks-edit'
@@ -1151,6 +1152,52 @@ function wireDots(pts: Pt[], s: Sel) {
 // the goal, attack or defend a sector, mortars). Sectors are picked by clicking the map.
 /** waiting for a map click to set a step's sector */
 let olivePick: { step: number; part: 'when' | 'do' } | null = null
+/** the one step whose settings are showing: every other step is a single line */
+let oliveOpen: { mid: Mid; step: number } | null = null
+/** When each step goes on the clock, in seconds (null: it waits on something that happens in the battle). */
+function oliveClock(S: OliveStep[]): (number | null)[] {
+  const at = (i: number, seen: number[]): number | null => {
+    const w = S[i]?.when
+    if (!w || seen.includes(i)) return null
+    if (w.k === 'time') return w.t
+    if (w.k !== 'after') return null
+    const t = at(w.step, [...seen, i]); return t === null ? null : t + w.wait
+  }
+  return S.map((_, i) => at(i, []))
+}
+/** What a step waits for, in a few words (nothing for a plain time: the clock says it). */
+function whenWord(w: OliveWhen): string {
+  const c = C()
+  if (w.k === 'after') return `${w.wait} s after step ${w.step + 1}`
+  if (w.k === 'wiped') return `Step ${w.step + 1}'s olive all dead`
+  if (w.k === 'captured') return `Khaki takes ${c.points.find(q => q.id === w.id)?.name ?? 'an objective'}`
+  if (w.k === 'entered') return `Khaki enters ${secWord(w)}`
+  if (w.k === 'targets') return `${w.n} target${w.n === 1 ? '' : 's'} blown`
+  return ''
+}
+/** Who a step sends and what they do, in one line. */
+function stepWord(st: OliveStep): string {
+  const c = C(), who = st.who, d = st.do
+  const on = 'i' in d && d.i != null && d.j != null ? secWord(d as { i: number; j: number }) : ''
+  if (d.k === 'mortar') return `Mortars on ${on || 'the goal'}`
+  const men = who?.k === 'new' ? forceMen(who).filter(e => e.n > 0).map(e => `${e.n}× ${STATS.units[e.k]?.name ?? e.k}`).join(', ') || 'nobody'
+    : who?.k === 'squad' ? who.name : who?.k === 'step' ? `Step ${who.step + 1}'s olive` : 'Every placed squad'
+  const how = who?.k === 'new' ? ` · ${who.truck ? 'by truck, ' : ''}entry ${(c.entries[who.from] ? who.from : 0) + 1}` : ''
+  return `${men}${how}${d.k === 'goal' ? '' : ` · ${d.k} ${on}`}${st.mortars ? ' · mortars' : ''}`
+}
+/** Every step on one strip of time, to see the gaps and jump to one. */
+function oliveStrip(S: OliveStep[], clock: (number | null)[]): string {
+  const ts = clock.filter((t): t is number => t !== null); if (ts.length < 2) return ''
+  const end = Math.max(60, ...ts), every = [60, 120, 300, 600, 1200].find(e => end / e <= 6) ?? 1800, x = (t: number) => 2 + (t / end) * 96
+  const size = (st: OliveStep) => st.who?.k === 'new' ? forceMen(st.who).reduce((a, e) => a + e.n, 0) : 0
+  const most = Math.max(1, ...S.map(size))
+  const wide = Math.max(2, Math.min(8, Math.floor(250 / ts.length)))
+  let h = `<div class="ostrip" role="group" aria-label="Steps on the clock">`
+  for (let t = 0; t <= end; t += every) h += `<i style="left:${x(t)}%">${mmss(t)}</i>`
+  S.forEach((st, i) => { const t = clock[i]; if (t !== null) h += `<button type="button" data-oopen="${i}" class="${isOpen(i) ? 'on' : ''}" style="left:${x(t)}%;width:${wide}px;height:${Math.round(8 + 20 * Math.sqrt(size(st) / most))}px" title="Step ${i + 1}, ${mmss(t)}: ${esc(stepWord(st))}" aria-label="Step ${i + 1} at ${mmss(t)}"></button>` })
+  return h + `</div>`
+}
+const isOpen = (i: number) => oliveOpen?.mid === mid && oliveOpen.step === i
 /** how many fresh forces come in at entry i */
 const forcesAt = (c: CustomMap, i: number) => oliveSteps(c).filter(st => st.who?.k === 'new' && (c.entries[st.who.from] ? st.who.from : 0) === i).length
 const O_WHEN: [OliveWhen['k'], string][] = [['time', 'At a time'], ['after', 'After another step'], ['captured', 'When khaki takes an objective'], ['entered', 'When khaki enters a sector'], ['targets', 'When targets are blown'], ['wiped', "When a step's olive is wiped out"]]
@@ -1206,21 +1253,33 @@ function oliveRow(st: OliveStep, i: number, n: number, was: OliveStep | undefine
   if (d.k === 'attack' || d.k === 'defend') dp = pick('do', secWord(d))
   else if (d.k === 'mortar') dp = d.i != null && d.j != null ? `${pick('do', `on ${secWord(d as { i: number; j: number })}`)} <button class="pk" data-ogoal="${i}" title="Shell the goal instead">goal</button>` : `on the goal ${pick('do', 'or a sector')}`
   return `<div class="step ${olivePick?.step === i ? 'picking' : ''} ${!same(st, was) ? 'changed' : ''}" data-i="${i}" ${!same(st, was) ? 'style="border-left:3px solid var(--alert)"' : ''}>
-    <div class="sh"><b>${i + 1}</b><span class="sp"></span><button data-omv="${i}:-1" ${i === 0 ? 'disabled' : ''} aria-label="Move up">↑</button><button data-omv="${i}:1" ${i === n - 1 ? 'disabled' : ''} aria-label="Move down">↓</button><button data-odel="${i}" aria-label="Delete step">✕</button></div>
     <div class="sl"><span class="lb">When</span><select data-opart="when">${O_WHEN.filter(([k]) => k !== 'targets' || c.goal.type === 'destroy' || w.k === 'targets').map(([k, l]) => opt(k, l, w.k === k)).join('')}</select><span class="pp" data-opp="when">${wp}</span></div>
     ${d.k !== 'mortar' ? `<div class="sl"><span class="lb">Who</span><select data-opart="who">${O_WHO.map(([k, l]) => opt(k, l, who?.k === k)).join('')}</select><span class="pp" data-opp="who" style="flex-wrap:wrap;row-gap:4px">${hp}</span></div>` : ''}
     <div class="sl"><span class="lb">Do</span><select data-opart="do">${O_DO.map(([k, l]) => opt(k, l, d.k === k)).join('')}</select><span class="pp" data-opp="do">${dp}</span></div>
     <div class="sl"><span class="lb">Say</span><input data-ob="0" placeholder="${who?.k === 'new' ? 'Headline (empty: the game picks)' : 'Headline (empty: none)'}" value="${esc(st.banner?.[0] ?? '')}" style="width:150px"><input data-ob="1" placeholder="Line under it" value="${esc(st.banner?.[1] ?? '')}" style="flex:1;min-width:120px"></div>
+    <div class="btns"><button data-ocopy="${i}">Copy step</button><button data-odel="${i}">Delete step</button></div>
   </div>`
+}
+/** A step as one line on the timeline; the open one shows its settings underneath. */
+function oliveLine(st: OliveStep, i: number, n: number, was: OliveStep | undefined, at: number | null) {
+  const open = isOpen(i), w = whenWord(st.when)
+  return `<div class="oline ${open ? 'open' : ''} ${!same(st, was) ? 'changed' : ''}">
+    <button type="button" class="ol" data-oopen="${i}" aria-expanded="${open}"><span class="ot">${at !== null ? mmss(at) : ''}</span><b>${i + 1}</b><span class="ow">${w ? `<small>${esc(w)}</small>` : ''}${esc(stepWord(st))}${st.banner?.[0] ? `<small class="say">“${esc(st.banner[0])}”</small>` : ''}</span></button>
+    ${open ? oliveRow(st, i, n, was) : ''}</div>`
 }
 function olivePane() {
   const pane = $('pane')
   const c = C(), was = DEFof() as CustomMap | undefined, S = (c.olive ??= oliveSteps(c)), W0 = was ? oliveSteps(was) : []
-  let h = `<h3>Olive steps</h3><p class="note">What olive does, and when. Each step waits for its moment, then gives its order once. A fresh force walks in at its entry (drag entries on the map; Truck: rides in from the north edge, five to a truck; Mortars: shells land where it's going). Go for the goal: ${c.goal.type === 'escort' ? 'hunt the convoy' : c.goal.type === 'destroy' ? 'guard the targets' : 'the objectives khaki holds, or the khaki start'}. Times are minutes:seconds in.${c.goal.type === 'hold' ? ' Hold is won once every step due on the clock has gone and the olive it brought is dead; a step waiting on something khaki never did doesn\'t count.' : ''}</p>`
+  const clock = oliveClock(S), timed = S.map((_, i) => i).filter(i => clock[i] !== null).sort((a, b) => clock[a]! - clock[b]! || a - b), events = S.map((_, i) => i).filter(i => clock[i] === null)
+  const lines = (l: number[]) => `<div class="olines">${l.map(i => oliveLine(S[i], i, S.length, W0[i], clock[i])).join('')}</div>`
+  let h = `<h3>Olive steps</h3><p class="note">What olive does, and when. Click a step to change it.</p>`
   const probs = oliveProblems(c)
   if (probs.length) h += `<p class="warn">${probs.map(esc).join(' · ')}</p>`
-  h += `<div class="steps">${S.map((st, i) => oliveRow(st, i, S.length, W0[i])).join('')}</div>`
+  h += oliveStrip(S, clock)
+  if (timed.length) h += lines(timed)
+  if (events.length) h += `<h3>When something happens</h3>` + lines(events)
   h += `<div class="btns" style="margin-top:6px"><button id="addStep">Add a step</button></div>`
+  h += `<details class="help"><summary>How steps work</summary><p class="note">Each step waits for its moment, then gives its order once. A fresh force walks in at its entry (drag entries on the map) and goes for ${c.goal.type === 'escort' ? 'the convoy' : c.goal.type === 'destroy' ? 'the targets, to guard them' : 'the objectives khaki holds, or the khaki start'} unless the step says otherwise. Truck: rides in from the north edge, five to a truck. Mortars: shells land where it's going. Times are minutes:seconds in.${c.goal.type === 'hold' ? ' Hold is won once every step due on the clock has gone and the olive it brought is dead; a step waiting on something khaki never did doesn\'t count.' : ''}</p></details>`
   h += num('osq', 'Men per squad when a force walks in', c.waveSquad ?? 6, { min: 1, max: 20, was: was ? was.waveSquad ?? 6 : undefined, help: 'A bigger force splits into squads this size. Trucks carry five each.' })
   h += `<h3>Mortar barrage</h3><div class="row ${was && was.barrage !== c.barrage ? 'changed' : ''}"><label for="obar">Olive mortars start at<small>Minutes:seconds in, then every 80 to 110 s, on ${c.goal.type === 'escort' ? 'the lead truck' : 'what khaki holds'}. Empty: none.</small></label><input id="obar" class="t" value="${c.barrage != null ? mmss(c.barrage) : ''}" placeholder="none" style="width:84px"></div>`
   const sap = c.crossings.filter(q => q.sappers)
@@ -1228,12 +1287,12 @@ function olivePane() {
   h += `<h3>Olive on the map at the start</h3>` + garrisonList(false)
   if (c.garrisons.some(g => g.ally)) h += `<h3>Allies (they fight on their own)</h3>` + garrisonList(true)
   pane.innerHTML = h
-  const redo = () => { changed(false); buildPane() }
+  const redo = () => { changed(false); buildPane(); $('pane').querySelector('.oline.open')?.scrollIntoView({ block: 'nearest' }) }
   $('addStep').addEventListener('click', () => {
     const l = S[S.length - 1]
     S.push(l ? { ...clone(l), when: l.when.k === 'time' ? { k: 'time', t: l.when.t + 60 } : clone(l.when), banner: undefined } : { when: { k: 'time', t: 120 }, who: newOWho('new', 0), do: { k: 'goal' } })
     if (!S[S.length - 1].banner) delete S[S.length - 1].banner
-    redo()
+    oliveOpen = { mid, step: S.length - 1 }; redo()
   })
   // step numbers other steps point at follow a move or a delete
   const renumber = (f: (k: number) => number | null) => {
@@ -1242,12 +1301,18 @@ function olivePane() {
       if (st.who?.k === 'step') { const k = f(st.who.step); if (k == null) st.who = { k: 'garrisons' }; else st.who.step = k }
     }
   }
-  pane.querySelectorAll<HTMLElement>('[data-omv]').forEach(b => b.addEventListener('click', () => {
-    const [i, dir] = b.dataset.omv!.split(':').map(Number), j = i + dir
-    ;[S[i], S[j]] = [S[j], S[i]]; renumber(k => (k === i ? j : k === j ? i : k)); olivePick = null; redo()
+  pane.querySelectorAll<HTMLElement>('[data-oopen]').forEach(b => b.addEventListener('click', () => {
+    const i = Number(b.dataset.oopen), strip = !b.classList.contains('ol')
+    oliveOpen = isOpen(i) && !strip ? null : { mid, step: i }; olivePick = null; buildPane()
+    const now = $('pane').querySelector<HTMLElement>(`.ol[data-oopen="${i}"]`)
+    now?.focus({ preventScroll: true }); if (oliveOpen) now?.parentElement!.scrollIntoView({ block: strip ? 'center' : 'nearest' })
+  }))
+  pane.querySelectorAll<HTMLElement>('[data-ocopy]').forEach(b => b.addEventListener('click', () => {
+    S.push(clone(S[Number(b.dataset.ocopy)])); oliveOpen = { mid, step: S.length - 1 }; olivePick = null; redo()
+    $('pane').querySelector('.oline.open')?.scrollIntoView({ block: 'nearest' })
   }))
   pane.querySelectorAll<HTMLElement>('[data-odel]').forEach(b => b.addEventListener('click', () => {
-    const i = Number(b.dataset.odel); S.splice(i, 1); renumber(k => (k === i ? null : k > i ? k - 1 : k)); olivePick = null; redo()
+    const i = Number(b.dataset.odel); S.splice(i, 1); renumber(k => (k === i ? null : k > i ? k - 1 : k)); olivePick = null; oliveOpen = null; redo()
   }))
   pane.querySelectorAll<HTMLElement>('[data-ok]').forEach(b => b.addEventListener('click', () => {
     const [i, part] = b.dataset.ok!.split(':')
@@ -1255,7 +1320,7 @@ function olivePane() {
     buildPane()
   }))
   pane.querySelectorAll<HTMLElement>('[data-ogoal]').forEach(b => b.addEventListener('click', () => { S[+b.dataset.ogoal!].do = { k: 'mortar' }; redo() }))
-  pane.querySelectorAll<HTMLElement>('.steps .step').forEach(row => {
+  pane.querySelectorAll<HTMLElement>('.oline .step').forEach(row => {
     const i = Number(row.dataset.i), st = S[i]
     row.querySelector<HTMLSelectElement>('[data-opart="when"]')!.addEventListener('change', e => { st.when = newOWhen((e.target as HTMLSelectElement).value as OliveWhen['k'], st.when, i); redo() })
     row.querySelector<HTMLSelectElement>('[data-opart="who"]')?.addEventListener('change', e => { st.who = newOWho((e.target as HTMLSelectElement).value as OliveWho['k'], i); if (st.who.k !== 'new') delete st.mortars; redo() })
@@ -1329,10 +1394,10 @@ function missionPane() {
   if (tab === 'goal') h += ['gold', 'silver', 'bronze'].map((m, i) => num(`mc${i}`, `Carnage: ${m} at olive melted`, M.carnage[i], { was: was.medals.carnage[i] })).join('')
   if (tab === 'goal') h += ['gold', 'silver', 'bronze'].map((m, i) => num(`mt${i}`, `Thrift: ${m} with reserves left at least`, M.thrift[i], { was: was.medals.thrift[i] })).join('')
   if (tab === 'forces') h += `<h3>Powers</h3><p class="note">Issued: the powers the player gets on this map, up to ${MAX_POWERS}. The requisition form just shows them. The bots use them too.${d.standardPowers.length >= MAX_POWERS ? ` ${MAX_POWERS} issued: untick one to swap.` : ''}</p><div class="pw" style="grid-template-columns:1fr auto"><span class="hd">Power</span><span class="hd">Issued</span>`
-  if (tab === 'forces') h += POWER_IDS.map(k => `<span>${esc(POWERS[k].name)}</span><input type="checkbox" data-pw="${k}" ${d.standardPowers.includes(k) ? 'checked' : d.standardPowers.length >= MAX_POWERS ? 'disabled' : ''} aria-label="${esc(POWERS[k].name)} issued">`).join('') + `</div>`
+  if (tab === 'forces') h += POWER_IDS.map(k => `<span>${labLink(POWERS[k].name, 'powers', k)}</span><input type="checkbox" data-pw="${k}" ${d.standardPowers.includes(k) ? 'checked' : d.standardPowers.length >= MAX_POWERS ? 'disabled' : ''} aria-label="${esc(POWERS[k].name)} issued">`).join('') + `</div>`
   const noJobs = !sim.jobs.length
   const ros = effectiveRoster(d)
-  if (tab === 'forces') h += `<h3>Squads and reserves</h3><p class="note">Up to ${STATS.fieldCap} squads. A squad that starts is on the field at the beginning; the others arrive on their own. When a squad is lost, a new one of its kind comes from the reserves (each kind has a cost). Out of reserves with nobody left on the field: mission lost.${noJobs ? ' Engineers only come on a map with engineer jobs, and this one has none.' : ''}</p>`
+  if (tab === 'forces') h += `<h3>Squads and reserves</h3><p class="note">Up to ${STATS.fieldCap} squads. A squad that starts is on the field at the beginning; the others arrive on their own. When a squad is lost, a new one of its kind comes from the reserves (each kind has a cost, set in the ${labLink('Units lab', 'units')}). Out of reserves with nobody left on the field: mission lost.${noJobs ? ' Engineers only come on a map with engineer jobs, and this one has none.' : ''}</p>`
   if (tab === 'forces') h += num('rsv', `Reserves (default ${STATS.reserves.start})`, d.reserves ?? STATS.reserves.start, { help: `${STATS.riflemen.short} ${STATS.riflemen.cost}` + ', ' + SPECIAL_IDS.map(k => `${STATS.specials[k].short} ${STATS.specials[k].cost}`).join(', ') })
   if (tab === 'forces') h += `<div class="pw" style="grid-template-columns:1fr auto"><span class="hd">Squad</span><span class="hd">Starts on field</span>`
   for (let i = 0; i < STATS.fieldCap && tab === 'forces'; i++) {
@@ -1380,9 +1445,9 @@ function customMission(): { ground: string; story: string; goal: string } {
   let h = `<h3>Map</h3><div class="row txt"><label for="cname">Name</label><input id="cname" value="${esc(c.name)}"></div>`
   let st = `<h3>Mission list</h3>`
   st += `<div class="row txt"><label for="csub">Subtitle</label><input id="csub" value="${esc(c.sub)}"></div>`
-  st += `<div class="row txt"><label for="cmusic">Music</label><select id="cmusic"><option value="">The usual song (${esc(THEMES[themeId(undefined)]?.name ?? 'none')})</option>${Object.entries(THEMES).map(([id, t]) => `<option value="${id}" ${id === c.music ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>`
-  st += `<div class="row txt"><label for="cintel">Intel</label><select id="cintel"><option value="">None</option>${Object.entries(INTELS).map(([id, t]) => `<option value="${id}" ${id === c.intel ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>`
-  h += `<div class="row txt"><label for="cbiome">Ground</label><select id="cbiome">${(['swamp', 'urban', 'desert', 'alpine'] as Biome[]).map(b => `<option value="${b}" ${b === c.biome ? 'selected' : ''}>${BIOME_NAME[b]}</option>`).join('')}</select></div>`
+  st += `<div class="row txt"><label for="cmusic">Music<small>${labLink('Hear it in the Music lab', 'music', themeId(c.music))}</small></label><select id="cmusic"><option value="">The usual song (${esc(THEMES[themeId(undefined)]?.name ?? 'none')})</option>${Object.entries(THEMES).map(([id, t]) => `<option value="${id}" ${id === c.music ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>`
+  st += `<div class="row txt"><label for="cintel">Intel<small>${c.intel ? labLink('Edit it in the Intel lab', 'intel', c.intel) : labLink('Intel lab', 'intel')}</small></label><select id="cintel"><option value="">None</option>${Object.entries(INTELS).map(([id, t]) => `<option value="${id}" ${id === c.intel ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>`
+  h += `<div class="row txt"><label for="cbiome">Ground<small>${labLink('Its look, in the Terrain lab', 'terrain', c.biome)}</small></label><select id="cbiome">${(['swamp', 'urban', 'desert', 'alpine'] as Biome[]).map(b => `<option value="${b}" ${b === c.biome ? 'selected' : ''}>${BIOME_NAME[b]}</option>`).join('')}</select></div>`
   const S = MAP_SIZE, wasSize = (DEFof() as CustomMap | undefined)?.size
   h += num('cw', 'Width', c.size.w, { min: S.minW, max: S.maxW, step: S.step, was: wasSize?.w, help: `${S.minW} to ${S.maxW}, up to ${S.recW} recommended` }) + num('ch', 'Height', c.size.h, { min: S.minH, max: S.maxH, step: S.step, was: wasSize?.h, help: `${S.minH} to ${S.maxH}, up to ${S.recH} recommended` })
   h += `<p class="note">Sandbox is 1500 by 950. Everything on the map moves with the edges and keeps its own size.</p>`
@@ -1976,6 +2041,14 @@ $('copy').addEventListener('click', async () => {
 })
 new ResizeObserver(() => rend.resize()).observe(cv)
 
+/** A link from another lab opens one mission on one tab: #c-gully/story. */
+function openLink([m, t]: string[]): boolean {
+  if (!MAPS.custom.some(c => c.id === m)) return false
+  mid = m; if (t && groupOf(t)) tab = t
+  save(); return true
+}
+openLink(labOpen())
+onLabOpen(o => { if (openLink(o)) pickMap(mid) })
 buildMissions(); buildTabs(); buildTools(); rebuild(true); buildPane(); markChanges()
 ;(window as any).__maps = { get sim() { return sim }, MAPS, BRIEF, diff, rend, get watching() { return watching } }
 requestAnimationFrame(frame)

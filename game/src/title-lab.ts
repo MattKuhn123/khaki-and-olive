@@ -9,6 +9,7 @@ import { TITLE, titleDefaults, type TitleSettings } from './data/title'
 import { CAMPAIGNS } from './data/briefings'
 import { CINEMATICS, cineIds, type Cinematic, type CineLine } from './data/cinematics'
 import { mountLabNav } from './ui/lab-nav'
+import { labLink } from './ui/lab-link'
 import { wireSend, copySettings, smallEdits } from './ui/lab-send'
 mountLabNav('title')
 
@@ -19,7 +20,7 @@ type Ctl =
   | { kind: 'head'; label: string }
   | { kind: 'bool'; path: string; label: string; help?: string }
   | { kind: 'range'; path: string; label: string; min: number; max: number; step: number; unit?: string; help?: string }
-  | { kind: 'enum'; path: string; label: string; options: [string, string][]; help?: string }
+  | { kind: 'enum'; path: string; label: string; options: [string, string][]; help?: string; /** a song: link it to its card in the music lab */ song?: boolean }
   | { kind: 'color'; path: string; label: string; help?: string }
   | { kind: 'text'; path: string; label: string; help?: string; max?: number }
   | { kind: 'lines' }
@@ -45,7 +46,7 @@ const CTLS: Ctl[] = [
   { kind: 'text', path: 'words.press', label: 'Asleep text' },
   { kind: 'text', path: 'words.start', label: 'Start button' },
   { kind: 'range', path: 'words.blink', label: 'Blink', min: 0.4, max: 4, step: 0.1, unit: 's' },
-  { kind: 'enum', path: 'music.theme', label: 'Theme', options: songs, help: 'Songs in the soundtrack (add or remove them in the music lab)' },
+  { kind: 'enum', path: 'music.theme', label: 'Theme', options: songs, song: true },
   { kind: 'range', path: 'music.fade', label: 'Fade out on Start', min: 0.3, max: 5, step: 0.1, unit: 's', help: 'Music and picture fade out together into the menu' },
   { kind: 'head', label: 'Camera pan' },
   { kind: 'range', path: 'pan.seconds', label: 'One sweep', min: 8, max: 120, step: 1, unit: 's' },
@@ -112,7 +113,7 @@ function filmCtls(C: Cinematic): Ctl[] {
     { kind: 'range', path: 'seconds', label: 'Whole film', min: 5, max: 45, step: 0.5, unit: 's', help: 'The camera spreads its travel over it' },
     { kind: 'range', path: 'chapterAt', label: 'Chapter title at', min: 1, max: 43, step: 0.1, unit: 's' },
     { kind: 'range', path: 'fade', label: 'Fade out', min: 0.2, max: 5, step: 0.1, unit: 's', help: 'Picture and music, at the end' },
-    { kind: 'enum', path: 'music', label: 'Song', options: songs },
+    { kind: 'enum', path: 'music', label: 'Song', options: songs, song: true },
     { kind: 'head', label: 'Chapter title slam' },
     { kind: 'range', path: 'slam.size', label: 'Size', min: 0.5, max: 1.6, step: 0.05, unit: '×' },
     { kind: 'color', path: 'slam.colour', label: 'Colour' },
@@ -181,6 +182,7 @@ const diff = () => changes(S, TITLE), gone = () => cineIds().filter(id => !FILMS
 const filmDiff = () => ({ ...changes(FILMS, CINEMATICS), ...Object.fromEntries(gone().map(id => [id, null])) })
 
 // ---------------- the controls ----------------
+const songLink = (id: string) => labLink('Add, change or hear songs in the Music lab', 'music', id)
 function build() {
   const box = $('ctls'); box.innerHTML = ''
   for (const c of film ? filmCtls(FILMS[film]) : CTLS) {
@@ -188,7 +190,7 @@ function build() {
     if (c.kind === 'lines') { box.appendChild(linesBox()); continue }
     const row = document.createElement('div'); row.className = 'row'; row.dataset.path = c.path
     const id = 'c-' + c.path.replace('.', '-')
-    row.innerHTML = `<label for="${id}">${c.label}${c.help ? `<small>${c.help}</small>` : ''}</label>`
+    row.innerHTML = `<label for="${id}">${c.label}${c.help ? `<small>${c.help}</small>` : ''}${c.kind === 'enum' && c.song ? `<small class="song">${songLink(get(cur(), c.path))}</small>` : ''}</label>`
     const v = get(cur(), c.path)
     if (c.kind === 'bool') {
       const i = document.createElement('input'); i.type = 'checkbox'; i.id = id; i.checked = !!v
@@ -209,7 +211,7 @@ function build() {
       for (const [val, lab] of c.options) {
         const b = document.createElement('button'); b.type = 'button'; b.textContent = lab; b.dataset.v = val
         b.setAttribute('aria-pressed', String(v === val))
-        b.addEventListener('click', () => { set(c.path, val); w.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); changed(c) })
+        b.addEventListener('click', () => { set(c.path, val); w.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); if (c.song) row.querySelector('.song')!.innerHTML = songLink(val); changed(c) })
         w.appendChild(b)
       }
       row.appendChild(w)

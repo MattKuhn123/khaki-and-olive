@@ -9,6 +9,7 @@ import { MAPS, type CustomMap } from './data/maps'
 import { labMaps } from './data/maplab-save'
 import { allMissions } from './missions'
 import { mountLabNav } from './ui/lab-nav'
+import { labLink } from './ui/lab-link'
 import { MEASURED, MEASURED_ON } from './data/measured'
 import { inTargetLength, TIER_LABEL, type Tier } from './sim/difficulty'
 import { chapterUnlocks } from './sim/campaign'
@@ -76,7 +77,7 @@ function render() {
     const w = used(p.id)
     return `<div class="pm ${BIOME_CLASS(p.biome)}${w ? ' used' : ''}" draggable="true" data-pool="${esc(p.id)}">
       <b>${esc(p.name)}${tierBadge(p)}</b><button type="button" class="mini add" data-add="${esc(p.id)}" title="Add to the last chapter">+</button>
-      <small>${esc(p.biome)} · ${w ? `chapter ${roman(w[0] + 1)}, no. ${w[1] + 1}` : 'not in the campaign'}${p.draft ? ' · <span class="draft">map lab draft</span>' : ''}</small></div>`
+      <small>${esc(p.biome)} · ${w ? `chapter ${roman(w[0] + 1)}, no. ${w[1] + 1}` : 'not in the campaign'}${p.draft ? ' · <span class="draft">map lab draft</span>' : ''} · ${labLink('Map lab', 'maps', p.id, 'goal')}</small></div>`
   }).join('')
   const loose = POOL.filter(p => !p.draft && !used(p.id)).length, drafts = POOL.filter(p => p.draft && used(p.id)).length
   $('poolNote').textContent = [
@@ -106,7 +107,7 @@ function render() {
         <input type="text" data-title="${c}" value="${esc(ch.title)}" placeholder="Title" title="The chapter's title">
         <span class="bar"><button type="button" class="mini" data-act="cup" data-at="${c}" title="Earlier">↑</button><button type="button" class="mini" data-act="cdown" data-at="${c}" title="Later">↓</button><button type="button" class="mini" data-act="cdel" data-at="${c}" title="Delete chapter (its missions go back to the list)">×</button></span></div>
       <div class="ch-unlocks" title="What clearing this chapter opens in Skirmish. A word no chapter lists is open from the start."><span>Unlocks</span>${UNLOCK_WORDS.map(([w, label]) => `<button type="button" class="mini${UN[c].includes(w) ? ' on' : ''}" data-unlock="${c}.${w}">${label}</button>`).join('')}</div>
-      <div class="ch-unlocks" title="A short film that plays before the briefing of this chapter's first operation (its words, timing and look are tuned in the title lab)."><span>Opening film</span><select data-opening="${c}"><option value="">None</option>${cineIds().map(id => `<option value="${id}"${ch.opening === id ? ' selected' : ''}>${esc(CINEMATICS[id].name)}</option>`).join('')}</select>${ch.opening && CINEMATICS[ch.opening] ? `<a href="../play/index.html?cine=${ch.opening}" target="_blank" rel="noopener">Watch ▸</a> <a href="../title/index.html#${ch.opening}">Tune ▸</a>` : ''}</div>
+      <div class="ch-unlocks" title="A short film that plays before the briefing of this chapter's first operation (its words, timing and look are tuned in the Title lab)."><span>Opening film</span><select data-opening="${c}"><option value="">None</option>${cineIds().map(id => `<option value="${id}"${ch.opening === id ? ' selected' : ''}>${esc(CINEMATICS[id].name)}</option>`).join('')}</select>${ch.opening && CINEMATICS[ch.opening] ? `<a class="lab-link" href="../play/index.html?cine=${ch.opening}" target="_blank" rel="noopener">Watch ▸</a> <a class="lab-link" href="../title/index.html#${ch.opening}">Tune ▸</a>` : ''}</div>
       <div class="ch-line"><input type="text" data-line="${c}" value="${esc(ch.line)}" placeholder="The commander's one line for this chapter"></div>
       <div class="slots" data-drop="${c}">${slots || '<div class="empty">Drag missions here.</div>'}</div>
       <div class="bar"><button type="button" class="mini" data-act="plan" data-at="${c}" style="padding:2px 9px">+ In planning</button></div>

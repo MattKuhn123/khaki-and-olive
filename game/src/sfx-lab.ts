@@ -34,8 +34,8 @@ try {
   if (s) for (const [p, v] of Object.entries(s)) if (get(DEFAULT, p.split('.')) !== undefined) set(p.split('.'), v)
 } catch (_) { /* start from the game */ }
 function changedAny() {
-  const n = Object.keys(diff()).length
-  $('changed').textContent = n ? `${n} setting${n > 1 ? 's' : ''} changed from the game` : 'Same sounds as the game'
+  const names = [...new Set(Object.keys(diff()).map(k => { const [top, kind] = k.split('.'); return top === 'sounds' ? SOUNDS[kind].name : top === 'radio' ? 'the radio' : 'the overall volume' }))]
+  $('changed').textContent = names.length ? `Changed from the game: ${names.join(', ')}` : 'Same sounds as the game'
   try { localStorage.setItem(STORE, JSON.stringify(diff())) } catch (_) { /* private mode */ }
 }
 
@@ -86,6 +86,63 @@ function row(path: string[], label: string, onChange?: () => void) {
   inp.addEventListener('input', () => { const n = hz ? toHz(Number(inp.value)) : Number(inp.value); set(path, n); out.textContent = show(n, R.step, hz); mark(n) })
   return el
 }
+
+// ---------------- the plain sliders ----------------
+// One slider for a whole sound: it scales every number that makes the sound louder, higher or longer, so what
+// it changes are the same settings the Advanced sliders show, and a tweak made there keeps its share.
+type Plain = 'loud' | 'pitch' | 'length'
+const PLAIN: Record<Plain, { name: string; less: string; more: string }> = {
+  loud: { name: 'Loudness', less: 'softer', more: 'louder' },
+  pitch: { name: 'Pitch', less: 'deeper', more: 'higher' },
+  length: { name: 'Length', less: 'shorter', more: 'longer' },
+}
+/** How far from the game's own value these settings are on average: 1 is as in the game. */
+function ratioOf(paths: string[][]): number {
+  const r = paths.map(p => get(LIVE, p) / get(DEFAULT, p)).filter(x => Number.isFinite(x))
+  if (!r.length) return 1
+  return r.some(x => x <= 0) ? r.reduce((a, b) => a + b, 0) / r.length : Math.exp(r.reduce((a, b) => a + Math.log(b), 0) / r.length)
+}
+function plainRow(kind: Plain, paths: string[][], onChange: () => void, onDone?: () => void, words = PLAIN[kind]) {
+  const loud = kind === 'loud', use = paths.filter(p => get(DEFAULT, p) > 0) // a zero stays zero however it's scaled
+  // loudness runs from off to double; pitch and length from half to double
+  const toX = (r: number) => (loud ? r * 50 : 50 + 50 * Math.log2(Math.max(0.01, r))), toR = (x: number) => (loud ? x / 50 : Math.pow(2, (x - 50) / 50))
+  const el = document.createElement('label'); el.className = 'srow plain'
+  el.innerHTML = `<span class="sl">${words.name}</span><span class="sv"></span><input type="range" min="0" max="100" step="1" aria-label="${words.name}"><span class="ends"><i>${words.less}</i><i>${words.more}</i></span>`
+  const inp = el.querySelector('input')!, out = el.querySelector('.sv')!
+  const label = () => {
+    const r = ratioOf(use), pct = Math.round((r - 1) * 100), odd = use.some(p => get(LIVE, p) !== get(DEFAULT, p))
+    out.textContent = loud && r === 0 ? 'off' : pct ? `${Math.abs(pct)}% ${pct > 0 ? words.more : words.less}` : odd ? 'changed in Advanced' : 'as in the game'
+    el.classList.toggle('changed', odd)
+  }
+  const refresh = () => { inp.value = String(Math.round(toX(ratioOf(use)))); label() }
+  let from: { r: number; v: number[] } | null = null // where this drag started, so rounding can't pile up along the way
+  inp.addEventListener('input', () => {
+    if (!from) { const r = ratioOf(use); from = r > 0 ? { r, v: use.map(p => get(LIVE, p)) } : { r: 1, v: use.map(p => get(DEFAULT, p)) } }
+    const k = toR(Number(inp.value)) / from.r
+    use.forEach((p, i) => {
+      const hz = kind === 'pitch', tidy = (n: number) => (hz && get(DEFAULT, p) > 10 ? Math.round(n) : +n.toFixed(loud ? 3 : 4)), n = tidy(from!.v[i] * k), def = get(DEFAULT, p)
+      set(p, Math.abs(n - def) < Math.max(1e-4, def * 0.002) ? def : n)
+    })
+    label(); onChange(); changedAny()
+  })
+  inp.addEventListener('change', () => { from = null; onDone?.() })
+  refresh()
+  return { el, refresh }
+}
+/** Every setting under a sound that one plain slider scales. */
+const SCALES: Record<Plain, string[]> = { loud: ['volume'], pitch: ['freq', 'jitter', 'sweep', 'f0', 'f1', 'lowpass'], length: ['every', 'at', 'dur', 'slide', 'attack'] }
+const scaled = (kind: string, what: Plain) => leaves(get(DEFAULT, ['sounds', kind]), ['sounds', kind]).filter(p => SCALES[what].includes(p[p.length - 1]) && typeof get(DEFAULT, p) === 'number')
+/** A card's plain sliders, then the fold-out with every single setting; each side follows the other. */
+function tuner(card: HTMLElement, plain: [Plain, string[][], (typeof PLAIN)[Plain]?][], fill: (body: HTMLElement, mark: () => void) => void, o: { apply?: () => void; done?: () => void } = {}) {
+  const rows = document.createElement('div'); rows.className = 'rows plains'
+  const d = document.createElement('details'); d.innerHTML = '<summary>Advanced<span class="dot" hidden>changed</span></summary>'
+  const body = document.createElement('div'); body.className = 'rows'; d.appendChild(body)
+  const dot = () => { o.apply?.(); (d.querySelector('.dot') as HTMLElement).hidden = !body.querySelector('.changed') }
+  const made: { refresh: () => void }[] = []
+  const redraw = () => { body.innerHTML = ''; fill(body, () => { dot(); made.forEach(m => m.refresh()) }) }
+  for (const [k, paths, words] of plain) { const m = plainRow(k, paths, () => { redraw(); dot() }, o.done, words); made.push(m); rows.appendChild(m.el) }
+  redraw(); dot(); card.append(rows, d)
+}
 const LAYER_NAME: Record<Layer['k'], string> = { noise: 'Hiss', tone: 'Tone', hum: 'Motor hum' }
 const ORDER = ['wave', 'filter', 'glide', 'at', 'dur', 'freq', 'jitter', 'sweep', 'f0', 'f1', 'slide', 'attack', 'q', 'lowpass', 'vol']
 
@@ -105,15 +162,14 @@ function buildCards() {
     const plays = card.querySelector('.plays')!
     const b = document.createElement('button'); b.className = 'primary'; b.textContent = '▶ Play'; b.setAttribute('aria-label', `Play ${S.name}`); b.addEventListener('click', () => play(kind)); plays.appendChild(b)
     for (const [l, f] of EXTRA[kind] ?? []) { const e = document.createElement('button'); e.textContent = l; e.addEventListener('click', f); plays.appendChild(e) }
-    const d = document.createElement('details'); d.innerHTML = `<summary>Tune<span class="dot" hidden>changed</span></summary>`
-    const body = document.createElement('div'); body.className = 'rows'; d.appendChild(body)
-    const mark = () => { (d.querySelector('.dot') as HTMLElement).hidden = !Object.keys(diff()).some(k => k.startsWith(`sounds.${kind}.`)) }
-    for (const k of ['volume', 'gap', 'repeat', 'every'] as const) if ((S as any)[k] !== undefined) body.appendChild(row(['sounds', kind, k], LABEL[k], mark))
-    S.layers.forEach((L, i) => {
-      const h = document.createElement('div'); h.className = 'lh'; h.textContent = `Layer ${i + 1}: ${LAYER_NAME[L.k]}`; body.appendChild(h)
-      for (const k of ORDER) if ((L as any)[k] !== undefined) body.appendChild(row(['sounds', kind, 'layers', String(i), k], LABEL[k] ?? k, mark))
-    })
-    mark(); card.appendChild(d); box.appendChild(card)
+    tuner(card, (['loud', 'pitch', 'length'] as Plain[]).map(k => [k, scaled(kind, k)] as [Plain, string[][]]).filter(([, p]) => p.length), (body, mark) => {
+      for (const k of ['volume', 'gap', 'repeat', 'every'] as const) if ((S as any)[k] !== undefined) body.appendChild(row(['sounds', kind, k], LABEL[k], mark))
+      S.layers.forEach((L, i) => {
+        const h = document.createElement('div'); h.className = 'lh'; h.textContent = `Layer ${i + 1}: ${LAYER_NAME[L.k]}`; body.appendChild(h)
+        for (const k of ORDER) if ((L as any)[k] !== undefined) body.appendChild(row(['sounds', kind, 'layers', String(i), k], LABEL[k] ?? k, mark))
+      })
+    }, { done: () => play(kind) })
+    box.appendChild(card)
   }
   // the walkie-talkie
   const card = document.createElement('section'); card.className = 'card radio'
@@ -124,14 +180,13 @@ function buildCards() {
   const lines: [string, string][] = [['▶ Line', 'Moving out, holding the ridge.'], ['Urgent', "We're pinned down!"], ['Chatter', 'Contact, C3!'], ['Red line', 'Armor in D2! Bazookas up front!']]
   plays.appendChild(who)
   for (const [l, t] of lines) { const b = document.createElement('button'); if (l.startsWith('▶')) b.className = 'primary'; b.textContent = l; b.addEventListener('click', () => { unlock(); if (l === 'Red line') radioAlarm(); else if (l === 'Chatter') radioTag('contact', RADIO.chatVolume); else radioKey(); setTimeout(() => radioVoice(who.value, t, false, l === 'Chatter' ? RADIO.chatVolume : 1), 60) }); plays.appendChild(b) }
-  const d = document.createElement('details'); d.innerHTML = '<summary>Tune<span class="dot" hidden>changed</span></summary>'
-  const body = document.createElement('div'); body.className = 'rows'; d.appendChild(body)
-  const mark = () => { applyRadio(); (d.querySelector('.dot') as HTMLElement).hidden = !Object.keys(diff()).some(k => k.startsWith('radio.')) }
-  for (const k of ['volume', 'low', 'high', 'ring', 'crunch', 'urgentPitch', 'chatVolume', 'alarm', 'alarmVolume'] as const) body.appendChild(row(['radio', k], LABEL[k] ?? k, mark))
-  const h = document.createElement('div'); h.className = 'lh'; h.textContent = 'Voice pitch'; body.appendChild(h)
-  for (const k of Object.keys(RADIO.voices)) body.appendChild(row(['radio', 'voices', k], k, mark))
-  body.appendChild(row(['radio', 'otherVoice'], LABEL.otherVoice, mark))
-  mark(); card.appendChild(d); box.appendChild(card)
+  tuner(card, [['loud', [['radio', 'volume']]], ['pitch', [...Object.keys(RADIO.voices).map(k => ['radio', 'voices', k]), ['radio', 'otherVoice']]]], (body, mark) => {
+    for (const k of ['volume', 'low', 'high', 'ring', 'crunch', 'urgentPitch', 'chatVolume'] as const) body.appendChild(row(['radio', k], LABEL[k] ?? k, mark))
+    const h = document.createElement('div'); h.className = 'lh'; h.textContent = 'Voice pitch'; body.appendChild(h)
+    for (const k of Object.keys(RADIO.voices)) body.appendChild(row(['radio', 'voices', k], k, mark))
+    body.appendChild(row(['radio', 'otherVoice'], LABEL.otherVoice, mark))
+  }, { apply: applyRadio, done: () => { unlock(); radioKey(); setTimeout(() => radioVoice(who.value, lines[0][1]), 60) } })
+  box.appendChild(card)
   box.appendChild(talkCard(who))
   box.appendChild(tagsCard())
   // master volume
@@ -166,8 +221,9 @@ function talkCard(who: HTMLSelectElement) {
   card.querySelector('.own button')!.addEventListener('click', () => own.value.trim() && say(who.value, own.value))
   own.addEventListener('input', refresh)
   card.querySelector('#talkall')!.addEventListener('click', () => { unlock(); let t = 0; for (const [from, text] of TALK) { setTimeout(() => say(from, text), t * 1000); t += radioLength(text).seconds + 0.9 } })
-  const tune = card.querySelector('.tune')!
-  for (const k of ['syllable', 'urgent', 'longest', 'perWord', 'fewest', 'most', 'pauseChance', 'pause'] as const) tune.appendChild(row(['radio', k], LABEL[k], refresh))
+  tuner(card.querySelector('.tune')!, [['length', [['radio', 'syllable'], ['radio', 'urgent']], { name: 'How fast they talk', less: 'faster', more: 'slower' }], ['length', [['radio', 'longest']], { name: 'Longest a line talks', less: 'shorter', more: 'longer' }]], (body, mark) => {
+    for (const k of ['syllable', 'urgent', 'longest', 'perWord', 'fewest', 'most', 'pauseChance', 'pause'] as const) body.appendChild(row(['radio', k], LABEL[k], mark))
+  }, { apply: refresh })
   refresh(); return card
 }
 
@@ -206,17 +262,17 @@ function tagsCard() {
     ]
     for (const [kind, from, text] of seq) { setTimeout(() => sayKind(kind, from, text), t * 1000); t += radioLength(text).seconds + 0.9 + Math.random() * 0.8 }
   })
-  const d = document.createElement('details'); d.innerHTML = '<summary>Tune<span class="dot" hidden>changed</span></summary>'
-  const body = document.createElement('div'); body.className = 'rows'; d.appendChild(body)
-  const mark = () => { (d.querySelector('.dot') as HTMLElement).hidden = !Object.keys(diff()).some(k => k.startsWith('radio.tags.')) }
-  for (const [kind, name] of TAGS) {
-    if (kind === 'alert') continue
-    const h = document.createElement('div'); h.className = 'lh'; h.textContent = name; body.appendChild(h)
-    body.appendChild(row(['radio', 'tags', kind, 'pitch'], 'Pitch', mark)); body.appendChild(row(['radio', 'tags', kind, 'volume'], 'Loudness (0 = off)', mark))
-  }
-  const h = document.createElement('div'); h.className = 'lh'; h.textContent = 'Needs you (red line): the alarm'; body.appendChild(h)
-  body.appendChild(row(['radio', 'alarm'], LABEL.alarm, mark)); body.appendChild(row(['radio', 'alarmVolume'], LABEL.alarmVolume, mark))
-  mark(); card.appendChild(d); return card
+  const kinds = TAGS.filter(([k]) => k !== 'alert')
+  const at = (k: string) => [...kinds.map(([kind]) => ['radio', 'tags', kind, k]), ['radio', k === 'pitch' ? 'alarm' : 'alarmVolume']]
+  tuner(card, [['loud', at('volume')], ['pitch', at('pitch')]], (body, mark) => {
+    for (const [kind, name] of kinds) {
+      const h = document.createElement('div'); h.className = 'lh'; h.textContent = name; body.appendChild(h)
+      body.appendChild(row(['radio', 'tags', kind, 'pitch'], 'Pitch', mark)); body.appendChild(row(['radio', 'tags', kind, 'volume'], 'Loudness (0 = off)', mark))
+    }
+    const h = document.createElement('div'); h.className = 'lh'; h.textContent = 'Needs you (red line): the alarm'; body.appendChild(h)
+    body.appendChild(row(['radio', 'alarm'], LABEL.alarm, mark)); body.appendChild(row(['radio', 'alarmVolume'], LABEL.alarmVolume, mark))
+  })
+  return card
 }
 
 // ---------------- a few seconds of battle ----------------

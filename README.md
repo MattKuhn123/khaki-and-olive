@@ -72,6 +72,8 @@ Don't paste Copy settings text into a Send to game issue: the Action can't read 
 
 Labs are tools for working on the game, not part of it: the game never links to them. Reach them from the [start page](https://mattkuhn123.github.io/khaki-and-olive/) or by typing the address. They're built for a laptop or desktop; most show the real game in a phone frame and a laptop frame side by side. Every lab has the bar along the top (home, Play, every lab, the **Pack** picker and a **Guide** link back to its section here) and the Send to game, Copy settings and Reset buttons.
 
+A setting that is used in another lab links to it: a map's song, intel, ground and powers link to their labs, and those labs list the maps that use them. The links are made in [`game/src/ui/lab-link.ts`](game/src/ui/lab-link.ts); `/maps/#c-gully/story` opens one mission on one tab.
+
 The list of labs lives in [`game/src/data/pages.ts`](game/src/data/pages.ts).
 
 ### Units lab
@@ -90,7 +92,7 @@ The list of labs lives in [`game/src/data/pages.ts`](game/src/data/pages.ts).
 
 - paint ground (roads, rivers with fords and bridges, marsh, lakes, town), drop buildings, cover, props, barbed wire, tank traps, minefields, gates, pillboxes, flak guns and allies;
 - place objectives and pick the goal (take and hold, escort a convoy, destroy targets, survive, and more);
-- script the enemy as **when / who / do** steps (waves, squads, attacks);
+- script the enemy as **when / who / do** steps (waves, squads, attacks): each step is one line on a timeline under Rules > Olive; click it to change it;
 - write the briefing (story, then objective bullets), pick the music;
 - **Watch** the commander bot play it on the map, run a **bot report** against the game's current version, save **replays**, write **player plans** for the bot to follow, or **Play this** in the real game (opens `/play/?maplab=<id>`, titled "· draft").
 
@@ -126,7 +128,7 @@ The chapter-opening films are tuned here too: pick one at the top (or press **Tu
 
 ### Sound lab
 
-`/sfx/`. Every sound effect and the radio voice, with sliders, and a **Battle mix** button to hear them together. All sound is synthesised in the browser; there are no audio files. Writes `sounds.ts`.
+`/sfx/`. Every sound effect and the radio voice, each with a few plain sliders (loudness, pitch, length) that play the sound when you let go. **Advanced** opens every single setting. A **Battle mix** button plays them together. All sound is synthesised in the browser; there are no audio files. Writes `sounds.ts`.
 
 ### Radio lab
 
