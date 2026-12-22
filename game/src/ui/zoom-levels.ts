@@ -8,15 +8,16 @@ export const REF_W = 1500, REF_H = 950
 export const PHONE_W = 600
 
 /** The two levels as zoom values (1 = the whole map fits the screen), for a cw x ch map view showing a W x H map.
- *  Never further out than the whole map. */
+ *  Never further out than the whole map. On a phone, never so far out that a short map leaves empty bands above and below it. */
 export function zoomLevels(cw: number, ch: number, W: number, H: number, z = HUD.zoom): number[] {
   if (cw <= 0 || ch <= 0) return [1, 1]
   const fit = Math.min(cw / W, ch / H) // screen px per map px with the whole map showing
   const phone = cw < PHONE_W
   const base = phone ? Math.max(cw / REF_W, ch / REF_H) : Math.min(cw / REF_W, ch / REF_H) // px per map px at "1"
   const k = phone ? [z.phoneOut, z.phoneIn] : [z.laptopOut, z.laptopIn]
+  const least = phone ? Math.max(1, ch / H / fit) : 1
   const out: number[] = []
-  for (const f of k) out.push(Math.max(1, (base * f) / fit, out.length ? out[out.length - 1] : 1))
+  for (const f of k) out.push(Math.max(least, (base * f) / fit, out.length ? out[out.length - 1] : least))
   return out
 }
 /** A new game opens zoomed out, on phone and laptop alike. */

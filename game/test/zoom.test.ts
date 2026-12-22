@@ -29,14 +29,18 @@ describe('Zoom: two fixed levels', () => {
   it(`phone levels are counted from the view where a Sandbox-sized map fills the screen's height (Out ×${HUD.zoom.phoneOut}, In ×${HUD.zoom.phoneIn}); laptop levels from the whole Sandbox-sized map on screen (Out ×${HUD.zoom.laptopOut}, In ×${HUD.zoom.laptopIn}), so laptop figures come out bigger`, () => {
     const p = zoomLevels(PHONE.cw, PHONE.ch, 1500, 950), l = zoomLevels(LAPTOP.cw, LAPTOP.ch, 1500, 950)
     const pBase = Math.max(PHONE.cw / 1500, PHONE.ch / 950), lBase = Math.min(LAPTOP.cw / 1500, LAPTOP.ch / 950)
-    for (const [i, k] of [HUD.zoom.phoneOut, HUD.zoom.phoneIn].entries()) expect(pxPerMap(PHONE, 1500, 950, p[i])).toBeCloseTo(Math.max(pBase * k, PHONE.cw / 1500), 6)
+    for (const [i, k] of [HUD.zoom.phoneOut, HUD.zoom.phoneIn].entries()) expect(pxPerMap(PHONE, 1500, 950, p[i])).toBeCloseTo(Math.max(pBase * k, PHONE.cw / 1500, PHONE.ch / 950), 6) // a short map still fills the height
     for (const [i, k] of [HUD.zoom.laptopOut, HUD.zoom.laptopIn].entries()) expect(pxPerMap(LAPTOP, 1500, 950, l[i])).toBeCloseTo(lBase * k, 6)
   })
   it('on a bigger map every level shows soldiers at the same size as on Sandbox: you pan further, the men stay as big', () => {
     for (const v of [PHONE, LAPTOP]) {
       const small = zoomLevels(v.cw, v.ch, 1500, 950), big = zoomLevels(v.cw, v.ch, 4800, 3200)
-      for (const i of [0, 1]) expect(pxPerMap(v, 4800, 3200, big[i])).toBeCloseTo(pxPerMap(v, 1500, 950, small[i]), 6)
+      // (Out on a phone is held closer on a short map, so it can't leave empty bands: next rule)
+      for (const i of v === PHONE ? [1] : [0, 1]) expect(pxPerMap(v, 4800, 3200, big[i])).toBeCloseTo(pxPerMap(v, 1500, 950, small[i]), 6)
     }
+  })
+  it('on a phone the map always fills the height: no empty bands above and below it', () => {
+    for (const [W, H] of [[1500, 950], [2400, 1600], [4800, 3200]]) for (const z of zoomLevels(PHONE.cw, PHONE.ch, W, H)) expect(pxPerMap(PHONE, W, H, z) * H).toBeGreaterThanOrEqual(PHONE.ch - 1e-6)
   })
   it('no level zooms out past the whole map', () => {
     for (const v of [PHONE, LAPTOP]) for (const [W, H] of [[600, 400], [1500, 950], [4800, 3200]]) for (const z of zoomLevels(v.cw, v.ch, W, H)) expect(z).toBeGreaterThanOrEqual(1)

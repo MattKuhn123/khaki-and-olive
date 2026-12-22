@@ -77,7 +77,9 @@ const rend = new Renderer(cv); rend.maxDpr = SHARP[sharpAt].dpr; rend.useLevels 
 // how the controls are laid out (src/data/hud.ts); the HUD lab swaps in its own copy live
 let hud: HudSettings = HUD
 applyHud(hud); rend.tagStyle = hud.map.squadTags
-new ResizeObserver(() => rend.resize()).observe(mapwrap)
+// The canvas itself is watched too: on phones the radio strip shares its box, so the canvas can change size when the box does not.
+// (Missing that squashed the picture, and taps landed above the finger.)
+const mapSize = new ResizeObserver(() => rend.resize()); mapSize.observe(mapwrap); mapSize.observe(cv)
 
 // From the map lab's "Play this" (/play/?maplab=sandbox): play the lab's version of that mission.
 const labMap = new URLSearchParams(location.search).get('maplab')
@@ -152,7 +154,7 @@ function newGame(powers = loadout, preview = false) {
   if (rec) sim.log = []
   if (codes.length) orders.cheat(sim, codes)
   rend.setSim(sim, true)
-  selected = null; allSel = false; group = null; armedPower = null; radio.clear(); tipQ = []; cancelSpot()
+  selected = null; allSel = false; group = null; armedPower = null; radio.clear(); tipQ = []; cancelSpot(); resetChips()
   buildCards(); buildCallIn(); drainEvents(preview); uiRadio(); ui()
 }
 function startGame(powers: PowerId[]) {
@@ -195,6 +197,8 @@ function fitRadioLog(el: HTMLElement) {
 function showBanner(t: string, p: string, dur = 5) { $('bannerT').textContent = t; $('bannerP').textContent = p; $('banner').hidden = false; banner = { until: performance.now() + dur * 1000 } }
 // The radio strip also carries the one thing to do next (where to tap after arming a call-in or a power).
 let radioCue = ''
+/** when ui() last ran, to hold a covered tip's clock */
+let tipSeen = 0
 function uiRadio() {
   const max = phoneQ() ? hud.radio.phoneLines : hud.radio.laptopLines
   const lines = Math.max(0, max - (radioCue ? 1 : 0)), { pinned, log } = radio.view(lines, phoneQ() ? hud.radio.pinPhone : hud.radio.pinLaptop)
@@ -203,6 +207,8 @@ function uiRadio() {
     + log.map((m, i) => `<div class="${m.from === 'HQ' ? 'hq' : ''} ${i < log.length - 3 ? 'old' : ''}">${radioIcon(m.kind)}<b>${speaker(m.from)}:</b> ${m.text}</div>`).join('') + (radioCue ? `<div class="cue">${radioCue}</div>` : '')
   fitRadioLog(el)
   const shown = el.children.length
+  // phones: a tip steps aside while a red line or a where-to-tap cue needs the strip (index.html .banner.aside)
+  $('banner').classList.toggle('aside', pinned.length > 0 || !!radioCue)
   el.classList.toggle('empty', !shown); el.classList.toggle('hasact', pinned.length > 0); el.classList.toggle('hascue', !!radioCue); el.style.setProperty('--radio-lines', String(Math.max(max, radioCue ? 1 : 0)))
 }
 
@@ -354,6 +360,10 @@ function tapPost(l: { x: number; y: number }): boolean {
   ui(); return true
 }
 // ---------------- the HUD ----------------
+/** the tallest the chips have been this battle (phones; see ui()) */
+let chipsTall = 0
+const resetChips = () => { chipsTall = 0; $('chips').style.minHeight = '' }
+window.addEventListener('resize', resetChips)
 let wheelHint = ''
 /** The Settings buttons' labels (pause folder and the Operations Settings tab share the same buttons). */
 function settingsUi() {
@@ -397,10 +407,15 @@ function ui() {
   $('chips').innerHTML = (hud.top.objectiveChips ? mission.hud(sim).map(c => chip(c.text, c.own)).join('') : '')
     + (hud.top.cpChip ? chip(ut('top.cp', { n: Math.floor(sim.cp) }), 'khaki') : '')
     + chip(ut('top.reserves', { n: sim.reserves }), sim.reserves < Math.min(...sim.slots.map(sl => sim!.costOf(sl.id)), 99) ? 'alert' : 'khaki')
+  // phones: the chips' strip never gives a row back during a battle, so the map under it keeps its size
+  const cb = $('chips'); if (phone && cb.offsetHeight > chipsTall) { chipsTall = cb.offsetHeight; cb.style.minHeight = chipsTall + 'px' }
   const t = Math.floor(sim.t); if (!theater) $('clock').textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
   $('pauseBtn').textContent = (theater ? theater.paused : paused) ? ut(phone || theater ? 'top.play' : 'top.resume') : ut('top.pause')
   const sp = speedMul === 0.5 ? '½' : String(speedMul); $('speedBtn').textContent = ut(phone ? 'top.speedShort' : 'top.speed', { x: sp });
   settingsUi()
+  // a tip that had to step aside (phones) still gets its time on screen afterwards
+  if (banner?.tip && banner.until && phone && $('banner').classList.contains('aside')) banner.until += Math.max(0, performance.now() - tipSeen)
+  tipSeen = performance.now()
   if (banner && performance.now() > banner.until) { $('banner').hidden = true; banner = null }
   uiTheater()
 }
@@ -894,6 +909,39 @@ function openPause(tab: 'orders' | 'radio' | 'manual') {
 function closePause() { $('pf').hidden = true; paused = false; ui() }
 document.querySelectorAll<HTMLElement>('#pf .ctab').forEach(b => b.addEventListener('click', () => openPause(b.dataset.t as 'orders' | 'radio' | 'manual')))
 $('pfBack').addEventListener('click', closePause)
+
+// ---------------- leaving the app, and the phone's Back button ----------------
+// Switching apps, locking the phone or changing tab mid-battle opens the pause folder and hushes the sound.
+// The Soundtrack sheet may keep playing in the background.
+document.addEventListener('visibilitychange', () => {
+  const away = document.visibilityState === 'hidden'
+  if (away) {
+    if (theater) { theater.paused = true; ui() }
+    else if (sim && running && !sim.over && !paused) { lpCancel(); cancelSweep(); cancelSpot(); rend.aim = null; ptrs.clear(); drag = null; openPause('orders') }
+  }
+  if (AUD.ctx && !muPlaying) { if (away) AUD.ctx.suspend().catch(() => {}); else AUD.ctx.resume().catch(() => {}) }
+})
+/** One step back, like the button on screen that does the same. False when there is nothing left to step back from. */
+function stepBack(): boolean {
+  const open = (id: string) => !$(id).hidden
+  if (cinematicPlaying()) { skipCinematic(); return true }
+  if (open('bk')) { $('bk').hidden = true; return true }
+  if (open('cl')) { $('cl').hidden = true; return true }
+  if (open('pf')) { closePause(); return true }
+  if (theater) { leaveTheater(); return true }
+  if (open('end')) { openMissions(); return true }
+  if (open('qm')) { $('qmBack').click(); return true }
+  if (open('brief')) { openMissions(); return true }
+  if (sim && running && !sim.over) { openPause('orders'); return true }
+  return !!(sim?.over && running) // the report is about to open
+}
+// Back only reaches the page if there is a history entry to pop, so one spare entry is kept while playing.
+// Not inside the labs' frames, where Back belongs to the lab.
+if (window.parent === window) {
+  const guard = () => { if (history.state?.kao !== 1) history.pushState({ kao: 1 }, '') }
+  document.addEventListener('click', () => { if ($('title').hidden || titleAwake) guard() })
+  window.addEventListener('popstate', () => { if (history.state?.kao === 1) return; if (stepBack()) guard(); else history.back() })
+}
 $('pfAbandon').addEventListener('click', () => { if (armed('pfAbandon', 'pause.quit')) { $('pf').hidden = true; paused = false; openMissions() } })
 
 // ---------------- quartermaster: requisition form QM-7, a read-only look at what the mission issues ----------------
