@@ -9,12 +9,17 @@
 //          A list position one past the end adds the value as a new last item.
 //   wrap:  write the value as a call, e.g. 'kit' writes kit({ ... }) for a new soldier's kit
 // A key that isn't in the file yet is added at the end of its object.
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { inflateRawSync } from 'node:zlib'
 import ts from 'typescript'
 import { PACKED, type Edit } from '../src/ui/lab-send'
 
 export type { Edit }
-export interface Patch { lab: string; edits: Edit[] }
+/** `from`: the git id of each file as the lab had it (left out by labs built before 2026-12-22). */
+export interface Patch { lab: string; edits: Edit[]; from?: Record<string, string> }
 /** What one edit did, for the pull request's description. */
 export interface Change { file: string; path: string; was: string | null; now: string | null }
 
@@ -34,6 +39,7 @@ export function readPatch(body: string): Patch {
     if (!IDENT.test(String(e.path[0]))) throw new Error(`Bad object name ${e.path[0]}.`)
     if (e.wrap !== undefined && !IDENT.test(e.wrap)) throw new Error(`Bad wrap ${e.wrap}.`)
   }
+  if (p.from !== undefined && (typeof p.from !== 'object' || !p.from || !Object.values(p.from).every(v => /^[0-9a-f]{8,40}$/.test(String(v))))) throw new Error('Bad file versions.')
   return p
 }
 
@@ -140,6 +146,20 @@ export function applyEdit(text: string, e: Edit): { text: string; change: Change
     return { text: added, change: { file: e.file, path: show, was: null, now: rest.length ? code(v) : write(e.value, '') } }
   }
   throw new Error(`${show}: nothing to change.`)
+}
+
+/** Apply one lab's edits to a file. When the lab was open on an older version of it (`old`), they go into that
+ *  version and the result is merged with today's: list positions in the edits only mean something there, so
+ *  sending twice from one open tab never takes a second rock out. Where both changed the same lines the lab wins. */
+export function applyEdits(now: string, edits: Edit[], old?: string): { text: string; changes: Change[] } {
+  let text = old ?? now
+  const changes = edits.map(e => { const r = applyEdit(text, e); text = r.text; return r.change })
+  return { text: old === undefined || old === now ? text : merge(now, old, text), changes }
+}
+function merge(now: string, old: string, lab: string): string {
+  const dir = mkdtempSync(join(tmpdir(), 'lab-')), f = (n: string, t: string) => { const p = join(dir, n); writeFileSync(p, t); return p }
+  try { return execFileSync('git', ['merge-file', '-p', '--theirs', f('now', now), f('old', old), f('lab', lab)], { encoding: 'utf8', maxBuffer: 1e8 }) }
+  finally { rmSync(dir, { recursive: true, force: true }) }
 }
 
 function addProp(text: string, obj: ts.ObjectLiteralExpression, sf: ts.SourceFile, key: string, val: (indent: string) => string): string {

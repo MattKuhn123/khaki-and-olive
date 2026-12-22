@@ -185,7 +185,7 @@ describe('Lab changes: the real data files', () => {
     expect(a.onClipboard).toBe(false)
     expect(a.title).toBe('Lab settings: HUD lab, 1 change')
     expect(a.block.startsWith('```json')).toBe(true)
-    expect(readPatch(decodeURIComponent(a.url.split('&body=')[1]))).toEqual({ lab: 'hud', edits: small })
+    expect(readPatch(decodeURIComponent(a.url.split('&body=')[1]))).toMatchObject({ lab: 'hud', edits: small })
     // a whole new map with all its lines, cover and waves: far too long as JSON, fits packed
     const map = JSON.parse(JSON.stringify(RANGE.frost)); map.id = 'c-new'
     const whole: Edit[] = [{ file: 'src/data/maps.ts', path: ['MAPS', 'custom', 9], value: map }, { file: 'src/data/maps.ts', path: ['MAPS', 'custom', 10], value: { ...map, id: 'c-new2' } }]
@@ -194,7 +194,7 @@ describe('Lab changes: the real data files', () => {
     expect(b.onClipboard).toBe(false)
     expect(b.url.length).toBeLessThanOrEqual(MAX_URL)
     expect(b.block.startsWith('```' + PACKED)).toBe(true)
-    expect(readPatch(decodeURIComponent(b.url.split('&body=')[1]))).toEqual({ lab: 'maps', edits: whole })
+    expect(readPatch(decodeURIComponent(b.url.split('&body=')[1]))).toMatchObject({ lab: 'maps', edits: whole })
   })
   it('only sends too big even packed go by clipboard, and the pasted block reads back, fenced or bare', async () => {
     // random numbers barely pack
@@ -204,9 +204,9 @@ describe('Lab changes: the real data files', () => {
     expect(c.onClipboard).toBe(true)
     expect(c.url.length).toBeLessThan(MAX_URL)
     const issue = decodeURIComponent(c.url.split('&body=')[1])
-    expect(readPatch(issue + c.block)).toEqual({ lab: 'maps', edits: huge })
+    expect(readPatch(issue + c.block)).toMatchObject({ lab: 'maps', edits: huge })
     const bare = c.block.split('\n').slice(1, -1).join('\n')
-    expect(readPatch(issue + bare)).toEqual({ lab: 'maps', edits: huge })
+    expect(readPatch(issue + bare)).toMatchObject({ lab: 'maps', edits: huge })
     expect(() => readPatch(issue + c.block.slice(0, 400) + '\n```')).toThrow(/damaged/)
   })
   it("pasting a lab's Copy settings text instead says so in a plain sentence (issue #244)", () => {

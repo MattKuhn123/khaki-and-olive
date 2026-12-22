@@ -288,6 +288,19 @@ Regenerate with `npm run rulebook`.
 
 - ✓ An untouched lab shows no changes in looks, for the Army look or any unit
 
+## Map lab drafts: only the missions you touched are kept
+
+- ✓ A touched mission stands in for the game's; a mission added to the game later is there too
+- ✓ A mission made in the lab goes at the end; one deleted in the lab stays out; nothing touched is just the game
+- ✓ An old draft (the whole list) never takes out a mission added to the game since, and keeps your changes
+- ✓ The same settings written in another order count as the same
+
+## Send to game: the lab may have been open since before the game changed
+
+- ✓ Sending twice from one open tab takes a rock out once, not one more each time
+- ✓ A change made to the game elsewhere in the file since is kept
+- ✓ A page names its data files the way git does, and a send may only name file versions
+
 ## Lab changes: writing them into the data files
 
 - ✓ A changed number is swapped in place; the comments and other values around it stay

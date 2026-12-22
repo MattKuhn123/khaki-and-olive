@@ -7,7 +7,8 @@
 // The summary becomes the table of changes on the issue and the pull request.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { PACKED } from '../src/ui/lab-send'
-import { applyEdit, readPatch, type Change, type Patch } from './lab-patch'
+import { execFileSync } from 'node:child_process'
+import { applyEdits, readPatch, type Change, type Edit, type Patch } from './lab-patch'
 import { copyToPack, makePack } from './pack-files'
 
 const [summaryFile, ...bodyFiles] = process.argv.slice(2)
@@ -26,15 +27,22 @@ try {
   })
   const texts = new Map<string, string>()
   const changes: Change[] = []
-  for (const patch of latest.values()) for (const e of patch.edits) {
-    // "+ New pack" in the lab bar: make the pack's folder and starting files
-    if (e.path[0] === 'NEW_PACK') { for (const [f, t] of texts) writeFileSync(f, t); texts.clear(); changes.push(...makePack(String(e.value), String(e.path[1]))); continue }
-    // a pack's first change to a file starts from the army men copy
-    if (!texts.has(e.file)) copyToPack(e.file)
-    const before = texts.get(e.file) ?? readFileSync(e.file, 'utf8')
-    const { text, change } = applyEdit(before, e)
-    texts.set(e.file, text)
-    changes.push(change)
+  /** A file as the lab had it, by its git id (undefined: an older lab page that didn't say, or git doesn't have it). */
+  const version = (id?: string) => { if (!id) return undefined; try { return execFileSync('git', ['cat-file', 'blob', id], { encoding: 'utf8', maxBuffer: 1e8, stdio: ['ignore', 'pipe', 'ignore'] }) } catch (_) { return undefined } }
+  for (const patch of latest.values()) {
+    const files = new Map<string, Edit[]>()
+    for (const e of patch.edits) {
+      // "+ New pack" in the lab bar: make the pack's folder and starting files
+      if (e.path[0] === 'NEW_PACK') { for (const [f, t] of texts) writeFileSync(f, t); texts.clear(); changes.push(...makePack(String(e.value), String(e.path[1]))); continue }
+      files.set(e.file, [...(files.get(e.file) ?? []), e])
+    }
+    for (const [file, edits] of files) {
+      // a pack's first change to a file starts from the army men copy
+      if (!texts.has(file)) copyToPack(file)
+      const r = applyEdits(texts.get(file) ?? readFileSync(file, 'utf8'), edits, version(patch.from?.[file]))
+      texts.set(file, r.text)
+      changes.push(...r.changes)
+    }
   }
   for (const [f, t] of texts) writeFileSync(f, t)
 
