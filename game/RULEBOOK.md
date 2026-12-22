@@ -306,6 +306,7 @@ Regenerate with `npm run rulebook`.
 - ✓ Every setting a lab can send is written out plainly in its data file, so Send to game can find it
 - ✓ The gear maker can rewrite any built-in piece, add a new one and take it out again
 - ✓ The map lab can set which specials a map's command post offers, and take the list out again
+- ✓ The title lab can add a chapter film and take it out again, and delete one the game has
 - ✓ The campaign lab can rewrite the whole campaign: new chapters, missions moved, slots taken out
 - ✓ The campaign lab can also cut the campaign down to fewer chapters
 - ✓ Every lab with Copy settings also has Send to game
@@ -1060,6 +1061,7 @@ Regenerate with `npm run rulebook`.
 - ✓ Reads a pasted link whole or as just the part after the #, and says how long the song is and how much of it repeats
 - ✓ A loop shorter than 60 seconds gets a "short loop" flag, so you can see which songs get repetitive over a 5 to 10 minute mission
 - ✓ Text that is not a BeepBox song is turned down with a plain sentence
+- ✓ Replacing a song with a new link keeps its channel tags: notes and drums each keep theirs in order, new channels play always, and there is always something to hear
 - ✓ Lengths read as minutes and seconds
 
 ## Soundtrack

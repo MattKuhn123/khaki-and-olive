@@ -2,6 +2,8 @@
 // part that repeats is, and what each channel is. The music lab shows this next to every song, and
 // checks a pasted link against it. `bb` is the BeepBox synth (loadBeepbox() in the game and the lab).
 
+import type { LayerName, Layers } from '../data/songs'
+
 /** A loop shorter than this many seconds gets a "short loop" flag: over a 5 to 10 minute mission it repeats too often. */
 export const SHORT_LOOP_SECONDS = 60
 
@@ -29,6 +31,23 @@ export function songInfo(bb: any, hash: string): SongInfo {
   const channels = song.channels.map((_: unknown, i: number) => ({ drum: i >= song.pitchChannelCount }))
   return { channels, bars: song.barCount, seconds: song.barCount * perBar, loopBars: song.loopLength, loopSeconds: song.loopLength * perBar, introBars: song.loopStart }
 }
+
+/** Which layer each channel belongs to after a song's link is replaced by another one. Notes keep their tags in
+ *  order and so do drums, counted apart: BeepBox puts drums last, so a new notes channel moves every drum along.
+ *  Channels the old song didn't have play always. If nothing would be left to hear, everything plays always. */
+export function carryLayers(layers: Layers, was: { drum: boolean }[], now: { drum: boolean }[]): Layers {
+  const out: Layers = { base: [], calm: [], combat: [] }
+  for (const drum of [false, true]) {
+    const old = was.flatMap((c, i) => c.drum === drum ? [i] : [])
+    now.flatMap((c, i) => c.drum === drum ? [i] : []).forEach((ch, n) => {
+      const layer = n < old.length ? LAYER_NAMES.find(l => layers[l].includes(old[n])) : 'base'
+      if (layer) out[layer].push(ch)
+    })
+  }
+  if (!LAYER_NAMES.some(l => out[l].length)) out.base = now.map((_, i) => i)
+  return out
+}
+const LAYER_NAMES: LayerName[] = ['base', 'calm', 'combat']
 
 /** Where BeepBox lives. A song's link is this plus its text, unchanged. */
 export const BEEPBOX_URL = 'https://www.beepbox.co/#'
