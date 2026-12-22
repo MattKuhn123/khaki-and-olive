@@ -18,6 +18,7 @@ import { SKIRMISH_CODES } from './data/skirmish-codes'
 import { MAPS, type CustomMap } from './data/maps'
 import { labMaps } from './data/maplab-save'
 import type { MissionDef } from './missions/types'
+import type { Lighting } from './render/light'
 import { Renderer } from './render/renderer'
 import { icon } from './ui/icons'
 import { unitIconCanvas } from './ui/unit-icon'
@@ -64,6 +65,10 @@ const cv = $('cv') as HTMLCanvasElement, mapwrap = $('mapwrap')
 const SHARP = [{ dpr: 1, label: 'low' }, { dpr: 1.5, label: 'medium' }, { dpr: 2, label: 'high' }] as const
 let sharpAt = 2 // index into SHARP: how many canvas pixels the map spends per screen pixel (Settings, saved on this device)
 try { const old = localStorage.getItem('kao-sharp'), v = ({ sharp: 'high', fast: 'low' } as Record<string, string>)[old ?? ''] ?? old; const i = SHARP.findIndex(o => o.label === v); if (i >= 0) sharpAt = i } catch (_) { /* private mode */ }
+// Lighting (Settings, saved on this device): full, simple (only what's painted into the ground, no cost per frame) or off
+const LIGHTING: { mode: Lighting; word: 'pause.lightFull' | 'pause.lightSimple' | 'pause.lightOff' }[] = [{ mode: 'full', word: 'pause.lightFull' }, { mode: 'simple', word: 'pause.lightSimple' }, { mode: 'off', word: 'pause.lightOff' }]
+let lightAt = 0
+try { lightAt = Math.max(0, LIGHTING.findIndex(o => o.mode === localStorage.getItem('kao-lighting'))) } catch (_) { /* private mode */ }
 // Cheat codes (Settings > Codes): the words switched on, kept on this device. Any code on = nothing saved for that battle.
 let codes: CheatId[] = []
 try { codes = (JSON.parse(localStorage.getItem('kao-codes') || '[]') as string[]).filter((c): c is CheatId => (CHEAT_IDS as readonly string[]).includes(c)) } catch (_) { /* private mode */ }
@@ -73,7 +78,7 @@ const brass = () => codes.includes('BRASS')
 /** code words given away by skirmish wins so far (each win gives one not found yet; see discoverCheat) */
 let foundWords: string[] = []
 try { foundWords = JSON.parse(localStorage.getItem('kao-codewords') || '[]') } catch (_) { /* private mode */ }
-const rend = new Renderer(cv); rend.maxDpr = SHARP[sharpAt].dpr; rend.useLevels = true // two fixed zoom levels (src/ui/zoom-levels.ts)
+const rend = new Renderer(cv); rend.maxDpr = SHARP[sharpAt].dpr; rend.useLevels = true; rend.lighting = LIGHTING[lightAt].mode // two fixed zoom levels (src/ui/zoom-levels.ts)
 // how the controls are laid out (src/data/hud.ts); the HUD lab swaps in its own copy live
 let hud: HudSettings = HUD
 applyHud(hud); rend.tagStyle = hud.map.squadTags
@@ -373,7 +378,7 @@ let wheelHint = ''
 /** The Settings buttons' labels (pause folder and the Operations Settings tab share the same buttons). */
 function settingsUi() {
   $('soundBtn').textContent = ut(AUD.on ? 'pause.soundOn' : 'pause.soundOff')
-  const ml = ut({ hi: 'pause.musicLoud', lo: 'pause.musicQuiet', off: 'pause.musicOff' }[MUS.level]); $('musicBtn').textContent = ut('pause.music', { level: ml }); const lv = (k: 'sfx' | 'radio') => ut({ hi: 'pause.musicLoud', lo: 'pause.musicQuiet', off: 'pause.musicOff' }[LEV[k]]); $('radioBtn').textContent = ut('pause.radio', { level: lv('radio') }); $('fxBtn').textContent = ut('pause.effects', { level: lv('sfx') }); ($('radioBtn') as HTMLButtonElement).disabled = ($('fxBtn') as HTMLButtonElement).disabled = !AUD.on; $('sharpBtn').textContent = ut('pause.sharpness', { level: ut('pause.' + SHARP[sharpAt].label) }); ($('musicBtn') as HTMLButtonElement).disabled = !AUD.on
+  const ml = ut({ hi: 'pause.musicLoud', lo: 'pause.musicQuiet', off: 'pause.musicOff' }[MUS.level]); $('musicBtn').textContent = ut('pause.music', { level: ml }); const lv = (k: 'sfx' | 'radio') => ut({ hi: 'pause.musicLoud', lo: 'pause.musicQuiet', off: 'pause.musicOff' }[LEV[k]]); $('radioBtn').textContent = ut('pause.radio', { level: lv('radio') }); $('fxBtn').textContent = ut('pause.effects', { level: lv('sfx') }); ($('radioBtn') as HTMLButtonElement).disabled = ($('fxBtn') as HTMLButtonElement).disabled = !AUD.on; $('lightBtn').textContent = ut('pause.lighting', { level: ut(LIGHTING[lightAt].word) }); $('sharpBtn').textContent = ut('pause.sharpness', { level: ut('pause.' + SHARP[sharpAt].label) }); ($('musicBtn') as HTMLButtonElement).disabled = !AUD.on
 }
 function ui() {
   if (!sim) return
@@ -828,6 +833,11 @@ $('soundBtn').addEventListener('click', () => { toggleSound(); settingsUi(); ui(
 $('musicBtn').addEventListener('click', () => { cycleMusic(); settingsUi(); ui() })
 $('radioBtn').addEventListener('click', () => { cycleLevel('radio'); settingsUi(); ui() })
 $('fxBtn').addEventListener('click', () => { cycleLevel('sfx'); settingsUi(); ui() })
+$('lightBtn').addEventListener('click', () => {
+  lightAt = (lightAt + 1) % LIGHTING.length; rend.setLighting(LIGHTING[lightAt].mode)
+  try { localStorage.setItem('kao-lighting', LIGHTING[lightAt].mode) } catch (_) { /* */ }
+  settingsUi(); ui()
+})
 $('sharpBtn').addEventListener('click', () => {
   sharpAt = (sharpAt + 1) % SHARP.length; rend.maxDpr = SHARP[sharpAt].dpr; rend.resize()
   try { localStorage.setItem('kao-sharp', SHARP[sharpAt].label) } catch (_) { /* */ }
@@ -896,7 +906,7 @@ function fillBrief() {
   $('bWhere').textContent = `${mission.biome} · ${where(mission)}${isSk(mission) ? ' · ' + codeText(codeOfId(mission.id)!) : ''}`
   $('bName').innerHTML = /^Operation\s/i.test(mission.name) ? `Operation<br>${name.replace(/[&<>]/g, '')}` : name.replace(/[&<>]/g, '')
   $('bOrders').innerHTML = briefBody(mission)
-  if (sim) drawBriefMap($('bMap'), mission, sim, [rend.terrain, rend.scrubLayer], B.marks)
+  if (sim) drawBriefMap($('bMap'), mission, sim, rend.paperGround(), B.marks)
   const c = fileNo(mission)
   $('briefEyebrow').textContent = isSk(mission) ? skLabel(mission) : c == null ? ut('brief.eyebrowFieldTest', { biome: mission.biome }) : ut('brief.eyebrow', { num: roman(c + 1), tab: CAMPAIGNS[c].tab })
   $('toMissions').textContent = ut(isSk(mission) ? 'brief.backSkirmish' : 'brief.back')
@@ -913,7 +923,7 @@ function openPause(tab: 'orders' | 'radio' | 'manual') {
   const B = briefingFor(mission)
   $('pfClock').textContent = ut('pause.paused', { clock: $('clock').textContent! }); $('pfOp').textContent = mission.biome
   $('pfName').textContent = mission.name; $('pfOrders').innerHTML = briefBody(mission)
-  drawBriefMap($('pfMap'), mission, sim, [rend.terrain, rend.scrubLayer], B.marks)
+  drawBriefMap($('pfMap'), mission, sim, rend.paperGround(), B.marks)
   // the objectives as a checklist: ticked once khaki holds them
   // the checklist lists the points to take: the chips that are about an objective
   $('pfChecks').innerHTML = mission.hud(sim).flatMap(c => c.point ? [`<div><i>${c.point.ours ? '✓' : ''}</i>${ut(c.point.ours ? 'pause.hold' : 'pause.take', { name: c.point.name })}</div>`] : []).join('')
@@ -978,7 +988,7 @@ $('pfAbandon').addEventListener('click', () => { if (armed('pfAbandon', 'pause.q
 // ---------------- quartermaster: requisition form QM-7, a read-only look at what the mission issues ----------------
 function openQM() {
   musicStop(); loadout = loadPowers(mission); running = false; $('qm').hidden = false; renderQM()
-  if (sim && !phoneQ()) drawBriefMap($('qmMap'), mission, sim, [rend.terrain, rend.scrubLayer], briefingFor(mission).marks) } // the desk layout shows the marked map beside the form
+  if (sim && !phoneQ()) drawBriefMap($('qmMap'), mission, sim, rend.paperGround(), briefingFor(mission).marks) } // the desk layout shows the marked map beside the form
 function renderQM() {
   $('qmOp').textContent = mission.name.replace(/^Operation\s+/i, '')
   $('qmPowers').innerHTML = loadout.length ? loadout.map(k => {

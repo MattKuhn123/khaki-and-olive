@@ -26,6 +26,7 @@ let Renderer: typeof import('../src/render/renderer').Renderer
 const docListeners: Record<string, (() => void)[]> = {}
 beforeAll(async () => {
   g.window = { matchMedia: () => ({ matches: false }), devicePixelRatio: 1 }
+  g.Path2D ??= class { moveTo() {} lineTo() {} quadraticCurveTo() {} closePath() {} arc() {} rect() {} } // the painted light's shapes
   g.document = { createElement: () => { const c = fakeCanvas(); if (refuseNext > 0) { refuseNext--; c.refuse = true } return c }, visibilityState: 'visible', addEventListener: (t: string, f: () => void) => (docListeners[t] ??= []).push(f) }
   Renderer = (await import('../src/render/renderer')).Renderer
 })

@@ -244,6 +244,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
       paused: ['Top left of the folder', 'clock'], tabOrders: 'Tab', tabManual: 'Tab', tabSettings: 'Tab',
       soundOn: 'Settings button', soundOff: 'Settings button', music: ['Settings button', 'level'], musicLoud: 'Fills the music button', musicQuiet: 'Fills the music button', musicOff: 'Fills the music button',
       radio: ['Settings button', 'level'], effects: ['Settings button', 'level'],
+      lighting: ['Settings button: how much sunlight and shadow the battle shows', 'level'], lightFull: 'Fills the lighting button', lightSimple: 'Fills the lighting button (the painted ground only)', lightOff: 'Fills the lighting button',
       sharpness: ['Settings button', 'level'], low: 'Fills the sharpness button', medium: 'Fills the sharpness button', high: 'Fills the sharpness button',
       take: ['Objective checklist: a point not yet ours', 'name'], hold: ['Objective checklist: a point we hold', 'name'],
       quit: 'Bottom left button', restart: 'Bottom button', sure: 'What Quit and Restart ask for on the first press', play: 'Bottom right, back to the battle',

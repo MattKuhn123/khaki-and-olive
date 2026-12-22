@@ -9,6 +9,8 @@ const leaves = (o: any, pre = ''): Leaf[] => Object.entries(o).flatMap(([k, v]) 
   v && typeof v === 'object' ? leaves(v, pre + k + '.') : [[pre + k, v] as Leaf])
 const ids = Object.keys(BIOMES) as (keyof typeof BIOMES)[]
 const shape = (id: keyof typeof BIOMES) => leaves(BIOMES[id]).map(([p]) => p)
+/** The settings that aren't one of the times of day (test/light.test.ts has those). */
+const plain = () => shape('desert').filter(p => !p.startsWith('light.'))
 const COLOUR = /^#([0-9a-f]{6}|[0-9a-f]{8})$/i
 const CHOICES: Record<string, string[]> = {
   'ground.marks': ['curve', 'reed', 'none'], 'scrub.style': ['bush', 'pine'], 'buildings.solid': ['roof', 'yard'],
@@ -44,12 +46,12 @@ describe('The look of each kind of ground', () => {
   })
   it('every look setting is used by the painter, so no dead setting can hide in the file', () => {
     const painter = readFileSync('src/render/terrain.ts', 'utf8') + readFileSync('src/render/renderer.ts', 'utf8')
-    const unused = shape('desert').filter(p => p !== 'name' && !/\.\d+$/.test(p) && !painter.includes('.' + p.split('.').pop()))
+    const unused = plain().filter(p => p !== 'name' && !/\.\d+$/.test(p) && !painter.includes('.' + p.split('.').pop()))
     expect(unused, 'look settings nothing draws').toEqual([])
   })
   it('the terrain lab has a control for every look setting', () => {
     const lab = readFileSync('src/terrain-lab.ts', 'utf8')
-    const missing = shape('desert').filter(p => !lab.includes(`path: '${p}'`))
+    const missing = plain().filter(p => !lab.includes(`path: '${p}'`))
     expect(missing, 'settings with no control in the terrain lab').toEqual([])
   })
 })

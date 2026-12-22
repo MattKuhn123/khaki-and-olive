@@ -14,6 +14,7 @@
 // Whether a code is winnable is measured by the bots ahead of time (scripts/skirmish-check.ts):
 // the Random button only deals codes in src/data/skirmish-codes.ts.
 import { forceMen, legacyMen, type Biome, type CustomMap, type GarrisonSpec, type ManSpec, type OliveStep, type PaintArea, type PaintLine, type Crossing, type TargetSpec } from '../data/maps'
+import { TIMES, type TimeOfDay } from '../data/biomes'
 import { STATS, type PowerId } from '../data/stats'
 import { THEMES } from '../data/songs'
 import { ut } from '../data/ui-text'
@@ -143,13 +144,15 @@ const placeNames: Record<Biome, () => string> = { desert: () => ut('skNames.plac
 const pointNames: Record<Biome, () => string> = { desert: () => ut('skNames.pointsDesert'), alpine: () => ut('skNames.pointsAlpine'), swamp: () => ut('skNames.pointsSwamp'), urban: () => ut('skNames.pointsUrban') }
 
 // ---------------- the map maker ----------------
-/** The whole map for a code. Always the same map for the same code. */
 /** A song named for the ground, picked by the code (not the map's own dice, so layouts stay as they are). */
 function skirmishSong(c: SkCode): string | undefined {
   const songs = Object.keys(THEMES).filter(id => THEMES[id].name.toLowerCase().startsWith(c.biome))
   return songs[hash(biomeNo(c.biome), c.n, 31) % songs.length]
 }
 
+/** When a code's battle is fought: always the same for the same code, about as often each time of day. */
+export const skirmishTime = (c: SkCode): TimeOfDay => { const t = Object.keys(TIMES) as TimeOfDay[]; return t[hash(biomeNo(c.biome), c.n, 47) % t.length] }
+/** The whole map for a code. Always the same map for the same code. */
 export function skirmishMap(c: SkCode): CustomMap {
   const { goal, tier } = codeTraits(c)
   for (let attempt = 0; attempt < 60; attempt++) {
@@ -531,6 +534,7 @@ function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = fals
     name: ut('skNames.operation', { name: opName }),
     sub: pick(r, nameList(placeNames[biome]())),
     biome,
+    time: skirmishTime(c),
     music: skirmishSong(c),
     size: { w: W, h: H },
     sectors: { xs: SECTORS.xs.slice(), ys: SECTORS.ys.slice() },

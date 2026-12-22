@@ -4,8 +4,9 @@ import { mulberry32 } from '../sim/geom'
 import { STATS } from '../data/stats'
 import { CLIFF_DROP } from '../data/maps'
 import type { World } from '../sim/world'
-import { biomeLook, type BiomeLook } from '../data/biomes'
+import { biomeLook, type BiomeLook, type LightLook } from '../data/biomes'
 import { drawProp } from './props'
+import { inLight, lightOf, litLook, paintBands, paintShadows, paintSunlight } from './light'
 
 export const TS = 2
 export function rr(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
@@ -19,26 +20,30 @@ export function rr(g: CanvasRenderingContext2D, x: number, y: number, w: number,
 export const CANVAS_PX = 16e6
 /** The finest detail a map's ground can be painted at, at most `want` canvas pixels per map pixel. */
 export const resFor = (w: number, h: number, want: number) => Math.min(want, Math.sqrt(CANVAS_PX / (w * h)))
-export function paintTerrain(m: MissionDef, world: World, res = resFor(m.size.w, m.size.h, TS)): { terrain: HTMLCanvasElement; scrubLayer: HTMLCanvasElement } {
+/** lit: painted in the light of the mission's time of day; otherwise the plain ground. */
+export function paintTerrain(m: MissionDef, world: World, lit = false, res = resFor(m.size.w, m.size.h, TS)): { terrain: HTMLCanvasElement; scrubLayer: HTMLCanvasElement } {
   const W = m.size.w, H = m.size.h
   const terrain = document.createElement('canvas'); terrain.width = Math.round(W * res); terrain.height = Math.round(H * res)
   const scrubLayer = document.createElement('canvas'); scrubLayer.width = Math.round(W * res); scrubLayer.height = Math.round(H * res)
   const g0 = terrain.getContext('2d'), s0 = scrubLayer.getContext('2d')
-  if (!g0 || !s0) { terrain.width = terrain.height = scrubLayer.width = scrubLayer.height = 0; if (res > 1) return paintTerrain(m, world, 1); if (res > 0.5) return paintTerrain(m, world, 0.5); throw new Error('no canvas memory for the ground') }
+  if (!g0 || !s0) { terrain.width = terrain.height = scrubLayer.width = scrubLayer.height = 0; if (res > 1) return paintTerrain(m, world, lit, 1); if (res > 0.5) return paintTerrain(m, world, lit, 0.5); throw new Error('no canvas memory for the ground') }
   const g = g0, r = mulberry32(m.terrain.seed); g.setTransform(res, 0, 0, res, 0, 0)
   const sgc = s0; sgc.setTransform(res, 0, 0, res, 0, 0)
-  const T = m.terrain, L = biomeLook(T.biome)
-  paintGround(g, r, W, H, L, T)
+  const T = m.terrain, light = lit ? lightOf(T.biome, T.time) : null, L = light ? litLook(T.biome, light) : biomeLook(T.biome)
+  const seen = (c: string) => (light ? inLight(c, light.tint) : c)
+  paintGround(g, r, W, H, L, T, light)
   if (T.paint) paintMap(g, r, T.paint, L)
+  if (light) paintSunlight(g, W, H, light)
   const tp = T.tape
   if (tp.w) {
     g.strokeStyle = L.camp.tape; g.lineWidth = 2; g.setLineDash([10, 6]); g.strokeRect(tp.x, tp.y, tp.w, tp.h); g.setLineDash([])
     g.fillStyle = L.camp.label; g.font = '600 13px "Barlow Condensed", Arial Narrow, sans-serif'; g.fillText(tp.label, tp.x + 10, tp.y + 17)
     // parked khaki trucks at the command post
     if (L.camp.trucks) for (const [x, y] of [[tp.x + tp.w / 2 - 40, tp.y + tp.h - 40], [tp.x + tp.w / 2 + 10, tp.y + tp.h - 36]]) {
-      g.save(); g.translate(x, y); g.fillStyle = 'rgba(80,60,30,.3)'; g.fillRect(-9, -20, 24, 46); g.fillStyle = '#8a7444'; g.fillRect(-12, -24, 24, 46); g.fillStyle = '#cdb47b'; g.fillRect(-10, -22, 20, 26); g.fillStyle = '#e6d39e'; g.fillRect(-9, 8, 18, 11); g.fillStyle = '#3d4450'; g.fillRect(-7, 11, 14, 4); g.restore()
+      g.save(); g.translate(x, y); g.fillStyle = 'rgba(80,60,30,.3)'; g.fillRect(-9, -20, 24, 46); g.fillStyle = seen('#8a7444'); g.fillRect(-12, -24, 24, 46); g.fillStyle = seen('#cdb47b'); g.fillRect(-10, -22, 20, 26); g.fillStyle = seen('#e6d39e'); g.fillRect(-9, 8, 18, 11); g.fillStyle = seen('#3d4450'); g.fillRect(-7, 11, 14, 4); g.restore()
     }
   }
+  if (light) paintShadows(g, world, light)
   for (const o of world.ob) {
     if (o.k === 'rock') {
       g.save(); g.translate(o.x, o.y)
@@ -58,7 +63,7 @@ export function paintTerrain(m: MissionDef, world: World, res = resFor(m.size.w,
         const sl = len / n, off = row ? sl / 2 : 0; if (row && i === n - 1) continue
         const bx = horiz ? o.x + i * sl + off : o.x + (row ? o.w / 2 : 0), by = horiz ? o.y + (row ? o.h / 2 : 0) : o.y + i * sl + off
         const bw = horiz ? sl - 1 : o.w / 2 + 1, bh = horiz ? o.h / 2 + 1 : sl - 1
-        g.fillStyle = row ? '#b9a679' : '#a8956a'; rr(g, bx, by, bw, bh, 2.5); g.fill(); g.strokeStyle = 'rgba(80,64,40,.5)'; g.lineWidth = 0.8; g.stroke()
+        g.fillStyle = seen(row ? '#b9a679' : '#a8956a'); rr(g, bx, by, bw, bh, 2.5); g.fill(); g.strokeStyle = 'rgba(80,64,40,.5)'; g.lineWidth = 0.8; g.stroke()
       }
     } else if (o.k === 'post' && o.post === 'aa') {
       drawAA(g, o.x, o.y)
@@ -145,10 +150,11 @@ export function drawBuilding(g: CanvasRenderingContext2D, o: { x: number; y: num
 
 /** The bare ground: its colour, soft light and dark patches, old dry washes, little strokes
  *  (wind ripples or grass stalks), a dusting of specks, then old tracks. */
-function paintGround(g: CanvasRenderingContext2D, r: () => number, W: number, H: number, L: BiomeLook, T: MissionDef['terrain']) {
+function paintGround(g: CanvasRenderingContext2D, r: () => number, W: number, H: number, L: BiomeLook, T: MissionDef['terrain'], light: LightLook | null) {
   const G = L.ground
-  g.fillStyle = G.base; g.fillRect(0, 0, W, H)
-  for (let i = 0; i < G.patches; i++) {
+  if (light) paintBands(g, W, H, T.seed, light)
+  else { g.fillStyle = G.base; g.fillRect(0, 0, W, H) }
+  if (!light) for (let i = 0; i < G.patches; i++) {
     const x = r() * W, y = r() * H, rad = 60 + r() * G.patchSize, light = r() < G.patchLightShare, gr = g.createRadialGradient(x, y, 0, x, y, rad)
     gr.addColorStop(0, light ? G.patchLight : G.patchDark); gr.addColorStop(1, 'rgba(0,0,0,0)')
     g.fillStyle = gr; g.fillRect(x - rad, y - rad, rad * 2, rad * 2)
