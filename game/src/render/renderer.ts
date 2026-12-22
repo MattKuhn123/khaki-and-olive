@@ -1,7 +1,7 @@
 // Draws the battle. The sim says what happened (events); everything purely visual,
 // like puddles, flying plastic men, smoke and sparks, lives here and uses Math.random freely.
 import { ACT_LABEL } from '../data/lines'
-import { badgeAlarm, edgeMarks, heatOf, placeTag, tagShowsWords, type Box, type Heat, type TagStyle } from '../ui/map-tags'
+import { badgeAlarm, clearOf, edgeMarks, heatOf, placeTag, tagShowsWords, type Box, type EdgeMark, type Heat, type TagStyle } from '../ui/map-tags'
 import { behaviourOf, bodyOf, handOf, rowOf, STATS } from '../data/stats'
 import { LOOK } from '../data/look'
 import { THEME } from '../data/theme'
@@ -58,6 +58,8 @@ const colMemo = (f: (n: number) => string) => { const m = new Map<number, string
 const smokeCol = colMemo(g => `rgb(${g},${g - 6},${g - 14})`), fireCol = colMemo(g => `rgb(255,${g},40)`)
 export interface SelState { squads: Squad[]; all: boolean }
 
+/** The red of the chips that point at goals off screen. */
+const GOAL_RED = '#c8452f'
 export class Renderer {
   ctx: CanvasRenderingContext2D
   view = { sc: 1, sc0: 1, zoom: 1, camX: 0, camY: 0, ox: 0, oy: 0, dpr: 1, cw: 0, ch: 0, init: false }
@@ -104,6 +106,8 @@ export class Renderer {
   /** name tags of the command posts you can send reinforcements to (only with more than one), in screen space */
   postTags: { id: string; x: number; y: number; w: number; h: number }[] = []
   tagRects: { sq: Squad; x: number; y: number; w: number; h: number; edge?: boolean }[] = [] // edge: a chip for a squad off screen
+  keepClear: Box | null = null // the zoom buttons over the map: edge chips keep out from under them
+  goalRects: { gx: number; gy: number; x: number; y: number; w: number; h: number }[] = [] // chips pointing at goals off screen
   /** A spot order being given: pressed at `from`, finger now at `to` (world px); r is the circle's radius so far. */
   /** Area select in progress: the painted trail of circles (map units). */
   sweepAim: { pts: { x: number; y: number }[]; r: number } | null = null
@@ -1159,7 +1163,25 @@ export class Renderer {
     const al = squads.map(sq => sq.members.filter(m => m.alive))
     ctx.font = `400 ${fs}px "Saira Stencil One", Impact, sans-serif`
     const chipW = Math.max(20, ...squads.map(sq => Math.max(16, Math.ceil(ctx.measureText(sq.key).width) + 6) + 4))
-    const marks = edgeMarks(al.map(a => { const c = centroid(a); return this.w2s(c.x, c.y) }), view, h, 3, chipW)
+    // what the mission wants taken or blown up: while it is off screen, a red chip on the edge points the way
+    const goals = [...(sim.mission.targets?.(sim) ?? []).filter(t => !t.dead).map(t => ({ x: t.x, y: t.y, take: false })), ...sim.points.filter(p => p.owner !== 'khaki' && !p.base).map(p => ({ x: p.x, y: p.y, take: true }))]
+    const marks = edgeMarks([...al.map(a => centroid(a)), ...goals].map(c => this.w2s(c.x, c.y)), view, h, 3, chipW)
+    if (this.keepClear) clearOf(marks, this.keepClear, view, h, 3, chipW)
+    this.goalRects = []
+    const notch = (mk: EdgeMark, cw: number) => {
+      const ca = Math.cos(mk.ang), sa = Math.sin(mk.ang), nb = Math.abs(ca) * cw / 2 + Math.abs(sa) * h / 2 - 1, tip = nb + 7
+      ctx.beginPath(); ctx.moveTo(mk.x + ca * tip, mk.y + sa * tip); ctx.lineTo(mk.x + ca * nb - sa * 5, mk.y + sa * nb + ca * 5); ctx.lineTo(mk.x + ca * nb + sa * 5, mk.y + sa * nb - ca * 5); ctx.fill()
+    }
+    goals.forEach((g, i) => {
+      const mk = marks[al.length + i]; if (!mk) return
+      const x = mk.x, y = mk.y
+      ctx.fillStyle = GOAL_RED; notch(mk, h); rr(ctx, x - h / 2, y - h / 2, h, h, 3); ctx.fill()
+      ctx.strokeStyle = ctx.fillStyle = '#f3e7c8'; ctx.lineWidth = 2; ctx.beginPath()
+      // a flag to take, a cross (as on the briefing map) to blow up
+      if (g.take) { ctx.moveTo(x - 3.5, y - 5.5); ctx.lineTo(x - 3.5, y + 6); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x - 3, y - 5.5); ctx.lineTo(x + 5, y - 2.5); ctx.lineTo(x - 3, y + 0.5); ctx.fill() }
+      else { ctx.moveTo(x - 4, y - 4); ctx.lineTo(x + 4, y + 4); ctx.moveTo(x + 4, y - 4); ctx.lineTo(x - 4, y + 4); ctx.stroke() }
+      this.goalRects.push({ gx: g.x, gy: g.y, x: x - h / 2, y: y - h / 2, w: h, h })
+    })
     const lead = (x: number, y0: number, y1: number) => { ctx.strokeStyle = 'rgba(24,26,19,.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke() }
     squads.forEach((sq, i) => {
       const s = selSet.has(sq), [st, scol, heat] = this.squadStatus(sq), mk = marks[i]
@@ -1167,14 +1189,14 @@ export class Renderer {
       ctx.font = `400 ${fs}px "Saira Stencil One", Impact, sans-serif`; const kw = Math.max(16, Math.ceil(ctx.measureText(sq.key).width) + 6)
       const words = !mk && tagShowsWords(this.tagStyle, s), alarm = !words && badgeAlarm(heat)
       const badge = (x: number, y: number) => {
-        ctx.fillStyle = sq.cutOff ? '#c8452f' : s ? PAL.khaki : alarm ? THEME.colors.alert : sq.role === 'special' ? '#4a4a2c' : '#3a3e30'; rr(ctx, x + 2, y - h / 2 + 2, kw, h - 4, 2); ctx.fill()
+        ctx.fillStyle = sq.role === 'ally' ? LOOK.ally.col : s ? PAL.khaki : alarm ? THEME.colors.alert : sq.role === 'special' ? '#4a4a2c' : '#3a3e30'; rr(ctx, x + 2, y - h / 2 + 2, kw, h - 4, 2); ctx.fill()
         ctx.textBaseline = 'middle'; ctx.textAlign = 'center'
-        ctx.font = `400 ${fs}px "Saira Stencil One", Impact, sans-serif`; ctx.fillStyle = sq.cutOff ? '#f3e7c8' : s || alarm ? '#231f12' : PAL.khaki; ctx.fillText(sq.key, x + 2 + kw / 2, y + 1)
+        ctx.font = `400 ${fs}px "Saira Stencil One", Impact, sans-serif`; ctx.fillStyle = sq.role === 'ally' ? '#f3e7c8' : s || alarm ? '#231f12' : PAL.khaki; ctx.fillText(sq.key, x + 2 + kw / 2, y + 1)
       }
       if (mk) {
         // off screen: a letter chip on the edge with a notch pointing the way to the squad
-        const cw = kw + 4, x = mk.x - cw / 2, y = mk.y, ca = Math.cos(mk.ang), sa = Math.sin(mk.ang), nb = Math.abs(ca) * cw / 2 + Math.abs(sa) * h / 2 - 1, tip = nb + 7
-        ctx.fillStyle = 'rgba(24,26,19,.9)'; ctx.beginPath(); ctx.moveTo(mk.x + ca * tip, mk.y + sa * tip); ctx.lineTo(mk.x + ca * nb - sa * 5, mk.y + sa * nb + ca * 5); ctx.lineTo(mk.x + ca * nb + sa * 5, mk.y + sa * nb - ca * 5); ctx.fill()
+        const cw = kw + 4, x = mk.x - cw / 2, y = mk.y
+        ctx.fillStyle = 'rgba(24,26,19,.9)'; notch(mk, cw)
         rr(ctx, x, y - h / 2, cw, h, 3); ctx.fill(); if (s) { ctx.strokeStyle = PAL.khaki; ctx.lineWidth = 1.5; ctx.stroke() }
         badge(x, y); this.tagRects.push({ sq, x, y: y - h / 2, w: cw, h, edge: true }); return
       }
@@ -1279,7 +1301,7 @@ export class Renderer {
       // each column's letter near its left edge, each row's number near its top, kept on screen
       for (let i = 0; i < g.cols; i++) { const x0 = v.ox + g.xs[i] * v.sc, x1 = v.ox + g.xs[i + 1] * v.sc, x = clamp(x0 + 14, left + 20, x1 - 14); if (x1 - 14 > left + 20 && x < v.cw - 14) pill(String.fromCharCode(65 + i), x, top) }
       for (let j = 0; j < g.rows; j++) { const y0 = v.oy + g.ys[j] * v.sc, y1 = v.oy + g.ys[j + 1] * v.sc, y = clamp(y0 + 14, top + 20, y1 - 14); if (y1 - 14 > top + 20 && y < v.ch - 14) pill(String(j + 1), left, y) } }
-    this.tagRects = []
+    this.tagRects = []; this.goalRects = []
     if (this.tagStyle !== 'off') this.drawTags(selSet, fs)
     ctx.font = `700 ${fs}px "Barlow Condensed", Arial Narrow, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
     for (const co of this.callouts) {

@@ -79,7 +79,9 @@ let hud: HudSettings = HUD
 applyHud(hud); rend.tagStyle = hud.map.squadTags
 // The canvas itself is watched too: on phones the radio strip shares its box, so the canvas can change size when the box does not.
 // (Missing that squashed the picture, and taps landed above the finger.)
-const mapSize = new ResizeObserver(() => rend.resize()); mapSize.observe(mapwrap); mapSize.observe(cv)
+// (and where the zoom buttons sit over the map, so the chips on its edge keep clear of them)
+const zoomBox = () => { const b = document.querySelector('.mapctl')!.getBoundingClientRect(), c = cv.getBoundingClientRect(); rend.keepClear = b.width ? { x: b.x - c.x - 4, y: b.y - c.y - 4, w: b.width + 8, h: b.height + 8 } : null }
+const mapSize = new ResizeObserver(() => { rend.resize(); zoomBox() }); mapSize.observe(mapwrap); mapSize.observe(cv); mapSize.observe(document.querySelector('.mapctl')!)
 
 // From the map lab's "Play this" (/play/?maplab=sandbox): play the lab's version of that mission.
 const labMap = new URLSearchParams(location.search).get('maplab')
@@ -217,6 +219,7 @@ const TIPS: Record<string, () => [string, string]> = {
   select: () => [ut('tips.selectTitle'), ut(touchUI ? 'tips.selectTouch' : 'tips.selectMouse')],
   order: () => [ut('tips.orderTitle'), ut(touchUI ? 'tips.orderTouch' : 'tips.orderMouse')],
   callin: () => [ut('tips.reinforceTitle'), ut('tips.reinforce')],
+  jobs: () => [ut('tips.jobsTitle'), ut(touchUI ? 'tips.jobsTouch' : 'tips.jobsMouse')],
   posts: () => [ut('tips.postsTitle'), ut(touchUI ? 'tips.postsTouch' : 'tips.postsMouse')],
 }
 let tipsSeen: Record<string, number> = {}; try { tipsSeen = JSON.parse(localStorage.getItem('kao2-tips') || '{}') || {} } catch (_) { /* */ }
@@ -225,7 +228,7 @@ function queueTip(id: string) { if (tipsSeen[id]) return; tipsSeen[id] = 1; try 
 function pumpTips() {
   if (!sim || banner || sim.over || !tipQ.length) return
   const id = tipQ.shift()!; if (id === 'select' && selected) return
-  const [t, p] = TIPS[id](); showBanner(t, p, id === 'select' || id === 'order' ? 12 : 7); banner!.tip = id
+  const [t, p] = TIPS[id](); showBanner(t, p, id === 'select' || id === 'order' ? 12 : id === 'jobs' ? 10 : 7); banner!.tip = id
 }
 function doneTip(id: string) { if (banner?.tip === id) banner.until = 0 }
 /** The "X wants Y, tap the flashing button" line teaches flares once: it shows for the first flare only, ever. */
@@ -242,7 +245,7 @@ function flareCue() {
 const liveSquads = () => sim ? sim.squads.filter(q => q.side === 'khaki' && q.role !== 'convoy' && q.role !== 'ally' && q.members.some(m => m.alive)) : []
 // a swept group (area select) is a handful of squads picked together: orders go to each, like All
 const selSquads = () => !selected ? [] : group ? group.filter(q => q.members.some(m => m.alive)) : allSel ? liveSquads() : [selected]
-function select(sq: Squad | null) { if (theater || !sq || !sq.members.some(m => m.alive)) return; const first = !selected; selected = sq; allSel = false; group = null; armedPower = null; doneTip('select'); if (first) queueTip('order'); ui() }
+function select(sq: Squad | null) { if (theater || !sq || !sq.members.some(m => m.alive)) return; const first = !selected; selected = sq; allSel = false; group = null; armedPower = null; doneTip('select'); if (first) queueTip('order'); if (hasEngineers(sq) && sim!.jobs.some(j => !j.done)) queueTip('jobs'); ui() }
 /** Unpick: nobody selected, so map taps no longer open the Attack/Defend pop-up. */
 function deselect() { selected = null; allSel = false; group = null; cancelSpot(); ui() }
 /** Pick several squads at once (what a sweep caught). One squad is a plain pick, every squad is All. */
@@ -675,7 +678,11 @@ function tapAt(e: PointerEvent) {
   if (tapPost(l)) return
   const tag = rend.tagRects.find(t => l.x >= t.x - 4 && l.x <= t.x + t.w + 4 && l.y >= t.y - 6 && l.y <= t.y + t.h + 6)
   // a chip on the map edge stands for a squad off screen: tapping it also brings the map round to that squad
-  if (tag) { if (typeTap(tag.sq)) return; select(tag.sq); if (tag.edge) { const c = centroid(tag.sq.members.filter(m => m.alive)); rend.centerOn(c.x, c.y) } return }
+  // (an ally takes no orders: tapping its chip only brings the map round)
+  if (tag) { const ally = tag.sq.role === 'ally'; if (!ally) { if (typeTap(tag.sq)) return; select(tag.sq) } if (tag.edge) { const c = centroid(tag.sq.members.filter(m => m.alive)); rend.centerOn(c.x, c.y) } return }
+  // a red chip on the edge points at a goal off screen: tapping it brings the map round to it, picks untouched
+  const goal = rend.goalRects.find(t => l.x >= t.x - 4 && l.x <= t.x + t.w + 4 && l.y >= t.y - 6 && l.y <= t.y + t.h + 6)
+  if (goal) { rend.centerOn(goal.gx, goal.gy); return }
   let best: Squad | null = null, bd = Math.max(16, 26 / rend.view.sc)
   for (const u of sim.units) if (u.alive && u.side === 'khaki' && u.squad.role !== 'convoy' && u.squad.role !== 'ally') { const d = dist(u, p) - (u.armored ? 12 : 0); if (d < bd) { bd = d; best = u.squad } }
   if (best) { if (!typeTap(best)) select(best); return }
@@ -730,7 +737,7 @@ function pressOrder(cx: number, cy: number, pid: number) {
   // engineers picked and the press is on a bridge, gate, building or minefield marked for them: do the job
   const crews = squads.filter(hasEngineers), job = crews.length ? jobAt(sim, p, Math.max(10, 18 / rend.view.sc)) : null
   if (job) {
-    crews.forEach((q, i) => orders.job(sim!, q, job, i > 0))
+    crews.forEach((q, i) => orders.job(sim!, q, job, i > 0)); doneTip('jobs')
     cancelSpot(); wheelHint = ''; drainEvents(); ui(); return
   }
   const ctx = pressContext(p, new Set(squads))
@@ -851,6 +858,7 @@ function briefShow(i: number) {
   $('briefBody').scrollTop = 0; $('beginBtn').textContent = ut(bPage < B_PAGES - 1 ? 'brief.next' : 'brief.okay')
 }
 document.querySelectorAll<HTMLElement>('.btab').forEach(el => el.addEventListener('click', () => { if ($('pf').hidden) briefShow(+el.dataset.p!); else { manualPage(+el.dataset.p!); $('pfSheet').scrollTop = 0 } }))
+$('bManual').addEventListener('click', () => briefShow(0))
 $('bPrev').addEventListener('click', () => (bPage ? briefShow(bPage - 1) : briefQuick()))
 applyUiText()
 // {tap} and {drag on} in the static screens become this device's words, keeping a capital where there was one
@@ -931,7 +939,7 @@ function backStep(): (() => void) | null {
   if (theater) return () => leaveTheater()
   if (open('end')) return openMissions
   if (open('qm')) return () => $('qmBack').click()
-  if (open('brief')) return openMissions
+  if (open('brief')) return card().classList.contains('manual-mode') ? briefQuick : openMissions
   if (open('ms') && open('title')) return () => {} // the title is still fading out over the operations
   if (open('ms')) return skOpen || mrOpen || thOpen || muOpen || ioOpen || stOpen || chOpen
     ? () => { skOpen = mrOpen = thOpen = muOpen = ioOpen = stOpen = chOpen = false; renderMissions() }

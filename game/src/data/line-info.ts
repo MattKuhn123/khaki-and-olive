@@ -237,7 +237,7 @@ export const LINE_INFO: Record<string, GroupInfo> = {
       truckDestroyed: { when: 'An empty olive truck is destroyed.' },
       truckAboard: { when: 'An olive truck is destroyed with men aboard.', blanks: ['n'] },
       captured: { when: 'You take an objective.' },
-      cp: { when: 'Command points for taking an objective.', blanks: ['n'] },
+      cp: { when: 'Support points for taking an objective.', blanks: ['n'] },
       targetDestroyed: { when: 'Destroy maps: a target is blown.', blanks: ['target'] },
       bridgeBlown: { when: 'A bridge is blown.' },
       sappers: { when: 'Olive sappers reach a bridge.' },

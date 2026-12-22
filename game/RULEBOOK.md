@@ -263,6 +263,7 @@ Regenerate with `npm run rulebook`.
 - ✓ A letter badge glows orange while its squad is pinned, attacking or trading shots, and stays dark otherwise
 - ✓ A squad sitting quietly at the start has a dark badge
 - ✓ A squad off screen gets only a small letter chip pressed against the map edge, pointing the way to it
+- ✓ Chips on the map edge slide out from under the zoom buttons, still in a row
 - ✓ Nine squads off the same edge line up along it, never piling inward over the map or on top of each other
 - ✓ A tag never sits on soldiers if it can help it: above its men, else below them, and never on another tag
 - ✓ The radio never covers the map: a strip under it on phones, a log in the side panel on laptops (10 lines)
@@ -600,6 +601,10 @@ Regenerate with `npm run rulebook`.
 
 - ✓ Gives the same answer as looking at them all
 - ✓ Still does after obstacles are taken away and added
+
+## marking the grid only near each obstacle
+
+- ✓ Gives the same grid as asking every cell about every obstacle
 
 ## Soldiers and vehicles
 
@@ -1167,5 +1172,6 @@ Regenerate with `npm run rulebook`.
 - ✓ A game opens zoomed out, on phone and laptop
 - ✓ Phone levels are counted from the view where a Sandbox-sized map fills the screen's height (Out ×0.8, In ×1.8); laptop levels from the whole Sandbox-sized map on screen (Out ×1, In ×2.2), so laptop figures come out bigger
 - ✓ On a bigger map every level shows soldiers at the same size as on Sandbox: you pan further, the men stay as big
+- ✓ On a phone the map always fills the height: no empty bands above and below it
 - ✓ No level zooms out past the whole map
 - ✓ A step glides over 0.25s instead of jumping (0 would snap)

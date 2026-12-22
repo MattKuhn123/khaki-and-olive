@@ -51,6 +51,20 @@ export function edgeMarks(pts: { x: number; y: number }[], view: Box, size: numb
   return out
 }
 
+/** Edge chips that would sit under the zoom buttons (`keep`) slide along their edge, away from the corner, pushing
+ *  the chips before them along too, so none is hidden and none can't be tapped. Changes the marks in place. */
+export function clearOf(marks: (EdgeMark | null)[], keep: Box, view: Box, size: number, gap = 3, wide = size) {
+  for (const edge of ['left', 'right', 'top', 'bottom'] as const) {
+    const vert = edge === 'left' || edge === 'right', k = vert ? 'y' : 'x', step = (vert ? size : wide) + gap
+    const [lo, hi, mid] = vert ? [keep.y, keep.y + keep.h, view.y + view.h / 2] : [keep.x, keep.x + keep.w, view.x + view.w / 2]
+    const row = marks.filter((e): e is EdgeMark => !!e && e.edge === edge)
+    if (!row.some(e => hits({ x: e.x - wide / 2, y: e.y - size / 2, w: wide, h: size }, keep))) continue
+    // the buttons sit in a corner: slide toward the middle of the edge
+    const back = (lo + hi) / 2 > mid; let at = back ? lo - step / 2 : hi + step / 2
+    for (const e of row.sort((a, b) => (back ? b[k] - a[k] : a[k] - b[k]))) { e[k] = back ? Math.min(e[k], at) : Math.max(e[k], at); at = e[k] + (back ? -step : step) }
+  }
+}
+
 /** Where a squad's tag goes: the first spot in `spots` (above its men first, then below them, then further out)
  *  that covers no soldier and no other tag. Failing that, the first spot clear of other tags (tags never stack
  *  on each other); failing that, the first spot. */
