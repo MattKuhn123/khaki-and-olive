@@ -3,7 +3,14 @@
 // all units and powers), and the report says which tier the mission really is.
 // It also writes src/data/measured.ts, which the campaign lab reads to badge each mission.
 // Usage: npm run balance -- [games per style, default 12]
-import { writeFileSync } from 'node:fs'
+// The games are dealt out over this computer's processors. The Balance check Action deals them out over
+// several machines too: `--machine 2/5 --out dir` plays that machine's share and leaves the results in dir,
+// and `--from dir` writes the report from the results gathered there. Same seeds, so the same numbers either way.
+import { spawn } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { availableParallelism, tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { STATS } from '../data/stats'
 import { allMissions } from '../missions'
 import { fmtT } from '../sim/report'
@@ -12,8 +19,38 @@ import type { Measured } from '../data/measured'
 import { runBotGame, type BotStyle, type GameResult } from './bot'
 import { duelReport } from './duel'
 
-const n = Number(process.argv[2] ?? 12)
+const args = process.argv.slice(2)
+const flag = (name: string) => { const i = args.indexOf(name); return i < 0 ? undefined : args.splice(i, 2)[1] }
+const share = (v?: string) => { const m = /^(\d+)\/(\d+)$/.exec(v ?? '1/1'); if (!m || +m[1] < 1 || +m[1] > +m[2]) throw new Error(`Not a share: ${v}`); return [+m[1] - 1, +m[2]] }
+const [machine, machines] = share(flag('--machine')), hand = flag('--hand'), out = flag('--out'), from = flag('--from')
+const n = Number(args[0] ?? 12)
+if (!(n >= 1)) throw new Error('Games per style must be a number.')
 const styles: BotStyle[] = ['grunts', 'army', 'commander']
+type Played = GameResult & { mission: string }
+
+// one hand (a process of its own): every so-many-th game, so each hand gets a bit of every mission
+if (hand) {
+  const [k, of] = share(hand), mine: Played[] = []
+  allMissions().flatMap(m => styles.flatMap(s => Array.from({ length: n }, (_, i) => ({ m, s, i }))))
+    .forEach(({ m, s, i }, at) => { if (at % of === k) mine.push({ ...runBotGame(m, 1000 + i, s), mission: m.id }) })
+  writeFileSync(join(out!, `games-${k}.json`), JSON.stringify(mine))
+  process.exit(0)
+}
+// this machine's share of the games, over its processors
+const dir = from ?? out ?? mkdtempSync(join(tmpdir(), 'balance-'))
+if (!from) {
+  mkdirSync(dir, { recursive: true })
+  const cpus = Number(process.env.BALANCE_HANDS) || availableParallelism(), of = machines * cpus
+  await Promise.all(Array.from({ length: cpus }, (_, c) => new Promise<void>((ok, bad) => {
+    spawn(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), String(n), '--hand', `${machine * cpus + c + 1}/${of}`, '--out', dir], { stdio: 'inherit' })
+      .on('error', bad).on('exit', code => code === 0 ? ok() : bad(new Error(`A share of the games failed (exit ${code}).`)))
+  })))
+  if (out) process.exit(0)
+}
+const played: Played[] = readdirSync(dir).filter(f => /^games-\d+\.json$/.test(f)).flatMap(f => JSON.parse(readFileSync(join(dir, f), 'utf8')))
+const want = allMissions().length * styles.length * n
+if (played.length !== want) throw new Error(`Expected ${want} games, found ${played.length}.`)
+
 const D = STATS.difficulty
 const lines: string[] = ['# Balance report', '', `${n} bot games per play style per mission. Numbers come from \`src/data/stats.ts\`.`, '']
 lines.push(`Each mission is played by three bots, one per difficulty toolkit. A mission's measured tier is the first toolkit that wins at least ${D.winBar * 100}% of its games: Easy = ${TOOLKIT_LABEL.grunts.toLowerCase()}, Medium = ${TOOLKIT_LABEL.army.toLowerCase()}, Hard = ${TOOLKIT_LABEL.commander.toLowerCase()}. Wins should take ${fmtT(D.winTime[0])} to ${fmtT(D.winTime[1])}.`, '')
@@ -26,8 +63,7 @@ for (const mission of allMissions()) {
   console.log(mission.name)
   const win: Partial<Record<BotStyle, number>> = {}, winTime: Partial<Record<BotStyle, number>> = {}
   for (const style of styles) {
-    const rs: GameResult[] = []
-    for (let i = 0; i < n; i++) rs.push(runBotGame(mission, 1000 + i, style))
+    const rs = played.filter(r => r.mission === mission.id && r.style === style).sort((a, b) => a.seed - b.seed)
     const avg = (f: (r: GameResult) => number) => rs.reduce((a, r) => a + f(r), 0) / rs.length
     const wins = rs.filter(r => r.result === 'win'), losses = rs.filter(r => r.result !== 'win')
     win[style] = wins.length / rs.length
