@@ -211,25 +211,29 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
   html,body{height:100%}
   body{overflow:hidden}
   .app{height:100%;height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:6px;padding-block:6px}
-  header{display:grid;grid-template-columns:minmax(0,1fr) repeat(2,auto);grid-template-rows:30px auto;gap:4px 5px;height:auto;align-items:center}
-  #pauseBtn{width:50px}#speedBtn{width:36px}
+  header{display:grid;grid-template-columns:minmax(0,1fr) repeat(2,auto);grid-template-rows:36px auto;gap:4px 5px;height:auto;align-items:center}
+  #pauseBtn{width:64px}#speedBtn{width:48px}
   .clock{white-space:nowrap}
-  .tbtn{height:30px;padding:0 4px;text-align:center;overflow:hidden}
+  .tbtn{height:36px;padding:0 4px;text-align:center}
+  /* thumbs: the tap area reaches past the drawn button (see also .dlink in dossier.css) */
+  .tbtn,.mapctl button{position:relative}
+  .tbtn::after{content:'';position:absolute;inset:-6px -2px}
+  .mapctl button::after{content:'';position:absolute;inset:-4px -3px}
   .brand{display:none}
   .clock{font-size:15px;margin-right:auto}
-  .tbtn{font-size:11px;letter-spacing:.02em}
+  .tbtn{font-size:12px;letter-spacing:.02em}
   .chips{grid-column:1/-1;grid-row:2;gap:4px;min-height:22px;flex-wrap:wrap;overflow:visible;align-items:center;align-content:flex-start}
-  .chip{font-size:11px;padding:2px 6px;line-height:15px}
+  .chip{font-size:11px;padding:2px 5px;line-height:15px}
   .mapwrap{display:flex;flex-direction:column;min-height:0}
   canvas{flex:1 1 auto;height:auto;min-height:0}
   .banner{position:absolute;left:0;right:0;bottom:0;top:auto;transform:none;max-width:none;min-height:calc(2.7em + 9px);box-sizing:border-box;margin:0;padding:3px 10px;border-radius:0;font-size:11px;z-index:3;display:flex;flex-direction:column;justify-content:center}
-  .banner[hidden]{display:none!important}
+  .banner[hidden],.banner.aside{display:none!important}
   .banner h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .banner h2{font-size:14px;line-height:1.2}
   .banner p{font-size:12px;margin-top:1px;line-height:1.2}
   .radio{position:static;max-width:none;order:2;padding:4px 6px;height:calc(var(--radio-lines,2) * 1.4em + 9px);box-sizing:border-box;flex:none;overflow:hidden;justify-content:flex-end;border-top:1px solid var(--line);font-size:var(--radio-fs,11px);line-height:1.35;gap:1px}
   .radio div{padding:0 6px}
-  .radio.empty{display:none}
+  .radio.empty{visibility:hidden} /* keeps its place, so the map never changes size under your thumb */
   aside{overflow:visible;gap:6px}
   .box{padding:0;border:0;background:none}
   .box h3{display:none}
@@ -250,7 +254,7 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
   .cmd kbd{display:none}
   .cmd{justify-content:center;padding:9px 2px;font-size:13px;letter-spacing:.02em}
   .mapctl{right:6px;top:6px;bottom:auto}
-  .mapctl button{min-width:34px;height:34px}
+  .mapctl button{min-width:40px;height:40px}
 }
 @media (max-width:820px) and (min-height:720px){
   .sq-stats{display:block;grid-column:1/-1;font-size:10.5px}
@@ -332,7 +336,7 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
 @media (max-width:1499px) and (min-width:821px){ .hud-no-brand:not(.hud-no-chips) header .chips{grid-row:1;grid-column:1} .hud-no-brand:not(.hud-no-chips) header{grid-template-rows:40px} }
 @media (max-width:820px){
   .box-squads{order:var(--o-squads,1)} .box-callin{order:var(--o-calls,2)}
-  .hud-no-chips header{grid-template-rows:30px}
+  .hud-no-chips header{grid-template-rows:36px}
   .hud-pw-row .calls{flex-wrap:wrap} .hud-pw-row .calls .sep{flex-basis:100%;width:auto;height:0;margin:0}
   .hud-pw-row .cb.pw{flex:0 0 calc((100% - 4 * var(--cb-gap,4px)) / 5)}
 }

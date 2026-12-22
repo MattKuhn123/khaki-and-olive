@@ -169,7 +169,8 @@
 @media (prefers-reduced-motion:reduce){.radio div.act.fresh{animation:none}}
 /* Phone strip: a red line wraps so its sector and ask are never cut off; chatter below it gets clipped instead.
    A where-to-tap cue wins: then the red line keeps to one line so the cue still shows. */
-@media (max-width:820px){ .radio.hasact{justify-content:flex-start} .radio div.act{white-space:normal;flex:none} .radio.hascue div.act{white-space:nowrap} }
+@media (max-width:820px){ .radio>div:last-child:not(.act):not(.cue){white-space:normal;flex:none} } /* the newest line wraps instead of ending in "…"; the one above it gives way */
+@media (max-width:820px){ .radio.hasact{justify-content:flex-start} .radio div.act{white-space:normal;flex:none} .radio.hascue div.act,.radio.hasact.hascue div.cue{white-space:nowrap} .radio div.cue{flex:none} }
 @media (max-width:820px){ .radio{border-top:0;background:var(--paper-2);box-shadow:inset 0 -3px 0 var(--manila)} .radio div,.radio div.old{background:none} }
 @media (min-width:821px){
   .box-radio .radio{font-size:var(--radio-fs-lap,13.5px);gap:3px}
@@ -355,7 +356,23 @@
 @media (max-width:820px){
   #pf .dsr-nav{flex-wrap:wrap}
   #pf .dsr-nav .go{order:-1;flex:1 1 100%;min-height:54px}
-  #pf .dsr-nav button:not(.go){flex:1 1 0;min-height:38px;font-size:14px;opacity:.8}
+  #pf .dsr-nav button:not(.go){flex:1 1 0;min-height:46px;font-size:15px}
+  /* solid, so the battle behind never shows through the words */
+  .dsr-nav button:not(.go){background:var(--panel)}
+  /* the pause folder is one fixed size: Play, Quit and Restart stay put whichever tab is open */
+  #pf .dsr{height:100%}
+  #pf.dossier{background:rgba(14,15,11,.96)}
+  /* operations: the tabs sit at the top on every tab, two rows of four */
+  #ms .dsr{margin-top:0}
+  .optabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+  .optabs .optab{flex-direction:row;justify-content:center;gap:6px;min-height:44px;font-size:12px;letter-spacing:0}
+  .ctab{min-height:44px}
+  .skchip,.skcode input,.skcode button{min-height:44px}
+  .dossier .btab{min-height:44px}
+  /* small text links: the tap area reaches past the words */
+  .dlink{position:relative}
+  .dlink::after{content:'';position:absolute;inset:-10px -9px}
+  .dsr-links{display:flex;gap:20px}
 }
 
 /* laptop: the operations list never scrolls. Skirmish sits beside the campaign, and missions run two to a row */
