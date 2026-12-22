@@ -47,6 +47,7 @@ Regenerate with `npm run rulebook`.
 
 - ✓ A fresh start opens only the first campaign, and only its first operation
 - ✓ Winning an operation opens the next one in its campaign; won ones stay open to replay
+- ✓ An operation put in front of ones already won opens to be played, and the won ones stay open
 - ✓ Winning every built operation in a campaign opens the next campaign and its first operation
 - ✓ Slots still in planning never block: two built desert operations are the whole desert for now
 - ✓ Campaigns go strictly in order: wins further on do not open anything while an earlier campaign is unfinished
@@ -575,6 +576,13 @@ Regenerate with `npm run rulebook`.
 - ✓ Standard issue only picks powers the quartermaster offers
 
 ## The game's own maps (whatever the map lab makes of them) › Operation Last Light
+
+- ✓ Loads and plays: nobody has won or lost at the start, and it runs a minute without a hitch
+- ✓ Has a goal: an objective to take or a job to do, and a khaki start
+- ✓ Everything sits on the map, and every olive step points at things the map has
+- ✓ Standard issue only picks powers the quartermaster offers
+
+## The game's own maps (whatever the map lab makes of them) › Operation Reveille
 
 - ✓ Loads and plays: nobody has won or lost at the start, and it runs a minute without a hitch
 - ✓ Has a goal: an objective to take or a job to do, and a khaki start

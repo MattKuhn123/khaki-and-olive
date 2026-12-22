@@ -333,6 +333,8 @@ function callButton(id: string, cls: string, title: string, onClick: () => void,
 }
 function buildCallIn() {
   const box = $('callin'); box.innerHTML = ''; if (!sim) return
+  // a mission with no support has no support box either
+  box.closest<HTMLElement>('.box')!.hidden = !sim.powers.length
   if (!sim.powers.length) return
   for (const k of sim.powers) {
     const b = callButton(k, 'pw', `${powerText(k).name}: ${powerText(k).what} (${powerText(k).key.toUpperCase()})`, () => pressPower(k), powerText(k).short, powerText(k).name)
@@ -408,7 +410,7 @@ function ui() {
   if (cue !== radioCue) { radioCue = cue; uiRadio() }
   const chip = (txt: string, own: string) => `<span class="chip" data-own="${own}">${txt}</span>`
   $('chips').innerHTML = (hud.top.objectiveChips ? mission.hud(sim).map(c => chip(c.text, c.own)).join('') : '')
-    + (hud.top.cpChip ? chip(ut('top.cp', { n: Math.floor(sim.cp) }), 'khaki') : '')
+    + (hud.top.cpChip && sim.powers.length ? chip(ut('top.cp', { n: Math.floor(sim.cp) }), 'khaki') : '')
     + chip(ut('top.reserves', { n: sim.reserves }), sim.reserves < Math.min(...sim.slots.map(sl => sim!.costOf(sl.id)), 99) ? 'alert' : 'khaki')
   // phones: the chips' strip never gives a row back during a battle, so the map under it keeps its size
   const cb = $('chips'); if (phone && cb.offsetHeight > chipsTall) { chipsTall = cb.offsetHeight; cb.style.minHeight = chipsTall + 'px' }

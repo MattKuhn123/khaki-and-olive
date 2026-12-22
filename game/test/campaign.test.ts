@@ -24,6 +24,10 @@ describe('Campaign: unlocking operations in order', () => {
     const s = st(['d1'])
     expect(s.missions.d1).toBe('open'); expect(s.missions.d2).toBe('open'); expect(s.chapters[1]).toBe('locked')
   })
+  it('an operation put in front of ones already won opens to be played, and the won ones stay open', () => {
+    const s = st(['d2'])
+    expect(s.missions.d1).toBe('open'); expect(s.missions.d2).toBe('open'); expect(s.chapters[1]).toBe('locked')
+  })
   it('winning every built operation in a campaign opens the next campaign and its first operation', () => {
     const s = st(['d1', 'd2'])
     expect(s.cleared[0]).toBe(true)

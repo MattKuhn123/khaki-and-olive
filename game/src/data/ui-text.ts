@@ -428,6 +428,7 @@ export const UI = {
     failed: 'Defeat',
     holdWon: 'Ground held',
     holdWonText: 'Every objective is ours and the waves are melted.',
+    holdWonQuiet: 'Every objective is ours.',
     escortWon: 'Convoy delivered',
     escortWonText: '{n} of {total} trucks made it.',
     destroyWon: 'Targets destroyed',

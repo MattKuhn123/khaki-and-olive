@@ -57,6 +57,15 @@ export const BRIEFINGS: Record<string, Briefing> = {
       { k: 'note', side: 'khaki', x: 60, y: 820, text: 'CONVOY', rot: -4 },
     ],
   },
+  'c-reveille': {
+    marks: [
+      { k: 'box', side: 'khaki', x: 90, y: 740, w: 280, h: 220 },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 380, y: 770 }, { x: 640, y: 620 }, { x: 960, y: 370 }] },
+      { k: 'ring', side: 'olive', x: 1150, y: 260, rx: 170, ry: 150 },
+      { k: 'note', side: 'olive', x: 900, y: 560, text: 'TANK' },
+      { k: 'note', side: 'khaki', x: 1060, y: 500, text: 'TAKE', rot: -4 },
+    ],
+  },
   'c-mudlark': {
     marks: [
       { k: 'arrow', side: 'khaki', pts: [{ x: 730, y: 820 }, { x: 560, y: 600 }, { x: 440, y: 300 }] },
@@ -292,6 +301,7 @@ export interface Campaign { tab: string; title: string; line: string; slots: Cam
 export const CAMPAIGNS: Campaign[] = [
   { tab: 'Desert', title: 'The badlands', line: 'We need to drive the enemy out of this remote region.',
     slots: [
+      { mission: 'c-reveille', where: 'Road outpost' },
       { mission: 'c-wellhead', where: 'Oil fields' },
       { mission: 'c-turnstile', where: 'Steel ring' },
       { mission: 'sandbox', where: 'Armored Fury' },
