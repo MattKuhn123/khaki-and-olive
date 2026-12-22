@@ -47,6 +47,8 @@ const wear = (P: Pal, what: keyof GearColors): Pal => P.gear?.[what] ?? P
 let SUNNY = false, BOLD = 0
 const EDGE_INK = '#1b1420', line = (ink: string) => (BOLD ? EDGE_INK : ink)
 const SUN = [-0.82, -0.57] // towards the sun on the screen: top left, like the shadows on the ground
+/** Which side the sun is on from here (the painted scenes have theirs in the picture); the map's is always on the left. */
+export function sunFrom(side: 'left' | 'right') { SUN[0] = side === 'left' ? -0.82 : 0.82 }
 function inSun(P: Pal, f: () => void) {
   if (!P.gear || SUNNY) return f()
   SUNNY = true
@@ -716,7 +718,7 @@ function vBlock(F: F3, c: number, s: number, pts: number[][], z0: number, z1: nu
     if (wy <= 0.001) return
     const q = [F(a[0], a[1], z0), F(b[0], b[1], z0), F(b[0], b[1], z1), F(a[0], a[1], z1)]
     ctx.fillStyle = cSide; ctx.beginPath(); q.forEach((p, j) => (j ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath(); ctx.fill()
-    if (SUNNY) { if (wx > -0.3) { ctx.fillStyle = darkSide(); ctx.fill() } } // the walls away from the sun
+    if (SUNNY) { if (wx * -Math.sign(SUN[0]) > -0.3) { ctx.fillStyle = darkSide(); ctx.fill() } } // the walls away from the sun
     else if (wx < 0) { ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.fill() }
     ctx.strokeStyle = line(P.ink); ctx.lineWidth = 0.7 + BOLD; ctx.stroke()
     if (track && Math.abs(ny) > 0.5) {
@@ -772,7 +774,10 @@ function tankBody(hull: number, turret: number, P: Pal, tread: number, kick: num
       const c = F(g.p[0], g.p[1], 0), zb = (hullTop + g.z0 * ts) * hz, zt = (hullTop + g.z1 * ts) * hz, rx = g.r * ts, ry = rx * K, cx = c[0], cy = c[1] + hullTop * hz
       ctx.fillStyle = gearColor(g.side, P); ctx.fillRect(cx - rx, cy - zt, rx * 2, zt - zb)
       ctx.beginPath(); ctx.ellipse(cx, cy - zb, rx, ry, 0, 0, Math.PI); ctx.fill()
-      if (SUNNY) { ctx.fillStyle = darkSide(); ctx.beginPath(); ctx.ellipse(cx, cy - zb, rx, ry, 0, 0, Math.PI * 0.62); ctx.lineTo(cx + rx * Math.cos(Math.PI * 0.62), cy - zt + ry * Math.sin(Math.PI * 0.62)); ctx.ellipse(cx, cy - zt, rx, ry, 0, Math.PI * 0.62, 0, true); ctx.closePath(); ctx.fill() }
+      if (SUNNY) { // the drum's wall away from the sun
+        const right = SUN[0] < 0, edge = Math.PI * (right ? 0.62 : 0.38), from = right ? 0 : Math.PI
+        ctx.fillStyle = darkSide(); ctx.beginPath(); ctx.ellipse(cx, cy - zb, rx, ry, 0, from, edge, !right); ctx.ellipse(cx, cy - zt, rx, ry, 0, edge, from, right); ctx.closePath(); ctx.fill()
+      }
       ctx.strokeStyle = line(P.ink); ctx.lineWidth = 0.7 + BOLD; ctx.beginPath(); ctx.ellipse(cx, cy - zb, rx, ry, 0, 0, Math.PI); ctx.moveTo(cx - rx, cy - zb); ctx.lineTo(cx - rx, cy - zt); ctx.moveTo(cx + rx, cy - zb); ctx.lineTo(cx + rx, cy - zt); ctx.stroke()
       ell(cx, cy - zt, rx, ry, gearColor(g.top, P), P.ink, 0.7)
       if (g.k) { ctx.strokeStyle = shineCol(g.k); ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(cx, cy - zt, rx * 0.7, ry * 0.6, 0, Math.PI * 1.1, Math.PI * 1.6); ctx.stroke() }
