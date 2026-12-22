@@ -5,6 +5,7 @@ import './ui/pack' // first: keeps each pack's saves apart (ui/pack.ts)
 import { INTELS, type Intel, type Part } from './data/intel'
 import { mountBlueprint, partsToSegments } from './render/blueprint'
 import { mountLabNav } from './ui/lab-nav'
+import { labLink, labOpen, mapLinks, onLabOpen } from './ui/lab-link'
 import { smallEdits, wireSend, copySettings } from './ui/lab-send'
 mountLabNav('intel')
 
@@ -15,7 +16,7 @@ const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x))
 const was: Record<string, Intel> = clone(INTELS)
 let now: Record<string, Intel> = clone(INTELS)
 try { const saved = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (saved && typeof saved === 'object') now = saved } catch (_) { /* */ }
-let sel = Object.keys(now)[0] ?? ''
+let sel = labOpen().find(id => now[id]) ?? Object.keys(now)[0] ?? ''
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(now)) } catch (_) { /* */ } }
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const isChanged = (id: string) => !same(now[id], was[id])
@@ -55,7 +56,8 @@ function buildParts() {
   $('partList').querySelectorAll<HTMLElement>('[data-dup]').forEach(b => b.addEventListener('click', () => { const i = +b.dataset.dup!; f.parts.splice(i + 1, 0, clone(f.parts[i])); changedNow(true) }))
 }
 function buildText() {
-  const f = cur(), on = !!f
+  const f = cur(), on = !!f, maps = mapLinks(c => c.intel === sel, 'story')
+  $('used').innerHTML = !on ? '' : maps ? `Found on: ${maps}` : `Not on any map yet. Pick it on a map's Story tab in the ${labLink('Map lab', 'maps')}.`
   for (const [k, id] of [['name', 'name'], ['tag', 'tag'], ['guess', 'guess']] as const) { const el = $(id) as HTMLInputElement; el.disabled = !on; if (document.activeElement !== el) el.value = f ? (f as any)[k] : '' }
 }
 function build() { buildFiles(); buildParts(); buildText(); refreshView() }
@@ -86,4 +88,5 @@ $('copy').addEventListener('click', async () => {
 $('reset').addEventListener('click', () => { now = clone(was); sel = Object.keys(now)[0] ?? ''; save(); build() })
 
 build()
+onLabOpen(([id]) => { if (now[id]) { sel = id; build() } })
 ;(window as any).__intel = { get now() { return now }, edits }

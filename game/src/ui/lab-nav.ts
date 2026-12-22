@@ -10,6 +10,8 @@ const CSS = `
 body.has-labnav{box-sizing:border-box;padding-top:33px}
 .labnav{position:absolute;top:0;left:0;right:0;z-index:50;box-sizing:border-box;flex-direction:row;gap:2px;display:flex;align-items:center;height:32px;padding:0 max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));background:#14160f;border-bottom:1px solid #41463a;overflow-x:auto;white-space:nowrap;scrollbar-width:none;font:600 13px "Barlow Condensed","Arial Narrow",Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase}
 .labnav::-webkit-scrollbar{display:none}
+.lab-link{color:#cdb47b;text-decoration:underline;text-decoration-color:#7d7150;text-underline-offset:2px}
+.lab-link:hover{color:#ebe4cf}
 .labnav a{color:#a29c86;text-decoration:none;padding:4px 8px;border-radius:3px}
 .labnav a:hover{color:#ebe4cf;background:#2d3125}
 .labnav a[aria-current]{color:#1b1d16;background:#cdb47b}

@@ -8,6 +8,7 @@ import { customMission } from './missions/custom'
 import { Renderer } from './render/renderer'
 import { Sim } from './sim/sim'
 import { mountLabNav } from './ui/lab-nav'
+import { labOpen, mapLinks, onLabOpen } from './ui/lab-link'
 import { wireSend, type Edit, copySettings } from './ui/lab-send'
 mountLabNav('terrain')
 
@@ -137,6 +138,7 @@ const withAlpha = (c6: string, a: number) => (a >= 0.999 ? c6 : c6 + Math.round(
 // ---------------- the controls ----------------
 let tab: Id = (localStorage.getItem(SAVE + '-tab') as Id) || 'desert'
 if (!IDS.includes(tab)) tab = 'desert'
+{ const [id] = labOpen(); if (IDS.includes(id as Id)) tab = id as Id }
 function buildTabs() {
   $('tabs').innerHTML = IDS.map(id => `<button type="button" data-id="${id}" aria-pressed="${id === tab}">${BIOMES[id].name}${Object.keys(diff()[id] || {}).length ? ' •' : ''}</button>`).join('')
   $('tabs').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { tab = b.dataset.id as Id; localStorage.setItem(SAVE + '-tab', tab); buildTabs(); build(); pickMap(); rebuild() }))
@@ -144,7 +146,8 @@ function buildTabs() {
 const openHeads = new Set<string>(CTLS.filter(c => c.kind === 'head' && c.open).map(c => c.label))
 function build() {
   const box = $('ctls'); box.innerHTML = ''
-  const L = BIOMES[tab]
+  const L = BIOMES[tab], maps = mapLinks(c => c.biome === tab, 'ground')
+  $('used').innerHTML = maps ? `Maps on this ground: ${maps}` : 'No map on this ground yet.'
   let sec: HTMLElement = box
   for (const c of CTLS) {
     if (c.kind === 'head') {
@@ -257,5 +260,6 @@ $('reset').addEventListener('click', () => {
 })
 
 buildTabs(); build(); pickMap(); rebuild(); tabMarked = Object.keys(diff()[tab] || {}).length > 0
+onLabOpen(([id]) => { if (IDS.includes(id as Id)) { tab = id as Id; buildTabs(); build(); pickMap(); rebuild() } })
 requestAnimationFrame(frame)
 ;(window as any).__terrain = { BIOMES, diff, edits, get tab() { return tab } }

@@ -16,6 +16,7 @@ import * as F from './render/figures'
 import { DT, Sim } from './sim/sim'
 import type { Side } from './sim/types'
 import { mountLabNav } from './ui/lab-nav'
+import { labLink } from './ui/lab-link'
 import { keyEdits, wireSend, type Edit, copySettings } from './ui/lab-send'
 import { attachGearEditor, buildGearPanel, drawGearEditor, drawGearPreview, gearPrevTag, gearCount, gearDiff, gearEdits, gearTag, GEAR_ID, loadGear, mountGear, resetGear } from './gear-maker'
 mountLabNav('units')
@@ -203,7 +204,7 @@ $('add').addEventListener('click', () => {
 // ---------------- the editor for one unit ----------------
 let uid = 0
 const fmt = (v: number, step: number) => (step >= 1 ? String(Math.round(v)) : v.toFixed(step < 0.01 ? 3 : 2))
-function h(box: HTMLElement, text: string, note = '') { const e = document.createElement('h2'); e.textContent = text; box.appendChild(e); if (note) { const p = document.createElement('p'); p.className = 'note'; p.textContent = note; box.appendChild(p) } }
+function h(box: HTMLElement, text: string, note = '') { const e = document.createElement('h2'); e.textContent = text; box.appendChild(e); if (note) { const p = document.createElement('p'); p.className = 'note'; p.innerHTML = note; box.appendChild(p) } }
 function slider(box: HTMLElement, label: string, get: () => number, set: (v: number) => void, min: number, max: number, step: number, def?: number) {
   const id = 'c' + uid++, row = document.createElement('div'); row.className = 'srow'
   row.innerHTML = `<label class="sl" for="${id}"></label><span class="sv"></span><input type="range" id="${id}" min="${min}" max="${max}" step="${step}">`
@@ -295,7 +296,7 @@ function buildRecipe(box: HTMLElement) {
 
   // --- weapon
   const W = T.weapons[u.weapon], shared = carriers(u.weapon).filter(k => k !== id)
-  h(box, 'Weapon', shared.length ? `Also carried by ${shared.map(nameOf).join(', ')}: changes here change theirs too.` : '')
+  h(box, 'Weapon', shared.length ? `Also carried by ${shared.map(s => nameOf(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')).join(', ')}: changes here change theirs too.` : '')
   const opts: [string, string][] = Object.keys(T.weapons).map(w => [w, weaponName(w)])
   opts.push(['+new', '+ Its own new weapon'])
   select(box, 'Carries', opts, () => u.weapon, v => {
@@ -321,7 +322,7 @@ function buildRecipe(box: HTMLElement) {
 
   // --- call-in
   if (id === 'rifle') {
-    h(box, 'Call-in', 'Rifle squads arrive on their own at a command post, like every squad. Which missions start with them is set per map, on the map lab’s Rules tab.')
+    h(box, 'Call-in', 'Rifle squads arrive on their own at a command post, like every squad. Which missions start with them is set per map, on the ' + labLink('Map lab', 'maps') + '’s Rules tab.')
     const R = STATS.riflemen, D = (f: string) => RIFLE_DEFAULT[`riflemen.${f}`] as number
     text(box, 'Button name', () => R.short, v => { R.short = v })
     text(box, 'Squad name', () => R.label, v => { R.label = v })
@@ -332,7 +333,7 @@ function buildRecipe(box: HTMLElement) {
     slider(box, 'First ready after (s)', () => R.firstReady, v => { R.firstReady = v }, 0, 180, 1, D('firstReady'))
   } else {
     const sp = T.specials[id]
-    h(box, 'Call-in', sp ? 'Which missions offer it is set per map, on the map lab’s Rules tab.' : 'This unit only shows up where a mission puts it (olive garrisons, paratroopers).')
+    h(box, 'Call-in', sp ? 'Which missions offer it is set per map, on the ' + labLink('Map lab', 'maps') + '’s Rules tab.' : 'This unit only shows up where a mission puts it (olive garrisons, paratroopers).')
     if (sp) {
       text(box, 'Button name', () => sp.short, v => { sp.short = v })
       text(box, 'Squad name', () => sp.label, v => { sp.label = v })

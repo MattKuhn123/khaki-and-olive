@@ -2,7 +2,7 @@
 // new link (it keeps its id, so everything that plays it plays the new version), take one out, listen
 // to any of them with the calm <-> combat mix, and say which channels belong to which layer.
 // It only decides what is AVAILABLE. Which song plays where is picked in the map lab (each map's
-// Mission tab) and the title lab. It plays through the game's own MusicDirector, and edits the same
+// Story tab) and the title lab. It plays through the game's own MusicDirector, and edits the same
 // THEMES list (data/songs.ts) the game reads, so what you hear ships.
 import './ui/pack' // first: keeps each pack's saves apart (ui/pack.ts)
 import { loadBeepbox, MusicDirector } from './audio/music-director'
@@ -15,6 +15,7 @@ import { STINGS, THEMES, type LayerName, type Layers, type Theme } from './data/
 import { TITLE } from './data/title'
 import { guardSliders } from './lab-touch'
 import { mountLabNav } from './ui/lab-nav'
+import { labLink, labOpen, onLabOpen } from './ui/lab-link'
 import { smallEdits, wireSend, copySettings } from './ui/lab-send'
 mountLabNav('music')
 
@@ -41,12 +42,12 @@ function info(hash: string): SongInfo | string {
 
 // ---------------- where each song is used ----------------
 /** Everything that plays this song: the title screen, the ending, the chapter films and every map that picks it or falls back to it. */
-function usedBy(id: string): { name: string; picks: boolean }[] {
-  const out: { name: string; picks: boolean }[] = []
-  if (themeId(TITLE.music.theme, LIVE) === id) out.push({ name: 'the title screen', picks: TITLE.music.theme === id })
-  if (themeId(ENDING.music.theme, LIVE) === id) out.push({ name: 'the ending', picks: ENDING.music.theme === id })
-  for (const c of Object.values(CINEMATICS)) if (themeId(c.music, LIVE) === id) out.push({ name: `the ${c.name} film`, picks: c.music === id })
-  for (const m of MAPS.custom) if (themeId(m.music, LIVE) === id) out.push({ name: m.name, picks: m.music === id })
+function usedBy(id: string): { name: string; picks: boolean; at: string[] }[] {
+  const out: { name: string; picks: boolean; at: string[] }[] = []
+  if (themeId(TITLE.music.theme, LIVE) === id) out.push({ name: 'the title screen', picks: TITLE.music.theme === id, at: ['title'] })
+  if (themeId(ENDING.music.theme, LIVE) === id) out.push({ name: 'the ending', picks: ENDING.music.theme === id, at: [] })
+  for (const [k, c] of Object.entries(CINEMATICS)) if (themeId(c.music, LIVE) === id) out.push({ name: `the ${c.name} film`, picks: c.music === id, at: ['title', k] })
+  for (const m of MAPS.custom) if (themeId(m.music, LIVE) === id) out.push({ name: m.name, picks: m.music === id, at: ['maps', m.id, 'story'] })
   return out
 }
 /** Places that name this song and would fall back to another one if it were removed. */
@@ -147,6 +148,7 @@ function buildThemes() {
   for (const id of ids) {
     const t = LIVE[id], i = info(t.hash), card = document.createElement('div')
     card.className = 'card' + (!DEFAULT[id] ? ' fresh' : sameTheme(id) ? '' : ' changed')
+    card.id = 'song-' + id
     const used = usedBy(id), named = namedBy(id)
     let facts: string
     if (typeof i === 'string') facts = `<span class="warn">${esc(i)}</span>`
@@ -156,8 +158,8 @@ function buildThemes() {
         + (short ? `<span class="flag" title="A 5 to 10 minute mission would hear it about ${Math.round(420 / i.loopSeconds)} times">Short loop</span>` : '<span class="ok">Loop is long enough</span>')
     }
     const usedHtml = used.length
-      ? `<p class="used">Plays in: ${used.slice(0, 5).map(u => esc(u.name) + (u.picks ? '' : ' <span class="ok">(by default)</span>')).join(', ')}${used.length > 5 ? ` <span class="ok">and ${used.length - 5} more</span>` : ''}</p>`
-      : '<p class="used none">Not used anywhere yet. Pick it in a map\'s Story tab (map lab) or in the title lab.</p>'
+      ? `<p class="used">Plays in: ${used.slice(0, 5).map(u => (u.at.length ? labLink(u.name, u.at[0], ...u.at.slice(1)) : esc(u.name)) + (u.picks ? '' : ' <span class="ok">(by default)</span>')).join(', ')}${used.length > 5 ? ` <span class="ok">and ${used.length - 5} more</span>` : ''}</p>`
+      : `<p class="used none">Not used anywhere yet. Pick it on a map's Story tab in the ${labLink('Map lab', 'maps')}, or in the ${labLink('Title lab', 'title')}.</p>`
     const sure = confirming.has(id)
     card.innerHTML = `<div class="head"><input class="name" data-name="${id}" value="${esc(t.name)}" aria-label="Song name" maxlength="40"><div class="btns">`
       + `<button class="primary" data-play="${id}">${playing === id ? '■ Stop' : '▶ Play'}</button>` + outBtns(t.hash)
@@ -260,4 +262,10 @@ $('themes').before(mixBar)
 $('mix').addEventListener('input', e => { mix = Number((e.target as HTMLInputElement).value) / 100; director?.setIntensity(mix) })
 
 buildThemes(); buildStings(); guardSliders()
+/** A link from another lab names a song: bring its card into view. */
+function showSong([id]: string[]) {
+  const card = id ? document.getElementById('song-' + id) : null; if (!card) return
+  card.scrollIntoView({ block: 'center' }); card.classList.add('here'); setTimeout(() => card.classList.remove('here'), 2500)
+}
+showSong(labOpen()); onLabOpen(showSong)
 window.addEventListener('pagehide', () => director?.stop())

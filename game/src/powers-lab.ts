@@ -17,6 +17,7 @@ import { DT, Sim } from './sim/sim'
 import type { Unit } from './sim/types'
 import { ICON_GALLERY } from './ui/power-icon-gallery'
 import { mountLabNav } from './ui/lab-nav'
+import { labLink, labOpen, mapLinks, onLabOpen } from './ui/lab-link'
 import { keyEdits, wireSend, copySettings } from './ui/lab-send'
 mountLabNav('powers')
 
@@ -108,6 +109,7 @@ try {
     if (s.target) target = s.target
   }
 } catch (_) { /* start from the game */ }
+{ const [k] = labOpen(); if (IDS.includes(k as PowerId)) sel = k as PowerId }
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify({ ...diff(), sel, tab, target })) } catch (_) { /* private mode */ } }
 
 // ---------------- the list of powers ----------------
@@ -205,6 +207,8 @@ function buildPane() {
   const k = sel, L = POWERS[k]
   if (tab === 'Effect') {
     head(L.name)
+    const maps = mapLinks(c => c.standardPowers.includes(k), 'forces')
+    note(maps ? `Issued on: ${maps}` : `Not issued on any map. Tick it on a map's Rules tab in the ${labLink('Map lab', 'maps')}.`)
     for (const n of EFFECT[k]) numRow('stats', ['powers', k, n.f], n)
     if (k === 'para') menRow()
   } else if (tab === 'Cost') costPane(k)
@@ -520,6 +524,7 @@ $('reset').addEventListener('click', () => {
 })
 
 buildTabs(); buildPane(); updateTag(); changedSomething(); fresh()
+onLabOpen(([k]) => { if (IDS.includes(k as PowerId)) { sel = k as PowerId; buildList(); buildTabs(); buildPane(); updateTag(); save() } })
 ;(window as any).__powers = { get sim() { return sim }, STATS, POWERS, diff }
 requestAnimationFrame(frame)
 guardSliders()

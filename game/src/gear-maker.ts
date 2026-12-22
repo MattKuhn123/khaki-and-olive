@@ -5,6 +5,7 @@
 import { GEAR, HATS, HULLS, PACKS, TANK_KIT, TURRETS, WORN, type GearPiece, type GearPt, type GearShape, type VehiclePart, type VPt, type VShape } from './data/gear'
 import { LOOK } from './data/look'
 import { PROPS } from './data/props'
+import { mapLinks } from './ui/lab-link'
 import { BIOMES } from './data/biomes'
 import { drawPropShapes, propColor } from './render/props'
 import { drawSheet } from './look-panel'
@@ -365,6 +366,7 @@ export function buildGearPanel(box: HTMLElement, onChange: () => void) {
   }
   if (isProp()) {
     h(box, 'On the map', 'The map lab offers every prop here. Sizes are in map pixels.')
+    { const maps = mapLinks(c => !!c.props?.some(q => q.k === ed.key), 'picked'), n = document.createElement('p'); n.className = 'note'; n.innerHTML = maps ? `Placed on: ${maps}` : 'Not placed on any map yet.'; box.appendChild(n) }
     const sz = p.size as number[]
     slider(box, 'Smallest size', () => sz[0], v => { sz[0] = v; sz[1] = Math.max(sz[1], v); sz[2] = Math.max(sz[2], v) }, 4, 400, 2)
     slider(box, 'Largest size', () => sz[1], v => { sz[1] = v; sz[0] = Math.min(sz[0], v); sz[2] = Math.min(sz[2], v) }, 4, 600, 2)

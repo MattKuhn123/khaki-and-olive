@@ -159,6 +159,26 @@ table.rep td{padding:3px 4px;text-align:right;border-top:1px solid var(--line);f
   aside{min-height:70vh}
   main{order:-1}
 }
+
+/* the Olive tab: each step one line on a timeline, the open one with its settings */
+.ostrip{position:relative;height:50px;margin:6px 0 8px;border-bottom:1px solid var(--line)}
+.ostrip i{position:absolute;bottom:0;transform:translateX(-50%);font:500 11px var(--f-mono);color:var(--muted);padding-bottom:2px}
+.ostrip i:first-child{transform:none}
+.ostrip button{position:absolute;bottom:18px;min-width:0;min-height:0;transform:translateX(-50%);padding:0;border:0;border-radius:2px 2px 0 0;background:var(--olive);opacity:.85}
+.ostrip button:hover{opacity:1;background:var(--text)}
+.ostrip button.on{background:var(--khaki);opacity:1}
+.olines{border-left:2px solid var(--line);margin-left:46px}
+.oline.changed>.ol{box-shadow:inset 3px 0 0 var(--alert)}
+.oline.open{background:var(--panel-2)}
+.ol{position:relative;display:flex;gap:7px;width:100%;text-align:left;text-transform:none;letter-spacing:0;font-weight:500;font-size:15px;line-height:1.2;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:5px 6px 5px 10px}
+.ol:hover{background:var(--panel-2)}
+.ol .ot{position:absolute;right:100%;margin-right:9px;font:500 12px/18px var(--f-mono);color:var(--khaki)}
+.ol::before{content:"";position:absolute;left:-6px;top:10px;width:8px;height:8px;border-radius:50%;background:var(--olive)}
+.oline.open .ol::before{background:var(--khaki)}
+.ol b{color:var(--muted);font-weight:600;min-width:1.2em}
+.ol small{display:block;color:var(--muted);font-size:13px}
+.oline .step{margin-left:-46px;border-left-width:1px}
+details.help{margin-top:6px}details.help summary{cursor:pointer;color:var(--muted);font-size:14px}
 </style>
 </head>
 <body>
