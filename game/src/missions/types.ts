@@ -62,9 +62,8 @@ export interface TerrainSpec {
 /** A tutorial's pointer at the next thing to press: a line for the radio strip, the id of a
  *  button to light up, and a map spot to ring. {Tap} and {Hold} become the right words for the device. */
 
-export interface Chip { text: string; short: string; own: '' | 'khaki' | 'olive' | 'alert' }
-/** A point's phone chip in plain words: "Well ✓" when ours, "Fight at Well" when both sides stand in it. */
-export const pointShort = (name: string, owner: string, contested: boolean) => contested ? `Fight at ${name}` : owner === 'khaki' ? `${name} ✓` : name
+/** A chip along the top of the battle. point: set when it is about an objective, for the pause folder's checklist. */
+export interface Chip { text: string; own: '' | 'khaki' | 'olive' | 'alert'; point?: { name: string; ours: boolean } }
 
 /** The beam as the renderer sees it: where the rig is, which way it points (radians), what it's doing.
  *  idle: waiting; wind: charging, the wedge from a0 to a1 shows (k 0..1 is how charged); fire: burning, a is where the line is now. */

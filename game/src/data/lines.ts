@@ -209,6 +209,34 @@ export const LINES = {
     allyOut: '{squad} OUT',
     reinforcements: 'Reinforcements here',
   },
+  /** Who is talking on the radio. Squads go by their own names (units lab). The game's code knows headquarters as
+   *  'HQ' whatever it is called here: speaker() below swaps in the name when a line is shown. */
+  speakers: {
+    hq: 'HQ',
+    gunship: 'Gunship',
+    transport: 'Transport',
+    bomber: 'Bomber',
+    napalm: 'Napalm run',
+    para: 'Para',
+    convoy: 'Convoy',
+    convoyBadge: 'V',
+    two: '{squad} & {other}',
+    more: '{squad} and {n} more',
+  },
+  /** Small words the game drops into the lines above and into support power lines. */
+  words: {
+    north: 'north', northEast: 'north-east', east: 'east', southEast: 'south-east',
+    south: 'south', southWest: 'south-west', west: 'west', northWest: 'north-west',
+    aPower: 'a {power}',
+    mortars: 'mortars',
+    targetOne: '{n} target',
+    targetMany: '{n} targets',
+  },
+  /** Numbers as the radio says them; past twelve it uses figures. */
+  numbers: {
+    n0: 'no', n1: 'one', n2: 'two', n3: 'three', n4: 'four', n5: 'five', n6: 'six',
+    n7: 'seven', n8: 'eight', n9: 'nine', n10: 'ten', n11: 'eleven', n12: 'twelve',
+  },
   /** What a squad is doing, on its card and its map tag. */
   status: {
     regroup: 'Regrouping', pinned: 'Pinned!', escort: 'Escorting', flank: 'Flanking', pin: 'Pinning',
@@ -222,6 +250,11 @@ overlay(LINES, LINES_CHANGES)
 export function line(text: string, blanks: Record<string, string | number> = {}): string {
   return text.replace(/\{(\w+)\}/g, (m, k) => (k in blanks ? String(blanks[k]) : m))
 }
+
+/** A radio speaker's name as shown: the code's 'HQ' reads as whatever the radio lab or the pack calls it. */
+export const speaker = (from: string): string => (from === 'HQ' ? LINES.speakers.hq : from)
+/** A number in words, up to twelve: 3 gives 'three'. */
+export const numberWord = (n: number): string => (LINES.numbers as Record<string, string>)[`n${n}`] ?? String(n)
 
 // The names the rest of the game has always used.
 export const ORDER_ACK: Record<OrderType, string> = LINES.orders

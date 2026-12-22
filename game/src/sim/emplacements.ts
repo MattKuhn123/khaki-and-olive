@@ -55,7 +55,7 @@ export function flakPlane(sim: Sim, pl: Plane) {
     if (sim.rand() < STATS.flak.shootDown) {
       pl.downAt = sim.t
       sim.callout(pl.x, pl.y, LINES.callouts.shotDown, '#e27a3b')
-      sim.radio(pl.kind === 'para' ? 'Transport' : pl.kind === 'napalm' ? 'Napalm run' : 'Bomber', pl.kind === 'para' ? LINES.air.transportHit : LINES.air.planeHit, { kind: 'loss' })
+      sim.radio(pl.kind === 'para' ? LINES.speakers.transport : pl.kind === 'napalm' ? LINES.speakers.napalm : LINES.speakers.bomber, pl.kind === 'para' ? LINES.air.transportHit : LINES.air.planeHit, { kind: 'loss' })
       return
     }
   }

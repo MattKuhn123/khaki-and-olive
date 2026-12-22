@@ -15,13 +15,13 @@ export interface GroupInfo { title: string; note: string; how: LineHow; from?: s
 /** Made-up values the lab puts in the blanks to show a line as it would read. */
 export const SAMPLE: Record<string, string> = {
   s: 'C3', n: '3', squad: 'Rifles 2', unit: 'Bazookas', place: 'Well', power: 'artillery', target: 'Fuel dump',
-  left: 'Two targets', code: 'GIANTS', secs: '20', need: '3', with: 'a tank, machine guns',
+  left: 'Two targets', code: 'GIANTS', secs: '20', need: '3', with: 'a tank, machine guns', other: 'Rifles 3',
 }
 /** What each blank stands for, for the lab's help line. */
 export const BLANK_HELP: Record<string, string> = {
   s: 'a sector, like C3', n: 'a number', squad: "a squad's name", unit: 'a unit type, like Bazookas', place: "an objective's name",
   power: 'the support asked for', target: "a target's name", left: 'how many are left, in words', secs: 'seconds', need: 'how many must get through',
-  with: 'what comes with the wave', code: 'a cheat code, like GIANTS',
+  with: 'what comes with the wave', code: 'a cheat code, like GIANTS', other: "a second squad's name",
 }
 
 export const LINE_INFO: Record<string, GroupInfo> = {
@@ -252,6 +252,30 @@ export const LINE_INFO: Record<string, GroupInfo> = {
       allyOut: { when: 'Ally tank hunters leave the map.', blanks: ['squad'] },
       reinforcements: { when: 'Over the command post you picked for reinforcements.' },
     },
+  },
+  speakers: {
+    title: 'Who is talking', note: 'The names in front of radio lines. Squads use their own names, from the units lab.', how: 'status',
+    lines: {
+      hq: { when: 'Headquarters, on every news line and red alarm.' }, gunship: { when: 'The gunship pilots.' }, transport: { when: 'The paratroop plane, when flak hits it.' },
+      bomber: { when: 'The airstrike plane, when flak hits it.' }, napalm: { when: 'The napalm plane, when flak hits it.' },
+      para: { when: 'The paratroopers: on the radio and on their squad card. Its first letter is their map badge.' },
+      convoy: { when: 'The convoy on escort maps.' }, convoyBadge: { when: 'The convoy\'s letter on the map.' },
+      two: { when: 'Two squads saying the same thing, folded into one line.', blanks: ['squad', 'other'] },
+      more: { when: 'Three or more squads folded into one line.', blanks: ['squad', 'n'] },
+    },
+  },
+  words: {
+    title: 'Small words', note: 'Dropped into other lines: where a plane comes from, what a flare asks for, how many targets are left.', how: 'status',
+    lines: {
+      ...Object.fromEntries((['north', 'northEast', 'east', 'southEast', 'south', 'southWest', 'west', 'northWest'] as const).map(k => [k, { when: 'Where a plane comes from: fills {from} in the airstrike and napalm lines.' }])),
+      aPower: { when: 'A flare asking for a power whose name is all capitals, like UAV: fills {power}.', blanks: ['power'] },
+      mortars: { when: 'A wave that brings mortars: part of {with}.' },
+      targetOne: { when: 'Destroy maps, one target left: fills {left}.', blanks: ['n'] }, targetMany: { when: 'Destroy maps, any other number left: fills {left}.', blanks: ['n'] },
+    },
+  },
+  numbers: {
+    title: 'Numbers', note: 'Numbers said in words, up to twelve.', how: 'status',
+    lines: Object.fromEntries(Array.from({ length: 13 }, (_, n) => [`n${n}`, { when: `The number ${n}.` }])),
   },
   status: {
     title: 'Squad card words', note: 'What a squad is doing, on its card and its map tag.', how: 'status',

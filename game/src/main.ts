@@ -6,7 +6,7 @@ import { intelFile, medalsMissing } from './sim/intel'
 import { mountBlueprint, partsToSegments } from './render/blueprint'
 import { BIOMES } from './data/biomes'
 import { AUD, audioInit, cycleLevel, cycleMusic, LEV, MUS, musicAnalyser, musicFadeOut, musicOutro, musicSting, musicStop, musicTheme, musicTick, musicTitle, radioAlarm, radioTag, radioVoice, sfx, toggleSound } from './audio/audio'
-import { ACT_LABEL, LINES } from './data/lines'
+import { ACT_LABEL, LINES, speaker } from './data/lines'
 import { applyUiText, ut, utHtml } from './data/ui-text'
 import { hasEngineers, jobAt } from './sim/jobs'
 import { powerText } from './data/powers'
@@ -56,6 +56,9 @@ import { makeGuard } from './ui/glitch'
 
 const $ = (id: string) => document.getElementById(id)!
 const touchUI = window.matchMedia?.('(pointer: coarse)').matches
+/** Tap or click, whichever this device does. */
+const tapWord = () => ut(touchUI ? 'device.tap' : 'device.click')
+const capFirst = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 const phoneQ = () => window.matchMedia('(max-width:820px)').matches
 const cv = $('cv') as HTMLCanvasElement, mapwrap = $('mapwrap')
 const SHARP = [{ dpr: 1, label: 'low' }, { dpr: 1.5, label: 'medium' }, { dpr: 2, label: 'high' }] as const
@@ -196,8 +199,8 @@ function uiRadio() {
   const max = phoneQ() ? hud.radio.phoneLines : hud.radio.laptopLines
   const lines = Math.max(0, max - (radioCue ? 1 : 0)), { pinned, log } = radio.view(lines, phoneQ() ? hud.radio.pinPhone : hud.radio.pinLaptop)
   const el = $('radio')
-  el.innerHTML = pinned.map((m, i) => `<div class="act${i === pinned.length - 1 ? ' lastact' : ''}${sim && sim.t - m.t < 0.7 ? ' fresh' : ''}">${radioIcon(m.kind)}<b>${m.from}:</b> ${m.text}</div>`).join('')
-    + log.map((m, i) => `<div class="${m.from === 'HQ' ? 'hq' : ''} ${i < log.length - 3 ? 'old' : ''}">${radioIcon(m.kind)}<b>${m.from}:</b> ${m.text}</div>`).join('') + (radioCue ? `<div class="cue">${radioCue}</div>` : '')
+  el.innerHTML = pinned.map((m, i) => `<div class="act${i === pinned.length - 1 ? ' lastact' : ''}${sim && sim.t - m.t < 0.7 ? ' fresh' : ''}">${radioIcon(m.kind)}<b>${speaker(m.from)}:</b> ${m.text}</div>`).join('')
+    + log.map((m, i) => `<div class="${m.from === 'HQ' ? 'hq' : ''} ${i < log.length - 3 ? 'old' : ''}">${radioIcon(m.kind)}<b>${speaker(m.from)}:</b> ${m.text}</div>`).join('') + (radioCue ? `<div class="cue">${radioCue}</div>` : '')
   fitRadioLog(el)
   const shown = el.children.length
   el.classList.toggle('empty', !shown); el.classList.toggle('hasact', pinned.length > 0); el.classList.toggle('hascue', !!radioCue); el.style.setProperty('--radio-lines', String(Math.max(max, radioCue ? 1 : 0)))
@@ -382,9 +385,9 @@ function ui() {
     const P = STATS.powers[k] as any, left = Math.ceil(sim.powerReadyAt[k] - sim.t), ready = sim.powerReady(k) && running
     b.disabled = !ready; b.classList.toggle('on', armedPower === k)
     b.classList.toggle('req', !!ready && sim.request?.k === k)
-    if (left > 0) sub(b, `${left}s`, true); else sub(b, P.kind === 'cp' ? `${P.cost}CP` : ut('panels.powerReady'))
+    if (left > 0) sub(b, ut('panels.powerSecs', { secs: left }), true); else sub(b, P.kind === 'cp' ? ut('panels.powerCost', { n: P.cost }) : ut('panels.powerReady'))
   }
-  const tap = touchUI ? 'Tap' : 'Click'
+  const tap = capFirst(tapWord())
   const cue = armedPower && sim.request?.k === armedPower ? utHtml('tips.flareUp', { Tap: tap, tap: tap.toLowerCase(), power: powerText(armedPower).name })
     : armedPower ? powerText(armedPower).hint
     : flareCue() ? utHtml('tips.flareWants', { Tap: tap, tap: tap.toLowerCase(), squad: sim.request!.sq.name, power: powerText(sim.request!.k as PowerId).name })
@@ -434,7 +437,7 @@ function endGame(result: 'win' | 'lose') {
   const MC: Record<string, string> = { speed: '#2f5d8a', carnage: '#b0362a', thrift: '#4a5629' }
   $('medals').innerHTML = d.medals.map(m => {
     const prev = best[m.id] || 0, isNew = m.rank > prev; if (isNew) { best[m.id] = m.rank; news.push(m.name.toLowerCase()) }
-    return `<div class="dmedal r${m.rank}" style="--rc:${MC[m.id]}"><div class="rib"></div><div class="disc" title="${['', 'bronze', 'silver', 'gold'][m.rank]}">${m.rank ? '★' : ''}</div><b>${m.name.toUpperCase()}</b><span>${m.val}<br>${m.goal}</span></div>`
+    return `<div class="dmedal r${m.rank}" style="--rc:${MC[m.id]}"><div class="rib"></div><div class="disc" title="${MEDAL_COLOR()[m.rank]}">${m.rank ? '★' : ''}</div><b>${m.name.toUpperCase()}</b><span>${m.val}<br>${m.goal}</span></div>`
   }).join('')
   best.ribbons = best.ribbons || []
   const RIB = [['#b0362a', '#d9b44a'], ['#2a2418', '#c9c9c0'], ['#4a5629', '#d9b44a'], ['#2f5d8a', '#ece0bd'], ['#8f7a48', '#231f12'], ['#b0362a', '#2f5d8a']]
@@ -835,8 +838,8 @@ function briefShow(i: number) {
 document.querySelectorAll<HTMLElement>('.btab').forEach(el => el.addEventListener('click', () => { if ($('pf').hidden) briefShow(+el.dataset.p!); else { manualPage(+el.dataset.p!); $('pfSheet').scrollTop = 0 } }))
 $('bPrev').addEventListener('click', () => (bPage ? briefShow(bPage - 1) : briefQuick()))
 applyUiText()
-document.querySelectorAll('.order-word').forEach(el => { const w = touchUI ? 'drag on' : 'right-drag on'; el.textContent = el.classList.contains('cap') ? w[0].toUpperCase() + w.slice(1) : w })
-if (!touchUI) document.querySelectorAll('.tap-word').forEach(el => (el.textContent = el.textContent === 'tap' ? 'click' : 'Click'))
+// {tap} and {drag on} in the static screens become this device's words, keeping a capital where there was one
+for (const [sel, word] of [['.tap-word', tapWord()], ['.order-word', ut(touchUI ? 'device.dragOn' : 'device.rightDragOn')]]) document.querySelectorAll(sel).forEach(el => { el.textContent = /^[A-Z]/.test(el.textContent!) ? capFirst(word) : word })
 document.querySelectorAll<HTMLElement>('[data-stat]').forEach(el => { el.textContent = String(el.dataset.stat!.split('.').reduce((o: any, k) => o?.[k], STATS)) })
 function fitVV() { try { const h = window.visualViewport ? window.visualViewport.height : window.innerHeight; document.documentElement.style.setProperty('--vvh', Math.round(Math.min(h, window.innerHeight)) + 'px') } catch (_) { /* */ } }
 // Phones keep the radio as a strip under the map; laptops move it into the side panel under Call in.
@@ -882,8 +885,8 @@ function openPause(tab: 'orders' | 'radio' | 'manual') {
   $('pfName').textContent = mission.name; $('pfOrders').innerHTML = briefBody(mission)
   drawBriefMap($('pfMap'), mission, sim, [rend.terrain, rend.scrubLayer], B.marks)
   // the objectives as a checklist: ticked once khaki holds them
-  // the checklist lists the points to take: chips like "Well: khaki", "Radio Mast: contested"
-  $('pfChecks').innerHTML = mission.hud(sim).map(c => /^(.+): (khaki|olive|contested|neutral)$/.exec(c.text)).filter(Boolean).map(m => { const ours = m![2] === 'khaki'; return `<div><i>${ours ? '✓' : ''}</i>${ut(ours ? 'pause.hold' : 'pause.take', { name: m![1] })}</div>` }).join('')
+  // the checklist lists the points to take: the chips that are about an objective
+  $('pfChecks').innerHTML = mission.hud(sim).flatMap(c => c.point ? [`<div><i>${c.point.ours ? '✓' : ''}</i>${ut(c.point.ours ? 'pause.hold' : 'pause.take', { name: c.point.name })}</div>`] : []).join('')
   document.querySelectorAll<HTMLElement>('#pf .ctab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.t === tab)))
   document.querySelectorAll<HTMLElement>('#pf .pf-sec').forEach(s => { s.hidden = s.dataset.t !== tab })
   $('pfSheet').scrollTop = 0; $('pf').hidden = false; ui()
@@ -984,7 +987,7 @@ function renderSkirmish() {
   if (skFilter.tier && clear[skFilter.tier]) skFilter.tier = null
   if (skFilter.goal && clear[skFilter.goal]) skFilter.goal = null
   const row = (label: string, k: keyof SkFilter, opts: readonly string[]) =>
-    `<div class="skrow"><span class="tsmall">${label}</span><div class="skchips" role="group" aria-label="${label}">${['', ...opts].map(o => { const lock = (k === 'tier' || k === 'goal') && o && clear[o] ? clear[o] : 0; return `<button type="button" class="skchip${lock ? ' sklocked' : ''}"${lock ? ` title="Clear Chapter ${roman(lock)}"` : ''} data-k="${k}" data-v="${o}"${lock ? ' disabled' : ''} aria-pressed="${(skFilter[k] ?? '') === o}">${o ? SK_WORD[o] : ut('skirmish.any')}${lock ? `<small>${ut('skirmish.locked', { num: roman(lock) })}</small>` : ''}</button>` }).join('')}</div></div>`
+    `<div class="skrow"><span class="tsmall">${label}</span><div class="skchips" role="group" aria-label="${label}">${['', ...opts].map(o => { const lock = (k === 'tier' || k === 'goal') && o && clear[o] ? clear[o] : 0; return `<button type="button" class="skchip${lock ? ' sklocked' : ''}"${lock ? ` title="${ut('skirmish.lockedTip', { num: roman(lock) })}"` : ''} data-k="${k}" data-v="${o}"${lock ? ' disabled' : ''} aria-pressed="${(skFilter[k] ?? '') === o}">${o ? SK_WORD[o] : ut('skirmish.any')}${lock ? `<small>${ut('skirmish.locked', { num: roman(lock) })}</small>` : ''}</button>` }).join('')}</div></div>`
   const n = dealCode(SKIRMISH_CODES, skFilter, Math.random, [], un) ? 1 : 0
   $('msSheet').innerHTML = `<h2 class="stencil camp-h">${ut('skirmish.title')}</h2>`
     + row(ut('skirmish.ground'), 'biome', SK_SHOWN) + row(ut('skirmish.goal'), 'goal', SK_GOALS) + row(ut('skirmish.forces'), 'tier', SK_TIERS)
@@ -1052,13 +1055,15 @@ function renderMissions() {
   $('msSheet').innerHTML = html
   $('msSheet').querySelectorAll<HTMLElement>('.op[data-m]').forEach(b => b.addEventListener('click', () => pickMission(b.dataset.m!)))
 }
+/** Medal colours by rank (0 = none). */
+const MEDAL_COLOR = () => ['', ut('report.bronze'), ut('report.silver'), ut('report.gold')]
 const MR_DISC = ['', 'b', 's', 'g']
 const MR_NAME = () => [ut('medals.speed'), ut('medals.carnage'), ut('medals.thrift')]
 /** The Medal room: one line per operation, three discs (bronze, silver, gold when earned, dashed when not) and its ribbons. */
 let mrRow = ''
 function renderMedalRoom() {
   const R = medalRoom(MISSIONS, bestOf), nm = MR_NAME()
-  const detail = (r: (typeof R.rows)[number]) => `<div class="mrdetail">${r.medals.map((k, i) => `<p class="${k ? 'on' : ''}"><b>${k ? '✓ ' : ''}${nm[i]}${k ? ` (${['', 'bronze', 'silver', 'gold'][k]})` : ''}</b><span>${r.goals[i]}</span></p>`).join('')}${r.ribbons.map(x => `<p class="${x.on ? 'on' : ''}"><b>${x.on ? '✓ ' : ''}${x.name}</b><span>${x.how}</span></p>`).join('')}</div>`
+  const detail = (r: (typeof R.rows)[number]) => `<div class="mrdetail">${r.medals.map((k, i) => `<p class="${k ? 'on' : ''}"><b>${k ? '✓ ' : ''}${nm[i]}${k ? ` (${MEDAL_COLOR()[k]})` : ''}</b><span>${r.goals[i]}</span></p>`).join('')}${r.ribbons.map(x => `<p class="${x.on ? 'on' : ''}"><b>${x.on ? '✓ ' : ''}${x.name}</b><span>${x.how}</span></p>`).join('')}</div>`
   $('msSheet').innerHTML = `<h2 class="stencil camp-h">${ut('medals.title')}</h2><p class="camp-line">${ut('medals.count', { on: R.medalsOn, n: R.medalsAll, done: R.ribbonsOn, total: R.ribbonsAll })}</p>`
     + (R.rows.length ? R.rows.map(r => `<button type="button" class="mrrow${mrRow === r.id ? ' open' : ''}" data-id="${r.id}" aria-expanded="${mrRow === r.id}"><b class="mrname">${r.name.replace(/^Operation\s+/i, '')}</b><span class="mrdiscs">${r.medals.map((k, i) => `<i class="mrdisc ${MR_DISC[k]}" title="${nm[i]}: ${r.goals[i]}"></i>`).join('')}</span><span class="mrribs">${r.ribbons.map(x => `<i class="mrrib${x.on ? ' on' : ''}" title="${x.name}: ${x.how}"><span>${x.name}</span></i>`).join('')}</span>${mrRow === r.id ? detail(r) : ''}</button>`).join('') : `<p class="camp-line">${ut('medals.empty')}</p>`)
     + `<div class="sheet-foot"><span>${ut('medals.tapRow')}</span></div>`
@@ -1118,7 +1123,7 @@ function drawViz(cv: HTMLCanvasElement) {
 function renderSoundtrack() {
   const T = soundtrack(MISSIONS, id => brass() || isWon(bestOf(id))), on = T.filter(t => t.unlocked).length
   $('msSheet').innerHTML = `<h2 class="stencil camp-h">${ut('soundtrack.title')}</h2><p class="camp-line">${ut('soundtrack.count', { on, n: T.length })}</p><canvas class="muviz" id="muViz" aria-hidden="true"></canvas>`
-    + (T.length ? T.map(t => `<button type="button" class="mrrow murow${t.unlocked ? '' : ' locked'}${muPlaying === t.id ? ' on' : ''}" data-id="${t.id}"${t.unlocked ? '' : ' disabled'}><b class="mrname">${t.unlocked ? t.name : '???'}</b><span class="mustate">${t.unlocked ? (muPlaying === t.id ? '■ ' + ut('soundtrack.playing') : '▶') : '🔒'}</span>${t.unlocked ? '' : `<span class="musub">${ut('soundtrack.locked', { name: t.from.replace(/^Operation\s+/i, '') })}</span>`}</button>`).join('') : `<p class="camp-line">${ut('soundtrack.empty')}</p>`)
+    + (T.length ? T.map(t => `<button type="button" class="mrrow murow${t.unlocked ? '' : ' locked'}${muPlaying === t.id ? ' on' : ''}" data-id="${t.id}"${t.unlocked ? '' : ' disabled'}><b class="mrname">${t.unlocked ? t.name : ut('soundtrack.sealed')}</b><span class="mustate">${t.unlocked ? (muPlaying === t.id ? '■ ' + ut('soundtrack.playing') : '▶') : '🔒'}</span>${t.unlocked ? '' : `<span class="musub">${ut('soundtrack.locked', { name: t.from.replace(/^Operation\s+/i, '') })}</span>`}</button>`).join('') : `<p class="camp-line">${ut('soundtrack.empty')}</p>`)
     + `<div class="sheet-foot"><span>${ut('soundtrack.tapRow')}</span></div>`
   drawViz($('muViz') as HTMLCanvasElement)
   $('msSheet').querySelectorAll<HTMLButtonElement>('.murow:not(.locked)').forEach(b => b.addEventListener('click', () => {
