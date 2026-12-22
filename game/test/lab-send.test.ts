@@ -20,7 +20,7 @@ import { POWERS } from '../src/data/powers'
 import { MASTER, RADIO, SOUNDS } from '../src/data/sounds'
 import { STATS } from '../src/data/stats'
 import * as GEARS from '../src/data/gear'
-import { issueFor, MAX_URL, listEdits, PACKED, type Edit } from '../src/ui/lab-send'
+import { issueFor, MAX_URL, listEdits, smallEdits, PACKED, type Edit } from '../src/ui/lab-send'
 import { RANGE } from './test-range'
 
 const FILE = 'src/data/x.ts'
@@ -135,6 +135,17 @@ describe('Lab changes: the real data files', () => {
       expect(out).toContain(`specials: ['mg', 'tank']`)
       expect(applyEdit(out, { file, path: ['MAPS', 'custom', m, 'specials'], value: null }).text).toBe(text)
     }
+  })
+  it('the title lab can add a chapter film and take it out again, and delete one the game has', () => {
+    const file = 'src/data/cinematics.ts', text = readFileSync(file, 'utf8'), first = Object.keys(CINEMATICS)[0]
+    const put = (now: Record<string, unknown>, from: Record<string, unknown>, t: string) => smallEdits(file, ['CINEMATICS'], now, from).reduce((a, e) => applyEdit(a, e).text, t)
+    const read = (t: string) => { const lit = t.slice(t.indexOf('export const CINEMATICS')); return new Function(`return ${lit.slice(lit.indexOf('= {') + 2, lit.indexOf('\n}\n') + 2)}`)() }
+    const more = { ...CINEMATICS, nightRaid: { ...CINEMATICS[first], name: "Night raid (it's dark)" } }
+    const added = put(more, CINEMATICS, text)
+    expect(read(added)).toEqual(more)
+    expect(put(CINEMATICS, more, added)).toBe(text)
+    const rest = Object.fromEntries(Object.entries(more).filter(([id]) => id !== first))
+    expect(read(put(rest, CINEMATICS, text))).toEqual(rest)
   })
   it('the campaign lab can rewrite the whole campaign: new chapters, missions moved, slots taken out', async () => {
     const file = 'src/data/briefings.ts'

@@ -1,10 +1,12 @@
 // The title lab: the title screen (src/data/title.ts) and the chapter films (src/data/cinematics.ts), every
 // setting as a slider, colour, switch or text box, applied live to the real game in a phone frame and a
 // laptop frame. A film is held still at a moment on its time slider while it's tuned, and plays with sound
-// on Play. Send to game or Copy settings. #swamp in the address opens on that film.
+// on Play. New films start as a copy of another; films can be deleted too. Send to game or Copy settings.
+// #swamp in the address opens on that film.
 import './ui/pack' // first: keeps each pack's saves apart (ui/pack.ts)
 import { THEMES } from './data/songs'
 import { TITLE, titleDefaults, type TitleSettings } from './data/title'
+import { CAMPAIGNS } from './data/briefings'
 import { CINEMATICS, cineIds, type Cinematic, type CineLine } from './data/cinematics'
 import { mountLabNav } from './ui/lab-nav'
 import { wireSend, copySettings, smallEdits } from './ui/lab-send'
@@ -19,7 +21,7 @@ type Ctl =
   | { kind: 'range'; path: string; label: string; min: number; max: number; step: number; unit?: string; help?: string }
   | { kind: 'enum'; path: string; label: string; options: [string, string][]; help?: string }
   | { kind: 'color'; path: string; label: string; help?: string }
-  | { kind: 'text'; path: string; label: string; help?: string }
+  | { kind: 'text'; path: string; label: string; help?: string; max?: number }
   | { kind: 'lines' }
 type Row = Exclude<Ctl, { kind: 'head' } | { kind: 'lines' }>
 const songs = Object.entries(THEMES).map(([id, t]) => [id, t.name] as [string, string])
@@ -102,6 +104,7 @@ const COLOUR_NAMES: Record<string, string> = {
 const words = (k: string) => k.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase())
 function filmCtls(C: Cinematic): Ctl[] {
   const all: Ctl[] = [
+    { kind: 'text', path: 'name', label: 'Film name', max: 60, help: 'Only the labs show it' },
     { kind: 'head', label: 'Radio lines' },
     { kind: 'lines' },
     { kind: 'range', path: 'typing', label: 'Typing', min: 10, max: 100, step: 1, unit: 'ms', help: 'Milliseconds per letter' },
@@ -144,14 +147,26 @@ const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v))
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const isObj = (v: any) => !!v && typeof v === 'object' && !Array.isArray(v)
 let S: TitleSettings = titleDefaults()
+/** Every film as tuned here, new ones included; one deleted here is missing. */
 let FILMS: Record<string, Cinematic> = copy(CINEMATICS)
 /** What's being tuned: a film's id, or '' for the title screen. */
-let film = cineIds().includes(location.hash.slice(1)) ? location.hash.slice(1) : ''
+let film = ''
 const cur = (): any => film ? FILMS[film] : S
 const def = (): any => film ? CINEMATICS[film] : TITLE
 function merge(base: any, over: any): any { for (const k of Object.keys(over || {})) { if (!(k in base)) continue; base[k] = isObj(base[k]) ? merge(base[k], over[k]) : over[k] } return base }
+/** The game's films with the saved changes: null = deleted here, an id the game doesn't have = made here. */
+function loadFilms(saved: Record<string, any>) {
+  const out = copy(CINEMATICS)
+  for (const [id, v] of Object.entries(saved)) {
+    if (v === null) delete out[id]
+    else if (Object.hasOwn(out, id)) merge(out[id], v)
+    else if (v.scene && v.lines && v.colours) out[id] = v // changes to a film the game no longer has are dropped
+  }
+  return Object.keys(out).length ? out : copy(CINEMATICS)
+}
 try { const saved = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (saved) S = merge(titleDefaults(), saved) } catch (_) { /* */ }
-try { const saved = JSON.parse(localStorage.getItem(SAVE_FILMS) || 'null'); if (saved) FILMS = merge(copy(CINEMATICS), saved) } catch (_) { FILMS = copy(CINEMATICS) }
+try { const saved = JSON.parse(localStorage.getItem(SAVE_FILMS) || 'null'); if (saved) FILMS = loadFilms(saved) } catch (_) { FILMS = copy(CINEMATICS) }
+if (Object.hasOwn(FILMS, location.hash.slice(1))) film = location.hash.slice(1)
 function get(o: any, path: string): any { return path.split('.').reduce((a, k) => a?.[k], o) }
 function set(path: string, val: any) { const ks = path.split('.'), last = ks.pop()!; get2(cur(), ks)[last] = val }
 const get2 = (o: any, ks: string[]) => ks.reduce((a, k) => a[k], o)
@@ -162,7 +177,8 @@ function changes(now: any, was: any): any {
   for (const k of Object.keys(now)) if (!same(now[k], was[k])) out[k] = isObj(now[k]) && isObj(was[k]) ? changes(now[k], was[k]) : now[k]
   return out
 }
-const diff = () => changes(S, TITLE), filmDiff = () => changes(FILMS, CINEMATICS)
+const diff = () => changes(S, TITLE), gone = () => cineIds().filter(id => !FILMS[id])
+const filmDiff = () => ({ ...changes(FILMS, CINEMATICS), ...Object.fromEntries(gone().map(id => [id, null])) })
 
 // ---------------- the controls ----------------
 function build() {
@@ -186,7 +202,7 @@ function build() {
       const i = document.createElement('input'); i.type = 'color'; i.id = id; i.value = v
       i.addEventListener('input', () => { set(c.path, i.value); changed(c) }); row.appendChild(i)
     } else if (c.kind === 'text') {
-      const i = document.createElement('input'); i.type = 'text'; i.id = id; i.value = v; i.maxLength = 24
+      const i = document.createElement('input'); i.type = 'text'; i.id = id; i.value = v; i.maxLength = c.max ?? 24
       i.addEventListener('input', () => { set(c.path, i.value); changed(c) }); row.appendChild(i)
     } else {
       const w = document.createElement('span'); w.className = 'seg'; w.id = id; w.setAttribute('role', 'group'); w.setAttribute('aria-label', c.label)
@@ -243,6 +259,7 @@ function lineWarnings() {
   })
 }
 function marks() {
+  document.querySelectorAll<HTMLElement>('#what button[data-film]').forEach(b => { const C = FILMS[b.dataset.film!]; if (C) { b.textContent = shortName(C); b.title = C.name } })
   document.querySelectorAll<HTMLElement>('.row').forEach(r => r.classList.toggle('changed', isChanged(r.dataset.path!)))
   document.querySelectorAll<HTMLElement>('#what button').forEach(b => b.classList.toggle('changed', !!b.dataset.film ? !same(FILMS[b.dataset.film], CINEMATICS[b.dataset.film]) : !same(S, TITLE)))
   lineWarnings()
@@ -295,16 +312,57 @@ $('playHere').addEventListener('click', () => play(at))
 function tune(id: string) {
   stopClock(); clearTimeout(pending)
   film = id; history.replaceState(null, '', id ? '#' + id : location.pathname + location.search)
-  document.querySelectorAll<HTMLElement>('#what button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.film ?? '') === id)))
+  picker()
   $('titleBar').hidden = !!id; $('filmBar').hidden = !id
-  $('reset').textContent = id ? 'Reset this film' : 'Reset title'
+  $('reset').textContent = id ? 'Reset this film' : 'Reset title'; ($('reset') as HTMLButtonElement).hidden = !!id && !CINEMATICS[id]
+  $('newBox').hidden = $('delBox').hidden = true; $('delFilm').hidden = !id
   build(); if (id) { timeline(); at = Math.min(5, FILMS[id].seconds); clock(at) }
   send(state())
 }
 /** What a frame needs to show what's being tuned. */
 const state = () => film ? holdMsg() : { film: null, title: S }
-$('what').innerHTML = `<button type="button" data-film="">Title screen</button>` + cineIds().map(id => `<button type="button" data-film="${id}" title="${FILMS[id].name}">${words(id)} film</button>`).join('')
-$('what').addEventListener('click', e => { const b = (e.target as HTMLElement).closest('button'); if (b) tune(b.dataset.film ?? '') })
+/** 'Swamp (dawn on the bayou)' is Swamp on its button. */
+const shortName = (C: Cinematic) => C.name.split(' (')[0].trim() || 'No name'
+const escHtml = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
+function picker() {
+  const btn = (id: string, label: string) => `<button type="button" data-film="${id}" aria-pressed="${film === id}">${escHtml(label)}</button>`
+  $('what').innerHTML = btn('', 'Title screen') + '<span class="cap">Chapter films</span>' + Object.entries(FILMS).map(([id, C]) => btn(id, shortName(C))).join('')
+    + gone().map(id => `<button type="button" class="gone" data-back="${id}" title="Deleted here; press to put it back"><s>${escHtml(shortName(CINEMATICS[id]))}</s> Put back</button>`).join('')
+}
+$('what').addEventListener('click', e => {
+  const b = (e.target as HTMLElement).closest('button'); if (!b) return
+  if (b.dataset.back) { FILMS[b.dataset.back] = copy(CINEMATICS[b.dataset.back]); tune(b.dataset.back); changed() } else tune(b.dataset.film ?? '')
+})
+
+// ---------------- new film, delete film ----------------
+const newName = $('newName') as HTMLInputElement, newFrom = $('newFrom') as HTMLSelectElement
+/** A film's id from its name: letters and digits, not taken by a film here or in the game. */
+function newId(name: string) {
+  const w = name.normalize('NFD').replace(/[^A-Za-z0-9 ]/g, '').trim().split(/ +/).filter(Boolean)
+  let base = w.map((x, i) => i ? x[0].toUpperCase() + x.slice(1).toLowerCase() : x.toLowerCase()).join('').slice(0, 24)
+  if (!/^[a-z]/.test(base)) base = 'film' + base
+  let id = base; for (let n = 2; id in FILMS || id in CINEMATICS; n++) id = base + n
+  return id
+}
+$('newFilm').addEventListener('click', () => {
+  $('delBox').hidden = true; $('newBox').hidden = !$('newBox').hidden; if ($('newBox').hidden) return
+  newFrom.innerHTML = Object.entries(FILMS).map(([id, C]) => `<option value="${id}"${id === film ? ' selected' : ''}>${escHtml(shortName(C))}</option>`).join('')
+  newName.value = ''; newName.focus()
+})
+$('newBox').addEventListener('submit', e => {
+  e.preventDefault(); const name = newName.value.trim(); if (!name) { newName.focus(); return }
+  const id = newId(name); FILMS[id] = { ...copy(FILMS[newFrom.value]), name }; tune(id); changed()
+  $('copied').textContent = `Made ${shortName(FILMS[id])}. Send it to the game, then pick it for a chapter in the campaign lab.`
+})
+$('delFilm').addEventListener('click', () => {
+  $('newBox').hidden = true; $('delBox').hidden = !$('delBox').hidden
+  const last = Object.keys(FILMS).length < 2, used = CAMPAIGNS.filter(c => c.opening === film).map(c => c.title)
+  $('delNote').textContent = last ? 'This is the only film left, and new films start as a copy of one, so it has to stay. To stop it playing, set the chapter\'s Opening film to None in the campaign lab.'
+    : `Delete ${shortName(FILMS[film])}?${used.length ? ` It opens the chapter ${used.join(' and ')}, which will then have no film.` : ' No chapter uses it.'}${CINEMATICS[film] ? '' : ' It was never sent to the game, so it can\'t be put back.'}`
+  $('delYes').hidden = last
+})
+$('delYes').addEventListener('click', () => { delete FILMS[film]; tune(''); changed() })
+$('delNo').addEventListener('click', () => { $('delBox').hidden = true })
 
 // ---------------- the frames ----------------
 const PHONES: [string, number, number][] = [['iPhone 13 · 390×844', 390, 844], ['iPhone SE · 375×667', 375, 667], ['Big Android · 412×915', 412, 915], ['Small · 320×568', 320, 568]]
@@ -345,13 +403,13 @@ $('sleep').addEventListener('click', () => send({ sleep: true }))
 const byTime = (C: Cinematic): Cinematic => ({ ...C, lines: C.lines.filter(l => l.text.trim()).sort((a, b) => a.at - b.at) })
 wireSend('title', 'Title lab', () => [
   ...Object.keys(TITLE).flatMap(g => smallEdits('src/data/title.ts', ['TITLE', g], (S as any)[g], (TITLE as any)[g])),
-  ...cineIds().flatMap(id => smallEdits('src/data/cinematics.ts', ['CINEMATICS', id], byTime(FILMS[id]), CINEMATICS[id])),
+  ...smallEdits('src/data/cinematics.ts', ['CINEMATICS'], Object.fromEntries(Object.entries(FILMS).map(([id, C]) => [id, byTime(C)])), CINEMATICS),
 ])
 $('copy').addEventListener('click', async () => {
   const part = (name: string, d: object) => Object.keys(d).length ? `${name} (changes from the game):\n${JSON.stringify(d, null, 2)}` : ''
   await copySettings([part('Title lab', diff()), part('Title lab, chapter films', filmDiff())].filter(Boolean).join('\n\n') || 'Title lab: no changes.')
 })
-$('reset').addEventListener('click', () => { if (film) FILMS[film] = copy(CINEMATICS[film]); else S = titleDefaults(); build(); changed() })
+$('reset').addEventListener('click', () => { $('delBox').hidden = $('newBox').hidden = true; if (film) FILMS[film] = copy(CINEMATICS[film]); else S = titleDefaults(); build(); changed() })
 
 tune(film); layout()
 ;(window as any).__title = { get S() { return S }, get films() { return FILMS }, diff, filmDiff }

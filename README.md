@@ -115,7 +115,7 @@ Unlock rules: operations open one at a time in order; clearing every built opera
 
 `/title/`. The title screen: the dusk battle behind it, the camera pan, the lettering, the slam and the music. Writes `title.ts`.
 
-The chapter-opening films are tuned here too: pick one at the top (or press **Tune** next to it in the campaign lab). A film stands still at the moment on its time slider while you change it; **Play film** and **Play from here** run it with sound. Each film has its radio lines (when, who, what), timing, song, title slam, camera, colours, figure sizes, weather and layer depths. A line that gets cut off before it finishes typing says so. Which chapter plays which film is set in the campaign lab. Writes `cinematics.ts`. A new scene needs code: the painters are in [`game/src/ui/cinematic.ts`](game/src/ui/cinematic.ts).
+The chapter-opening films are tuned here too: pick one at the top (or press **Tune** next to it in the campaign lab). A film stands still at the moment on its time slider while you change it; **Play film** and **Play from here** run it with sound. Each film has its radio lines (when, who, what), timing, song, title slam, camera, colours, figure sizes, weather and layer depths. A line that gets cut off before it finishes typing says so. Which chapter plays which film is set in the campaign lab. Writes `cinematics.ts`. **+ New film** makes one as a copy of another, with its own name; send it to the game, then pick it for a chapter in the campaign lab. **Delete film** takes one out; a chapter that used it plays no film. A new painted scene needs code: the painters are in [`game/src/ui/cinematic.ts`](game/src/ui/cinematic.ts).
 
 ### HUD lab
 

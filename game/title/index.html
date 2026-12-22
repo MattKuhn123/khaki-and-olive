@@ -56,7 +56,14 @@ input[type=color]{width:44px;height:26px;padding:0 2px;background:var(--panel-2)
 input[type=text]{width:150px;font:500 15px var(--f-body);background:var(--table);color:var(--text);border:1px solid var(--line);border-radius:3px;padding:3px 6px}
 input[type=number]{width:58px;font:500 15px var(--f-body);background:var(--table);color:var(--text);border:1px solid var(--line);border-radius:3px;padding:3px 4px}
 #what{display:grid;grid-template-columns:1fr 1fr;gap:4px}
-#what button{position:relative}
+#what button{position:relative;overflow-wrap:anywhere}
+#what button:first-child,#what .cap{grid-column:1/-1}
+#what .cap{font:600 13px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-top:4px}
+#what .gone{color:var(--muted);border-style:dashed}
+.ask{display:flex;flex-direction:column;gap:7px;background:var(--panel-2);border:1px solid var(--line);border-radius:3px;padding:9px}
+.ask label{display:grid;grid-template-columns:60px 1fr;align-items:center}
+.ask input,.ask select{width:100%;min-width:0}
+.ask small{color:var(--muted);font-size:13px}
 #what button[aria-pressed=true]{background:var(--khaki);color:var(--ink);border-color:var(--khaki)}
 #what button.changed::after{content:"";position:absolute;right:5px;top:5px;width:6px;height:6px;border-radius:50%;background:var(--orange)}
 .lines{display:flex;flex-direction:column;align-items:stretch;gap:8px}
@@ -85,6 +92,14 @@ textarea{resize:vertical;font:500 15px/1.25 var(--f-body);background:var(--table
     <h1>Title Lab</h1>
     <p class="note">Tune the title screen and the films that open each chapter. Both frames run the real game (the laptop frame has the sound). When you like it, press Send to game: it sends every change on this page. An orange dot marks a change.</p>
     <div id="what" role="group" aria-label="What to tune"></div>
+    <div class="bar"><button type="button" id="newFilm">+ New film</button><button type="button" id="delFilm" hidden>Delete film</button></div>
+    <form id="newBox" class="ask" hidden>
+      <label>Name <input type="text" id="newName" maxlength="40" autocomplete="off"></label>
+      <label>Copy of <select id="newFrom"></select></label>
+      <small>It keeps that film's painted scene; everything else can be changed.</small>
+      <button type="submit">Make it</button>
+    </form>
+    <div id="delBox" class="ask" hidden><span id="delNote" role="status"></span><div class="bar"><button type="button" id="delYes">Delete</button><button type="button" id="delNo">Keep it</button></div></div>
     <div class="bar"><button type="button" id="send" title="Opens a GitHub issue with your changes; it gets a pull request link">Send to game</button><button type="button" id="copy">Copy settings</button><button type="button" id="reset">Reset title</button></div>
     <p id="copied"></p>
     <textarea id="copytext" hidden readonly aria-label="Settings to copy"></textarea>
