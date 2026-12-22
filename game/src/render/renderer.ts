@@ -18,7 +18,7 @@ import type { Heli, Job, Side, SimEvent, Squad, Unit } from '../sim/types'
 const HELI_ALT = 42
 import { biomeLook, type BiomeLook, type LightLook } from '../data/biomes'
 import { ut } from '../data/ui-text'
-import { castShadow, darkGround, FALL, glow, lifted, lightOf, litLook, star, type Lighting } from './light'
+import { castShadow, darkGround, FALL, glow, lightOf, litLook, star, type Lighting } from './light'
 import { drawBuilding, drawCrossing, drawFlakGun, drawTraps, drawWire, paintTerrain, resFor, rr } from './terrain'
 import { flakLive } from '../sim/emplacements'
 import { hasEngineers } from '../sim/jobs'
@@ -43,9 +43,9 @@ type Decal = { pal?: Pal; bit?: Bit; k: string; x: number; y: number; t0?: numbe
 type Flyer = { x: number; y: number; z: number; vx: number; vy: number; vz: number; rot: number; vr: number; col: string; deep: string; light: string; done?: boolean; bounced?: boolean; n: number[] }
 // per-figure look and animation state, purely visual
 type Sprite = { cv: HTMLCanvasElement; ox: number; oy: number; made: number; used: number }
-type Vis = { sprites?: Map<string, Sprite>; own: Pal; P: Pal; grime: Grime; kick: number; aim: number; setup: number; hull: number; turret: number; tread: number; lx: number; ly: number; fired: number; moving: boolean }
+type Vis = { sprites?: Map<string, Sprite>; P: Pal; grime: Grime; kick: number; aim: number; setup: number; hull: number; turret: number; tread: number; lx: number; ly: number; fired: number; moving: boolean }
 // a fallen figure: tips over (or flies), then melts into a puddle
-type Corpse = { x: number; y: number; kind: string; side: Side; P: Pal; t: number; land: number; dir: number; sign: number; maimed: boolean; burn: boolean; n: number[]; fling: { z: number; vx: number; vy: number; vz: number; rot: number; spin: number } | null; done?: boolean }
+type Corpse = { sprites?: Map<string, Sprite>; x: number; y: number; kind: string; side: Side; P: Pal; t: number; land: number; dir: number; sign: number; maimed: boolean; burn: boolean; n: number[]; fling: { z: number; vx: number; vy: number; vz: number; rot: number; spin: number } | null; done?: boolean }
 // a flying piece of plastic: an arm, a leg, a head, a gun or a helmet
 type Bit = { shape: ChunkShape | 'helmet'; kind: string; P: Pal; x: number; y: number; z: number; vx: number; vy: number; vz: number; rot: number; spin: number; b: number; done?: boolean }
 
@@ -136,8 +136,8 @@ export class Renderer {
     const repaint = (to === 'off') !== (this.lighting === 'off')
     this.lighting = to; if (repaint) this.repaintGround()
   }
-  /** A man's own colours as they show in this light (the same man, drawn brighter on dark ground). */
-  private seenPal(own: Pal): Pal { const by = this.light?.men ?? 1; return by === 1 ? own : { ...own, col: lifted(own.col, by), deep: lifted(own.deep, by), light: lifted(own.light, by) } }
+  /** A man's own colours as they show in this light: gear in its own colours, brighter on dark ground. Lighting off: just the plastic. */
+  private seenPal(P: Pal): Pal { const own = P.own ?? P; return this.light ? F.dressed(own, this.light.men) : own }
   private plain: HTMLCanvasElement[] | null = null
   /** The ground for a map on paper (briefing, pause): always in plain colours, so the pencil marks read at night too. */
   paperGround(): (HTMLCanvasElement | null)[] {
@@ -152,7 +152,7 @@ export class Renderer {
     for (const c of [this.terrain, this.scrubLayer]) if (c) { c.width = 0; c.height = 0 } // hand the old memory back now (phones count it)
     const T = this.sim.mission.terrain, light = this.lighting === 'off' ? null : lightOf(T.biome, T.time)
     this.light = light; this.look = light ? litLook(T.biome, light) : biomeLook(T.biome); this.plain = null
-    for (const v of this.vis.values()) v.P = this.seenPal(v.own)
+    for (const x of [...this.vis.values(), ...this.corpses, ...this.bits]) x.P = this.seenPal(x.P)
     this.dropSprites()
     this.holes.clear() // the fog's ready-made holes could have been wiped too: make them again as needed
     const t = paintTerrain(this.sim.mission, this.sim.world, !!light); this.terrain = t.terrain; this.scrubLayer = t.scrubLayer
@@ -333,7 +333,7 @@ export class Renderer {
     if (bodyOf(ev.kind) === 'tank' || ev.kind === 'truck') return
     let best: Unit | null = null, bd = 1e9
     for (const u of this.sim!.units) if (u.side === ev.side && u.kind === ev.kind) { const d = Math.hypot(u.x - ev.x, u.y - ev.y); if (d < bd) { bd = d; best = u } }
-    const P = (best && this.vis.get(best)?.P) || F.variedPal(ev.side)
+    const P = (best && this.vis.get(best)?.P) || this.seenPal(F.variedPal(ev.side))
     const n: number[] = []; for (let i = 0; i < 9; i++) n.push(R(0.75, 1.2))
     let dir = Math.atan2(ev.y - ev.by, ev.x - ev.bx); if (!isFinite(dir) || (ev.x === ev.bx && ev.y === ev.by)) dir = ev.face + Math.PI
     dir += R(-0.4, 0.4)
@@ -381,7 +381,7 @@ export class Renderer {
     const sim = this.sim!
     for (const u of sim.units) {
       let v = this.vis.get(u)
-      if (!v) { const own = F.variedPal(u.squad?.role === 'ally' ? 'ally' : u.side); v = { own, P: this.seenPal(own), grime: F.makeGrime(), kick: 0, aim: 0, setup: 0, hull: u.face, turret: u.face, tread: 0, lx: u.x, ly: u.y, fired: u.lastFired, moving: false }; this.vis.set(u, v) }
+      if (!v) { v = { P: this.seenPal(F.variedPal(u.squad?.role === 'ally' ? 'ally' : u.side)), grime: F.makeGrime(), kick: 0, aim: 0, setup: 0, hull: u.face, turret: u.face, tread: 0, lx: u.x, ly: u.y, fired: u.lastFired, moving: false }; this.vis.set(u, v) }
       if (!u.alive) { v.lx = u.x; v.ly = u.y; v.aim = 0; v.setup = 0; v.hull = u.face; v.turret = u.face; continue }
       const d = Math.hypot(u.x - v.lx, u.y - v.ly); v.lx = u.x; v.ly = u.y
       const moving = dt > 0 && d / dt > 3; v.moving = moving
@@ -494,7 +494,7 @@ export class Renderer {
   /** Room round the feet for any figure in any pose, in figure units: to each side, above, below. */
   static SPRITE_BOX = { side: 32, up: 44, down: 12 }
   /** One man's figure in one pose, ready made at this size (a, d: its scale in canvas pixels; a < 0 = facing left). */
-  private sprite(v: Vis, key: string, a: number, d: number, draw: () => void): Sprite {
+  private sprite(v: { sprites?: Map<string, Sprite> }, key: string, a: number, d: number, draw: () => void): Sprite {
     const now = performance.now(), all = (v.sprites ??= new Map<string, Sprite>())
     let sp = all.get(key)
     if (!sp) {
@@ -502,7 +502,7 @@ export class Renderer {
       cv.width = 2 * ox; cv.height = oy + Math.ceil(B.down * d)
       const g = cv.getContext('2d')
       if (g) { g.setTransform(a, 0, 0, d, ox, oy); F.setCtx(g); try { draw() } finally { F.setCtx(this.ctx) } }
-      sp = { cv, ox, oy, made: now, used: now }; all.set(key, sp)
+      sp = { cv, ox, oy, made: now - Math.random() * 8000, used: now }; all.set(key, sp) // (a head start on ageing, so a crowd isn't all drawn afresh in the same second)
     }
     sp.used = now; return sp
   }
@@ -512,9 +512,9 @@ export class Renderer {
   private tidySprites(now = performance.now()) {
     if (now < this.spritesAt) return
     this.spritesAt = now + 1000
-    for (const v of this.vis.values()) if (v.sprites) for (const [k, sp] of v.sprites) if (now - sp.used > 2000 || now - sp.made > 15000) { sp.cv.width = 0; v.sprites.delete(k) }
+    for (const v of [...this.vis.values(), ...this.corpses]) if (v.sprites) for (const [k, sp] of v.sprites) if (now - sp.used > 2000 || now - sp.made > 15000) { sp.cv.width = 0; v.sprites.delete(k) }
   }
-  private dropSprites() { for (const v of this.vis.values()) { if (v.sprites) for (const sp of v.sprites.values()) sp.cv.width = 0; v.sprites = undefined } }
+  private dropSprites() { for (const v of [...this.vis.values(), ...this.corpses]) { if (v.sprites) for (const sp of v.sprites.values()) sp.cv.width = 0; v.sprites = undefined } }
   private drawTank(s: Unit, ghost = false) {
     const ctx = this.ctx, v = this.vis.get(s); if (!v) return
     // a smaller tank (a light tank) is drawn smaller, by its body size against the standard tank's
@@ -557,11 +557,12 @@ export class Renderer {
       if (c.t - c.land > 2.5) { ctx.restore(); return }
       const r = LOOK.iconSize / this.view.sc * 0.6; ctx.strokeStyle = c.P.ink; ctx.globalAlpha = 0.55; ctx.lineWidth = 1.6 / this.view.sc; ctx.beginPath(); ctx.moveTo(c.x - r, c.y - r); ctx.lineTo(c.x + r, c.y + r); ctx.moveTo(c.x + r, c.y - r); ctx.lineTo(c.x - r, c.y + r); ctx.stroke(); ctx.restore(); return
     }
+    const z = ctx.getTransform().a * k // canvas pixels to a figure unit
     if (c.fling) {
       const f = c.fling
       ctx.fillStyle = 'rgba(70,48,18,.22)'; ctx.beginPath(); ctx.ellipse(c.x, c.y, 6 * k, 2.4 * k, 0, 0, 7); ctx.fill()
       ctx.translate(c.x, c.y - f.z); ctx.scale(k * c.sign, k); ctx.translate(0, -10); ctx.rotate(f.rot * c.sign); ctx.translate(0, 10)
-      F.figure(fk, 'side', false, c.P, true, false, null, c.kind); ctx.restore(); return
+      this.fallen(c, fk, true, z); ctx.restore(); return
     }
     const p = clamp((c.t - c.land) / 0.55, 0, 1)
     const th = p < 0.65 ? 1.5 * (p / 0.65) ** 2 : 1.5 - 0.2 * Math.sin(((p - 0.65) / 0.35) * Math.PI)
@@ -569,8 +570,15 @@ export class Renderer {
     if (m > 0) F.drawPuddle(c.x + Math.cos(c.dir) * off, c.y + Math.sin(c.dir) * off * 0.5, 8.5 * k * (0.25 + 0.75 * m), c.P, c.n, 1)
     ctx.translate(c.x, c.y); ctx.globalAlpha = 1 - m * 0.5
     ctx.scale(1 + m * 0.35, 1 - m * 0.88); ctx.rotate(th * c.sign); ctx.scale(k * c.sign, k)
-    F.figure(fk, 'side', false, c.P, c.maimed, false, null, c.kind)
+    this.fallen(c, fk, c.maimed, z)
     ctx.restore()
+  }
+  /** A fallen man. In light and shade he takes far more drawing, so he is drawn once and that picture is turned and melted. */
+  private fallen(c: Corpse, fk: FigKind, stump: boolean, z: number) {
+    const draw = () => F.figure(fk, 'side', false, c.P, stump, false, null, c.kind)
+    if (!c.P.gear || !this.useLevels || !Renderer.SPRITES) return draw()
+    const sp = this.sprite(c, `${stump}|${z.toFixed(2)}`, z, z, draw)
+    this.ctx.drawImage(sp.cv, -sp.ox / z, -sp.oy / z, sp.cv.width / z, sp.cv.height / z)
   }
   private drawBit(b: Bit) {
     const ctx = this.ctx, k = this.FS; F.setCtx(ctx)

@@ -3,9 +3,11 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { BIOMES, DEFAULT_TIME, TIMES, type TimeOfDay } from '../src/data/biomes'
+import { LOOK } from '../src/data/look'
 import { MAPS } from '../src/data/maps'
 import { customMission } from '../src/missions/custom'
 import { SK_BIOMES, skirmishMap, skirmishTime } from '../src/missions/skirmish'
+import { dressed, variedPal } from '../src/render/figures'
 import { inLight, lightOf, litLook, outlines } from '../src/render/light'
 
 const times = Object.keys(TIMES) as TimeOfDay[], grounds = Object.keys(BIOMES) as (keyof typeof BIOMES)[]
@@ -35,6 +37,15 @@ describe('Time of day', () => {
     // two separate hills: two loops
     const two = new Float32Array(cols * rows); two[3 * cols + 3] = 1; two[5 * cols + 8] = 1
     expect(outlines(two, cols, rows, 0.5).length).toBe(2)
+  })
+  it('gear gets its own side\'s colours, also when both sides are drawn brighter, and the man\'s own colours are left as they were', () => {
+    for (const side of ['khaki', 'olive', 'ally'] as const) for (const by of [1, 1.5]) {
+      const own = variedPal(side), was = JSON.stringify(own), P = dressed(own, by)
+      expect(JSON.stringify(own)).toBe(was); expect(own.gear).toBeUndefined()
+      expect(Object.keys(P.gear!).sort()).toEqual(Object.keys(LOOK.gearColors[side]).sort())
+      if (by === 1) for (const k of ['helmet', 'gun', 'straps', 'pack'] as const) expect(P.gear![k].col).toBe(LOOK.gearColors[side][k])
+      for (const t of [P, ...Object.values(P.gear!)]) expect(t.col).toMatch(/^#[0-9a-f]{6}$/)
+    }
   })
   it('the terrain lab has a control for every light setting', () => {
     const lab = readFileSync('src/terrain-lab.ts', 'utf8')
