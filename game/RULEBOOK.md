@@ -587,6 +587,20 @@ Regenerate with `npm run rulebook`.
 - ✓ A ribbon a mission does not offer is not counted, and every ribbon id has a name
 - ✓ Says how each medal and ribbon is earned: the next goal for a medal, the how-to for a ribbon
 
+## Mission words: chips, endings and radio names
+
+- ✓ Running out of squads and reserves says so, on a hold map and on a convoy map alike
+- ✓ "Convoy lost" is only for a convoy with too few trucks left, and a taken start area says Overrun
+- ✓ An objective's chip never names the sides: ours, enemy, neutral or contested, and the pause checklist knows which without reading the words
+- ✓ Rewording a convoy commendation changes the report too
+- ✓ Headquarters can be renamed: the name shown changes, and its lines are still news
+- ✓ Numbers are said in words up to twelve, then in figures
+
+## looking only at nearby obstacles
+
+- ✓ Gives the same answer as looking at them all
+- ✓ Still does after obstacles are taken away and added
+
 ## Soldiers and vehicles
 
 - ✓ Health: rifle 100, mg 110, bazooka 100, flame 130, tank 520, ltank 300, engineer 90
@@ -681,7 +695,7 @@ Regenerate with `npm run rulebook`.
 
 ## Support powers
 
-- ✓ Timer powers recharge on their own (first ready / cooldown): uav 0 s / 50 s, smoke 0 s / 35 s, supply 20 s / 60 s
+- ✓ Timer powers recharge on their own (first ready / cooldown): uav 0 s / 15 s, smoke 0 s / 10 s, supply 20 s / 15 s
 - ✓ Command-point powers cost: arty 3 CP, napalm 4 CP, para 4 CP, air 5 CP, heli 5 CP; after a call, that power can't be called again for 8 s
 - ✓ UAV: everything within 240 px is marked for 15 s
 - ✓ Smoke: a 78 px cloud that blocks sight for about 22 s
@@ -832,7 +846,9 @@ Regenerate with `npm run rulebook`.
 
 ## Everyday objects
 
-- ✓ There are four relics and four wrong-sized shapes
+- ✓ There are four relics and four wrong-sized shapes, plus one object for every Intel file
+- ✓ Every map that opens an Intel file shows that file's object
+- ✓ Picking a map's intel swaps the old file's object for the new one and keeps the rest
 - ✓ Every prop is a shape list with a name and a size range that holds its start size; at most one waits on each ground
 - ✓ Every object on a real map is a known kind, sized, and inside the map
 - ✓ They reach the painter, and resizing the map moves them with it

@@ -17,6 +17,7 @@ import type { Heli, Job, Side, SimEvent, Squad, Unit } from '../sim/types'
 /** How high gunships fly above their shadows, in map px. */
 const HELI_ALT = 42
 import { biomeLook } from '../data/biomes'
+import { ut } from '../data/ui-text'
 import { drawBuilding, drawCrossing, drawFlakGun, drawTraps, drawWire, paintTerrain, resFor, rr } from './terrain'
 import { flakLive } from '../sim/emplacements'
 import { hasEngineers } from '../sim/jobs'
@@ -1255,7 +1256,7 @@ export class Renderer {
       const own = pt.owner, col = own === 'khaki' ? PAL.khaki : own === 'olive' ? '#8fa052' : '#c9bfa4'
       const q = this.w2s(pt.x, pt.y - pt.r), x = q.x, y = q.y - 14
       ctx.font = `400 ${narrow ? 12 : 15}px "Saira Stencil One", Impact, sans-serif`
-      const lbl = pt.name.toUpperCase() + (pt.owner === 'khaki' && !pt.base ? ' · CP' : pt.base ? ' · CP' : ''), tw = ctx.measureText(lbl).width
+      const lbl = (pt.owner === 'khaki' || pt.base ? ut('map.post', { name: pt.name }) : pt.name).toUpperCase(), tw = ctx.measureText(lbl).width
       ctx.fillStyle = rgba(PAL.tagBack, .85); rr(ctx, x - tw / 2 - 26, y - 12, tw + 36, 24, 3); ctx.fill()
       ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(lbl, x - tw / 2 + 2, y + 1)
       const cx = x - tw / 2 - 13, f = (pt.prog + 100) / 200
@@ -1266,7 +1267,7 @@ export class Renderer {
     for (const c of cps) if (!sim.points.some(pt => pt.id === c.id)) {
       const q = this.w2s(c.x, c.y), x = q.x, y = q.y - 34
       ctx.font = `400 ${narrow ? 12 : 15}px "Saira Stencil One", Impact, sans-serif`
-      const lbl = c.name.toUpperCase() + (c.id === 'convoy' ? '' : ' · CP'), tw = ctx.measureText(lbl).width
+      const lbl = (c.id === 'convoy' ? c.name : ut('map.post', { name: c.name })).toUpperCase(), tw = ctx.measureText(lbl).width
       ctx.fillStyle = rgba(PAL.tagBack, .85); rr(ctx, x - tw / 2 - 10, y - 12, tw + 20, 24, 3); ctx.fill()
       ctx.fillStyle = PAL.khaki; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(lbl, x, y + 1)
       postTag(c.id, x, y, tw + 20)
@@ -1293,7 +1294,7 @@ export class Renderer {
     if (armed && armed !== 'arty' && armed !== 'smoke') for (const f of sim.flaks) if (flakLive(sim, f)) {
       const p = this.w2s(f.x, f.y), rad = f.reach * this.view.sc
       ctx.fillStyle = 'rgba(200,50,40,.10)'; ctx.strokeStyle = 'rgba(200,50,40,.85)'; ctx.lineWidth = 2; ctx.setLineDash([8, 6]); ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, 7); ctx.fill(); ctx.stroke(); ctx.setLineDash([])
-      ctx.fillStyle = 'rgba(200,50,40,.95)'; ctx.font = '700 13px "Barlow Condensed", Arial Narrow, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('FLAK', p.x, p.y - rad + 16); ctx.textAlign = 'left'
+      ctx.fillStyle = 'rgba(200,50,40,.95)'; ctx.font = '700 13px "Barlow Condensed", Arial Narrow, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(ut('map.flak').toUpperCase(), p.x, p.y - rad + 16); ctx.textAlign = 'left'
     }
     if ((armed === 'air' || armed === 'napalm') && at) this.drawRunAim(armed, at, this.aim?.to)
     if (armed === 'arty' && at) this.drawArtyAim(at, this.aim?.to)

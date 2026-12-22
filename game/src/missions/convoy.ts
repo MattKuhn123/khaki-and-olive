@@ -40,7 +40,7 @@ export class Convoy {
   constructor(private sim: Sim, readonly main: Route, n: number, private dest: string, private park: Pt[], start = 40, readonly speed = STATS.convoy.speed) {
     const C = STATS.convoy, spots: Pt[] = []
     for (let i = 0; i < n; i++) spots.push(polyAt(main.pts, start + (n - 1 - i) * C.gap))
-    this.squad = sim.makeSquad('khaki', 'convoy', 'Convoy', 'V', spots, spots.map(() => 'truck'))
+    this.squad = sim.makeSquad('khaki', 'convoy', LINES.speakers.convoy, LINES.speakers.convoyBadge, spots, spots.map(() => 'truck'))
     this.squad.members.forEach((u, i) => { this.trucks.push({ u, route: main, s: start + (n - 1 - i) * C.gap, arrived: false }); this.place(this.trucks[i]) })
     this.squad.status = LINES.convoyStatus.escort
   }
@@ -84,7 +84,7 @@ export class Convoy {
     if (why !== this.why) {
       if (sim.t - this.lastSay > 6 || why === 'arrived') {
         this.lastSay = sim.t
-        sim.radio('Convoy', LINES.convoy[why ?? 'go'], { kind: KIND[why ?? 'go'] })
+        sim.radio(LINES.speakers.convoy, LINES.convoy[why ?? 'go'], { kind: KIND[why ?? 'go'] })
         const l = this.lead(); if (why === 'contact' && l) sim.callout(l.x, l.y, LINES.callouts.convoyHalted, '#e27a3b')
       }
       this.why = why

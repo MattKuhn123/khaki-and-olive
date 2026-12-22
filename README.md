@@ -129,7 +129,7 @@ Unlock rules: operations open one at a time in order; clearing every built opera
 
 ### Menus lab
 
-`/menus/`. Every word on the menus and screens: top bar, Operations, briefing, Manual, requisition form, pause and report card. Same wording rules as the radio lab. Writes `ui-text.ts`.
+`/menus/`. Every word on the menus and screens: top bar, mission chips, Operations, briefing, Manual, requisition form, pause and report card. Same wording rules as the radio lab. Writes `ui-text.ts`.
 
 ### Intel lab
 

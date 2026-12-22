@@ -52,7 +52,7 @@ describe('Riflemen: cheap, endless grunts', () => {
     expect(sim.slots.length).toBe(STATS.fieldCap)
     expect(sim.squadsOnField()).toBe(STATS.fieldCap)
   })
-  it(`every squad is named by its type and a number: ${STATS.riflemen.short} 1, ${STATS.riflemen.short} 2... tagged R1, R2... on the map, like ${STATS.specials.mg.short} 1 (M1) or ${STATS.specials.tank.short} 1 (T1)`, () => {
+  it(`every squad is named by its type and a number: ${STATS.riflemen.short} 1, ${STATS.riflemen.short} 2... tagged ${STATS.riflemen.short[0].toUpperCase()}1, ${STATS.riflemen.short[0].toUpperCase()}2... on the map, like ${STATS.specials.mg.short} 1 (M1) or ${STATS.specials.tank.short} 1 (T1)`, () => {
     const sim = arena({ rifles: true })
     const first = sim.squads.filter(q => q.role === 'rifle')
     expect(first.map(q => q.name)).toEqual(first.map((_, i) => `${STATS.riflemen.short} ${i + 1}`))
@@ -60,7 +60,7 @@ describe('Riflemen: cheap, endless grunts', () => {
     sim.rifles.readyAt = 0
     const fresh = sim.callRifles()!
     expect(fresh.name).toBe(`${STATS.riflemen.short} ${first.length + 1}`)
-    expect(fresh.key).toBe(`R${first.length + 1}`)
+    expect(fresh.key).toBe(`${STATS.riflemen.short[0].toUpperCase()}${first.length + 1}`)
     sim.specials.mg.readyAt = 0
     const mg = sim.callSpecial('mg')!
     expect(mg.name).toBe(`${STATS.specials.mg.short} 1`)

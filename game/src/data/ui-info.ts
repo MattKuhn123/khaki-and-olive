@@ -10,16 +10,16 @@ export interface UiGroupInfo { title: string; note: string; lines: Record<string
 export const UI_SAMPLE: Record<string, string> = {
   x: '2', n: '3', label: 'Rifles 2', secs: '12', num: 'II', total: 'IV', tab: 'Desert', name: 'Well', biome: 'Desert', done: '4', code: 'DUNE-0042',
   tip: 'Keep the tank behind the MGs.', clock: '03:25', level: 'loud', list: 'speed, carnage', on: '3', t: '2:30', power: 'Airstrike',
-  squad: 'Rifles 1', text: 'Tap a squad.', Tap: 'Tap', tap: 'tap', 'drag on': 'drag on', 'Drag on': 'Drag on', word: 'KABOOM',
+  squad: 'Rifles 1', text: 'Tap a squad.', Tap: 'Tap', tap: 'tap', 'drag on': 'drag on', 'Drag on': 'Drag on', word: 'KABOOM', state: 'ours',
 }
 /** What each blank stands for, for the lab's help line. */
 export const UI_BLANK_HELP: Record<string, string> = {
   x: 'the speed, like 2 or ½', n: 'a number', label: "a squad's name", secs: 'seconds', num: 'a chapter number in Roman numerals, like II',
-  total: 'how many there are (chapters in Roman numerals, or ribbons as a number)', tab: "a chapter's tab name, like Desert", name: 'a name', biome: "the ground's name",
-  done: 'operations done', code: 'a battle code', tip: "the mission's tip", clock: 'the battle clock', level: 'a setting, like loud',
+  total: 'how many there are (chapters in Roman numerals)', tab: "a chapter's tab name, like Desert", name: 'a name', biome: "the ground's name",
+  done: 'how many are done', code: 'a battle code', tip: "the mission's tip", clock: 'the battle clock', level: 'a setting, like loud',
   list: 'the medals, comma-separated', on: 'how many are earned', t: 'a time like 2:30', power: "a support power's name", squad: "a squad's name",
   text: "the drill's line", Tap: 'Tap or Click, by device', tap: 'tap or click, by device', 'drag on': 'drag on or right-drag on, by device',
-  'Drag on': 'Drag on or Right-drag on, by device', word: 'a cheat code word, like KABOOM',
+  'Drag on': 'Drag on or Right-drag on, by device', word: 'a cheat code word, like KABOOM', state: 'one of the state words below it',
 }
 /** Words the game swaps for the device, in any text, as well as the blanks each word lists. */
 export const DEVICE_WORDS = ['tap', 'Tap', 'drag on', 'Drag on']
@@ -41,10 +41,34 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
       theater: 'Heading of the replay bar', theaterBack: 'Replay bar button when the battle came from the Theater', fogLifted: 'Replay bar: running', winding: 'Replay bar: jumping about', leftHere: 'Replay bar: the battle was left unfinished',
       paused: 'Replay bar: paused', secured: 'Replay bar: ended in a win', failed: 'Replay bar: ended in a loss', report: 'Button back to the report',
       all: 'The card that picks every squad', allSub: 'Small line on that card', paratroopers: 'A paratrooper squad card, under its name', powerReady: 'Under a timer-only power (no cost) when it is ready',
+      powerSecs: ['Under a support button while it recharges', 'secs'], powerCost: ['Under a support button that costs command points', 'n'],
       slotNoReserves: ['An empty slot: next squad is waiting on reserves', 'label'], slotFull: ['An empty slot: the field is full', 'label'],
       slotWait: ['An empty slot: squad arrives in a few seconds', 'label', 'secs'], slotNow: ['An empty slot: squad is arriving', 'label'],
       waitNoReserves: 'Small line on an empty slot: no reserves', waitFull: 'Small line: field full', waitSecs: ['Small line: arrives soon', 'secs'], waitArriving: 'Small line: arriving',
     },
+  },
+  chips: {
+    title: 'Mission chips', note: 'The mission\'s own chips along the top of the battle: objectives, trucks, targets and waves.',
+    lines: {
+      point: ['An objective and who holds it', 'name', 'state'], ours: 'Fills {state}: you hold it', enemy: 'Fills {state}: the enemy holds it', neutral: 'Fills {state}: nobody holds it', contested: 'Fills {state}: both sides are in it',
+      holdAll: ['Hold-then-take maps: time until the next objective shows up', 't'], takeAll: 'The same chip while an objective is still missing',
+      trucks: ['Escort maps: trucks still running', 'n', 'total'], trucksIn: ['The same once some have arrived', 'n', 'total', 'done'],
+      convoy: ['Escort maps: what the convoy is doing and how far along it is', 'state', 'n'], delivered: 'Fills {state}: the convoy is in', halted: 'Fills {state}: the convoy is stopped', moving: 'Fills {state}: the convoy is rolling',
+      bridgeBlown: 'A bridge on the map is gone', targets: ['Destroy maps', 'n', 'total'], holdOut: ['Survive maps: time left', 't'],
+      finalWave: ['The last wave is on the map', 'n'], enemyLeft: ['The same on maps with scripted enemy moves', 'n'], wavesIn: 'No more waves are coming', quiet: 'The same on maps with scripted enemy moves',
+      nextWave: ['Countdown to the next wave', 'n', 'total', 'secs'], nextMove: ['The same on maps with scripted enemy moves', 'secs'],
+    },
+  },
+  map: {
+    title: 'Words on the map', note: 'Drawn on the battlefield itself, always in capitals.',
+    lines: {
+      startPost: 'Painted by the tape round your start area', startConvoy: 'The same on escort maps', post: ['Name tag of a place that is a command post', 'name'],
+      convoyPost: 'Name tag of the convoy as a command post', rallyPost: 'Name of the gathering spot on escort maps with no base', flak: 'On a flak gun\'s red circle while an air power is armed',
+    },
+  },
+  device: {
+    title: 'Tap and click', note: 'The words that fill {tap} and {drag on} everywhere. The game makes the capital letter for {Tap} and {Drag on}.',
+    lines: { tap: 'On a phone', click: 'On a laptop', dragOn: 'On a phone', rightDragOn: 'On a laptop' },
   },
   tips: {
     title: 'Tips and hints', note: 'Teaching banners (each shows once ever on a device) and hints on the radio strip. A phone and a laptop get different wording.',
@@ -80,7 +104,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
     title: 'Soundtrack', note: 'The sheet opened from the Soundtrack slip on the operations screen: the songs of the operations beaten on this device.',
     lines: {
       title: 'Heading of the sheet', count: ['Line under the heading', 'on', 'n'], empty: 'When there is nothing to list', tapRow: 'Small hint at the bottom',
-      locked: ['Under a song not yet unlocked', 'name'], playing: 'Mark on the song that is playing',
+      locked: ['Under a song not yet unlocked', 'name'], playing: 'Mark on the song that is playing', sealed: 'Name shown on a locked song',
     },
   },
   intel: {
@@ -135,7 +159,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
     title: 'Skirmish sheet', note: 'The random battle sheet.',
     lines: {
       title: 'Sheet title', ground: 'Filter row', goal: 'Filter row', forces: 'Filter row', any: 'Chip: no filter',
-      hold: 'Goal chip', destroy: 'Goal chip', escort: 'Goal chip', survive: 'Goal chip', light: 'Forces chip', normal: 'Forces chip', heavy: 'Forces chip', locked: ['Padlock hint under a locked forces chip: the chapter to clear', 'num'], shut: 'The big button before any chapter is cleared', lockedCode: ['When a typed code needs a locked forces tier', 'num'],
+      hold: 'Goal chip', destroy: 'Goal chip', escort: 'Goal chip', survive: 'Goal chip', light: 'Forces chip', normal: 'Forces chip', heavy: 'Forces chip', locked: ['Padlock hint under a locked forces chip: the chapter to clear', 'num'], lockedTip: ['The same chip, held with the mouse over it', 'num'], shut: 'The big button before any chapter is cleared', lockedCode: ['When a typed code needs a locked forces tier', 'num'],
       random: 'Big button', none: 'The big button when no map fits the filters', codeHint: 'Hint and label of the battle code box', codePlay: 'Button beside the code box',
       last: ['Footer after a battle', 'code'], fresh: 'Footer before any battle', noMedals: 'Pencilled note, bottom right', badCode: 'When the typed code is no good', drawing: 'Button while the map is made',
       label: ['Small line on briefing and report of a skirmish', 'code'], labelPlain: 'The same with no code',
@@ -194,14 +218,17 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
     title: 'After-action report', note: 'Form AAR-1: stamp, stats, medals and commendations.',
     lines: {
       top: 'Top right', form: 'Form number', title: 'Form title', eyebrowFieldTest: ['Top left, a map no campaign lists', 'biome'], eyebrow: ['Top left, a campaign mission', 'tab', 'num'],
-      intelNew: ['Line on the report when a win opens intel', 'name'], secured: 'Stamp after a win', failed: 'Stamp after a loss', time: 'Stats line', reservesLeft: 'Stats line', oliveLost: 'Stats line',
+      intelNew: ['Line on the report when a win opens intel', 'name'], secured: 'Stamp after a win', failed: 'Stamp after a loss',
+      holdWon: 'Win on a hold map', holdWonText: 'Line after it', escortWon: 'Win on an escort map', escortWonText: ['Line after it', 'n', 'total'], destroyWon: 'Win on a destroy map', destroyWonText: 'Line after it', surviveWon: 'Win on a survive map', surviveWonText: ['Line after it', 't'],
+      baseLost: 'Loss: the start area was taken', baseLostText: 'Line after it', convoyLost: 'Loss: too few trucks left', convoyLostText: 'Line after it', reservesLost: 'Loss: no squads and no reserves left', reservesLostText: 'Line after it',
+      time: 'Stats line', reservesLeft: 'Stats line', oliveLost: 'Stats line',
       commendations: ['Heading over the ribbons', 'on', 'n'], newBest: ['Pencilled note after a better medal', 'list'], chapterOpen: ['Pencilled note: a chapter opened', 'num', 'tab'], opOpen: ['Pencilled note: an operation opened', 'name'],
       operations: 'Button back to the operations', skirmish: 'The same button after a skirmish', watch: 'Replay button', newMap: 'Skirmish button', again: 'Replay button',
-      medalSpeed: 'Medal name', medalCarnage: 'Medal name', medalThrift: 'Medal name', noWin: 'Under a medal after a loss', winToEarn: 'Under a medal you cannot earn yet', topMarks: 'Under a gold medal',
+      medalSpeed: 'Medal name', medalCarnage: 'Medal name', medalThrift: 'Medal name', bronze: 'Medal colour (Medal room, and with the mouse over a medal)', silver: 'Medal colour', gold: 'Medal colour', noWin: 'Under a medal after a loss', winToEarn: 'Under a medal you cannot earn yet', topMarks: 'Under a gold medal',
       speedSilver: ['Under the Speed medal', 't'], speedGold: ['Under the Speed medal', 't'],
       carnagePts: ['Under the Carnage medal', 'n'], carnageBronze: ['Carnage goal', 'n'], carnageSilver: ['Carnage goal', 'n'], carnageGold: ['Carnage goal', 'n'],
       thriftVal: ['Under the Thrift medal', 'n'], thriftBronze: ['Thrift goal', 'n'], thriftSilver: ['Thrift goal', 'n'], thriftGold: ['Thrift goal', 'n'],
-      convoyHow: 'Ribbon (Medal room only)', bridgeHow: 'Ribbon (Medal room only)', convoyName: 'Ribbon (Medal room only)', bridgeName: 'Ribbon (Medal room only)', busterName: 'Ribbon', busterHow: 'What it takes', bombsName: 'Ribbon', bombsHow: 'What it takes', rainName: 'Ribbon', rainHow: 'What it takes', bigGunName: 'Ribbon', bigGunHow: 'What it takes',
+      convoyName: 'Ribbon', convoyHow: 'What it takes', bridgeName: 'Ribbon', bridgeHow: 'What it takes', busterName: 'Ribbon', busterHow: 'What it takes', bombsName: 'Ribbon', bombsHow: 'What it takes', rainName: 'Ribbon', rainHow: 'What it takes', bigGunName: 'Ribbon', bigGunHow: 'What it takes',
       roadName: 'Ribbon', roadHow: 'What it takes', rescueName: 'Ribbon', rescueHow: 'What it takes',
     },
   },

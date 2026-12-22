@@ -3,7 +3,7 @@
 // the lines through the game's own radio rules (src/ui/radio-feed.ts) on a phone strip and a laptop log.
 // Send to game writes the new wording into lines.ts; Copy settings copies it out (README, Copy settings).
 import './ui/pack' // first: keeps each pack's saves apart (ui/pack.ts)
-import { line, LINES } from './data/lines'
+import { line, LINES, speaker } from './data/lines'
 import { BLANK_HELP, LINE_INFO, SAMPLE, type LineHow, type LineInfo } from './data/line-info'
 import { HUD } from './data/hud'
 import { audioInit, radioAlarm, radioTag, radioVoice } from './audio/audio'
@@ -51,7 +51,7 @@ function preview(r: Row): string {
   const t = esc(filled(r))
   if (isRadio(r)) {
     const k = radioKind({ tier: r.how === 'act' ? 'act' : undefined, cmd: r.how === 'order', kind: r.kind, key: keyOf(r) })
-    return `<span class="rl ${r.how === 'act' ? 'act' : ''} ${r.from === 'HQ' ? 'hq' : ''}">${radioIcon(k)}<b>${esc(r.from)}:</b> ${t}</span>`
+    return `<span class="rl ${r.how === 'act' ? 'act' : ''} ${r.from === 'HQ' ? 'hq' : ''}">${radioIcon(k)}<b>${esc(speaker(r.from))}:</b> ${t}</span>`
   }
   if (r.how === 'word') return `<span class="word ${/ENEMY|LOST|DOWN|HALTED|PINNED|FLARE|MINE|FRIENDLY|SAPPERS|BLOWN|SHOT/.test(r.was) && !/OLIVE|SILENCED|FLAK GUN/.test(r.was) ? 'red' : ''}">${t}</span>`
   if (r.how === 'banner') return `<span class="banner">${t}</span>`
@@ -141,8 +141,8 @@ function play(r: Row, from = r.from) {
 }
 function stripHtml(lines: number, pin: number) {
   const { pinned, log } = feed.view(lines, pin)
-  return pinned.map(m => `<div class="act">${radioIcon(m.kind)}<b>${esc(m.from)}:</b> ${esc(m.text)}</div>`).join('')
-    + log.map((m, i) => `<div class="${m.from === 'HQ' ? 'hq' : ''} ${i < log.length - 3 ? 'old' : ''}">${radioIcon(m.kind)}<b>${esc(m.from)}:</b> ${esc(m.text)}</div>`).join('')
+  return pinned.map(m => `<div class="act">${radioIcon(m.kind)}<b>${esc(speaker(m.from))}:</b> ${esc(m.text)}</div>`).join('')
+    + log.map((m, i) => `<div class="${m.from === 'HQ' ? 'hq' : ''} ${i < log.length - 3 ? 'old' : ''}">${radioIcon(m.kind)}<b>${esc(speaker(m.from))}:</b> ${esc(m.text)}</div>`).join('')
 }
 function strips() {
   feed.tick(clock())

@@ -44,7 +44,8 @@ export function runSpots(k: PowerId, p: Pt, to?: Pt): Pt[] {
 /** The compass word (north, south-east...) for a direction on the map (north = up). */
 export function compass(x: number, y: number): string {
   const i = Math.round(Math.atan2(x, -y) / (Math.PI / 4)) & 7
-  return ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][i]
+  const W = LINES.words
+  return [W.north, W.northEast, W.east, W.southEast, W.south, W.southWest, W.west, W.northWest][i]
 }
 const bh = (u: Unit): Behaviour => behaviourOf(u.weapon)
 /** Convoy trucks: driven by the mission script, unarmed, never selected. */
@@ -467,7 +468,7 @@ export class Sim {
     const n = ++this.rifles.called, nm = `${STATS.riflemen.short} ${n}`
     const spots: Pt[] = []
     for (let j = 0; j < STATS.riflemen.squadSize; j++) spots.push(this.world.openPoint(at.x - 30 + (j % 4) * 20, at.y - 10 + Math.floor(j / 4) * 20))
-    const sq = this.makeSquad('khaki', 'rifle', nm, `R${n}`, spots, spots.map(() => 'rifle'), { home })
+    const sq = this.makeSquad('khaki', 'rifle', nm, STATS.riflemen.short[0].toUpperCase() + n, spots, spots.map(() => 'rifle'), { home })
     return sq
   }
   riflesOnField() { return this.squads.filter(q => q.side === 'khaki' && q.role === 'rifle' && q.members.some(m => m.alive)).length }
@@ -649,7 +650,7 @@ export class Sim {
       const x = clamp(at.x, 20, this.W - 20), y = clamp(at.y, 20, this.H - 20)
       this.request = { k, x, y, from: tr.home, sq, why: tr.why, t0: this.t, until: this.t + R.expire }
       this.lastReqAt = this.t; sq.lastMsg.request = this.t
-      const name = POWERS[k].name, power = name === name.toUpperCase() ? 'a ' + name : name.toLowerCase()
+      const name = POWERS[k].name, power = name === name.toUpperCase() ? fillLine(LINES.words.aPower, { power: name }) : name.toLowerCase()
       this.alert(sq.name, fillLine(REQUEST_LINES[tr.why], { s: sectorName(this.sectorOf({ x, y })), power }), 'request', true)
       this.callout(x, y, LINES.callouts.flare, '#ff6a4a'); this.emit({ e: 'sfx', kind: 'flare', x, y })
       return
@@ -1331,11 +1332,11 @@ export class Sim {
         if (d <= mv) {
           h.x = to.x; h.y = to.y
           if (h.state === 'out') h.gone = true
-          else { h.state = 'hover'; h.until = this.t + P.duration; if (h.lead) this.radio('Gunship', POWERS.heli.landedRadio!, { kind: 'arrive' }) }
+          else { h.state = 'hover'; h.until = this.t + P.duration; if (h.lead) this.radio(LINES.speakers.gunship, POWERS.heli.landedRadio!, { kind: 'arrive' }) }
         } else { h.x += (dx / d) * mv; h.y += (dy / d) * mv }
         continue
       }
-      if (this.t >= h.until) { h.state = 'out'; if (h.lead) this.radio('Gunship', LINES.air.gunshipDone); continue }
+      if (this.t >= h.until) { h.state = 'out'; if (h.lead) this.radio(LINES.speakers.gunship, LINES.air.gunshipDone); continue }
       h.cool -= dt
       while (h.cool <= 0 && h.state === 'hover') { h.cool += P.rate; this.heliFire(h) }
     }
@@ -1394,10 +1395,10 @@ export class Sim {
     h.hp -= amt
     if (h.hp <= 0) {
       h.state = 'down'; h.downAt = this.t
-      this.radio('Gunship', LINES.air.gunshipDown, { kind: 'loss' }); this.callout(h.x, h.y, LINES.callouts.gunshipDown, '#e27a3b')
+      this.radio(LINES.speakers.gunship, LINES.air.gunshipDown, { kind: 'loss' }); this.callout(h.x, h.y, LINES.callouts.gunshipDown, '#e27a3b')
     } else if (!h.hurt && h.hp <= P.hp * P.smokeAt) {
       h.hurt = true
-      if (h.state !== 'out') { h.state = 'out'; this.radio('Gunship', LINES.air.gunshipBreak, { kind: 'contact' }) }
+      if (h.state !== 'out') { h.state = 'out'; this.radio(LINES.speakers.gunship, LINES.air.gunshipBreak, { kind: 'contact' }) }
     }
   }
   private shellsTick() {
@@ -1450,7 +1451,7 @@ export class Sim {
     const men = STATS.powers.para.men as UnitKind[]
     let sq = this.squads.find(q => q.side === 'khaki' && q.role === 'para')
     if (!sq || sq.dead) {
-      sq = this.makeSquad('khaki', 'para', 'Para', 'P', g.pts, men, { home: this.mission.anchors.rally })
+      sq = this.makeSquad('khaki', 'para', LINES.speakers.para, LINES.speakers.para[0].toUpperCase(), g.pts, men, { home: this.mission.anchors.rally })
       this.renumber()
     } else {
       sq.members = sq.members.filter(m => m.alive)
@@ -1458,7 +1459,7 @@ export class Sim {
       sq.dead = false
     }
     const c = centroid(g.pts); this.issue(sq, 'defend', c.x, c.y, true)
-    this.radio('Para', POWERS.para.landedRadio!, { kind: 'arrive' }); this.callout(c.x, c.y, POWERS.para.landed!, POWERS.para.color)
+    this.radio(LINES.speakers.para, POWERS.para.landedRadio!, { kind: 'arrive' }); this.callout(c.x, c.y, POWERS.para.landed!, POWERS.para.color)
   }
 
   // ---------------- olive transports ----------------

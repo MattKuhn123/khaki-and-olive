@@ -6,7 +6,7 @@
 // Your own orders being acknowledged always show: they answer what you just pressed.
 // Each line also has a kind (your order taken, contact, a loss, help arriving, good news, or a red alarm),
 // so it opens with its own little sound and carries its own icon: you can tell what it is without reading.
-import { CHAT_MERGED } from '../data/lines'
+import { CHAT_MERGED, LINES, line as fill } from '../data/lines'
 import type { RadioKind, RadioTags, RadioTier } from '../sim/types'
 
 export interface RadioKnobs { actHold: number; chatGap: number; chatMerge: number }
@@ -78,6 +78,6 @@ function fold(l: RadioLine, m: RadioIn, t: number) {
   if (!l.names.includes(m.from)) l.names.push(m.from)
   if (m.s && !l.secs.includes(m.s)) l.secs.push(m.s)
   l.n++; l.t = t
-  l.from = l.names.length <= 2 ? l.names.join(' & ') : `${l.names[0]} and ${l.names.length - 1} more`
+  l.from = l.names.length < 2 ? l.names[0] : l.names.length === 2 ? fill(LINES.speakers.two, { squad: l.names[0], other: l.names[1] }) : fill(LINES.speakers.more, { squad: l.names[0], n: l.names.length - 1 })
   l.text = CHAT_MERGED[m.key!].replace('{s}', l.secs.join(', '))
 }
