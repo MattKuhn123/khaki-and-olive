@@ -7,9 +7,11 @@
 import * as F from '../render/figures'
 import { rgba } from '../render/renderer'
 import type { Cinematic } from '../data/cinematics'
-import { paintLayers, rng, put, smoke, tracer, burst, flash, sandbags, blownApart, dune, type Base, type Flick, type G, type PaintLayer } from './scene-paint'
+import { khaki as kh, olive as ol, paintLayers, rng, put, smoke, tracer, burst, flash, sandbags, blownApart, dune, type Base, type Flick, type G, type PaintLayer } from './scene-paint'
 
 const TAU = Math.PI * 2
+/** Where each painted scene has its sun, across the screen (the capital at dusk is lit by the fires in the middle). */
+const SUN_ACROSS: Record<string, number> = { swamp: 0.26, alpine: 0.7, urban: 0.5 }
 /** The layer painters also know the film's settings, C. */
 interface FilmBase extends Base { C: Cinematic }
 /** depth: which of the film's `depth` settings says how far this layer slides */
@@ -119,7 +121,7 @@ function paintFilm(host: HTMLElement, C: Cinematic): Animation[] {
   }))
   const anims = paintLayers(host, base, layers, {
     sweep: C.camera.sweep, pan: { duration, easing: 'cubic-bezier(.3,.15,.45,1)', fill: 'forwards' },
-    grain: C.look.grain, vignette: C.look.vignette, edge: '6,8,8',
+    grain: C.look.grain, vignette: C.look.vignette, edge: '6,8,8', sun: SUN_ACROSS[C.scene] ?? 0.5,
   })
   // a slow push in on the whole picture
   if (host.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) anims.push(host.animate([{ transform: 'scale(1)' }, { transform: `scale(${C.camera.push})` }], { duration, easing: 'ease-in', fill: 'forwards' }))
@@ -127,7 +129,6 @@ function paintFilm(host: HTMLElement, C: Cinematic): Animation[] {
 }
 
 // ---------------------------------------------------------------- shared bits
-const kh = () => F.BASE_PAL.khaki, ol = () => F.BASE_PAL.olive
 /** A man standing in water up to his waist: only what's above the surface is drawn, with a ripple ring. */
 function wading(g: G, x: number, y: number, k: number, kind: F.FigKind, P: F.Pal, depth = 12, flip = false) {
   const wl = y - depth * k

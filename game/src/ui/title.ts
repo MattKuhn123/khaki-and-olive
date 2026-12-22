@@ -8,7 +8,7 @@
 // charge, foreground wire); ui/scene-paint.ts paints and slides them, for the chapter films too.
 import * as F from '../render/figures'
 import { TITLE, type TitleSettings } from '../data/title'
-import { paintLayers, rng, put, ridge, dune, smoke, plane, tracer, burst, flash, sandbags, blownApart, type Base, type PaintLayer } from './scene-paint'
+import { khaki as kh, olive as ol, paintLayers, rng, put, ridge, dune, smoke, plane, tracer, burst, flash, sandbags, blownApart, type Base, type PaintLayer } from './scene-paint'
 
 const TAU = Math.PI * 2
 /** The settings in use: src/data/title.ts, or the title lab's while it tunes them. */
@@ -46,7 +46,7 @@ export function paintTitleScene(host: HTMLElement) {
   const hz = H * (portrait ? T.ground.horizonPhone : T.ground.horizon) // horizon
   anims = paintLayers(host, { W, H, u, hz, portrait }, LAYERS.map(L => ({ ...L, depth: T.depth[L.depth] })), {
     sweep: T.pan.sweep, pan: { duration: T.pan.seconds * 1000, iterations: Infinity, direction: 'alternate', easing: T.pan.ease },
-    grain: T.scene.grain, vignette: T.scene.vignette, edge: '10,9,6',
+    grain: T.scene.grain, vignette: T.scene.vignette, edge: '10,9,6', sun: T.sky.sunAcross,
   })
 }
 
@@ -54,7 +54,6 @@ export function paintTitleScene(host: HTMLElement) {
 export function stopTitleScene() { for (const a of anims) a.cancel(); anims = [] }
 
 // ---------------------------------------------------------------- the layers, far to near
-const kh = () => F.BASE_PAL.khaki, ol = () => F.BASE_PAL.olive
 
 const LAYERS: Layer[] = [
   // ---- sky: a hot dusk, dust in the air; barely moves ----

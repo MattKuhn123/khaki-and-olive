@@ -21,6 +21,8 @@ export interface SceneLook {
   pan: KeyframeAnimationOptions
   /** film grain (0 = none) and the dark frame around the edges (0 = none, "r,g,b" its colour) */
   grain: number; vignette: number; edge: string
+  /** where the light comes from, across the screen (0 left, 1 right): men are lit on the side facing it */
+  sun: number
 }
 
 /** Paints the layers into host, far to near (replacing what was there), and starts them sliding on one clock. Returns the running slides. */
@@ -46,7 +48,8 @@ export function paintLayers<B extends Base>(host: HTMLElement, base: B, layers: 
     const g = cv.getContext('2d')!; g.setTransform(dpr, 0, 0, dpr, 0, -y0 * dpr)
     F.setCtx(g)
     const flicks: Flick[] = []
-    L.paint({ ...base, g, Lw, flicks })
+    sunX = W * o.sun + travel / 2 // as the scene looks halfway through the slide
+    try { L.paint({ ...base, g, Lw, flicks }) } finally { F.sunFrom('left') }
     wrap.appendChild(cv)
     for (const f of flicks) {
       const d = document.createElement('i'); d.className = 'p-flick' + (f.hot ? ' hot' : '')
@@ -77,7 +80,11 @@ export function paintLayers<B extends Base>(host: HTMLElement, base: B, layers: 
 // ---------------------------------------------------------------- painting helpers
 // A fixed seed per layer, so the scene is the same picture every time.
 export function rng(seed: number) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 } }
+let sunX = 0
+/** The two sides as they look in the battle: light and shade, gear in its own colours. */
+export const khaki = () => F.dressed({ ...F.BASE_PAL.khaki, side: 'khaki' }), olive = () => F.dressed({ ...F.BASE_PAL.olive, side: 'olive' })
 export const put = (g: G, x: number, y: number, k: number, flip: boolean, draw: () => void, rot = 0) => {
+  F.sunFrom(x < sunX ? 'right' : 'left')
   g.save(); g.translate(x, y); if (rot) g.rotate(rot); g.scale(flip ? -k : k, k); draw(); g.restore()
 }
 export function ridge(g: G, Lw: number, yBot: number, y0: number, amp: number, col: string, seed: number, flat: boolean, u: number) {
