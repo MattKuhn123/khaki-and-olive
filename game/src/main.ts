@@ -678,18 +678,23 @@ function tapAt(e: PointerEvent) {
   const p = toWorld(e.clientX, e.clientY), l = localXY(e.clientX, e.clientY)
   if (armedPower) { orders.power(sim, armedPower, p); armedPower = null; drainEvents(); ui(); return }
   if (tapPost(l)) return
-  const tag = rend.tagRects.find(t => l.x >= t.x - 4 && l.x <= t.x + t.w + 4 && l.y >= t.y - 6 && l.y <= t.y + t.h + 6)
+  // (chips on the map edge catch a wider tap, so a near miss doesn't send anyone to the edge)
+  const near = (t: { x: number; y: number; w: number; h: number }, edge?: boolean) => { const px = edge ? 12 : 4, py = edge ? 10 : 6; return l.x >= t.x - px && l.x <= t.x + t.w + px && l.y >= t.y - py && l.y <= t.y + t.h + py }
+  const tag = rend.tagRects.find(t => near(t, t.edge))
   // a chip on the map edge stands for a squad off screen: tapping it also brings the map round to that squad
   // (an ally takes no orders: tapping its chip only brings the map round)
   if (tag) { const ally = tag.sq.role === 'ally'; if (!ally) { if (typeTap(tag.sq)) return; select(tag.sq) } if (tag.edge) { const c = centroid(tag.sq.members.filter(m => m.alive)); rend.centerOn(c.x, c.y) } return }
   // a red chip on the edge points at a goal off screen: tapping it brings the map round to it, picks untouched
-  const goal = rend.goalRects.find(t => l.x >= t.x - 4 && l.x <= t.x + t.w + 4 && l.y >= t.y - 6 && l.y <= t.y + t.h + 6)
+  const goal = rend.goalRects.find(t => near(t, true))
   if (goal) { rend.centerOn(goal.gx, goal.gy); return }
   let best: Squad | null = null, bd = Math.max(16, 26 / rend.view.sc)
   for (const u of sim.units) if (u.alive && u.side === 'khaki' && u.squad.role !== 'convoy' && u.squad.role !== 'ally') { const d = dist(u, p) - (u.armored ? 12 : 0); if (d < bd) { bd = d; best = u.squad } }
   if (best) { if (!typeTap(best)) select(best); return }
-  // open ground (or an enemy): a tap or left-click unpicks. Orders are the long-press / right-click (Matt's ask)
-  if (selected) deselect()
+  if (!selected) return
+  // open ground (or an enemy, a job, a truck): a finger's tap sends the picked squads there, the same as a press let go
+  // without dragging (two fingers pan, and the card lets go of a squad). A left-click unpicks; the right button orders.
+  if (e.pointerType === 'mouse') return deselect()
+  pressOrder(e.clientX, e.clientY, e.pointerId); finishSpot()
 }
 // + zooms in (figures), onto the picked squad if there is one; − steps one level out
 $('zin').addEventListener('click', () => {
