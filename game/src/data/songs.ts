@@ -1,12 +1,11 @@
 // KHAKI & OLIVE: the soundtrack. Every song is a BeepBox song (the link's part after the #), kept here
 // as text. Maps, the title screen and the end of a mission pick from these lists; the music lab (/music/)
-// adds, replaces and removes songs and says which channels carry the calm and combat layers.
+// adds and removes songs and says which channels carry the calm and combat layers.
 //
 // layers: which BeepBox channels (counted from 0, in the order the song has them) belong to each layer.
 //   base plays always; calm swells in when it is quiet; combat swells in when the fighting is close.
 //   A channel left out of every layer is muted.
-// Songs are not edited here: make them in BeepBox (beepbox.co), then paste the link into the lab
-// (Add song, or Edit on a song that is already here: it keeps its id, so everything that plays it still does).
+// Songs are not edited here: make them in BeepBox (beepbox.co), then paste the link into the lab.
 
 export type LayerName = 'base' | 'calm' | 'combat'
 export type Layers = Record<LayerName, number[]>
