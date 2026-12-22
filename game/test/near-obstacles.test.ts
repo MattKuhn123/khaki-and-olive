@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ObstacleSpec } from '../src/missions/types'
 import { mulberry32, clamp } from '../src/sim/geom'
-import { edgeDist, World } from '../src/sim/world'
+import { CELL, edgeDist, World } from '../src/sim/world'
 
 const W = 900, H = 700
 /** A crowded made-up map: overlapping rocks, buildings, wire and tank traps, some of them big. */
@@ -47,5 +47,29 @@ describe('looking only at nearby obstacles', () => {
     const { world, rng } = crowded(4); compare(world, rng)
     world.removeObstacles(world.ob.filter((_, i) => i % 3 === 0)); compare(world, rng)
     world.addObstacles([{ k: 'rock', x: 450, y: 350, r: 60 } as ObstacleSpec]); compare(world, rng)
+  })
+})
+/** The grid worked out the slow way: every cell asks every obstacle. */
+function gridAll(w: World) {
+  const g = { blocked: [] as number[], heavyG: [] as number[], coverG: [] as number[], scrubG: [] as number[], wireG: [] as number[], trapG: [] as number[], mineG: [] as number[] }
+  for (let i = 0; i < w.N; i++) {
+    const p = { x: (i % w.GW) * CELL + CELL / 2, y: Math.floor(i / w.GW) * CELL + CELL / 2 }, d = w.ob.map(o => ({ o, d: edgeDist(p, o) }))
+    const solid = d.filter(q => !['mines', 'wire', 'traps'].includes(q.o.k)), mines = d.filter(q => q.o.k === 'mines' && q.d < 6)
+    g.blocked.push(p.x > w.W - 4 || p.y > w.H - 4 || solid.some(q => q.o.block && q.d < 7) ? 1 : 0)
+    g.heavyG.push(solid.some(q => q.o.enter && q.d < 9) ? 1 : 0)
+    g.coverG.push(solid.some(q => q.o.cover === 'hard' && q.d < 20) ? 1 : 0)
+    g.scrubG.push(solid.some(q => q.o.k === 'scrub' && q.d < -2) ? 1 : 0)
+    g.wireG.push(d.some(q => q.o.k === 'wire' && q.d < 7) ? 1 : 0)
+    g.trapG.push(d.some(q => q.o.k === 'traps' && q.d < 9) ? 1 : 0)
+    g.mineG.push(mines.some(q => !q.o.secret) ? 1 : mines.length ? 2 : 0)
+  }
+  return g
+}
+describe('marking the grid only near each obstacle', () => {
+  const same = (w: World) => { for (const [k, v] of Object.entries(gridAll(w))) expect(Array.from((w as any)[k] as Uint8Array), k).toEqual(v) }
+  it('gives the same grid as asking every cell about every obstacle', () => {
+    const { world } = crowded(5); same(world)
+    world.addObstacles([{ k: 'scrub', x: 200, y: 500, r: 50 }, { k: 'mines', x: 600, y: 100, w: 90, h: 70, secret: true }, { k: 'mines', x: 650, y: 130, w: 90, h: 70 }] as ObstacleSpec[]); same(world)
+    world.removeObstacles(world.ob.filter((_, i) => i % 3 === 0)); same(world)
   })
 })
