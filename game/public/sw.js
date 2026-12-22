@@ -3,7 +3,7 @@
 // reaches the phone on the next launch; the saved copy is only used when offline
 // (or when the network takes too long). Fonts and icons come from the saved copy first.
 // Progress lives in localStorage and is never touched here.
-const CACHE = 'kao-play-v1'
+const CACHE = 'kao-play-v2'
 const SHELL = ['./', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png']
 const WAIT_MS = 4000
 
