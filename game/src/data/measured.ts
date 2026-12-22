@@ -136,12 +136,13 @@ export const MEASURED: Record<string, Measured> = {
     "winTime": 314
   },
   "c-alleycat": {
-    "tier": "too hard",
+    "tier": "medium",
     "win": {
       "grunts": 0,
-      "army": 0.6666666666666666,
-      "commander": 0.25
-    }
+      "army": 0.9166666666666666,
+      "commander": 1
+    },
+    "winTime": 463
   },
   "c-kingfisher": {
     "tier": "hard",
