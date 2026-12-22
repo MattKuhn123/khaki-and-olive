@@ -3,6 +3,8 @@
 // button writes the changes into the LOOK object below.
 
 export interface TeamColors { col: string; deep: string; light: string; ink: string; tread: string }
+/** Colours of what a soldier wears and carries (his body keeps the plastic colour). Shades and outlines are worked out from these. */
+export interface GearColors { helmet: string; gun: string; straps: string; pack: string }
 
 // What each soldier type wears and carries. Pieces are mixed from WWII, Vietnam, Napoleonic and modern
 // kit, picked for looks, not history. 'own' holds this type's own value for any "All soldiers"
@@ -58,6 +60,15 @@ export const LOOK = {
   // allies you don't command (loyal holdouts, other companies): blue-gray plastic
   ally: { col: '#5f7690', deep: '#3e4f63', light: '#8299b2', ink: '#1d2632', tread: '#36424f' } as TeamColors,
   olive: { col: '#6b7249', deep: '#454b2e', light: '#878d65', ink: '#252a17', tread: '#373c24' } as TeamColors,
+  // gear colours, light and shade, and the bold edge: drawn unless Settings > Lighting is off
+  gearColors: {
+    khaki: { helmet: '#8a6b3c', gun: '#5a5a5c', straps: '#7a5230', pack: '#7a5230' } as GearColors,
+    ally: { helmet: '#3f5a78', gun: '#4e545c', straps: '#5c4632', pack: '#44586e' } as GearColors,
+    olive: { helmet: '#3f5a2c', gun: '#4c4f4c', straps: '#7a5230', pack: '#4f5238' } as GearColors,
+  },
+  shade: 0.4, // how dark the side away from the sun is (0 = flat)
+  sunlit: 0.42, // how bright the strip facing the sun is (0 = none)
+  edge: 1.1, // how much bolder the outline round the whole figure is (0 = no bolder than between its parts)
   colorDrift: 0.14, // how much each figure's shade differs from its teammates (0 = identical)
   dirtDrift: 0.18, // how much random dust each figure's plastic picks up
   grime: 1, // strength of dirt on boots, bases and chests (0 = factory clean)

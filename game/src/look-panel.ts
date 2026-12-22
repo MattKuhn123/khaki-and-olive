@@ -2,7 +2,7 @@
 // look, and a sheet that draws a unit's figure in every pose and facing. It draws with the
 // game's own figure code (render/figures.ts) and edits the same LOOK object (data/look.ts) the
 // game reads, so what you see here is what ships.
-import { LOOK, type IconMark, type IconShape, type Kit, type PartFix, type Shared, type TeamColors, type UnitIcon } from './data/look'
+import { LOOK, type GearColors, type IconMark, type IconShape, type Kit, type PartFix, type Shared, type TeamColors, type UnitIcon } from './data/look'
 import { bodyOf, handOf, STATS, type Hand } from './data/stats'
 import { GEAR, HATS, PACKS, TURRETS } from './data/gear'
 import * as F from './render/figures'
@@ -111,6 +111,8 @@ const gunsFor = (h: Soldier): [string, string][] => Object.entries(GEAR).filter(
 const BODY_NAME: Record<Hand, string> = { rifle: 'Rifleman', mg: 'Machine gunner', bazooka: 'Bazooka', flame: 'Flamer', engineer: 'Engineer' }
 const COLORS: [keyof TeamColors, string][] = [['col', 'Body'], ['deep', 'Shade'], ['light', 'Light'], ['ink', 'Outline'], ['tread', 'Treads']]
 
+const GEAR_COLORS: [keyof GearColors, string][] = [['helmet', 'Helmet'], ['gun', 'Weapon'], ['straps', 'Straps'], ['pack', 'Pack']]
+
 const MARKS: [IconMark, string][] = [['none', 'Nothing'], ['rifle', 'Rifle'], ['rifles', 'Crossed rifles'], ['mgun', 'Machine gun'], ['bazooka', 'Bazooka'], ['rocket', 'Rocket launcher'], ['flamer', 'Flamethrower'],
   ['tank', 'Tank'], ['truck', 'Truck'], ['mortar', 'Mortar'], ['grenade', 'Grenade'], ['helmet', 'Helmet'], ['shovel', 'Shovel'], ['dot', 'Dot'], ['dots', 'Three dots'], ['ring', 'Ring'], ['bar', 'Bar'], ['flame', 'Flame'], ['gun', 'Gun hub'], ['star', 'Star'],
   ['knife', 'Knife'], ['plus', 'Plus'], ['chevron', 'Chevrons'], ['bolt', 'Lightning bolt'], ['crosshair', 'Crosshair'], ['skull', 'Skull'], ['letter', 'Letters…']]
@@ -129,6 +131,8 @@ function unitControls(id: string, rebuild: () => void): Ctl[] {
     ...SHARED.map(([k, l, a, b, st]) => num(k, l, a, b, st)),
     { t: 'h', label: 'Plastic' },
     num('colorDrift', 'Shade differences', 0, 0.4, 0.01, true), num('dirtDrift', 'Dusty plastic', 0, 0.6, 0.01, true),
+    { t: 'h', label: 'Light and shade', note: 'Players see this unless they turn Lighting off.' },
+    num('shade', 'Dark side', 0, 0.8, 0.02), num('sunlit', 'Sunny side', 0, 0.8, 0.02), num('edge', 'Bold edge', 0, 2.5, 0.1),
     { t: 'h', label: 'Team colors' }, { t: 'colors' },
     { t: 'h', label: 'Motion' },
     num('meltTime', 'Melt time (s)', 0.3, 5, 0.1),
@@ -293,6 +297,14 @@ function colorBox(changed: (repaint?: boolean) => void) {
       g.appendChild(l)
       const inp = l.querySelector('input')!
       inp.addEventListener('input', () => { LOOK[side][c] = inp.value; l.classList.toggle('changed', LOOK[side][c] !== DEFAULT[side][c]); changed(true) })
+    }
+    for (const [c, label] of GEAR_COLORS) {
+      const id = `g-${side}-${c}`, now = LOOK.gearColors[side], def = DEFAULT.gearColors[side]
+      const l = document.createElement('label'); l.className = 'crow' + (now[c] !== def[c] ? ' changed' : ''); l.htmlFor = id
+      l.innerHTML = `<input type="color" id="${id}" value="${now[c]}"><span>${label}</span>`
+      g.appendChild(l)
+      const inp = l.querySelector('input')!
+      inp.addEventListener('input', () => { now[c] = inp.value; l.classList.toggle('changed', now[c] !== def[c]); changed(true) })
     }
     cbox.appendChild(g)
   }
@@ -481,7 +493,7 @@ export function handlesOf(canvas: HTMLCanvasElement) {
 export function refreshPosing() { if (poseBox && !poseBox.el.isConnected) poseBox = null; if (poseBox && hero?.id === poseBox.id) renderPoseBox() }
 const COLS = 8
 let pals: { P: Pal; g: Grime }[][] = []
-export function newShades() { pals = ARMY_ROWS.map(() => Array.from({ length: COLS + 1 }, (_, c) => ({ P: F.variedPal(c < 4 || c === COLS ? 'khaki' : 'olive'), g: F.makeGrime() }))) }
+export function newShades() { pals = ARMY_ROWS.map(() => Array.from({ length: COLS + 1 }, (_, c) => ({ P: F.dressed(F.variedPal(c < 4 || c === COLS ? 'khaki' : 'olive')), g: F.makeGrime() }))) }
 newShades()
 const puddleN = Array.from({ length: 9 }, () => 0.75 + Math.random() * 0.45)
 

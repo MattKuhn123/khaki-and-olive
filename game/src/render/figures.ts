@@ -3,7 +3,8 @@
 // the context set with setCtx(), in local coordinates where the figure's feet sit at
 // (0, 0), up is -y, and side views face +x.
 
-import { LOOK, type IconMark, type IconShape, type Kit, type Shared, type TankLook, type UnitIcon } from '../data/look'
+import { LOOK, type IconMark, type IconShape, type GearColors, type Kit, type Shared, type TankLook, type UnitIcon } from '../data/look'
+import { lifted } from './light'
 import { STATS, bodyOf, handOf, type Hand, type Posture } from '../data/stats'
 import { GEAR, GEAR_DEFAULT, HATS, PACKS, TANK_KIT, TURRETS, HULLS, WORN, type VShape, type GearPiece, type GearPt, type GearShape } from '../data/gear'
 
@@ -11,7 +12,10 @@ const TAU = Math.PI * 2
 let ctx: CanvasRenderingContext2D
 export function setCtx(c: CanvasRenderingContext2D) { ctx = c }
 
-export interface Pal { col: string; deep: string; light: string; ink: string; tread: string }
+type Team = 'khaki' | 'olive' | 'ally'
+type Tones = { col: string; deep: string; light: string; ink: string; tread: string }
+/** The colours one figure is drawn in. With gear (see dressed), it is also drawn in light and shade with a bold edge. */
+export interface Pal extends Tones { side?: Team; own?: Pal; gear?: Record<keyof GearColors, Tones> }
 // team colors live in data/look.ts so the unit lab can tune them
 export const BASE_PAL: Record<'khaki' | 'olive' | 'ally', Pal> = { get khaki() { return LOOK.khaki }, get olive() { return LOOK.olive }, get ally() { return LOOK.ally } } as Record<'khaki' | 'olive' | 'ally', Pal>
 export const CHAR: Pal = { col: '#4a3c2a', deep: '#2b241b', light: '#5c4b34', ink: '#16120c', tread: '#221c15' }
@@ -27,7 +31,49 @@ function shade(hex: string, f: number, dirt: number) {
 // Each figure gets its own slightly different shade and a bit of dirt, like a bag of worn toys.
 export function variedPal(side: 'khaki' | 'olive' | 'ally'): Pal {
   const B = BASE_PAL[side], f = 1 - LOOK.colorDrift * 0.57 + Math.random() * LOOK.colorDrift, d = Math.random() * LOOK.dirtDrift
-  return { col: shade(B.col, f, d), deep: shade(B.deep, f, d), light: shade(B.light, f, d), ink: B.ink, tread: shade(B.tread, f, d) }
+  return { side, col: shade(B.col, f, d), deep: shade(B.deep, f, d), light: shade(B.light, f, d), ink: B.ink, tread: shade(B.tread, f, d) }
+}
+// a gear colour's own shades: body, dark side, light side, outline
+function tones(c: string, by: number): Tones { const s = (f: number) => lifted(shade(c, f, 0), by); return { col: s(1), deep: s(0.72), light: s(1.35), ink: shade(c, 0.3, 0), tread: s(0.55) } }
+/** The same man in light and shade, his gear in its own colours. by: how much brighter he is drawn (on dark ground). */
+export function dressed(own: Pal, by = 1): Pal {
+  const g = LOOK.gearColors[own.side ?? 'khaki'], some = 1 + (by - 1) * 0.5 // gear less than the man, or brown turns orange
+  return { ...own, own, col: lifted(own.col, by), deep: lifted(own.deep, by), light: lifted(own.light, by), gear: { helmet: tones(g.helmet, some), gun: tones(g.gun, some), straps: tones(g.straps, some), pack: tones(g.pack, some) } }
+}
+const wear = (P: Pal, what: keyof GearColors): Pal => P.gear?.[what] ?? P
+// ---------- light and shade ----------
+// SUNNY while a dressed figure is drawn: its parts get a dark side and a sunlit strip. It is drawn twice, first with every
+// outline BOLD wider: what the second drawing leaves showing of that is one bold edge round the whole figure.
+let SUNNY = false, BOLD = 0
+const EDGE_INK = '#1b1420', line = (ink: string) => (BOLD ? EDGE_INK : ink)
+const SUN = [-0.82, -0.57] // towards the sun on the screen: top left, like the shadows on the ground
+function inSun(P: Pal, f: () => void) {
+  if (!P.gear || SUNNY) return f()
+  SUNNY = true
+  try {
+    if (LOOK.edge) { const log = partLog, ghosts = GHOSTS; partLog = null; GHOSTS = false; BOLD = LOOK.edge; try { f() } finally { BOLD = 0; partLog = log; GHOSTS = ghosts } }
+    f()
+  } finally { SUNNY = false }
+}
+/** The sun's direction in the coordinates being drawn in (figures are mirrored, turned and squashed). */
+function sunHere(): [number, number] {
+  const m = ctx.getTransform(), k = (Math.hypot(m.a, m.b) || 1) / ((m.a * m.d - m.b * m.c) || 1)
+  return [(m.d * SUN[0] - m.c * SUN[1]) * k, (m.a * SUN[1] - m.b * SUN[0]) * k]
+}
+const darkSide = () => `rgba(58,26,20,${LOOK.shade})`, sunStrip = () => `rgba(255,232,170,${LOOK.sunlit})`
+/** Light and shade on a ball, an oval or (dome) its top half: a crescent away from the sun and a bright spot towards it. */
+function roundShade(x: number, y: number, rx: number, ry: number, rot = 0, dome = false) {
+  if (!SUNNY || BOLD || Math.min(rx, ry) < 1.2) return
+  const [sx, sy] = sunHere(), c = Math.cos(rot), s = Math.sin(rot), away = Math.atan2(-(sy * c - sx * s), -(sx * c + sy * s))
+  const at = (u: number, v: number, i: number) => { if (dome) v = Math.min(0, v); const px = u * rx, py = v * ry, X = x + px * c - py * s, Y = y + px * s + py * c; if (i) ctx.lineTo(X, Y); else ctx.moveTo(X, Y) }
+  ctx.fillStyle = darkSide(); ctx.beginPath()
+  const N = 10, ca = Math.cos(away), sa = Math.sin(away)
+  for (let i = 0; i <= 2 * N; i++) { // out along the rim, back along a flatter curve
+    const a = ((i <= N ? i : 2 * N - i) / N - 0.5) * Math.PI, out = Math.cos(a) * (i <= N ? 1 : 0.22), side = Math.sin(a)
+    at(out * ca - side * sa, out * sa + side * ca, i)
+  }
+  ctx.fill()
+  if (Math.min(rx, ry) > 2) { ctx.fillStyle = sunStrip(); ctx.beginPath(); for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; at(-ca * 0.46 + Math.cos(a) * 0.42, -sa * 0.46 + Math.sin(a) * 0.38, i) } ctx.fill() }
 }
 export type Grime = { x: number; y: number; r: number; light: boolean }[]
 export const makeGrime = (): Grime => Array.from({ length: 9 }, () => ({ x: rnd(-1.4, 1.4), y: rnd(-15.2, -11), r: rnd(0.35, 0.9), light: Math.random() < 0.45 }))
@@ -107,7 +153,7 @@ function leg(n: 1 | 2, p: number[][], w: number[], c: string, ink: string, hidde
 function pad(x: number, y: number, dx: number, dy: number, w: number, c: string, ink: string) {
   const L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, u = Math.min(1.4, L * 0.2)
   limb(x - ux * u * 0.4, y - uy * u * 0.4, x + ux * u, y + uy * u, w + 1, c, ink)
-  ctx.strokeStyle = ink; ctx.lineWidth = 0.4; ctx.beginPath(); ctx.moveTo(x + ux * u * 0.3 - uy * w * 0.4, y + uy * u * 0.3 + ux * w * 0.4); ctx.lineTo(x + ux * u * 0.3 + uy * w * 0.4, y + uy * u * 0.3 - ux * w * 0.4); ctx.stroke()
+  ctx.strokeStyle = line(ink); ctx.lineWidth = 0.4; ctx.beginPath(); ctx.moveTo(x + ux * u * 0.3 - uy * w * 0.4, y + uy * u * 0.3 + ux * w * 0.4); ctx.lineTo(x + ux * u * 0.3 + uy * w * 0.4, y + uy * u * 0.3 - ux * w * 0.4); ctx.stroke()
 }
 // boot dirt is painted where the sculpted feet are, so it is left off once the legs are posed
 const legsPosed = () => Object.keys(K.parts).some(k => k.startsWith(POSE + '.leg') || k.startsWith(POSE + '.shin'))
@@ -122,11 +168,19 @@ export function limb(x1: number, y1: number, x2: number, y2: number, w: number, 
   const pts = [[-e, -h * 0.5], [-e + ch, -h], [L + e - ch, -h], [L + e, -h * 0.5], [L + e, h * 0.5], [L + e - ch, h], [-e + ch, h], [-e, h * 0.5]]
   ctx.beginPath()
   pts.forEach(([a, b], i) => { const x = x1 + dx * a + nx * b, y = y1 + dy * a + ny * b; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y) })
-  ctx.closePath(); ctx.lineJoin = 'miter'; ctx.fillStyle = c; ctx.fill(); ctx.strokeStyle = ink; ctx.lineWidth = lv('outline'); ctx.stroke()
+  ctx.closePath(); ctx.lineJoin = 'miter'; ctx.fillStyle = c; ctx.fill()
+  if (SUNNY && !BOLD && w > 1.3) {
+    const [sx, sy] = sunHere(), o = sx * nx + sy * ny > 0 ? 1 : -1 // which long edge faces the sun
+    const strip = (col: string, s: number[][]) => { ctx.fillStyle = col; ctx.beginPath(); s.forEach(([a, b], i) => { const x = x1 + dx * a + nx * b * o, y = y1 + dy * a + ny * b * o; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y) }); ctx.fill() }
+    strip(darkSide(), [[-e, 0], [L + e, 0], [L + e, -h * 0.5], [L + e - ch, -h], [-e + ch, -h], [-e, -h * 0.5]])
+    strip(sunStrip(), [[-e, h * 0.5], [-e + ch, h], [L + e - ch, h], [L + e, h * 0.5]])
+    ctx.beginPath(); pts.forEach(([a, b], i) => { const x = x1 + dx * a + nx * b, y = y1 + dy * a + ny * b; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y) }); ctx.closePath()
+  }
+  ctx.strokeStyle = line(ink); ctx.lineWidth = lv('outline') * (SUNNY && !BOLD ? 0.75 : 1) + BOLD; ctx.stroke()
 }
-function gun(x1: number, y1: number, x2: number, y2: number, w: number, ink: string) { ctx.lineCap = 'butt'; ctx.strokeStyle = ink; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke() }
-export function ball(x: number, y: number, r: number, c: string, ink?: string | null, lw = 0.8) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); if (ink) { ctx.strokeStyle = ink; ctx.lineWidth = lw; ctx.stroke() } }
-export function ell(x: number, y: number, rx: number, ry: number, c: string, ink?: string | null, lw = 0.8, rot = 0) { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot, 0, TAU); ctx.fill(); if (ink) { ctx.strokeStyle = ink; ctx.lineWidth = lw; ctx.stroke() } }
+function gun(x1: number, y1: number, x2: number, y2: number, w: number, ink: string) { ctx.lineCap = 'butt'; ctx.strokeStyle = line(ink); ctx.lineWidth = w + BOLD; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke() }
+export function ball(x: number, y: number, r: number, c: string, ink?: string | null, lw = 0.8) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); if (SUNNY) { roundShade(x, y, r, r); ctx.beginPath(); ctx.arc(x, y, r, 0, TAU) } if (ink) { ctx.strokeStyle = line(ink); ctx.lineWidth = lw + BOLD; ctx.stroke() } }
+export function ell(x: number, y: number, rx: number, ry: number, c: string, ink?: string | null, lw = 0.8, rot = 0) { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot, 0, TAU); ctx.fill(); if (ink) { ctx.strokeStyle = line(ink); ctx.lineWidth = lw + BOLD; ctx.stroke() } }
 function rr(x: number, y: number, w: number, h: number, r: number) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath() }
 export function blob(x: number, y: number, r: number, n: number[]) {
   ctx.beginPath(); const L = n.length
@@ -136,8 +190,9 @@ export function blob(x: number, y: number, r: number, n: number[]) {
 
 // upright plastic base: a short disc
 function baseDisc(cx: number, rx: number, ry: number, P: Pal) {
+  if (P.gear) P = { ...P, col: P.deep, deep: P.tread } // darker, so the man stands out from it
   ctx.fillStyle = P.deep; ctx.beginPath(); ctx.ellipse(cx, 0, rx, ry, 0, 0, Math.PI); ctx.lineTo(cx - rx, -1.6); ctx.lineTo(cx + rx, -1.6); ctx.closePath(); ctx.fill()
-  ctx.strokeStyle = P.ink; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(cx, 0, rx, ry, 0, 0, Math.PI); ctx.moveTo(cx - rx, 0); ctx.lineTo(cx - rx, -1.6); ctx.moveTo(cx + rx, 0); ctx.lineTo(cx + rx, -1.6); ctx.stroke()
+  ctx.strokeStyle = line(P.ink); ctx.lineWidth = 0.8 + BOLD; ctx.beginPath(); ctx.ellipse(cx, 0, rx, ry, 0, 0, Math.PI); ctx.moveTo(cx - rx, 0); ctx.lineTo(cx - rx, -1.6); ctx.moveTo(cx + rx, 0); ctx.lineTo(cx + rx, -1.6); ctx.stroke()
   ell(cx, -1.6, rx, ry, P.col, P.ink, 0.6)
   ctx.fillStyle = dirtCol('120,96,62', .38); ctx.beginPath(); ctx.ellipse(cx + rx * 0.15, -1.3, rx * 0.8, ry * 0.7, 0, 0, TAU); ctx.fill()
   ctx.fillStyle = dirtCol('70,55,35', .25); ctx.beginPath(); ctx.ellipse(cx, 0.2, rx, ry * 0.5, 0, 0, Math.PI); ctx.fill()
@@ -151,18 +206,17 @@ export function headSide(x: number, y: number, P: Pal) {
 }
 // hats come from the shape lists in data/gear.ts (HATS), drawn round the head's centre (x, y)
 const hatOf = (): GearPiece => HATS[K.hat] ?? HATS.pot
-function hatSide(x: number, y: number, P: Pal, hat: string) { gearAt((HATS[hat] ?? HATS.pot).side, x, y, P, false, 1) }
+function hatSide(x: number, y: number, P: Pal, hat: string) { gearAt((HATS[hat] ?? HATS.pot).side, x, y, wear(P, 'helmet'), false, 1) }
 function headFront(x: number, y: number, P: Pal) {
   small(x, y, () => {
     const { light, ink } = P
     ball(x, y, 2.5, light, ink, 0.7)
-    ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(x - 0.95, y + 0.3, 0.42, 0, TAU); ctx.arc(x + 0.95, y + 0.3, 0.42, 0, TAU); ctx.fill()
-    gearAt(hatOf().front, x, y, P, false, 1)
+    gearAt(hatOf().front, x, y, wear(P, 'helmet'), false, 1)
   })
 }
 // from behind: the neck, then the hat's back view (which draws the back of the head unless the hat covers it)
 function headBack(x: number, y: number, P: Pal) {
-  small(x, y, () => { limb(x, y + 1.5, x, y + 2.6, 2, P.deep, P.ink); gearAt(hatOf().back, x, y, P, false, 1) })
+  small(x, y, () => { limb(x, y + 1.5, x, y + 2.6, 2, P.deep, P.ink); gearAt(hatOf().back, x, y, wear(P, 'helmet'), false, 1) })
 }
 const BRASS = '#b89a4a', STEEL = '#8c8a7c'
 // ---------- held gear: drawn from the shape lists in data/gear.ts ----------
@@ -193,13 +247,17 @@ function drawShapes(list: GearShape[], m: (p: GearPt) => number[], s: number, fl
       const [x, y] = m(g.p), h = g.h * s * flip
       ctx.fillStyle = col('deep')
       if (!g.r && !g.line) ctx.fillRect(x, Math.min(y, y + h), g.w * s, Math.abs(h))
-      else { rr(x, Math.min(y, y + h), g.w * s, Math.abs(h), g.r ?? 0); ctx.fill(); if (g.line) { ctx.strokeStyle = P.ink; ctx.lineWidth = g.line; ctx.stroke() } }
+      else { rr(x, Math.min(y, y + h), g.w * s, Math.abs(h), g.r ?? 0); ctx.fill(); if (g.line) { ctx.strokeStyle = line(P.ink); ctx.lineWidth = g.line + BOLD; ctx.stroke() } }
     } else if (g.s === 'ell') {
       const [x, y] = m(g.p), D = Math.PI / 180
       ctx.beginPath(); ctx.ellipse(x, y, g.rx * s, g.ry * s, (g.rot ?? 0) * D * flip, (g.a0 ?? 0) * D, (g.a1 ?? 360) * D)
       if (g.close) ctx.closePath()
       if (g.open) { ctx.strokeStyle = col('ink'); ctx.lineWidth = g.line ?? 0.6; ctx.stroke() }
-      else { ctx.fillStyle = col('deep'); ctx.fill(); if (g.line) { ctx.strokeStyle = P.ink; ctx.lineWidth = g.line; ctx.stroke() } }
+      else {
+        ctx.fillStyle = col('deep'); ctx.fill()
+        const whole = (g.a1 ?? 360) - (g.a0 ?? 0) >= 360, dome = g.a0 === 180 && g.a1 === 360
+        if (SUNNY && (whole || dome)) { roundShade(x, y, g.rx * s, g.ry * s, (g.rot ?? 0) * D * flip, dome); ctx.beginPath(); ctx.ellipse(x, y, g.rx * s, g.ry * s, (g.rot ?? 0) * D * flip, (g.a0 ?? 0) * D, (g.a1 ?? 360) * D); if (g.close) ctx.closePath() }
+        if (g.line) { ctx.strokeStyle = line(P.ink); ctx.lineWidth = g.line + BOLD; ctx.stroke() } }
     } else {
       const pts = g.pts.map(m), curve = g.curve ?? [], cubic = g.cubic ?? []
       ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1])
@@ -209,7 +267,7 @@ function drawShapes(list: GearShape[], m: (p: GearPt) => number[], s: number, fl
         else ctx.lineTo(pts[i][0], pts[i][1])
       }
       if (g.open) { ctx.strokeStyle = col('ink'); ctx.lineWidth = g.line ?? 0.6; ctx.stroke() }
-      else { ctx.closePath(); ctx.fillStyle = col('deep'); ctx.fill(); if (g.line) { ctx.strokeStyle = P.ink; ctx.lineWidth = g.line; ctx.stroke() } }
+      else { ctx.closePath(); ctx.fillStyle = col('deep'); ctx.fill(); if (g.line) { ctx.strokeStyle = line(P.ink); ctx.lineWidth = g.line + BOLD; ctx.stroke() } }
     }
   }
 }
@@ -220,6 +278,7 @@ function gearFor(hand: string): GearPiece {
 }
 // a held piece along the line from the grip (x1, y1) to the muzzle (x2, y2), stretched by the kit's length and thickness
 function gearLine(g: GearPiece, view: GearShape[] | undefined, x1: number, y1: number, x2: number, y2: number, P: Pal, lit = false) {
+  P = wear(P, 'gun')
   const L = K.gunLength, T = K.gunThick
   let ax = x1, ay = y1, bx = x1 + (x2 - x1) * L, by = y1 + (y2 - y1) * L
   if (g.mid) { const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, hx = (x2 - x1) / 2 * L, hy = (y2 - y1) / 2 * L; ax = mx - hx; ay = my - hy; bx = mx + hx; by = my + hy }
@@ -258,21 +317,21 @@ const WORN_ORDER = ['plates', 'crossbelts', 'bandolier', 'pouches', 'canteen', '
 const worn = () => WORN_ORDER.filter(k => K[k]).map(k => WORN[k]).filter(Boolean)
 // packs seen from behind, on a standing torso (dy shifts it down for a kneeling one)
 function packBack(dy: number, P: Pal) {
-  const pk = packOf(); gearAt(dy && pk.kneel ? pk.kneel : pk.back, 0, dy, P, false, 1)
+  const pk = packOf(); P = wear(P, 'pack'); gearAt(dy && pk.kneel ? pk.kneel : pk.back, 0, dy, P, false, 1)
   if (K.radio) gearAt(WORN.radio?.back, 0, dy, P, false, 1)
 }
 // packs seen from the side on a standing figure facing +x (hy = hip height)
 function packSide(hy: number, P: Pal) {
-  gearAt(packOf().side, 0, hy, P, false, 1)
+  P = wear(P, 'pack'); gearAt(packOf().side, 0, hy, P, false, 1)
   if (K.radio) gearAt(WORN.radio?.side, 0, hy, P, false, 1)
 }
 // straps, pouches and canteen on a standing torso; dy shifts them down for a kneeling one (the radio's aerial in front)
 function strapsFront(dy: number, P: Pal, back: boolean) {
-  for (const w of worn()) if (!(back && w === WORN.radio)) gearAt(back ? w.back : w.front, 0, dy, P, false, 1)
+  for (const w of worn()) if (!(back && w === WORN.radio)) gearAt(back ? w.back : w.front, 0, dy, wear(P, 'straps'), false, 1)
 }
 // the same seen side-on, round the hip (0, hy); the radio is drawn with the pack
 function strapsSide(hy: number, P: Pal) {
-  for (const w of worn()) if (w !== WORN.radio) gearAt(w.side, 0, hy, P, false, 1)
+  for (const w of worn()) if (w !== WORN.radio) gearAt(w.side, 0, hy, wear(P, 'straps'), false, 1)
 }
 // side-view gear (pack, radio, straps, pouches, canteen) on a torso that isn't upright: the
 // standing torso (hip at (0, -10)) is turned by a around the hip and moved to (hx, hy)
@@ -286,12 +345,12 @@ function gearSide(hx: number, hy: number, a: number, P: Pal, back: boolean) {
 function strapsTorso(hx: number, hy: number, sx: number, sy: number, P: Pal) {
   const dx = sx - hx, dy = sy - hy, L = Math.hypot(dx, dy) || 1, flip = -dy / L < 0 ? -1 : 1
   const was = ctx.getTransform(); ctx.translate(hx, hy); ctx.rotate(Math.atan2(dy, dx))
-  for (const w of worn()) if (w.torso) drawShapes(w.torso, p => [p[0] * L / 10, p[1] * flip], 1, flip, P, false)
+  for (const w of worn()) if (w.torso) drawShapes(w.torso, p => [p[0] * L / 10, p[1] * flip], 1, flip, wear(P, 'straps'), false)
   ctx.setTransform(was)
 }
 function dirtLegs(pts: number[][]) { if (legsPosed()) return; ctx.lineCap = 'butt'; ctx.strokeStyle = dirtCol('112,86,52', .42); ctx.lineWidth = 3; for (const [a, b, c, d] of pts) { ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke() } }
 function grime(dx: number) {
-  if (!GRIME) return
+  if (!GRIME || BOLD) return
   for (const g of GRIME) { ctx.fillStyle = g.light ? dirtCol('235,225,200', .22) : dirtCol('80,62,36', .38); ctx.beginPath(); ctx.ellipse(g.x * dx, g.y, g.r, g.r * 0.7, 0.6, 0, TAU); ctx.fill() }
   ctx.fillStyle = dirtCol('95,74,45', .22); ctx.beginPath(); ctx.ellipse(0, -11.4, 2.6 * dx, 1.2, 0, 0, TAU); ctx.fill()
 }
@@ -322,7 +381,7 @@ const soldierOf = (kind: FigKind): Soldier => (kind === 'rifleAim' ? 'rifle' : k
 // kitKind: the unit whose gear to wear, when it isn't the sculpt's own (a new unit built on this body)
 export function figure(kind: FigKind, view: View, prone: boolean, P: Pal, stump = false, lit = false, grimeList: Grime | null = null, kitKind?: string) {
   STANCE = STATS.units[kitKind ?? kind]?.stance ?? null
-  withKit(kitKind ?? kind, () => { ctx.save(); try { figureBody(kind, view, prone, P, stump, lit, grimeList) } finally { ctx.restore(); GRIME = null; STANCE = null } })
+  withKit(kitKind ?? kind, () => { try { inSun(P, () => { ctx.save(); try { figureBody(kind, view, prone, P, stump, lit, grimeList) } finally { ctx.restore(); GRIME = null } }) } finally { STANCE = null } })
 }
 function figureBody(kind: FigKind, view: View, prone: boolean, P: Pal, stump: boolean, lit: boolean, grimeList: Grime | null) {
   GRIME = grimeList
@@ -405,7 +464,7 @@ function proneBody(body: Soldier, view: View, P: Pal, lit: boolean) {
       part('arm1', -2.4, -4.2, () => arm(-2.4, -4.2, -3.6, -1.4, 2, col, ink), true); part('arm2', 2.4, -4.2, () => arm(2.4, -4.2, 3.6, -1.4, 2, col, ink), true)
       part('weapon', 0, -2.4, () => {
         const g = gearFor(body)
-        if (g.bipod) { ctx.strokeStyle = ink; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(0, -2.4); ctx.lineTo(-4, 0.4); ctx.moveTo(0, -2.4); ctx.lineTo(4, 0.4); ctx.stroke() }
+        if (g.bipod) { ctx.strokeStyle = line(ink); ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(0, -2.4); ctx.lineTo(-4, 0.4); ctx.moveTo(0, -2.4); ctx.lineTo(4, 0.4); ctx.stroke() }
         gearAt(g.low ?? g.end, 0, -1.6, P, lit)
       })
     })
@@ -416,7 +475,7 @@ function proneBody(body: Soldier, view: View, P: Pal, lit: boolean) {
         const g = gearFor(body)
         if (body === 'engineer') shovel(0, -10, 0, -17, P)
         else gearLine(g, g.top, 0, -11, 0, -11 - (body === 'mg' ? 6.5 : body === 'bazooka' ? 6 : 5.5), P)
-        if (g.bipod) { ctx.strokeStyle = ink; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(-3, -13); ctx.moveTo(0, -15); ctx.lineTo(3, -13); ctx.stroke() }
+        if (g.bipod) { ctx.strokeStyle = line(ink); ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(-3, -13); ctx.moveTo(0, -15); ctx.lineTo(3, -13); ctx.stroke() }
       })
       if (body === 'flame') tanksBack(0, -4.4, P)
       limb(0, -4, 0, -9.5, 5.2, col, ink)
@@ -474,7 +533,7 @@ function standUpper(kind: Soldier, view: View, P: Pal, stump: boolean, lit: bool
     if (kind === 'flame') tanksSide(-3, hy - 0.5, P)
     limb(0, hy, 1, top, 5.4, col, ink); shine(-1.4, hy - 0.5, -0.6, top + 1); ctx.save(); ctx.translate(0.5, hy + 10 - (kneel ? 2 : 0)); grime(0.9); ctx.restore()
     strapsSide(hy, P)
-    if (stump) { ctx.fillStyle = deep; ctx.strokeStyle = ink; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(-2, top + 1); ctx.lineTo(-1, top - 1.2); ctx.lineTo(0.2, top + 0.4); ctx.lineTo(1.4, top - 1.4); ctx.lineTo(3.6, top + 0.8); ctx.closePath(); ctx.fill(); ctx.stroke(); return }
+    if (stump) { ctx.fillStyle = deep; ctx.strokeStyle = line(ink); ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(-2, top + 1); ctx.lineTo(-1, top - 1.2); ctx.lineTo(0.2, top + 0.4); ctx.lineTo(1.4, top - 1.4); ctx.lineTo(3.6, top + 0.8); ctx.closePath(); ctx.fill(); ctx.stroke(); return }
     const hd = (x: number, y: number) => part('head', x, y + 2.3, () => headSide(x, y, P))
     if (kind === 'rifle') {
       hd(1.6, -19.2)
@@ -489,7 +548,7 @@ function standUpper(kind: Soldier, view: View, P: Pal, stump: boolean, lit: bool
     if (kind === 'bazooka') { hd(1.2, -17.4); part('weapon', 0.5, -16, () => tube(-8.5, -15.6, 9.5, -16.4, P)); part('arm1', 1.4, -13, () => arm(1.4, -13, 4.5, -15, 2.1, col, ink)) }
     if (kind === 'flame') {
       hd(1.6, -19.2)
-      part('weapon', 1, -11, () => { ctx.strokeStyle = ink; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(-3.4, -9.6); ctx.quadraticCurveTo(-1, -6, 2, -10.4); ctx.stroke(); wand(1, -11, 12, -10, P, lit) })
+      part('weapon', 1, -11, () => { ctx.strokeStyle = line(ink); ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(-3.4, -9.6); ctx.quadraticCurveTo(-1, -6, 2, -10.4); ctx.stroke(); wand(1, -11, 12, -10, P, lit) })
       part('arm1', 1.4, -15.2, () => arm(1.4, -15.2, 6.4, -10.6, 2.2, col, ink))
     }
   } else if (view === 'front') {
@@ -593,7 +652,7 @@ function engineerUpper(work: boolean, view: View, P: Pal, stump: boolean) {
   } else { backArms(-16, col, ink); part('head', 0, -16.8, () => headBack(0, -19.3, P)) }
 }
 // a holstered pistol on the hip, side-on
-function holster(x: number, y: number, P: Pal) { ctx.fillStyle = P.deep; ctx.strokeStyle = P.ink; ctx.lineWidth = 0.5; rr(x - 1.2, y, 2.4, 3.4, 0.6); ctx.fill(); ctx.stroke() }
+function holster(x: number, y: number, P: Pal) { P = wear(P, 'straps'); ctx.fillStyle = P.deep; ctx.strokeStyle = line(P.ink); ctx.lineWidth = 0.5; rr(x - 1.2, y, 2.4, 3.4, 0.6); ctx.fill(); ctx.stroke() }
 // the engineer's tool: a shaft from the grip (x1, y1) to the head (x2, y2). shovel: a D-grip and a pointed
 // blade; spade: a long shaft with a square blade; pick: a curved double head across the end.
 function shovel(x1: number, y1: number, x2: number, y2: number, P: Pal) { gearLine(gearFor('engineer'), undefined, x1, y1, x2, y2, P) }
@@ -610,7 +669,7 @@ export function viewFor(a: number): { view: View; flip: boolean } {
 export function arrowUp(a: number, P: Pal, r0: number, r1: number) {
   const K = 0.43, p = (ang: number, r: number) => [Math.cos(ang) * r, Math.sin(ang) * r * K]
   const tip = p(a, r1), l = p(a + 0.62, r0), rg = p(a - 0.62, r0)
-  ctx.fillStyle = P.light; ctx.strokeStyle = P.ink; ctx.lineWidth = 0.9; ctx.lineJoin = 'round'
+  ctx.fillStyle = P.light; ctx.strokeStyle = line(P.ink); ctx.lineWidth = 0.9; ctx.lineJoin = 'round'
   ctx.beginPath(); ctx.moveTo(tip[0], tip[1]); ctx.lineTo(l[0], l[1]); ctx.lineTo(rg[0], rg[1]); ctx.closePath(); ctx.fill(); ctx.stroke()
 }
 
@@ -624,20 +683,22 @@ export function drawPuddle(x: number, y: number, r: number, P: Pal, n: number[],
 
 // pieces that fly off on a blast
 export type ChunkShape = 'arm' | 'leg' | 'head' | 'gun'
-export function drawChunkShape(shape: ChunkShape, kind: string, P: Pal) { withKit(kind, () => chunk(shape, handOf(kind) ?? bodyOf(kind), P)) }
+export function drawChunkShape(shape: ChunkShape, kind: string, P: Pal) { withKit(kind, () => inSun(P, () => chunk(shape, handOf(kind) ?? bodyOf(kind), P))) }
 function chunk(shape: ChunkShape, kind: string, P: Pal) {
   if (shape === 'arm') { limb(-2.8, 0, 2.8, 0, 2.2, P.col, P.ink); ball(-2.8, 0, 1.1, P.deep) }
   else if (shape === 'leg') { limb(-3.4, 0, 3, 0, 3, P.deep, P.ink); limb(3, 0, 3.4, 1.6, 2.2, P.deep, P.ink) }
   else if (shape === 'head') headSide(0, 0, P)
   else if (kind === 'mg') mgSide(-6, 0, 7, 0, P)
   else if (kind === 'bazooka') tube(-7, 0, 7, 0, P)
-  else if (kind === 'flame') { ctx.fillStyle = STEEL; rr(-3.4, -2, 6.8, 4, 1.8); ctx.fill(); ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.stroke() }
+  else if (kind === 'flame') { ctx.fillStyle = STEEL; rr(-3.4, -2, 6.8, 4, 1.8); ctx.fill(); ctx.strokeStyle = line(P.ink); ctx.lineWidth = 0.7; ctx.stroke() }
   else rifle(-6.5, 0, 6.5, 0, P)
 }
-export function drawHelmet(P: Pal, kind = 'rifle') {
+export function drawHelmet(P: Pal, kind = 'rifle') { inSun(P, () => helmet(P, kind)) }
+function helmet(P: Pal, kind: string) {
   const hat = kitOf(kind)?.hat ?? 'pot'
   if (hat !== 'pot') return withKit(kind, () => hatSide(0, 0.6, P, hat))
-  ctx.fillStyle = P.col; ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.ellipse(0, 0, 3.6, 2.8, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke() }
+  P = wear(P, 'helmet')
+  ctx.fillStyle = P.col; ctx.strokeStyle = line(P.ink); ctx.lineWidth = 0.7 + BOLD; ctx.beginPath(); ctx.ellipse(0, 0, 3.6, 2.8, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); roundShade(0, 0, 3.6, 2.8, 0, true) }
 
 // ---------- tanks: a 3D box hull on a top-down table ----------
 // hull and turret are angles; kick recoils the barrel; melt (0..1) sags a burning wreck.
@@ -655,22 +716,26 @@ function vBlock(F: F3, c: number, s: number, pts: number[][], z0: number, z1: nu
     if (wy <= 0.001) return
     const q = [F(a[0], a[1], z0), F(b[0], b[1], z0), F(b[0], b[1], z1), F(a[0], a[1], z1)]
     ctx.fillStyle = cSide; ctx.beginPath(); q.forEach((p, j) => (j ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath(); ctx.fill()
-    if (wx < 0) { ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.fill() }
-    ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.stroke()
+    if (SUNNY) { if (wx > -0.3) { ctx.fillStyle = darkSide(); ctx.fill() } } // the walls away from the sun
+    else if (wx < 0) { ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.fill() }
+    ctx.strokeStyle = line(P.ink); ctx.lineWidth = 0.7 + BOLD; ctx.stroke()
     if (track && Math.abs(ny) > 0.5) {
       const n = Math.max(2, Math.round(track.wheels))
       for (let k = 0; k < n; k++) { const fx = x0 - l / 2 + 4 + (k * (l - 8)) / (n - 1), q2 = F(fx, (a[1] + b[1]) / 2, (z0 + z1) / 2); ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(q2[0], q2[1], 1.9, 1.9 * track.hz + 0.2, 0, 0, TAU); ctx.fill() }
     }
   })
   const q = pts.map(([a, b]) => F(a, b, z1))
-  ctx.fillStyle = cTop; ctx.beginPath(); q.forEach((p, j) => (j ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath(); ctx.fill(); ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.stroke()
+  ctx.fillStyle = cTop; ctx.beginPath(); q.forEach((p, j) => (j ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath(); ctx.fill()
+  if (SUNNY && !track) { ctx.fillStyle = `rgba(255,232,170,${LOOK.sunlit * 0.5})`; ctx.fill() }
+  ctx.strokeStyle = line(P.ink); ctx.lineWidth = 0.7 + BOLD; ctx.stroke()
   if (track) {
     ctx.strokeStyle = 'rgba(20,14,6,.5)'; ctx.lineWidth = 0.8
     const n = Math.ceil((l + 1) / 4), start = x0 - l / 2 + 1.5
     for (let i = 0; i < n; i++) { const fx = start + (((i * 4 + track.tread) % (l + 1)) + (l + 1)) % (l + 1); if (fx > x0 + l / 2 - 1) continue; const p1 = F(fx, y0 - w / 2, z1), p2 = F(fx, y0 + w / 2, z1); ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.stroke() }
   }
 }
-export function drawTank(hull: number, turret: number, P: Pal, tread: number, kick: number, melt = 0, TK: TankLook = LOOK.tank) {
+export function drawTank(hull: number, turret: number, P: Pal, tread: number, kick: number, melt = 0, TK: TankLook = LOOK.tank) { inSun(P, () => tankBody(hull, turret, P, tread, kick, melt, TK)) }
+function tankBody(hull: number, turret: number, P: Pal, tread: number, kick: number, melt: number, TK: TankLook) {
   const K = 0.5, ch = Math.cos(hull), sh = Math.sin(hull), hz = 1 - melt * 0.85
   const frame = (ox: number, oy: number, c: number, s: number): F3 => (fx, fy, z) => [ox + fx * c - fy * s, oy + (fx * s + fy * c) * K - z * hz]
   const pt = frame(0, 0, ch, sh), hullTop = 2 + 7 * TK.hullHeight, ts = TK.turretSize, far = ch >= 0 ? -1 : 1
@@ -681,9 +746,10 @@ export function drawTank(hull: number, turret: number, P: Pal, tread: number, ki
   const hullShape = (g: VShape, side: number) => {
     if (g.s !== 'block') return
     const pts = g.pts.map(p => [p[0], p[1] * side]), z1 = g.z1 === 'top' ? hullTop : g.z1
-    vBlock(pt, ch, sh, pts, g.z0, z1, gearColor(g.top, P), gearColor(g.side, P), P, g.track ? track : null)
+    const C = g.track ? wear(P, 'gun') : P // tracks are bare steel
+    vBlock(pt, ch, sh, pts, g.z0, z1, gearColor(g.top, C), gearColor(g.side, C), C, g.track ? track : null)
   }
-  for (const g of H.shapes) if (g.s === 'shadow') {
+  if (!BOLD) for (const g of H.shapes) if (g.s === 'shadow') {
     ctx.fillStyle = 'rgba(70,48,18,.3)'; ctx.beginPath()
     g.pts.forEach(([a, b], i) => { const q = pt(a, b, 0); i ? ctx.lineTo(q[0] + 3, q[1] + 2) : ctx.moveTo(q[0] + 3, q[1] + 2) }); ctx.closePath(); ctx.fill()
   }
@@ -706,7 +772,8 @@ export function drawTank(hull: number, turret: number, P: Pal, tread: number, ki
       const c = F(g.p[0], g.p[1], 0), zb = (hullTop + g.z0 * ts) * hz, zt = (hullTop + g.z1 * ts) * hz, rx = g.r * ts, ry = rx * K, cx = c[0], cy = c[1] + hullTop * hz
       ctx.fillStyle = gearColor(g.side, P); ctx.fillRect(cx - rx, cy - zt, rx * 2, zt - zb)
       ctx.beginPath(); ctx.ellipse(cx, cy - zb, rx, ry, 0, 0, Math.PI); ctx.fill()
-      ctx.strokeStyle = P.ink; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.ellipse(cx, cy - zb, rx, ry, 0, 0, Math.PI); ctx.moveTo(cx - rx, cy - zb); ctx.lineTo(cx - rx, cy - zt); ctx.moveTo(cx + rx, cy - zb); ctx.lineTo(cx + rx, cy - zt); ctx.stroke()
+      if (SUNNY) { ctx.fillStyle = darkSide(); ctx.beginPath(); ctx.ellipse(cx, cy - zb, rx, ry, 0, 0, Math.PI * 0.62); ctx.lineTo(cx + rx * Math.cos(Math.PI * 0.62), cy - zt + ry * Math.sin(Math.PI * 0.62)); ctx.ellipse(cx, cy - zt, rx, ry, 0, Math.PI * 0.62, 0, true); ctx.closePath(); ctx.fill() }
+      ctx.strokeStyle = line(P.ink); ctx.lineWidth = 0.7 + BOLD; ctx.beginPath(); ctx.ellipse(cx, cy - zb, rx, ry, 0, 0, Math.PI); ctx.moveTo(cx - rx, cy - zb); ctx.lineTo(cx - rx, cy - zt); ctx.moveTo(cx + rx, cy - zb); ctx.lineTo(cx + rx, cy - zt); ctx.stroke()
       ell(cx, cy - zt, rx, ry, gearColor(g.top, P), P.ink, 0.7)
       if (g.k) { ctx.strokeStyle = shineCol(g.k); ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(cx, cy - zt, rx * 0.7, ry * 0.6, 0, Math.PI * 1.1, Math.PI * 1.6); ctx.stroke() }
     } else if (g.s === 'disc') { const q = F(g.p[0], g.p[1], g.z); ell(q[0], q[1], g.rx * ts, g.ry * ts, gearColor(g.c, P), g.ink ? gearColor(g.ink, P) : null, g.line) }
@@ -722,7 +789,7 @@ export const tankSizeOf = (kind: string) => ((LOOK.tankOwn as Record<string, { s
 export function tankArrow(hull: number, P: Pal) {
   const K = 0.5, ch = Math.cos(hull), sh = Math.sin(hull), pt = (fx: number, fy: number) => [fx * ch - fy * sh, (fx * sh + fy * ch) * K]
   const t = pt(27, 0), l = pt(20, -4.5), r = pt(20, 4.5)
-  ctx.fillStyle = P.light; ctx.strokeStyle = P.ink; ctx.lineWidth = 0.9; ctx.lineJoin = 'round'
+  ctx.fillStyle = P.light; ctx.strokeStyle = line(P.ink); ctx.lineWidth = 0.9; ctx.lineJoin = 'round'
   ctx.beginPath(); ctx.moveTo(t[0], t[1]); ctx.lineTo(l[0], l[1]); ctx.lineTo(r[0], r[1]); ctx.closePath(); ctx.fill(); ctx.stroke()
 }
 
@@ -865,7 +932,7 @@ export function glyph(kind: string, face: number, turret: number, P: Pal, side: 
   const R0 = shape === 'pill' ? r * 1.5 : r * 1.1, R1 = R0 + r * 0.75
   // the notch shows which way the unit faces (call-in buttons leave it off)
   if (notch) { ctx.fillStyle = P.ink; ctx.beginPath(); ctx.moveTo(Math.cos(face) * R1, Math.sin(face) * R1); ctx.lineTo(Math.cos(face + 0.5) * R0, Math.sin(face + 0.5) * R0); ctx.lineTo(Math.cos(face - 0.5) * R0, Math.sin(face - 0.5) * R0); ctx.closePath(); ctx.fill() }
-  ctx.fillStyle = fill; ctx.strokeStyle = P.ink; ctx.lineWidth = lw * 1.4; ctx.beginPath()
+  ctx.fillStyle = fill; ctx.strokeStyle = line(P.ink); ctx.lineWidth = lw * 1.4; ctx.beginPath()
   const poly = (n: number, rad: number, a0: number, inner = 0) => { for (let i = 0; i < n * (inner ? 2 : 1); i++) { const rr2 = inner && i % 2 ? inner : rad, a = a0 + (i * TAU) / (n * (inner ? 2 : 1)); if (i) ctx.lineTo(Math.cos(a) * rr2, Math.sin(a) * rr2); else ctx.moveTo(Math.cos(a) * rr2, Math.sin(a) * rr2) } ctx.closePath() }
   if (shape === 'circle') ctx.arc(0, 0, r * 0.85, 0, TAU)
   else if (shape === 'square') ctx.rect(-r * 0.85, -r * 0.85, r * 1.7, r * 1.7)
@@ -876,7 +943,7 @@ export function glyph(kind: string, face: number, turret: number, P: Pal, side: 
   else if (shape === 'cross') { const a = r * 0.38, b = r * 1.0; ctx.moveTo(-a, -b); ctx.lineTo(a, -b); ctx.lineTo(a, -a); ctx.lineTo(b, -a); ctx.lineTo(b, a); ctx.lineTo(a, a); ctx.lineTo(a, b); ctx.lineTo(-a, b); ctx.lineTo(-a, a); ctx.lineTo(-b, a); ctx.lineTo(-b, -a); ctx.lineTo(-a, -a); ctx.closePath() }
   else rr(-r * 1.4, -r * 0.8, r * 2.8, r * 1.6, r * 0.5)
   ctx.fill(); ctx.stroke()
-  ctx.fillStyle = P.ink; ctx.strokeStyle = P.ink
+  ctx.fillStyle = P.ink; ctx.strokeStyle = line(P.ink)
   // a tank's icon always shows where its gun points
   if (shape === 'pill' || mark === 'gun') { ctx.lineWidth = lw * 1.8; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(turret) * r * 1.9, Math.sin(turret) * r * 1.9); ctx.stroke() }
   iconMark(mark, letter, r, lw, shape === 'triangle' ? r * 0.2 : 0, fill, shape)

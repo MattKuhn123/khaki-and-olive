@@ -78,7 +78,7 @@ The list of labs lives in [`game/src/data/pages.ts`](game/src/data/pages.ts).
 
 ### Units lab
 
-`/units/`. Every unit as a recipe: body, weapon and how it fires, numbers, traits, call-in timer, and its look (gear, weapon style, pose). Make a new unit or change one and watch it fight with the real game.
+`/units/`. Every unit as a recipe: body, weapon and how it fires, numbers, traits, call-in timer, and its look (gear, weapon style, pose). Army look sets both sides' colours (body, helmet, weapon, straps, pack) and how strong the light, shade and bold edge are. Make a new unit or change one and watch it fight with the real game.
 
 - **Words**: each unit's name, plural, and the radio lines when it arrives, is spotted or is lost. **Strong against** ticks drive the threat radio and which unit the bots pick as a counter.
 - **Fight rules**: the numbers every unit shares (hit chances, cover, stray rounds, friendly fire switch).
