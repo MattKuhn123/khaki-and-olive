@@ -16,6 +16,7 @@
 import { forceMen, legacyMen, type Biome, type CustomMap, type GarrisonSpec, type ManSpec, type OliveStep, type PaintArea, type PaintLine, type Crossing, type TargetSpec } from '../data/maps'
 import { STATS, type PowerId } from '../data/stats'
 import { THEMES } from '../data/songs'
+import { ut } from '../data/ui-text'
 import type { ObstacleSpec, PointSpec } from './types'
 import type { Tier } from '../sim/difficulty'
 import { dist, mulberry32, segPointDist, type Pt } from '../sim/geom'
@@ -29,8 +30,12 @@ export const SK_BIOMES: Biome[] = ['desert', 'alpine', 'swamp', 'urban']
 export const SK_SHOWN: Biome[] = ['desert', 'swamp', 'alpine', 'urban']
 export const SK_GOALS: SkirmishGoal[] = ['hold', 'destroy', 'escort', 'survive']
 export const SK_TIERS: Tier[] = ['easy', 'medium', 'hard']
-/** The word at the front of a battle code, for each ground. */
-export const CODE_WORD: Record<Biome, string> = { desert: 'DUNE', alpine: 'PEAK', swamp: 'MIRE', urban: 'BRICK' }
+/** The ground word inside a battle's id. It never changes, so saved battles keep working. */
+const ID_WORD: Record<Biome, string> = { desert: 'DUNE', alpine: 'PEAK', swamp: 'MIRE', urban: 'BRICK' }
+/** The word at the front of a battle code as the player sees it, for each ground (menus lab). */
+const codeWords: Record<Biome, () => string> = { desert: () => ut('skNames.codeDesert'), alpine: () => ut('skNames.codeAlpine'), swamp: () => ut('skNames.codeSwamp'), urban: () => ut('skNames.codeUrban') }
+/** Letters only, in capitals, so the word can be typed back in. */
+const codeWord = (b: Biome) => codeWords[b]().toUpperCase().replace(/[^A-Z]/g, '') || ID_WORD[b]
 /** Codes run 0000 to 9999 on each ground. */
 export const CODE_RANGE = 10000
 
@@ -40,18 +45,19 @@ const GRID = gridFor(W, H, SECTORS)
 
 /** One battle: its ground and number. */
 export interface SkCode { biome: Biome; n: number }
-export const codeText = (c: SkCode) => `${CODE_WORD[c.biome]}-${String(c.n).padStart(4, '0')}`
-/** Read a typed code ("dune 4817", "DUNE-4817", "Dune4817"); null if it isn't one. */
-export function parseCode(s: string): SkCode | null {
+const withNo = (word: string, c: SkCode) => `${word}-${String(c.n).padStart(4, '0')}`
+export const codeText = (c: SkCode) => withNo(codeWord(c.biome), c)
+function readCode(s: string, word: (b: Biome) => string): SkCode | null {
   const m = /^\s*([a-z]+)[\s\-_#]*(\d{1,4})\s*$/i.exec(s)
-  if (!m) return null
-  const biome = SK_BIOMES.find(b => CODE_WORD[b] === m[1].toUpperCase())
+  const biome = m && SK_BIOMES.find(b => word(b) === m[1].toUpperCase())
   return biome ? { biome, n: +m[2] } : null
 }
+/** Read a typed code ("dune 4817", "DUNE-4817", "Dune4817"); null if it isn't one. */
+export const parseCode = (s: string) => readCode(s, codeWord)
 /** A battle's id in the game (progress is never kept under it). */
-export const skirmishId = (c: SkCode) => `sk-${codeText(c).toLowerCase()}`
+export const skirmishId = (c: SkCode) => `sk-${withNo(ID_WORD[c.biome], c).toLowerCase()}`
 export const isSkirmishId = (id: string) => id.startsWith('sk-')
-export const codeOfId = (id: string) => parseCode(id.replace(/^sk-/, ''))
+export const codeOfId = (id: string) => readCode(id.replace(/^sk-/, ''), b => ID_WORD[b])
 
 const hash = (...ns: number[]) => ns.reduce((h, n) => Math.imul(h ^ (n | 0), 0x9e3779b1) ^ (h >>> 15), 0x1234567) >>> 0
 const biomeNo = (b: Biome) => SK_BIOMES.indexOf(b)
@@ -122,21 +128,19 @@ function wander(r: Rng, a: Pt, b: Pt, n: number, wig: number): Pt[] {
 const secOf = (p: Pt) => sectorAt(GRID, p)
 
 // ---------------- names and words ----------------
-const OP_NAMES = ['Anvil', 'Bramble', 'Cinder', 'Dagger', 'Ember', 'Falcon', 'Gauntlet', 'Hammer', 'Ironside', 'Jackal', 'Keystone', 'Longbow', 'Mallet', 'Nightjar', 'Outrider', 'Pickaxe', 'Quarry', 'Rampart', 'Sabre', 'Tinderbox', 'Undercut', 'Vanguard', 'Wildfire', 'Yardarm', 'Zephyr', 'Badger', 'Corkscrew', 'Driftwood', 'Flintlock', 'Grapple', 'Hatchway', 'Kettle', 'Lockjaw', 'Marlin', 'Piston', 'Rattler', 'Sandpiper', 'Thresher', 'Wrecker', 'Buckshot']
-const PLACE: Record<Biome, string[]> = {
-  desert: ['Dune pass', 'Salt flats', 'Oasis road', 'Dry wells', 'Red mesa'],
-  alpine: ['High pass', 'Pine ridge', 'Snow col', 'Glacier road', 'Timber line'],
-  swamp: ['Bayou', 'Reed flats', 'Delta', 'Cypress bend', 'Mud banks'],
-  urban: ['Old town', 'Rail yard', 'Market quarter', 'Mill district', 'Canal side'],
+// The wording is in src/data/ui-text.ts (menus lab: Skirmish names, Skirmish briefing and banners).
+/** A list of names, written in the lab as one line with commas between. */
+const nameList = (t: string) => { const l = t.split(',').map(n => n.trim()).filter(Boolean); return l.length ? l : [t] }
+/** Names in a random order. It rolls the same number of dice however many names there are, so changing a
+ *  list never moves anything on the map. Asking past the end starts the list again. */
+function namesInOrder(r: Rng, t: string, dice: number): (i: number) => string {
+  const rolls = Array.from({ length: dice }, () => r()); let k = 0
+  const l = shuffle(() => rolls[k++ % dice], nameList(t))
+  return i => l[i % l.length]
 }
-const POINT_NAMES: Record<Biome, string[]> = {
-  desert: ['Well', 'Radio Mast', 'Pump House', 'Old Fort', 'Water Tower', 'Signal Hill', 'Caravanserai'],
-  alpine: ['Lodge', 'Relay Station', 'Sawmill', 'Chapel', 'Lookout', 'Cable Hut', 'Pass Fort'],
-  swamp: ['Boathouse', 'Pump Station', 'Fish Market', 'Stilt Village', 'Radio Shack', 'Ferry Post', 'Lock House'],
-  urban: ['Town Hall', 'Station', 'Market', 'Church', 'Post Office', 'Brewery', 'Telephone Exchange'],
-}
-const TARGET_NAMES = ['Fuel dump', 'Ammo dump', 'Radar van', 'Field guns', 'Supply depot', 'Radio truck', 'Bridge charges', 'Rocket rack']
-const BASE_NAMES = ['Jump-off', 'Start line', 'Forward camp', 'Command post', 'Assembly area']
+const POINT_DICE = 6, TARGET_DICE = 7
+const placeNames: Record<Biome, () => string> = { desert: () => ut('skNames.placesDesert'), alpine: () => ut('skNames.placesAlpine'), swamp: () => ut('skNames.placesSwamp'), urban: () => ut('skNames.placesUrban') }
+const pointNames: Record<Biome, () => string> = { desert: () => ut('skNames.pointsDesert'), alpine: () => ut('skNames.pointsAlpine'), swamp: () => ut('skNames.pointsSwamp'), urban: () => ut('skNames.pointsUrban') }
 
 // ---------------- the map maker ----------------
 /** The whole map for a code. Always the same map for the same code. */
@@ -158,13 +162,14 @@ export function skirmishMap(c: SkCode): CustomMap {
 
 interface Keep { p: Pt; r: number }
 
-/** The one-line job: the start of the full briefing and of the commander's orders. */
-function goalLine(m: { goal: { type: string; survive: number }; points: PointSpec[]; targets: TargetSpec[] }): string {
-  const { points, targets } = m
-  return m.goal.type === 'hold' ? `Take the ${points.filter(p => !p.base && !p.later).map(p => p.name).join(' and the ')}. Hold them, then take the ${points.find(p => p.later)!.name}.`
-    : m.goal.type === 'destroy' ? `Blow up the ${targets.map(t => t.name.toLowerCase()).join(', the ').replace(/, the ([^,]*)$/, ' and the $1')}.`
-    : m.goal.type === 'escort' ? `Drive two of the three trucks down the road to the ${points.find(p => p.id === 'end')!.name}.`
-    : `Hold the ${points[0].name} for ${Math.floor(m.goal.survive / 60)} minutes.`
+/** "Well, the Lodge and the Chapel": names strung together in the lab's wording. */
+const strung = (names: string[]) => names.reduce((places, name, i) => i === names.length - 1 ? ut('skBrief.joinLast', { places, name }) : ut('skBrief.joinMore', { places, name }))
+/** The one-line job: the start of the briefing. */
+function goalLine(goal: SkirmishGoal, survive: number, points: PointSpec[], targets: TargetSpec[]): string {
+  return goal === 'hold' ? ut('skBrief.hold', { places: strung(points.filter(p => !p.base && !p.later).map(p => p.name)), last: points.find(p => p.later)!.name })
+    : goal === 'destroy' ? ut('skBrief.destroy', { places: strung(targets.map(t => t.name.toLowerCase())) })
+    : goal === 'escort' ? ut('skBrief.escort', { name: points.find(p => p.id === 'end')!.name })
+    : ut('skBrief.survive', { name: points[0].name, n: Math.floor(survive / 60) })
 }
 function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = false): CustomMap | null {
   const biome = c.biome, hard = tier === 'hard', easy = tier === 'easy'
@@ -173,7 +178,7 @@ function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = fals
   const lines: PaintLine[] = [], areas: PaintArea[] = [], xings: Crossing[] = [], obstacles: ObstacleSpec[] = []
   const garrisons: GarrisonSpec[] = [], points: PointSpec[] = []
   const roads: Pt[][] = []
-  const names = shuffle(r, POINT_NAMES[biome].slice())
+  const names = namesInOrder(r, pointNames[biome](), POINT_DICE)
   let keyN = 0
   const nextKey = () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[keyN++ % 24]
 
@@ -225,9 +230,9 @@ function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = fals
     // three targets, each in its own place on olive's side, far apart
     main = spot(startKind === 'mid' ? 850 : 1450, 2600, [], 0)
     if (!main) return null
-    const tnames = shuffle(r, TARGET_NAMES.slice())
-    targets.push({ name: tnames[0], ...main })
-    for (let k = 1; k < 3; k++) { const p = spot(startKind === 'mid' ? 700 : 1050, 2600, targets, 550); if (!p) return null; targets.push({ name: tnames[k], ...p }) }
+    const tnames = namesInOrder(r, ut('skNames.targets'), TARGET_DICE)
+    targets.push({ name: tnames(0), ...main })
+    for (let k = 1; k < 3; k++) { const p = spot(startKind === 'mid' ? 700 : 1050, 2600, targets, 550); if (!p) return null; targets.push({ name: tnames(k), ...p }) }
   } else if (goal === 'escort') {
     // the road: from the start to the far side, 1700 to 2100 long
     for (let k = 0; k < 200 && !escort; k++) {
@@ -409,13 +414,12 @@ function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = fals
   }
 
   // ---- objectives and the start as points
-  points.push({ id: 'start', name: pick(r, BASE_NAMES), x: base.x, y: base.y, r: 60, owner: 'khaki', base: true })
-  const pointNames = names.slice()
+  points.push({ id: 'start', name: pick(r, nameList(ut('skNames.starts'))), x: base.x, y: base.y, r: 60, owner: 'khaki', base: true })
   if (goal === 'hold') {
-    objs.forEach((p, i) => points.push({ id: `p${i + 1}`, name: pointNames.shift()!, x: p.x, y: p.y, r: 80, owner: 'olive' }))
-    points.push({ id: 'main', name: pointNames.shift()!, x: main!.x, y: main!.y, r: 85, owner: 'olive', later: easy ? 45 : 60 })
+    objs.forEach((p, i) => points.push({ id: `p${i + 1}`, name: names(i), x: p.x, y: p.y, r: 80, owner: 'olive' }))
+    points.push({ id: 'main', name: names(objs.length), x: main!.x, y: main!.y, r: 85, owner: 'olive', later: easy ? 45 : 60 })
   }
-  if (goal === 'escort') points.push({ id: 'end', name: pointNames.shift()!, x: objs[0].x, y: objs[0].y, r: 80, owner: 'olive' })
+  if (goal === 'escort') points.push({ id: 'end', name: names(0), x: objs[0].x, y: objs[0].y, r: 80, owner: 'olive' })
 
   // ---- olive on the map
   const toward = (p: Pt, q: Pt, d: number) => rd(lerp(p, q, d / (dist(p, q) || 1)))
@@ -468,17 +472,17 @@ function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = fals
       olive.push({ when: { k: 'time', t: 40 + k * gap }, who: force(farE(k), 5 + k, 1, k >= 2 && !easy ? 1 : 0, (k === 2 && !easy) || (k === 4 && hard) ? 1 : 0), do: k < 2 ? { k: 'attack', ...sec(tgt) } : { k: 'goal' }, ...(k === 3 ? { mortars: true } : {}) })
     }
     // they hit back where you take ground
-    objs.forEach((p, i) => olive.push({ when: { k: 'captured', id: `p${i + 1}` }, who: force(flank >= 0 && i === 0 ? flank : farE(i + 1), 5, 1, hard ? 1 : 0), do: { k: 'attack', ...sec(p) }, ...(i === 0 ? { banner: ['They hit back', 'The enemy wants it back. Dig in.'] as [string, string] } : {}) }))
+    objs.forEach((p, i) => olive.push({ when: { k: 'captured', id: `p${i + 1}` }, who: force(flank >= 0 && i === 0 ? flank : farE(i + 1), 5, 1, hard ? 1 : 0), do: { k: 'attack', ...sec(p) }, ...(i === 0 ? { banner: [ut('skBrief.hitBackTitle'), ut('skBrief.hitBack')] as [string, string] } : {}) }))
     // phase two: the main objective, and everything they have left when it falls
     const ci = olive.length
-    olive.push({ when: { k: 'captured', id: 'main' }, who: force(farE(0), 8, 1, 1, easy ? 0 : 1), do: { k: 'goal' }, banner: ['Counter-attack', `They want the ${points.find(p => p.id === 'main')!.name} back`] })
+    olive.push({ when: { k: 'captured', id: 'main' }, who: force(farE(0), 8, 1, 1, easy ? 0 : 1), do: { k: 'goal' }, banner: [ut('skBrief.counterTitle'), ut('skBrief.counter', { name: points.find(p => p.id === 'main')!.name })] })
     olive.push({ when: { k: 'captured', id: 'main' }, who: { k: 'garrisons' }, do: { k: 'goal' } })
-    if (!easy) olive.push({ when: { k: 'after', step: ci, wait: 35 }, who: force(farE(1), 7, 1, 1, 0), do: { k: 'goal' }, banner: ['Last push', 'Everything they have left'] })
+    if (!easy) olive.push({ when: { k: 'after', step: ci, wait: 35 }, who: force(farE(1), 7, 1, 1, 0), do: { k: 'goal' }, banner: [ut('skBrief.lastPushTitle'), ut('skBrief.lastPush')] })
   } else if (goal === 'destroy') {
     const gap = easy ? 60 : hard ? 45 : 52, n = easy ? 4 : hard ? 6 : 5
     for (let k = 0; k < n; k++) olive.push({ when: { k: 'time', t: 40 + k * gap }, who: force(farE(k), 5 + k, 1, k >= 1 && !easy ? 1 : 0, k === 2 && !easy ? 1 : 0), do: { k: 'goal' }, ...(k === 1 ? { mortars: true } : {}) })
     // the first blast wakes the whole camp up
-    olive.push({ when: { k: 'targets', n: 1 }, who: { k: 'garrisons' }, do: { k: 'goal' }, banner: ['The camp is awake', 'Everyone out there is coming for you'] })
+    olive.push({ when: { k: 'targets', n: 1 }, who: { k: 'garrisons' }, do: { k: 'goal' }, banner: [ut('skBrief.awakeTitle'), ut('skBrief.awake')] })
     olive.push({ when: { k: 'targets', n: 1 }, who: force(flank >= 0 ? flank : farE(1), 6, 1, hard ? 1 : 0), do: { k: 'attack', ...sec(base) } })
   } else if (goal === 'escort') {
     const gap = easy ? 65 : hard ? 45 : 55, n = easy ? 4 : hard ? 6 : 5
@@ -490,7 +494,7 @@ function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = fals
       const from = flank >= 0 && k % 3 === 2 ? flank : farE(k)
       olive.push({ when: { k: 'time', t: 30 + k * gap }, who: force(from, 4 + Math.floor(k * 0.8), 1, k >= 2 ? 1 : 0, !easy && k >= 3 && k % 3 === 0 ? 1 : 0), do: { k: 'goal' }, ...(k > 0 && k % 4 === 0 ? { mortars: true } : {}) })
     }
-    if (garrisons.some(g => !g.ally)) olive.push({ when: { k: 'time', t: 150 }, who: { k: 'garrisons' }, do: { k: 'goal' }, banner: ['Everyone is coming', 'The outposts are moving on you'] })
+    if (garrisons.some(g => !g.ally)) olive.push({ when: { k: 'time', t: 150 }, who: { k: 'garrisons' }, do: { k: 'goal' }, banner: [ut('skBrief.allInTitle'), ut('skBrief.allIn')] })
   }
 
   // ---- khaki: squads, reserves, support
@@ -516,16 +520,16 @@ function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = fals
     if (garrisons.some(g => g.men.some(m => dist(m, p) < 50)) || points.some(q => dist(q, p) < 60) || targets.some(q => dist(q, p) < 60)) continue
     obstacles.push({ k: r() < 0.5 ? 'rock' : 'scrub', ...p, r: ri(r, 16, 27) }); k++
   }
-  const opName = pick(r, OP_NAMES)
-  const pitch = goalLine({ goal: { type: goal, survive: easy ? 300 : hard ? 420 : 360 }, points, targets })
+  const opName = pick(r, nameList(ut('skNames.operations')))
+  const pitch = goalLine(goal, easy ? 300 : hard ? 420 : 360, points, targets)
   const tips: string[] = []
-  if (biome === 'urban') tips.push('Flamers clear houses fast.')
-  if (areas.some(a => a.k === 'marsh') && roads.some(rd => areas.some(a => a.k === 'marsh' && rd.some(p => inPoly(a.pts, p))))) tips.push('Roads cross the marsh. Tanks keep to them.')
+  if (biome === 'urban') tips.push(ut('skBrief.tipTown'))
+  if (areas.some(a => a.k === 'marsh') && roads.some(rd => areas.some(a => a.k === 'marsh' && rd.some(p => inPoly(a.pts, p))))) tips.push(ut('skBrief.tipMarsh'))
   const seedN = hash(biomeNo(biome), c.n)
   return {
     id: skirmishId(c),
-    name: `Operation ${opName}`,
-    sub: pick(r, PLACE[biome]),
+    name: ut('skNames.operation', { name: opName }),
+    sub: pick(r, nameList(placeNames[biome]())),
     biome,
     music: skirmishSong(c),
     size: { w: W, h: H },
@@ -533,7 +537,7 @@ function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = fals
     lines: [...roads.map(p => ({ k: 'road' as const, w: p === escort ? 18 : p === roads[0] ? 18 : 14, pts: p })), ...lines],
     areas, crossings: xings, obstacles, points, anchors, tape, garrisons, olive, entries,
     goal: { type: goal, survive: easy ? 300 : hard ? 420 : 360, road: 0, trucks: 3, need: 2, targets },
-    briefing: { intro: `${pitch} Battle code ${codeText(c)}.`, tip: tips[0] ?? '' },
+    briefing: { intro: ut('skBrief.intro', { job: pitch, code: codeText(c) }), tip: tips[0] ?? '' },
     roster,
     reserves: easy ? 120 : hard ? 90 : 100,
     powers: standard,
@@ -618,9 +622,9 @@ export function dealCode(list: Record<Biome, [number, number][]>, f: SkFilter, r
 /** The bot's win time for a checked code (null: not on the list). */
 export const checkedTime = (list: Record<Biome, [number, number][]>, c: SkCode) => list[c.biome]?.find(e => e[0] === c.n)?.[1] ?? null
 
-/** The commander's orders and grease-pencil marks for a made map: rings on what to take, arrows
+/** The grease-pencil marks for a made map: rings on what to take, arrows
  *  where olive is likely to come from, a box round the start. Only what khaki intel could guess. */
-export function skirmishBriefing(m: CustomMap): { orders: string; marks: import('../data/briefings').Mark[] } {
+export function skirmishBriefing(m: CustomMap): { marks: import('../data/briefings').Mark[] } {
   const marks: import('../data/briefings').Mark[] = []
   const base = m.points.find(p => p.base)!
   marks.push({ k: 'box', side: 'khaki', x: m.tape.x, y: m.tape.y, w: m.tape.w, h: m.tape.h })
@@ -630,14 +634,8 @@ export function skirmishBriefing(m: CustomMap): { orders: string; marks: import(
   m.entries.slice(0, 3).forEach(e => { const a = lerp(e, aimAt, 0.08), b = lerp(e, aimAt, 0.42); marks.push({ k: 'arrow', side: 'olive', pts: [rd(a), rd(lerp(a, b, 0.5)), rd(b)] }) })
   if (m.goal.type === 'escort') { const road = m.lines[0].pts; marks.push({ k: 'arrow', side: 'khaki', pts: [road[0], road[Math.floor(road.length / 2)], road[road.length - 1]] }) }
   const late = m.points.find(p => p.later)
-  if (late) marks.push({ k: 'note', side: 'olive', x: late.x, y: late.y - late.r - 50, text: 'THEN THIS', size: 60 })
+  if (late) marks.push({ k: 'note', side: 'olive', x: late.x, y: late.y - late.r - 50, text: ut('skBrief.noteThen'), size: 60 })
   const tank = m.garrisons.find(g => !g.ally && g.men.some(u => u.k === 'tank'))?.men[0]
-  if (tank) marks.push({ k: 'note', side: 'olive', x: tank.x, y: tank.y - 60, text: 'ARMOR?', size: 54 })
-  const LINES: Record<SkirmishGoal, string> = {
-    hold: 'Take the ground, hold it, and be ready for more.',
-    destroy: 'Get in, blow it all up, get the job done.',
-    escort: 'Keep them rolling and clear the road ahead.',
-    survive: 'Dig in. Nobody falls back.',
-  }
-  return { orders: `${goalLine({ goal: m.goal, points: m.points, targets: m.goal.targets })} ${LINES[m.goal.type as SkirmishGoal]}`, marks }
+  if (tank) marks.push({ k: 'note', side: 'olive', x: tank.x, y: tank.y - 60, text: ut('skBrief.noteArmor'), size: 54 })
+  return { marks }
 }

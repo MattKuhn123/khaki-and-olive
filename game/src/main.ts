@@ -13,7 +13,7 @@ import { powerText } from './data/powers'
 import { STATS, type PowerId, type SpecialId } from './data/stats'
 import { allMissions } from './missions'
 import { customMission } from './missions/custom'
-import { checkedTime, codeOfId, codeTraits, codeText, dealCode, isSkirmishId, parseCode, skirmishBriefing, skirmishMap, SK_BIOMES, SK_SHOWN, SK_GOALS, SK_TIERS, type SkCode, type SkFilter } from './missions/skirmish'
+import { checkedTime, codeOfId, codeTraits, codeText, dealCode, isSkirmishId, parseCode, skirmishBriefing, skirmishId, skirmishMap, SK_BIOMES, SK_SHOWN, SK_GOALS, SK_TIERS, type SkCode, type SkFilter } from './missions/skirmish'
 import { SKIRMISH_CODES } from './data/skirmish-codes'
 import { MAPS, type CustomMap } from './data/maps'
 import { labMaps } from './data/maplab-save'
@@ -982,6 +982,8 @@ const skSave = () => { try { localStorage.setItem('kao2-skirmish', JSON.stringif
 const SK_WORD: Record<string, string> = { ...Object.fromEntries(Object.entries(BIOMES).map(([k, v]) => [k, v.name])), hold: ut('skirmish.hold'), destroy: ut('skirmish.destroy'), escort: ut('skirmish.escort'), survive: ut('skirmish.survive'), easy: ut('skirmish.light'), medium: ut('skirmish.normal'), hard: ut('skirmish.heavy') }
 /** Skirmish difficulties open so far: campaign chapters cleared unlock them (Light always; see sim/campaign.ts) */
 const skTiers = () => skirmishUnlocks(progress().cleared, chapterUnlocks(CAMPAIGNS), playtest || brass())
+/** A code to show how one looks. */
+const SK_EXAMPLE = () => codeText({ biome: 'desert', n: 42 })
 function renderSkirmish() {
   const un = skTiers(), clear = un.clear
   if (skFilter.tier && clear[skFilter.tier]) skFilter.tier = null
@@ -992,7 +994,7 @@ function renderSkirmish() {
   $('msSheet').innerHTML = `<h2 class="stencil camp-h">${ut('skirmish.title')}</h2>`
     + row(ut('skirmish.ground'), 'biome', SK_SHOWN) + row(ut('skirmish.goal'), 'goal', SK_GOALS) + row(ut('skirmish.forces'), 'tier', SK_TIERS)
     + `<button type="button" class="skgo" id="skGo"${n ? '' : ' disabled'}>${ut(n ? 'skirmish.random' : !un.tiers.length || !un.goals.length ? 'skirmish.shut' : 'skirmish.none')}</button>`
-    + `<form class="skcode" id="skForm"><input id="skCode" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="${ut('skirmish.codeHint')}" aria-label="${ut('skirmish.codeHint')}"><button type="submit">${ut('skirmish.codePlay')}</button></form>`
+    + `<form class="skcode" id="skForm"><input id="skCode" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="${ut('skirmish.codeHint', { code: SK_EXAMPLE() })}" aria-label="${ut('skirmish.codeHint', { code: SK_EXAMPLE() })}"><button type="submit">${ut('skirmish.codePlay')}</button></form>`
     + `<div class="sheet-foot"><span id="skNote">${skRecent.length ? ut('skirmish.last', { code: skRecent[skRecent.length - 1] }) : ut('skirmish.fresh')}</span><span class="pencil-w">${ut('skirmish.noMedals')}</span></div>`
   $('msSheet').querySelectorAll<HTMLElement>('.skchip').forEach(b => b.addEventListener('click', () => { (skFilter as any)[b.dataset.k!] = b.dataset.v || null; skSave(); renderSkirmish() }))
   $('skGo').addEventListener('click', () => { const c = dealCode(SKIRMISH_CODES, skFilter, Math.random, skRecent, skTiers()); if (c) playSkirmish(c) })
@@ -1000,14 +1002,14 @@ function renderSkirmish() {
     e.preventDefault(); const c = parseCode(($('skCode') as HTMLInputElement).value)
     const cl = skTiers().clear, lockedAt = c ? Math.max(cl[codeTraits(c).tier] ?? 0, cl[codeTraits(c).goal] ?? 0) : 0
     if (c && lockedAt) $('skNote').textContent = ut('skirmish.lockedCode', { num: roman(lockedAt) })
-    else if (c) playSkirmish(c); else $('skNote').textContent = ut('skirmish.badCode')
+    else if (c) playSkirmish(c); else $('skNote').textContent = ut('skirmish.badCode', { code: SK_EXAMPLE() })
   })
 }
 function playSkirmish(c: SkCode) {
   skRecent = [...skRecent.filter(x => x !== codeText(c)), codeText(c)]; skSave()
   // making the map takes a moment on a phone: show it's happening first
   const go = $('msSheet').querySelector<HTMLButtonElement>('#skGo'); if (go) { go.textContent = ut('skirmish.drawing'); go.disabled = true }
-  setTimeout(() => pickMission(`sk-${codeText(c).toLowerCase()}`), 30)
+  setTimeout(() => pickMission(skirmishId(c)), 30)
 }
 function renderMissions() {
   // missions made in the map lab that no campaign lists yet get a tab of their own, in playtest only

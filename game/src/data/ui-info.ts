@@ -11,6 +11,7 @@ export const UI_SAMPLE: Record<string, string> = {
   x: '2', n: '3', label: 'Rifles 2', secs: '12', num: 'II', total: 'IV', tab: 'Desert', name: 'Well', biome: 'Desert', done: '4', code: 'DUNE-0042',
   tip: 'Keep the tank behind the MGs.', clock: '03:25', level: 'loud', list: 'speed, carnage', on: '3', t: '2:30', power: 'Airstrike',
   squad: 'Rifles 1', text: 'Tap a squad.', Tap: 'Tap', tap: 'tap', 'drag on': 'drag on', 'Drag on': 'Drag on', word: 'KABOOM', state: 'ours',
+  job: 'Take the Well. Hold it, then take the Old Fort.', places: 'Well', last: 'Old Fort',
 }
 /** What each blank stands for, for the lab's help line. */
 export const UI_BLANK_HELP: Record<string, string> = {
@@ -20,6 +21,7 @@ export const UI_BLANK_HELP: Record<string, string> = {
   list: 'the medals, comma-separated', on: 'how many are earned', t: 'a time like 2:30', power: "a support power's name", squad: "a squad's name",
   text: "the drill's line", Tap: 'Tap or Click, by device', tap: 'tap or click, by device', 'drag on': 'drag on or right-drag on, by device',
   'Drag on': 'Drag on or Right-drag on, by device', word: 'a cheat code word, like KABOOM', state: 'one of the state words below it',
+  job: 'the goal line for this kind of map', places: 'the names so far, strung together', last: 'the objective that shows up later',
 }
 /** Words the game swaps for the device, in any text, as well as the blanks each word lists. */
 export const DEVICE_WORDS = ['tap', 'Tap', 'drag on', 'Drag on']
@@ -160,9 +162,40 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
     lines: {
       title: 'Sheet title', ground: 'Filter row', goal: 'Filter row', forces: 'Filter row', any: 'Chip: no filter',
       hold: 'Goal chip', destroy: 'Goal chip', escort: 'Goal chip', survive: 'Goal chip', light: 'Forces chip', normal: 'Forces chip', heavy: 'Forces chip', locked: ['Padlock hint under a locked forces chip: the chapter to clear', 'num'], lockedTip: ['The same chip, held with the mouse over it', 'num'], shut: 'The big button before any chapter is cleared', lockedCode: ['When a typed code needs a locked forces tier', 'num'],
-      random: 'Big button', none: 'The big button when no map fits the filters', codeHint: 'Hint and label of the battle code box', codePlay: 'Button beside the code box',
-      last: ['Footer after a battle', 'code'], fresh: 'Footer before any battle', noMedals: 'Pencilled note, bottom right', badCode: 'When the typed code is no good', drawing: 'Button while the map is made',
+      random: 'Big button', none: 'The big button when no map fits the filters', codeHint: ['Hint and label of the battle code box', 'code'], codePlay: 'Button beside the code box',
+      last: ['Footer after a battle', 'code'], fresh: 'Footer before any battle', noMedals: 'Pencilled note, bottom right', badCode: ['When the typed code is no good', 'code'], drawing: 'Button while the map is made',
       label: ['Small line on briefing and report of a skirmish', 'code'], labelPlain: 'The same with no code',
+    },
+  },
+  skNames: {
+    title: 'Skirmish names', note: 'What the made-up maps call things. The same code still makes the same map, whatever the names.',
+    lines: {
+      codeDesert: 'The word at the front of a desert battle code. Letters only. Old codes stop working if it changes',
+      codeAlpine: 'The word at the front of an alpine battle code. Letters only. Old codes stop working if it changes',
+      codeSwamp: 'The word at the front of a swamp battle code. Letters only. Old codes stop working if it changes',
+      codeUrban: 'The word at the front of a town battle code. Letters only. Old codes stop working if it changes',
+      operation: ['The battle\'s name', 'name'],
+      operations: 'Fills {name} above: names with commas between; add or remove as many as you like',
+      placesDesert: 'Where a desert battle is, under its name: names with commas between; add or remove as many as you like',
+      placesAlpine: 'Where an alpine battle is, under its name: names with commas between; add or remove as many as you like',
+      placesSwamp: 'Where a swamp battle is, under its name: names with commas between; add or remove as many as you like',
+      placesUrban: 'Where a town battle is, under its name: names with commas between; add or remove as many as you like',
+      pointsDesert: 'Objectives on desert maps: names with commas between, at least four',
+      pointsAlpine: 'Objectives on alpine maps: names with commas between, at least four',
+      pointsSwamp: 'Objectives on swamp maps: names with commas between, at least four',
+      pointsUrban: 'Objectives on town maps: names with commas between, at least four',
+      targets: 'Things to blow up on Destroy maps: names with commas between, at least three',
+      starts: 'Your start area: names with commas between; add or remove as many as you like',
+    },
+  },
+  skBrief: {
+    title: 'Skirmish briefing and banners', note: 'The briefing of a random battle and the banners that come up during it.',
+    lines: {
+      intro: ['The briefing. {job} is the goal line below', 'job', 'code'], hold: ['Goal line, Hold maps', 'places', 'last'], destroy: ['Goal line, Destroy maps', 'places'], escort: ['Goal line, Escort maps', 'name'], survive: ['Goal line, Survive maps', 'name', 'n'],
+      joinMore: ['How a third name joins the list in {places}', 'places', 'name'], joinLast: ['How the last name joins the list in {places}', 'places', 'name'],
+      tipTown: 'Tip on town maps', tipMarsh: 'Tip on maps where a road crosses a marsh', noteThen: 'Pencilled on the briefing map by the second-phase objective', noteArmor: 'Pencilled on the briefing map by a parked tank',
+      hitBackTitle: 'Hold maps, when you take the first objective: banner title', hitBack: 'The same banner, its line', counterTitle: 'Hold maps, when you take the last objective: banner title', counter: ['The same banner, its line', 'name'],
+      lastPushTitle: 'Hold maps, the last wave: banner title', lastPush: 'The same banner, its line', awakeTitle: 'Destroy maps, after the first target blows up: banner title', awake: 'The same banner, its line', allInTitle: 'Survive maps, when the guards leave their posts: banner title', allIn: 'The same banner, its line',
     },
   },
   brief: {
