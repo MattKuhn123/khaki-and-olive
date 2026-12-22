@@ -2,7 +2,7 @@
 // Every switch here lives in src/data/hud.ts and can be flipped in the HUD lab (/hud/).
 import { describe, expect, it } from 'vitest'
 import { HUD } from '../src/data/hud'
-import { badgeAlarm, edgeMarks, heatOf, placeTag, radioHome, tagShowsWords } from '../src/ui/map-tags'
+import { badgeAlarm, clearOf, edgeMarks, heatOf, placeTag, radioHome, tagShowsWords } from '../src/ui/map-tags'
 import { arena, run } from './helpers'
 
 describe('The screen: keeping the map clear', () => {
@@ -30,6 +30,14 @@ describe('The screen: keeping the map clear', () => {
     const [on, off] = edgeMarks([{ x: 200, y: 300 }, { x: 900, y: 320 }], view, 18)
     expect(on).toBeNull()
     expect(off!.edge).toBe('right'); expect(view.w - off!.x).toBeLessThan(20); expect(Math.abs(off!.ang)).toBeLessThan(0.2)
+  })
+  it('chips on the map edge slide out from under the zoom buttons, still in a row', () => {
+    const view = { x: 0, y: 0, w: 400, h: 600 }, keep = { x: 300, y: 5, w: 95, h: 42 }
+    const marks = edgeMarks([{ x: 290, y: -400 }, { x: 330, y: -300 }, { x: 420, y: -300 }], view, 18)
+    clearOf(marks, keep, view, 18)
+    const xs = marks.map(m => m!.x).sort((a, b) => a - b)
+    expect(marks.every(m => m!.edge === 'top' && m!.x + 9 <= keep.x)).toBe(true)
+    expect(xs[1] - xs[0]).toBeGreaterThanOrEqual(21); expect(xs[2] - xs[1]).toBeGreaterThanOrEqual(21)
   })
   it('nine squads off the same edge line up along it, never piling inward over the map or on top of each other', () => {
     const view = { x: 0, y: 0, w: 390, h: 600 }
