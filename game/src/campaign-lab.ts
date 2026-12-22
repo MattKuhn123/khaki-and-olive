@@ -6,6 +6,7 @@ import './ui/pack' // first: keeps each pack's saves apart (ui/pack.ts)
 import { CAMPAIGNS, type Campaign, type CampaignSlot } from './data/briefings'
 import { CINEMATICS, cineIds } from './data/cinematics'
 import { MAPS, type CustomMap } from './data/maps'
+import { labMaps } from './data/maplab-save'
 import { allMissions } from './missions'
 import { mountLabNav } from './ui/lab-nav'
 import { MEASURED, MEASURED_ON } from './data/measured'
@@ -35,7 +36,7 @@ function pool(): PoolMission[] {
   const game: PoolMission[] = allMissions().map(m => ({ id: m.id, name: short(m.name), sub: m.sub, biome: m.biome.toLowerCase(), draft: false, tier: m.tier }))
   // maps made in the map lab on this computer and not sent to the game yet
   let drafts: CustomMap[] = []
-  try { drafts = JSON.parse(localStorage.getItem('kao2-maplab') || 'null')?.custom ?? [] } catch (_) { /* */ }
+  try { drafts = labMaps(JSON.parse(localStorage.getItem('kao2-maplab') || 'null')) ?? [] } catch (_) { /* */ }
   const known = new Set(MAPS.custom.map(c => c.id))
   return [...game, ...drafts.filter(d => d && !known.has(d.id)).map(d => ({ id: d.id, name: short(d.name), sub: d.sub, biome: d.biome, draft: true, tier: d.tier }))]
 }

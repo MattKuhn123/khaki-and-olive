@@ -1,7 +1,7 @@
 // "Send to game": the button every lab has next to Copy settings. It opens a new GitHub issue
 // with the lab's changes already filled in; Matt presses Submit and the "Lab settings to the game"
-// GitHub Action writes them into the data files, runs the rulebook tests, rebuilds the pages and
-// pushes the "lab-settings" branch, then comments an Open pull request link (or adds to the open PR). Nothing secret lives here: the issue is
+// GitHub Action writes them into the data files, runs the rulebook tests, rebuilds the pages and,
+// when the tests pass, merges them. The issue gets a comment either way. Nothing secret lives here: the issue is
 // filed under whoever is signed in to GitHub, and the Action only acts on the repo owner's issues.
 //
 // Each lab turns its changes into edits: which data file, the path to the value, the new value.
@@ -106,10 +106,14 @@ export function packEdit(e: Edit, inPack: string): Edit {
 export async function issueFor(lab: string, labName: string, edits: Edit[], inPack = PACK) {
   // in a pack, the changes go into the pack's own copy of each data file, and each lab's latest send counts per pack
   if (inPack) { edits = edits.map(e => packEdit(e, inPack)); lab = `${lab}@${inPack}`; labName = `${labName} (${inPack} pack)` }
+  // which version of each file this page was built from: the game may have moved on while the lab was open
+  const have = (globalThis as { __DATA_FILES__?: Record<string, string> }).__DATA_FILES__ ?? {}
+  const from = Object.fromEntries([...new Set(edits.map(e => e.file))].filter(f => have[f]).map(f => [f, have[f]]))
+  const patch = Object.keys(from).length ? { lab, from, edits } : { lab, edits }
   const n = edits.length
   const title = `${SEND_TITLE}: ${labName}, ${n} change${n === 1 ? '' : 's'}`
-  const json = (indent?: number) => JSON.stringify({ lab, edits }, null, indent)
-  const intro = `Sent from the **${labName}**. Press **Submit new issue** and in a few minutes this issue gets a link to the pull request with these changes. Merge it to put them in the game.`
+  const json = (indent?: number) => JSON.stringify(patch, null, indent)
+  const intro = `Sent from the **${labName}**. Press **Submit new issue** and in a few minutes these changes are in the game, if the tests pass. This issue gets a comment that says so.`
   const link = (body: string) => `https://github.com/${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`
   const packed = '```' + PACKED + '\n' + await pack(json()) + '\n```'
   // one item a line reads best; packed tight it fits about twice as much; packed (unreadable, the pull request lists each change) far more
@@ -137,6 +141,6 @@ export function wireSend(lab: string, labName: string, edits: () => Edit[], butt
     if (tab) { tab.opener = null; tab.location.href = it.url } else window.open(it.url, '_blank', 'noopener')
     out.textContent = it.onClipboard
       ? 'Too many changes to fit in the link, so they are on your clipboard. Paste them into the GitHub issue before you press Submit, and don\'t press Copy settings in between.'
-      : 'GitHub opened with your changes. Press Submit there; the issue gets a pull request link in a few minutes.'
+      : 'GitHub opened with your changes. Press Submit there. If the tests pass, the changes are in the game a few minutes later; the issue says so.'
   })
 }

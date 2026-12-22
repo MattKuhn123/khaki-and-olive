@@ -15,7 +15,7 @@ import { inTargetLength, measuredTier, TIER_LABEL, TIERS, TOOLKIT, type Tier } f
 import type { LabGame } from './bot/lab-games'
 import { BRIEFINGS, type Briefing, type Mark, type MarkSide } from './data/briefings'
 import { forceMen, MAPS, oliveSteps, type Biome, type CustomMap, type GarrisonSpec, type MapBase, type OliveDo, type OliveForce, type OliveStep, type OliveWhen, type OliveWho, type Prop, type PropKind } from './data/maps'
-import { dropPitch, labMaps } from './data/maplab-save'
+import { labDraft, labMaps, print, sameData } from './data/maplab-save'
 import { PROPS } from './data/props'
 import { MAP_SIZE, overRecommended, resizeMap, resizeMarks } from './data/map-size'
 import { POWERS } from './data/powers'
@@ -65,17 +65,19 @@ function effectiveRoster(d: { roster?: { id: string; start?: boolean }[]; specia
 const isEngineers = (k: string) => STATS.specials[k].men.every(m => STATS.units[m]?.engineer)
 
 // ---------------- the data being edited ----------------
-// DEF is the game's own version. Edits stay in this browser (only the changed sections are kept).
+// DEF is the game's own version. Edits stay in this browser (only the missions you touched are kept: data/maplab-save.ts).
 const DEF = clone(MAPS) as any
 /** The briefing folders (commander's orders + grease-pencil marks), the game's and the lab's. */
 const DEFB = clone(BRIEFINGS) as Record<string, Briefing>
 const BRIEF = clone(BRIEFINGS) as Record<string, Briefing>
 const SAVE = 'kao2-maplab'
+/** Per touched mission ('b:' and its id for its briefing folder): the game versions this draft was made from or sent as. */
+let known: Record<string, string[]> = {}
 let mid: Mid = MAPS.custom[0]?.id ?? '', tab = 'picked'
 try {
   const s = JSON.parse(localStorage.getItem(SAVE) || 'null')
-  // the lab keeps its whole list of maps
-  const list = labMaps(s); if (list) MAPS.custom = list
+  const list = labMaps(s, clone(DEF.custom)); if (list) MAPS.custom = list
+  known = labDraft(s).known
   // maps kept here from before olive steps: their waves become steps
   for (const c of MAPS.custom) if (!c.olive) { c.olive = oliveSteps(c); delete c.waves }
   if (s?.briefs && typeof s.briefs === 'object') Object.assign(BRIEF, s.briefs)
@@ -109,9 +111,27 @@ const deleted = () => (DEF.custom as CustomMap[]).filter(c => !MAPS.custom.some(
 const briefsNow = () => Object.fromEntries(Object.entries(BRIEF).filter(([k]) => allMids().includes(k)))
 /** The briefing folders that differ from the game. */
 const briefDiff = () => Object.fromEntries(Object.entries(briefsNow()).filter(([k, v]) => !same(v, DEFB[k])))
-const save = () => {
-  try { localStorage.setItem(SAVE, JSON.stringify({ custom: same(MAPS.custom, DEF.custom) ? undefined : MAPS.custom, briefs: briefDiff(), mid, tab })) } catch (_) { /* private mode */ }
+/** What the game has now for a `known` key. */
+const gameHas = (key: string) => key.startsWith('b:') ? DEFB[key.slice(2)] : DEFof(key)
+/** The missions changed here (new ones too). */
+const touched = () => MAPS.custom.filter(c => !DEFof(c.id) || !sameData(c, DEFof(c.id)))
+const touchedKeys = () => [...touched().map(c => c.id), ...Object.keys(briefDiff()).map(k => 'b:' + k)]
+/** An untouched mission is forgotten; a newly touched one remembers which game version it started from. */
+function trackKnown() {
+  const keys = touchedKeys()
+  for (const k of Object.keys(known)) if (!keys.includes(k)) delete known[k]
+  for (const k of keys) known[k] ??= [print(gameHas(k))]
 }
+/** Is a touched mission's draft older than what the game has now (someone changed it there since)? */
+const stale = (m: Mid) => [m, 'b:' + m].some(k => known[k] && gameHas(k) && !known[k].includes(print(gameHas(k))))
+const save = () => {
+  trackKnown()
+  const maps = Object.fromEntries(touched().map(c => [c.id, c])), gone = (DEF.custom as CustomMap[]).filter(c => !mapOf(c.id)).map(c => c.id)
+  try { localStorage.setItem(SAVE, JSON.stringify({ maps, gone, briefs: briefDiff(), known, mid, tab })) } catch (_) { /* private mode */ }
+}
+// drafts opened on a game that already has what they were made from or sent as: carry on from there.
+// A draft kept from before the lab remembered this has an empty list: it may be old, so the lab says so.
+for (const k of touchedKeys()) { const g = gameHas(k); known[k] = known[k] ? (g && known[k].includes(print(g)) ? [print(g)] : known[k]) : [] }
 
 // ---------------- the map ----------------
 const cv = $('field') as HTMLCanvasElement
@@ -871,7 +891,9 @@ function markChanges() {
   const bd = briefDiff()
   const list = [...new Set(Object.keys(here).map(k => names[k] ?? k)), ...(bd[mid] ? ['briefing folder'] : [])]
   const other = allMids().filter(m => m !== mid && (d[m] || bd[m])).map(m => missionOf(m).name.replace('Operation ', ''))
-  const gone = deleted()
+  const gone = deleted(), old = allMids().filter(stale).map(m => missionOf(m).name.replace('Operation ', ''))
+  $('stale').hidden = !old.length
+  $('stale').textContent = old.length ? `Your version of ${old.join(', ')} may be older than the game's. Sending puts yours over it. To take the game's, open the mission and press Reset this mission.` : ''
   $('changed').textContent = (!DEFof() ? 'New map, not in the game yet' : list.length ? `Changed: ${list.join(', ')}` : 'No changes yet') + (other.length ? ` · also changed: ${other.join(', ')}` : '') + (gone.length ? ` · deleted: ${gone.join(', ')}` : '')
   const tabDirty: Record<string, string[]> = { olive: ['garrisons', 'patrol', 'waves', 'lanes', 'ski', 'sappers', 'armorAt', 'armorFrom', 'mortarsFrom', 'entries'], ground: ['name', 'biome', 'size', 'sectors'], story: ['briefing', 'sub', 'music', 'intel', 'banner', 'end'], goal: ['tier', 'medals', 'goal', 'mastReveal'], forces: ['powers', 'standardPowers', 'specials', 'roster', 'reserves'] }
   const dirty = (t: string) => !!tabDirty[t]?.some(k => k in here) || (t === 'brief' && !!bd[mid])
@@ -1921,6 +1943,7 @@ $('play').addEventListener('click', () => { save(); window.open(`../play/?maplab
 $('reset').addEventListener('click', () => {
   { const was = DEFof(); if (!was) { $('copied').textContent = 'This map is new: there is no game version to go back to. Delete it on the Map tab, Ground and size.'; return } MAPS.custom[MAPS.custom.findIndex(c => c.id === mid)] = clone(was) }
   if (DEFB[mid]) BRIEF[mid] = clone(DEFB[mid]); else delete BRIEF[mid]
+  delete known[mid]; delete known['b:' + mid]
   sel = null; mk = null; changed(true); buildMissions(); buildPane()
 })
 
@@ -1934,10 +1957,16 @@ function pretty(v: unknown, ind = ''): string {
   return JSON.stringify(v)
 }
 // the whole lab against the game every time: the list of maps made here
-wireSend('maps', 'Map lab', () => [
+wireSend('maps', 'Map lab', () => { rememberSent(); return [
   ...smallEdits('src/data/maps.ts', ['MAPS', 'custom'], MAPS.custom, DEF.custom),
   ...smallEdits('src/data/briefings.ts', ['BRIEFINGS'], briefsNow(), DEFB),
-])
+] })
+/** Once this send is merged the game has these versions: that isn't someone else's change. */
+function rememberSent() {
+  save()
+  for (const k of touchedKeys()) { const v = print(k.startsWith('b:') ? BRIEF[k.slice(2)] : mapOf(k)); if (!known[k].includes(v)) known[k] = [...known[k], v].slice(-12) }
+  save()
+}
 $('copy').addEventListener('click', async () => {
   const d: Record<string, unknown> = diff(), n = Object.keys(d).length + deleted().length
   if (deleted().length) d.deletedMaps = deleted()

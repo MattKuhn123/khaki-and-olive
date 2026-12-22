@@ -30,7 +30,7 @@ There are two ways out of a lab:
 
 | You changed... | Use | What happens |
 |---|---|---|
-| Anything the lab's controls can set | **Send to game** | A GitHub issue opens with your changes; an Action writes them into the data files, runs the tests, rebuilds the pages and opens a pull request. Merge it and the change is live. |
+| Anything the lab's controls can set | **Send to game** | A GitHub issue opens with your changes; an Action writes them into the data files, runs the tests, rebuilds the pages and, if the tests pass, merges them. The change is live a few minutes later. |
 | Something the lab can show but not save, or an idea that needs new code | **Copy settings** | A readable list of your changes goes to the clipboard, to hand to a developer along with what you want. |
 
 Lab changes are kept in your browser (local storage) until you send them, so you can close a lab and come back. **Reset** in a lab throws your changes away and goes back to what the game has now.
@@ -41,15 +41,18 @@ Every lab has a **Send to game** button. Use it whenever you're happy with a cha
 
 1. Press **Send to game**. A GitHub issue titled "Lab settings: ..." opens in a new tab with your changes already filled in.
 2. Press **Submit new issue**. You must be signed in to GitHub as the repository owner; issues from anyone else are ignored.
-3. Within a few minutes the **Lab settings to the game** Action ([`.github/workflows/lab-settings.yml`](.github/workflows/lab-settings.yml)) writes the changes into the data files, runs the rulebook tests, rebuilds every page and opens (or adds to) the **Lab settings** pull request. The issue gets a comment with a table of every change and the pull request link.
-4. Merge the pull request. GitHub Pages serves the new version a minute or two later.
+3. Within a few minutes the **Lab settings to the game** Action ([`.github/workflows/lab-settings.yml`](.github/workflows/lab-settings.yml)) writes the changes into the data files, runs the rulebook tests, rebuilds every page and, if the tests pass, merges the changes. The issue gets a comment with a table of every change and the pull request they went in with.
+4. GitHub Pages serves the new version a minute or two later.
 
 Good to know:
 
 - **Each send carries all of that lab's changes**, not just the latest tweak. A newer send from the same lab replaces the older one, so keep tuning and send again as often as you like.
-- **Sends from different labs gather in one pull request** until it's merged.
+- **To undo a send**, open its pull request (the issue links it) and press **Revert**.
+- **You can keep a lab open and send again.** The send says which version of the game the page was built from, and the Action merges your changes into today's version. If both changed the same lines, the lab's version wins.
+- **The maps lab keeps only the missions you touched**; the rest are always the game's own. If the game's version of a mission you touched has changed since, the lab says so in orange before you send.
 - **Big changes** (a whole new map, say) are packed small to fit in the link. If they still don't fit, the lab puts them on your clipboard and says so: paste them into the issue before you press Submit, and don't press Copy settings in between, or you'll paste the wrong text. If you submitted before pasting, edit the issue, paste, and save: it runs again.
-- **If the tests fail**, the issue says so and shows the failing rules. The game is unchanged. Usually a change broke a rule on purpose (see [Tests and the rulebook](#tests-and-the-rulebook)); a developer then fixes the test or the change.
+- **If the tests fail**, the issue says so and shows the failing rules. The game is unchanged and the pull request stays open; later sends add to it. Usually a change broke a rule on purpose (see [Tests and the rulebook](#tests-and-the-rulebook)); a developer then fixes the test or the change.
+- **If the game changed while the send was running**, it isn't merged and the issue says to send again.
 - **If no pull request appears**, the changes may be waiting on the `lab-settings` branch. Open a pull request from `lab-settings` into `main` yourself. The Action can only open pull requests when the repository setting *Allow GitHub Actions to create and approve pull requests* is on (Settings, Actions, General); if it's off, the issue gets an "Open the pull request" link instead.
 - The writer only touches files under `game/src/data/`, `game/src/missions/` and `game/src/packs/`, and keeps their comments and layout. You can run it by hand: `cd game && npx tsx scripts/apply-lab.ts summary.md issue-body.md`.
 
@@ -231,7 +234,7 @@ Cheat codes for testing are typed into the Codes box in the game's Settings; the
 
 ## Troubleshooting
 
-- **My change isn't in the game.** Was the pull request merged? Give Pages a couple of minutes, then reload (on a phone, close and reopen the app). If a code change was merged without the rebuilt pages, run `npm run build` and commit them.
+- **My change isn't in the game.** Does the issue say it was merged? Give Pages a couple of minutes, then reload (on a phone, close and reopen the app). If a code change was merged without the rebuilt pages, run `npm run build` and commit them.
 - **Send to game says there are too many changes and the clipboard is blocked.** Press Copy settings and hand that text to a developer, or try again in a browser that allows clipboard access.
 - **The issue says the tests fail.** The game is unchanged. Read which rule failed in the issue: either undo the change in the lab and send again, or have a developer decide whether the rule should change.
 - **The issue says it couldn't put the changes in the game.** Most often Copy settings text was pasted instead of the Send to game changes. Go back to the lab, press Send to game again, and paste nothing else in between.

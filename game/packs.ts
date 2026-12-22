@@ -5,8 +5,9 @@
 // PACK=<name> and every import of src/data/<file> picks the pack's copy when it has one.
 // The theme (colours, fonts) is also written straight into play/index.html here, so the page never
 // flashes the wrong colours while the script loads.
-import { existsSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { createHash } from 'node:crypto'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
 import { PACK_NAME } from './src/ui/pack'
@@ -31,7 +32,7 @@ export function packOut(dir: string, pack = packName()): string { return pack ? 
 
 /** The build settings every page shares: the pack's data files, its theme, its name and the pack list for the lab bar. */
 export function packed(pack = packName()) {
-  return { plugins: [packData(pack), packTheme(pack)], define: { __PACK__: JSON.stringify(pack), __PACKS__: JSON.stringify(packList()) } }
+  return { plugins: [packData(pack), packTheme(pack), dataStamp()], define: { __PACK__: JSON.stringify(pack), __PACKS__: JSON.stringify(packList()) } }
 }
 
 /** The file a data import resolves to in a pack: the pack's copy if it has one, else src/data's. */
@@ -52,6 +53,22 @@ export function packData(pack = packName()): Plugin {
       const file = r.id.slice(DATA.length + 1)
       const own = packFile(file, pack)
       return own === r.id ? null : own
+    },
+  }
+}
+
+/** The id git gives a file with this text: its `git cat-file` name. */
+export const gitBlob = (text: string | Buffer) => { const b = Buffer.from(text); return createHash('sha1').update(`blob ${b.length}\0`).update(b).digest('hex') }
+
+/** Each data file a page is built with leaves its git id on the page. A lab's Send to game passes them on, so
+ *  the Action knows which version of the file the changes were made on (scripts/apply-lab.ts). */
+export function dataStamp(): Plugin {
+  return {
+    name: 'data-stamp',
+    transform(code, id) {
+      const file = relative(ROOT, id.split('?')[0]).replace(/\\/g, '/')
+      if (!/^src\/(data|missions|packs\/[^/]+)\/[\w-]+\.ts$/.test(file)) return null
+      return { code: `${code}\n;(globalThis.__DATA_FILES__ ??= {})[${JSON.stringify(file)}] = ${JSON.stringify(gitBlob(readFileSync(join(ROOT, file))).slice(0, 16))}\n`, map: null }
     },
   }
 }
