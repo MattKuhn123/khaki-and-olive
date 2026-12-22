@@ -59,6 +59,9 @@ export function inSlit(s: Pt, e: Pt) {
   return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) <= STATS.pillbox.arc
 }
 
+/** Men this close (px) see each other even inside smoke. */
+const SMOKE_NEAR = 45
+
 export class Sim {
   readonly mission: MissionDef
   readonly world: World
@@ -355,7 +358,7 @@ export class Sim {
     if (target) { x = target.x; y = target.y }
     const p = W.openPoint(x, y); x = p.x; y = p.y
     sq.order = { type, x, y, stance, at: this.t, quiet, target, sector, goal: sector ? goal : undefined }; sq.arrived = false; sq.lastReeval = this.t
-    if (target && type !== 'escort') for (const m of alive) if (this.visible(m.side, target)) m.target = target
+    if (target && type !== 'escort') for (const m of alive) if (this.visible(m.side, target) && !this.smokeBlocks(m, target)) m.target = target // no snap shots through smoke
     if (type === 'suppress' || (type === 'attack' && target)) { this.engageOrder(sq, alive, target!, type, quiet); return }
     if (type === 'flank' && this.flankOrder(sq, alive, target!, quiet)) return
     if (type === 'flank') { this.issue(sq, 'attack', x, y, quiet, target); return }
@@ -393,13 +396,14 @@ export class Sim {
     const b = bh(m), lo = e.armored ? b.bandArmorMin : b.bandMin, hi = e.armored ? b.bandArmorMax : b.bandMax
     return hi > 0 ? [lo, hi] : null
   }
-  /** Attack or suppress one enemy: whoever already has a shot stays put, the rest find a firing spot. */
+  /** Attack or suppress one enemy: whoever already has a shot stays put, the rest find a firing spot.
+   *  Smoke counts: with no clear spot at the right distance they walk right up to him. */
   private engageOrder(sq: Squad, alive: Unit[], e: Unit, type: OrderType, quiet: boolean) {
     const taken: Pt[] = [], st = ORDER_STANCE[type]
     this.world.buildDanger(this.knownEnemies(sq.side), st)
     for (const m of alive) {
       const R = STATS.weapons[m.weapon].range, d = dist(m, e)
-      if (d <= R * 0.9 && this.world.los(m, e) && (type === 'suppress' || d >= this.band(m, e)[0])) { m.path = null; m.spot = { x: m.x, y: m.y }; taken.push(m.spot); continue }
+      if (d <= R * 0.9 && this.los(m, e) && (type === 'suppress' || d >= this.minDist(e, this.band(m, e)[0]))) { m.path = null; m.spot = { x: m.x, y: m.y }; taken.push(m.spot); continue }
       const [lo, hi] = type === 'suppress' ? [R * 0.5, R * 0.85] : this.band(m, e)
       const p = this.firePosition(m, e, lo, hi, taken) ?? this.world.openPoint(e.x, e.y)
       m.path = this.world.findPath(m.x, m.y, p.x, p.y, st, m.armored, m.side); m.pi = 0; m.spot = p; taken.push(p)
@@ -781,12 +785,14 @@ export class Sim {
   }
   los(a: Pt, b: Pt) { if (this.smokes.length && this.smokeBlocks(a, b)) return false; return this.world.los(a, b) }
   inSmoke(p: Pt) { return this.smokes.some(m => this.t > m.t0 && (p.x - m.x) ** 2 + (p.y - m.y) ** 2 < (m.R * 0.85) ** 2) }
+  /** The closest a man picks a firing spot to e: his weapon's own distance, but near enough to make e out when e is in smoke. */
+  private minDist(e: Pt, minD: number) { return this.smokes.length && this.inSmoke(e) ? Math.min(minD, SMOKE_NEAR * 0.75) : minD }
   private smokeBlocks(a: Pt, b: Pt) {
     for (const m of this.smokes) {
       if (this.t < m.t0) continue
       const rr = m.R * 0.8, dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy || 1, t = clamp(((m.x - a.x) * dx + (m.y - a.y) * dy) / L, 0, 1)
       const px = a.x + dx * t - m.x, py = a.y + dy * t - m.y
-      if (px * px + py * py < rr * rr && L > 45 * 45) return true
+      if (px * px + py * py < rr * rr && L > SMOKE_NEAR * SMOKE_NEAR) return true
     }
     return false
   }
@@ -1170,6 +1176,8 @@ export class Sim {
       if (o.type === 'flank' && arrived) { if (sq.side === 'khaki') this.radio(sq.name, LINES.squad.onFlank, { kind: 'contact' }); this.issue(sq, 'attack', tg.x, tg.y, true, tg); return }
       if (this.t - sq.lastReeval > (o.type === 'escort' ? 1.2 : 2.5) && o.type !== 'flank') {
         sq.lastReeval = this.t
+        // smoke drifted between a standing man and the enemy: don't wait for it to clear, go where he can see
+        if (o.type !== 'escort' && this.smokes.length && alive.some(m => !m.path && !m.target && this.smokeBlocks(m, tg))) { this.issue(sq, o.type, tg.x, tg.y, true, tg); return }
         const moved = Math.hypot(tg.x - o.x, tg.y - o.y)
         if (moved > (o.type === 'escort' ? 30 : 60)) { this.issue(sq, o.type, tg.x, tg.y, true, tg); return }
         if (o.type !== 'escort') for (const m of alive) if (this.visible(sq.side, tg) && dist(m, tg) <= STATS.weapons[m.weapon].range && this.los(m, tg)) m.target = tg
@@ -1251,11 +1259,12 @@ export class Sim {
   }
   private firePosition(m: Unit, e: Pt, minD: number, maxD: number, taken: Pt[], ok?: (p: Pt) => boolean) {
     let best: Pt | null = null, bs = 1e9; const Wd = this.world
+    minD = this.minDist(e, minD)
     for (let a = 0; a < 16; a++) for (const rr of [minD, (minD + maxD) / 2, maxD]) {
       const ang = (a / 16) * Math.PI * 2, x = e.x + Math.cos(ang) * rr, y = e.y + Math.sin(ang) * rr
       if (x < 12 || y < 12 || x > this.W - 12 || y > this.H - 12) continue
       if (Wd.shut(Wd.cellOf(x, y), m.armored) || Wd.pointBlocked(x, y, m.armored)) continue
-      const p = { x, y }; if ((ok && !ok(p)) || !this.world.los(p, e)) continue
+      const p = { x, y }; if ((ok && !ok(p)) || !this.los(p, e)) continue
       let sc = Math.hypot(x - m.x, y - m.y) - (Wd.hasCover(p) ? 30 : 0) - (Wd.inScrub(p) ? 12 : 0)
       if (taken.some(t => Math.hypot(t.x - x, t.y - y) < 16)) sc += 60
       if (sc < bs) { bs = sc; best = p }
