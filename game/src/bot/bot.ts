@@ -46,10 +46,14 @@ export function runBotGame(mission: MissionDef, seed: number, style: BotStyle, m
 
 /** How close an olive tank gets to a bridge before bot engineers start blowing it, and how far back they wait. */
 const TRAP_AT = 360, TRAP_WAIT = 140
+/** How long the bot waits after its last smoke has cleared before it asks for more (s). Smoke is ready again before
+ *  the last cloud is gone, and a bot that kept its own fight smoked in stood there until the clock ran out. */
+const SMOKE_REST = 25
 
 export class Bot {
   private lastOrder = new Map<Squad, string>()
   private bridgesDown = 0
+  private smokedAt = -Infinity
   constructor(private sim: Sim, private style: BotStyle) {}
 
   /** Like a player: "Attack C3" or "Defend A2" on the sector holding (x, y). Repeating the same order does nothing. */
@@ -223,6 +227,8 @@ export class Bot {
       if (p === 'uav') { if (s.t > 30) orders.power(s, p, near); continue }
       if (p === 'supply') { if (s.t > 60) orders.power(s, p, near); continue }
       if (p === 'smoke') {
+        if (s.smokes.length) this.smokedAt = s.t
+        if (s.t - this.smokedAt < SMOKE_REST) continue
         // an allied squad walking into fire gets the smoke first (it's how you help men you can't command)
         const shot = s.squads.filter(q => q.role === 'ally' && !q.cutOff && q.order.type === 'attack').map(q => s.aliveOf(q)).filter(al => al.length >= 3 && al.filter(m => s.t - m.lastShotAt < 2).length >= 2)
         if (shot.length) { orders.power(s, p, centroid(shot[0])); continue }
