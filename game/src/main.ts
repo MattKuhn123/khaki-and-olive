@@ -44,8 +44,8 @@ import { runEnding } from './ui/ending'
 import { applyProgress, clearProgress, exportCode, parseCode as parseBackup } from './sim/progress-code'
 import { briefingFor, drawBriefMap } from './ui/dossier'
 import { applyTitleLook, paintTitleScene, setTitleSettings, stopTitleScene, titleSettings } from './ui/title'
-import { playCinematic, skipCinematic, cinematicPlaying } from './ui/cinematic'
-import { CINEMATICS } from './data/cinematics'
+import { playCinematic, skipCinematic, cinematicPlaying, holdCinematic, stopCinematic } from './ui/cinematic'
+import { CINEMATICS, type Cinematic } from './data/cinematics'
 import './ui/dossier.css'
 import './ui/panels.css'
 import './ui/buttons.css'
@@ -1270,16 +1270,19 @@ function openingChapter(id: string) {
   return CAMPAIGNS.findIndex(c => { const first = c.slots.find(s => 'mission' in s); return !!c.opening && !!CINEMATICS[c.opening] && !!first && 'mission' in first && first.mission === id })
 }
 /** Plays chapter c's film; the briefing is already open underneath and shows when it ends. */
-function playOpening(c: number, film = CINEMATICS[CAMPAIGNS[c]?.opening ?? ''], done = () => {}) {
+const filmTitle = (c: number): [string, string] => [ut('cine.chapter', { num: roman(c + 1) }), CAMPAIGNS[c]?.title ?? '']
+/** The chapter a film opens (its number and title slam in at the end); one no chapter uses borrows Chapter II's. */
+const filmChapter = (id: string) => { const c = CAMPAIGNS.findIndex(x => x.opening === id); return c >= 0 ? c : 1 }
+function playOpening(c: number, film = CINEMATICS[CAMPAIGNS[c]?.opening ?? ''], done = () => {}, from = 0) {
   if (!film) return
   $('cineSkip').textContent = ut('cine.skip')
-  playCinematic($('cine'), film, ut('cine.chapter', { num: roman(c + 1) }), CAMPAIGNS[c]?.title ?? '', {
+  playCinematic($('cine'), film, ...filmTitle(c), {
     music: theme => { audioInit(); musicTitle(theme) },
     fadeMusic: secs => musicFadeOut(secs),
     voice: (_from, text) => radioVoice('HQ', text, true),
     slam: () => sfx('boom', 1, 80),
     done,
-  })
+  }, from)
 }
 $('cine').addEventListener('click', () => skipCinematic())
 window.addEventListener('keydown', e => { if (!cinematicPlaying()) return; e.stopImmediatePropagation(); e.preventDefault(); skipCinematic() }, true)
@@ -1393,10 +1396,19 @@ if (hudLab) {
 } else if (titleLab) {
   // Inside the title lab (/title/ loads this page with ?titlelab): the title screen, repainted as
   // the lab's settings change; "sleep" puts it back to its silent first look. ?quiet = no sound.
+  // With a chapter film picked it sends { film: { id, set } } and either `at` (hold the film still there)
+  // or `play` (play it from there, with sound); { film: null } goes back to the title.
   if (new URLSearchParams(location.search).has('quiet')) AUD.on = false
   openTitle()
   window.addEventListener('message', e => {
     const d = e.data || {}
+    if (d.film) {
+      const c = filmChapter(d.film.id), set = d.film.set as Cinematic
+      if (!$('title').hidden) { $('title').hidden = true; stopTitleScene() }
+      musicStop()
+      if (d.play !== undefined) playOpening(c, set, () => { musicStop(); window.parent?.postMessage({ filmDone: true }, '*') }, d.play)
+      else { $('cineSkip').textContent = ut('cine.skip'); holdCinematic($('cine'), set, ...filmTitle(c), d.at ?? 0) }
+    } else if (d.film === null) { stopCinematic($('cine')); musicStop(); openTitle() }
     if (d.title) { setTitleSettings(d.title); applyTitleLook($('title')); if (!$('title').hidden) paintTitleScene($('titleCv')) }
     if (d.sleep) { musicStop(); for (const id of ['ms', 'brief', 'qm']) $(id).hidden = true; openTitle() }
     if (d.wake) { if ($('title').hidden || titleAwake) { musicStop(); openTitle(); requestAnimationFrame(() => requestAnimationFrame(wakeTitle)) } else wakeTitle() }
@@ -1432,8 +1444,7 @@ if (hudLab) {
 } else if (labMap && missionById(labMap)) { pickMission(labMap); $('brandSub').textContent += ' · draft' }
 else if (cinePreview && CINEMATICS[cinePreview]) {
   // /play/?cine=swamp: watch a chapter opening on its own (sound starts on a first tap); it ends on the title
-  const c = CAMPAIGNS.findIndex(x => x.opening === cinePreview)
-  playOpening(c >= 0 ? c : 1, CINEMATICS[cinePreview], () => openTitle())
+  playOpening(filmChapter(cinePreview), CINEMATICS[cinePreview], () => openTitle())
 }
 else openTitle()
 requestAnimationFrame(frame)

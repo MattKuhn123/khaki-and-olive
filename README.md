@@ -97,7 +97,7 @@ Writes `maps.ts`, `briefings.ts` and `biomes.ts`. Mission rules live in [`game/s
 
 `/campaign/`. The campaign's chapters, their names and the operations in each, in the order players meet them. "In planning" slots hold a place for a mission not made yet and never block progress. Each operation shows its balance badge (see [Balance badges](#balance-badges-and-the-balance-report)). Chapter-opening films are picked here too. The phone frame shows the real Operations screen with your campaign.
 
-Unlock rules: operations open one at a time in order; clearing every built operation in a chapter opens the next. They live in [`game/src/sim/campaign.ts`](game/src/sim/campaign.ts). Writes `briefings.ts` and `cinematics.ts`.
+Unlock rules: operations open one at a time in order; clearing every built operation in a chapter opens the next. They live in [`game/src/sim/campaign.ts`](game/src/sim/campaign.ts). Writes `briefings.ts`.
 
 ### Powers lab
 
@@ -114,6 +114,8 @@ Unlock rules: operations open one at a time in order; clearing every built opera
 ### Title lab
 
 `/title/`. The title screen: the dusk battle behind it, the camera pan, the lettering, the slam and the music. Writes `title.ts`.
+
+The chapter-opening films are tuned here too: pick one at the top (or press **Tune** next to it in the campaign lab). A film stands still at the moment on its time slider while you change it; **Play film** and **Play from here** run it with sound. Each film has its radio lines (when, who, what), timing, song, title slam, camera, colours, figure sizes, weather and layer depths. A line that gets cut off before it finishes typing says so. Which chapter plays which film is set in the campaign lab. Writes `cinematics.ts`. **+ New film** makes one as a copy of another, with its own name; send it to the game, then pick it for a chapter in the campaign lab. **Delete film** takes one out; a chapter that used it plays no film. A new painted scene needs code: the painters are in [`game/src/ui/cinematic.ts`](game/src/ui/cinematic.ts).
 
 ### HUD lab
 

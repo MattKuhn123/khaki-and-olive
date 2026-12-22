@@ -10,6 +10,7 @@ import { HUD } from '../src/data/hud'
 import { LINES } from '../src/data/lines'
 import { UI } from '../src/data/ui-text'
 import { TITLE } from '../src/data/title'
+import { CINEMATICS } from '../src/data/cinematics'
 import { THEME } from '../src/data/theme'
 import { CHARITY } from '../src/data/charity'
 import { BIOMES } from '../src/data/biomes'
@@ -19,7 +20,7 @@ import { POWERS } from '../src/data/powers'
 import { MASTER, RADIO, SOUNDS } from '../src/data/sounds'
 import { STATS } from '../src/data/stats'
 import * as GEARS from '../src/data/gear'
-import { issueFor, MAX_URL, listEdits, PACKED, type Edit } from '../src/ui/lab-send'
+import { issueFor, MAX_URL, listEdits, smallEdits, PACKED, type Edit } from '../src/ui/lab-send'
 import { RANGE } from './test-range'
 
 const FILE = 'src/data/x.ts'
@@ -91,7 +92,7 @@ function settings(o: any, path: (string | number)[], out: (string | number)[][] 
   return out
 }
 const ROOTS: [string, string, unknown][] = [
-  ['src/data/stats.ts', 'STATS', STATS], ['src/data/look.ts', 'LOOK', LOOK], ['src/data/hud.ts', 'HUD', HUD], ['src/data/title.ts', 'TITLE', TITLE], ['src/data/charity.ts', 'CHARITY', CHARITY], ['src/data/biomes.ts', 'BIOMES', BIOMES],
+  ['src/data/stats.ts', 'STATS', STATS], ['src/data/look.ts', 'LOOK', LOOK], ['src/data/hud.ts', 'HUD', HUD], ['src/data/title.ts', 'TITLE', TITLE], ['src/data/cinematics.ts', 'CINEMATICS', CINEMATICS], ['src/data/charity.ts', 'CHARITY', CHARITY], ['src/data/biomes.ts', 'BIOMES', BIOMES],
   ['src/data/powers.ts', 'POWERS', POWERS], ['src/data/maps.ts', 'MAPS', MAPS], ['src/data/briefings.ts', 'BRIEFINGS', BRIEFINGS],
   ['src/data/sounds.ts', 'SOUNDS', SOUNDS], ['src/data/sounds.ts', 'RADIO', RADIO], ['src/data/sounds.ts', 'MASTER', MASTER],
   ['src/data/lines.ts', 'LINES', LINES], ['src/data/ui-text.ts', 'UI', UI], ['src/data/theme.ts', 'THEME', THEME],
@@ -134,6 +135,17 @@ describe('Lab changes: the real data files', () => {
       expect(out).toContain(`specials: ['mg', 'tank']`)
       expect(applyEdit(out, { file, path: ['MAPS', 'custom', m, 'specials'], value: null }).text).toBe(text)
     }
+  })
+  it('the title lab can add a chapter film and take it out again, and delete one the game has', () => {
+    const file = 'src/data/cinematics.ts', text = readFileSync(file, 'utf8'), first = Object.keys(CINEMATICS)[0]
+    const put = (now: Record<string, unknown>, from: Record<string, unknown>, t: string) => smallEdits(file, ['CINEMATICS'], now, from).reduce((a, e) => applyEdit(a, e).text, t)
+    const read = (t: string) => { const lit = t.slice(t.indexOf('export const CINEMATICS')); return new Function(`return ${lit.slice(lit.indexOf('= {') + 2, lit.indexOf('\n}\n') + 2)}`)() }
+    const more = { ...CINEMATICS, nightRaid: { ...CINEMATICS[first], name: "Night raid (it's dark)" } }
+    const added = put(more, CINEMATICS, text)
+    expect(read(added)).toEqual(more)
+    expect(put(CINEMATICS, more, added)).toBe(text)
+    const rest = Object.fromEntries(Object.entries(more).filter(([id]) => id !== first))
+    expect(read(put(rest, CINEMATICS, text))).toEqual(rest)
   })
   it('the campaign lab can rewrite the whole campaign: new chapters, missions moved, slots taken out', async () => {
     const file = 'src/data/briefings.ts'

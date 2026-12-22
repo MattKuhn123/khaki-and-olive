@@ -5,13 +5,10 @@
 //
 // Parallax (Matt 2026-12-08): the battle is frozen mid-action and the camera slowly pans across
 // it. The scene is painted ONCE into depth layers (sky, far mesas, olive ridge, mid dune, near
-// charge, foreground wire), each its own canvas a little wider than the screen. The browser then
-// slides each layer with a transform animation, the nearer the further. No per-frame drawing in
-// JavaScript at all, so the music synth on the main thread isn't disturbed (phones crackled
-// when the map kept redrawing) and a laptop without a graphics chip only moves pictures around.
+// charge, foreground wire); ui/scene-paint.ts paints and slides them, for the chapter films too.
 import * as F from '../render/figures'
-import { rgba } from '../render/renderer'
 import { TITLE, type TitleSettings } from '../data/title'
+import { paintLayers, rng, put, ridge, dune, smoke, plane, tracer, burst, flash, sandbags, blownApart, type Base, type PaintLayer } from './scene-paint'
 
 const TAU = Math.PI * 2
 /** The settings in use: src/data/title.ts, or the title lab's while it tunes them. */
@@ -33,13 +30,8 @@ export function applyTitleLook(el: HTMLElement) {
   if (press) press.textContent = T.words.press
   if (start) start.textContent = T.words.start
 }
-// A fixed seed per layer, so the scene is the same picture every time.
-export function rng(seed: number) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 } }
 
-type G = CanvasRenderingContext2D
-/** What a layer painter knows: its own width Lw (screen width + how far it travels), the screen. */
-interface Ctx { g: G; Lw: number; W: number; H: number; u: number; hz: number; portrait: boolean }
-interface Layer { depth: keyof TitleSettings['depth']; top: (c: Omit<Ctx, 'g' | 'Lw'>) => number; bottom: (c: Omit<Ctx, 'g' | 'Lw'>) => number; paint: (c: Ctx) => void }
+interface Layer { depth: keyof TitleSettings['depth']; top: PaintLayer<Base>['top']; bottom: PaintLayer<Base>['bottom']; paint: PaintLayer<Base>['paint'] }
 
 let anims: Animation[] = []
 
@@ -47,48 +39,15 @@ let anims: Animation[] = []
 export function paintTitleScene(host: HTMLElement) {
   const W = host.clientWidth, H = host.clientHeight
   if (!W || !H) return
-  for (const a of anims) a.cancel()
-  anims = []; host.textContent = ''
+  stopTitleScene()
   const portrait = H > W
   // u = one figure-scale unit; the scene is laid out in fractions of the screen
   const u = Math.min(W / 1000, H / 620) * (portrait ? 1.55 : 1)
   const hz = H * (portrait ? T.ground.horizonPhone : T.ground.horizon) // horizon
-  const base = { W, H, u, hz, portrait }
-  // how far the nearest layers travel: a share of the screen width (a narrow phone still gets a fair sweep)
-  const sweep = Math.max(W, 560) * T.pan.sweep
-  // Sharpness: device pixels up to 2x, but keep the total pixel count modest (phones, GPU-less laptops)
-  let area = 0
-  for (const L of LAYERS) area += (W + T.depth[L.depth] * sweep) * Math.max(1, L.bottom(base) - L.top(base))
-  const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1, Math.sqrt(9e6 / area)))
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-  const t0 = document.timeline?.currentTime ?? null
-
-  for (const L of LAYERS) {
-    const travel = Math.max(0, Math.round(T.depth[L.depth] * sweep)), Lw = W + travel
-    const y0 = Math.max(0, Math.floor(L.top(base))), y1 = Math.min(H, Math.ceil(L.bottom(base)))
-    const cv = document.createElement('canvas'); cv.className = 't-layer'
-    cv.width = Math.round(Lw * dpr); cv.height = Math.round((y1 - y0) * dpr)
-    cv.style.width = Lw + 'px'; cv.style.height = (y1 - y0) + 'px'; cv.style.top = y0 + 'px'
-    const g = cv.getContext('2d')!; g.setTransform(dpr, 0, 0, dpr, 0, -y0 * dpr)
-    F.setCtx(g)
-    L.paint({ g, Lw, ...base })
-    host.appendChild(cv)
-    if (travel && !still && cv.animate) {
-      const a = cv.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${-travel}px)` }], { duration: T.pan.seconds * 1000, iterations: Infinity, direction: 'alternate', easing: T.pan.ease })
-      if (t0 !== null) a.startTime = t0 // every layer on the same clock
-      anims.push(a)
-    }
-  }
-  // grain and a dark frame sit still on top, so the title reads
-  const ov = document.createElement('canvas'); ov.className = 't-layer'
-  const od = Math.min(dpr, 1.25)
-  ov.width = Math.round(W * od); ov.height = Math.round(H * od); ov.style.width = W + 'px'; ov.style.height = H + 'px'; ov.style.top = '0'
-  const g = ov.getContext('2d')!; g.setTransform(od, 0, 0, od, 0, 0)
-  const R = rng(99)
-  for (let i = 0; i < 2400 * T.scene.grain; i++) { g.fillStyle = R() < 0.5 ? 'rgba(0,0,0,.07)' : 'rgba(255,240,210,.05)'; g.fillRect(R() * W, R() * H, 1.4, 1.4) }
-  const vg = g.createRadialGradient(W / 2, H * 0.55, Math.min(W, H) * 0.3, W / 2, H * 0.55, Math.max(W, H) * 0.75)
-  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, `rgba(10,9,6,${T.scene.vignette})`); g.fillStyle = vg; g.fillRect(0, 0, W, H)
-  host.appendChild(ov)
+  anims = paintLayers(host, { W, H, u, hz, portrait }, LAYERS.map(L => ({ ...L, depth: T.depth[L.depth] })), {
+    sweep: T.pan.sweep, pan: { duration: T.pan.seconds * 1000, iterations: Infinity, direction: 'alternate', easing: T.pan.ease },
+    grain: T.scene.grain, vignette: T.scene.vignette, edge: '10,9,6',
+  })
 }
 
 /** Stops the pan (the title is gone); the next paintTitleScene starts it again. */
@@ -96,9 +55,6 @@ export function stopTitleScene() { for (const a of anims) a.cancel(); anims = []
 
 // ---------------------------------------------------------------- the layers, far to near
 const kh = () => F.BASE_PAL.khaki, ol = () => F.BASE_PAL.olive
-export const put = (g: G, x: number, y: number, k: number, flip: boolean, draw: () => void, rot = 0) => {
-  g.save(); g.translate(x, y); if (rot) g.rotate(rot); g.scale(flip ? -k : k, k); draw(); g.restore()
-}
 
 const LAYERS: Layer[] = [
   // ---- sky: a hot dusk, dust in the air; barely moves ----
@@ -254,70 +210,3 @@ const LAYERS: Layer[] = [
     },
   },
 ]
-
-// ---------------------------------------------------------------- painting helpers
-export function ridge(g: G, Lw: number, yBot: number, y0: number, amp: number, col: string, seed: number, flat: boolean, u: number) {
-  const r = rng(seed); g.fillStyle = col; g.beginPath(); g.moveTo(0, yBot)
-  let x = 0, y = y0
-  g.lineTo(0, y)
-  while (x < Lw) {
-    const step = (40 + r() * 120) * u; x += step
-    if (flat && r() < 0.35) { const top = y0 - amp * (0.7 + r() * 0.5); g.lineTo(x - step * 0.75, top); g.lineTo(x, top) }
-    else { y = y0 - r() * amp * 0.35; g.lineTo(x, y) }
-  }
-  g.lineTo(Lw, yBot); g.closePath(); g.fill()
-}
-export function dune(g: G, Lw: number, y0: number, yBot: number, c0: string, c1: string, seed: number, u: number, amp = 22) {
-  const r = rng(seed), gr = g.createLinearGradient(0, y0 - 30 * u, 0, yBot); gr.addColorStop(0, c0); gr.addColorStop(1, c1)
-  g.fillStyle = gr; g.beginPath(); g.moveTo(0, yBot); g.lineTo(0, y0)
-  for (let x = 0; x <= Lw + 60 * u; x += 60 * u) g.lineTo(x, y0 - Math.sin(x / (Lw * 0.22) + r() * 0.4 + seed) * amp * u - r() * 6 * u)
-  g.lineTo(Lw, yBot); g.closePath(); g.fill()
-}
-export function smoke(g: G, x: number, y: number, h: number, wide: number, dark: number, fire: boolean) {
-  const r = rng(Math.round(x + y))
-  for (let i = 0; i < 26; i++) {
-    const t = i / 25, cx = x + Math.sin(t * 3 + r()) * wide * 0.3 + t * t * wide * 1.6, cy = y - t * h, rad = wide * (0.35 + t * 0.9) * (0.8 + r() * 0.4)
-    g.fillStyle = `rgba(${40 + dark * 30},${34 + dark * 26},${28 + dark * 20},${0.5 - t * 0.38})`
-    g.beginPath(); g.arc(cx, cy, rad, 0, TAU); g.fill()
-  }
-  if (fire) { const fg = g.createRadialGradient(x, y, 0, x, y, wide * 0.9); fg.addColorStop(0, 'rgba(255,190,90,.9)'); fg.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = fg; g.beginPath(); g.arc(x, y, wide * 0.9, 0, TAU); g.fill() }
-}
-export function tracer(g: G, x0: number, y0: number, x1: number, y1: number, col: string, u: number) {
-  const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, rgba(col, 0)); gr.addColorStop(1, rgba(col, 0.95))
-  g.strokeStyle = gr; g.lineWidth = 2.2 * u; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke()
-}
-export function plane(g: G, x: number, y: number, s: number) {
-  g.fillStyle = 'rgba(30,24,18,.8)'; g.beginPath()
-  g.moveTo(x - 3 * s, y); g.lineTo(x + 3 * s, y - 0.25 * s); g.lineTo(x + 3 * s, y + 0.25 * s); g.closePath(); g.fill()
-  g.beginPath(); g.moveTo(x + 0.4 * s, y); g.lineTo(x - 0.6 * s, y - 2.4 * s); g.lineTo(x - 1.2 * s, y - 2.4 * s); g.lineTo(x - 0.9 * s, y); g.closePath(); g.fill()
-  g.beginPath(); g.moveTo(x - 2.4 * s, y); g.lineTo(x - 3 * s, y - 1 * s); g.lineTo(x - 3.3 * s, y - 1 * s); g.lineTo(x - 3 * s, y); g.closePath(); g.fill()
-}
-export function sandbags(g: G, x: number, y: number, k: number) {
-  for (let i = 0; i < 3; i++) F.ell(x + (i - 1) * 3.2 * k, y, 1.9 * k, 1.1 * k, '#8f7a52', 'rgba(40,30,18,.7)', 0.4 * k)
-  F.ell(x - 1.6 * k, y - 1.7 * k, 1.9 * k, 1.1 * k, '#9c875c', 'rgba(40,30,18,.7)', 0.4 * k)
-  F.ell(x + 1.6 * k, y - 1.7 * k, 1.9 * k, 1.1 * k, '#94805a', 'rgba(40,30,18,.7)', 0.4 * k)
-}
-/** A soldier caught by a blast: his stump toppling, arms, legs, head, helmet and gun hanging in the air. */
-export function blownApart(g: G, x: number, y: number, k: number, P: F.Pal, kind: F.FigKind, seed: number) {
-  const R = rng(seed)
-  put(g, x + 9 * k, y + 2 * k, k, false, () => F.figure(kind, 'side', false, P, true), 0.5)
-  const bits: F.ChunkShape[] = ['arm', 'leg', 'head', 'gun', 'arm']
-  bits.forEach((b, i) => {
-    const a = -Math.PI * (0.15 + (i / bits.length) * 0.7) + (R() - 0.5) * 0.3, d = (14 + R() * 12) * k
-    put(g, x + Math.cos(a) * d, y - 8 * k + Math.sin(a) * d, k, R() < 0.5, () => F.drawChunkShape(b, kind, P), R() * TAU)
-  })
-  put(g, x - 6 * k, y - 30 * k, k, false, () => F.drawHelmet(P, kind), 2.4)
-}
-export function burst(g: G, x: number, y: number, r: number) {
-  const R = rng(Math.round(x * 3 + y))
-  const gr = g.createRadialGradient(x, y, 0, x, y, r * 1.6); gr.addColorStop(0, 'rgba(255,236,170,.95)'); gr.addColorStop(0.35, 'rgba(255,150,60,.8)'); gr.addColorStop(1, 'rgba(120,50,20,0)')
-  g.fillStyle = gr; g.beginPath()
-  for (let i = 0; i < 18; i++) { const a = (i / 18) * TAU, rr = r * (i % 2 ? 0.55 : 1.1 + R() * 0.5); g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.8) }
-  g.closePath(); g.fill()
-  g.fillStyle = '#2a2014'
-  for (let i = 0; i < 12; i++) { const a = -Math.PI * (0.1 + R() * 0.8), d = r * (0.9 + R() * 1.1); g.fillRect(x + Math.cos(a) * d, y + Math.sin(a) * d, (2 + R() * 4) * r / 40, (2 + R() * 3) * r / 40) }
-}
-export function flash(g: G, x: number, y: number, r: number) {
-  const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,245,200,1)'); gr.addColorStop(0.5, 'rgba(255,190,80,.8)'); gr.addColorStop(1, 'rgba(255,120,40,0)')
-  g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill()
-}

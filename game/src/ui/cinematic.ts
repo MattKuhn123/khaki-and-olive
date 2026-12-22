@@ -1,22 +1,19 @@
 // Chapter openings (Matt 2026-12-19): a short film before the briefing of a chapter's first operation,
-// in the title screen's style. The scene is painted ONCE into depth layers (like the title), and the
-// browser slides each layer one way across the film, the nearer the further, so the camera seems to
-// travel along the battle. Muzzle flashes are little glowing dots that blink by CSS. Command speaks
-// over the radio (typed out under the picture), then the chapter's number and title slam in.
-// No per-frame JavaScript drawing, so the music synth isn't disturbed. Tap anywhere skips.
-// The words, song and timing live in src/data/cinematics.ts; which chapter plays which in the campaign lab.
+// in the title screen's style: the same painted, sliding depth layers (ui/scene-paint.ts), but the camera
+// goes one way across the film with a slow push in, and muzzle flashes blink. Command speaks over the
+// radio (typed out under the picture), then the chapter's number and title slam in like the game's title.
+// Tap anywhere skips. The words, song, timing, camera and colours live in src/data/cinematics.ts, tuned in
+// the title lab (/title/); which chapter plays which film is set in the campaign lab.
 import * as F from '../render/figures'
+import { rgba } from '../render/renderer'
 import type { Cinematic } from '../data/cinematics'
-import { rng, put, smoke, tracer, burst, flash, sandbags, blownApart, dune } from './title'
+import { paintLayers, rng, put, smoke, tracer, burst, flash, sandbags, blownApart, dune, type Base, type Flick, type G, type PaintLayer } from './scene-paint'
 
 const TAU = Math.PI * 2
-type G = CanvasRenderingContext2D
-interface Base { W: number; H: number; u: number; hz: number; portrait: boolean }
-/** A muzzle flash or signal light that blinks: where, how big, what colour. */
-export interface Flick { x: number; y: number; r: number; hot?: boolean }
-interface Ctx extends Base { g: G; Lw: number; flicks: Flick[] }
-interface Layer { depth: number; top: (c: Base) => number; bottom: (c: Base) => number; paint: (c: Ctx) => void }
-interface Scene { horizon: number; horizonPhone: number; sweep: number; sky: string; layers: Layer[] }
+/** The layer painters also know the film's settings, C. */
+interface FilmBase extends Base { C: Cinematic }
+/** depth: which of the film's `depth` settings says how far this layer slides */
+interface Layer { depth: string; top: PaintLayer<FilmBase>['top']; bottom: PaintLayer<FilmBase>['bottom']; paint: PaintLayer<FilmBase>['paint'] }
 
 export interface CineDeps {
   /** start the film's song at full strength */
@@ -32,39 +29,51 @@ export interface CineDeps {
 }
 
 let live: { stop(): void; skip(): void } | null = null
+/** The film on hold (title lab): what its picture was painted from, and its camera moves. */
+let held: { look: string; anims: Animation[] } | null = null
 
-/** Plays C inside root (#cine). chapterNo like "Chapter II", title like "The bayou". */
-export function playCinematic(root: HTMLElement, C: Cinematic, chapterNo: string, title: string, D: CineDeps) {
-  live?.stop()
-  const scene = SCENES[C.scene] ?? SCENES.swamp
-  const host = root.querySelector<HTMLElement>('.c-scene')!, sub = root.querySelector<HTMLElement>('.c-sub')!
-  const subFrom = sub.querySelector<HTMLElement>('.c-from')!, subText = sub.querySelector<HTMLElement>('.c-text')!
-  root.querySelector('.c-no')!.textContent = chapterNo
-  root.querySelector('.c-title')!.textContent = title
-  root.classList.remove('slam', 'out', 'quick'); sub.classList.remove('on'); subText.textContent = ''
-  root.style.setProperty('--c-bg', scene.sky)
+/** The film's own look on #cine, its words cleared, ready for the first frame. */
+function dress(root: HTMLElement, C: Cinematic, chapterNo: string, title: string) {
+  const q = (s: string) => root.querySelector<HTMLElement>(s)!, v = (k: string, val: string | number) => root.style.setProperty(k, String(val))
+  const p = { host: q('.c-scene'), sub: q('.c-sub'), from: q('.c-from'), text: q('.c-text'), black: q('.c-black') }
+  q('.c-no').textContent = chapterNo; q('.c-title').textContent = title
+  root.classList.remove('slam', 'out', 'quick', 'held', 'mid'); p.sub.classList.remove('on'); p.text.textContent = ''; p.black.style.opacity = ''
+  v('--c-bg', C.colours.skyTop); v('--c-ink', C.slam.colour); v('--c-size', C.slam.size); v('--c-fade', C.fade + 's')
+  v('--t-slam', C.slam.seconds + 's'); v('--t-from', C.slam.from); v('--t-shake', C.slam.shake)
+  void root.offsetWidth // so a film played again fades in and slams again
   root.hidden = false
+  return p
+}
+/** Seconds before the slam when the radio line under the picture clears. */
+const CLEAR = 0.3
+
+/** Plays C inside root (#cine). chapterNo like "Chapter II", title like "The bayou". `from`: seconds in to start (title lab). */
+export function playCinematic(root: HTMLElement, C: Cinematic, chapterNo: string, title: string, D: CineDeps, from = 0) {
+  stopCinematic(root)
+  const { host, sub, from: subFrom, text: subText } = dress(root, C, chapterNo, title)
+  root.classList.toggle('mid', from > 0)
   const timers: number[] = []
-  const later = (s: number, f: () => void) => timers.push(window.setTimeout(f, s * 1000))
+  const later = (s: number, f: () => void) => { if (s >= from) timers.push(window.setTimeout(f, (s - from) * 1000)) }
   let typing = 0, over = false
-  const anims = paintScene(host, scene, C.seconds)
+  const anims = paintFilm(host, C)
+  if (from) for (const a of anims) a.currentTime = from * 1000
   D.music(C.music)
   for (const L of C.lines) later(L.at, () => {
     subFrom.textContent = L.from; subText.textContent = ''; sub.classList.add('on'); D.voice(L.from, L.text)
     clearInterval(typing); let n = 0
-    typing = window.setInterval(() => { n += 1; subText.textContent = L.text.slice(0, n); if (n >= L.text.length) clearInterval(typing) }, 32)
+    typing = window.setInterval(() => { n += 1; subText.textContent = L.text.slice(0, n); if (n >= L.text.length) clearInterval(typing) }, C.typing)
   })
-  later(C.chapterAt - 0.3, () => sub.classList.remove('on'))
+  later(C.chapterAt - CLEAR, () => sub.classList.remove('on'))
+  if (from > C.chapterAt) root.classList.add('slam')
   later(C.chapterAt, () => { root.classList.add('slam'); D.slam() })
-  const fade = 1.2
-  later(C.seconds - fade, () => { root.classList.add('out'); D.fadeMusic(fade) })
-  later(C.seconds, () => finish())
+  later(Math.max(from, C.seconds - C.fade), () => { root.classList.add('out'); D.fadeMusic(C.fade) })
+  later(Math.max(from, C.seconds), () => finish())
   function stop() {
-    for (const t of timers) clearTimeout(t); clearInterval(typing)
+    over = true; for (const t of timers) clearTimeout(t); clearInterval(typing)
     for (const a of anims) a.cancel()
-    host.textContent = ''; root.hidden = true; root.classList.remove('slam', 'out', 'quick'); live = null
+    host.textContent = ''; root.hidden = true; root.classList.remove('slam', 'out', 'quick', 'mid'); live = null
   }
-  function finish() { if (over) return; over = true; stop(); D.done() }
+  function finish() { if (over) return; stop(); D.done() }
   function skip() {
     if (over || root.classList.contains('quick')) return
     for (const t of timers) clearTimeout(t)
@@ -73,62 +82,47 @@ export function playCinematic(root: HTMLElement, C: Cinematic, chapterNo: string
   }
   live = { stop, skip }
 }
+/** Shows the film stopped at t seconds, silent (title lab). Repaints only when its picture changed, so the lab's time slider moves freely. */
+export function holdCinematic(root: HTMLElement, C: Cinematic, chapterNo: string, title: string, t: number) {
+  live?.stop()
+  const { host, sub, from, text, black } = dress(root, C, chapterNo, title)
+  root.classList.add('held')
+  const look = JSON.stringify([C.scene, C.camera, C.depth, C.colours, C.look, C.seconds, host.clientWidth, host.clientHeight])
+  if (held?.look !== look) { for (const a of held?.anims ?? []) a.cancel(); held = { look, anims: paintFilm(host, C) }; for (const a of held.anims) a.pause() }
+  for (const a of held.anims) a.currentTime = t * 1000
+  const L = C.lines.filter(l => l.at <= t).sort((a, b) => a.at - b.at).pop()
+  if (L && t < C.chapterAt - CLEAR) { from.textContent = L.from; text.textContent = L.text.slice(0, Math.round((t - L.at) * 1000 / C.typing)); sub.classList.add('on') }
+  root.classList.toggle('slam', t >= C.chapterAt)
+  black.style.opacity = String(Math.max(1 - t, Math.min(1, (t - (C.seconds - C.fade)) / C.fade), 0))
+}
+/** Takes the film off the screen without calling done. */
+export function stopCinematic(root: HTMLElement) {
+  live?.stop()
+  if (held) { for (const a of held.anims) a.cancel(); held = null; root.querySelector('.c-scene')!.textContent = '' }
+  root.hidden = true
+}
 /** Tap anywhere / Skip / Esc. */
 export function skipCinematic() { live?.skip() }
 export const cinematicPlaying = () => !!live
 
-/** Paints scene into host as sliding layers; returns the running camera moves. */
-function paintScene(host: HTMLElement, S: Scene, seconds: number): Animation[] {
-  host.textContent = ''
+/** Paints the film's scene into host as sliding layers; returns the running camera moves. */
+function paintFilm(host: HTMLElement, C: Cinematic): Animation[] {
   const W = host.clientWidth, H = host.clientHeight; if (!W || !H) return []
   const portrait = H > W
   // an upright phone gets a closer camera than the title's: the film has room to pan across what's off screen
   const u = portrait ? Math.min(W / 1000 * 2.3, H / 620) : Math.min(W / 1000, H / 620)
-  const base: Base = { W, H, u, hz: H * (portrait ? S.horizonPhone : S.horizon), portrait }
-  const sweep = Math.max(W, 560) * S.sweep
-  let area = 0
-  for (const L of S.layers) area += (W + L.depth * sweep) * Math.max(1, L.bottom(base) - L.top(base))
-  const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1, Math.sqrt(9e6 / area)))
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-  const anims: Animation[] = [], t0 = document.timeline?.currentTime ?? null
-  const R = rng(7)
-  for (const L of S.layers) {
-    const travel = Math.max(0, Math.round(L.depth * sweep)), Lw = W + travel
-    const y0 = Math.max(0, Math.floor(L.top(base))), y1 = Math.min(H, Math.ceil(L.bottom(base)))
-    const wrap = document.createElement('div'); wrap.className = 'c-layer'
-    wrap.style.width = Lw + 'px'; wrap.style.height = (y1 - y0) + 'px'; wrap.style.top = y0 + 'px'
-    const cv = document.createElement('canvas')
-    cv.width = Math.round(Lw * dpr); cv.height = Math.round((y1 - y0) * dpr); cv.style.width = Lw + 'px'; cv.style.height = (y1 - y0) + 'px'
-    const g = cv.getContext('2d')!; g.setTransform(dpr, 0, 0, dpr, 0, -y0 * dpr)
-    F.setCtx(g)
-    const flicks: Flick[] = []
-    L.paint({ g, Lw, flicks, ...base })
-    wrap.appendChild(cv)
-    for (const f of flicks) {
-      const d = document.createElement('i'); d.className = 'c-flick' + (f.hot ? ' hot' : '')
-      d.style.left = (f.x - f.r) + 'px'; d.style.top = (f.y - y0 - f.r) + 'px'; d.style.width = d.style.height = f.r * 2 + 'px'
-      d.style.animationDuration = (0.7 + R() * 0.9).toFixed(2) + 's'; d.style.animationDelay = (-R() * 2).toFixed(2) + 's'
-      wrap.appendChild(d)
-    }
-    host.appendChild(wrap)
-    if (travel && !still && wrap.animate) {
-      const a = wrap.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${-travel}px)` }], { duration: seconds * 1000, easing: 'cubic-bezier(.3,.15,.45,1)', fill: 'forwards' })
-      if (t0 !== null) a.startTime = t0
-      anims.push(a)
-    }
-  }
-  // grain and a dark frame, still on top
-  const ov = document.createElement('canvas'); ov.className = 'c-layer'
-  const od = Math.min(dpr, 1.25)
-  ov.width = Math.round(W * od); ov.height = Math.round(H * od); ov.style.width = W + 'px'; ov.style.height = H + 'px'; ov.style.top = '0'
-  const g = ov.getContext('2d')!; g.setTransform(od, 0, 0, od, 0, 0)
-  const RG = rng(99)
-  for (let i = 0; i < 2400; i++) { g.fillStyle = RG() < 0.5 ? 'rgba(0,0,0,.07)' : 'rgba(255,240,210,.05)'; g.fillRect(RG() * W, RG() * H, 1.4, 1.4) }
-  const vg = g.createRadialGradient(W / 2, H * 0.55, Math.min(W, H) * 0.3, W / 2, H * 0.55, Math.max(W, H) * 0.75)
-  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(6,8,8,.72)'); g.fillStyle = vg; g.fillRect(0, 0, W, H)
-  host.appendChild(ov)
+  const base: FilmBase = { W, H, u, hz: H * (portrait ? C.camera.horizonPhone : C.camera.horizon), portrait, C }
+  const duration = C.seconds * 1000
+  const layers = (SCENES[C.scene] ?? SCENES.swamp).map((L): PaintLayer<FilmBase> => ({
+    ...L, depth: C.depth[L.depth] ?? 0,
+    paint: c => { L.paint(c); const n = c.flicks.splice(0); if (C.look.flashes > 0) for (const f of n) c.flicks.push({ ...f, r: f.r * C.look.flashes }) },
+  }))
+  const anims = paintLayers(host, base, layers, {
+    sweep: C.camera.sweep, pan: { duration, easing: 'cubic-bezier(.3,.15,.45,1)', fill: 'forwards' },
+    grain: C.look.grain, vignette: C.look.vignette, edge: '6,8,8',
+  })
   // a slow push in on the whole picture
-  if (!still && host.animate) anims.push(host.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.07)' }], { duration: seconds * 1000, easing: 'ease-in', fill: 'forwards' }))
+  if (host.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) anims.push(host.animate([{ transform: 'scale(1)' }, { transform: `scale(${C.camera.push})` }], { duration, easing: 'ease-in', fill: 'forwards' }))
   return anims
 }
 
@@ -265,354 +259,348 @@ function squall(g: G, Lw: number, y0: number, y1: number, n: number, u: number, 
 }
 
 // ---------------------------------------------------------------- the scenes
-const SCENES: Record<string, Scene> = {
+/** Room above a layer for figures drawn bigger than usual. */
+const taller = (c: FilmBase, k: 'midSize' | 'nearSize', by: number) => Math.max(0, c.C.look[k] - 1) * by * c.u
+const nearTop = (c: FilmBase) => c.H * (c.portrait ? 0.7 : 0.66) - taller(c, 'nearSize', 180)
+const SCENES: Record<Cinematic['scene'], Layer[]> = {
   // Dawn on the bayou: mist on the water, cypress and stilt huts, a rusty barge hauling something under a tarp,
   // khaki wading in and coming up the bank, a red flare hanging over it all.
-  swamp: {
-    horizon: 0.48, horizonPhone: 0.4, sweep: 0.9, sky: '#18222b',
-    layers: [
-      { depth: 0.04, top: () => 0, bottom: c => c.hz + 40 * c.u,
-        paint: ({ g, Lw, u, hz, flicks }) => {
-          const sky = g.createLinearGradient(0, 0, 0, hz + 40 * u)
-          sky.addColorStop(0, '#18222b'); sky.addColorStop(0.45, '#35444a'); sky.addColorStop(0.8, '#9a6a54'); sky.addColorStop(1, '#dc9e6e')
-          g.fillStyle = sky; g.fillRect(0, 0, Lw, hz + 40 * u)
-          const sx = Lw * 0.26, sy = hz - 6 * u
-          const glow = g.createRadialGradient(sx, sy, 0, sx, sy, 300 * u); glow.addColorStop(0, 'rgba(255,214,160,.55)'); glow.addColorStop(1, 'rgba(255,170,110,0)')
-          g.fillStyle = glow; g.fillRect(0, 0, Lw, hz + 40 * u)
-          g.fillStyle = '#f4dcae'; g.beginPath(); g.arc(sx, sy, 30 * u, 0, TAU); g.fill()
-          // a red flare hanging on its smoke trail
-          const fx = Lw * 0.6, fy = hz * 0.3
-          g.strokeStyle = 'rgba(200,190,180,.35)'; g.lineWidth = 3 * u; g.beginPath(); g.moveTo(fx, fy); g.bezierCurveTo(fx - 30 * u, fy + 60 * u, fx - 10 * u, fy + 140 * u, fx - 60 * u, hz); g.stroke()
-          const fg = g.createRadialGradient(fx, fy, 0, fx, fy, 70 * u); fg.addColorStop(0, 'rgba(255,90,60,.5)'); fg.addColorStop(1, 'rgba(255,60,40,0)')
-          g.fillStyle = fg; g.beginPath(); g.arc(fx, fy, 70 * u, 0, TAU); g.fill()
-          flash(g, fx, fy, 6 * u); flicks.push({ x: fx, y: fy, r: 14 * u, hot: true })
-        } },
-      { depth: 0.09, top: c => c.hz - 240 * c.u, bottom: c => c.hz + 34 * c.u,
-        paint: ({ g, Lw, u, hz, flicks }) => {
-          const R = rng(5)
-          for (let x = -20 * u; x < Lw + 40 * u; x += (34 + R() * 50) * u) cypress(g, x, hz + 14 * u, (120 + R() * 90) * u, '#56605a', 'rgba(110,120,110,.6)', R)
-          for (const [fx, h] of [[0.08, 220], [0.47, 180], [0.9, 240]] as const) smoke(g, Lw * fx, hz + 6 * u, h * u, 22 * u, 1, fx !== 0.47)
-          for (let x = -10 * u; x < Lw + 40 * u; x += (40 + R() * 60) * u) cypress(g, x, hz + 30 * u, (90 + R() * 110) * u, '#333d37', 'rgba(90,100,88,.7)', R)
-          for (const fx of [0.2, 0.36, 0.71]) flicks.push({ x: Lw * fx, y: hz + 8 * u, r: 9 * u })
-          const haze = g.createLinearGradient(0, hz - 60 * u, 0, hz + 34 * u); haze.addColorStop(0, 'rgba(220,160,120,0)'); haze.addColorStop(1, 'rgba(200,150,120,.35)')
-          g.fillStyle = haze; g.fillRect(0, hz - 60 * u, Lw, 94 * u)
-        } },
-      { depth: 0.18, top: c => c.hz - 120 * c.u, bottom: c => c.hz + 110 * c.u,
-        paint: ({ g, Lw, u, hz, portrait, flicks }) => {
-          const wl = hz + 40 * u
-          // the far bank and the water in front of it
-          g.fillStyle = '#2f3026'; g.beginPath(); g.moveTo(0, wl + 2 * u)
-          for (let x = 0; x <= Lw + 40 * u; x += 40 * u) g.lineTo(x, wl - 8 * u - Math.sin(x / (90 * u)) * 5 * u)
-          g.lineTo(Lw, wl + 2 * u); g.closePath(); g.fill()
-          const wg = g.createLinearGradient(0, wl, 0, hz + 110 * u); wg.addColorStop(0, '#7b7a6a'); wg.addColorStop(1, '#4f5c57')
-          g.fillStyle = wg; g.fillRect(0, wl, Lw, 70 * u)
-          const R = rng(17)
-          g.fillStyle = 'rgba(240,190,140,.25)'; for (let i = 0; i < 40; i++) g.fillRect(R() * Lw, wl + 3 * u + R() * 60 * u, (10 + R() * 40) * u, 1.2 * u)
-          stiltHut(g, Lw * 0.14, wl, 1.5 * u, true)
-          stiltHut(g, Lw * 0.42, wl, 1.3 * u, false)
-          stiltHut(g, Lw * 0.93, wl, 1.6 * u, true)
-          for (const fx of [0.26, 0.31, 0.5, 0.82, 0.86]) {
-            const x = Lw * fx
-            put(g, x, wl - 4 * u, 2.1 * u, true, () => F.figure('rifleAim', 'side', false, ol()))
-            sandbags(g, x - 5 * u, wl - 2 * u, 2.1 * u)
-            flicks.push({ x: x - 34 * u, y: wl - 22 * u, r: 5 * u })
-          }
-          barge(g, Lw * (portrait ? 0.66 : 0.64), wl + 30 * u, 1.5 * u, flicks)
-        } },
-      { depth: 0.32, top: c => c.hz + 30 * c.u, bottom: c => c.H,
-        paint: ({ g, Lw, H, u, hz, portrait, flicks }) => {
-          const top = hz + 60 * u
-          const wg = g.createLinearGradient(0, top, 0, H); wg.addColorStop(0, '#5d6b64'); wg.addColorStop(0.5, '#3c4a46'); wg.addColorStop(1, '#26302d')
-          g.fillStyle = wg; g.fillRect(0, top, Lw, H - top)
-          const R = rng(23)
-          for (let i = 0; i < 90; i++) { const y = top + R() * (H - top), w = (8 + R() * 50) * u * (0.5 + (y - top) / (H - top)); g.fillStyle = R() < 0.6 ? 'rgba(230,180,140,.16)' : 'rgba(10,20,18,.25)'; g.fillRect(R() * Lw, y, w, 1.4 * u) }
-          for (let i = 0; i < 14; i++) { g.fillStyle = 'rgba(70,96,52,.7)'; g.beginPath(); g.ellipse(R() * Lw, top + 30 * u + R() * (H - top) * 0.5, (6 + R() * 8) * u, (2 + R() * 2) * u, 0, 0.3, TAU - 0.1); g.fill() }
-          g.lineCap = 'round'
-          tracer(g, Lw * 0.15, top + 70 * u, Lw * 0.3, hz + 30 * u, '#ffe3a0', u)
-          tracer(g, Lw * 0.4, top + 60 * u, Lw * 0.62, hz + 36 * u, '#ffe3a0', u)
-          tracer(g, Lw * 0.74, top + 64 * u, Lw * 0.86, hz + 30 * u, '#ffe3a0', u)
-          tracer(g, Lw * 0.55, hz + 46 * u, Lw * 0.36, top + 60 * u, '#ff9b6a', u)
-          tracer(g, Lw * 0.9, hz + 40 * u, Lw * 0.72, top + 74 * u, '#ff9b6a', u)
-          const k = 3.2 * u, gy = top + (portrait ? 95 : 80) * u
-          splash(g, Lw * 0.5, gy - 6 * u, 20 * u, 3)
-          assaultBoat(g, Lw * 0.3, gy + 4 * u, k, flicks)
-          const men: [number, number, F.FigKind][] = [[0.06, 2, 'rifle'], [0.14, -6, 'rifleAim'], [0.58, -2, 'rifle'], [0.67, 4, 'mg'], [0.77, -4, 'rifleAim'], [0.87, 2, 'rifle'], [0.96, -3, 'rifle']]
-          for (const [fx, d, kind] of men) {
-            const x = Lw * fx, y = gy + d * u
-            wading(g, x, y, k, kind, kh(), kind === 'mg' ? 9 : 11)
-            if (kind === 'rifleAim') flicks.push({ x: x + 16 * k, y: y - 8 * k, r: 3 * k })
-            if (kind === 'mg') flicks.push({ x: x + 15 * k, y: y - 4 * k, r: 3.4 * k })
-          }
-          splash(g, Lw * 0.82, gy + 8 * u, 15 * u, 9)
-        } },
-      // morning mist lying on the water: drifts a little faster than the water under it
-      { depth: 0.5, top: c => c.hz - 30 * c.u, bottom: c => c.hz + 200 * c.u,
-        paint: ({ g, Lw, u, hz }) => {
-          const R = rng(41)
-          for (let i = 0; i < 46; i++) {
-            const x = R() * Lw, y = hz + (10 + R() * 150) * u, rx = (60 + R() * 140) * u, ry = (8 + R() * 16) * u
-            const mg = g.createRadialGradient(x, y, 0, x, y, rx); mg.addColorStop(0, `rgba(225,225,215,${0.12 + R() * 0.12})`); mg.addColorStop(1, 'rgba(225,225,215,0)')
-            g.fillStyle = mg; g.save(); g.translate(x, y); g.scale(1, ry / rx); g.beginPath(); g.arc(0, 0, rx, 0, TAU); g.fill(); g.restore()
-          }
-        } },
-      // the near bank: mud, khaki coming up out of the water at a run, a shell landing
-      { depth: 0.55, top: c => c.H * (c.portrait ? 0.7 : 0.66), bottom: c => c.H,
-        paint: ({ g, Lw, H, u, portrait, flicks }) => {
-          const gy = H * (portrait ? 0.97 : 0.95), lip = gy - 24 * u
-          dune(g, Lw, lip, H, '#4d4430', '#2c2619', 8, u, 10)
-          const R = rng(51)
-          for (let i = 0; i < 40; i++) { const x = R() * Lw, y = lip + 14 * u + R() * (H - lip), r = (2 + R() * 4) * u; g.fillStyle = R() < 0.5 ? 'rgba(20,16,8,.35)' : 'rgba(150,140,100,.18)'; g.beginPath(); g.ellipse(x, y, r * 1.8, r * 0.8, 0, 0, TAU); g.fill() }
-          const fk = 6.2 * u
-          const men: [number, number, F.FigKind, boolean, number][] = portrait
-            ? [[0.1, 0, 'rifle', false, 1], [0.32, -12, 'rifleAim', false, 0.94], [0.56, 4, 'rifle', false, 1.04], [0.78, -10, 'bazooka', false, 0.96], [0.95, 2, 'rifle', false, 1]]
-            : [[0.04, 0, 'rifle', false, 1], [0.17, -12, 'rifleAim', false, 0.95], [0.3, 4, 'rifle', false, 1.04], [0.44, -8, 'bazooka', false, 0.98], [0.66, -12, 'mg', true, 0.95], [0.8, 6, 'rifle', false, 1.05], [0.94, -10, 'rifleAim', false, 0.94]]
-          men.sort((a, b) => a[1] - b[1])
-          for (const [fx, dy, kind, prone, sc] of men) {
-            const k = fk * sc, x = Lw * fx, y = gy + dy * u
-            put(g, x, y, k, false, () => F.figure(kind, 'side', prone, kh()))
-            if (kind === 'rifleAim') flicks.push({ x: x + 16 * k, y: y - 8 * k, r: 3 * k })
-            if (kind === 'mg') flicks.push({ x: x + 15 * k, y: y - 3 * k, r: 3.4 * k })
-          }
-          const bx = Lw * (portrait ? 0.66 : 0.55), by = gy - 28 * u
-          burst(g, bx, by, 30 * u)
-          blownApart(g, bx, by, fk * 0.7, kh(), 'rifle', 77)
-        } },
-      // reeds and cattails sliding past right in front of the lens
-      { depth: 0.8, top: c => c.H * 0.6, bottom: c => c.H,
-        paint: ({ g, Lw, H, u }) => {
-          const R = rng(61)
-          for (let x = 0; x < Lw; x += (110 + R() * 190) * u) reeds(g, x, H + 6 * u, (110 + R() * 90) * u, '#1b2116', R)
-        } },
-    ],
-  },
+  swamp: [
+    { depth: 'sky', top: () => 0, bottom: c => c.hz + 40 * c.u,
+      paint: ({ g, C, Lw, u, hz, flicks }) => {
+        const sky = g.createLinearGradient(0, 0, 0, hz + 40 * u)
+        sky.addColorStop(0, C.colours.skyTop); sky.addColorStop(0.45, C.colours.skyMid); sky.addColorStop(0.8, C.colours.skyLow); sky.addColorStop(1, C.colours.horizon)
+        g.fillStyle = sky; g.fillRect(0, 0, Lw, hz + 40 * u)
+        const sx = Lw * 0.26, sy = hz - 6 * u
+        const glow = g.createRadialGradient(sx, sy, 0, sx, sy, 300 * u); glow.addColorStop(0, 'rgba(255,214,160,.55)'); glow.addColorStop(1, 'rgba(255,170,110,0)')
+        g.fillStyle = glow; g.fillRect(0, 0, Lw, hz + 40 * u)
+        g.fillStyle = C.colours.sun; g.beginPath(); g.arc(sx, sy, 30 * u, 0, TAU); g.fill()
+        // a red flare hanging on its smoke trail
+        const fx = Lw * 0.6, fy = hz * 0.3
+        g.strokeStyle = 'rgba(200,190,180,.35)'; g.lineWidth = 3 * u; g.beginPath(); g.moveTo(fx, fy); g.bezierCurveTo(fx - 30 * u, fy + 60 * u, fx - 10 * u, fy + 140 * u, fx - 60 * u, hz); g.stroke()
+        const fg = g.createRadialGradient(fx, fy, 0, fx, fy, 70 * u); fg.addColorStop(0, 'rgba(255,90,60,.5)'); fg.addColorStop(1, 'rgba(255,60,40,0)')
+        g.fillStyle = fg; g.beginPath(); g.arc(fx, fy, 70 * u, 0, TAU); g.fill()
+        flash(g, fx, fy, 6 * u); flicks.push({ x: fx, y: fy, r: 14 * u, hot: true })
+      } },
+    { depth: 'trees', top: c => c.hz - 240 * c.u, bottom: c => c.hz + 34 * c.u,
+      paint: ({ g, C, Lw, u, hz, flicks }) => {
+        const R = rng(5)
+        for (let x = -20 * u; x < Lw + 40 * u; x += (34 + R() * 50) * u) cypress(g, x, hz + 14 * u, (120 + R() * 90) * u, C.colours.treesFar, 'rgba(110,120,110,.6)', R)
+        for (const [fx, h] of [[0.08, 220], [0.47, 180], [0.9, 240]] as const) if (C.look.smoke) smoke(g, Lw * fx, hz + 6 * u, h * u, 22 * u, 1, fx !== 0.47)
+        for (let x = -10 * u; x < Lw + 40 * u; x += (40 + R() * 60) * u) cypress(g, x, hz + 30 * u, (90 + R() * 110) * u, C.colours.treesNear, 'rgba(90,100,88,.7)', R)
+        for (const fx of [0.2, 0.36, 0.71]) flicks.push({ x: Lw * fx, y: hz + 8 * u, r: 9 * u })
+        const haze = g.createLinearGradient(0, hz - 60 * u, 0, hz + 34 * u); haze.addColorStop(0, 'rgba(220,160,120,0)'); haze.addColorStop(1, 'rgba(200,150,120,.35)')
+        g.fillStyle = haze; g.fillRect(0, hz - 60 * u, Lw, 94 * u)
+      } },
+    { depth: 'bank', top: c => c.hz - 120 * c.u, bottom: c => c.hz + 110 * c.u,
+      paint: ({ g, C, Lw, u, hz, portrait, flicks }) => {
+        const wl = hz + 40 * u
+        // the far bank and the water in front of it
+        g.fillStyle = '#2f3026'; g.beginPath(); g.moveTo(0, wl + 2 * u)
+        for (let x = 0; x <= Lw + 40 * u; x += 40 * u) g.lineTo(x, wl - 8 * u - Math.sin(x / (90 * u)) * 5 * u)
+        g.lineTo(Lw, wl + 2 * u); g.closePath(); g.fill()
+        const wg = g.createLinearGradient(0, wl, 0, hz + 110 * u); wg.addColorStop(0, '#7b7a6a'); wg.addColorStop(1, '#4f5c57')
+        g.fillStyle = wg; g.fillRect(0, wl, Lw, 70 * u)
+        const R = rng(17)
+        g.fillStyle = 'rgba(240,190,140,.25)'; for (let i = 0; i < 40; i++) g.fillRect(R() * Lw, wl + 3 * u + R() * 60 * u, (10 + R() * 40) * u, 1.2 * u)
+        stiltHut(g, Lw * 0.14, wl, 1.5 * u, !!C.look.smoke)
+        stiltHut(g, Lw * 0.42, wl, 1.3 * u, false)
+        stiltHut(g, Lw * 0.93, wl, 1.6 * u, !!C.look.smoke)
+        for (const fx of [0.26, 0.31, 0.5, 0.82, 0.86]) {
+          const x = Lw * fx
+          put(g, x, wl - 4 * u, 2.1 * u, true, () => F.figure('rifleAim', 'side', false, ol()))
+          sandbags(g, x - 5 * u, wl - 2 * u, 2.1 * u)
+          flicks.push({ x: x - 34 * u, y: wl - 22 * u, r: 5 * u })
+        }
+        barge(g, Lw * (portrait ? 0.66 : 0.64), wl + 30 * u, 1.5 * u, flicks)
+      } },
+    { depth: 'water', top: c => c.hz + 30 * c.u - taller(c, 'midSize', 90), bottom: c => c.H,
+      paint: ({ g, C, Lw, H, u, hz, portrait, flicks }) => {
+        const top = hz + 60 * u
+        const wg = g.createLinearGradient(0, top, 0, H); wg.addColorStop(0, C.colours.water); wg.addColorStop(0.5, C.colours.waterMid); wg.addColorStop(1, C.colours.waterLow)
+        g.fillStyle = wg; g.fillRect(0, top, Lw, H - top)
+        const R = rng(23)
+        for (let i = 0; i < 90; i++) { const y = top + R() * (H - top), w = (8 + R() * 50) * u * (0.5 + (y - top) / (H - top)); g.fillStyle = R() < 0.6 ? 'rgba(230,180,140,.16)' : 'rgba(10,20,18,.25)'; g.fillRect(R() * Lw, y, w, 1.4 * u) }
+        for (let i = 0; i < 14; i++) { g.fillStyle = 'rgba(70,96,52,.7)'; g.beginPath(); g.ellipse(R() * Lw, top + 30 * u + R() * (H - top) * 0.5, (6 + R() * 8) * u, (2 + R() * 2) * u, 0, 0.3, TAU - 0.1); g.fill() }
+        g.lineCap = 'round'
+        tracer(g, Lw * 0.15, top + 70 * u, Lw * 0.3, hz + 30 * u, '#ffe3a0', u)
+        tracer(g, Lw * 0.4, top + 60 * u, Lw * 0.62, hz + 36 * u, '#ffe3a0', u)
+        tracer(g, Lw * 0.74, top + 64 * u, Lw * 0.86, hz + 30 * u, '#ffe3a0', u)
+        tracer(g, Lw * 0.55, hz + 46 * u, Lw * 0.36, top + 60 * u, '#ff9b6a', u)
+        tracer(g, Lw * 0.9, hz + 40 * u, Lw * 0.72, top + 74 * u, '#ff9b6a', u)
+        const k = 3.2 * u * C.look.midSize, gy = top + (portrait ? 95 : 80) * u
+        splash(g, Lw * 0.5, gy - 6 * u, 20 * u, 3)
+        assaultBoat(g, Lw * 0.3, gy + 4 * u, k, flicks)
+        const men: [number, number, F.FigKind][] = [[0.06, 2, 'rifle'], [0.14, -6, 'rifleAim'], [0.58, -2, 'rifle'], [0.67, 4, 'mg'], [0.77, -4, 'rifleAim'], [0.87, 2, 'rifle'], [0.96, -3, 'rifle']]
+        for (const [fx, d, kind] of men) {
+          const x = Lw * fx, y = gy + d * u
+          wading(g, x, y, k, kind, kh(), kind === 'mg' ? 9 : 11)
+          if (kind === 'rifleAim') flicks.push({ x: x + 16 * k, y: y - 8 * k, r: 3 * k })
+          if (kind === 'mg') flicks.push({ x: x + 15 * k, y: y - 4 * k, r: 3.4 * k })
+        }
+        splash(g, Lw * 0.82, gy + 8 * u, 15 * u, 9)
+      } },
+    // morning mist lying on the water: drifts a little faster than the water under it
+    { depth: 'mist', top: c => c.hz - 30 * c.u, bottom: c => c.hz + 200 * c.u,
+      paint: ({ g, C, Lw, u, hz }) => {
+        const R = rng(41)
+        for (let i = 0; i < 46 * C.look.mist!; i++) {
+          const x = R() * Lw, y = hz + (10 + R() * 150) * u, rx = (60 + R() * 140) * u, ry = (8 + R() * 16) * u
+          const mg = g.createRadialGradient(x, y, 0, x, y, rx); mg.addColorStop(0, `rgba(225,225,215,${0.12 + R() * 0.12})`); mg.addColorStop(1, 'rgba(225,225,215,0)')
+          g.fillStyle = mg; g.save(); g.translate(x, y); g.scale(1, ry / rx); g.beginPath(); g.arc(0, 0, rx, 0, TAU); g.fill(); g.restore()
+        }
+      } },
+    // the near bank: mud, khaki coming up out of the water at a run, a shell landing
+    { depth: 'shore', top: nearTop, bottom: c => c.H,
+      paint: ({ g, C, Lw, H, u, portrait, flicks }) => {
+        const gy = H * (portrait ? 0.97 : 0.95), lip = gy - 24 * u
+        dune(g, Lw, lip, H, C.colours.shore, C.colours.shoreShade, 8, u, 10)
+        const R = rng(51)
+        for (let i = 0; i < 40; i++) { const x = R() * Lw, y = lip + 14 * u + R() * (H - lip), r = (2 + R() * 4) * u; g.fillStyle = R() < 0.5 ? 'rgba(20,16,8,.35)' : 'rgba(150,140,100,.18)'; g.beginPath(); g.ellipse(x, y, r * 1.8, r * 0.8, 0, 0, TAU); g.fill() }
+        const fk = 6.2 * u * C.look.nearSize
+        const men: [number, number, F.FigKind, boolean, number][] = portrait
+          ? [[0.1, 0, 'rifle', false, 1], [0.32, -12, 'rifleAim', false, 0.94], [0.56, 4, 'rifle', false, 1.04], [0.78, -10, 'bazooka', false, 0.96], [0.95, 2, 'rifle', false, 1]]
+          : [[0.04, 0, 'rifle', false, 1], [0.17, -12, 'rifleAim', false, 0.95], [0.3, 4, 'rifle', false, 1.04], [0.44, -8, 'bazooka', false, 0.98], [0.66, -12, 'mg', true, 0.95], [0.8, 6, 'rifle', false, 1.05], [0.94, -10, 'rifleAim', false, 0.94]]
+        men.sort((a, b) => a[1] - b[1])
+        for (const [fx, dy, kind, prone, sc] of men) {
+          const k = fk * sc, x = Lw * fx, y = gy + dy * u
+          put(g, x, y, k, false, () => F.figure(kind, 'side', prone, kh()))
+          if (kind === 'rifleAim') flicks.push({ x: x + 16 * k, y: y - 8 * k, r: 3 * k })
+          if (kind === 'mg') flicks.push({ x: x + 15 * k, y: y - 3 * k, r: 3.4 * k })
+        }
+        const bx = Lw * (portrait ? 0.66 : 0.55), by = gy - 28 * u
+        burst(g, bx, by, 30 * u)
+        blownApart(g, bx, by, fk * 0.7, kh(), 'rifle', 77)
+      } },
+    // reeds and cattails sliding past right in front of the lens
+    { depth: 'reeds', top: c => c.H * 0.6, bottom: c => c.H,
+      paint: ({ g, C, Lw, H, u }) => {
+        const R = rng(61)
+        for (let x = 0; x < Lw; x += (110 + R() * 190) * u) reeds(g, x, H + 6 * u, (110 + R() * 90) * u, C.colours.reeds, R)
+      } },
+  ],
   // The high pass in a snow squall: grey peaks, pine ridges, a cable car line strung over the gorge, an olive
   // bunker on the ridge and a tank on the switchback; khaki climbing the snowfield toward them.
-  alpine: {
-    horizon: 0.46, horizonPhone: 0.38, sweep: 0.9, sky: '#5d6c7c',
-    layers: [
-      { depth: 0.04, top: () => 0, bottom: c => c.hz + 40 * c.u,
-        paint: ({ g, Lw, u, hz }) => {
-          const sky = g.createLinearGradient(0, 0, 0, hz + 40 * u)
-          sky.addColorStop(0, '#46546a'); sky.addColorStop(0.55, '#8a97a6'); sky.addColorStop(1, '#d9d2cc')
-          g.fillStyle = sky; g.fillRect(0, 0, Lw, hz + 40 * u)
-          const sx = Lw * 0.7, sy = hz * 0.35
-          const glow = g.createRadialGradient(sx, sy, 0, sx, sy, 260 * u); glow.addColorStop(0, 'rgba(255,250,235,.6)'); glow.addColorStop(1, 'rgba(255,250,235,0)')
-          g.fillStyle = glow; g.fillRect(0, 0, Lw, hz + 40 * u)
-          g.fillStyle = 'rgba(255,252,240,.85)'; g.beginPath(); g.arc(sx, sy, 24 * u, 0, TAU); g.fill()
-        } },
-      { depth: 0.08, top: c => c.hz - 300 * c.u, bottom: c => c.hz + 30 * c.u,
-        paint: ({ g, Lw, u, hz }) => {
-          peaks(g, Lw, hz + 30 * u, hz - 290 * u, '#7d8794', '#eef1f4', 3, u)
-          peaks(g, Lw, hz + 30 * u, hz - 170 * u, '#5c6672', '#dfe5ea', 8, u)
-          const haze = g.createLinearGradient(0, hz - 80 * u, 0, hz + 30 * u); haze.addColorStop(0, 'rgba(220,226,232,0)'); haze.addColorStop(1, 'rgba(220,226,232,.55)')
-          g.fillStyle = haze; g.fillRect(0, hz - 80 * u, Lw, 110 * u)
-        } },
-      { depth: 0.17, top: c => c.hz - 170 * c.u, bottom: c => c.hz + 110 * c.u,
-        paint: ({ g, Lw, u, hz, portrait, flicks }) => {
-          // the far ridge: snow slope, pines, the olive bunker and the cable car line
-          const ry = hz + 20 * u
-          g.fillStyle = '#c9d1d8'; g.beginPath(); g.moveTo(0, hz + 110 * u); g.lineTo(0, ry + 30 * u)
-          for (let x = 0; x <= Lw + 60 * u; x += 60 * u) g.lineTo(x, ry - Math.sin(x / (260 * u)) * 26 * u - (x / Lw) * 40 * u)
-          g.lineTo(Lw, hz + 110 * u); g.closePath(); g.fill()
-          const R = rng(13)
-          for (let x = 0; x < Lw; x += (14 + R() * 26) * u) { const y = ry - Math.sin(x / (260 * u)) * 26 * u - (x / Lw) * 40 * u + 6 * u; if (R() < 0.7) pine(g, x, y + R() * 10 * u, (36 + R() * 30) * u, '#3d4a44', 'rgba(240,244,248,.85)') }
-          // cable car: two towers, a sagging line, the car hanging mid-span
-          const t1 = Lw * 0.08, t2 = Lw * 0.62, ty = hz - 120 * u
-          g.strokeStyle = '#2b2f33'; g.lineWidth = 3 * u
-          for (const tx of [t1, t2]) { g.beginPath(); g.moveTo(tx - 8 * u, hz + 20 * u); g.lineTo(tx, ty); g.lineTo(tx + 8 * u, hz + 20 * u); g.stroke(); g.fillRect(tx - 10 * u, ty - 3 * u, 20 * u, 5 * u) }
-          g.lineWidth = 1.4 * u; g.beginPath(); g.moveTo(t1, ty); g.quadraticCurveTo((t1 + t2) / 2, ty + 70 * u, t2, ty); g.stroke()
-          g.beginPath(); g.moveTo(t2, ty); g.quadraticCurveTo(Lw * 0.85, ty + 40 * u, Lw + 20 * u, ty - 20 * u); g.stroke()
-          const cx = t1 + (t2 - t1) * 0.36, cy = ty + 70 * u * 0.46 * 2 * 0.5 * 1.95
-          g.beginPath(); g.moveTo(cx, cy - 26 * u); g.lineTo(cx, cy - 8 * u); g.stroke()
-          g.fillStyle = '#9b2f22'; g.beginPath(); g.roundRect(cx - 14 * u, cy - 8 * u, 28 * u, 20 * u, 4 * u); g.fill()
-          g.fillStyle = '#d9e2e8'; g.fillRect(cx - 10 * u, cy - 4 * u, 8 * u, 7 * u); g.fillRect(cx + 2 * u, cy - 4 * u, 8 * u, 7 * u)
-          // the bunker on the ridge, firing
-          const bx = Lw * (portrait ? 0.74 : 0.72), by = ry - 30 * u
-          g.fillStyle = '#6e7066'; g.beginPath(); g.moveTo(bx - 40 * u, by + 14 * u); g.lineTo(bx - 32 * u, by - 10 * u); g.lineTo(bx + 34 * u, by - 10 * u); g.lineTo(bx + 42 * u, by + 14 * u); g.closePath(); g.fill()
-          g.fillStyle = '#eef1f4'; g.fillRect(bx - 34 * u, by - 14 * u, 68 * u, 5 * u)
-          g.fillStyle = '#17181a'; g.fillRect(bx - 22 * u, by - 3 * u, 44 * u, 5 * u)
-          flicks.push({ x: bx - 14 * u, y: by - 1 * u, r: 7 * u }, { x: bx + 10 * u, y: by - 1 * u, r: 7 * u })
-          // the switchback road and an olive tank on it
-          g.strokeStyle = 'rgba(120,110,100,.5)'; g.lineWidth = 7 * u; g.beginPath(); g.moveTo(Lw * 0.3, hz + 100 * u); g.lineTo(Lw * 0.5, hz + 50 * u); g.lineTo(Lw * 0.38, hz + 30 * u); g.lineTo(Lw * 0.56, ry - 6 * u); g.stroke()
-          put(g, Lw * 0.47, hz + 40 * u, 1.9 * u, false, () => F.drawTank(Math.PI - 0.3, Math.PI - 0.1, ol(), 0, 0))
-          flicks.push({ x: Lw * 0.47 - 44 * u, y: hz + 28 * u, r: 8 * u })
-          for (const fx of [0.2, 0.25, 0.86, 0.92]) { const x = Lw * fx, y = ry - Math.sin(x / (260 * u)) * 26 * u - (x / Lw) * 40 * u + 4 * u; put(g, x, y, 2 * u, true, () => F.figure('rifleAim', 'side', false, ol())); flicks.push({ x: x - 32 * u, y: y - 16 * u, r: 4.5 * u }) }
-        } },
-      { depth: 0.32, top: c => c.hz + 40 * c.u, bottom: c => c.H,
-        paint: ({ g, Lw, H, u, hz, portrait, flicks }) => {
-          const top = hz + 80 * u
-          const sg = g.createLinearGradient(0, top - 20 * u, 0, H); sg.addColorStop(0, '#eef2f5'); sg.addColorStop(1, '#aab6c2')
-          g.fillStyle = sg; g.beginPath(); g.moveTo(0, H); g.lineTo(0, top + 40 * u)
-          for (let x = 0; x <= Lw + 60 * u; x += 60 * u) g.lineTo(x, top + 40 * u - (x / Lw) * 60 * u - Math.sin(x / (180 * u)) * 10 * u)
-          g.lineTo(Lw, H); g.closePath(); g.fill()
-          const R = rng(29)
-          for (let i = 0; i < 60; i++) { g.fillStyle = R() < 0.5 ? 'rgba(120,135,150,.25)' : 'rgba(255,255,255,.6)'; g.beginPath(); g.ellipse(R() * Lw, top + 40 * u + R() * (H - top), (6 + R() * 26) * u, (1.5 + R() * 3) * u, 0, 0, TAU); g.fill() }
-          for (let i = 0; i < 6; i++) { const x = R() * Lw, y = top + 50 * u + R() * (H - top) * 0.4; g.fillStyle = '#5b5a55'; g.beginPath(); g.ellipse(x, y, (10 + R() * 14) * u, (5 + R() * 5) * u, 0, Math.PI, 0); g.fill(); g.fillStyle = '#f4f6f8'; g.beginPath(); g.ellipse(x, y - 4 * u, (8 + R() * 10) * u, 3 * u, 0, Math.PI, 0); g.fill() }
-          g.lineCap = 'round'
-          tracer(g, Lw * 0.12, top + 70 * u, Lw * 0.22, hz + 10 * u, '#ffe3a0', u)
-          tracer(g, Lw * 0.4, top + 60 * u, Lw * 0.7, hz - 10 * u, '#ffe3a0', u)
-          tracer(g, Lw * 0.72, hz, Lw * 0.5, top + 60 * u, '#ff9b6a', u)
-          tracer(g, Lw * 0.88, hz + 10 * u, Lw * 0.8, top + 70 * u, '#ff9b6a', u)
-          const k = 3.2 * u, gy = top + (portrait ? 95 : 80) * u
-          const men: [number, number, F.FigKind, boolean][] = [[0.05, 6, 'rifle', false], [0.15, -2, 'rifleAim', false], [0.27, 4, 'mg', true], [0.4, -6, 'rifle', false], [0.52, 2, 'bazooka', false], [0.64, -4, 'rifle', false], [0.78, 0, 'rifleAim', false], [0.9, -6, 'rifle', false]]
-          for (const [fx, d, kind, prone] of men) {
-            const x = Lw * fx, y = gy + d * u - (fx * 50) * u
-            put(g, x, y, k, false, () => F.figure(kind, 'side', prone, kh()))
-            g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.ellipse(x, y + 1 * u, 9 * k, 1.6 * k, 0, 0, Math.PI); g.fill()
-            if (kind === 'rifleAim') flicks.push({ x: x + 16 * k, y: y - 8 * k, r: 3 * k })
-            if (kind === 'mg') flicks.push({ x: x + 15 * k, y: y - 3 * k, r: 3.4 * k })
-          }
-          burst(g, Lw * 0.58, gy - 40 * u, 26 * u)
-          squall(g, Lw, Lw * 0 + gy - 70 * u, gy - 20 * u, 30, u, 4, 2)
-        } },
-      { depth: 0.55, top: c => c.H * (c.portrait ? 0.7 : 0.66), bottom: c => c.H,
-        paint: ({ g, Lw, H, u, portrait, flicks }) => {
-          const gy = H * (portrait ? 0.97 : 0.95), lip = gy - 24 * u
-          dune(g, Lw, lip, H, '#f2f5f7', '#b5c1cc', 8, u, 10)
-          const fk = 6.2 * u
-          const men: [number, number, F.FigKind, boolean, number][] = portrait
-            ? [[0.1, 0, 'rifle', false, 1], [0.32, -12, 'rifleAim', false, 0.94], [0.56, 4, 'flame', false, 1.04], [0.78, -10, 'rifle', false, 0.96], [0.95, 2, 'rifle', false, 1]]
-            : [[0.04, 0, 'rifle', false, 1], [0.17, -12, 'rifleAim', false, 0.95], [0.3, 4, 'rifle', false, 1.04], [0.44, -8, 'bazooka', false, 0.98], [0.62, -12, 'flame', false, 0.95], [0.8, 6, 'rifle', false, 1.05], [0.94, -10, 'rifleAim', false, 0.94]]
-          men.sort((a, b) => a[1] - b[1])
-          for (const [fx, dy, kind, prone, sc] of men) {
-            const k = fk * sc, x = Lw * fx, y = gy + dy * u
-            put(g, x, y, k, false, () => F.figure(kind, 'side', prone, kh()))
-            if (kind === 'rifleAim') flicks.push({ x: x + 16 * k, y: y - 8 * k, r: 3 * k })
-          }
-          const bx = Lw * (portrait ? 0.66 : 0.52), by = gy - 28 * u
-          burst(g, bx, by, 30 * u)
-          blownApart(g, bx, by, fk * 0.7, kh(), 'rifle', 77)
-        } },
-      { depth: 0.8, top: c => c.H * 0.5, bottom: c => c.H,
-        paint: ({ g, Lw, H, u }) => {
-          const R = rng(61)
-          for (let x = R() * 200 * u; x < Lw; x += (420 + R() * 380) * u) pine(g, x, H + 60 * u, (190 + R() * 110) * u, '#1d2622', 'rgba(230,236,242,.9)')
-        } },
-      // the squall: snow streaking past the lens, faster than anything else
-      { depth: 1.3, top: () => 0, bottom: c => c.H,
-        paint: ({ g, Lw, H, u }) => { squall(g, Lw, 0, H, 260, u, 71, 1); squall(g, Lw, 0, H, 40, u, 72, 2.4) } },
-    ],
-  },
+  alpine: [
+    { depth: 'sky', top: () => 0, bottom: c => c.hz + 40 * c.u,
+      paint: ({ g, C, Lw, u, hz }) => {
+        const sky = g.createLinearGradient(0, 0, 0, hz + 40 * u)
+        sky.addColorStop(0, C.colours.skyTop); sky.addColorStop(0.55, C.colours.skyMid); sky.addColorStop(1, C.colours.horizon)
+        g.fillStyle = sky; g.fillRect(0, 0, Lw, hz + 40 * u)
+        const sx = Lw * 0.7, sy = hz * 0.35
+        const glow = g.createRadialGradient(sx, sy, 0, sx, sy, 260 * u); glow.addColorStop(0, 'rgba(255,250,235,.6)'); glow.addColorStop(1, 'rgba(255,250,235,0)')
+        g.fillStyle = glow; g.fillRect(0, 0, Lw, hz + 40 * u)
+        g.fillStyle = rgba(C.colours.sun, 0.85); g.beginPath(); g.arc(sx, sy, 24 * u, 0, TAU); g.fill()
+      } },
+    { depth: 'peaks', top: c => c.hz - 300 * c.u, bottom: c => c.hz + 30 * c.u,
+      paint: ({ g, C, Lw, u, hz }) => {
+        peaks(g, Lw, hz + 30 * u, hz - 290 * u, C.colours.peaksFar, '#eef1f4', 3, u)
+        peaks(g, Lw, hz + 30 * u, hz - 170 * u, C.colours.peaksNear, '#dfe5ea', 8, u)
+        const haze = g.createLinearGradient(0, hz - 80 * u, 0, hz + 30 * u); haze.addColorStop(0, 'rgba(220,226,232,0)'); haze.addColorStop(1, 'rgba(220,226,232,.55)')
+        g.fillStyle = haze; g.fillRect(0, hz - 80 * u, Lw, 110 * u)
+      } },
+    { depth: 'ridge', top: c => c.hz - 170 * c.u, bottom: c => c.hz + 110 * c.u,
+      paint: ({ g, C, Lw, u, hz, portrait, flicks }) => {
+        // the far ridge: snow slope, pines, the olive bunker and the cable car line
+        const ry = hz + 20 * u
+        g.fillStyle = C.colours.ridgeSnow; g.beginPath(); g.moveTo(0, hz + 110 * u); g.lineTo(0, ry + 30 * u)
+        for (let x = 0; x <= Lw + 60 * u; x += 60 * u) g.lineTo(x, ry - Math.sin(x / (260 * u)) * 26 * u - (x / Lw) * 40 * u)
+        g.lineTo(Lw, hz + 110 * u); g.closePath(); g.fill()
+        const R = rng(13)
+        for (let x = 0; x < Lw; x += (14 + R() * 26) * u) { const y = ry - Math.sin(x / (260 * u)) * 26 * u - (x / Lw) * 40 * u + 6 * u; if (R() < 0.7) pine(g, x, y + R() * 10 * u, (36 + R() * 30) * u, C.colours.ridgePines, 'rgba(240,244,248,.85)') }
+        // cable car: two towers, a sagging line, the car hanging mid-span
+        const t1 = Lw * 0.08, t2 = Lw * 0.62, ty = hz - 120 * u
+        g.strokeStyle = '#2b2f33'; g.lineWidth = 3 * u
+        for (const tx of [t1, t2]) { g.beginPath(); g.moveTo(tx - 8 * u, hz + 20 * u); g.lineTo(tx, ty); g.lineTo(tx + 8 * u, hz + 20 * u); g.stroke(); g.fillRect(tx - 10 * u, ty - 3 * u, 20 * u, 5 * u) }
+        g.lineWidth = 1.4 * u; g.beginPath(); g.moveTo(t1, ty); g.quadraticCurveTo((t1 + t2) / 2, ty + 70 * u, t2, ty); g.stroke()
+        g.beginPath(); g.moveTo(t2, ty); g.quadraticCurveTo(Lw * 0.85, ty + 40 * u, Lw + 20 * u, ty - 20 * u); g.stroke()
+        const cx = t1 + (t2 - t1) * 0.36, cy = ty + 70 * u * 0.46 * 2 * 0.5 * 1.95
+        g.beginPath(); g.moveTo(cx, cy - 26 * u); g.lineTo(cx, cy - 8 * u); g.stroke()
+        g.fillStyle = '#9b2f22'; g.beginPath(); g.roundRect(cx - 14 * u, cy - 8 * u, 28 * u, 20 * u, 4 * u); g.fill()
+        g.fillStyle = '#d9e2e8'; g.fillRect(cx - 10 * u, cy - 4 * u, 8 * u, 7 * u); g.fillRect(cx + 2 * u, cy - 4 * u, 8 * u, 7 * u)
+        // the bunker on the ridge, firing
+        const bx = Lw * (portrait ? 0.74 : 0.72), by = ry - 30 * u
+        g.fillStyle = '#6e7066'; g.beginPath(); g.moveTo(bx - 40 * u, by + 14 * u); g.lineTo(bx - 32 * u, by - 10 * u); g.lineTo(bx + 34 * u, by - 10 * u); g.lineTo(bx + 42 * u, by + 14 * u); g.closePath(); g.fill()
+        g.fillStyle = '#eef1f4'; g.fillRect(bx - 34 * u, by - 14 * u, 68 * u, 5 * u)
+        g.fillStyle = '#17181a'; g.fillRect(bx - 22 * u, by - 3 * u, 44 * u, 5 * u)
+        flicks.push({ x: bx - 14 * u, y: by - 1 * u, r: 7 * u }, { x: bx + 10 * u, y: by - 1 * u, r: 7 * u })
+        // the switchback road and an olive tank on it
+        g.strokeStyle = 'rgba(120,110,100,.5)'; g.lineWidth = 7 * u; g.beginPath(); g.moveTo(Lw * 0.3, hz + 100 * u); g.lineTo(Lw * 0.5, hz + 50 * u); g.lineTo(Lw * 0.38, hz + 30 * u); g.lineTo(Lw * 0.56, ry - 6 * u); g.stroke()
+        put(g, Lw * 0.47, hz + 40 * u, 1.9 * u, false, () => F.drawTank(Math.PI - 0.3, Math.PI - 0.1, ol(), 0, 0))
+        flicks.push({ x: Lw * 0.47 - 44 * u, y: hz + 28 * u, r: 8 * u })
+        for (const fx of [0.2, 0.25, 0.86, 0.92]) { const x = Lw * fx, y = ry - Math.sin(x / (260 * u)) * 26 * u - (x / Lw) * 40 * u + 4 * u; put(g, x, y, 2 * u, true, () => F.figure('rifleAim', 'side', false, ol())); flicks.push({ x: x - 32 * u, y: y - 16 * u, r: 4.5 * u }) }
+      } },
+    { depth: 'snowfield', top: c => c.hz + 40 * c.u - taller(c, 'midSize', 90), bottom: c => c.H,
+      paint: ({ g, C, Lw, H, u, hz, portrait, flicks }) => {
+        const top = hz + 80 * u
+        const sg = g.createLinearGradient(0, top - 20 * u, 0, H); sg.addColorStop(0, C.colours.snow); sg.addColorStop(1, C.colours.snowShade)
+        g.fillStyle = sg; g.beginPath(); g.moveTo(0, H); g.lineTo(0, top + 40 * u)
+        for (let x = 0; x <= Lw + 60 * u; x += 60 * u) g.lineTo(x, top + 40 * u - (x / Lw) * 60 * u - Math.sin(x / (180 * u)) * 10 * u)
+        g.lineTo(Lw, H); g.closePath(); g.fill()
+        const R = rng(29)
+        for (let i = 0; i < 60; i++) { g.fillStyle = R() < 0.5 ? 'rgba(120,135,150,.25)' : 'rgba(255,255,255,.6)'; g.beginPath(); g.ellipse(R() * Lw, top + 40 * u + R() * (H - top), (6 + R() * 26) * u, (1.5 + R() * 3) * u, 0, 0, TAU); g.fill() }
+        for (let i = 0; i < 6; i++) { const x = R() * Lw, y = top + 50 * u + R() * (H - top) * 0.4; g.fillStyle = '#5b5a55'; g.beginPath(); g.ellipse(x, y, (10 + R() * 14) * u, (5 + R() * 5) * u, 0, Math.PI, 0); g.fill(); g.fillStyle = '#f4f6f8'; g.beginPath(); g.ellipse(x, y - 4 * u, (8 + R() * 10) * u, 3 * u, 0, Math.PI, 0); g.fill() }
+        g.lineCap = 'round'
+        tracer(g, Lw * 0.12, top + 70 * u, Lw * 0.22, hz + 10 * u, '#ffe3a0', u)
+        tracer(g, Lw * 0.4, top + 60 * u, Lw * 0.7, hz - 10 * u, '#ffe3a0', u)
+        tracer(g, Lw * 0.72, hz, Lw * 0.5, top + 60 * u, '#ff9b6a', u)
+        tracer(g, Lw * 0.88, hz + 10 * u, Lw * 0.8, top + 70 * u, '#ff9b6a', u)
+        const k = 3.2 * u * C.look.midSize, gy = top + (portrait ? 95 : 80) * u
+        const men: [number, number, F.FigKind, boolean][] = [[0.05, 6, 'rifle', false], [0.15, -2, 'rifleAim', false], [0.27, 4, 'mg', true], [0.4, -6, 'rifle', false], [0.52, 2, 'bazooka', false], [0.64, -4, 'rifle', false], [0.78, 0, 'rifleAim', false], [0.9, -6, 'rifle', false]]
+        for (const [fx, d, kind, prone] of men) {
+          const x = Lw * fx, y = gy + d * u - (fx * 50) * u
+          put(g, x, y, k, false, () => F.figure(kind, 'side', prone, kh()))
+          g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.ellipse(x, y + 1 * u, 9 * k, 1.6 * k, 0, 0, Math.PI); g.fill()
+          if (kind === 'rifleAim') flicks.push({ x: x + 16 * k, y: y - 8 * k, r: 3 * k })
+          if (kind === 'mg') flicks.push({ x: x + 15 * k, y: y - 3 * k, r: 3.4 * k })
+        }
+        burst(g, Lw * 0.58, gy - 40 * u, 26 * u)
+        squall(g, Lw, gy - 70 * u, gy - 20 * u, 30, u, 4, 2)
+      } },
+    { depth: 'slope', top: nearTop, bottom: c => c.H,
+      paint: ({ g, C, Lw, H, u, portrait, flicks }) => {
+        const gy = H * (portrait ? 0.97 : 0.95), lip = gy - 24 * u
+        dune(g, Lw, lip, H, C.colours.slope, C.colours.slopeShade, 8, u, 10)
+        const fk = 6.2 * u * C.look.nearSize
+        const men: [number, number, F.FigKind, boolean, number][] = portrait
+          ? [[0.1, 0, 'rifle', false, 1], [0.32, -12, 'rifleAim', false, 0.94], [0.56, 4, 'flame', false, 1.04], [0.78, -10, 'rifle', false, 0.96], [0.95, 2, 'rifle', false, 1]]
+          : [[0.04, 0, 'rifle', false, 1], [0.17, -12, 'rifleAim', false, 0.95], [0.3, 4, 'rifle', false, 1.04], [0.44, -8, 'bazooka', false, 0.98], [0.62, -12, 'flame', false, 0.95], [0.8, 6, 'rifle', false, 1.05], [0.94, -10, 'rifleAim', false, 0.94]]
+        men.sort((a, b) => a[1] - b[1])
+        for (const [fx, dy, kind, prone, sc] of men) {
+          const k = fk * sc, x = Lw * fx, y = gy + dy * u
+          put(g, x, y, k, false, () => F.figure(kind, 'side', prone, kh()))
+          if (kind === 'rifleAim') flicks.push({ x: x + 16 * k, y: y - 8 * k, r: 3 * k })
+        }
+        const bx = Lw * (portrait ? 0.66 : 0.52), by = gy - 28 * u
+        burst(g, bx, by, 30 * u)
+        blownApart(g, bx, by, fk * 0.7, kh(), 'rifle', 77)
+      } },
+    { depth: 'pines', top: c => c.H * 0.5, bottom: c => c.H,
+      paint: ({ g, C, Lw, H, u }) => {
+        const R = rng(61)
+        for (let x = R() * 200 * u; x < Lw; x += (420 + R() * 380) * u) pine(g, x, H + 60 * u, (190 + R() * 110) * u, C.colours.pines, 'rgba(230,236,242,.9)')
+      } },
+    // the squall: snow streaking past the lens, faster than anything else
+    { depth: 'squall', top: () => 0, bottom: c => c.H,
+      paint: ({ g, C, Lw, H, u }) => { squall(g, Lw, 0, H, 260 * C.look.snow!, u, 71, 1); squall(g, Lw, 0, H, 40 * C.look.snow!, u, 72, 2.4) } },
+  ],
   // The capital at dusk: a burning skyline under a domed palace hung with the junta's banners; an olive tank
   // behind a barricade at the end of the avenue, men in the windows; khaki pushing up the street.
-  urban: {
-    horizon: 0.52, horizonPhone: 0.44, sweep: 0.9, sky: '#1d1624',
-    layers: [
-      { depth: 0.04, top: () => 0, bottom: c => c.hz + 40 * c.u,
-        paint: ({ g, Lw, u, hz, flicks }) => {
-          const sky = g.createLinearGradient(0, 0, 0, hz + 40 * u)
-          sky.addColorStop(0, '#1d1624'); sky.addColorStop(0.5, '#4b2a3a'); sky.addColorStop(0.85, '#b4533a'); sky.addColorStop(1, '#e48a4a')
-          g.fillStyle = sky; g.fillRect(0, 0, Lw, hz + 40 * u)
-          // searchlights sweeping, frozen
-          for (const [fx, a] of [[0.2, -0.35], [0.55, 0.25], [0.8, -0.15]] as const) {
-            const x = Lw * fx, y = hz, L = hz * 1.1
-            const bg = g.createLinearGradient(x, y, x + Math.sin(a) * L, y - L); bg.addColorStop(0, 'rgba(255,240,200,.28)'); bg.addColorStop(1, 'rgba(255,240,200,0)')
-            g.fillStyle = bg; g.beginPath(); g.moveTo(x - 4 * u, y); g.lineTo(x + Math.sin(a) * L - 40 * u, y - L); g.lineTo(x + Math.sin(a) * L + 40 * u, y - L); g.lineTo(x + 4 * u, y); g.closePath(); g.fill()
+  urban: [
+    { depth: 'sky', top: () => 0, bottom: c => c.hz + 40 * c.u,
+      paint: ({ g, C, Lw, u, hz, flicks }) => {
+        const sky = g.createLinearGradient(0, 0, 0, hz + 40 * u)
+        sky.addColorStop(0, C.colours.skyTop); sky.addColorStop(0.5, C.colours.skyMid); sky.addColorStop(0.85, C.colours.skyLow); sky.addColorStop(1, C.colours.horizon)
+        g.fillStyle = sky; g.fillRect(0, 0, Lw, hz + 40 * u)
+        // searchlights sweeping, frozen
+        for (const [fx, a] of [[0.2, -0.35], [0.55, 0.25], [0.8, -0.15]] as const) {
+          const x = Lw * fx, y = hz, L = hz * 1.1
+          const bg = g.createLinearGradient(x, y, x + Math.sin(a) * L, y - L); bg.addColorStop(0, 'rgba(255,240,200,.28)'); bg.addColorStop(1, 'rgba(255,240,200,0)')
+          g.fillStyle = bg; g.beginPath(); g.moveTo(x - 4 * u, y); g.lineTo(x + Math.sin(a) * L - 40 * u, y - L); g.lineTo(x + Math.sin(a) * L + 40 * u, y - L); g.lineTo(x + 4 * u, y); g.closePath(); g.fill()
+        }
+        const R = rng(3)
+        g.fillStyle = 'rgba(40,24,30,.55)'; for (let i = 0; i < 10; i++) { g.beginPath(); g.arc(Lw * (0.15 + R() * 0.7), hz * (0.12 + R() * 0.3), (4 + R() * 5) * u, 0, TAU); g.fill() }
+        for (const [fx, fy] of [[0.3, 0.2], [0.68, 0.14]]) flicks.push({ x: Lw * fx, y: hz * fy, r: 8 * u })
+      } },
+    { depth: 'skyline', top: c => c.hz - 260 * c.u, bottom: c => c.hz + 30 * c.u,
+      paint: ({ g, C, Lw, u, hz, flicks }) => {
+        const R = rng(11)
+        for (let x = -20 * u; x < Lw; x += (30 + R() * 50) * u) block(g, x, hz + 30 * u, (26 + R() * 40) * u, (60 + R() * 120) * u, C.colours.cityFar, u, R, null, 0.05)
+        // the palace dome, center, with banners
+        const px = Lw * 0.5, py = hz + 30 * u
+        g.fillStyle = C.colours.palace; g.fillRect(px - 110 * u, py - 90 * u, 220 * u, 90 * u)
+        g.fillRect(px - 40 * u, py - 150 * u, 80 * u, 60 * u)
+        g.beginPath(); g.arc(px, py - 150 * u, 46 * u, Math.PI, 0); g.fill()
+        g.fillRect(px - 2 * u, py - 214 * u, 4 * u, 20 * u)
+        for (let i = -4; i <= 4; i++) { g.fillStyle = 'rgba(255,190,120,.35)'; g.fillRect(px + i * 22 * u - 3 * u, py - 80 * u, 6 * u, 60 * u) }
+        for (const dx of [-80, -40, 40, 80]) banner(g, px + dx * u, py - 86 * u, 18 * u, 56 * u)
+        for (const fx of [0.12, 0.3, 0.74, 0.9]) if (C.look.smoke) smoke(g, Lw * fx, hz + 10 * u, 220 * u, 22 * u, 1, true)
+        for (let x = -10 * u; x < Lw; x += (40 + R() * 60) * u) if (Math.abs(x - px) > 130 * u) block(g, x, hz + 30 * u, (30 + R() * 50) * u, (40 + R() * 80) * u, C.colours.cityNear, u, R, flicks, 0.12)
+        const haze = g.createLinearGradient(0, hz - 40 * u, 0, hz + 30 * u); haze.addColorStop(0, 'rgba(228,138,74,0)'); haze.addColorStop(1, 'rgba(228,138,74,.3)')
+        g.fillStyle = haze; g.fillRect(0, hz - 40 * u, Lw, 70 * u)
+      } },
+    { depth: 'avenue', top: c => c.hz - 240 * c.u, bottom: c => c.hz + 120 * c.u,
+      paint: ({ g, C, Lw, u, hz, portrait, flicks }) => {
+        // the avenue: street, side buildings with men in the windows, the barricade and the tank
+        const sy = hz + 30 * u
+        g.fillStyle = C.colours.avenue; g.fillRect(0, sy, Lw, 90 * u)
+        g.fillStyle = 'rgba(255,200,140,.15)'; for (let x = 0; x < Lw; x += 60 * u) g.fillRect(x, sy + 44 * u, 30 * u, 2 * u)
+        const R = rng(19)
+        for (const [fx, w, h] of [[0.02, 120, 210], [0.18, 90, 160], [0.78, 110, 190], [0.92, 130, 230]] as const) {
+          const x = Lw * fx; block(g, x, sy + 4 * u, w * u, h * u, C.colours.buildings, u * 1.4, R, flicks, 0.15)
+          for (let i = 0; i < 2; i++) { const wx = x + (20 + R() * (w - 40)) * u, wy = sy + 4 * u - (50 + R() * (h - 80)) * u; g.fillStyle = '#100c0c'; g.fillRect(wx - 9 * u, wy - 14 * u, 18 * u, 18 * u); put(g, wx, wy + 4 * u, 1.6 * u, true, () => F.figure('rifleAim', 'side', false, ol())); flicks.push({ x: wx - 22 * u, y: wy - 9 * u, r: 4 * u }) }
+          banner(g, x + w * u * 0.5, sy + 4 * u - h * u * 0.85, 16 * u, 48 * u)
+        }
+        // the barricade: sandbags and steel hedgehogs across the street, the tank behind
+        const bx = Lw * (portrait ? 0.6 : 0.55)
+        put(g, bx + 40 * u, sy + 20 * u, 3 * u, false, () => F.drawTank(Math.PI - 0.15, Math.PI - 0.05, ol(), 0, 0))
+        flicks.push({ x: bx - 40 * u, y: sy + 4 * u, r: 12 * u })
+        for (let i = -6; i <= 6; i++) sandbags(g, bx + i * 16 * u, sy + 40 * u, 2 * u)
+        g.strokeStyle = '#1b1a1a'; g.lineWidth = 2.4 * u
+        for (const dx of [-140, -100, 110, 150]) { const x = bx + dx * u, y = sy + 46 * u; g.beginPath(); g.moveTo(x - 10 * u, y); g.lineTo(x + 10 * u, y - 16 * u); g.moveTo(x + 10 * u, y); g.lineTo(x - 10 * u, y - 16 * u); g.moveTo(x, y + 2 * u); g.lineTo(x, y - 18 * u); g.stroke() }
+        for (const dx of [-60, -20, 30]) { put(g, bx + dx * u, sy + 36 * u, 2.2 * u, true, () => F.figure('rifleAim', 'side', false, ol())); flicks.push({ x: bx + dx * u - 36 * u, y: sy + 18 * u, r: 5 * u }) }
+        put(g, bx + 70 * u, sy + 38 * u, 2.2 * u, true, () => F.figure('mg', 'side', true, ol())); flicks.push({ x: bx + 40 * u, y: sy + 32 * u, r: 6 * u })
+      } },
+    { depth: 'street', top: c => c.hz + 70 * c.u - taller(c, 'midSize', 90), bottom: c => c.H,
+      paint: ({ g, C, Lw, H, u, hz, portrait, flicks }) => {
+        const top = hz + 110 * u
+        const sg = g.createLinearGradient(0, top, 0, H); sg.addColorStop(0, C.colours.street); sg.addColorStop(1, C.colours.streetShade)
+        g.fillStyle = sg; g.fillRect(0, top, Lw, H - top)
+        const R = rng(37)
+        for (let i = 0; i < 26; i++) { const x = R() * Lw, y = top + 20 * u + R() * (H - top) * 0.7, w = (10 + R() * 30) * u; g.fillStyle = R() < 0.5 ? '#6e5e56' : '#4a3d38'; g.beginPath(); g.moveTo(x - w, y); g.lineTo(x - w * 0.4, y - w * 0.5); g.lineTo(x + w * 0.3, y - w * 0.3); g.lineTo(x + w, y); g.closePath(); g.fill() }
+        // a burned-out car
+        const cx = Lw * 0.36, cy = top + 60 * u
+        g.fillStyle = '#231b1a'; g.beginPath(); g.roundRect(cx - 40 * u, cy - 18 * u, 80 * u, 18 * u, 4 * u); g.fill(); g.beginPath(); g.roundRect(cx - 22 * u, cy - 32 * u, 44 * u, 16 * u, 6 * u); g.fill()
+        if (C.look.smoke) smoke(g, cx, cy - 30 * u, 120 * u, 14 * u, 2, true)
+        g.lineCap = 'round'
+        tracer(g, Lw * 0.1, top + 70 * u, Lw * 0.45, hz + 50 * u, '#ffe3a0', u)
+        tracer(g, Lw * 0.5, top + 60 * u, Lw * 0.6, hz + 60 * u, '#ffe3a0', u)
+        tracer(g, Lw * 0.6, hz + 60 * u, Lw * 0.32, top + 70 * u, '#ff9b6a', u)
+        tracer(g, Lw * 0.85, hz - 20 * u, Lw * 0.72, top + 74 * u, '#ff9b6a', u)
+        const k = 3.2 * u * C.look.midSize, gy = top + (portrait ? 95 : 80) * u
+        const men: [number, number, F.FigKind, boolean][] = [[0.06, 2, 'rifle', false], [0.16, -4, 'rifleAim', false], [0.27, 4, 'flame', false], [0.48, -2, 'rifle', false], [0.6, 4, 'mg', true], [0.72, -4, 'bazooka', false], [0.86, 2, 'rifleAim', false], [0.96, -3, 'rifle', false]]
+        for (const [fx, d, kind, prone] of men) {
+          const x = Lw * fx, y = gy + d * u
+          put(g, x, y, k, false, () => F.figure(kind, 'side', prone, kh()))
+          if (kind === 'rifleAim') flicks.push({ x: x + 16 * k, y: y - 8 * k, r: 3 * k })
+          if (kind === 'mg') flicks.push({ x: x + 15 * k, y: y - 3 * k, r: 3.4 * k })
+        }
+        burst(g, Lw * 0.4, gy - 20 * u, 26 * u)
+      } },
+    { depth: 'rubble', top: nearTop, bottom: c => c.H,
+      paint: ({ g, C, Lw, H, u, portrait, flicks }) => {
+        const gy = H * (portrait ? 0.97 : 0.95), lip = gy - 24 * u
+        dune(g, Lw, lip, H, C.colours.rubble, C.colours.rubbleShade, 8, u, 8)
+        const R = rng(53)
+        for (let i = 0; i < 30; i++) { const x = R() * Lw, y = lip + 10 * u + R() * (H - lip), w = (4 + R() * 12) * u; g.fillStyle = R() < 0.5 ? '#7a6a60' : '#3a2e2a'; g.fillRect(x, y, w, w * 0.6) }
+        const fk = 6.2 * u * C.look.nearSize
+        const men: [number, number, F.FigKind, boolean, number][] = portrait
+          ? [[0.1, 0, 'rifle', false, 1], [0.32, -12, 'rifleAim', false, 0.94], [0.56, 4, 'rifle', false, 1.04], [0.78, -10, 'bazooka', false, 0.96], [0.95, 2, 'rifle', false, 1]]
+          : [[0.04, 0, 'rifle', false, 1], [0.17, -12, 'rifleAim', false, 0.95], [0.3, 4, 'rifle', false, 1.04], [0.44, -8, 'bazooka', false, 0.98], [0.66, -12, 'mg', true, 0.95], [0.8, 6, 'rifle', false, 1.05], [0.94, -10, 'rifleAim', false, 0.94]]
+        men.sort((a, b) => a[1] - b[1])
+        for (const [fx, dy, kind, prone, sc] of men) {
+          const k = fk * sc, x = Lw * fx, y = gy + dy * u
+          put(g, x, y, k, false, () => F.figure(kind, 'side', prone, kh()))
+          if (kind === 'rifleAim') flicks.push({ x: x + 16 * k, y: y - 8 * k, r: 3 * k })
+          if (kind === 'mg') flicks.push({ x: x + 15 * k, y: y - 3 * k, r: 3.4 * k })
+        }
+        const bx = Lw * (portrait ? 0.66 : 0.55), by = gy - 28 * u
+        burst(g, bx, by, 30 * u)
+        blownApart(g, bx, by, fk * 0.7, kh(), 'rifle', 77)
+      } },
+    // the near ruin: a broken wall edge and a bent lamp post sliding past the lens
+    { depth: 'ruins', top: c => c.H * 0.3, bottom: c => c.H,
+      paint: ({ g, C, Lw, H, u }) => {
+        const R = rng(67)
+        for (let x = R() * 200 * u; x < Lw; x += (380 + R() * 320) * u) {
+          if (R() < 0.5) { // a broken wall stub
+            const w = (50 + R() * 40) * u, h = (120 + R() * 140) * u
+            g.fillStyle = C.colours.ruins; g.beginPath(); g.moveTo(x, H); g.lineTo(x, H - h); g.lineTo(x + w * 0.4, H - h + 20 * u); g.lineTo(x + w * 0.7, H - h - 10 * u); g.lineTo(x + w, H - h * 0.6); g.lineTo(x + w, H); g.closePath(); g.fill()
+          } else { // a lamp post, bent
+            g.strokeStyle = '#151112'; g.lineWidth = 6 * u; g.beginPath(); g.moveTo(x, H); g.lineTo(x, H - 220 * u); g.quadraticCurveTo(x + 4 * u, H - 250 * u, x + 36 * u, H - 236 * u); g.stroke()
+            g.fillStyle = '#151112'; g.beginPath(); g.ellipse(x + 40 * u, H - 232 * u, 10 * u, 5 * u, 0.4, 0, TAU); g.fill()
           }
-          const R = rng(3)
-          g.fillStyle = 'rgba(40,24,30,.55)'; for (let i = 0; i < 10; i++) { g.beginPath(); g.arc(Lw * (0.15 + R() * 0.7), hz * (0.12 + R() * 0.3), (4 + R() * 5) * u, 0, TAU); g.fill() }
-          for (const [fx, fy] of [[0.3, 0.2], [0.68, 0.14]]) flicks.push({ x: Lw * fx, y: hz * fy, r: 8 * u })
-        } },
-      { depth: 0.09, top: c => c.hz - 260 * c.u, bottom: c => c.hz + 30 * c.u,
-        paint: ({ g, Lw, u, hz, flicks }) => {
-          const R = rng(11)
-          for (let x = -20 * u; x < Lw; x += (30 + R() * 50) * u) block(g, x, hz + 30 * u, (26 + R() * 40) * u, (60 + R() * 120) * u, '#3a2a30', u, R, null, 0.05)
-          // the palace dome, center, with banners
-          const px = Lw * 0.5, py = hz + 30 * u
-          g.fillStyle = '#2c2026'; g.fillRect(px - 110 * u, py - 90 * u, 220 * u, 90 * u)
-          g.fillRect(px - 40 * u, py - 150 * u, 80 * u, 60 * u)
-          g.beginPath(); g.arc(px, py - 150 * u, 46 * u, Math.PI, 0); g.fill()
-          g.fillRect(px - 2 * u, py - 214 * u, 4 * u, 20 * u)
-          for (let i = -4; i <= 4; i++) { g.fillStyle = 'rgba(255,190,120,.35)'; g.fillRect(px + i * 22 * u - 3 * u, py - 80 * u, 6 * u, 60 * u) }
-          for (const dx of [-80, -40, 40, 80]) banner(g, px + dx * u, py - 86 * u, 18 * u, 56 * u)
-          for (const fx of [0.12, 0.3, 0.74, 0.9]) smoke(g, Lw * fx, hz + 10 * u, 220 * u, 22 * u, 1, true)
-          for (let x = -10 * u; x < Lw; x += (40 + R() * 60) * u) if (Math.abs(x - px) > 130 * u) block(g, x, hz + 30 * u, (30 + R() * 50) * u, (40 + R() * 80) * u, '#24191f', u, R, flicks, 0.12)
-          const haze = g.createLinearGradient(0, hz - 40 * u, 0, hz + 30 * u); haze.addColorStop(0, 'rgba(228,138,74,0)'); haze.addColorStop(1, 'rgba(228,138,74,.3)')
-          g.fillStyle = haze; g.fillRect(0, hz - 40 * u, Lw, 70 * u)
-        } },
-      { depth: 0.18, top: c => c.hz - 240 * c.u, bottom: c => c.hz + 120 * c.u,
-        paint: ({ g, Lw, u, hz, portrait, flicks }) => {
-          // the avenue: street, side buildings with men in the windows, the barricade and the tank
-          const sy = hz + 30 * u
-          g.fillStyle = '#4a3c38'; g.fillRect(0, sy, Lw, 90 * u)
-          g.fillStyle = 'rgba(255,200,140,.15)'; for (let x = 0; x < Lw; x += 60 * u) g.fillRect(x, sy + 44 * u, 30 * u, 2 * u)
-          const R = rng(19)
-          for (const [fx, w, h] of [[0.02, 120, 210], [0.18, 90, 160], [0.78, 110, 190], [0.92, 130, 230]] as const) {
-            const x = Lw * fx; block(g, x, sy + 4 * u, w * u, h * u, '#3d2e2c', u * 1.4, R, flicks, 0.15)
-            for (let i = 0; i < 2; i++) { const wx = x + (20 + R() * (w - 40)) * u, wy = sy + 4 * u - (50 + R() * (h - 80)) * u; g.fillStyle = '#100c0c'; g.fillRect(wx - 9 * u, wy - 14 * u, 18 * u, 18 * u); put(g, wx, wy + 4 * u, 1.6 * u, true, () => F.figure('rifleAim', 'side', false, ol())); flicks.push({ x: wx - 22 * u, y: wy - 9 * u, r: 4 * u }) }
-            banner(g, x + w * u * 0.5, sy + 4 * u - h * u * 0.85, 16 * u, 48 * u)
-          }
-          // the barricade: sandbags and steel hedgehogs across the street, the tank behind
-          const bx = Lw * (portrait ? 0.6 : 0.55)
-          put(g, bx + 40 * u, sy + 20 * u, 3 * u, false, () => F.drawTank(Math.PI - 0.15, Math.PI - 0.05, ol(), 0, 0))
-          flicks.push({ x: bx - 40 * u, y: sy + 4 * u, r: 12 * u })
-          for (let i = -6; i <= 6; i++) sandbags(g, bx + i * 16 * u, sy + 40 * u, 2 * u)
-          g.strokeStyle = '#1b1a1a'; g.lineWidth = 2.4 * u
-          for (const dx of [-140, -100, 110, 150]) { const x = bx + dx * u, y = sy + 46 * u; g.beginPath(); g.moveTo(x - 10 * u, y); g.lineTo(x + 10 * u, y - 16 * u); g.moveTo(x + 10 * u, y); g.lineTo(x - 10 * u, y - 16 * u); g.moveTo(x, y + 2 * u); g.lineTo(x, y - 18 * u); g.stroke() }
-          for (const dx of [-60, -20, 30]) { put(g, bx + dx * u, sy + 36 * u, 2.2 * u, true, () => F.figure('rifleAim', 'side', false, ol())); flicks.push({ x: bx + dx * u - 36 * u, y: sy + 18 * u, r: 5 * u }) }
-          put(g, bx + 70 * u, sy + 38 * u, 2.2 * u, true, () => F.figure('mg', 'side', true, ol())); flicks.push({ x: bx + 40 * u, y: sy + 32 * u, r: 6 * u })
-        } },
-      { depth: 0.32, top: c => c.hz + 70 * c.u, bottom: c => c.H,
-        paint: ({ g, Lw, H, u, hz, portrait, flicks }) => {
-          const top = hz + 110 * u
-          const sg = g.createLinearGradient(0, top, 0, H); sg.addColorStop(0, '#5a4a44'); sg.addColorStop(1, '#2e2624')
-          g.fillStyle = sg; g.fillRect(0, top, Lw, H - top)
-          const R = rng(37)
-          for (let i = 0; i < 26; i++) { const x = R() * Lw, y = top + 20 * u + R() * (H - top) * 0.7, w = (10 + R() * 30) * u; g.fillStyle = R() < 0.5 ? '#6e5e56' : '#4a3d38'; g.beginPath(); g.moveTo(x - w, y); g.lineTo(x - w * 0.4, y - w * 0.5); g.lineTo(x + w * 0.3, y - w * 0.3); g.lineTo(x + w, y); g.closePath(); g.fill() }
-          // a burned-out car
-          const cx = Lw * 0.36, cy = top + 60 * u
-          g.fillStyle = '#231b1a'; g.beginPath(); g.roundRect(cx - 40 * u, cy - 18 * u, 80 * u, 18 * u, 4 * u); g.fill(); g.beginPath(); g.roundRect(cx - 22 * u, cy - 32 * u, 44 * u, 16 * u, 6 * u); g.fill()
-          smoke(g, cx, cy - 30 * u, 120 * u, 14 * u, 2, true)
-          g.lineCap = 'round'
-          tracer(g, Lw * 0.1, top + 70 * u, Lw * 0.45, hz + 50 * u, '#ffe3a0', u)
-          tracer(g, Lw * 0.5, top + 60 * u, Lw * 0.6, hz + 60 * u, '#ffe3a0', u)
-          tracer(g, Lw * 0.6, hz + 60 * u, Lw * 0.32, top + 70 * u, '#ff9b6a', u)
-          tracer(g, Lw * 0.85, hz - 20 * u, Lw * 0.72, top + 74 * u, '#ff9b6a', u)
-          const k = 3.2 * u, gy = top + (portrait ? 95 : 80) * u
-          const men: [number, number, F.FigKind, boolean][] = [[0.06, 2, 'rifle', false], [0.16, -4, 'rifleAim', false], [0.27, 4, 'flame', false], [0.48, -2, 'rifle', false], [0.6, 4, 'mg', true], [0.72, -4, 'bazooka', false], [0.86, 2, 'rifleAim', false], [0.96, -3, 'rifle', false]]
-          for (const [fx, d, kind, prone] of men) {
-            const x = Lw * fx, y = gy + d * u
-            put(g, x, y, k, false, () => F.figure(kind, 'side', prone, kh()))
-            if (kind === 'rifleAim') flicks.push({ x: x + 16 * k, y: y - 8 * k, r: 3 * k })
-            if (kind === 'mg') flicks.push({ x: x + 15 * k, y: y - 3 * k, r: 3.4 * k })
-          }
-          burst(g, Lw * 0.4, gy - 20 * u, 26 * u)
-        } },
-      { depth: 0.55, top: c => c.H * (c.portrait ? 0.7 : 0.66), bottom: c => c.H,
-        paint: ({ g, Lw, H, u, portrait, flicks }) => {
-          const gy = H * (portrait ? 0.97 : 0.95), lip = gy - 24 * u
-          dune(g, Lw, lip, H, '#5c4c45', '#2a2220', 8, u, 8)
-          const R = rng(53)
-          for (let i = 0; i < 30; i++) { const x = R() * Lw, y = lip + 10 * u + R() * (H - lip), w = (4 + R() * 12) * u; g.fillStyle = R() < 0.5 ? '#7a6a60' : '#3a2e2a'; g.fillRect(x, y, w, w * 0.6) }
-          const fk = 6.2 * u
-          const men: [number, number, F.FigKind, boolean, number][] = portrait
-            ? [[0.1, 0, 'rifle', false, 1], [0.32, -12, 'rifleAim', false, 0.94], [0.56, 4, 'rifle', false, 1.04], [0.78, -10, 'bazooka', false, 0.96], [0.95, 2, 'rifle', false, 1]]
-            : [[0.04, 0, 'rifle', false, 1], [0.17, -12, 'rifleAim', false, 0.95], [0.3, 4, 'rifle', false, 1.04], [0.44, -8, 'bazooka', false, 0.98], [0.66, -12, 'mg', true, 0.95], [0.8, 6, 'rifle', false, 1.05], [0.94, -10, 'rifleAim', false, 0.94]]
-          men.sort((a, b) => a[1] - b[1])
-          for (const [fx, dy, kind, prone, sc] of men) {
-            const k = fk * sc, x = Lw * fx, y = gy + dy * u
-            put(g, x, y, k, false, () => F.figure(kind, 'side', prone, kh()))
-            if (kind === 'rifleAim') flicks.push({ x: x + 16 * k, y: y - 8 * k, r: 3 * k })
-            if (kind === 'mg') flicks.push({ x: x + 15 * k, y: y - 3 * k, r: 3.4 * k })
-          }
-          const bx = Lw * (portrait ? 0.66 : 0.55), by = gy - 28 * u
-          burst(g, bx, by, 30 * u)
-          blownApart(g, bx, by, fk * 0.7, kh(), 'rifle', 77)
-        } },
-      // the near ruin: a broken wall edge and a bent lamp post sliding past the lens
-      { depth: 0.8, top: c => c.H * 0.3, bottom: c => c.H,
-        paint: ({ g, Lw, H, u }) => {
-          const R = rng(67)
-          for (let x = R() * 200 * u; x < Lw; x += (380 + R() * 320) * u) {
-            if (R() < 0.5) { // a broken wall stub
-              const w = (50 + R() * 40) * u, h = (120 + R() * 140) * u
-              g.fillStyle = '#1a1414'; g.beginPath(); g.moveTo(x, H); g.lineTo(x, H - h); g.lineTo(x + w * 0.4, H - h + 20 * u); g.lineTo(x + w * 0.7, H - h - 10 * u); g.lineTo(x + w, H - h * 0.6); g.lineTo(x + w, H); g.closePath(); g.fill()
-            } else { // a lamp post, bent
-              g.strokeStyle = '#151112'; g.lineWidth = 6 * u; g.beginPath(); g.moveTo(x, H); g.lineTo(x, H - 220 * u); g.quadraticCurveTo(x + 4 * u, H - 250 * u, x + 36 * u, H - 236 * u); g.stroke()
-              g.fillStyle = '#151112'; g.beginPath(); g.ellipse(x + 40 * u, H - 232 * u, 10 * u, 5 * u, 0.4, 0, TAU); g.fill()
-            }
-          }
-        } },
-    ],
-  },
+        }
+      } },
+  ],
 }
