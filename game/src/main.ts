@@ -921,26 +921,41 @@ document.addEventListener('visibilitychange', () => {
   }
   if (AUD.ctx && !muPlaying) { if (away) AUD.ctx.suspend().catch(() => {}); else AUD.ctx.resume().catch(() => {}) }
 })
-/** One step back, like the button on screen that does the same. False when there is nothing left to step back from. */
-function stepBack(): boolean {
+/** What Back does right now (the same as the button on screen that steps back), or null when Back should leave the game. */
+function backStep(): (() => void) | null {
   const open = (id: string) => !$(id).hidden
-  if (cinematicPlaying()) { skipCinematic(); return true }
-  if (open('bk')) { $('bk').hidden = true; return true }
-  if (open('cl')) { $('cl').hidden = true; return true }
-  if (open('pf')) { closePause(); return true }
-  if (theater) { leaveTheater(); return true }
-  if (open('end')) { openMissions(); return true }
-  if (open('qm')) { $('qmBack').click(); return true }
-  if (open('brief')) { openMissions(); return true }
-  if (sim && running && !sim.over) { openPause('orders'); return true }
-  return !!(sim?.over && running) // the report is about to open
+  if (cinematicPlaying()) return skipCinematic
+  if (open('bk')) return () => { $('bk').hidden = true }
+  if (open('cl')) return () => { $('cl').hidden = true }
+  if (open('pf')) return closePause
+  if (theater) return () => leaveTheater()
+  if (open('end')) return openMissions
+  if (open('qm')) return () => $('qmBack').click()
+  if (open('brief')) return openMissions
+  if (open('ms') && open('title')) return () => {} // the title is still fading out over the operations
+  if (open('ms')) return skOpen || mrOpen || thOpen || muOpen || ioOpen || stOpen || chOpen
+    ? () => { skOpen = mrOpen = thOpen = muOpen = ioOpen = stOpen = chOpen = false; renderMissions() }
+    : () => { $('ms').hidden = true; openTitle() }
+  if (sim && running) return () => { if (!sim!.over) openPause('orders') } // once it's over, the report is about to open
+  return null
 }
-// Back only reaches the page if there is a history entry to pop, so one spare entry is kept while playing.
-// Not inside the labs' frames, where Back belongs to the lab.
+// Two ways to hear the Back button, because neither is enough alone. Not inside the labs' frames, where Back belongs to the lab.
+// 1. CloseWatcher (Chrome on Android): made for this, and it works time after time. Touch screens only: on a computer it would take Esc.
+// 2. A spare history entry for Back to use up, for browsers without it. Chrome skips entries a page adds without a touch,
+//    so the spare is only ever added during one: re-adding it on Back itself made the second Back close the app.
 if (window.parent === window) {
-  const guard = () => { if (history.state?.kao !== 1) history.pushState({ kao: 1 }, '') }
-  document.addEventListener('click', () => { if ($('title').hidden || titleAwake) guard() })
-  window.addEventListener('popstate', () => { if (history.state?.kao === 1) return; if (stepBack()) guard(); else history.back() })
+  const CW = touchUI ? (window as any).CloseWatcher : undefined
+  let watch: any = null
+  const listen = () => {
+    if (!CW) return
+    if (!backStep()) { watch?.destroy(); watch = null; return }
+    if (watch) return
+    const w = (watch = new CW())
+    w.onclose = () => { if (watch !== w) return; watch = null; backStep()?.(); listen() }
+  }
+  setInterval(listen, 250) // battles end and films finish without a touch
+  document.addEventListener('click', () => { if (backStep() && history.state?.kao !== 1) history.pushState({ kao: 1 }, ''); listen() })
+  window.addEventListener('popstate', () => { if (history.state?.kao === 1) return; const go = backStep(); if (go) { go(); listen() } else history.back() })
 }
 $('pfAbandon').addEventListener('click', () => { if (armed('pfAbandon', 'pause.quit')) { $('pf').hidden = true; paused = false; openMissions() } })
 
