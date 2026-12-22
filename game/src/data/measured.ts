@@ -11,58 +11,168 @@ export interface Measured {
   winTime?: number
 }
 
-export const MEASURED_ON = '2026-12-07'
+export const MEASURED_ON = '2026-12-22'
 export const MEASURED: Record<string, Measured> = {
   "sandbox": {
     "tier": "too hard",
     "win": {
-      "grunts": 0.08333333333333333,
-      "army": 0.6666666666666666,
-      "commander": 0.75
+      "grunts": 0,
+      "army": 0.08333333333333333,
+      "commander": 0.08333333333333333
     }
   },
   "frost": {
-    "tier": "hard",
+    "tier": "too hard",
     "win": {
       "grunts": 0,
-      "army": 0.3333333333333333,
-      "commander": 0.9166666666666666
-    },
-    "winTime": 415
+      "army": 0,
+      "commander": 0.5
+    }
   },
   "c-mudlark": {
     "tier": "medium",
     "win": {
       "grunts": 0,
-      "army": 0.9166666666666666,
-      "commander": 1
+      "army": 0.8333333333333334,
+      "commander": 0.9166666666666666
     },
-    "winTime": 412
+    "winTime": 293
   },
   "c-spillway": {
-    "tier": "too hard",
+    "tier": "medium",
     "win": {
       "grunts": 0,
-      "army": 0.5833333333333334,
-      "commander": 0.75
-    }
+      "army": 1,
+      "commander": 0
+    },
+    "winTime": 291
   },
   "c-brickyard": {
     "tier": "medium",
     "win": {
       "grunts": 0.08333333333333333,
       "army": 1,
-      "commander": 1
+      "commander": 0
     },
-    "winTime": 609
+    "winTime": 299
   },
   "c-wellhead": {
+    "tier": "too hard",
+    "win": {
+      "grunts": 0,
+      "army": 0.5833333333333334,
+      "commander": 0
+    }
+  },
+  "c-tripwire": {
+    "tier": "too hard",
+    "win": {
+      "grunts": 0.16666666666666666,
+      "army": 0.5833333333333334,
+      "commander": 0
+    }
+  },
+  "c-lantern": {
+    "tier": "medium",
+    "win": {
+      "grunts": 0,
+      "army": 0.9166666666666666,
+      "commander": 1
+    },
+    "winTime": 435
+  },
+  "c-undertow": {
+    "tier": "medium",
+    "win": {
+      "grunts": 0,
+      "army": 0.9166666666666666,
+      "commander": 0.6666666666666666
+    },
+    "winTime": 275
+  },
+  "c-breakwire": {
+    "tier": "too hard",
+    "win": {
+      "grunts": 0,
+      "army": 0.4166666666666667,
+      "commander": 0.08333333333333333
+    }
+  },
+  "c-turnstile": {
     "tier": "medium",
     "win": {
       "grunts": 0,
       "army": 1,
       "commander": 1
     },
-    "winTime": 514
+    "winTime": 420
+  },
+  "c-boardwalk": {
+    "tier": "medium",
+    "win": {
+      "grunts": 0,
+      "army": 0.9166666666666666,
+      "commander": 1
+    },
+    "winTime": 535
+  },
+  "c-stopwatch": {
+    "tier": "too hard",
+    "win": {
+      "grunts": 0,
+      "army": 0.4166666666666667,
+      "commander": 0.25
+    }
+  },
+  "c-gully": {
+    "tier": "too hard",
+    "win": {
+      "grunts": 0,
+      "army": 0.25,
+      "commander": 0.25
+    }
+  },
+  "c-alleycat": {
+    "tier": "too hard",
+    "win": {
+      "grunts": 0,
+      "army": 0.6666666666666666,
+      "commander": 0.5833333333333334
+    }
+  },
+  "c-kingfisher": {
+    "tier": "too hard",
+    "win": {
+      "grunts": 0,
+      "army": 0,
+      "commander": 0.25
+    }
+  },
+  "c-stampede": {
+    "tier": "easy",
+    "win": {
+      "grunts": 1,
+      "army": 1,
+      "commander": 1
+    },
+    "winTime": 582
+  },
+  "c-lastlight": {
+    "tier": "hard",
+    "win": {
+      "grunts": 0,
+      "army": 0,
+      "commander": 1
+    },
+    "winTime": 428
+  },
+  "c-reveille": {
+    "tier": "easy",
+    "win": {
+      "grunts": 1,
+      "army": 1,
+      "commander": 1
+    },
+    "winTime": 117
   }
 }
