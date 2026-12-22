@@ -254,7 +254,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
     lines: {
       top: 'Top right', form: 'Form number', title: 'Form title', eyebrowFieldTest: ['Top left, a map no campaign lists', 'biome'], eyebrow: ['Top left, a campaign mission', 'tab', 'num'],
       intelNew: ['Line on the report when a win opens intel', 'name'], secured: 'Stamp after a win', failed: 'Stamp after a loss',
-      holdWon: 'Win on a hold map', holdWonText: 'Line after it', escortWon: 'Win on an escort map', escortWonText: ['Line after it', 'n', 'total'], destroyWon: 'Win on a destroy map', destroyWonText: 'Line after it', surviveWon: 'Win on a survive map', surviveWonText: ['Line after it', 't'],
+      holdWon: 'Win on a hold map', holdWonText: 'Line after it', holdWonQuiet: 'The same, on a map with no enemy waves', escortWon: 'Win on an escort map', escortWonText: ['Line after it', 'n', 'total'], destroyWon: 'Win on a destroy map', destroyWonText: 'Line after it', surviveWon: 'Win on a survive map', surviveWonText: ['Line after it', 't'],
       baseLost: 'Loss: the start area was taken', baseLostText: 'Line after it', convoyLost: 'Loss: too few trucks left', convoyLostText: 'Line after it', reservesLost: 'Loss: no squads and no reserves left', reservesLostText: 'Line after it',
       time: 'Stats line', reservesLeft: 'Stats line', oliveLost: 'Stats line',
       commendations: ['Heading over the ribbons', 'on', 'n'], newBest: ['Pencilled note after a better medal', 'list'], chapterOpen: ['Pencilled note: a chapter opened', 'num', 'tab'], opOpen: ['Pencilled note: an operation opened', 'name'],

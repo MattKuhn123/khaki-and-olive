@@ -735,7 +735,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       if (result === 'win') return g === 'escort' ? { title: ut('report.escortWon'), text: ut('report.escortWonText', { n: convoyOf(sim)!.arrived(), total: m.goal.trucks }) }
         : g === 'destroy' ? { title: ut('report.destroyWon'), text: ut('report.destroyWonText') }
         : g === 'survive' ? { title: ut('report.surviveWon'), text: ut('report.surviveWonText', { t: mmss(m.goal.survive) }) }
-        : { title: ut('report.holdWon'), text: ut('report.holdWonText') }
+        : { title: ut('report.holdWon'), text: forceCount(m) ? ut('report.holdWonText') : ut('report.holdWonQuiet') }
       if (base(sim)?.owner === 'olive') return { title: ut('report.baseLost'), text: ut('report.baseLostText') }
       if (g === 'escort' && convoyOf(sim)!.alive().length < Math.min(m.goal.need, m.goal.trucks)) return { title: ut('report.convoyLost'), text: ut('report.convoyLostText') }
       // the only other way to lose: no squads left and no reserves to send more (Sim.outOfReserves)

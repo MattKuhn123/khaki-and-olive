@@ -35,7 +35,7 @@ export function campaignState(campaigns: Campaign[], built: Set<string>, won: (i
     let allWon = true
     for (const s of c.slots) {
       if (!('mission' in s) || !built.has(s.mission)) continue
-      missions[s.mission] = playtest || (open && allWon) ? 'open' : 'locked'
+      missions[s.mission] = playtest || (open && (allWon || won(s.mission))) ? 'open' : 'locked'
       if (!won(s.mission)) allWon = false
     }
     cleared.push(allWon)
