@@ -1,12 +1,15 @@
-// The music lab: the soundtrack library. Add a song by pasting its BeepBox link, take one out, listen
+// The music lab: the soundtrack library. Add a song by pasting its BeepBox link, edit one by pasting its
+// new link (it keeps its id, so everything that plays it plays the new version), take one out, listen
 // to any of them with the calm <-> combat mix, and say which channels belong to which layer.
 // It only decides what is AVAILABLE. Which song plays where is picked in the map lab (each map's
 // Mission tab) and the title lab. It plays through the game's own MusicDirector, and edits the same
 // THEMES list (data/songs.ts) the game reads, so what you hear ships.
 import './ui/pack' // first: keeps each pack's saves apart (ui/pack.ts)
 import { loadBeepbox, MusicDirector } from './audio/music-director'
-import { beepboxLink, clock, hashOf, SHORT_LOOP_SECONDS, songInfo, type SongInfo } from './audio/song-info'
+import { beepboxLink, carryLayers, clock, hashOf, SHORT_LOOP_SECONDS, songInfo, type SongInfo } from './audio/song-info'
 import { themeId } from './audio/theme'
+import { CINEMATICS } from './data/cinematics'
+import { ENDING } from './data/ending'
 import { MAPS } from './data/maps'
 import { STINGS, THEMES, type LayerName, type Layers, type Theme } from './data/songs'
 import { TITLE } from './data/title'
@@ -37,10 +40,12 @@ function info(hash: string): SongInfo | string {
 }
 
 // ---------------- where each song is used ----------------
-/** Everything that plays this song: the title screen and every map that picks it or falls back to it. */
+/** Everything that plays this song: the title screen, the ending, the chapter films and every map that picks it or falls back to it. */
 function usedBy(id: string): { name: string; picks: boolean }[] {
   const out: { name: string; picks: boolean }[] = []
   if (themeId(TITLE.music.theme, LIVE) === id) out.push({ name: 'the title screen', picks: TITLE.music.theme === id })
+  if (themeId(ENDING.music.theme, LIVE) === id) out.push({ name: 'the ending', picks: ENDING.music.theme === id })
+  for (const c of Object.values(CINEMATICS)) if (themeId(c.music, LIVE) === id) out.push({ name: `the ${c.name} film`, picks: c.music === id })
   for (const m of MAPS.custom) if (themeId(m.music, LIVE) === id) out.push({ name: m.name, picks: m.music === id })
   return out
 }
@@ -96,6 +101,42 @@ function changedNote() {
 }
 function touched() { save(); changedNote() }
 
+// ---------------- editing a song: a new link in the old one's place ----------------
+/** The song whose Edit box is open, what is typed in it, and what was wrong with it. */
+let editing: string | null = null, editText = '', editMsg = ''
+/** What the last replacement did, shown on that song's own card (the top of the page may be out of sight). */
+let swapped: { id: string; text: string } | null = null
+/** The version each song had before it was replaced, so it can be put back. */
+const before = new Map<string, Pick<Theme, 'hash' | 'layers'>>()
+const oldVersion = (id: string) => before.get(id) ?? (DEFAULT[id] && DEFAULT[id].hash !== LIVE[id].hash ? DEFAULT[id] : null)
+function openEdit(id: string | null) {
+  editing = id; editText = ''; editMsg = ''; swapped = null; buildThemes()
+  if (id) document.querySelector<HTMLTextAreaElement>('[data-editlink]')?.focus()
+}
+/** Swaps the song under this id. If it is playing, the new version takes over. */
+function swap(id: string, v: Pick<Theme, 'hash' | 'layers'>, text: string) {
+  LIVE[id].hash = v.hash; LIVE[id].layers = clone(v.layers); touched()
+  editing = null; editText = ''; editMsg = ''; swapped = { id, text }
+  if (playing === id) play(id); else buildThemes()
+}
+function replaceSong(id: string) {
+  const t = LIVE[id], hash = hashOf(editText)
+  let i: SongInfo
+  try { i = songInfo(bb, hash) } catch (e) { editMsg = (e as Error).message; buildThemes(); return }
+  if (hash === t.hash) { editMsg = 'That is the version it already has.'; buildThemes(); return }
+  const twin = Object.values(LIVE).find(o => o.hash === hash)
+  if (twin) { editMsg = `That song is already in the list, as "${twin.name}".`; buildThemes(); return }
+  const was = info(t.hash), old = clone({ hash: t.hash, layers: t.layers })
+  const layers = typeof was === 'string' ? { base: i.channels.map((_, ch) => ch), calm: [], combat: [] } : carryLayers(t.layers, was.channels, i.channels)
+  const same = typeof was !== 'string' && was.channels.length === i.channels.length && was.channels.every((c, ch) => c.drum === i.channels[ch].drum)
+  before.set(id, old)
+  swap(id, { hash, layers }, `Song replaced. ${same ? 'Its channel tags are kept.' : 'It has different channels now, so check their tags below.'} Press Send to game when you are happy with it.`)
+}
+function putBack(id: string) {
+  const v = oldVersion(id); if (!v) return
+  before.delete(id); swap(id, v, 'The version before is back.')
+}
+
 // ---------------- the cards ----------------
 const confirming = new Set<string>()
 function buildThemes() {
@@ -120,8 +161,16 @@ function buildThemes() {
     const sure = confirming.has(id)
     card.innerHTML = `<div class="head"><input class="name" data-name="${id}" value="${esc(t.name)}" aria-label="Song name" maxlength="40"><div class="btns">`
       + `<button class="primary" data-play="${id}">${playing === id ? '■ Stop' : '▶ Play'}</button>` + outBtns(t.hash)
+      + `<button data-edit="${id}" aria-expanded="${editing === id}" title="Replace this song with a new BeepBox link">Edit</button>`
+      + (oldVersion(id) ? `<button data-back="${id}" title="Undo the last replacement of this song">Put old version back</button>` : '')
       + `<button class="danger${sure ? ' sure' : ''}" data-remove="${id}">${sure ? 'Really remove?' : 'Remove'}</button></div></div>`
+      + (editing === id ? `<div class="edit"><textarea data-editlink rows="1" placeholder="Paste the new BeepBox link" aria-label="New BeepBox link for ${esc(t.name)}">${esc(editText)}</textarea>`
+        + '<div class="btns"><button class="primary" data-replace>Replace song</button><button data-cancel>Cancel</button></div>'
+        + (editMsg ? `<p class="warn" role="alert">${esc(editMsg)}</p>` : '')
+        + '<p class="note">Open it in BeepBox, change it there, then paste the new link here. The name, the channel tags and everywhere it plays stay the same.</p></div>' : '')
+      + (swapped?.id === id ? `<p class="done" role="status">${esc(swapped.text)}</p>` : '')
       + `<div class="facts">${facts}</div>${usedHtml}`
+      + (typeof i !== 'string' && ENDING.music.theme === id && i.bars <= ENDING.music.outroFrom ? `<p class="warn">The ending finishes on bar ${ENDING.music.outroFrom + 1} of this song, but it has only ${i.bars} bars. Give it at least ${ENDING.music.outroFrom + 1}.</p>` : '')
       + (sure && named.length ? `<p class="warn">${named.map(esc).join(', ')} pick${named.length === 1 ? 's' : ''} this song. ${named.length === 1 ? 'It plays' : 'They play'} the usual song for ${named.length === 1 ? 'its' : 'their'} ground instead until you pick again.</p>` : '')
       + (sure && Object.keys(LIVE).length === 1 ? '<p class="warn">This is the last song. The game needs at least one, so add another before sending.</p>' : '')
     if (typeof i !== 'string') {
@@ -151,10 +200,15 @@ function buildThemes() {
   wireOut(host)
   host.querySelectorAll<HTMLElement>('[data-play]').forEach(b => b.addEventListener('click', () => { playing === b.dataset.play ? stop() : play(b.dataset.play!) }))
   host.querySelectorAll<HTMLInputElement>('[data-name]').forEach(inp => inp.addEventListener('change', () => { LIVE[inp.dataset.name!].name = inp.value.trim() || LIVE[inp.dataset.name!].name; touched(); buildThemes() }))
+  host.querySelectorAll<HTMLElement>('[data-edit]').forEach(b => b.addEventListener('click', () => openEdit(editing === b.dataset.edit ? null : b.dataset.edit!)))
+  host.querySelectorAll<HTMLElement>('[data-back]').forEach(b => b.addEventListener('click', () => putBack(b.dataset.back!)))
+  host.querySelector<HTMLTextAreaElement>('[data-editlink]')?.addEventListener('input', e => { editText = (e.target as HTMLTextAreaElement).value; editMsg = ''; host.querySelector('.edit .warn')?.remove() })
+  host.querySelector('[data-replace]')?.addEventListener('click', () => replaceSong(editing!))
+  host.querySelector('[data-cancel]')?.addEventListener('click', () => openEdit(null))
   host.querySelectorAll<HTMLElement>('[data-remove]').forEach(b => b.addEventListener('click', () => {
     const id = b.dataset.remove!
     if (!confirming.has(id)) { confirming.add(id); buildThemes(); return }
-    confirming.delete(id); if (playing === id) stop(); delete LIVE[id]; touched(); buildThemes()
+    confirming.delete(id); if (playing === id) stop(); if (editing === id) editing = null; before.delete(id); delete LIVE[id]; touched(); buildThemes()
   }))
   changedNote()
 }
@@ -190,14 +244,14 @@ $('add').addEventListener('click', () => {
 
 // ---------------- mix, copy, send, reset ----------------
 $('copy').addEventListener('click', async () => {
-  const lines = ['Music lab (changes from the game):', ...Object.keys(LIVE).filter(k => !DEFAULT[k]).map(k => `Added ${k}: ${LIVE[k].name}`), ...Object.keys(DEFAULT).filter(k => !LIVE[k]).map(k => `Removed ${k}: ${DEFAULT[k].name}`), JSON.stringify(edits())]
+  const lines = ['Music lab (changes from the game):', ...Object.keys(LIVE).filter(k => !DEFAULT[k]).map(k => `Added ${k}: ${LIVE[k].name}`), ...Object.keys(DEFAULT).filter(k => !LIVE[k]).map(k => `Removed ${k}: ${DEFAULT[k].name}`), ...Object.keys(LIVE).filter(k => DEFAULT[k] && DEFAULT[k].hash !== LIVE[k].hash).map(k => `Replaced ${k}: ${LIVE[k].name}`), JSON.stringify(edits())]
   await copySettings(lines.join('\n'))
 })
 wireSend('music', 'Music lab', () => {
   if (!Object.keys(LIVE).length) { $('copied').textContent = 'The game needs at least one song. Add one before sending.'; return [] }
   return edits()
 })
-$('reset').addEventListener('click', () => { stop(); LIVE = clone(DEFAULT); confirming.clear(); touched(); buildThemes(); $('copied').textContent = ''; $('addmsg').textContent = '' })
+$('reset').addEventListener('click', () => { stop(); LIVE = clone(DEFAULT); confirming.clear(); before.clear(); editing = null; editText = editMsg = ''; swapped = null; touched(); buildThemes(); $('copied').textContent = ''; $('addmsg').textContent = '' })
 
 // one calm <-> combat slider for whichever song is playing
 const mixBar = document.createElement('div'); mixBar.className = 'mixer'

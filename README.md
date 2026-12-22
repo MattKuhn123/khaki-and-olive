@@ -143,7 +143,7 @@ The chapter-opening films are tuned here too: pick one at the top (or press **Tu
 
 ### Music lab
 
-`/music/`. The soundtrack library. Make songs in [BeepBox](https://www.beepbox.co/), paste the song's link here to add it, say which channels belong to the calm and the combat layer, listen with the calm/combat mix, and see each song's length. Take songs out you don't want. This lab only decides which songs exist; which song plays where is picked per map in the maps lab and for the title in the title lab. Writes `songs.ts`.
+`/music/`. The soundtrack library. Make songs in [BeepBox](https://www.beepbox.co/), paste the song's link here to add it, press **Edit** on a song to replace it with a new link (its name, channel tags and everywhere it plays stay the same), say which channels belong to the calm and the combat layer, listen with the calm/combat mix, and see each song's length. Take songs out you don't want. This lab only decides which songs exist; which song plays where is picked per map in the maps lab and for the title in the title lab. Writes `songs.ts`.
 
 ## Packs
 
