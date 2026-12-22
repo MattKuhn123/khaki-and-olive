@@ -939,23 +939,24 @@ function backStep(): (() => void) | null {
   if (sim && running) return () => { if (!sim!.over) openPause('orders') } // once it's over, the report is about to open
   return null
 }
-// Two ways to hear the Back button, because neither is enough alone. Not inside the labs' frames, where Back belongs to the lab.
-// 1. CloseWatcher (Chrome on Android): made for this, and it works time after time. Touch screens only: on a computer it would take Esc.
-// 2. A spare history entry for Back to use up, for browsers without it. Chrome skips entries a page adds without a touch,
-//    so the spare is only ever added during one: re-adding it on Back itself made the second Back close the app.
+// Each Back press uses up one history entry, so a stack of spares is kept, topped up on every tap.
+// They must be added during a tap: Chrome's Back skips entries a page adds on its own, and the game would close.
+// (That is also why nothing is added while handling Back itself. Tested with the browser's own Back arrow.)
+// Not inside the labs' frames, where Back belongs to the lab.
 if (window.parent === window) {
-  const CW = touchUI ? (window as any).CloseWatcher : undefined
-  let watch: any = null
-  const listen = () => {
-    if (!CW) return
-    if (!backStep()) { watch?.destroy(); watch = null; return }
-    if (watch) return
-    const w = (watch = new CW())
-    w.onclose = () => { if (watch !== w) return; watch = null; backStep()?.(); listen() }
-  }
-  setInterval(listen, 250) // battles end and films finish without a touch
-  document.addEventListener('click', () => { if (backStep() && history.state?.kao !== 1) history.pushState({ kao: 1 }, ''); listen() })
-  window.addEventListener('popstate', () => { if (history.state?.kao === 1) return; const go = backStep(); if (go) { go(); listen() } else history.back() })
+  const SPARES = 20
+  const depth = () => Number(history.state?.kao) || 0
+  let at = depth(), unwinding = false
+  document.addEventListener('click', () => { if (!backStep() || unwinding) return; for (at = depth(); at < SPARES;) history.pushState({ kao: ++at }, '') })
+  window.addEventListener('popstate', () => {
+    const was = at; at = depth()
+    if (unwinding) { unwinding = false; return }
+    if (at >= was) return // Forward
+    const go = backStep()
+    if (go) go()
+    // back at the title: drop the spares, so the next Back leaves the game
+    if (!backStep()) { if (at) { unwinding = true; history.go(-at) } else if (!go) history.back() }
+  })
 }
 $('pfAbandon').addEventListener('click', () => { if (armed('pfAbandon', 'pause.quit')) { $('pf').hidden = true; paused = false; openMissions() } })
 
