@@ -69,6 +69,7 @@ export const THEME = {
     gunMetal: '#1f2214',
     tracerKhaki: '#ffecaa', tracerOlive: '#ffc88c', // rifle tracers
     mgKhaki: '#ffdc5a', mgOlive: '#ffaa5a', // machine-gun tracers
+    heldText: '#8fa052', heldFill: '#506028', // an objective the enemy holds: its name, and its circle on the ground
     tagBack: '#1b1d16', tagText: '#dfe6c8', // labels on the map (targets, objectives)
     ghost: '#9fb7c9', // where an enemy was last seen
     mapEdge: '#141510', // beyond the map's edge

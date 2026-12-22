@@ -1200,7 +1200,7 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
   private drawPoint(pt: Sim['points'][number]) {
     const ctx = this.ctx, own = pt.owner, col = own === 'khaki' ? PAL.khaki : own === 'olive' ? PAL.olive : '#bdb39a'
     ctx.save()
-    ctx.fillStyle = own === 'khaki' ? `rgba(${rgbOf(PAL.khaki)},.13)` : own === 'olive' ? `rgba(${rgbOf(PAL.olive)},.13)` : 'rgba(230,220,190,.1)'
+    ctx.fillStyle = own === 'khaki' ? `rgba(${rgbOf(PAL.khaki)},.13)` : own === 'olive' ? `rgba(${rgbOf(PAL.heldFill)},.13)` : 'rgba(230,220,190,.1)'
     ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, 7); ctx.fill()
     ctx.setLineDash([6, 6]); ctx.strokeStyle = col; ctx.globalAlpha = pt.base ? 0.45 : 0.8; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1
     if (pt.k && pt.o) { ctx.strokeStyle = `rgba(${rgbOf(THEME.colors.alert)},${0.5 + 0.4 * Math.sin(this.sim!.t * 6)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r + 4, 0, 7); ctx.stroke() }
@@ -1352,7 +1352,7 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
       ctx.fillStyle = `rgba(244,232,196,${a})`; ctx.beginPath(); ctx.moveTo(x, y - 16); ctx.lineTo(x - 7, y - 26); ctx.lineTo(x + 7, y - 26); ctx.closePath(); ctx.fill()
     }
     for (const pt of sim.points) {
-      const own = pt.owner, col = own === 'khaki' ? PAL.khaki : own === 'olive' ? PAL.oliveLight : '#c9bfa4'
+      const own = pt.owner, col = own === 'khaki' ? PAL.khaki : own === 'olive' ? PAL.heldText : '#c9bfa4'
       const q = this.w2s(pt.x, pt.y - pt.r), x = q.x, y = q.y - 14
       ctx.font = `400 ${narrow ? 12 : 15}px "Saira Stencil One", Impact, sans-serif`
       const lbl = (pt.owner === 'khaki' || pt.base ? ut('map.post', { name: pt.name }) : pt.name).toUpperCase(), tw = ctx.measureText(lbl).width

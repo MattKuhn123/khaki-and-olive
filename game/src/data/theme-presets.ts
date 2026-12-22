@@ -15,6 +15,7 @@ export const THEME_PRESETS: Record<'folder' | 'console' | 'parchment', Theme> = 
       glass: '#4fd8ff', glassOlive: '#ff5b4a', tyre: '#1c2228', wreck: '#15191d', wreckKhaki: '#3a4650', wreckOlive: '#4a2a26', wreckHub: '#56626c',
       crewKhaki: '#b9c7d1', crewOlive: '#7a3a34', gunMetal: '#14181c',
       tracerKhaki: '#7fe6ff', tracerOlive: '#ff8a7a', mgKhaki: '#4fd8ff', mgOlive: '#ff5b4a',
+      heldText: '#ff7a68', heldFill: '#7a3a34',
       tagBack: '#071018', tagText: '#cdefff', ghost: '#ff8a7a', mapEdge: '#03080d',
     },
     colors: {
@@ -42,6 +43,7 @@ export const THEME_PRESETS: Record<'folder' | 'console' | 'parchment', Theme> = 
       glass: '#6b4a26', glassOlive: '#3a2a16', tyre: '#3a2414', wreck: '#22140a', wreckKhaki: '#4e3218', wreckOlive: '#3a3a1e', wreckHub: '#6b4a26',
       crewKhaki: '#a07a4a', crewOlive: '#4e5a30', gunMetal: '#2a1709',
       tracerKhaki: '#e8d8b0', tracerOlive: '#d8c090', mgKhaki: '#f0c870', mgOlive: '#e0a060',
+      heldText: '#b56a4a', heldFill: '#5a2a1c',
       tagBack: '#2a1709', tagText: '#f0e2c0', ghost: '#d99a7a', mapEdge: '#1e140b',
     },
     colors: {

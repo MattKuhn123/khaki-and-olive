@@ -6,6 +6,7 @@
 
 /* ---------- console: glass screens, cut corners, glow ---------- */
 [data-panel="console"]{--glow:color-mix(in srgb,var(--pencil-k) 45%,transparent);--glow-o:color-mix(in srgb,var(--pencil-o) 45%,transparent);--cut:14px}
+[data-panel="console"] .radio div.cue b{color:inherit}
 [data-panel="console"] #ms.dossier,[data-panel="console"] #brief.dossier,[data-panel="console"] #qm.dossier,[data-panel="console"] .modal.dossier{background:
   linear-gradient(color-mix(in srgb,var(--pencil-k) 7%,transparent) 1px,transparent 1px) 0 0/24px 24px,
   linear-gradient(90deg,color-mix(in srgb,var(--pencil-k) 7%,transparent) 1px,transparent 1px) 0 0/24px 24px,

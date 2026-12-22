@@ -42,7 +42,7 @@ const BATTLE_GROUPS: { head: string; note?: string; keys: [BattleKey, string, st
   ] },
   { head: 'Battlefield: fire and marks', keys: [
     ['tracerKhaki', 'Your rifle shots'], ['tracerOlive', 'Enemy rifle shots'], ['mgKhaki', 'Your machine-gun shots'], ['mgOlive', 'Enemy machine-gun shots'],
-    ['tagBack', 'Map label backing'], ['tagText', 'Map label writing'], ['ghost', 'Last seen enemy'], ['mapEdge', 'Beyond the map edge'],
+    ['heldText', 'Enemy-held objective'], ['heldFill', 'Enemy-held circle'], ['tagBack', 'Map label backing'], ['tagText', 'Map label writing'], ['ghost', 'Last seen enemy'], ['mapEdge', 'Beyond the map edge'],
   ] },
 ]
 const FONT_JOBS: [FontKey, string, string][] = [

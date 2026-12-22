@@ -59,7 +59,7 @@ export const THEME = {
   battle: {
     // the two sides' vehicle paint (trucks, troop trucks, planes when a power sets none)
     khaki: '#d8e4ec', khakiDeep: '#6f8494', khakiLight: '#f2f8fb',
-    olive: '#7a3a34', oliveDeep: '#4a1f1c', oliveLight: '#ff7a68',
+    olive: '#7a3a34', oliveDeep: '#4a1f1c', oliveLight: '#b0574c',
     glass: '#4fd8ff', // your truck's windscreen
     glassOlive: '#ff5b4a', // enemy troop truck's windscreen
     tyre: '#1c2228',
@@ -69,6 +69,7 @@ export const THEME = {
     gunMetal: '#14181c',
     tracerKhaki: '#4fc8ff', tracerOlive: '#ff5b4a', // rifle tracers
     mgKhaki: '#5fe0ff', mgOlive: '#ff3b2e', // machine-gun tracers
+    heldText: '#ff7a68', heldFill: '#7a3a34', // an objective the enemy holds: its name, and its circle on the ground
     tagBack: '#071018', tagText: '#cdefff', // labels on the map (targets, objectives)
     ghost: '#ff8a7a', // where an enemy was last seen
     mapEdge: '#03080d', // beyond the map's edge
