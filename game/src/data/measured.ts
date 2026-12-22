@@ -22,12 +22,13 @@ export const MEASURED: Record<string, Measured> = {
     }
   },
   "frost": {
-    "tier": "too hard",
+    "tier": "hard",
     "win": {
       "grunts": 0,
       "army": 0,
-      "commander": 0.5
-    }
+      "commander": 0.9166666666666666
+    },
+    "winTime": 422
   },
   "c-mudlark": {
     "tier": "medium",
@@ -43,7 +44,7 @@ export const MEASURED: Record<string, Measured> = {
     "win": {
       "grunts": 0,
       "army": 1,
-      "commander": 0
+      "commander": 0.9166666666666666
     },
     "winTime": 291
   },
@@ -52,7 +53,7 @@ export const MEASURED: Record<string, Measured> = {
     "win": {
       "grunts": 0.08333333333333333,
       "army": 1,
-      "commander": 0
+      "commander": 1
     },
     "winTime": 299
   },
@@ -61,7 +62,7 @@ export const MEASURED: Record<string, Measured> = {
     "win": {
       "grunts": 0,
       "army": 0.5833333333333334,
-      "commander": 0
+      "commander": 0.5833333333333334
     }
   },
   "c-tripwire": {
@@ -69,7 +70,7 @@ export const MEASURED: Record<string, Measured> = {
     "win": {
       "grunts": 0.16666666666666666,
       "army": 0.5833333333333334,
-      "commander": 0
+      "commander": 0.75
     }
   },
   "c-lantern": {
@@ -86,17 +87,18 @@ export const MEASURED: Record<string, Measured> = {
     "win": {
       "grunts": 0,
       "army": 0.9166666666666666,
-      "commander": 0.6666666666666666
+      "commander": 0.75
     },
     "winTime": 275
   },
   "c-breakwire": {
-    "tier": "too hard",
+    "tier": "hard",
     "win": {
       "grunts": 0,
       "army": 0.4166666666666667,
-      "commander": 0.08333333333333333
-    }
+      "commander": 1
+    },
+    "winTime": 293
   },
   "c-turnstile": {
     "tier": "medium",
@@ -125,28 +127,30 @@ export const MEASURED: Record<string, Measured> = {
     }
   },
   "c-gully": {
-    "tier": "too hard",
+    "tier": "hard",
     "win": {
       "grunts": 0,
       "army": 0.25,
-      "commander": 0.25
-    }
+      "commander": 1
+    },
+    "winTime": 314
   },
   "c-alleycat": {
     "tier": "too hard",
     "win": {
       "grunts": 0,
       "army": 0.6666666666666666,
-      "commander": 0.5833333333333334
+      "commander": 0.25
     }
   },
   "c-kingfisher": {
-    "tier": "too hard",
+    "tier": "hard",
     "win": {
       "grunts": 0,
       "army": 0,
-      "commander": 0.25
-    }
+      "commander": 1
+    },
+    "winTime": 443
   },
   "c-stampede": {
     "tier": "easy",
@@ -164,7 +168,7 @@ export const MEASURED: Record<string, Measured> = {
       "army": 0,
       "commander": 1
     },
-    "winTime": 428
+    "winTime": 294
   },
   "c-reveille": {
     "tier": "easy",
