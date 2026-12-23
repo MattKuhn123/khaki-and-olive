@@ -865,7 +865,8 @@ Regenerate with `npm run rulebook`.
 
 ## Crates the enemy leaves behind
 
-- ✓ A destroyed enemy tank or truck always drops one; your own tank never does
+- ✓ One in every 1 enemy tanks and trucks destroyed drops one; your own tank never does
+- ✓ Set to 0, squads or vehicles never drop any
 - ✓ One in every 3 enemy squads wiped out drops one, and only once its last man is down
 - ✓ Gives back 20% of the squad's full strength: wounds first, then missing men
 - ✓ Men who come back fight on with the squad, and enough crates make it whole again, never more

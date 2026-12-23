@@ -13,7 +13,7 @@ import { nearestIn, partAt, partRects, sectorParts, type Parts } from './sector-
 import { Script } from '../missions/triggers'
 import type { Logged } from './replay'
 import { buildJobs, jobsTick, orderJob } from './jobs'
-import { dropPickup, pickupsTick, squadDown } from './pickups'
+import { pickupsTick, squadDown, vehicleDown } from './pickups'
 import { dropShotDown, flakBlast, flakPlane, flakTick, manEmplacements, type Flak } from './emplacements'
 import type {
   RadioTags,
@@ -98,9 +98,9 @@ export class Sim {
   smokes: Smoke[] = []
   uavs: Uav[] = []
   crates: Crate[] = []
-  /** supply crates the enemy left behind (src/sim/pickups.ts), and how many enemy squads have been wiped out */
+  /** supply crates the enemy left behind (src/sim/pickups.ts), and how many enemy squads and vehicles are down */
   pickups: Pickup[] = []
-  squadsDown = 0; pickupTold = false
+  squadsDown = 0; vehiclesDown = 0; pickupTold = false
   paraFall: ParaDrop[] = []
   transports: Transport[] = []
   helis: Heli[] = []
@@ -1114,7 +1114,7 @@ export class Sim {
       this.emit({ e: 'decal', k: 'wreck', x: t.x, y: t.y, face: t.face, side: t.side }); this.emit({ e: 'explosion', x: t.x, y: t.y, r: 50 })
       this.callout(t.x, t.y, khaki ? LINES.callouts.tankLost : LINES.callouts.oliveTank, khaki ? '#e27a3b' : '#e6d39e')
       if (khaki) this.radio('HQ', rowOf(t.kind).lost ?? LINES.command.tankLost, { kind: 'loss' })
-      else { this.radio('HQ', src && bh(src).travel === 'rocket' ? LINES.command.oliveTankRocket : LINES.command.oliveTank, { kind: 'good' }); dropPickup(this, t.x, t.y) }
+      else { this.radio('HQ', src && bh(src).travel === 'rocket' ? LINES.command.oliveTankRocket : LINES.command.oliveTank, { kind: 'good' }); vehicleDown(this, t.x, t.y) }
       return
     }
     if (!khaki) squadDown(this, t)
@@ -1165,7 +1165,7 @@ export class Sim {
     this.emit({ e: 'decal', k: 'wreck', x: wx, y: wy, face: Math.PI / 2, side: 'olive' }); this.emit({ e: 'explosion', x: wx, y: wy, r: 46 })
     this.callout(wx, wy, n ? fillLine(LINES.callouts.truckAboard, { n }) : LINES.callouts.truckDestroyed, '#e6d39e')
     this.radio('HQ', n ? fillLine(LINES.command.truckDownAboard, { n }) : LINES.command.truckDown, { kind: 'good' })
-    dropPickup(this, wx, wy)
+    vehicleDown(this, wx, wy)
   }
 
   // ---------------- squads ----------------

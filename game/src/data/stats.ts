@@ -285,11 +285,12 @@ export const STATS = {
     } as Record<string, string[]>,
   },
   // ---------------- Supply crates the enemy leaves behind (src/sim/pickups.ts) ----------------
-  // A destroyed enemy tank or truck always drops one, and so does every `every`th enemy squad wiped out.
+  // One in every `everyVehicle` enemy tanks and trucks destroyed drops one (1: all of them), and one in every
+  // `every` enemy squads wiped out. 0: never.
   // A squad within `reach` px that is hurt or missing men takes it and wins back `share` of its full strength:
   // wounds first, then missing men. A squad with nobody to shoot at sends a man for a crate within `fetch` px of
   // him. Left alone, a crate is gone after `life` s.
-  pickups: { every: 3, share: 0.2, reach: 30, fetch: 110, life: 30 },
+  pickups: { everyVehicle: 1, every: 3, share: 0.2, reach: 30, fetch: 110, life: 30 },
   // Allies (src/sim/allies.ts): khaki squads on the map you don't command. A cut-off one is freed once
   // one of your men is within `reach` px of it with no olive within `clear` px; that pays `reward`
   // command points. Freed, it goes on with its script. An ally carrying bazookas hunts olive tanks first:

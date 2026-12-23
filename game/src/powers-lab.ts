@@ -57,7 +57,8 @@ const CP_RULES: Num[] = [{ f: 'start', label: 'Command points at the start' }, {
 const REQ_RULES: Num[] = [{ f: 'range', label: 'Squads ask about enemies within (px)' }, { f: 'expire', label: 'Marker stays on the map (s)' }, { f: 'gap', label: 'No new request sooner than (s)' },
   { f: 'squadGap', label: 'A squad waits before asking again (s)' }, { f: 'losing', label: 'Asks for help when down to this share of men', max: 1, step: 0.05 },
   { f: 'blind', label: 'Shot at by unseen enemies within (s)', max: 10 }, { f: 'check', label: 'Squads look for trouble every (s)', max: 5, step: 0.25 }]
-const CRATE_RULES: Num[] = [{ f: 'share', label: 'Gives back this share of full strength', max: 1, step: 0.05, help: 'Wounds first, then missing men' }, { f: 'every', label: 'Dropped by every nth enemy squad wiped out', int: true, max: 12, help: 'Tanks and trucks always drop one' },
+const CRATE_RULES: Num[] = [{ f: 'share', label: 'Gives back this share of full strength', max: 1, step: 0.05, help: 'Wounds first, then missing men' }, { f: 'every', label: 'Squads: one crate for every … wiped out', int: true, max: 12, help: 'Lower is more often. 1 = every squad, 0 = never' },
+  { f: 'everyVehicle', label: 'Tanks and trucks: one crate for every … destroyed', int: true, max: 12, help: '1 = every one, 0 = never' },
   { f: 'reach', label: 'Picked up within (px)', max: 120 }, { f: 'fetch', label: 'A quiet squad sends a man for one within (px)', max: 300 }, { f: 'life', label: 'Lies there for (s)', max: 120 }]
 const COLORS: [keyof PowerLook, string][] = [['color', 'Callout text over the map'], ['ring', 'Rings (and the UAV drone)'], ['cloud', 'Smoke cloud'], ['flame', 'Flames'], ['core', 'Flame centre'], ['canopy', 'Parachutes'], ['crate', 'Crate'], ['plane', 'Plane'], ['heli', 'Gunships']]
 const WORDS: [keyof PowerLook, string, string][] = [

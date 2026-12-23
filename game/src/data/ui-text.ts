@@ -338,7 +338,7 @@ export const UI = {
     flameName: 'Flamer',
     flameCounters: 'Men in cover',
     reinforcements: 'When reinforcements arrive, they use some of your reserves. Lose everyone with no reserves left and the mission is lost. If you hold more than one command post, {Tap} a post\'s name tag to designate it as the reinforcements entry position.',
-    crates: 'Destroyed enemy tanks and trucks leave supply crates behind, and so do some squads. Walk a squad over one to heal its wounded and bring back lost men.',
+    crates: 'Beaten enemies sometimes leave supply crates behind, tanks and trucks most of all. Walk a squad over one to heal its wounded and bring back lost men.',
     ordersTitle: 'Controls',
     howHead: 'How to do it',
     selOneWhat: 'Select one squad',

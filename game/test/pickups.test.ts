@@ -15,23 +15,36 @@ const full = (sq: Squad) => sq.kinds.reduce((n, k) => n + STATS.units[k].hp, 0)
 const loneSurvivor = (sim: Sim, sq: Squad) => { for (const m of sq.members.slice(1)) sim.kill(m, 'melt'); run(sim, 2); expect(sq.members.length).toBe(1) }
 
 describe('Crates the enemy leaves behind', () => {
-  it('a destroyed enemy tank or truck always drops one; your own tank never does', () => {
-    const sim = arena()
-    wipe(sim, place(sim, 'olive', ['tank'], 450, 200))
-    expect(sim.pickups.length).toBe(1)
+  it(`one in every ${P.everyVehicle} enemy tanks and trucks destroyed drops one; your own tank never does`, () => {
+    const sim = arena(), n = STATS.pickups.everyVehicle
+    for (let i = 1; i <= Math.max(1, n) * 2; i++) {
+      wipe(sim, place(sim, 'olive', ['tank'], 450, 200))
+      expect(sim.pickups.length).toBe(n ? Math.floor(i / n) : 0)
+    }
+    const had = sim.pickups.length
     wipe(sim, place(sim, 'khaki', ['tank'], 450, 400))
-    expect(sim.pickups.length).toBe(1)
+    expect(sim.pickups.length).toBe(had)
+    sim.vehiclesDown = n - 1
     sim.sendTransport(300, ['rifle', 'rifle'], 'Truck'); run(sim, 0.1)
     const tr = sim.transports[0]; tr.y = 50
     sim.explode(tr.x, tr.y, 60, 5000, null, 1, 'khaki')
-    expect(sim.pickups.length).toBe(2)
+    expect(sim.pickups.length).toBe(had + (n ? 1 : 0))
+  })
+  it('set to 0, squads or vehicles never drop any', () => {
+    const was = { ...STATS.pickups }
+    try {
+      STATS.pickups.every = STATS.pickups.everyVehicle = 0
+      const sim = arena()
+      for (let i = 0; i < 4; i++) { wipe(sim, place(sim, 'olive', ['tank'], 450, 200)); wipe(sim, place(sim, 'olive', ['rifle'], 450, 200)) }
+      expect(sim.pickups.length).toBe(0)
+    } finally { Object.assign(STATS.pickups, was) }
   })
   it(`one in every ${P.every} enemy squads wiped out drops one, and only once its last man is down`, () => {
     const sim = arena()
-    for (let i = 1; i <= STATS.pickups.every * 2; i++) {
+    for (let i = 1; i <= Math.max(1, STATS.pickups.every) * 2; i++) {
       const sq = place(sim, 'olive', ['rifle', 'rifle'], 450, 200), before = sim.pickups.length
       sim.kill(sq.members[0], 'melt'); expect(sim.pickups.length).toBe(before)
-      sim.kill(sq.members[1], 'melt'); expect(sim.pickups.length).toBe(Math.floor(i / STATS.pickups.every))
+      sim.kill(sq.members[1], 'melt'); expect(sim.pickups.length).toBe(STATS.pickups.every ? Math.floor(i / STATS.pickups.every) : 0)
     }
   })
   it(`gives back ${P.share * 100}% of the squad's full strength: wounds first, then missing men`, () => {

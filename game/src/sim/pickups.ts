@@ -1,5 +1,5 @@
-// Supply crates the enemy leaves behind. A destroyed tank or truck always drops one, and so does every
-// STATS.pickups.every-th enemy squad that is wiped out. Walk a squad over one and it wins back a share of its
+// Supply crates the enemy leaves behind. One in every STATS.pickups.everyVehicle destroyed
+// tanks and trucks drops one, and one in every STATS.pickups.every enemy squads wiped out (0: never). Walk a squad over one and it wins back a share of its
 // full strength: wounds first, then missing men. A squad with nothing to gain leaves it lying for one that has.
 import { rowOf, STATS, type UnitKind } from '../data/stats'
 import { line as fillLine, LINES } from '../data/lines'
@@ -16,10 +16,16 @@ export function dropPickup(sim: Sim, x: number, y: number) {
   if (!sim.pickupTold) { sim.pickupTold = true; sim.radio('HQ', LINES.command.crateDropped, { kind: 'good' }) }
 }
 
+/** An enemy tank or truck is destroyed. */
+export function vehicleDown(sim: Sim, x: number, y: number) {
+  const n = STATS.pickups.everyVehicle
+  if (++sim.vehiclesDown && n > 0 && sim.vehiclesDown % n === 0) dropPickup(sim, x, y)
+}
 /** An enemy fell: was he the last of a squad that leaves a crate? */
 export function squadDown(sim: Sim, u: Unit) {
   if (u.squad.members.some(m => m.alive)) return
-  if (++sim.squadsDown % STATS.pickups.every === 0) dropPickup(sim, u.x, u.y)
+  const n = STATS.pickups.every
+  if (++sim.squadsDown && n > 0 && sim.squadsDown % n === 0) dropPickup(sim, u.x, u.y)
 }
 
 /** The men it has lost: who it was made of, less who is left. */
