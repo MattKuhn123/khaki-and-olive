@@ -71,7 +71,7 @@
 .borders li{margin:0 0 .15em}
 .borders .sub{font-size:.88em;margin:.4em 0 0}
 .dossier .btabs{display:flex;gap:4px;padding:0 0 10px;border-bottom:1px dashed var(--rule);margin-bottom:6px}
-.dossier .btab{flex:1;background:var(--manila-2);color:var(--paper-head);border:0;border-radius:3px;font:400 13px var(--f-display);padding:7px 2px}
+.dossier .btab{flex:1 1 auto;background:var(--manila-2);color:var(--paper-head);border:0;border-radius:3px;font:400 13px var(--f-display);padding:7px 2px}
 .dossier .btab[aria-selected="true"]{background:var(--paper-head);color:var(--paper)}
 .dossier .manual{font-family:var(--f-type);color:var(--paper-ink)}
 .dossier .manual h2,.dossier .manual h3{font:400 18px var(--f-display);color:var(--paper-head);margin:10px 0 4px}
