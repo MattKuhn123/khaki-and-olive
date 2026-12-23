@@ -113,6 +113,8 @@ export class Renderer {
   orderFlash: { x: number; y: number; t0: number } | null = null
   shake = 0; flash = 0
   /** name tags of the command posts you can send reinforcements to (only with more than one), in screen space */
+  /** the first-time tip that is up: the renderer pulses what it is about ('posts': name tags, 'jobs': the job rings) */
+  teach = ''
   postTags: { id: string; x: number; y: number; w: number; h: number }[] = []
   tagRects: { sq: Squad; x: number; y: number; w: number; h: number; edge?: boolean }[] = [] // edge: a chip for a squad off screen
   private requestPlate: Box | null = null // the marker of what a squad asks for: squad tags keep off it
@@ -935,7 +937,7 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
         if (j.x + j.r < x0 || j.x - j.r > x1 || j.y + j.r < y0 || j.y - j.r > y1) continue
         if (j.k === 'traps') drawTraps(ctx, j.seg, j.done, biome, sc); else drawWire(ctx, j.seg, j.done, biome, sc)
         if (j.done) continue
-        if (eng) { const g = j.seg, nx = -Math.sin(j.a) * (g.w / 2 + 5), ny = Math.cos(j.a) * (g.w / 2 + 5); ctx.strokeStyle = `rgba(${rgbOf(THEME.colors.alert)},${0.45 + 0.3 * Math.sin(t * 4)})`; ctx.lineWidth = 1.6 / sc; ctx.setLineDash([5 / sc, 4 / sc]); ctx.beginPath(); for (const k of [1, -1]) { ctx.moveTo(g.a.x + nx * k, g.a.y + ny * k - 5); ctx.lineTo(g.b.x + nx * k, g.b.y + ny * k - 5) } ctx.stroke(); ctx.setLineDash([]) }
+        if (eng) { const g = j.seg, nx = -Math.sin(j.a) * (g.w / 2 + 5), ny = Math.cos(j.a) * (g.w / 2 + 5); ctx.strokeStyle = `rgba(${rgbOf(THEME.colors.alert)},${0.45 + 0.3 * Math.sin(t * 4)})`; ctx.lineWidth = (this.teach === 'jobs' ? 3.6 : 1.6) / sc; ctx.setLineDash([5 / sc, 4 / sc]); ctx.beginPath(); for (const k of [1, -1]) { ctx.moveTo(g.a.x + nx * k, g.a.y + ny * k - 5); ctx.lineTo(g.b.x + nx * k, g.b.y + ny * k - 5) } ctx.stroke(); ctx.setLineDash([]) }
         if (j.work > 0) { const R0 = 16; ctx.strokeStyle = 'rgba(20,20,20,.5)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(j.x, j.y - 6, R0, 0, 7); ctx.stroke(); ctx.strokeStyle = '#e6d39e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(j.x, j.y - 6, R0, -Math.PI / 2, -Math.PI / 2 + Math.min(1, j.work / STATS.engineers.work) * Math.PI * 2); ctx.stroke() }
         continue
       }
@@ -949,7 +951,7 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
       }
       if (j.done) continue
       const big = j.box ? Math.hypot(j.box.w, j.box.h) / 2 + 10 : j.k === 'mines' ? j.r + 10 : Math.max(j.r, 30) + 16
-      if (eng) { ctx.strokeStyle = `rgba(${rgbOf(THEME.colors.alert)},${0.55 + 0.3 * Math.sin(t * 4)})`; ctx.lineWidth = 2 / this.view.sc; ctx.setLineDash([6 / this.view.sc, 4 / this.view.sc]); ctx.beginPath(); ctx.arc(j.x, j.y, big, 0, 7); ctx.stroke(); ctx.setLineDash([]) }
+      if (eng) { ctx.strokeStyle = `rgba(${rgbOf(THEME.colors.alert)},${0.55 + 0.3 * Math.sin(t * 4)})`; ctx.lineWidth = (this.teach === 'jobs' ? 4 : 2) / this.view.sc; ctx.setLineDash([6 / this.view.sc, 4 / this.view.sc]); ctx.beginPath(); ctx.arc(j.x, j.y, big, 0, 7); ctx.stroke(); ctx.setLineDash([]) }
       if (j.work > 0) { ctx.strokeStyle = 'rgba(20,20,20,.5)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(j.x, j.y, big, 0, 7); ctx.stroke(); ctx.strokeStyle = '#e6d39e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(j.x, j.y, big, -Math.PI / 2, -Math.PI / 2 + Math.min(1, j.work / STATS.engineers.work) * Math.PI * 2); ctx.stroke() }
       // a small badge on every job: a red charge to blow it, a shovel to fix or clear it
       const bx = j.x + big * 0.7, by = j.y - big * 0.7, r = Math.max(6, 7 / Math.sqrt(this.view.sc))
@@ -1345,6 +1347,11 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
     const col = h === 'hot' ? THEME.colors.alert : h === 'busy' ? '#f3e3a6' : a === 'cover' ? '#9fb7c9' : a === 'waiting' ? '#a29c86' : '#ebe4cf'
     return [t, col, h]
   }
+  /** The pulse round whatever a first-time tip is about, the same size at every zoom. */
+  private teachRing(x: number, y: number, r: number) {
+    const p = 0.5 + 0.5 * Math.sin(performance.now() / 160), ctx = this.ctx
+    ctx.strokeStyle = rgba(THEME.colors.alert, 1 - 0.55 * p); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, r + 5 * p, 0, 7); ctx.stroke()
+  }
   /** A crate the enemy left behind (sim/pickups.ts), lying on the ground. */
   private drawPickup(c: Pickup) {
     const ctx = this.ctx
@@ -1368,6 +1375,7 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
       ctx.fillStyle = PICKUP[c.k]
       if (c.k === 'cp') star5(ctx, p.x, y, 6.5); else { ctx.fillRect(p.x - 1.5, y - 5, 3, 10); ctx.fillRect(p.x - 5, y - 1.5, 10, 3) }
       ctx.globalAlpha = 1
+      if (this.teach === 'crate') this.teachRing(p.x, y, 15)
     }
   }
   /** What a squad is asking for, marked on the map like an objective: a ring on the spot and a name plate over it with
@@ -1377,7 +1385,7 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
     const ctx = this.ctx, p = this.w2s(q.x, q.y), { w, h } = box
     const left = clamp((q.until - this.sim!.t) / (q.until - q.t0), 0, 1), col = THEME.colors.alert
     const below = box.y > p.y
-    ctx.lineCap = 'round'
+    ctx.lineCap = 'round'; if (this.teach === 'request') this.teachRing(p.x, p.y, 18)
     for (const [c, lw] of [['rgba(24,26,19,.7)', 5], [col, 2.5]] as const) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(p.x, p.y, 12, 0, 7); ctx.moveTo(p.x, p.y + (below ? 12 : -12)); ctx.lineTo(p.x, below ? box.y : box.y + h); ctx.stroke() }
     ctx.fillStyle = rgba(PAL.tagBack, .85); rr(ctx, box.x, box.y, w, h, 3); ctx.fill()
     ctx.fillStyle = col; rr(ctx, box.x, box.y, h, h, 3); ctx.fill()
@@ -1424,6 +1432,10 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
     const cps = calling ? sim.commandPosts() : [], pick = calling ? sim.arrivalPost() : null
     const postTag = (id: string, x: number, y: number, w: number) => {
       this.postTags.push({ id, x: x - w / 2, y: y - 12, w, h: 24 })
+      if (this.teach === 'posts') {
+        const p = 0.5 + 0.5 * Math.sin(performance.now() / 160), g = 3 + 5 * p
+        ctx.strokeStyle = rgba(THEME.colors.alert, 1 - 0.55 * p); ctx.lineWidth = 3; rr(ctx, x - w / 2 - g, y - 12 - g, w + 2 * g, 24 + 2 * g, 5); ctx.stroke()
+      }
       if (!pick || pick.id !== id) return
       const a = 0.65 + 0.35 * Math.sin(performance.now() / 220)
       ctx.strokeStyle = `rgba(244,232,196,${a})`; ctx.lineWidth = 2; rr(ctx, x - w / 2 - 2, y - 14, w + 4, 28, 4); ctx.stroke()
@@ -1462,6 +1474,10 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
     if (this.tagStyle !== 'off') this.drawTags(selSet, fs)
     this.drawPickupMarks()
     this.drawRequest()
+    if (this.teach === 'allies') for (const sq of sim.squads) {
+      const al = sq.role === 'ally' ? sq.members.filter(m => m.alive) : []; if (!al.length) continue
+      const c = centroid(al), p = this.w2s(c.x, c.y); this.teachRing(p.x, p.y, Math.max(20, 26 * this.view.sc))
+    }
     ctx.font = `700 ${fs}px "Barlow Condensed", Arial Narrow, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
     for (const co of this.callouts) {
       const age = sim.t - co.t0; if (age > 2.4 || age < 0) continue
