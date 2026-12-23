@@ -18,6 +18,10 @@
 .dsr-nav{flex:none;display:flex;gap:10px}
 .dsr-nav button{flex:1;min-height:46px;border-radius:4px;cursor:pointer;font:600 17px var(--f-body);letter-spacing:.04em;background:transparent;color:var(--khaki);border:1px solid var(--rule)}
 .dsr-nav .go{flex:1.5;margin:0;background:var(--khaki);color:var(--ink);border:0;font:400 21px var(--f-display);letter-spacing:.04em;text-transform:uppercase}
+/* three buttons on the briefing: one line each, even on the narrowest phones */
+#brief .dsr-nav button{padding:0 8px;white-space:nowrap}
+@media (max-width:480px){#brief .dsr-nav button:not(.go){flex:0 0 auto}}
+@media (max-width:360px){#brief .dsr-nav{gap:8px}#brief .dsr-nav button:not(.go){font-size:15px;letter-spacing:.02em}}
 .sheet{position:relative;flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:var(--paper);color:var(--paper-ink);font-family:var(--f-type);padding:16px;box-shadow:0 6px 18px rgba(0,0,0,.5)}
 .folder{border-radius:3px 14px 3px 3px;background:var(--manila)}
 .ftab{flex:none;width:120px;height:12px;margin:0 0 -10px 22px;background:var(--manila);border-radius:6px 6px 0 0}
@@ -77,7 +81,7 @@
 .dossier .manual td{border-top:1px dashed var(--rule);font-size:13px}
 .dossier .manual td:first-child{color:var(--paper-head)}
 .dossier .manual kbd{color:var(--paper-head);border-color:var(--rule)}
-.brief-card:not(.manual-mode) .btabs,.brief-card:not(.manual-mode) .bpage,.brief-card:not(.manual-mode) #bPrev,.brief-card.manual-mode #bQuick,.brief-card.manual-mode #bManual{display:none!important}
+.brief-card:not(.manual-mode) .btabs,.brief-card:not(.manual-mode) .bpage,.brief-card:not(.manual-mode) #bPrev,.brief-card.manual-mode #bQuick,.brief-card.manual-mode #bManual,.brief-card.manual-mode #bQM{display:none!important}
 
 /* quartermaster: requisition form QM-7 */
 .formhead{display:flex;justify-content:space-between;gap:8px;font-size:11px;letter-spacing:.06em;color:var(--ink-2);text-transform:uppercase}
