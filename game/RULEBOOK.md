@@ -277,7 +277,7 @@ Regenerate with `npm run rulebook`.
 - ✓ A letter badge glows orange while its squad is pinned, attacking or trading shots, and stays dark otherwise
 - ✓ A squad sitting quietly at the start has a dark badge
 - ✓ A squad off screen gets only a small letter chip pressed against the map edge, pointing the way to it
-- ✓ Chips on the map edge slide out from under the zoom buttons, still in a row
+- ✓ Chips on the map edge slide out from under the zoom button, still in a row
 - ✓ Nine squads off the same edge line up along it, never piling inward over the map or on top of each other
 - ✓ A tag never sits on soldiers if it can help it: above its men, else below them, and never on another tag
 - ✓ The radio never covers the map: a strip under it on phones, a log in the side panel on laptops (10 lines)
@@ -926,6 +926,7 @@ Regenerate with `npm run rulebook`.
 - ✓ Only plain results get through: medal ranks 0-3, a win flag, short ribbon names; names and values that could do harm are dropped
 - ✓ A broken saved entry on the device is skipped, not fatal
 - ✓ Clearing wipes results, tips, kept battles and skirmish picks, and leaves settings and lab drafts alone
+- ✓ In a pack, clearing and backing up reach that pack's own saves, and never the army men game's or another pack's
 
 ## Everyday objects
 
@@ -1210,6 +1211,16 @@ Regenerate with `npm run rulebook`.
 - ✓ And the army men copy for every file it leaves out
 - ✓ The army men game (no pack) is src/data as it is
 
+## First-time tips
+
+- ✓ Chatter is dropped while a tip is up, and HQ news waits until it is over
+- ✓ A squad answering your order is never held
+- ✓ A red line takes the phone's strip for 4 s, then the tip comes back with the time it had left
+- ✓ Doing the thing ends the tip for good
+- ✓ A tip cut off before anyone could read it shows again next battle
+- ✓ Tips about things that turn up in battle keep 8 s apart
+- ✓ A tip about a crate or a support request goes when the crate or the request does
+
 ## Tank traps
 
 - ✓ Tanks and trucks can't get through anywhere along them; men can
@@ -1248,7 +1259,8 @@ Regenerate with `npm run rulebook`.
 
 - ✓ There are exactly two levels: Out and In; In is closer than Out
 - ✓ Zoomed out shows map icons; zoomed in shows the plastic figures
-- ✓ + zooms in and − zooms out; pressing again at either end does nothing
+- ✓ One zoom button switches between the two: in when zoomed out, out when zoomed in
+- ✓ The mouse wheel and a pinch zoom in or out; doing it again at either end does nothing
 - ✓ A game opens zoomed out, on phone and laptop
 - ✓ Phone levels are counted from the view where a Sandbox-sized map fills the screen's height (Out ×0.8, In ×1.8); laptop levels from the whole Sandbox-sized map on screen (Out ×1, In ×2.2), so laptop figures come out bigger
 - ✓ On a bigger map every level shows soldiers at the same size as on Sandbox: you pan further, the men stay as big

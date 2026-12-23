@@ -377,7 +377,7 @@ export const UI = {
     panWhat: 'Move the map',
     panHow: '{phone:Drag with two fingers.}{laptop:Left-click and drag on the map.}',
     zoomWhat: 'Zoom',
-    zoomHow: '{phone:Pinch with two fingers, or tap + or −.}{laptop:Roll the mouse wheel, or click + or −.}',
+    zoomHow: '{phone:Pinch with two fingers, or tap the magnifying glass.}{laptop:Roll the mouse wheel, or click the magnifying glass.}',
     supportTitle: 'Support abilities',
     supportBody: '{Tap} an ability, then {tap} the map. Some recharge over time. The others cost support points, which you earn by fighting, taking objectives and picking up blue star crates. The star by the abilities shows how many you have.',
     aiming: '**Aiming:** for an airstrike or napalm, press and drag the way the plane should fly. For artillery, press and drag outward to spread the shells wider.',
