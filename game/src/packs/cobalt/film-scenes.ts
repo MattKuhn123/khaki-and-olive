@@ -3,7 +3,7 @@
 // Every scene is a list of layers, far to near, each painted once and slid by the browser (ui/scene-paint.ts).
 import * as F from '../../render/figures'
 import type { FilmBase, FilmLayer } from '../../ui/cinematic'
-import { blownApart, burst, dune, flash, foe, foeTank, khaki, put, rng, sandbags, smoke, tracer, type Flick, type G } from '../../ui/scene-paint'
+import { blownApart, burst, dune, foe, foeTank, khaki, put, rng, sandbags, smoke, tracer, type Flick, type G } from '../../ui/scene-paint'
 
 const TAU = Math.PI * 2
 const BLUE = '#8fe6ff', RED = '#ff5a48'
@@ -33,11 +33,11 @@ function haze(g: G, Lw: number, y0: number, y1: number, rgb: string, a: number) 
 }
 
 // ---------------------------------------------------------------- things
-/** A drop ship from the side: hull, cockpit, engines burning blue. down: its engines point at the ground. */
-function ship(g: G, x: number, y: number, s: number, down = false, tilt = 0) {
+/** A drop ship from the side: hull, cockpit, engines burning blue behind it, under it, or off. */
+function ship(g: G, x: number, y: number, s: number, burn: 'back' | 'down' | 'off' = 'back', tilt = 0) {
   g.save(); g.translate(x, y); g.rotate(tilt); g.scale(s, s)
-  if (down) for (const dx of [-15, 11]) { const q = g.createLinearGradient(0, 6, 0, 34); q.addColorStop(0, 'rgba(210,245,255,.95)'); q.addColorStop(0.35, 'rgba(90,190,255,.6)'); q.addColorStop(1, 'rgba(60,140,255,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(dx - 4, 6); g.lineTo(dx + 4, 6); g.lineTo(dx, 34); g.closePath(); g.fill() }
-  else { const q = g.createLinearGradient(-24, 0, -62, 0); q.addColorStop(0, 'rgba(210,245,255,.95)'); q.addColorStop(0.3, 'rgba(90,190,255,.6)'); q.addColorStop(1, 'rgba(60,140,255,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(-24, -4); g.lineTo(-62, -1); g.lineTo(-24, 3); g.closePath(); g.fill() }
+  if (burn === 'down') for (const dx of [-15, 11]) { const q = g.createLinearGradient(0, 6, 0, 34); q.addColorStop(0, 'rgba(210,245,255,.95)'); q.addColorStop(0.35, 'rgba(90,190,255,.6)'); q.addColorStop(1, 'rgba(60,140,255,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(dx - 4, 6); g.lineTo(dx + 4, 6); g.lineTo(dx, 34); g.closePath(); g.fill() }
+  else if (burn === 'back') { const q = g.createLinearGradient(-24, 0, -62, 0); q.addColorStop(0, 'rgba(210,245,255,.95)'); q.addColorStop(0.3, 'rgba(90,190,255,.6)'); q.addColorStop(1, 'rgba(60,140,255,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(-24, -4); g.lineTo(-62, -1); g.lineTo(-24, 3); g.closePath(); g.fill() }
   g.strokeStyle = '#14202c'; g.lineWidth = 1; g.lineJoin = 'round'
   const body = g.createLinearGradient(0, -9, 0, 9); body.addColorStop(0, '#eef4f7'); body.addColorStop(0.5, '#a9b8c4'); body.addColorStop(1, '#566878')
   g.fillStyle = '#5f7486'; g.beginPath(); g.moveTo(-20, -5); g.lineTo(-29, -16); g.lineTo(-21, -16); g.lineTo(-8, -6); g.closePath(); g.fill(); g.stroke()
@@ -51,11 +51,21 @@ function ship(g: G, x: number, y: number, s: number, down = false, tilt = 0) {
 function landed(g: G, x: number, y: number, s: number) {
   g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(x, y + 1 * s, 36 * s, 5 * s, 0, 0, TAU); g.fill()
   g.strokeStyle = '#33424f'; g.lineWidth = 2.4 * s; for (const dx of [-17, 13]) { g.beginPath(); g.moveTo(x + dx * s, y - 9 * s); g.lineTo(x + (dx + (dx < 0 ? -4 : 4)) * s, y); g.stroke() }
-  ship(g, x, y - 16 * s, s)
+  ship(g, x, y - 16 * s, s, 'off')
 }
 /** The ground the machines stand on, and their ranks on it. */
 function ranks(g: G, x0: number, x1: number, y: number, k: number, gap: number, kind: F.FigKind = 'rifle', flip = true) {
   for (let x = x0; x < x1; x += gap) put(g, x, y, k, flip, () => foe(kind))
+}
+/** Machines with the power off: whatever `draw` paints loses its lights, and falls `dim` (0 to 1) into the dark. */
+function asleep(g: G, draw: (o: G) => void, dim: number) {
+  const cv = g.canvas, sheet = () => { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; return c }
+  const a = sheet(), b = sheet(), ga = a.getContext('2d')!, gb = b.getContext('2d')!
+  ga.setTransform(g.getTransform()); F.setCtx(ga); draw(ga); F.setCtx(g)
+  gb.drawImage(a, 0, 0); gb.globalCompositeOperation = 'saturation'; gb.fillStyle = '#808080'; gb.fillRect(0, 0, b.width, b.height)
+  gb.globalCompositeOperation = 'source-over'; gb.fillStyle = `rgba(24,34,72,${dim})`; gb.fillRect(0, 0, b.width, b.height)
+  gb.globalCompositeOperation = 'destination-in'; gb.drawImage(a, 0, 0)
+  g.save(); g.resetTransform(); g.drawImage(b, 0, 0); g.restore()
 }
 /** A dome of the colony, lit inside. lit 0 = dark windows. */
 function dome(g: G, x: number, y: number, r: number, lit: number, seed: number) {
@@ -146,7 +156,7 @@ function squad(g: G, c: { Lw: number; u: number; flicks: Flick[] }, gy: number, 
 const shots = (g: G, Lw: number, u: number, col: string, list: [number, number, number, number][]) => { g.lineCap = 'round'; for (const [a, b, x, y] of list) tracer(g, Lw * a, b, Lw * x, y, col, u * 1.2) }
 /** The near men in every battle scene: a charge, close to the lens. */
 const CHARGE: Man[] = [[0.05, 0, 'rifle'], [0.18, -12, 'rifleAim'], [0.31, 4, 'rifle'], [0.45, -8, 'bazooka'], [0.66, -12, 'mg', true], [0.8, 6, 'rifle'], [0.94, -10, 'rifleAim']]
-const CHARGE_PHONE: Man[] = [[0.1, 0, 'rifle'], [0.32, -12, 'rifleAim'], [0.56, 4, 'rifle'], [0.78, -10, 'bazooka'], [0.95, 2, 'rifle']]
+const CHARGE_PHONE: Man[] = [[0.1, 0, 'rifle'], [0.32, -12, 'rifleAim'], [0.8, 4, 'bazooka'], [0.97, -6, 'rifle']]
 const near = (c: FilmBase) => c.H * (c.portrait ? 0.7 : 0.62)
 const nearGround = (c: { H: number; portrait: boolean }) => c.H * (c.portrait ? 0.97 : 0.95)
 /** The near ground with the charge on it, and a shell landing among them. */
@@ -155,7 +165,7 @@ const charge = (depth: string, boom = true): FilmLayer => ({ depth, top: near, b
     const { g, C, Lw, H, u, portrait } = c, gy = nearGround(c), k = 6 * u * C.look.nearSize
     dune(g, Lw, gy - 24 * u, H, C.colours.near, C.colours.nearShade, 8, u, 10)
     squad(g, c, gy, k, portrait ? CHARGE_PHONE : CHARGE)
-    if (boom) { const bx = Lw * 0.56, by = gy - 30 * u; burst(g, bx, by, 28 * u); blownApart(g, bx + 22 * u, by, k * 0.6, F.dressed({ ...F.BASE_PAL.olive, side: 'olive' }), 'regular' as F.FigKind, 77) }
+    if (boom) { const bx = Lw * 0.56, by = gy - 30 * u; burst(g, bx, by, 28 * u); blownApart(g, bx + 22 * u, by, k * 0.6, F.dressed({ ...F.BASE_PAL.olive, side: 'olive' }), 'rifle', 77) }
   } })
 /** Dark rocks (or whatever `one` draws) sliding past right in front of the lens. */
 const lens = (depth: string, one: (g: G, x: number, y: number, s: number, i: number, col: string) => void, gap = 300): FilmLayer => ({ depth, top: c => c.H * 0.62, bottom: c => c.H,
@@ -229,8 +239,8 @@ function salute(g: G, x: number, y: number, k: number, flip: boolean) {
     F.figure('engineer', 'back', false, P)
   })
   const d = flip ? -1 : 1
-  g.strokeStyle = '#1b2530'; g.lineCap = 'round'; g.lineJoin = 'round'
-  for (const [w, c] of [[4.4, '#1b2530'], [3, '#c3ccd2']] as const) { g.lineWidth = w * k; g.strokeStyle = c; g.beginPath(); g.moveTo(x + d * 4 * k, y - 15 * k); g.lineTo(x + d * 9.4 * k, y - 16.4 * k); g.lineTo(x + d * 4.4 * k, y - 21.6 * k); g.stroke() }
+  g.lineCap = 'round'; g.lineJoin = 'round'
+  for (const [w, c] of [[3.7, '#1b2530'], [2.3, '#98a2a9']] as const) { g.lineWidth = w * k; g.strokeStyle = c; g.beginPath(); g.moveTo(x + d * 4 * k, y - 14 * k); g.lineTo(x + d * 8.4 * k, y - 15.6 * k); g.lineTo(x + d * 3.8 * k, y - 20 * k); g.stroke() }
 }
 
 export const FILM_SUN: Record<string, number> = { desert: 0.64, alpine: 0.3, swamp: 0.7, urban: 0.5, core: 0.5, silence: 0.8, dawn: 0.5, hall: 0.5, wait: 0.5, toast: 0.5 }
@@ -244,7 +254,7 @@ export const FILM_SCENES: Record<string, FilmLayer[]> = {
       glow(g, Lw * 0.64, hz - 10 * u, 320 * u, '255,200,140', 0.6); g.fillStyle = C.colours.sun; g.beginPath(); g.arc(Lw * 0.64, hz - 14 * u, 34 * u, 0, TAU); g.fill()
       for (const [fx, fy, s] of [[0.42, 0.24, 0.5], [0.52, 0.42, 0.7], [0.78, 0.2, 0.55], [0.9, 0.44, 0.8], [0.08, 0.5, 0.6]]) {
         const x = Lw * fx, y = hz * fy, q = g.createLinearGradient(x, y, x - 120 * u, y - 150 * u); q.addColorStop(0, 'rgba(255,190,110,.85)'); q.addColorStop(1, 'rgba(255,120,60,0)')
-        g.fillStyle = q; g.beginPath(); g.moveTo(x + 5 * u, y); g.lineTo(x - 120 * u * s * 1.6, y - 150 * u * s * 1.6); g.lineTo(x - 8 * u, y + 6 * u); g.closePath(); g.fill(); ship(g, x, y, s * u, false, 0.8)
+        g.fillStyle = q; g.beginPath(); g.moveTo(x + 5 * u, y); g.lineTo(x - 120 * u * s * 1.6, y - 150 * u * s * 1.6); g.lineTo(x - 8 * u, y + 6 * u); g.closePath(); g.fill(); ship(g, x, y, s * u, 'back', 0.8)
       }
     }),
     { depth: 'spires', top: c => c.hz - 190 * c.u, bottom: c => c.hz + 40 * c.u,
@@ -256,7 +266,7 @@ export const FILM_SCENES: Record<string, FilmLayer[]> = {
     { depth: 'ridge', top: c => c.hz - 90 * c.u, bottom: c => c.hz + 130 * c.u,
       paint: ({ g, C, Lw, u, hz, flicks }) => {
         const ry = hz + 34 * u; dune(g, Lw, ry, hz + 130 * u, C.colours.ridge, C.colours.ridgeShade, 3, u, 14)
-        for (const [a, b] of [[0.02, 0.26], [0.36, 0.58], [0.7, 0.97]]) { ranks(g, Lw * a, Lw * b, ry - 8 * u, 1.9 * u, 21 * u); ranks(g, Lw * a + 12 * u, Lw * b, ry + 4 * u, 2.1 * u, 23 * u, 'rifleAim') }
+        for (const [a, b] of [[0.02, 0.26], [0.36, 0.58], [0.7, 0.97]]) { ranks(g, Lw * a, Lw * b, ry - 8 * u, 2 * u, 34 * u); ranks(g, Lw * a + 17 * u, Lw * b, ry + 5 * u, 2.2 * u, 36 * u, 'rifleAim') }
         for (const fx of [0.31, 0.65]) put(g, Lw * fx, ry + 6 * u, 2.5 * u, true, () => foeTank(0, 0))
         for (const fx of [0.08, 0.2, 0.42, 0.54, 0.76, 0.9]) flicks.push({ x: Lw * fx, y: ry - 12 * u, r: 6 * u, hot: true })
       } },
@@ -290,7 +300,7 @@ export const FILM_SCENES: Record<string, FilmLayer[]> = {
         for (let x = -10 * u, i = 0; x < Lw; x += 74 * u, i++) {
           const top = wt - (i % 4 === 1 ? 26 : 0) * u, q = g.createLinearGradient(0, top, 0, by); q.addColorStop(0, '#bfeaff'); q.addColorStop(0.2, '#6fb4e0'); q.addColorStop(1, '#2d5a94')
           g.fillStyle = q; g.fillRect(x, top, 72 * u, by - top); g.strokeStyle = 'rgba(220,245,255,.4)'; g.lineWidth = u; for (let y = top + 22 * u; y < by; y += 22 * u) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + 72 * u, y); g.stroke() } g.fillStyle = 'rgba(16,30,60,.55)'; g.fillRect(x + 71 * u, top, 3 * u, by - top)
-          if (i % 4 === 1) { g.fillStyle = '#10131c'; g.fillRect(x + 18 * u, top + 18 * u, 36 * u, 11 * u); glow(g, x + 36 * u, top + 24 * u, 24 * u, '255,80,60', 0.7); flicks.push({ x: x + 36 * u, y: top + 24 * u, r: 9 * u, hot: true }) } else ranks(g, x + 12 * u, x + 70 * u, top + 5 * u, 1.9 * u, 24 * u, i % 2 ? 'rifleAim' : 'rifle')
+          if (i % 4 === 1) { g.fillStyle = '#10131c'; g.fillRect(x + 18 * u, top + 18 * u, 36 * u, 11 * u); glow(g, x + 36 * u, top + 24 * u, 24 * u, '255,80,60', 0.7); flicks.push({ x: x + 36 * u, y: top + 24 * u, r: 9 * u, hot: true }) } else ranks(g, x + 12 * u, x + 70 * u, top + 5 * u, 2 * u, 30 * u, i % 2 ? 'rifleAim' : 'rifle')
         }
         dune(g, Lw, by, hz + 130 * u, '#cfe9fb', '#8fb6de', 6, u, 6)
         g.lineCap = 'butt'; for (const [w, col] of [[13, '#16263c'], [10, '#5b7896'], [3, '#bfd8ea']] as const) { g.strokeStyle = col; g.lineWidth = w * u; g.beginPath(); g.moveTo(0, by + 26 * u); g.lineTo(Lw, by + 12 * u); g.stroke() }
@@ -323,7 +333,7 @@ export const FILM_SCENES: Record<string, FilmLayer[]> = {
       paint: ({ g, C, Lw, u, hz, flicks }) => {
         const wy = hz + 36 * u, q = g.createLinearGradient(0, wy, 0, hz + 130 * u); q.addColorStop(0, C.colours.waterFar); q.addColorStop(1, C.colours.water); g.fillStyle = q; g.fillRect(0, wy, Lw, 94 * u)
         const cy = hz + 62 * u; g.fillStyle = '#1c1530'; g.beginPath(); g.moveTo(0, cy + 14 * u); for (let x = 0; x <= Lw + 30 * u; x += 30 * u) g.lineTo(x, cy - 2 * u + Math.sin(x / (40 * u)) * 2 * u); g.lineTo(Lw, cy + 14 * u); g.closePath(); g.fill()
-        for (let x = 20 * u, i = 0; x < Lw; x += 31 * u, i++) if (i % 9 === 6) { put(g, x + 8 * u, cy + 2 * u, 2.3 * u, true, () => foeTank(0, 0)); x += 38 * u } else { put(g, x, cy, 2.2 * u, true, () => foe(i % 5 === 2 ? 'mg' : i % 3 ? 'rifle' : 'rifleAim')); if (i % 3 === 0) flicks.push({ x: x - 34 * u, y: cy - 17 * u, r: 5 * u, hot: true }) }
+        for (let x = 20 * u, i = 0; x < Lw; x += 42 * u, i++) if (i % 9 === 6) { put(g, x + 8 * u, cy + 2 * u, 2.3 * u, true, () => foeTank(0, 0)); x += 38 * u } else { put(g, x, cy, 2.2 * u, true, () => foe(i % 5 === 2 ? 'mg' : i % 3 ? 'rifle' : 'rifleAim')); if (i % 3 === 0) flicks.push({ x: x - 34 * u, y: cy - 17 * u, r: 5 * u, hot: true }) }
         const R = rng(8); g.fillStyle = 'rgba(150,255,235,.3)'; for (let i = 0; i < 60; i++) g.fillRect(R() * Lw, cy + 18 * u + R() * 50 * u, (8 + R() * 40) * u, 1.3 * u)
       } },
     { depth: 'water', top: c => c.hz + 40 * c.u, bottom: c => c.H,
@@ -346,7 +356,7 @@ export const FILM_SCENES: Record<string, FilmLayer[]> = {
   // Colony city: our own streets at night, dark towers, and the Core burning at the end of the avenue.
   urban: [
     backdrop(({ g, C, Lw, u, hz, h }) => { sky(g, Lw, h, [C.colours.skyTop, C.colours.skyMid, C.colours.horizon]); stars(g, Lw, hz * 0.8, 200, u, 5); moon(g, Lw * 0.16, hz * 0.3, 20 * u, '#dfeaff', '#7288b4') }),
-    { depth: 'skyline', top: c => c.hz - 260 * c.u, bottom: c => c.hz + 40 * c.u,
+    { depth: 'skyline', top: () => 0, bottom: c => c.hz + 40 * c.u,
       paint: ({ g, C, Lw, u, hz, flicks }) => {
         towers(g, Lw, hz + 40 * u, 60, 190, u, C.colours.cityFar, 4, 0.05, 'rgba(255,200,130,.8)')
         core(g, Lw * 0.5, hz + 40 * u, 280 * u, 0, false, flicks)
@@ -358,7 +368,7 @@ export const FILM_SCENES: Record<string, FilmLayer[]> = {
         const by = hz + 44 * u; for (const [fx, r, s] of [[0.07, 76, 1], [0.26, 54, 2], [0.76, 58, 3], [0.94, 84, 4]]) dome(g, Lw * fx, by, r * u, 0.25, s)
         const q = g.createLinearGradient(0, by, 0, hz + 130 * u); q.addColorStop(0, '#4a4a66'); q.addColorStop(1, C.colours.street); g.fillStyle = q; g.fillRect(0, by, Lw, 90 * u)
         for (let x = Lw * 0.34; x < Lw * 0.68; x += 30 * u) { g.fillStyle = '#2b2d3c'; g.strokeStyle = '#0c0d14'; g.lineWidth = u; g.beginPath(); g.roundRect(x, by + 6 * u, 27 * u, 16 * u, 2 * u); g.fill(); g.stroke(); g.fillStyle = '#ff5140'; g.fillRect(x + 4 * u, by + 11 * u, 18 * u, 2 * u) }
-        ranks(g, Lw * 0.35, Lw * 0.67, by + 8 * u, 2.1 * u, 26 * u, 'rifleAim'); ranks(g, Lw * 0.1, Lw * 0.3, by + 14 * u, 2.2 * u, 28 * u); ranks(g, Lw * 0.74, Lw * 0.98, by + 14 * u, 2.2 * u, 28 * u)
+        ranks(g, Lw * 0.35, Lw * 0.67, by + 8 * u, 2.2 * u, 36 * u, 'rifleAim'); ranks(g, Lw * 0.1, Lw * 0.3, by + 14 * u, 2.3 * u, 38 * u); ranks(g, Lw * 0.74, Lw * 0.98, by + 14 * u, 2.3 * u, 38 * u)
         for (const fx of [0.32, 0.71]) put(g, Lw * fx, by + 22 * u, 2.8 * u, true, () => foeTank(0, 0))
         for (const fx of [0.37, 0.45, 0.53, 0.61]) flicks.push({ x: Lw * fx - 20 * u, y: by - 8 * u, r: 6 * u, hot: true })
       } },
@@ -383,7 +393,7 @@ export const FILM_SCENES: Record<string, FilmLayer[]> = {
     { depth: 'city', top: () => 0, bottom: c => c.hz + 50 * c.u, paint: ({ g, C, Lw, u, hz }) => { towers(g, Lw, hz + 50 * u, 50, 150, u, C.colours.city, 4, 0.1, '#ffcf8a'); haze(g, Lw, hz - 100 * u, hz + 50 * u, '255,110,70', 0.5) } },
     { depth: 'tower', top: () => 0, bottom: c => c.H,
       paint: ({ g, Lw, H, u, hz, flicks }) => {
-        const x = Lw * 0.5, base = hz + 96 * u, h = Math.min(base * 0.96, 420 * u)
+        const x = Lw * 0.5, base = hz + 96 * u, h = Math.min(base * 0.84, 420 * u)
         const q = g.createLinearGradient(0, base - 40 * u, 0, H); q.addColorStop(0, '#55405a'); q.addColorStop(1, '#1b1a2c'); g.fillStyle = q; g.fillRect(0, base - 20 * u, Lw, H - base + 20 * u)
         for (let i = 0; i < 8; i++) { const a = -Math.PI * (0.08 + i * 0.12); g.strokeStyle = 'rgba(255,200,130,.22)'; g.lineWidth = 14 * u; g.beginPath(); g.moveTo(x, base - h * 0.82); g.lineTo(x + Math.cos(a) * Lw, base - h * 0.82 + Math.sin(a) * Lw); g.stroke() }
         core(g, x, base, h, 1, false, flicks)
@@ -406,16 +416,17 @@ export const FILM_SCENES: Record<string, FilmLayer[]> = {
     { depth: 'ranks', top: c => c.hz - 40 * c.u, bottom: c => c.H,
       paint: ({ g, C, Lw, H, u, hz }) => {
         dune(g, Lw, hz + 40 * u, H, C.colours.ground, C.colours.groundShade, 3, u, 6)
-        for (let row = 0; row < 5; row++) { const y = hz + (52 + row * row * 9 + row * 16) * u, k = (1.5 + row * 0.55) * u; ranks(g, (row % 2) * 14 * u, Lw + 30 * u, y, k, 17 * k); g.fillStyle = 'rgba(20,28,62,.34)'; g.fillRect(0, y - 46 * k, Lw, 48 * k) }
+        for (let row = 0; row < 5; row++) { const y = hz + (52 + row * row * 9 + row * 16) * u, k = (1.5 + row * 0.55) * u; asleep(g, o => ranks(o, (row % 2) * 12 * k, Lw + 30 * u, y, k, 24 * k), 0.62 - row * 0.09) }
       } },
     { depth: 'front', top: c => c.H * 0.4, bottom: c => c.H,
       paint: ({ g, C, Lw, H, u, portrait }) => {
-        const gy = H * (portrait ? 0.97 : 0.95), k = 6.4 * u * C.look.nearSize, dark = F.dressed({ ...F.BASE_PAL.olive, side: 'olive' }, 0.7)
+        const gy = H * (portrait ? 0.97 : 0.95), k = 6.4 * u * C.look.nearSize
         dune(g, Lw, gy - 22 * u, H, C.colours.near, C.colours.nearShade, 8, u, 6)
-        const off = (fx: number, rot = 0) => { put(g, Lw * fx, gy, k, true, () => foe('rifle', false, dark), rot); g.save(); g.globalAlpha = 0.85; g.restore() }
-        if (portrait) { off(0.14); off(0.8) } else { off(0.08); off(0.24); off(0.88) }
-        put(g, Lw * 0.62, gy - 1 * u, k, true, () => foe('rifle', false, dark), -1.45)
-        put(g, Lw * 0.45, gy, k, false, () => F.figure('rifle', 'side', false, khaki()))
+        asleep(g, o => {
+          for (const fx of portrait ? [0.05, 0.92] : [0.08, 0.24, 0.88]) put(o, Lw * fx, gy, k, true, () => foe('rifle'))
+          put(o, Lw * (portrait ? 0.7 : 0.62), gy, k, true, () => foe('rifle'), -1.45)
+        }, 0.3)
+        put(g, Lw * (portrait ? 0.32 : 0.45), gy, k, false, () => F.figure('rifle', 'side', false, khaki()))
       } },
   ],
   // Dawn over the colony: every light on, and ships coming home.
@@ -424,7 +435,7 @@ export const FILM_SCENES: Record<string, FilmLayer[]> = {
       sky(g, Lw, h, [C.colours.skyTop, C.colours.skyMid, C.colours.skyLow, C.colours.horizon]); const x = Lw * 0.5, y = hz + 6 * u
       for (let i = 0; i < 13; i++) { const a = -Math.PI * (i / 12); g.fillStyle = 'rgba(255,240,190,.16)'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a - 0.05) * Lw, y + Math.sin(a - 0.05) * Lw); g.lineTo(x + Math.cos(a + 0.05) * Lw, y + Math.sin(a + 0.05) * Lw); g.closePath(); g.fill() }
       glow(g, x, y, 300 * u, '255,230,170', 0.85); g.fillStyle = C.colours.sun; g.beginPath(); g.arc(x, y, 60 * u, 0, TAU); g.fill()
-      for (const [fx, fy, s] of [[0.1, 0.3, 0.6], [0.2, 0.16, 0.4], [0.34, 0.34, 0.8], [0.62, 0.18, 0.5], [0.72, 0.38, 0.9], [0.86, 0.22, 0.6], [0.95, 0.42, 0.5]]) ship(g, Lw * fx, hz * fy, s * u * 1.3, true)
+      for (const [fx, fy, s] of [[0.1, 0.3, 0.6], [0.2, 0.16, 0.4], [0.34, 0.34, 0.8], [0.62, 0.18, 0.5], [0.72, 0.38, 0.9], [0.86, 0.22, 0.6], [0.95, 0.42, 0.5]]) ship(g, Lw * fx, hz * fy, s * u * 1.3, 'down')
     }),
     { depth: 'city', top: c => c.hz - 170 * c.u, bottom: c => c.hz + 60 * c.u, paint: ({ g, C, Lw, u, hz }) => { towers(g, Lw, hz + 60 * u, 40, 150, u, C.colours.city, 4, 0.35, '#fff0b8'); for (const [fx, r, s] of [[0.06, 60, 1], [0.24, 80, 2], [0.76, 84, 3], [0.94, 62, 4]]) dome(g, Lw * fx, hz + 60 * u, r * u, 0.9, s); haze(g, Lw, hz - 60 * u, hz + 60 * u, '255,214,150', 0.5) } },
     { depth: 'pads', top: c => c.hz - 60 * c.u, bottom: c => c.H,
@@ -432,7 +443,7 @@ export const FILM_SCENES: Record<string, FilmLayer[]> = {
         const { g, C, Lw, H, u, hz, portrait } = c, gy = hz + (portrait ? 160 : 132) * u
         const q = g.createLinearGradient(0, hz + 56 * u, 0, H); q.addColorStop(0, C.colours.ground); q.addColorStop(1, C.colours.groundShade); g.fillStyle = q; g.fillRect(0, hz + 56 * u, Lw, H)
         for (const [fx, s] of [[0.2, 3.4], [0.8, 3.1]]) { g.strokeStyle = '#ffc23c'; g.lineWidth = 3 * u; g.beginPath(); g.ellipse(Lw * fx, gy, 46 * s * u, 9 * s * u, 0, 0, TAU); g.stroke(); landed(g, Lw * fx, gy, s * u) }
-        const R = rng(6); for (let i = 0; i < 34; i++) { const x = Lw * (0.3 + R() * 0.4), y = gy + (R() * 34 - 10) * u; put(g, x, y, (2 + (y - gy) / (60 * u)) * u, R() < 0.5, () => F.figure(R() < 0.3 ? 'engineer' : 'rifle', R() < 0.5 ? 'front' : 'back', false, F.dressed({ ...F.BASE_PAL[R() < 0.6 ? 'ally' : 'khaki'], side: 'khaki' }))) }
+        const R = rng(6); for (let i = 0; i < 34; i++) { const x = Lw * (0.3 + R() * 0.4), y = gy + (R() * 34 - 10) * u; put(g, x, y, (2 + (y - gy) / (60 * u)) * u, R() < 0.5, () => F.figure(R() < 0.3 ? 'engineer' : 'rifle', R() < 0.5 ? 'front' : 'back', false, khaki())) }
       } },
     { depth: 'front', top: c => c.H * 0.4, bottom: c => c.H,
       paint: ({ g, C, Lw, H, u, portrait }) => { const gy = H * (portrait ? 0.97 : 0.95), k = 6.4 * u * C.look.nearSize; dune(g, Lw, gy - 20 * u, H, C.colours.near, C.colours.nearShade, 8, u, 6); for (const [fx, kind] of (portrait ? [[0.2, 'engineer'], [0.5, 'rifle'], [0.8, 'bazooka']] : [[0.14, 'rifle'], [0.27, 'engineer'], [0.41, 'rifle'], [0.6, 'bazooka'], [0.74, 'rifle'], [0.88, 'engineer']]) as [number, F.FigKind][]) put(g, Lw * fx, gy, k, fx > 0.5, () => F.figure(kind, 'back', false, khaki())) } },
@@ -456,6 +467,5 @@ function last(popped: boolean): FilmLayer {
       plinth(g, Lw * 0.5, y, 190 * u, h, (x, yy) => toaster(g, x, yy, s, popped), s)
       const k = 11 * u * (portrait ? 0.85 : 1), dx = portrait ? 0.36 : 0.27
       for (const d of [-1, 1]) put(g, Lw * (0.5 + d * dx), H * 1.06, k, d > 0, () => F.figure(popped ? 'rifleAim' : 'rifle', 'side', false, khaki()))
-      if (popped) flash(g, Lw * 0.5, y - h - s * 0.8, 20 * u)
     } }
 }
