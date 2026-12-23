@@ -11,7 +11,7 @@ export interface Measured {
   winTime?: number
 }
 
-export const MEASURED_ON = '2026-12-22'
+export const MEASURED_ON = '2026-12-23'
 export const MEASURED: Record<string, Measured> = {
   "sandbox": {
     "tier": "too hard",
