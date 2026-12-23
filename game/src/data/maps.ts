@@ -53,15 +53,15 @@ export type Biome = 'desert' | 'alpine' | 'swamp' | 'urban'
 /** A painted line through its points: a road (convoys drive them), a deep river,
  *  a ravine (a rocky cut: blocks everyone like a river, crossed at fords and bridges the same way)
  *  a wadi (a dry wash: looks only) or a cliff (a rock face: nobody crosses it anywhere, but men see and
- *  shoot across; the high side is on the left going from the first dot to the last) or barbed wire (men
+ *  shoot across; the high side is on the left going from the first dot to the last, and its edge is high ground) or barbed wire (men
  *  can't get through it; tanks and trucks roll over it and flatten a gap; engineers cut gaps) or tank traps
  *  (steel hedgehogs: tanks and trucks can't get through, men walk through; engineers blow gaps). w: width in px. */
 /** How far a cliff's rock face hangs down the screen below its lip, in widths (it blocks all of it). */
 export const CLIFF_DROP = 1.5
 export interface PaintLine { k: 'road' | 'river' | 'ravine' | 'wadi' | 'cliff' | 'wire' | 'traps'; w: number; pts: Pt[] }
 /** A painted outline: marsh (bogs everyone down, tanks nearly stop), water (deep: blocks like a
- *  river) or paved (town ground, looks only). */
-export interface PaintArea { k: 'marsh' | 'water' | 'paved'; pts: Pt[] }
+ *  river), hill (high ground anyone can climb, tanks too: STATS.highGround) or paved (town ground, looks only). */
+export interface PaintArea { k: 'marsh' | 'water' | 'hill' | 'paved'; pts: Pt[] }
 /** A way over a river, a ravine or water: a ford (wade across, slow like marsh; over a ravine it's a
  *  rough track down and up, no slower) or a bridge. r: its half width.
  *  A bridge can be marked for engineers: blow (they can blow it up) or broken (it starts down, and they rebuild it).

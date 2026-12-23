@@ -49,3 +49,9 @@ export function angleDiff(a: number, b: number) {
   while (d < -Math.PI) d += Math.PI * 2
   return d
 }
+
+/** An outline with its corners rounded off (each pass cuts every corner at a quarter of its sides). */
+export function roundOff(pts: Pt[]): Pt[] {
+  for (let pass = 0; pass < 3; pass++) pts = pts.flatMap((a, i) => { const b = pts[(i + 1) % pts.length]; return [{ x: a.x * 0.75 + b.x * 0.25, y: a.y * 0.75 + b.y * 0.25 }, { x: a.x * 0.25 + b.x * 0.75, y: a.y * 0.25 + b.y * 0.75 }] })
+  return pts
+}

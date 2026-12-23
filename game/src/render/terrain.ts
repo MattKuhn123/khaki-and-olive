@@ -1,12 +1,12 @@
 // Paints the ground once per mission: sand, wadi, tracks, tape, obstacles and the scrub layer.
 import type { MissionDef } from '../missions/types'
-import { mulberry32 } from '../sim/geom'
+import { clamp, mulberry32, roundOff } from '../sim/geom'
 import { STATS } from '../data/stats'
 import { CLIFF_DROP } from '../data/maps'
-import type { World } from '../sim/world'
+import { hillCuts, hillHeight, type Cut, type World } from '../sim/world'
 import { biomeLook, type BiomeLook, type LightLook } from '../data/biomes'
 import { drawProp } from './props'
-import { inLight, lightOf, litLook, paintBands, paintShadows, paintSunlight } from './light'
+import { inLight, lightOf, litLook, outlines, paintBands, paintShadows, paintSunlight } from './light'
 
 export const TS = 2
 export function rr(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
@@ -212,6 +212,8 @@ function paintMap(g: CanvasRenderingContext2D, r: () => number, P: Paint, B: Bio
     for (let i = 0; i < n * 5; i++) { const x = b.x0 + r() * (b.x1 - b.x0), y = b.y0 + r() * (b.y1 - b.y0); g.beginPath(); g.moveTo(x, y); g.lineTo(x - 1.5, y - 6); g.moveTo(x + 2, y); g.lineTo(x + 3, y - 5); g.stroke() }
     g.restore(); path(A.pts, true); g.strokeStyle = 'rgba(60,70,40,.35)'; g.lineWidth = 3; g.stroke()
   }
+  // the high ground along clifftops goes under the water: rivers, lakes and ravines cut through it
+  for (const L of P.lines.filter(l => l.k === 'cliff')) if (L.pts.length >= 2) drawCliff(g, r, L.pts, L.w, B, 'top')
   for (const A of P.areas.filter(a => a.k === 'water')) {
     if (A.pts.length < 3) continue
     path(A.pts, true); g.strokeStyle = water[0]; g.lineWidth = 14; g.stroke(); g.fillStyle = water[1]; g.fill()
@@ -238,16 +240,68 @@ function paintMap(g: CanvasRenderingContext2D, r: () => number, P: Paint, B: Bio
     else if (R.style === 'causeway') { line(L.pts, L.w + 8, R.edge); line(L.pts, L.w, R.surface); g.setLineDash([4, 5]); line(L.pts.map(p => ({ x: p.x - 4, y: p.y })), 1.5, R.mark); g.setLineDash([]) }
     else { line(L.pts, L.w + 6, R.edge); line(L.pts, L.w, R.surface) }
   }
+  // hills over roads: a road climbs over the hill and is lit and shaded with it
+  for (const A of P.areas.filter(a => a.k === 'hill')) if (A.pts.length > 2) drawHill(g, r, A.pts, hillCuts(P), B)
   // cliffs over roads: a road drawn into a cliff stops at it
-  for (const L of P.lines.filter(l => l.k === 'cliff')) if (L.pts.length >= 2) drawCliff(g, r, L.pts, L.w, B)
+  for (const L of P.lines.filter(l => l.k === 'cliff')) if (L.pts.length >= 2) drawCliff(g, r, L.pts, L.w, B, 'face')
   for (const c of P.crossings) if (!c.blow && !c.broken && !c.live) drawCrossing(g, c, B)
   for (const q of P.props ?? []) drawProp(g, q, B) // everyday objects, last: scenery only
 }
-/** A cliff: the high ground is a raised shelf, seen at the table's tilt like the upright soldiers, so its
+/** A hill: ground stepping up to a pale top, each step with a shaded earth bank on the side facing us (the
+ *  table's tilt, like the cliffs, but no rock: rock means nobody climbs it) and a lit rim. See-through, so
+ *  whatever is painted under it climbs over it; a river, ravine or lake carves a valley through it instead. Its foot is the outline drawn in the lab: inside it is high ground. */
+function drawHill(g: CanvasRenderingContext2D, r: () => number, dots: { x: number; y: number }[], cuts: Cut[], B: BiomeLook) {
+  const pts = roundOff(dots), S = 7, STEP = 26, RISE = 9, LOW = 40 // LOW: the height of the outline itself (outlines() wants no heights below 0)
+  const x0 = Math.min(...pts.map(p => p.x)) - S * 3, y0 = Math.min(...pts.map(p => p.y)) - S * 3
+  const cols = Math.ceil((Math.max(...pts.map(p => p.x)) - x0) / S) + 4, rows = Math.ceil((Math.max(...pts.map(p => p.y)) - y0) / S) + 4
+  // how far each spot is inside the outline, a little uneven so the ledges aren't copies of each other
+  const h = new Float32Array(cols * rows); let top = 0
+  const a1 = r() * 6, a2 = r() * 6
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const p = { x: x0 + i * S, y: y0 + j * S }; let d = hillHeight(p, pts, cuts)
+    if (d > 0) d += Math.min(d, STEP) * 0.3 * Math.sin(p.x / 47 + a1) * Math.cos(p.y / 39 + a2)
+    h[j * cols + i] = Math.max(0, d + LOW); top = Math.max(top, d)
+  }
+  const trace = (level: number, up: number) => {
+    const path = new Path2D()
+    for (const loop of outlines(h, cols, rows, level + LOW)) {
+      const q = loop.map(([x, y]) => [x0 + x * S, y0 + y * S - up]), z = q.length
+      path.moveTo((q[z - 1][0] + q[0][0]) / 2, (q[z - 1][1] + q[0][1]) / 2)
+      for (let i = 0; i < z; i++) { const a = q[i], b = q[(i + 1) % z]; path.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2) }
+      path.closePath()
+    }
+    return path
+  }
+  /** fill `what`, moved, but not where `keep` is */
+  const around = (keep: Path2D, what: Path2D, moves: [number, number][], col: string) => {
+    g.save(); const all = new Path2D(); all.rect(x0 - 99, y0 - 99, cols * S + 198, rows * S + 198); all.addPath(keep); g.clip(all, 'evenodd')
+    const sum = new Path2D(); for (const [x, y] of moves) sum.addPath(what, new DOMMatrix([1, 0, 0, 1, x, y])); g.fillStyle = col; g.fill(sum, 'nonzero'); g.restore()
+  }
+  const down = (n: number): [number, number][] => Array.from({ length: n }, (_, i) => [0, i + 1])
+  const ledges = clamp(Math.floor((top * 0.7) / STEP) + 1, 1, 3), foot = trace(0, 0)
+  around(foot, foot, [[5, 4], [9, 7], [13, 10]], B.cliff.shadow) // its shadow on the low ground
+  for (let k = 0; k < ledges; k++) {
+    const P = trace(k * STEP, k * RISE)
+    around(P, P, down(RISE), 'rgba(44,28,26,.3)') // the bank, darkest under its rim
+    around(P, P, down(RISE * 0.45), 'rgba(44,28,26,.26)')
+    const x1 = x0 + cols * S, y1 = y0 + rows * S, last = k === ledges - 1
+    const teeth = new Path2D(); for (let x = x0; x < x1; x += 7 + r() * 16) teeth.rect(x, y0 - 99, 1.2, y1 - y0 + 198)
+    g.save(); g.clip(teeth); around(P, P, down(RISE + 4), 'rgba(44,28,26,.3)'); g.restore() // little gullies
+    g.save(); g.clip(P, 'evenodd')
+    // the slopes: lit toward the sun, in shade away from it; the top is pale all over
+    const q = g.createLinearGradient(x0, y0, x1, y1), sun = 'rgba(255,246,220,'
+    q.addColorStop(0.1, sun + '.2)'); q.addColorStop(0.5, sun + (last ? '.17)' : '.05)')); q.addColorStop(0.9, last ? sun + '.1)' : 'rgba(20,16,30,.16)')
+    g.fillStyle = q; g.fill(P, 'evenodd')
+    g.lineWidth = 3; g.strokeStyle = sun + '.55)'; g.stroke(P) // the lit rim
+    g.restore()
+  }
+}
+/** A cliff, painted in two goes: the high ground along its edge ('top', under any water), then the rock ('face').
+ *  The high ground is a raised shelf, seen at the table's tilt like the upright soldiers, so its
  *  rock face hangs down the screen from a crisp lip, with ledges and cracks, a shadow and fallen boulders
  *  at the foot. The high side is on the left going from the first dot to the last. Each ground type has
  *  its own rock and its own touch: snow on the lip, moss in the swamp, broken brick in town, drifted sand. */
-function drawCliff(g: CanvasRenderingContext2D, r: () => number, pts: { x: number; y: number }[], w: number, B: BiomeLook) {
+function drawCliff(g: CanvasRenderingContext2D, r: () => number, pts: { x: number; y: number }[], w: number, B: BiomeLook, part: 'top' | 'face') {
   const C = B.cliff, snow = C.touch === 'snow', swamp = C.touch === 'moss', town = C.touch === 'brick', sand = C.touch === 'sand'
   // [lip, light ledge, face, crack, shadow, boulder]
   const c = [C.lip, C.ledge, C.face, C.crack, C.shadow, C.boulder]
@@ -280,6 +334,18 @@ function drawCliff(g: CanvasRenderingContext2D, r: () => number, pts: { x: numbe
     if (swamp && r() < 0.5) blob(cx + R * 0.2, cy - R * 0.4, R * 0.4, R * 0.2, 'rgba(84,104,52,.8)')
   }
   const h = w / 2, drop = w * CLIFF_DROP
+  if (part === 'top') {
+    // the high ground along the top: stepped and paler toward the edge like a hill, as deep as the rule (STATS.highGround)
+    for (const f of [1, 0.68, 0.36]) {
+      const d = STATS.highGround.clifftop * f, q = jag(off(d), 9, 45), from = q[0], to = q[q.length - 1], edge = off(h * 0.2)
+      // it comes round to the lip at both ends in a curve, not a corner
+      const inner = q.filter(p => Math.hypot(p.x - from.x, p.y - from.y) > d * 0.5 && Math.hypot(p.x - to.x, p.y - to.y) > d * 0.5)
+      let back = [edge[0], ...inner, edge[edge.length - 1]]
+      for (let k = 0; k < 3; k++) back = [back[0], ...back.slice(1).flatMap((p, i) => { const o = back[i]; return [{ x: o.x * 0.75 + p.x * 0.25, y: o.y * 0.75 + p.y * 0.25 }, { x: o.x * 0.25 + p.x * 0.75, y: o.y * 0.25 + p.y * 0.75 }] }), back[back.length - 1]]
+      strip(edge, back, 'rgba(255,246,220,.12)'); stroke(back, 1.8, 'rgba(255,246,220,.34)')
+    }
+    return
+  }
   g.save(); g.lineCap = 'round'; g.lineJoin = 'round'
   const lip = jag(off(h * 0.2), 2.5, 5), foot = lip.map(p => ({ x: p.x + (r() - 0.5) * 4, y: p.y + drop + (r() - 0.5) * 5 }))
   const down = (q: { x: number; y: number }[], k: number) => q.map(p => ({ x: p.x, y: p.y + k }))
