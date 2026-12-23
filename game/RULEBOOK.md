@@ -1255,3 +1255,10 @@ Regenerate with `npm run rulebook`.
 - ✓ On a phone the map always fills the height: no empty bands above and below it
 - ✓ No level zooms out past the whole map
 - ✓ A step glides over 0.25s instead of jumping (0 would snap)
+
+## Two fingers on a phone: pan or pinch
+
+- ✓ Spreading two fingers zooms in; pinching them together zooms out
+- ✓ One finger may stay still while the other does the pinching
+- ✓ Two fingers moving together pan, even when the gap between them drifts
+- ✓ A small change of the gap is neither: it takes the share set in the HUD lab, and at least 40 px

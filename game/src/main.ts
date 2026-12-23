@@ -25,7 +25,7 @@ import { unitIconCanvas } from './ui/unit-icon'
 import { HUD, type HudSettings } from './data/hud'
 import { CHEAT_IDS, CHEAT_KIND, discoverCheat, parseCheat, type CheatId } from './data/cheats'
 import { applyHud } from './ui/hud-apply'
-import { stepLevel } from './ui/zoom-levels'
+import { fingersOf, stepLevel, twoFingers } from './ui/zoom-levels'
 import { isDoubleTap, sameType, sweepRadius, sweptSquads } from './ui/sweep'
 import { radioHome } from './ui/map-tags'
 import { radioIcon } from './ui/radio-icons'
@@ -584,7 +584,7 @@ window.addEventListener('keydown', e => {
   e.stopImmediatePropagation()
 }, true)
 
-// ---------------- input: pan, tap, long-press wheel (two fingers do nothing: zoom is the + and − buttons) ----------------
+// ---------------- input: pan, tap, long-press, zoom (pinch, mouse wheel, + and −) ----------------
 const toWorld = (cx: number, cy: number) => { const r = cv.getBoundingClientRect(); return { x: (cx - r.left - rend.view.ox) / rend.view.sc, y: (cy - r.top - rend.view.oy) / rend.view.sc } }
 const localXY = (cx: number, cy: number) => { const r = cv.getBoundingClientRect(); return { x: cx - r.left, y: cy - r.top } }
 const ptrs = new Map<number, { x: number; y: number }>()
@@ -608,11 +608,13 @@ cv.addEventListener('pointerdown', e => {
     if (armedPower && running && !sim.over) { const w = toWorld(e.clientX, e.clientY); rend.aim = { k: armedPower, from: w, to: w } }
   }
   else if (ptrs.size === 2) {
-    // two fingers always move the map; one finger acts (tap picks, drag orders)
+    // two fingers move the map, or pinch to zoom; one finger acts (tap picks, drag orders)
     lpCancel(); rend.aim = null; cancelSpot(); cancelSweep()
     const [a, b] = [...ptrs.values()]
-    drag = { two: true, moved: true, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, camX: rend.view.camX, camY: rend.view.camY }
+    // is: null until it's clear, then 'pan' or 'zoomed' until the fingers lift. hold: take the pan's start afresh on the next move
+    drag = { two: true, moved: true, is: null, hold: true, from: fingersOf(a, b) }
   }
+  else if (drag?.two && !drag.is) drag.is = 'pan' // a third finger or a palm: never a pinch
 })
 cv.addEventListener('pointermove', e => {
   if (!sim) return
@@ -626,7 +628,20 @@ cv.addEventListener('pointermove', e => {
   pt.x = e.clientX; pt.y = e.clientY
   if (drag.two) {
     const v = [...ptrs.values()]; if (v.length < 2) return
-    const dx = (v[0].x + v[1].x) / 2 - drag.cx, dy = (v[0].y + v[1].y) / 2 - drag.cy
+    const f = fingersOf(v[0], v[1])
+    if (!drag.is) {
+      const g = twoFingers(drag.from, f, rend.zoomCfg.pinch)
+      if (g === 'in' || g === 'out') {
+        // one step per pinch, about the fingers; already at that end, the gesture just goes on as a pan
+        const to = stepLevel(rend.level, g === 'in' ? 1 : -1)
+        if (to === rend.level) drag.is = 'pan'
+        else { drag.is = 'zoomed'; const m = localXY(f.cx, f.cy); rend.goLevel(to, null, m.x, m.y) }
+      } else drag.is = g
+    }
+    if (drag.is === 'zoomed') return
+    if (rend.gliding) { drag.hold = true; return } // the last zoom is still settling
+    if (drag.hold) { drag.hold = false; drag.cx = f.cx; drag.cy = f.cy; drag.camX = rend.view.camX; drag.camY = rend.view.camY }
+    const dx = f.cx - drag.cx, dy = f.cy - drag.cy
     rend.view.camX = drag.camX - dx / rend.view.sc; rend.view.camY = drag.camY - dy / rend.view.sc; rend.updateView()
   }
   else if (drag.lock) { /* a finger left over from a two-finger pan, or an order that has been handled: does nothing */ }
@@ -662,13 +677,14 @@ function endPtr(e: PointerEvent) {
     drag = null; orders.power(sim, armedPower, aim.from, aim.to); armedPower = null; drainEvents(); ui(); return
   }
   if (ptrs.size === 0) { drag = null; if (tap) tapAt(e) }
+  else if (drag?.two) { drag.hold = true } // three fingers down to two: carry on from where these two are
   else if (ptrs.size === 1) { const [r] = [...ptrs.values()]; drag = { moved: true, lock: true, sx: r.x, sy: r.y, camX: rend.view.camX, camY: rend.view.camY } }
 }
 cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr)
-// mouse wheel: one notch = one level, about the pointer (a touchpad's stream of small scrolls counts once per glide)
+// mouse wheel: up zooms in, down zooms out, about the pointer (a touchpad's sideways scroll doesn't count, its pinch does)
 let wheelAt = 0
 cv.addEventListener('wheel', e => {
-  e.preventDefault(); if (!e.deltaY || performance.now() - wheelAt < 1000 * Math.max(0.2, rend.zoomCfg.glide)) return
+  e.preventDefault(); if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || performance.now() - wheelAt < 1000 * Math.max(0.2, rend.zoomCfg.glide)) return
   const to = stepLevel(rend.level, e.deltaY < 0 ? 1 : -1); if (to === rend.level) return
   wheelAt = performance.now(); const m = localXY(e.clientX, e.clientY); rend.goLevel(to, null, m.x, m.y)
 }, { passive: false })
