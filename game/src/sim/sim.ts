@@ -855,7 +855,7 @@ export class Sim {
     const o = u.squad.order
     let v: number = rowOf(u.kind).speed * this.scaleOf(u)
     if (u.side === 'khaki') { if (this.fx.DOUBLETIME) v *= CHEAT.doubleTime; if (this.fx.MOLASSES) v *= CHEAT.molasses } else if (this.fx.HORNETS) v *= CHEAT.hornets
-    if (this.world.inMarsh(u) && !this.world.onRoad(u)) v *= u.armored ? STATS.marsh.tank : STATS.marsh.men
+    if (this.wading(u)) v *= u.armored ? STATS.marsh.tank : STATS.marsh.men
     if (u.armored) return v * (this.world.inScrub(u) ? 0.8 : 1)
     v *= STATS.orders[o.type].speed
     if (u.squad.ai === 'patrol' && o.type === 'move') v *= 0.75
@@ -940,6 +940,10 @@ export class Sim {
   }
   private turn(s: Unit, a: number, dt: number) { const d = angleDiff(a, s.face); s.face += clamp(d, -8 * dt, 8 * dt) }
 
+  /** Is u up to its knees in marsh or a ford? (A road through it is dry.) */
+  private wading(u: Unit) { return this.world.inMarsh(u) && !this.world.onRoad(u) }
+  /** Men caught in the water are easier to hit; a tank is no bigger a target there. */
+  private wadingMult(u: Unit) { return !u.armored && this.wading(u) ? STATS.marsh.hitChance : 1 }
   private hitChance(s: Unit, t: Unit, d: number, coverOK = true) {
     const W = STATS.weapons[s.weapon]
     // high ground adds reach, not aim: shots past the weapon's own range are as good as its longest ones
@@ -949,7 +953,7 @@ export class Sim {
     p *= 1 - STATS.suppressedAccuracy * s.supp
     if (coverOK) p *= this.world.coverMult(s, t, STATS.coverHard, STATS.coverScrub)
     if (t.moving) p *= STATS.movingTarget
-    p *= rowOf(t.kind).profile * this.scaleOf(t)
+    p *= rowOf(t.kind).profile * this.scaleOf(t) * this.wadingMult(t)
     return p
   }
   private shoot(s: Unit, t: Unit) {
@@ -1052,7 +1056,7 @@ export class Sim {
       const p = { x: s.x + ux * c.along, y: s.y + uy * c.along }
       if (!this.world.los(s, p)) return null // the round hit a wall first
       if (this.domes.length && domeStop(this, s.side, s, p)) return null // or a shield
-      let chance: number = ST.chance * this.world.coverMult(s, c.u, STATS.coverHard, STATS.coverScrub)
+      let chance: number = ST.chance * this.world.coverMult(s, c.u, STATS.coverHard, STATS.coverScrub) * this.wadingMult(c.u)
       if (c.u.armored) chance = 0.9
       if (this.rand() < chance) return { u: c.u, x: c.u.x, y: c.u.y }
     }

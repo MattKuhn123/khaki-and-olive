@@ -79,6 +79,7 @@ const RULE_GROUPS: { title: string; rows: [string, string][] }[] = [
   { title: 'Hitting and cover', rows: [['coverHard', 'Hit chance x behind hard cover'], ['coverScrub', 'Hit chance x in scrub'], ['movingShooter', 'Hit chance x while walking'], ['movingTarget', 'Hit chance x vs a walking target'], ['suppressedAccuracy', 'Accuracy lost when pinned'], ['pinnedAt', 'Pinned at'], ['suppressionRecovery', 'Pinning wears off per second']] },
   { title: 'Blasts, rockets and flame', rows: [['blastPush', 'Blast shove'], ['rocketSpeed', 'Rocket speed'], ['flameCone', 'Flame cone (radians)'], ['friendlyFire', 'Friendly fire']] },
   { title: 'High ground (hills and clifftops)', rows: [['highGround.reach', 'x sight and range up there'], ['highGround.clifftop', 'How far back from a cliff edge counts']] },
+  { title: 'Water (fords and marsh)', rows: [['marsh.hitChance', 'x chance to hit men in it'], ['marsh.men', 'x speed of men in it'], ['marsh.tank', 'x speed of tanks in it']] },
   { title: 'Stray bullets', rows: [['stray.width', 'How close it passes'], ['stray.reach', 'x range it flies on'], ['stray.chance', 'Hit chance per man passed']] },
   { title: 'Grenades (riflemen vs tanks)', rows: [['grenade.range', 'Range'], ['grenade.cooldown', 'Seconds between throws'], ['grenade.damage', 'Damage'], ['grenade.chance', 'Chance it lands on the tank']] },
   { title: 'Olive mortars', rows: [['explosion.radius', 'Blast radius'], ['explosion.damage', 'Damage']] },
