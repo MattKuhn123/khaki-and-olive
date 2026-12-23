@@ -1,5 +1,5 @@
 // What floats over your squads on the map, and where the radio sits. Pure rules, so tests can read them.
-import type { Activity } from '../sim/types'
+import type { Activity, Footing } from '../sim/types'
 
 /** Every tag carries the squad's name (Rifles 1). full: plus what it is doing, on every squad. picked: that only on
  *  the picked squad. letter: the name only. off: no tags. */
@@ -15,6 +15,13 @@ export const heatOf = (a: Activity): Heat => (HOT.includes(a) ? 'hot' : a === 'f
 
 /** A name-only badge turns orange whenever its squad is in a fight, so you still spot trouble at a glance. */
 export const badgeAlarm = (h: Heat) => h !== 'calm'
+
+/** The small mark on a squad's tag and card for the ground it stands on: an arrow up on high ground, a drop of water
+ *  when wading, nothing on ordinary ground. d is an SVG path in a 10 by 10 box, so map and card draw the same shape. */
+export const FOOT_MARK: Record<NonNullable<Footing>, { d: string; col: string }> = {
+  high: { d: 'M5 0.5 9.5 5.5H6.7V9.5H3.3V5.5H0.5Z', col: '#b5d56a' },
+  water: { d: 'M5 0.3C6.6 2.7 8.4 4.5 8.4 6.4A3.4 3.4 0 0 1 1.6 6.4C1.6 4.5 3.4 2.7 5 0.3Z', col: '#7cc4ee' },
+}
 
 /** Phones keep the radio as a strip under the map; laptops put it in the side panel, under Call in. */
 export const radioHome = (phone: boolean): 'map' | 'panel' => (phone ? 'map' : 'panel')

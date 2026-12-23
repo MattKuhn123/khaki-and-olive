@@ -41,7 +41,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
       squads: 'Heading over the squad cards', support: 'Heading over the support buttons', radio: 'Heading over the radio (laptop)',
       theater: 'Heading of the replay bar', theaterBack: 'Replay bar button when the battle came from the Theater', fogLifted: 'Replay bar: running', winding: 'Replay bar: jumping about', leftHere: 'Replay bar: the battle was left unfinished',
       paused: 'Replay bar: paused', secured: 'Replay bar: ended in a win', failed: 'Replay bar: ended in a loss', report: 'Button back to the report',
-      all: 'The card that picks every squad', allSub: 'Small line on that card', paratroopers: 'A paratrooper squad card, under its name', powerReady: 'Under a timer-only power (no cost) when it is ready',
+      all: 'The card that picks every squad', allSub: 'Small line on that card', high: 'The arrow on a squad card on high ground (hover)', water: 'The drop on a squad card in water (hover)', paratroopers: 'A paratrooper squad card, under its name', powerReady: 'Under a timer-only power (no cost) when it is ready',
       powerSecs: ['Under a support button while it recharges', 'secs'], powerCost: ['Under a support button that costs support points', 'n'], cpLabel: 'Under the count of your support points',
       slotNoReserves: ['An empty slot: next squad is waiting on reserves', 'label'], slotFull: ['An empty slot: the field is full', 'label'],
       slotWait: ['An empty slot: squad arrives in a few seconds', 'label', 'secs'], slotNow: ['An empty slot: squad is arriving', 'label'],

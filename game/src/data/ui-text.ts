@@ -37,6 +37,8 @@ export const UI = {
     theaterBack: 'Theater',
     all: 'All',
     allSub: 'every squad',
+    high: 'On high ground: sees and shoots further',
+    water: 'In water: slower, and men are easier to hit',
     paratroopers: 'Paratroopers',
     powerReady: 'ready',
     powerSecs: '{secs}s',

@@ -38,6 +38,8 @@ export interface Unit {
 }
 
 /** What a squad is doing right now, shown on its map tag and card. */
+/** Ground that changes how a squad fights: high ground (a bonus), water it wades (a penalty), or neither. */
+export type Footing = 'high' | 'water' | null
 export type Activity = 'regroup' | 'pinned' | 'escort' | 'flank' | 'pin' | 'attack' | 'capture' | 'moving' | 'fighting' | 'cover' | 'waiting' | 'working'
 /** ally: khaki, but scripted like olive and never yours to order: no card, blue-gray plastic (src/sim/allies.ts) */
 export type SquadRole = 'rifle' | 'special' | 'para' | 'olive' | 'convoy' | 'ally'
