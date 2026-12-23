@@ -856,6 +856,7 @@ export class Sim {
     let v: number = rowOf(u.kind).speed * this.scaleOf(u)
     if (u.side === 'khaki') { if (this.fx.DOUBLETIME) v *= CHEAT.doubleTime; if (this.fx.MOLASSES) v *= CHEAT.molasses } else if (this.fx.HORNETS) v *= CHEAT.hornets
     if (this.wading(u)) v *= u.armored ? STATS.marsh.tank : STATS.marsh.men
+    if (this.world.onRoad(u)) v *= STATS.roads.speed
     if (u.armored) return v * (this.world.inScrub(u) ? 0.8 : 1)
     v *= STATS.orders[o.type].speed
     if (u.squad.ai === 'patrol' && o.type === 'move') v *= 0.75

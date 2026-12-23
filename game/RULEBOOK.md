@@ -251,8 +251,7 @@ Regenerate with `npm run rulebook`.
 
 ## Snow
 
-- ✓ The ground is looks only: on a snow map men and tanks move at the same speed on and off the road
-- ✓ And a step off the road costs the same as a step on it when men pick a route
+- ✓ The ground is looks only: men and tanks move on snow at their normal speed, and a step costs what it does anywhere
 
 ## Whole games
 
@@ -371,8 +370,14 @@ Regenerate with `npm run rulebook`.
 - ✓ Bogs men down to x0.55 and nearly stops tanks (x0.2)
 - ✓ So routes go round it: a marsh step counts x1.8 for men and x6 for tanks
 - ✓ Men and tanks in a marsh or a ford are easier to hit (x1.3), either side, but not on a road through it
-- ✓ A road across the marsh is a causeway: full speed on it
-- ✓ And routes take the causeway: a road step across the marsh costs no more than one on dry ground
+- ✓ A road across the marsh is a causeway: as fast as a road on dry ground
+- ✓ And routes take the causeway: a road step across the marsh costs no more than a road step on dry ground
+
+## Roads
+
+- ✓ Men and tanks, either side, move x1.25 as fast on a road
+- ✓ Squads take a road that gets them there sooner, and stay on it; they cut across when it goes too far round
+- ✓ Convoy trucks keep their own speed on it
 
 ## Buildings men can go into
 
@@ -1195,6 +1200,14 @@ Regenerate with `npm run rulebook`.
 - ✓ A map with an unknown ground is painted as desert rather than failing
 - ✓ Every look setting is used by the painter, so no dead setting can hide in the file
 - ✓ The terrain lab has a control for every look setting
+
+## unit lab test fights
+
+- ✓ Fields both armies on open ground whatever the scene
+- ✓ Puts men in buildings and pillboxes, and everyone on their hill or marsh
+- ✓ Cover stands between the men and the enemy, on whichever end they fight
+- ✓ Men told to hold stay put; men told to attack come on
+- ✓ A saved scene with unknown settings falls back to plain
 
 ## Theater
 

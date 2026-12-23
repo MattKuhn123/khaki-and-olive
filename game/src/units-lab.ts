@@ -79,6 +79,7 @@ const RULE_GROUPS: { title: string; note?: string; rows: [string, string][] }[] 
   { title: 'Hitting and cover', rows: [['coverHard', 'Hit chance x behind hard cover'], ['coverScrub', 'Hit chance x in scrub'], ['movingShooter', 'Hit chance x while walking'], ['movingTarget', 'Hit chance x vs a walking target'], ['suppressedAccuracy', 'Accuracy lost when pinned'], ['pinnedAt', 'Pinned at'], ['suppressionRecovery', 'Pinning wears off per second']] },
   { title: 'Blasts, rockets and flame', rows: [['blastPush', 'Blast shove'], ['rocketSpeed', 'Rocket speed'], ['flameCone', 'Flame cone (radians)'], ['friendlyFire', 'Friendly fire']] },
   { title: 'High ground (hills and clifftops)', rows: [['highGround.reach', 'x sight and range up there'], ['highGround.aim', 'x hit chance when shooting from up there'], ['highGround.clifftop', 'How far back from a cliff edge counts'], ['highGround.skirmish.desert', 'Skirmish hills: desert'], ['highGround.skirmish.alpine', 'Skirmish hills: alpine'], ['highGround.skirmish.swamp', 'Skirmish hills: swamp'], ['highGround.skirmish.urban', 'Skirmish hills: town']] },
+  { title: 'Roads', note: 'For both sides. Squads take a road when it gets them there sooner. Supply trucks keep their own speed.', rows: [['roads.speed', 'x speed of men and tanks on a road']] },
   { title: 'Water (fords and marsh)', rows: [['marsh.hitChance', 'x chance to hit anyone in it'], ['marsh.men', 'x speed of men in it'], ['marsh.tank', 'x speed of tanks in it']] },
   { title: 'Buildings men can enter', note: 'For the men inside. Lower bullet chance = a stronger building; higher blast and flame damage = a weaker one. Try these in the Test fight: set a side’s cover to Buildings.', rows: [['buildings.hitChance', 'x chance a bullet hits them'], ['buildings.blast', 'x damage from shells and rockets (pillboxes too)'], ['buildings.burn', 'x damage from flames (pillboxes too)']] },
   { title: 'Pillboxes', rows: [['pillbox.hitChance', 'x chance a bullet hits the crew'], ['pillbox.crew', 'Men in the crew']] },
@@ -96,7 +97,7 @@ const RULE_DEFAULT: Obj = Object.fromEntries(RULE_KEYS.map(k => [k, ruleGet(k)])
 function rulesDiff() { const out: Obj = {}; for (const k of RULE_KEYS) if (ruleGet(k) !== RULE_DEFAULT[k]) out[k] = ruleGet(k); return out }
 /** Rules whose slider needs its own range: a gap must let a man (wire) or a tank (traps) through, and a pillbox only fits so many. */
 const RULE_RANGE: Record<string, { min: number; max: number; step: number }> = {
-  'highGround.reach': { min: 1, max: 2.5, step: 0.05 }, 'highGround.aim': { min: 1, max: 2, step: 0.05 },
+  'highGround.reach': { min: 1, max: 2.5, step: 0.05 }, 'highGround.aim': { min: 1, max: 2, step: 0.05 }, 'roads.speed': { min: 1, max: 2, step: 0.05 },
   'pillbox.crew': { min: 1, max: 4, step: 1 }, 'wire.gap': { min: 36, max: 160, step: 2 }, 'traps.gap': { min: 40, max: 160, step: 2 },
 }
 /** Slider range for a rule: 0..1 for shares, else up to 3x the game's value. */
