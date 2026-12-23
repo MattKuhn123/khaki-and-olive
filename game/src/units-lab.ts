@@ -78,7 +78,7 @@ const RULES = '@rules'
 const RULE_GROUPS: { title: string; rows: [string, string][] }[] = [
   { title: 'Hitting and cover', rows: [['coverHard', 'Hit chance x behind hard cover'], ['coverScrub', 'Hit chance x in scrub'], ['movingShooter', 'Hit chance x while walking'], ['movingTarget', 'Hit chance x vs a walking target'], ['suppressedAccuracy', 'Accuracy lost when pinned'], ['pinnedAt', 'Pinned at'], ['suppressionRecovery', 'Pinning wears off per second']] },
   { title: 'Blasts, rockets and flame', rows: [['blastPush', 'Blast shove'], ['rocketSpeed', 'Rocket speed'], ['flameCone', 'Flame cone (radians)'], ['friendlyFire', 'Friendly fire']] },
-  { title: 'High ground (hills and clifftops)', rows: [['highGround.reach', 'x sight and range up there'], ['highGround.clifftop', 'How far back from a cliff edge counts']] },
+  { title: 'High ground (hills and clifftops)', rows: [['highGround.reach', 'x sight and range up there'], ['highGround.clifftop', 'How far back from a cliff edge counts'], ['highGround.skirmish.desert', 'Skirmish hills: desert'], ['highGround.skirmish.alpine', 'Skirmish hills: alpine'], ['highGround.skirmish.swamp', 'Skirmish hills: swamp'], ['highGround.skirmish.urban', 'Skirmish hills: town']] },
   { title: 'Water (fords and marsh)', rows: [['marsh.hitChance', 'x chance to hit anyone in it'], ['marsh.men', 'x speed of men in it'], ['marsh.tank', 'x speed of tanks in it']] },
   { title: 'Stray bullets', rows: [['stray.width', 'How close it passes'], ['stray.reach', 'x range it flies on'], ['stray.chance', 'Hit chance per man passed']] },
   { title: 'Grenades (riflemen vs tanks)', rows: [['grenade.range', 'Range'], ['grenade.cooldown', 'Seconds between throws'], ['grenade.damage', 'Damage'], ['grenade.chance', 'Chance it lands on the tank']] },
@@ -93,6 +93,7 @@ const RULE_DEFAULT: Obj = Object.fromEntries(RULE_KEYS.map(k => [k, ruleGet(k)])
 function rulesDiff() { const out: Obj = {}; for (const k of RULE_KEYS) if (ruleGet(k) !== RULE_DEFAULT[k]) out[k] = ruleGet(k); return out }
 /** Slider range for a rule: 0..1 for shares, else up to 3x the game's value. */
 function ruleRange(v: number, key: string) {
+  if (key in STATS.highGround.skirmish) return { min: 0, max: 20, step: 1 }
   if (v <= 1 && !['flameCone'].includes(key)) return { min: 0, max: 1, step: 0.01 }
   const max = v === 0 ? 1 : v * 3, step = max >= 300 ? 5 : max >= 30 ? 1 : max >= 3 ? 0.1 : 0.01
   return { min: 0, max: +(Math.ceil(max / step) * step).toFixed(2), step }
