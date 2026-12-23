@@ -7,27 +7,28 @@
 import * as F from '../render/figures'
 import { rgba } from '../render/renderer'
 import type { Cinematic } from '../data/cinematics'
+import { FILM_SCENES, FILM_SUN } from '../data/film-scenes'
 import { khaki as kh, foe, foeTank, paintLayers, rng, put, smoke, tracer, burst, flash, sandbags, blownApart, dune, type Base, type Flick, type G, type PaintLayer } from './scene-paint'
 
 const TAU = Math.PI * 2
 /** Where each painted scene has its sun, across the screen (the capital at dusk is lit by the fires in the middle). */
-const SUN_ACROSS: Record<string, number> = { swamp: 0.26, alpine: 0.7, urban: 0.5 }
+const SUN_ACROSS: Record<string, number> = { swamp: 0.26, alpine: 0.7, urban: 0.5, ...FILM_SUN }
 /** The layer painters also know the film's settings, C. */
-interface FilmBase extends Base { C: Cinematic }
+export interface FilmBase extends Base { C: Cinematic }
 /** depth: which of the film's `depth` settings says how far this layer slides */
-interface Layer { depth: string; top: PaintLayer<FilmBase>['top']; bottom: PaintLayer<FilmBase>['bottom']; paint: PaintLayer<FilmBase>['paint'] }
+export interface FilmLayer { depth: string; top: PaintLayer<FilmBase>['top']; bottom: PaintLayer<FilmBase>['bottom']; paint: PaintLayer<FilmBase>['paint'] }
 
 export interface CineDeps {
   /** start the film's song at full strength */
   music(theme: string): void
-  /** fade the song out over secs */
-  fadeMusic(secs: number): void
+  /** fade the song out over secs (skipped: the player tapped it away) */
+  fadeMusic(secs: number, skipped: boolean): void
   /** a garbled radio voice for one line */
   voice(from: string, text: string): void
   /** a sound for the title slam */
   slam(): void
   /** called once, when the film ends or is skipped */
-  done(): void
+  done(skipped: boolean): void
 }
 
 let live: { stop(): void; skip(): void } | null = null
@@ -60,27 +61,29 @@ export function playCinematic(root: HTMLElement, C: Cinematic, chapterNo: string
   const anims = paintFilm(host, C)
   if (from) for (const a of anims) a.currentTime = from * 1000
   D.music(C.music)
+  // a shot with no title card talks right up to its fade
+  const cardAt = title ? C.chapterAt : Infinity
   for (const L of C.lines) later(L.at, () => {
     subFrom.textContent = L.from; subText.textContent = ''; sub.classList.add('on'); D.voice(L.from, L.text)
     clearInterval(typing); let n = 0
     typing = window.setInterval(() => { n += 1; subText.textContent = L.text.slice(0, n); if (n >= L.text.length) clearInterval(typing) }, C.typing)
   })
-  later(C.chapterAt - CLEAR, () => sub.classList.remove('on'))
-  if (from > C.chapterAt) root.classList.add('slam')
-  later(C.chapterAt, () => { root.classList.add('slam'); D.slam() })
-  later(Math.max(from, C.seconds - C.fade), () => { root.classList.add('out'); D.fadeMusic(C.fade) })
+  if (title) later(cardAt - CLEAR, () => sub.classList.remove('on'))
+  if (from > cardAt) root.classList.add('slam')
+  if (title) later(cardAt, () => { root.classList.add('slam'); D.slam() })
+  later(Math.max(from, C.seconds - C.fade), () => { root.classList.add('out'); D.fadeMusic(C.fade, false) })
   later(Math.max(from, C.seconds), () => finish())
   function stop() {
     over = true; for (const t of timers) clearTimeout(t); clearInterval(typing)
     for (const a of anims) a.cancel()
     host.textContent = ''; root.hidden = true; root.classList.remove('slam', 'out', 'quick', 'mid'); live = null
   }
-  function finish() { if (over) return; stop(); D.done() }
+  function finish(skipped = false) { if (over) return; stop(); D.done(skipped) }
   function skip() {
     if (over || root.classList.contains('quick')) return
     for (const t of timers) clearTimeout(t)
-    root.classList.add('out', 'quick'); D.fadeMusic(0.4)
-    window.setTimeout(finish, 380)
+    root.classList.add('out', 'quick'); D.fadeMusic(0.4, true)
+    window.setTimeout(() => finish(true), 380)
   }
   live = { stop, skip }
 }
@@ -93,8 +96,9 @@ export function holdCinematic(root: HTMLElement, C: Cinematic, chapterNo: string
   if (held?.look !== look) { for (const a of held?.anims ?? []) a.cancel(); held = { look, anims: paintFilm(host, C) }; for (const a of held.anims) a.pause() }
   for (const a of held.anims) a.currentTime = t * 1000
   const L = C.lines.filter(l => l.at <= t).sort((a, b) => a.at - b.at).pop()
-  if (L && t < C.chapterAt - CLEAR) { from.textContent = L.from; text.textContent = L.text.slice(0, Math.round((t - L.at) * 1000 / C.typing)); sub.classList.add('on') }
-  root.classList.toggle('slam', t >= C.chapterAt)
+  const cardAt = title ? C.chapterAt : Infinity
+  if (L && t < cardAt - CLEAR) { from.textContent = L.from; text.textContent = L.text.slice(0, Math.round((t - L.at) * 1000 / C.typing)); sub.classList.add('on') }
+  root.classList.toggle('slam', t >= cardAt)
   black.style.opacity = String(Math.max(1 - t, Math.min(1, (t - (C.seconds - C.fade)) / C.fade), 0))
 }
 /** Takes the film off the screen without calling done. */
@@ -263,7 +267,7 @@ function squall(g: G, Lw: number, y0: number, y1: number, n: number, u: number, 
 /** Room above a layer for figures drawn bigger than usual. */
 const taller = (c: FilmBase, k: 'midSize' | 'nearSize', by: number) => Math.max(0, c.C.look[k] - 1) * by * c.u
 const nearTop = (c: FilmBase) => c.H * (c.portrait ? 0.7 : 0.66) - taller(c, 'nearSize', 180)
-const SCENES: Record<Cinematic['scene'], Layer[]> = {
+const SCENES: Record<string, FilmLayer[]> = {
   // Dawn on the bayou: mist on the water, cypress and stilt huts, a rusty barge hauling something under a tarp,
   // khaki wading in and coming up the bank, a red flare hanging over it all.
   swamp: [
@@ -604,4 +608,6 @@ const SCENES: Record<Cinematic['scene'], Layer[]> = {
         }
       } },
   ],
+  // a pack's own scenes (its film-scenes.ts); one with the same name replaces the one here
+  ...FILM_SCENES,
 }

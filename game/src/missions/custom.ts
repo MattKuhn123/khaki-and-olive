@@ -27,6 +27,7 @@ import { gridFor, inSector, sectorAt, sectorCenter, sectorName } from '../sim/se
 import { BRIDGE_END } from '../sim/jobs'
 import { trapPieces, wirePieces } from '../sim/wire'
 import type { Side, Squad } from '../sim/types'
+import { domeUp } from '../sim/power-styles'
 import type { BeamView } from './types'
 import { Convoy, polyLen, route, type Route } from './convoy'
 import { garrisons } from './garrisons'
@@ -437,8 +438,16 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       if (cx * cx + cy * cy < o.r * o.r) continue // the rig sits on this piece of cliff: it shines out of it
       reach = Math.min(reach, Math.max(0, t - Math.sqrt(o.r * o.r - perp2)))
     }
+    // a shield dome (a pack's own power) stops it too
+    for (const d of sim.domes) {
+      if (!domeUp(sim, d)) continue
+      const cx = d.x - rig.x, cy = d.y - rig.y, t = cx * dx + cy * dy, perp2 = cx * cx + cy * cy - t * t
+      if (t > 0 && perp2 < d.r * d.r && cx * cx + cy * cy > d.r * d.r) reach = Math.min(reach, Math.max(0, t - Math.sqrt(d.r * d.r - perp2)))
+    }
     return reach
   }
+  /** How far the light reaches along the wedge it is about to sweep. */
+  const beamProf = (sim: Sim, rig: Pt, st: { a0: number; a1: number }, len: number) => Array.from({ length: BEAM_SAMPLES }, (_, i) => beamReach(sim, rig, st.a0 + ((st.a1 - st.a0) * i) / (BEAM_SAMPLES - 1), len))
   /** Does the beam's line (from the rig at angle a, reaching `reach` px) touch this spot? */
   const beamHits = (rig: Pt, a: number, reach: number, B: NonNullable<CustomMap['beam']>, x: number, y: number) =>
     segPointDist(rig.x, rig.y, rig.x + Math.cos(a) * reach, rig.y + Math.sin(a) * reach, x, y) < B.width / 2
@@ -453,11 +462,12 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       const near = k.reduce((a, b) => (Math.hypot(a.x - rig.x, a.y - rig.y) <= Math.hypot(b.x - rig.x, b.y - rig.y) ? a : b))
       const aim = Math.atan2(near.y - rig.y, near.x - rig.x), half = (B.arc * Math.PI) / 360, dir = sim.R(0, 1) < 0.5 ? -1 : 1
       st.a0 = aim - dir * half; st.a1 = aim + dir * half; st.phase = 'wind'; st.t0 = sim.t
-      st.prof = Array.from({ length: BEAM_SAMPLES }, (_, i) => beamReach(sim, rig, st.a0 + ((st.a1 - st.a0) * i) / (BEAM_SAMPLES - 1), B.len))
+      st.prof = beamProf(sim, rig, st, B.len)
       sim.alert('HQ', st.fired ? LINES.mission.beamCharging : LINES.mission.beamFirst, 'beam')
       if (!st.fired) sim.banner(LINES.banners.beam.title, LINES.banners.beam.text)
       st.fired = true
     } else if (st.phase === 'wind') {
+      if (sim.domes.length) st.prof = beamProf(sim, rig, st, B.len) // a dome going up casts its safe shadow at once
       if (sim.t - st.t0 >= B.windup) { st.phase = 'fire'; st.t0 = sim.t }
     } else {
       const k = Math.min(1, (sim.t - st.t0) / B.sweep), a = st.a0 + (st.a1 - st.a0) * k, reach = beamReach(sim, rig, a, B.len)

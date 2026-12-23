@@ -14,7 +14,20 @@ export const LINES_CHANGES = {
     oliveTankRocket: 'Juggernaut cracked open!',
     oliveTank: 'Juggernaut is scrap!',
   },
+  mission: {
+    beamCharging: 'The Core is lighting up! Get behind a wall!',
+    beamFirst: 'The Core is turning toward us! Get behind a storm wall!',
+    beamDown: 'The Core is dark! It is over for them!',
+  },
+  allies: {
+    hunting: "Juggernaut hunting. We'll crack them open!",
+  },
+  convoy: {
+    outpost: 'The machines still hold the end of the road. Clear it and we roll in.',
+    arrived: 'Convoy is in. Good work out there!',
+  },
   banners: {
+    beam: { title: 'The Core wakes', text: 'Its beam sweeps the city. Walls and shield domes stop it.' },
     firstWave: { title: 'The machines are coming', text: 'First ranks at {s}.' },
     armor: { title: 'Juggernaut', text: 'Heavy armor on the move.' },
   },

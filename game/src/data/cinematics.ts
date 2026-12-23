@@ -14,8 +14,10 @@ export interface CineLine {
 export interface Cinematic {
   /** shown in the campaign lab */
   name: string
-  /** which painted scene (src/ui/cinematic.ts draws each one) */
-  scene: 'swamp' | 'alpine' | 'urban'
+  /** which painted scene (src/ui/cinematic.ts draws each one, and a pack can bring its own: data/film-scenes.ts) */
+  scene: string
+  /** the words that slam in; left out: the chapter's number and title. '' = none: a shot that only cuts to the next (ENDING.reel) */
+  title?: string
   /** the song under it, an id from data/songs.ts; it plays at full strength and fades out at the end */
   music: string
   /** the radio lines, typed out as they're spoken */

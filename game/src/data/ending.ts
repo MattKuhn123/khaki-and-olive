@@ -4,6 +4,9 @@
 // Nothing is explained, there is no text. Tap anywhere skips it.
 
 export const ENDING = {
+  /** a pack's own ending: films (ids from data/cinematics.ts) played one after another instead of the pull-back; empty = the pull-back.
+   *  The first one's song plays through all of them, and a tap skips the lot. */
+  reel: [] as string[],
   /** the song the short outro belongs to (an id from data/songs.ts); it plays under the light coming on */
   music: { theme: 'theme5' as string, outroFrom: 9, outroTo: 10 },
   /** seconds from the win before the ending starts (the victory sting plays first) */
