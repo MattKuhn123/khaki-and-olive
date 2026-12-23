@@ -4,7 +4,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { packOut } from '../packs'
+import { packData, packFile, packOut } from '../packs'
 import { readPatch } from '../scripts/lab-patch'
 import { copyToPack, makePack, NEW_CAMPAIGN, packCopyText } from '../scripts/pack-files'
 import { packKey } from '../src/ui/pack'
@@ -87,6 +87,16 @@ describe('Packs', () => {
     expect(packPath('maps', 'scifi', '../', '')).toBe('../scifi/maps/')
     expect(packPath('maps', '', '../', 'scifi')).toBe('../../maps/')
     expect(packPath('play', 'medieval', '../', 'scifi')).toBe('../../medieval/play/')
+  })
+})
+
+describe('A pack file that builds on the army men game\'s own', () => {
+  it('reads the army men file, while every other file reads the pack\'s copy', async () => {
+    const army = packFile('ending.ts', ''), own = packFile('ending.ts', 'cobalt'), main = army.replace('data/ending.ts', 'main.ts')
+    const from = (importer: string) => (packData('cobalt').resolveId as Function).call({ resolve: async () => ({ id: army }) }, './ending', importer, {})
+    expect(own).not.toBe(army)
+    expect(await from(own)).toBe(null) // null = leave it as it is
+    expect(await from(main)).toBe(own)
   })
 })
 

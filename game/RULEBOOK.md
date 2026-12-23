@@ -855,6 +855,10 @@ Regenerate with `npm run rulebook`.
 - ✓ Wording in a pack: only the changed lines go in its pack-words.ts; every other line stays the army men game's
 - ✓ The lab bar picks a pack and keeps you on the same lab
 
+## A pack file that builds on the army men game's own
+
+- ✓ Reads the army men file, while every other file reads the pack's copy
+
 ## A pack's soundtrack
 
 - ✓ Every Cobalt & Crimson mission and its title screen name a song the pack has
