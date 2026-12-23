@@ -31,7 +31,7 @@
 [data-panel="console"] .dmedals i{border-radius:0;transform:rotate(45deg) scale(.8)}
 [data-panel="console"] .squad{border-radius:0;clip-path:polygon(8px 0,100% 0,100% 100%,0 100%,0 8px)}
 [data-panel="console"] .ms-card .iochip{color:var(--paper-ink)}[data-panel="console"] .ms-card .iochip.on{background:var(--desk-2);border-color:currentColor;color:var(--paper-head)}
-[data-panel="console"] .ms-card .ioreset{color:#1f3f78}
+[data-panel="console"] .ms-card .ioreset{color:var(--desk-2)}
 
 /* ---------- parchment: old paper, wax seals, illuminated capitals ---------- */
 [data-panel="parchment"] #ms.dossier,[data-panel="parchment"] #brief.dossier,[data-panel="parchment"] #qm.dossier,[data-panel="parchment"] .modal.dossier{background:
