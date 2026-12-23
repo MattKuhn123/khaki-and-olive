@@ -207,7 +207,7 @@ export const MAPS: { custom: CustomMap[] } = {
       sub: 'Relay station',
       biome: 'desert',
       time: 'sunset',
-      music: 'ironColumn',
+      music: 'drunkenSailor',
       size: { w: 2000, h: 1250 },
       sectors: { xs: [400, 800, 1200, 1600], ys: [400, 760, 1000] },
       lines: [
@@ -322,7 +322,7 @@ export const MAPS: { custom: CustomMap[] } = {
       sub: 'Gun mesa',
       biome: 'desert',
       time: 'dusk',
-      music: 'ironColumn',
+      music: 'santianna',
       size: { w: 2400, h: 1600 },
       sectors: { xs: [420, 860, 1300, 1700], ys: [480, 860, 1120] },
       lines: [
@@ -435,7 +435,7 @@ export const MAPS: { custom: CustomMap[] } = {
       sub: 'War foundries',
       biome: 'desert',
       time: 'noon',
-      music: 'ironColumn',
+      music: 'randyDandy',
       size: { w: 2400, h: 1600 },
       sectors: { xs: [620, 1120, 1640, 1960], ys: [440, 900] },
       lines: [
@@ -550,7 +550,7 @@ export const MAPS: { custom: CustomMap[] } = {
       sub: 'Last beacon',
       biome: 'desert',
       time: 'night',
-      music: 'ironColumn',
+      music: 'spanishLadies',
       size: { w: 2400, h: 1600 },
       sectors: { xs: [480, 960, 1440, 1920], ys: [530, 1090] },
       lines: [
