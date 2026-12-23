@@ -522,6 +522,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     get intel() { return M().intel },
     // fords over a ravine are a rough track down and up: no wading
     get marsh() { const m = M(); return { areas: m.areas.filter(a => a.k === 'marsh').map(a => a.pts), fords: m.crossings.filter(c => c.k === 'ford' && crossingOn(m, c).line?.k !== 'ravine') } },
+    get highGround() { const m = M(); return { hills: m.areas.filter(a => a.k === 'hill' && a.pts.length > 2).map(a => a.pts), cliffs: m.lines.filter(l => l.k === 'cliff').map(l => l.pts) } },
     get phoneCamera() { const m = M(); return m.anchors.rally ?? { x: m.size.w / 2, y: m.size.h / 2 } },
     get powers() { return M().powers },
     get standardPowers() { return M().standardPowers },
@@ -561,6 +562,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
         const rivers = m.lines.some(l => l.k === 'river') || m.areas.some(a => a.k === 'water'), ravines = m.lines.some(l => l.k === 'ravine')
         if (rivers || ravines) out.push(`${rivers && ravines ? 'Deep water and ravines stop' : rivers ? 'Deep water stops' : 'Ravines stop'} everyone. Cross at the fords and bridges.${rivers ? ' Wading a ford is slow.' : ''}`)
         if (m.lines.some(l => l.k === 'cliff')) out.push('Nobody climbs the cliffs. Go round them; you can still shoot over.')
+        if (m.lines.some(l => l.k === 'cliff') || m.areas.some(a => a.k === 'hill')) out.push('Men and tanks on a hill or a clifftop see and shoot further. So does the enemy.')
         if (m.lines.some(l => l.k === 'wire')) out.push('Men can\'t get through barbed wire. Drive a tank or truck over it to flatten a gap, or send engineers to cut one.')
         if (m.lines.some(l => l.k === 'traps')) out.push(`Tanks and trucks can't get through tank traps${g === 'escort' ? ', and the convoy stops at them' : ''}. Men walk through. Send engineers to blow a gap.`)
         if (m.areas.some(a => a.k === 'marsh')) out.push('Marsh bogs men down and nearly stops tanks. Roads across it are fine.')

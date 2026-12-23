@@ -479,6 +479,16 @@ Regenerate with `npm run rulebook`.
 - ✓ A map can set its trucks' speed (left out: 4 px a second)
 - ✓ With an arrival spot, the start area's reinforcements turn up there instead
 
+## High ground: hills and clifftops
+
+- ✓ Whoever stands on a hill, either side, sees and shoots x1.25 as far; on the flat, no further than ever
+- ✓ A man on a hill hits an enemy who is too far off to hit back
+- ✓ Only the reach grows: nobody aims better, is harder to hit or moves slower up there, and hills don't block sight
+- ✓ Anyone can climb a hill, tanks too: the straight way over it stays open
+- ✓ The top edge of a cliff is high ground, on its high side only and not past its ends
+- ✓ Round a bend in the cliff the high side stays the high side
+- ✓ The briefing says what high ground does
+
 ## Mission ground plans: the missions do what the plan says (on the test range)
 
 - ✓ Every mission starts with exactly the olive garrisons its plan lists, each man near his spot

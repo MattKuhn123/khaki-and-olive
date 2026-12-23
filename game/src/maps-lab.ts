@@ -169,7 +169,7 @@ const centroid = (pts: Pt[]) => ({ x: pts.reduce((a, p) => a + p.x, 0) / Math.ma
 const tagAt = (g: GarrisonSpec) => { const c = centroid(g.men); return { x: c.x, y: Math.max(...g.men.map(m => m.y)) + 22 } }
 const sameSel = (a: Sel | null, b: Sel | null) => same(a, b)
 
-const AREA_NAME: Record<string, string> = { marsh: 'Marsh', water: 'Lake', paved: 'Town ground' }
+const AREA_NAME: Record<string, string> = { marsh: 'Marsh', water: 'Lake', hill: 'Hill', paved: 'Town ground' }
 function obCenter(o: ObstacleSpec): Pt { return 'w' in o ? { x: o.x + o.w / 2, y: o.y + o.h / 2 } : { x: o.x, y: o.y } }
 function inOb(o: ObstacleSpec, p: Pt, pad: number) {
   if (o.k === 'flak') return Math.hypot(p.x - o.x, p.y - o.y) <= STATS.flak.size + pad // pick the gun, not its whole reach
@@ -348,12 +348,12 @@ function endDrag() {
 }
 
 // ---------------- adding and removing ----------------
-type Tool = 'select' | 'arrow' | 'ring' | 'box' | 'note' | 'rock' | 'scrub' | 'bld' | 'house' | 'bags' | 'squad' | 'ally' | 'road' | 'river' | 'ravine' | 'wadi' | 'cliff' | 'wire' | 'traps' | 'marsh' | 'water' | 'paved' | 'ford' | 'bridge' | 'objective' | 'target' | 'entry' | 'gate' | 'mines' | 'pill' | 'flak' | 'prop'
+type Tool = 'select' | 'arrow' | 'ring' | 'box' | 'note' | 'rock' | 'scrub' | 'bld' | 'house' | 'bags' | 'squad' | 'ally' | 'road' | 'river' | 'ravine' | 'wadi' | 'cliff' | 'wire' | 'traps' | 'marsh' | 'water' | 'hill' | 'paved' | 'ford' | 'bridge' | 'objective' | 'target' | 'entry' | 'gate' | 'mines' | 'pill' | 'flak' | 'prop'
 let tool: Tool = 'select'
 /** A line or outline being drawn, dot by dot. */
-let drawing: { kind: LineKind | 'marsh' | 'water' | 'paved'; pts: Pt[] } | null = null
+let drawing: { kind: LineKind | CustomMap['areas'][number]['k']; pts: Pt[] } | null = null
 type LineKind = CustomMap['lines'][number]['k']
-const LINE_TOOLS = ['road', 'river', 'ravine', 'cliff', 'wire', 'traps', 'wadi'], AREA_TOOLS = ['marsh', 'water', 'paved']
+const LINE_TOOLS = ['road', 'river', 'ravine', 'cliff', 'wire', 'traps', 'wadi'], AREA_TOOLS = ['marsh', 'water', 'hill', 'paved']
 const lineName = (k: LineKind) => k === 'road' ? 'Road' : k === 'river' ? 'River' : k === 'ravine' ? 'Ravine' : k === 'cliff' ? 'Cliff' : k === 'wire' ? 'Barbed wire' : k === 'traps' ? 'Tank traps' : 'Dry wash'
 /** A new line's width, by kind. */
 const LINE_W: Record<LineKind, () => number> = { road: () => (C().biome === 'urban' ? 22 : 18), river: () => 44, ravine: () => 52, cliff: () => 26, wire: () => 14, traps: () => 16, wadi: () => 70 }
@@ -364,12 +364,13 @@ const CUSTOM_TOOLS: { id: Tool; label: string; help: string }[] = [
   { id: 'road', label: '+ Road', help: 'A road. Convoys drive along roads, and roads cross marsh without slowing anyone.' + FINISH },
   { id: 'river', label: '+ River', help: 'A deep river: nobody crosses except at a ford or a bridge.' + FINISH },
   { id: 'ravine', label: '+ Ravine', help: 'A rocky cut: nobody crosses except at a ford (a rough track down and up, no slower) or a bridge.' + FINISH },
-  { id: 'cliff', label: '+ Cliff', help: 'A rock face: nobody climbs it, anywhere. Everyone goes round, but men still see and shoot across. The high side is on your left as you draw.' + FINISH },
+  { id: 'cliff', label: '+ Cliff', help: 'A rock face: nobody climbs it, anywhere. Everyone goes round, but men still see and shoot across. The high side is on your left as you draw: men up there see and shoot further.' + FINISH },
   { id: 'wire', label: '+ Barbed wire', help: 'Barbed wire: men can\'t get through it anywhere. Tanks and trucks drive over it and flatten a gap men can follow through; engineers cut a gap where you send them. Men see and shoot across it.' + FINISH },
   { id: 'traps', label: '+ Tank traps', help: 'Tank traps (steel hedgehogs): tanks and trucks can\'t get through anywhere, and a convoy halts at them; men walk straight through. Engineers blow a gap where you send them. Men see and shoot across.' + FINISH },
   { id: 'wadi', label: '+ Dry wash', help: 'A wide dry river bed. Looks only.' + FINISH },
   { id: 'marsh', label: '+ Marsh', help: 'Outline a marsh: men wade slowly, tanks nearly stop.' + FINISH },
   { id: 'water', label: '+ Lake', help: 'Outline deep water: blocks everyone, like a river.' + FINISH },
+  { id: 'hill', label: '+ Hill', help: 'Outline a hill: anyone can climb it, tanks too. Whoever is on it, either side, sees and shoots further.' + FINISH },
   { id: 'paved', label: '+ Town ground', help: 'Outline paved town ground. Looks only.' + FINISH },
   { id: 'ford', label: '+ Ford', help: 'Click on a river or ravine to make a ford: wade across a river, slow like marsh; over a ravine, no slower.' },
   { id: 'bridge', label: '+ Bridge', help: 'Click on a river or ravine to put a bridge over it. Pick it to let engineers blow it up, to have it start broken for them to rebuild, or to send olive sappers for it.' },
@@ -433,7 +434,7 @@ function finishDrawing() {
   if (!dr) return
   const c = C()
   if (LINE_TOOLS.includes(dr.kind) && dr.pts.length >= 2) { c.lines.push({ k: dr.kind as LineKind, w: LINE_W[dr.kind as LineKind](), pts: dr.pts }); sel = { t: 'line', i: c.lines.length - 1 } }
-  else if (AREA_TOOLS.includes(dr.kind) && dr.pts.length >= 3) { c.areas.push({ k: dr.kind as 'marsh' | 'water' | 'paved', pts: dr.pts }); sel = { t: 'area', i: c.areas.length - 1 } }
+  else if (AREA_TOOLS.includes(dr.kind) && dr.pts.length >= 3) { c.areas.push({ k: dr.kind as CustomMap['areas'][number]['k'], pts: dr.pts }); sel = { t: 'area', i: c.areas.length - 1 } }
   else { updateTag(); return }
   done(true)
 }
@@ -480,7 +481,7 @@ function remove(s: Sel | null) {
 const toolsHere = () => tab === 'brief' ? MARK_TOOLS : [...TOOLS, ...CUSTOM_TOOLS]
 /** Tool groups in the left list; each folds away and is remembered. Anything not listed lands in "More". */
 const TOOL_GROUPS: { name: string; ids: Tool[] }[] = [
-  { name: 'Natural land', ids: ['rock', 'scrub', 'cliff', 'ravine', 'wadi'] },
+  { name: 'Natural land', ids: ['rock', 'scrub', 'hill', 'cliff', 'ravine', 'wadi'] },
   { name: 'Natural water', ids: ['river', 'water', 'marsh', 'ford'] },
   { name: 'Town and roads', ids: ['bld', 'house', 'road', 'bridge', 'paved', 'prop'] },
   { name: 'Obstacles', ids: ['bags', 'wire', 'traps', 'gate', 'mines'] },
@@ -888,7 +889,7 @@ function changed(ground: boolean) {
 }
 function markChanges() {
   const d = diff(), here = d[mid] ?? {}
-  const names: Record<string, string> = { lines: 'roads and rivers', areas: 'marsh, lakes, town ground', crossings: 'fords and bridges', props: 'everyday objects', goal: 'goal', entries: 'wave entries', briefing: 'briefing', name: 'name', sub: 'name', biome: 'ground', time: 'time of day', music: 'music', intel: 'intel', size: 'size', id: 'new map', obstacles: 'cover', points: 'objectives', sectors: 'sector lines', anchors: 'rally spots', tape: 'start area', garrisons: 'olive squads', patrol: 'patrol', waves: 'waves', lanes: 'wave lanes', mastReveal: 'Mast reveal', medals: 'medals', tier: 'difficulty', powers: 'powers', standardPowers: 'standard powers', specials: 'call-ins', roster: 'squads', reserves: 'reserves', ski: 'ski waves', sappers: 'sappers', armorAt: 'olive tank', armorFrom: 'olive tank', mortarsFrom: 'mortars', drills: 'drills', hello: 'opening line', first: 'drill timing', gap: 'drill timing', bye: 'closing line', banner: 'closing banner', end: 'end screen' }
+  const names: Record<string, string> = { lines: 'roads and rivers', areas: 'marsh, lakes, hills, town ground', crossings: 'fords and bridges', props: 'everyday objects', goal: 'goal', entries: 'wave entries', briefing: 'briefing', name: 'name', sub: 'name', biome: 'ground', time: 'time of day', music: 'music', intel: 'intel', size: 'size', id: 'new map', obstacles: 'cover', points: 'objectives', sectors: 'sector lines', anchors: 'rally spots', tape: 'start area', garrisons: 'olive squads', patrol: 'patrol', waves: 'waves', lanes: 'wave lanes', mastReveal: 'Mast reveal', medals: 'medals', tier: 'difficulty', powers: 'powers', standardPowers: 'standard powers', specials: 'call-ins', roster: 'squads', reserves: 'reserves', ski: 'ski waves', sappers: 'sappers', armorAt: 'olive tank', armorFrom: 'olive tank', mortarsFrom: 'mortars', drills: 'drills', hello: 'opening line', first: 'drill timing', gap: 'drill timing', bye: 'closing line', banner: 'closing banner', end: 'end screen' }
   const bd = briefDiff()
   const list = [...new Set(Object.keys(here).map(k => names[k] ?? k)), ...(bd[mid] ? ['briefing folder'] : [])]
   const other = allMids().filter(m => m !== mid && (d[m] || bd[m])).map(m => missionOf(m).name.replace('Operation ', ''))
@@ -939,7 +940,7 @@ function buildPane() {
 
 function pickedPane() {
   const d = D(), pane = $('pane'), s = sel
-  if (!s) { pane.innerHTML = `<p class="note">Click something on the map to see its settings here: an objective, a road, river or ravine (then drag its dots), a marsh or lake, a ford or bridge, a target, a wave entry, an olive squad or a patrol stop, cover or a sector line.</p><p class="note">Paint the ground with the tools on the left. The goal is under Rules, the briefing under Story, the ground type under Map (Ground and size). Olive's steps are under Rules, Olive.</p>`; return }
+  if (!s) { pane.innerHTML = `<p class="note">Click something on the map to see its settings here: an objective, a road, river or ravine (then drag its dots), a marsh, lake or hill, a ford or bridge, a target, a wave entry, an olive squad or a patrol stop, cover or a sector line.</p><p class="note">Paint the ground with the tools on the left. The goal is under Rules, the briefing under Story, the ground type under Map (Ground and size). Olive's steps are under Rules, Olive.</p>`; return }
   if (!s) return
   let h = `<h3>${esc(describe(s))}</h3>`
   const del = (txt: string) => `<div class="btns" style="margin-top:8px"><button id="del">${txt}</button></div>`
@@ -1068,7 +1069,7 @@ function customPicked(s: Sel, h: string, del: (t: string) => string) {
     const L = c.lines[s.i]
     h += `<div class="row"><label for="fkind">Kind</label><select id="fkind">${(['road', 'river', 'ravine', 'cliff', 'wire', 'traps', 'wadi'] as const).map(k => `<option value="${k}" ${L.k === k ? 'selected' : ''}>${lineName(k)}</option>`).join('')}</select></div>`
     h += num('fw', 'Width', L.w, { min: 6 })
-    h += `<p class="note">${L.k === 'river' ? 'Nobody crosses a river except at a ford or a bridge (use those tools on it).' : L.k === 'ravine' ? 'Nobody crosses a ravine except at a ford or a bridge (use those tools on it).' : L.k === 'cliff' ? 'Nobody climbs a cliff, anywhere: everyone goes round its ends. Men still see and shoot across. Fords and bridges don\'t work on it.' : L.k === 'wire' ? `Men can't get through barbed wire anywhere. Tanks and trucks flatten a gap about ${STATS.wire.gap} px wide wherever they drive over it, and engineers cut one where you send them. Men see and shoot across it.` : L.k === 'traps' ? `Tanks and trucks can't get through tank traps anywhere, and a convoy halts at them until they're cleared. Men walk straight through, and see and shoot across. Engineers blow a gap about ${STATS.traps.gap} px wide where you send them.` : L.k === 'wadi' ? 'A dry river bed. Looks only.' : 'Roads cross marsh at full speed. A convoy drives a road from its first dot to its last.'} Drag a dot to move it, drag the line to move it all.</p>`
+    h += `<p class="note">${L.k === 'river' ? 'Nobody crosses a river except at a ford or a bridge (use those tools on it).' : L.k === 'ravine' ? 'Nobody crosses a ravine except at a ford or a bridge (use those tools on it).' : L.k === 'cliff' ? 'Nobody climbs a cliff, anywhere: everyone goes round its ends. Men still see and shoot across, and those along the top see and shoot further. Fords and bridges don\'t work on it.' : L.k === 'wire' ? `Men can't get through barbed wire anywhere. Tanks and trucks flatten a gap about ${STATS.wire.gap} px wide wherever they drive over it, and engineers cut one where you send them. Men see and shoot across it.` : L.k === 'traps' ? `Tanks and trucks can't get through tank traps anywhere, and a convoy halts at them until they're cleared. Men walk straight through, and see and shoot across. Engineers blow a gap about ${STATS.traps.gap} px wide where you send them.` : L.k === 'wadi' ? 'A dry river bed. Looks only.' : 'Roads cross marsh at full speed. A convoy drives a road from its first dot to its last.'} Drag a dot to move it, drag the line to move it all.</p>`
     h += `<div class="btns"><button id="addDot">Add a dot at the end</button>${s.p !== undefined ? '<button id="insDot">Add a dot after this one</button>' : ''}${L.k === 'cliff' ? '<button id="flip">Flip the high side</button>' : ''}</div>`
     h += del(s.p !== undefined && L.pts.length > 2 ? 'Delete this dot' : `Delete the ${lineName(L.k).toLowerCase()}`)
     if (s.p !== undefined && L.pts.length > 2) h += `<div class="btns"><button id="delAll">Delete the whole ${lineName(L.k).toLowerCase()}</button></div>`
@@ -1079,8 +1080,8 @@ function customPicked(s: Sel, h: string, del: (t: string) => string) {
     wireDots(L.pts, s)
   } else if (s.t === 'area') {
     const A = c.areas[s.i]
-    h += `<div class="row"><label for="fkind">Kind</label><select id="fkind">${(['marsh', 'water', 'paved'] as const).map(k => `<option value="${k}" ${A.k === k ? 'selected' : ''}>${AREA_NAME[k]}</option>`).join('')}</select></div>`
-    h += `<p class="note">${A.k === 'marsh' ? 'Men wade slowly, tanks nearly stop. Roads across it are fine.' : A.k === 'water' ? 'Deep: blocks everyone. A ford or bridge on its edge opens a way.' : 'Paved town ground. Looks only.'} Drag a dot to reshape it.</p>`
+    h += `<div class="row"><label for="fkind">Kind</label><select id="fkind">${(['marsh', 'water', 'hill', 'paved'] as const).map(k => `<option value="${k}" ${A.k === k ? 'selected' : ''}>${AREA_NAME[k]}</option>`).join('')}</select></div>`
+    h += `<p class="note">${A.k === 'marsh' ? 'Men wade slowly, tanks nearly stop. Roads across it are fine.' : A.k === 'water' ? 'Deep: blocks everyone. A ford or bridge on its edge opens a way.' : A.k === 'hill' ? `High ground anyone can climb, tanks too. Whoever is on it, either side, sees and shoots ${Math.round((STATS.highGround.reach - 1) * 100)}% further. It doesn't block sight.` : 'Paved town ground. Looks only.'} Drag a dot to reshape it.</p>`
     h += `<div class="btns"><button id="addDot">Add a dot at the end</button>${s.p !== undefined ? '<button id="insDot">Add a dot after this one</button>' : ''}</div>`
     h += del(s.p !== undefined && A.pts.length > 3 ? 'Delete this dot' : 'Delete it')
     if (s.p !== undefined && A.pts.length > 3) h += `<div class="btns"><button id="delAll">Delete the whole outline</button></div>`

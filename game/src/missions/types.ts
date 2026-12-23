@@ -49,11 +49,11 @@ export interface TerrainSpec {
   wadis: [Pt, Pt, Pt, Pt][]
   /** Dirt tracks. Width in px. */
   tracks: { pts: [Pt, Pt, Pt, Pt]; w: number; ruts?: boolean }[]
-  /** Painted from the map lab: rivers, ravines, dry washes, streets, marsh, lakes, town ground, fords and bridges.
+  /** Painted from the map lab: rivers, ravines, dry washes, streets, marsh, lakes, hills, town ground, fords and bridges.
    *  A crossing with `live` set is drawn by the renderer as it stands (a bridge sappers can blow). */
   paint?: {
     lines: { k: 'road' | 'river' | 'ravine' | 'wadi' | 'cliff' | 'wire' | 'traps'; w: number; pts: Pt[]; track?: boolean }[]
-    areas: { k: 'marsh' | 'water' | 'paved'; pts: Pt[] }[]
+    areas: { k: 'marsh' | 'water' | 'hill' | 'paved'; pts: Pt[] }[]
     crossings: { k: 'ford' | 'bridge'; x: number; y: number; r: number; a: number; blow?: boolean; broken?: boolean; live?: boolean }[]
     /** everyday objects, scenery only (see Prop in data/maps.ts) */
     props?: { k: string; x: number; y: number; r: number; a: number }[]
@@ -104,6 +104,8 @@ export interface MissionDef {
   intel?: string
   /** Marsh areas and fords (STATS.marsh). */
   marsh?: { areas: Pt[][]; fords: { x: number; y: number; r: number }[] }
+  /** Hill outlines and cliff lines: the high ground (STATS.highGround). */
+  highGround?: { hills: Pt[][]; cliffs: Pt[][] }
   /** Spots a khaki squad ordered into their sector goes to (targets to blow up), like an objective. */
   sectorSpots?(sim: Sim): Pt[]
   /** Targets to blow up, drawn on the map. */

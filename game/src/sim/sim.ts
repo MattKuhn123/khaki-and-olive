@@ -155,6 +155,7 @@ export class Sim {
     this.W = mission.size.w; this.H = mission.size.h
     this.world = new World(this.W, this.H, mission.obstacles, mission.mapSeed)
     if (mission.marsh) this.world.paintMarsh(mission.marsh.areas, mission.marsh.fords)
+    if (mission.highGround) this.world.paintHigh(mission.highGround.hills, mission.highGround.cliffs)
     this.rng = mulberry32(opts.seed ?? 1)
     this.keepEvents = opts.events !== false
     this.powers = (opts.powers ?? mission.standardPowers).filter(p => mission.powers.includes(p))
@@ -414,7 +415,7 @@ export class Sim {
     this.world.buildDanger(this.knownEnemies(sq.side), st)
     for (const m of alive) {
       const R = STATS.weapons[m.weapon].range, d = dist(m, e)
-      if (d <= R * 0.9 && this.los(m, e) && (type === 'suppress' || d >= this.minDist(e, this.band(m, e)[0]))) { m.path = null; m.spot = { x: m.x, y: m.y }; taken.push(m.spot); continue }
+      if (d <= this.rangeOf(m) * 0.9 && this.los(m, e) && (type === 'suppress' || d >= this.minDist(e, this.band(m, e)[0]))) { m.path = null; m.spot = { x: m.x, y: m.y }; taken.push(m.spot); continue }
       const [lo, hi] = type === 'suppress' ? [R * 0.5, R * 0.85] : this.band(m, e)
       const p = this.firePosition(m, e, lo, hi, taken) ?? this.world.openPoint(e.x, e.y)
       m.path = this.world.findPath(m.x, m.y, p.x, p.y, st, m.armored, m.side); m.pi = 0; m.spot = p; taken.push(p)
@@ -747,7 +748,11 @@ export class Sim {
   /** a soldier's size multiplier: GIANTS and TINYTOTS */
   scaleOf(u: Unit) { return this.fx.GIANTS ? CHEAT.giants : this.fx.TINYTOTS ? CHEAT.tinyTots : 1 }
   private friendlyFire() { return STATS.friendlyFire || !!this.fx.CROSSFIRE }
-  sightOf(u: Unit): number { return rowOf(u.kind).sight * (this.fx.BLINDFOLD && u.side === 'khaki' ? CHEAT.blindfold : 1) }
+  /** High ground: how much further u sees and shoots from where it stands (1: no further). */
+  private highOf(u: Unit): number { return this.world.onHigh(u) ? STATS.highGround.reach : 1 }
+  /** How far u's weapon reaches from where it stands. */
+  rangeOf(u: Unit): number { return STATS.weapons[u.weapon].range * this.highOf(u) }
+  sightOf(u: Unit): number { return rowOf(u.kind).sight * this.highOf(u) * (this.fx.BLINDFOLD && u.side === 'khaki' ? CHEAT.blindfold : 1) }
   /** How far a UAV sees right now: a scan's ring opens out to its full size. */
   scanned(u: Uav) { return u.open ? u.r * clamp((this.t - u.t0) / u.open, 0, 1) : u.r }
   private concealOf(e: Unit) {
@@ -829,7 +834,7 @@ export class Sim {
   private pickTarget(s: Unit) {
     const vis = s.side === 'khaki' ? this.visK : this.visO
     let best: Unit | null = null, bs = 1e9
-    const r = STATS.weapons[s.weapon].range * bh(s).sightReach // flamers chase what they see
+    const r = this.rangeOf(s) * bh(s).sightReach // flamers chase what they see
     // a pillbox crew that fires only out of its front slit sees nothing to shoot behind or beside it
     const slit = s.stay && this.world.buildingAt(s)?.slit
     for (const e of vis) {
@@ -872,14 +877,14 @@ export class Sim {
     if (s.target && !s.target.alive) s.target = null
     if (s.target) s.lastTargetAt = this.t
     const comp = this.t < sq.compromisedUntil, d = s.target ? dist(s, s.target) : 0
-    const W = STATS.weapons[s.weapon]
-    let fire = !!s.target && d <= W.range
+    const W = STATS.weapons[s.weapon], range = this.rangeOf(s)
+    let fire = !!s.target && d <= range
     // pinned heavy weapons (machine guns, bazookas) keep their heads down instead of firing
     if (fire && W.setup && STATS.pinnedHeavyHoldFire && !s.armored && s.supp > STATS.pinnedAt) fire = false
     // olive machine guns and bazookas turn on any gunship in reach
     const heli = s.side === 'olive' ? this.heliInReach(s) : null
     // a flamer with a target out of reach walks at it
-    const chase = !!s.target && bh(s).sightReach > 1 && d > W.range * 0.85
+    const chase = !!s.target && bh(s).sightReach > 1 && d > range * 0.85
     s.holding = false
     // flankers keep quiet and keep moving until they reach their spot
     if (fire && o.type === 'flank' && s.path && !comp && d > 60) { fire = false; s.holding = true }
@@ -892,7 +897,7 @@ export class Sim {
     }
     s.moving = false
     if (!s.path || halt) s.prog = undefined // jam clock only runs while he's trying to walk
-    if (chase && !s.path && !s.stay) { const tg = s.target!; const k = (d - W.range * 0.6) / d; this.moveToward(s, s.x + (tg.x - s.x) * k, s.y + (tg.y - s.y) * k, dt) }
+    if (chase && !s.path && !s.stay) { const tg = s.target!; const k = (d - range * 0.6) / d; this.moveToward(s, s.x + (tg.x - s.x) * k, s.y + (tg.y - s.y) * k, dt) }
     else if (s.path && !halt) {
       const tg = s.path[s.pi], dx = tg.x - s.x, dy = tg.y - s.y, dd = Math.hypot(dx, dy), last = s.pi >= s.path.length - 1
       if (dd < (last ? 3 : 8)) { s.pi++; if (s.pi >= s.path.length) s.path = null; s.prog = { x: s.x, y: s.y, t: this.t } }
@@ -937,7 +942,8 @@ export class Sim {
 
   private hitChance(s: Unit, t: Unit, d: number, coverOK = true) {
     const W = STATS.weapons[s.weapon]
-    let p = (W.accuracy ?? 1) * (1 - (W.falloff ?? 0) * Math.pow(d / W.range, 1.2))
+    // high ground adds reach, not aim: shots past the weapon's own range are as good as its longest ones
+    let p = (W.accuracy ?? 1) * (1 - (W.falloff ?? 0) * Math.pow(Math.min(1, d / W.range), 1.2))
     if (!t.armored) p *= W.vsSoftAccuracy ?? 1
     if (s.moving) p *= STATS.movingShooter
     p *= 1 - STATS.suppressedAccuracy * s.supp
@@ -958,7 +964,7 @@ export class Sim {
       this.emit({ e: 'flame', x: s.x, y: s.y, a: ang, side: s.side })
       for (const u of this.units) {
         if (!u.alive || u.side === s.side) continue
-        const dd = dist(s, u); if (dd > W.range || dd < 1) continue
+        const dd = dist(s, u); if (dd > this.rangeOf(s) || dd < 1) continue
         if (Math.abs(angleDiff(Math.atan2(u.y - s.y, u.x - s.x), ang)) > STATS.flameCone) continue
         if (!this.world.los(s, u)) continue
         u.supp = Math.min(1, u.supp + (W.suppress ?? 0)); u.squad.compromisedUntil = this.t + 6
@@ -993,7 +999,7 @@ export class Sim {
     if (!hit) {
       const stray = B.strays ? this.strayRound(s, t, ex, ey) : null
       if (stray) { victim = stray.u; landed = true; ex = stray.x; ey = stray.y }
-      else { const ml = Math.hypot(ex - s.x, ey - s.y) || 1, far = Math.min(W.range * STATS.stray.reach, ml + 60); ex = s.x + ((ex - s.x) / ml) * Math.max(ml, far * 0.75); ey = s.y + ((ey - s.y) / ml) * Math.max(ml, far * 0.75) }
+      else { const ml = Math.hypot(ex - s.x, ey - s.y) || 1, far = Math.min(this.rangeOf(s) * STATS.stray.reach, ml + 60); ex = s.x + ((ex - s.x) / ml) * Math.max(ml, far * 0.75); ey = s.y + ((ey - s.y) / ml) * Math.max(ml, far * 0.75) }
     }
     this.emit({ e: 'shot', x1: s.x + Math.cos(ang) * 9, y1: s.y + Math.sin(ang) * 9, x2: ex, y2: ey, side: s.side, weapon: s.weapon, hit: landed, ...(B.sound === 'cannon' ? { heavy: true } : {}) })
     if (victim !== t) {
@@ -1030,7 +1036,7 @@ export class Sim {
   strayRound(s: Unit, t: Unit, mx: number, my: number): { u: Unit; x: number; y: number } | null {
     const W = STATS.weapons[s.weapon], ST = STATS.stray
     const dx = mx - s.x, dy = my - s.y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L
-    const reach = W.range * ST.reach
+    const reach = this.rangeOf(s) * ST.reach
     const cands: { u: Unit; along: number }[] = []
     for (const u of this.units) {
       if (!u.alive || u === s || u === t) continue
@@ -1211,7 +1217,7 @@ export class Sim {
         if (o.type !== 'escort' && this.smokes.length && alive.some(m => !m.path && !m.target && this.smokeBlocks(m, tg))) { this.issue(sq, o.type, tg.x, tg.y, true, tg); return }
         const moved = Math.hypot(tg.x - o.x, tg.y - o.y)
         if (moved > (o.type === 'escort' ? 30 : 60)) { this.issue(sq, o.type, tg.x, tg.y, true, tg); return }
-        if (o.type !== 'escort') for (const m of alive) if (this.visible(sq.side, tg) && dist(m, tg) <= STATS.weapons[m.weapon].range && this.los(m, tg)) m.target = tg
+        if (o.type !== 'escort') for (const m of alive) if (this.visible(sq.side, tg) && dist(m, tg) <= this.rangeOf(m) && this.los(m, tg)) m.target = tg
       }
       return
     }
@@ -1403,7 +1409,7 @@ export class Sim {
   heliInReach(s: Unit): Heli | null {
     if (!this.helis.length) return null
     if (!bh(s).hitsHeli) return null
-    let best: Heli | null = null, bd = STATS.weapons[s.weapon].range
+    let best: Heli | null = null, bd = this.rangeOf(s)
     for (const h of this.helis) { if (h.state === 'down') continue; const d = Math.hypot(h.x - s.x, h.y - s.y); if (d <= bd) { bd = d; best = h } }
     return best
   }

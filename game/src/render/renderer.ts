@@ -1249,7 +1249,7 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
       ctx.strokeStyle = 'rgba(244,232,196,.25)'; ctx.lineWidth = 1
       for (const m of al) if (m.path) { ctx.beginPath(); ctx.moveTo(m.x, m.y); for (let i = m.pi; i < m.path.length; i++) ctx.lineTo(m.path[i].x, m.path[i].y); ctx.stroke() }
       if (!rings) return
-      const sight = this.sim!.sightOf(al[0]), range = Math.max(...al.map(m => STATS.weapons[m.weapon].range)), sc = this.view.sc
+      const sight = this.sim!.sightOf(al[0]), range = Math.max(...al.map(m => this.sim!.rangeOf(m))), sc = this.view.sc
       ctx.strokeStyle = 'rgba(159,183,201,.55)'; ctx.lineWidth = 1.5 / sc; ctx.setLineDash([6 / sc, 5 / sc]); ctx.beginPath(); ctx.arc(c.x, c.y, sight, 0, 7); ctx.stroke(); ctx.setLineDash([])
       ctx.strokeStyle = 'rgba(244,232,196,.35)'; ctx.beginPath(); ctx.arc(c.x, c.y, range, 0, 7); ctx.stroke()
     }

@@ -1,7 +1,7 @@
 // The static battlefield: obstacles, the pathfinding grid, line of sight and cover.
 // Built once per mission from mission data. Nothing in here changes during play
 // except through `rebuildRegion` (cheap partial grid updates for future missions).
-import { clamp, mulberry32, segPointDist, segRect, type Pt } from './geom'
+import { clamp, mulberry32, roundOff, segPointDist, segRect, type Pt } from './geom'
 import type { ObstacleSpec } from '../missions/types'
 import type { Side } from './types'
 import { STATS } from '../data/stats'
@@ -53,6 +53,8 @@ export class World {
   roadG: Uint8Array
   /** Marsh cells (and fords): everyone is slower there, tanks nearly stop (STATS.marsh). */
   marshG: Uint8Array
+  /** High ground: hills and the top edge of cliffs (STATS.highGround). */
+  highG: Uint8Array
   /** Cells only men can use: inside and round buildings that can be entered. Tanks path round them. */
   heavyG: Uint8Array
   /** Minefield cells: men pick routes round them where they can (STATS.mines.pathCost). 1: everyone
@@ -75,7 +77,7 @@ export class World {
   constructor(w: number, h: number, specs: ObstacleSpec[], seed: number) {
     this.W = w; this.H = h; this.GW = Math.ceil(w / CELL); this.GH = Math.ceil(h / CELL); this.N = this.GW * this.GH
     const N = this.N
-    this.roadG = new Uint8Array(N); this.marshG = new Uint8Array(N); this.heavyG = new Uint8Array(N); this.mineG = new Uint8Array(N); this.wireG = new Uint8Array(N); this.trapG = new Uint8Array(N)
+    this.roadG = new Uint8Array(N); this.marshG = new Uint8Array(N); this.highG = new Uint8Array(N); this.heavyG = new Uint8Array(N); this.mineG = new Uint8Array(N); this.wireG = new Uint8Array(N); this.trapG = new Uint8Array(N)
     this.blocked = new Uint8Array(N); this.scrubG = new Uint8Array(N); this.coverG = new Uint8Array(N); this.danger = new Float32Array(N)
     this.hIdx = new Int32Array(N * 8); this.hF = new Float32Array(N * 8)
     this.gS = new Float32Array(N); this.came = new Int32Array(N); this.seen = new Int32Array(N); this.done = new Int32Array(N)
@@ -148,6 +150,15 @@ export class World {
       if (areas.some(a => inPoly(p, a)) || fords.some(f => Math.hypot(p.x - f.x, p.y - f.y) < f.r + 6)) this.marshG[i] = 1
     }
   }
+  /** Mark high ground: cells inside these hills, and the strip along the top of each cliff. */
+  paintHigh(outlines: Pt[][], cliffs: Pt[][]) {
+    const hills = outlines.map(roundOff)
+    for (let i = 0; i < this.N; i++) {
+      const p = { x: this.ccx(i), y: this.ccy(i) }
+      if (hills.some(h => inPoly(p, h)) || cliffs.some(c => onClifftop(p, c, STATS.highGround.clifftop))) this.highG[i] = 1
+    }
+  }
+  onHigh(p: Pt) { return this.highG[this.cellOf(p.x, p.y)] === 1 }
   inMarsh(p: Pt) { return this.marshG[this.cellOf(p.x, p.y)] === 1 }
   /** The enterable building this point is inside, if any. */
   buildingAt(p: Pt) { for (const o of this.enterOb) if (p.x >= o.x && p.x <= o.x + o.w && p.y >= o.y && p.y <= o.y + o.h) return o; return null }
@@ -422,6 +433,21 @@ export function inPoly(p: Pt, poly: Pt[]) {
     if ((a.y > p.y) !== (b.y > p.y) && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) inside = !inside
   }
   return inside
+}
+/** Is p on top of this cliff, within `depth` of its edge? The high side is on the left going from the first
+ *  dot to the last; past either end of the line is not on top. */
+export function onClifftop(p: Pt, line: Pt[], depth: number) {
+  let best = depth, side = 0
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1], b = line[i], dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy)
+    if (!l) continue
+    const t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / (l * l)
+    if ((t < 0 && i === 1) || (t > 1 && i === line.length - 1)) continue
+    const k = clamp(t, 0, 1), d = Math.hypot(p.x - a.x - dx * k, p.y - a.y - dy * k), out = ((p.x - a.x) * dy - (p.y - a.y) * dx) / l
+    // at a bend two pieces are equally near: the one p is more squarely beside knows which side it is on
+    if (d < best - 1e-6 || (d < best + 1e-6 && Math.abs(out) > Math.abs(side))) { best = Math.min(best, d); side = out }
+  }
+  return side > 0
 }
 export function segHits(a: Pt, b: Pt, o: Obstacle, pad: number) {
   return o.c ? segPointDist(a.x, a.y, b.x, b.y, o.x, o.y) < o.r + pad : segRect(a.x, a.y, b.x, b.y, o.x - pad, o.y - pad, o.x + o.w + pad, o.y + o.h + pad)

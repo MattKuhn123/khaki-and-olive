@@ -21,6 +21,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { arena, place, run } from './helpers'
 import { segPointDist } from '../src/sim/geom'
+import { onClifftop } from '../src/sim/world'
 
 const P = (a: number[][]) => a.map(([x, y]) => ({ x, y }))
 /** A small blank test map (900 x 600), khaki start in the south; `over` changes any part of it. */
@@ -541,5 +542,63 @@ describe('Convoy speed and where reinforcements arrive', () => {
     const s = sim({ anchors: { ...testMap().anchors, arrive: { x: 800, y: 560 } } })
     const post = s.commandPosts().find(c => c.id === 'start')!
     expect([post.x, post.y]).toEqual([800, 560])
+  })
+})
+
+/** A hill in the middle of the test map (an 11-sided outline, 120 px round 450, 300). */
+const HILL = { areas: [{ k: 'hill' as const, pts: Array.from({ length: 11 }, (_, i) => ({ x: 450 + Math.cos(i * Math.PI / 5.5) * 120, y: 300 + Math.sin(i * Math.PI / 5.5) * 120 })) }] }
+
+describe('High ground: hills and clifftops', () => {
+  const up = { x: 450, y: 300 }, flat = { x: 100, y: 100 }
+  it(`whoever stands on a hill, either side, sees and shoots x${STATS.highGround.reach} as far; on the flat, no further than ever`, () => {
+    const s = sim(HILL)
+    for (const side of ['khaki', 'olive'] as const) for (const kind of ['rifle', 'tank'] as const) {
+      const a = place(s, side, [kind], up.x, up.y).members[0], b = place(s, side, [kind], flat.x, flat.y).members[0]
+      expect(s.sightOf(a) / s.sightOf(b), `${side} ${kind} sight`).toBeCloseTo(STATS.highGround.reach, 6)
+      expect(s.rangeOf(a) / s.rangeOf(b), `${side} ${kind} range`).toBeCloseTo(STATS.highGround.reach, 6)
+      expect(s.rangeOf(b)).toBe(STATS.weapons[b.weapon].range)
+    }
+  })
+  it('a man on a hill hits an enemy who is too far off to hit back', () => {
+    const far = STATS.weapons.rifle.range * (1 + STATS.highGround.reach) / 2
+    const fight = (over: Partial<CustomMap>) => {
+      const s = sim({ ...over, waves: LATER }), a = place(s, 'khaki', ['rifle'], up.x, up.y).members[0], e = place(s, 'olive', ['rifle'], up.x + far, up.y).members[0]
+      for (const u of [a, e]) { u.stay = true; u.hp = 1e6 }
+      s.revealUntil = 1e9
+      run(s, 8)
+      return { up: a.lastFired > 0, down: e.lastFired > 0 }
+    }
+    expect(fight(HILL)).toEqual({ up: true, down: false })
+    expect(fight({})).toEqual({ up: false, down: false })
+  })
+  it('only the reach grows: nobody aims better, is harder to hit or moves slower up there, and hills don\'t block sight', () => {
+    const chance = (s: Sim) => { const a = place(s, 'khaki', ['rifle'], up.x, up.y).members[0], e = place(s, 'olive', ['rifle'], up.x + 60, up.y).members[0]; return [(s as any).hitChance(a, e, 60), (s as any).hitChance(e, a, 60), speed(s, a)] }
+    expect(chance(sim(HILL))).toEqual(chance(sim()))
+    expect(sim(HILL).world.los({ x: 200, y: 300 }, { x: 700, y: 300 })).toBe(true)
+  })
+  it('anyone can climb a hill, tanks too: the straight way over it stays open', () => {
+    const W = sim(HILL).world
+    for (const heavy of [false, true]) {
+      expect(W.pointBlocked(up.x, up.y, heavy)).toBe(false)
+      expect(W.findPath(200, 300, 700, 300, 'aggressive', heavy).length).toBeLessThanOrEqual(sim().world.findPath(200, 300, 700, 300, 'aggressive', heavy).length)
+    }
+  })
+  it('the top edge of a cliff is high ground, on its high side only and not past its ends', () => {
+    // drawn left to right: the high side is to the north
+    const cliff = (pts: number[][]) => sim({ lines: [{ k: 'cliff', w: 18, pts: P(pts) }] }).world
+    const W = cliff([[250, 300], [650, 300]]), near = STATS.highGround.clifftop / 2
+    expect(W.onHigh({ x: 450, y: 300 - near })).toBe(true)
+    expect(W.onHigh({ x: 450, y: 300 - STATS.highGround.clifftop - 20 })).toBe(false)
+    expect(W.onHigh({ x: 450, y: 300 + near })).toBe(false)
+    expect(W.onHigh({ x: 200, y: 300 - near })).toBe(false)
+    expect(cliff([[650, 300], [250, 300]]).onHigh({ x: 450, y: 300 - near }), 'flipped').toBe(false)
+  })
+  it('round a bend in the cliff the high side stays the high side', () => {
+    const line = P([[250, 400], [450, 200], [650, 400]])
+    expect(onClifftop({ x: 450, y: 160 }, line, 90)).toBe(true)
+    expect(onClifftop({ x: 450, y: 240 }, line, 90)).toBe(false)
+  })
+  it('the briefing says what high ground does', () => {
+    expect(sim(HILL).mission.briefing.rules.some((l: string) => /hill/i.test(l))).toBe(true)
   })
 })
