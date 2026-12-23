@@ -34,10 +34,10 @@ export const MEASURED: Record<string, Measured> = {
     "tier": "medium",
     "win": {
       "grunts": 0,
-      "army": 0.8333333333333334,
+      "army": 0.9166666666666666,
       "commander": 1
     },
-    "winTime": 234
+    "winTime": 266
   },
   "c-spillway": {
     "tier": "medium",
@@ -115,10 +115,10 @@ export const MEASURED: Record<string, Measured> = {
     "tier": "medium",
     "win": {
       "grunts": 0,
-      "army": 0.9166666666666666,
+      "army": 1,
       "commander": 1
     },
-    "winTime": 567
+    "winTime": 510
   },
   "c-stopwatch": {
     "tier": "hard",
@@ -151,10 +151,10 @@ export const MEASURED: Record<string, Measured> = {
     "tier": "hard",
     "win": {
       "grunts": 0,
-      "army": 0,
+      "army": 0.08333333333333333,
       "commander": 1
     },
-    "winTime": 381
+    "winTime": 374
   },
   "c-stampede": {
     "tier": "easy",
