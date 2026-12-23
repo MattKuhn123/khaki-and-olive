@@ -584,9 +584,14 @@ describe('High ground: hills and clifftops', () => {
     expect(fight(HILL)).toEqual({ up: true, down: false })
     expect(fight({})).toEqual({ up: false, down: false })
   })
-  it('only the reach grows: nobody aims better, is harder to hit or moves slower up there, and hills don\'t block sight', () => {
-    const chance = (s: Sim) => { const a = place(s, 'khaki', ['rifle'], up.x, up.y).members[0], e = place(s, 'olive', ['rifle'], up.x + 60, up.y).members[0]; return [(s as any).hitChance(a, e, 60), (s as any).hitChance(e, a, 60), speed(s, a)] }
-    expect(chance(sim(HILL))).toEqual(chance(sim()))
+  it(`shots from up there hit x${STATS.highGround.aim} as often, for either side; nobody is harder to hit or slower up there, and hills don't block sight`, () => {
+    // a on the hill, e down on the flat
+    const chance = (s: Sim, side: 'khaki' | 'olive') => { const a = place(s, side, ['rifle'], up.x, up.y).members[0], e = place(s, side === 'khaki' ? 'olive' : 'khaki', ['rifle'], up.x + 200, up.y).members[0]; return { out: (s as any).hitChance(a, e, 200), back: (s as any).hitChance(e, a, 200), pace: speed(s, a) } }
+    for (const side of ['khaki', 'olive'] as const) {
+      const hill = chance(sim(HILL), side), flat = chance(sim(), side)
+      expect(hill.out / flat.out, side).toBeCloseTo(STATS.highGround.aim, 6)
+      expect([hill.back, hill.pace], side).toEqual([flat.back, flat.pace])
+    }
     expect(sim(HILL).world.los({ x: 200, y: 300 }, { x: 700, y: 300 })).toBe(true)
   })
   it('anyone can climb a hill, tanks too: the straight way over it stays open', () => {
