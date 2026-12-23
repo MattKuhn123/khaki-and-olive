@@ -258,7 +258,7 @@ export class World {
   // ---------------- Pathfinding ----------------
   cellCost(i: number, st: StanceCost, heavy = false) {
     const mn = this.mineG[i], bog = (this.marshG[i] && !this.roadG[i] ? (heavy ? STATS.marsh.tankPathCost : STATS.marsh.pathCost) : 1) * (mn === 1 || (mn === 2 && this.pathSide !== 'olive') ? STATS.mines.pathCost : 1)
-    let c = bog; const sc = this.scrubG[i], cv = this.coverG[i]
+    let c = this.roadG[i] ? bog / STATS.roads.speed : bog; const sc = this.scrubG[i], cv = this.coverG[i]
     if (st === 'cautious') { if (cv) c *= 0.8; else if (sc) c *= 0.9 }
     else if (sc) c *= 1.1
     return c + this.danger[i]
@@ -315,7 +315,8 @@ export class World {
     this.pathFound = true
     if (s === g) return [end]
     const gx = g % GW, gy = (g / GW) | 0
-    const hh = (i: number) => { const dx = Math.abs((i % GW) - gx), dy = Math.abs(((i / GW) | 0) - gy); return (Math.max(dx, dy) + 0.4142 * Math.min(dx, dy)) * 0.42 }
+    const least = Math.min(0.42, 0.8 / STATS.roads.speed) // never more than the cheapest step there is: cover, on a road
+    const hh = (i: number) => { const dx = Math.abs((i % GW) - gx), dy = Math.abs(((i / GW) | 0) - gy); return (Math.max(dx, dy) + 0.4142 * Math.min(dx, dy)) * least }
     seen[s] = gen; gS[s] = 0; came[s] = -1; this.hPush(s, hh(s))
     let found = false, iter = 0
     while (this.hN > 0) {
@@ -353,13 +354,25 @@ export class World {
     }
     return true
   }
+  /** What walking straight from cell a to cell b costs, in the same units as a path's steps. */
+  private lineCost(a: number, b: number, st: StanceCost, heavy: boolean) {
+    const ax = this.ccx(a), ay = this.ccy(a), dx = this.ccx(b) - ax, dy = this.ccy(b) - ay, d = Math.hypot(dx, dy), n = Math.max(1, Math.ceil(d / 5))
+    let sum = 0
+    for (let k = 0; k < n; k++) { const t = (k + 0.5) / n; sum += this.cellCost(this.cellOf(ax + dx * t, ay + dy * t), st, heavy) }
+    return (sum / n) * (d / CELL)
+  }
   private smooth(cells: number[], st: StanceCost, heavy: boolean): Pt[] {
     const out: Pt[] = []; let i = 0
     while (i < cells.length - 1) {
-      let lim = this.cellCost(cells[i], st, heavy), best = i + 1
+      let lim = this.cellCost(cells[i], st, heavy), best = i + 1, steps = 0, road = this.roadG[cells[i]] === 1
       for (let j = i + 1; j < cells.length && j < i + 40; j++) {
-        lim = Math.max(lim, this.cellCost(cells[j], st, heavy))
-        if (j === i + 1 || this.lineOK(cells[i], cells[j], lim, st, heavy)) best = j; else break
+        const step = this.cellCost(cells[j], st, heavy), diag = cells[j] % this.GW !== cells[j - 1] % this.GW && Math.abs(cells[j] - cells[j - 1]) !== 1
+        lim = Math.max(lim, step); steps += step * (diag ? 1.4142 : 1); road ||= this.roadG[cells[j]] === 1
+        if (j === i + 1) { best = j; continue }
+        if (!this.lineOK(cells[i], cells[j], lim, st, heavy)) break
+        // don't straighten a route off the road it was following
+        if (road && this.lineCost(cells[i], cells[j], st, heavy) > steps * 1.03) break
+        best = j
       }
       out.push({ x: this.ccx(cells[best]), y: this.ccy(cells[best]) }); i = best
     }

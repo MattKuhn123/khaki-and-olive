@@ -105,14 +105,49 @@ describe('Marsh', () => {
     expect(chance({ ...MARSH, lines: road }, 'khaki', 'rifle')).toBe(chance({ lines: road }, 'khaki', 'rifle'))
     expect(chance(RIVER, 'khaki', 'rifle', { x: 200, y: 300 }) / chance({}, 'khaki', 'rifle', { x: 200, y: 300 }), 'ford').toBeCloseTo(STATS.marsh.hitChance, 6)
   })
-  it('a road across the marsh is a causeway: full speed on it', () => {
+  it('a road across the marsh is a causeway: as fast as a road on dry ground', () => {
     const s = sim({ ...MARSH, lines: [{ k: 'road', w: 18, pts: P([[450, 0], [450, 600]]) }] })
-    const onRoad = place(s, 'khaki', ['rifle'], 450, 200).members[0], dry = place(s, 'khaki', ['rifle'], 100, 450).members[0]
-    expect(speed(s, onRoad)).toBeCloseTo(speed(s, dry), 6)
+    const [inn, dry] = [200, 450].map(y => place(s, 'khaki', ['rifle'], 450, y).members[0])
+    expect(speed(s, inn)).toBeCloseTo(speed(s, dry), 6)
   })
-  it('and routes take the causeway: a road step across the marsh costs no more than one on dry ground', () => {
+  it('and routes take the causeway: a road step across the marsh costs no more than a road step on dry ground', () => {
     const W = sim({ ...MARSH, lines: [{ k: 'road', w: 18, pts: P([[450, 0], [450, 600]]) }] }).world
     expect(W.cellCost(W.cellOf(450, 200), 'aggressive')).toBeCloseTo(W.cellCost(W.cellOf(450, 450), 'aggressive'), 6)
+  })
+})
+
+describe('Roads', () => {
+  // a road that bows off the straight line from (100, 500) to (800, 500) by `up` px
+  const bow = (up: number) => ({ lines: [{ k: 'road' as const, w: 18, pts: P([[100, 500], [220, 500 - up], [680, 500 - up], [800, 500]]) }] })
+  it(`men and tanks, either side, move x${STATS.roads.speed} as fast on a road`, () => {
+    const s = sim(bow(100))
+    for (const side of ['khaki', 'olive'] as const) for (const kind of ['rifle', 'tank'] as const) {
+      const on = place(s, side, [kind], 450, 400).members[0], off = place(s, side, [kind], 450, 200).members[0]
+      expect(speed(s, on) / speed(s, off), `${side} ${kind}`).toBeCloseTo(STATS.roads.speed, 6)
+    }
+  })
+  it('squads take a road that gets them there sooner, and stay on it; they cut across when it goes too far round', () => {
+    // the share of a route walked on the road, sampled every few px
+    const onRoad = (up: number, heavy: boolean) => {
+      const W = sim(bow(up)).world, from = { x: 100, y: 500 }, path = [from, ...W.findPath(from.x, from.y, 800, 500, 'aggressive', heavy)]
+      let on = 0, all = 0
+      for (let i = 1; i < path.length; i++) for (let k = 0; k < 20; k++) {
+        const a = path[i - 1], b = path[i], t = (k + 0.5) / 20, d = Math.hypot(b.x - a.x, b.y - a.y) / 20
+        all += d; if (W.onRoad({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t })) on += d
+      }
+      return on / all
+    }
+    const was = STATS.roads.speed
+    try {
+      STATS.roads.speed = 1.25 // the rule, whatever the lab says
+      for (const heavy of [false, true]) { expect(onRoad(45, heavy)).toBeGreaterThan(0.8); expect(onRoad(330, heavy)).toBeLessThan(0.2) }
+      STATS.roads.speed = 1
+      expect(onRoad(45, false)).toBeLessThan(0.3)
+    } finally { STATS.roads.speed = was }
+  })
+  it('convoy trucks keep their own speed on it', () => {
+    const go = (k: number) => { const was = STATS.roads.speed; STATS.roads.speed = k; try { const s = sim({ ...bow(100), goal: { ...testMap().goal, type: 'escort', road: 0, trucks: 1, need: 1 } }); return s.ms.convoy.speed } finally { STATS.roads.speed = was } }
+    expect(go(2)).toBe(go(1))
   })
 })
 

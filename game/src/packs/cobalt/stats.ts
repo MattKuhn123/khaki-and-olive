@@ -333,6 +333,9 @@ export const STATS = {
   // pathCost: how much more a marsh step counts when men pick a route; tanks count it x`tankPathCost`.
   // hitChance: a shot at a man or tank wading is worth this much more.
   marsh: { men: 0.55, tank: 0.2, pathCost: 1.8, tankPathCost: 6, hitChance: 1.3 },
+  // Roads: every man and tank, either side, moves x`speed` on one, and picks routes along roads where that gets him there sooner.
+  // Convoy trucks keep their own speed (STATS.convoy).
+  roads: { speed: 1.25 },
   // High ground (hills, and the top edge of a cliff): whoever stands on it, either side, sees and shoots further, and aims better.
   // reach: sight and weapon range x this; aim: hit chance x this (not flamethrowers, they never miss); clifftop: how far back from a cliff's edge still counts, in px.
   // skirmish: how many hills a Skirmish map gets on each ground, if there's room (0: none).

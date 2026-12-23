@@ -216,17 +216,12 @@ describe('Operation Frostbite: sectors', () => {
 })
 
 describe('Snow', () => {
-  it('the ground is looks only: on a snow map men and tanks move at the same speed on and off the road', () => {
-    const sim = quiet()
-    const on = [place(sim, 'khaki', ['rifle'], ROAD[2].x, ROAD[2].y).members[0], place(sim, 'khaki', ['tank'], ROAD[4].x, ROAD[4].y).members[0]]
-    const off = place(sim, 'khaki', ['rifle', 'tank'], 200, 300, 40).members
-    const v = (u: Unit) => (sim as any).speedOf(u)
-    expect(v(off[0])).toBeCloseTo(v(on[0]), 6)
-    expect(v(off[1])).toBeCloseTo(v(on[1]), 6)
-  })
-  it('and a step off the road costs the same as a step on it when men pick a route', () => {
+  it('the ground is looks only: men and tanks move on snow at their normal speed, and a step costs what it does anywhere', () => {
     const sim = quiet(), W = sim.world
-    expect(W.cellCost(W.cellOf(200, 300), 'aggressive')).toBeCloseTo(W.cellCost(W.cellOf(ROAD[2].x, ROAD[2].y), 'aggressive'), 6)
+    const off = place(sim, 'khaki', ['rifle', 'tank'], 200, 300, 40).members
+    expect((sim as any).speedOf(off[0])).toBeCloseTo(STATS.units.rifle.speed * STATS.orders[off[0].squad.order.type].speed, 6)
+    expect((sim as any).speedOf(off[1])).toBeCloseTo(STATS.units.tank.speed, 6)
+    expect(W.cellCost(W.cellOf(200, 300), 'aggressive')).toBeCloseTo(1, 6)
   })
 })
 describe('Whole games', () => {
