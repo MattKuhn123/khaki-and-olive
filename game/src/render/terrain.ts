@@ -251,7 +251,7 @@ function paintMap(g: CanvasRenderingContext2D, r: () => number, P: Paint, B: Bio
  *  table's tilt, like the cliffs, but no rock: rock means nobody climbs it) and a lit rim. See-through, so
  *  whatever is painted under it climbs over it; a river, ravine or lake carves a valley through it instead. Its foot is the outline drawn in the lab: inside it is high ground. */
 function drawHill(g: CanvasRenderingContext2D, r: () => number, dots: { x: number; y: number }[], cuts: Cut[], B: BiomeLook) {
-  const pts = roundOff(dots), S = 7, STEP = 26, RISE = 9, LOW = 40 // LOW: the height of the outline itself (outlines() wants no heights below 0)
+  const pts = roundOff(dots), S = 7, STEP = 26, RISE = 13, LOW = 40 // LOW: the height of the outline itself (outlines() wants no heights below 0)
   const x0 = Math.min(...pts.map(p => p.x)) - S * 3, y0 = Math.min(...pts.map(p => p.y)) - S * 3
   const cols = Math.ceil((Math.max(...pts.map(p => p.x)) - x0) / S) + 4, rows = Math.ceil((Math.max(...pts.map(p => p.y)) - y0) / S) + 4
   // how far each spot is inside the outline, a little uneven so the ledges aren't copies of each other
@@ -279,11 +279,13 @@ function drawHill(g: CanvasRenderingContext2D, r: () => number, dots: { x: numbe
   }
   const down = (n: number): [number, number][] => Array.from({ length: n }, (_, i) => [0, i + 1])
   const ledges = clamp(Math.floor((top * 0.7) / STEP) + 1, 1, 3), foot = trace(0, 0)
-  around(foot, foot, [[5, 4], [9, 7], [13, 10]], B.cliff.shadow) // its shadow on the low ground
+  around(foot, foot, [[6, 5], [12, 10], [18, 15], [24, 20]], B.cliff.shadow) // its shadow on the low ground
+  // one pale colour all over, hiding the ground's own light and dark patches: only a hill is this plain
+  g.fillStyle = 'rgba(255,246,220,.3)'; g.fill(foot, 'evenodd')
   for (let k = 0; k < ledges; k++) {
     const P = trace(k * STEP, k * RISE)
-    around(P, P, down(RISE), 'rgba(44,28,26,.3)') // the bank, darkest under its rim
-    around(P, P, down(RISE * 0.45), 'rgba(44,28,26,.26)')
+    around(P, P, down(RISE), 'rgba(58,34,24,.62)') // the bank, darkest under its rim
+    around(P, P, down(RISE * 0.4), 'rgba(34,20,20,.4)')
     const x1 = x0 + cols * S, y1 = y0 + rows * S, last = k === ledges - 1
     const teeth = new Path2D(); for (let x = x0; x < x1; x += 7 + r() * 16) teeth.rect(x, y0 - 99, 1.2, y1 - y0 + 198)
     g.save(); g.clip(teeth); around(P, P, down(RISE + 4), 'rgba(44,28,26,.3)'); g.restore() // little gullies
