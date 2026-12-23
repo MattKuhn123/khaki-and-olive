@@ -310,7 +310,7 @@ function updateCards() {
   for (const [sq, b] of cardEls) {
     const al = sq.members.filter(m => m.alive)
     b.classList.toggle('sel', group ? group.includes(sq) && al.length > 0 : allSel ? al.length > 0 : sq === selected)
-    b.querySelector('.pips')!.innerHTML = sq.members.map(m => `<span class="pip ${!m.alive ? 'gone' : m.hp < m.maxHp * 0.6 ? 'hurt' : ''}"></span>`).join('')
+    b.querySelector('.pips')!.innerHTML = sq.members.map(m => `<span class="pip ${!m.alive ? 'gone' : m.hp < m.maxHp * 0.6 ? 'hurt' : ''}"></span>`).join('') + '<span class="pip gone"></span>'.repeat(Math.max(0, sq.kinds.length - sq.members.length))
     const oe = b.querySelector('.sq-order')!
     b.classList.toggle('dead', !al.length)
     const act = sim.activity(sq), sec = sq.order.sector

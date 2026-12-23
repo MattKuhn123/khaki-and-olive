@@ -212,6 +212,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
       unitsTitle: 'Units page heading', unitHead: 'Table heading', counterHead: 'Table heading', rifleName: 'Table row', rifleCounters: 'Table row', mgName: 'Table row', mgCounters: 'Table row',
       bazookaName: 'Table row', bazookaCounters: 'Table row', tankName: 'Table row', tankCounters: 'Table row', flameName: 'Table row', flameCounters: 'Table row',
       reinforcements: ['Under the units table', 'Tap'],
+      crates: 'Under the reinforcements line',
       ordersTitle: 'Controls page heading', howHead: 'Controls table heading (the left one reads What it does)',
       selOneWhat: 'Orders table row, left', selOneHow: ['Orders table row, right', 'Tap', 'tap', 'Drag on', 'drag on'],
       selAreaWhat: 'Orders table row, left', selAreaHow: ['Orders table row, right', 'Tap', 'tap', 'Drag on', 'drag on'],

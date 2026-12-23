@@ -35,6 +35,7 @@ export const LINES = {
     targetDown: 'Target down.',
     onFlank: 'On their flank. Hitting them now!',
     capture: 'In the {place}. Taking it!',
+    crate: 'Got their supplies. Patching up!',
   },
   /** Sector talk: squads naming where they are. */
   sector: {
@@ -83,6 +84,7 @@ export const LINES = {
     losing: "We're losing the {place}!",
     baseOverrun: 'They\'re overrunning our position!',
     baseThreat: 'Enemy at our base! Get back there!',
+    crateDropped: 'They left supplies behind! Grab them to patch up a squad.',
     outOfReserves: 'No men left and nothing in reserve!',
     diceOn: 'The dice are rolling: {code}!',
     diceOff: 'The dice are quiet.',
@@ -206,6 +208,8 @@ export const LINES = {
     flakDestroyed: 'FLAK GUN DESTROYED',
     allyFreed: '{squad} FREED · +{n} SUPPORT',
     allyOut: '{squad} OUT',
+    patchedUp: 'PATCHED UP',
+    manBack: '+{n} BACK IN THE FIGHT',
     reinforcements: 'Reinforcements here',
   },
   /** Who is talking on the radio. Squads go by their own names (units lab). The game's code knows headquarters as

@@ -15,10 +15,12 @@ import { clamp } from '../sim/geom'
 import { HUD } from '../data/hud'
 import { ease, figuresAt, REF_H, REF_W, startLevel, zoomLevels } from '../ui/zoom-levels'
 import { sectorName, sectorRect, type Sector } from '../sim/sectors'
-import type { Heli, Job, Side, SimEvent, Squad, Unit } from '../sim/types'
+import type { Heli, Job, Pickup, Side, SimEvent, Squad, Unit } from '../sim/types'
 
 /** How high gunships fly above their shadows, in map px. */
 const HELI_ALT = 42
+/** the enemy's crates on the map: green, so they never look like orders (cream) or alarms (orange) */
+const PICKUP = '#b9d98a'
 import { biomeLook, type BiomeLook, type LightLook } from '../data/biomes'
 import { ut } from '../data/ui-text'
 import { castShadow, darkGround, FALL, glow, lightOf, litLook, star, type Lighting } from './light'
@@ -696,6 +698,7 @@ export class Renderer {
     ctx = this.ctx
     this.blit(ground, sx, sy)
     for (const d of this.decals) this.drawDecal(d)
+    for (const c of sim.pickups) this.drawPickup(c)
     for (const pt of sim.points) this.drawPoint(pt)
     for (const br of sim.mission.bridges?.(sim) ?? []) this.drawBridge(br)
     for (const t of sim.mission.targets?.(sim) ?? []) this.drawTarget(t)
@@ -1341,6 +1344,29 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
     const col = h === 'hot' ? THEME.colors.alert : h === 'busy' ? '#f3e3a6' : a === 'cover' ? '#9fb7c9' : a === 'waiting' ? '#a29c86' : '#ebe4cf'
     return [t, col, h]
   }
+  /** A crate the enemy left behind (sim/pickups.ts), lying on the ground. */
+  private drawPickup(c: Pickup) {
+    const ctx = this.ctx
+    ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(Math.sin(c.x * 3 + c.y) * 0.3)
+    ctx.fillStyle = 'rgba(40,30,10,.35)'; ctx.fillRect(-7, -4, 17, 13)
+    ctx.fillStyle = POWERS.supply.crate ?? '#8a6a3a'; ctx.fillRect(-8, -6, 16, 12); ctx.strokeStyle = '#5a4322'; ctx.lineWidth = 1; ctx.strokeRect(-8, -6, 16, 12)
+    ctx.fillStyle = '#ece4cc'; ctx.fillRect(-1.5, -4.5, 3, 9); ctx.fillRect(-4.5, -1.5, 9, 3)
+    ctx.restore()
+  }
+  /** Its mark, the same size at every zoom: a plus over the crate, in a ring that runs down with the time left. */
+  private drawPickupMarks() {
+    const ctx = this.ctx, sim = this.sim!, v = this.view
+    for (const c of sim.pickups) {
+      const p = this.w2s(c.x, c.y), left = c.until - sim.t, y = p.y - 13 - 7 * v.sc
+      if (p.x < -20 || y < -20 || p.x > v.cw + 20 || y > v.ch + 20) continue
+      ctx.globalAlpha = left < 6 ? 0.65 + 0.35 * Math.sin(sim.t * 9) : 1
+      ctx.fillStyle = 'rgba(24,26,19,.85)'; ctx.beginPath(); ctx.arc(p.x, y, 11, 0, 7); ctx.fill()
+      ctx.beginPath(); ctx.moveTo(p.x - 4, y + 10); ctx.lineTo(p.x + 4, y + 10); ctx.lineTo(p.x, y + 15); ctx.closePath(); ctx.fill()
+      ctx.strokeStyle = PICKUP; ctx.lineWidth = 2.5; ctx.lineCap = 'butt'; ctx.beginPath(); ctx.arc(p.x, y, 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(left / (c.until - c.t0), 0, 1)); ctx.stroke(); ctx.lineCap = 'round'
+      ctx.fillStyle = PICKUP; ctx.fillRect(p.x - 1.5, y - 5, 3, 10); ctx.fillRect(p.x - 5, y - 1.5, 10, 3)
+      ctx.globalAlpha = 1
+    }
+  }
   /** What a squad is asking for, marked on the map like an objective: a ring on the spot and a name plate over it with
    *  the icon of the power it wants, and a bar that runs down with the time left. Only a marker: nothing to tap. */
   private drawRequest() {
@@ -1431,6 +1457,7 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
     this.tagRects = []; this.goalRects = []
     this.requestPlate = this.placeRequest(plates)
     if (this.tagStyle !== 'off') this.drawTags(selSet, fs)
+    this.drawPickupMarks()
     this.drawRequest()
     ctx.font = `700 ${fs}px "Barlow Condensed", Arial Narrow, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
     for (const co of this.callouts) {

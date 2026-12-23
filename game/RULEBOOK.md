@@ -116,6 +116,19 @@ Regenerate with `npm run rulebook`.
 - ✓ Never gives BRASS, and gives every other word
 - ✓ Gives a word not found yet while any are left, then any word
 
+## Cobalt & Crimson
+
+- ✓ Every operation in the campaign is a real map with a briefing, once
+- ✓ Every operation has a song that exists
+- ✓ Every operation has intel, and the object itself lies on the map
+- ✓ Every medal gets harder from bronze to gold
+- ✓ Every chapter opens with a film, and the ending has its films
+- ✓ Every film has its song, its scene and every setting that scene slides by, and talks within its length
+
+## A shield dome and the sweeping beam
+
+- ✓ The dome shelters the men under it; a man in the open still burns
+
 ## which commendations a map lists
 
 - ✓ Steel rain only with artillery, Bombs away only with the airstrike
@@ -842,6 +855,25 @@ Regenerate with `npm run rulebook`.
 - ✓ Wording in a pack: only the changed lines go in its pack-words.ts; every other line stays the army men game's
 - ✓ The lab bar picks a pack and keeps you on the same lab
 
+## A pack's soundtrack
+
+- ✓ Every Cobalt & Crimson mission and its title screen name a song the pack has
+
+## A pack as an installed app
+
+- ✓ Cobalt & Crimson has its own icon, id and saved copy, apart from the army men game's
+
+## Crates the enemy leaves behind
+
+- ✓ One in every 1 enemy tanks and trucks destroyed drops one; your own tank never does
+- ✓ Set to 0, squads or vehicles never drop any
+- ✓ One in every 3 enemy squads wiped out drops one, and only once its last man is down
+- ✓ Gives back 20% of the squad's full strength: wounds first, then missing men
+- ✓ Men who come back fight on with the squad, and enough crates make it whole again, never more
+- ✓ A squad at full strength, an ally or the enemy leaves it where it is
+- ✓ It takes a man within 30 px, and an untouched crate is gone after 30 s
+- ✓ A squad with nobody to shoot at sends a man for one within 110 px, and he goes back to his place
+
 ## Player plans
 
 - ✓ A step at a set time gives its order then, and not before
@@ -905,9 +937,9 @@ Regenerate with `npm run rulebook`.
 
 ## Radio: what matters stays on screen
 
-- ✓ A red line (a threat, a flare, an objective slipping) sticks on top for 10 s, however much chatter follows
+- ✓ A red line (a threat, a squad request, an objective slipping) sticks on top for 10 s, however much chatter follows
 - ✓ Red lines stick: 1 on the phone strip, 2 on the laptop log, newest first to show
-- ✓ A flare request stays up until it is answered or burns out, not just for a while
+- ✓ A squad request stays up until it is answered or runs out, not just for a while
 - ✓ A newer red line of the same kind replaces the old one up top
 - ✓ The same kind of chatter within 6 s folds into one line that names every sector
 - ✓ Other chatter sooner than 3 s after the last chatter line is skipped; Command and your own orders never are
@@ -946,17 +978,18 @@ Regenerate with `npm run rulebook`.
 - ✓ One part of a frame failing (music on a phone, say) never stops the others: it shows once as a note
 - ✓ The game asks for its next frame before drawing this one, so no error can end the loop
 
-## Squads call for support with a flare
+## Squads call for support with a marker on the map
 
-- ✓ A squad with an olive tank within 230 px asks for air, or else arty, and the flare lands on the tank
+- ✓ A squad with an olive tank within 230 px asks for air, or else arty, and the marker sits on the tank
 - ✓ Enemies farther than 230 px don't count
 - ✓ Down to 50% of its men with enemies near, it asks for heli, or else smoke, or else supply
 - ✓ Half its men pinned with enemies near: it asks for arty, or else smoke
 - ✓ Shot at in the last 3 s with no enemy in sight: it asks for uav over itself
 - ✓ It only asks for a power you brought and can pay for right now
-- ✓ Two presses: the power lands on the flare and costs what it always costs (5 CP for the airstrike)
-- ✓ Ignored, the flare burns out after 12 s
-- ✓ One flare at a time, none sooner than 20 s after the last, and the same squad waits 45 s
+- ✓ Older saved games could OK a request: the power lands on the marker and costs what it always costs (5 CP for the airstrike)
+- ✓ Sending the power it asked for by hand, anywhere on the map, ends the request: the squad knows it is spent
+- ✓ Ignored, the marker goes away after 12 s
+- ✓ One request at a time, none sooner than 20 s after the last, and the same squad waits 45 s
 
 ## The triangle: machine gunners beat bazookas, bazookas beat tanks, tanks beat machine gunners
 
