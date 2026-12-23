@@ -1,6 +1,8 @@
 // COBALT & CRIMSON: the Intel file. Each piece of intel is a blueprint of one piece of old Earth junk (built from
 // simple solid parts, drawn as a wireframe you can spin), the name the colony gave it, and the survey team's notes.
 // The joke is that they are sure what it is and they are wrong: played completely straight, never naming the real thing.
+// They are a survey team of toy soldiers: small, careful and modest. They take it for plain space equipment, measure it in
+// troopers (one is about 5 cm), report what the test did, and never say, or notice, that they are toys.
 // A map names its intel in the map lab (Mission tab), and the object itself lies on that map as scenery (a prop in
 // props.ts under the same key). The tag says where: the map's place name and sector. Beating that map with all three
 // medals opens the file on the Intel sheet.
@@ -25,9 +27,9 @@ export interface Intel {
 
 export const INTELS: Record<string, Intel> = {
   toaster: {
-    name: 'OBJECT TWIN GATE',
+    name: 'OBJECT DOUBLE HATCH',
     tag: 'FOUND: CRASH SITE · SECTOR B1 · OLD EARTH',
-    guess: 'A chrome shrine with two narrow gates in the roof. Offerings were lowered in by a lever on the side, held in darkness for about two minutes, then returned to the faithful changed. The floor is deep in burnt crumbs, so the rite was performed daily, most likely at dawn. A dial runs from 1 to 6. We believe it measures devotion.',
+    guess: 'Airlock with two narrow chambers, four troopers high. A lever on the side lowers the load, and the walls then heat for about two minutes. We think this kept Earth germs off the ship. Burnt crumbs in the floor suggest it was set too high. The dial runs from 1 to 6. We tested 2 and moved the team back.',
     parts: [
       { k: 'box', x: 0, y: 0, z: 0, w: 70, h: 44, d: 38 },
       { k: 'box', x: 0, y: 16, z: -8, w: 54, h: 12, d: 7 },
@@ -41,9 +43,9 @@ export const INTELS: Record<string, Intel> = {
     ],
   },
   duck: {
-    name: 'OBJECT SEA HUNTER',
+    name: 'OBJECT FLOAT PROBE',
     tag: 'FOUND: FUEL DEPOT · SECTOR B4 · OLD EARTH',
-    guess: 'Scale model of an apex predator of old Earth. The bright hide warned off rivals, and at full size the broad orange jaw could take a man at the waist. It is hollow and rides high in water, so it hunted from the surface. Pressed firmly, it gives a single piercing cry. Most were recovered from washrooms, where we assume they stood guard.',
+    guess: 'Unmanned water probe, a little taller than a trooper. The shell is hollow, yellow and much like our own helmets in material. In a flooded crater it stayed upright in all twelve trials. Squeezing the hull produces one short tone, probably a low battery warning. We have not found the battery.',
     parts: [
       { k: 'sphere', x: -6, y: -12, z: 0, r: 27 },
       { k: 'sphere', x: 14, y: 24, z: 0, r: 17 },
@@ -56,9 +58,9 @@ export const INTELS: Record<string, Intel> = {
     ],
   },
   cone: {
-    name: 'OBJECT CROWN',
+    name: 'OBJECT NOSE SECTION',
     tag: 'FOUND: MAIN FOUNDRY · SECTOR A2 · OLD EARTH',
-    guess: 'Ceremonial headdress of the highest rank. Old records show whole roads closed wherever one was set down, and drivers waiting for hours without complaint. No other object commanded such obedience. It is heavy, badly balanced and open at the top, so the wearer rarely moved. The pale bands blaze when light strikes them, so that all might look away.',
+    guess: 'Front end of a small rocket, about ten troopers tall. The shape is right and the pale bands reflect light, which would help a recovery crew find it. There is a hole at the tip and no sign of an engine. The square base is not aerodynamic. We assume this was an early model.',
     parts: [
       { k: 'box', x: 0, y: -38, z: 0, w: 62, h: 6, d: 62 },
       { k: 'cyl', x: 0, y: 2, z: 0, r: 23, h: 74, r2: 5 },
@@ -68,9 +70,9 @@ export const INTELS: Record<string, Intel> = {
     ],
   },
   gnome: {
-    name: 'OBJECT FIRST GOVERNOR',
+    name: 'OBJECT SENTRY, SMALL',
     tag: 'FOUND: LAST BEACON · SECTOR C2 · OLD EARTH',
-    guess: 'Portrait statue of a head of state, in painted clay and true to life. He stood a little under knee height. The red cap marks his office and the beard his long rule. Statues like this one guarded homes across every continent, always out of doors, always facing the road. No portrait shows him angry. We have found no record of anyone voting against him.',
+    guess: 'Fixed sentry in painted clay, six troopers tall. The red cone on the head is likely a sensor cover. We watched it for nine days and it did not move. Moss on the north side suggests this is normal. It has no weapon and no radio. We still ask new recruits to walk around it.',
     parts: [
       { k: 'cyl', x: 0, y: -42, z: 0, r: 24, h: 6 },
       { k: 'cyl', x: 0, y: -20, z: 0, r: 20, h: 38, r2: 13 },
@@ -86,9 +88,9 @@ export const INTELS: Record<string, Intel> = {
     ],
   },
   plunger: {
-    name: 'OBJECT ROYAL SCEPTRE',
+    name: 'OBJECT DOCKING CLAMP',
     tag: 'FOUND: FROZEN CROSSING · SECTOR D1 · OLD EARTH',
-    guess: 'Rod of office, carried by whoever ruled the household. The wooden shaft fits one firm hand. The red bell at the end grips any smooth floor and lets go with a loud report, which we take to be the royal salute. Every home kept one in its smallest room, beside a throne of white stone. Visitors were not told about it.',
+    guess: 'Suction clamp for joining two ships, ten troopers long. The rubber cup held a smooth deck plate against the pull of four troopers, then let go without warning. The wooden shaft is an odd choice for space work. Traces of water in the cup suggest a leak. One trooper is still stuck to the test plate. He is comfortable.',
     parts: [
       { k: 'cyl', x: 0, y: 14, z: 0, r: 3.5, h: 72 },
       { k: 'sphere', x: 0, y: 50, z: 0, r: 4 },
@@ -98,9 +100,9 @@ export const INTELS: Record<string, Intel> = {
     ],
   },
   hairdryer: {
-    name: 'OBJECT HOT WIND',
+    name: 'OBJECT HAND THRUSTER',
     tag: 'FOUND: PASS ROAD · SECTOR C1 · OLD EARTH',
-    guess: 'Sidearm of the old Earth infantry. It fires hot air at two speeds and has no other effect we can measure. Range is about one arm. Soldiers trained with it each morning in front of a mirror, aiming at their own heads, so we must assume great courage or very poor instruction. A cord kept them from charging too far.',
+    guess: 'Small thruster with a grip, for moving about outside a ship. It pushes warm air at two speeds. At the low setting a trooper slid eleven paces. At the high setting his boots began to soften, and we stopped. The cord is short, so trips were probably brief. Fuel type is unknown.',
     parts: [
       { k: 'sphere', x: -14, y: 20, z: 0, r: 20 },
       { k: 'cyl', x: 14, y: 20, z: 0, r: 15, h: 44, axis: 'x', r2: 11 },
@@ -113,9 +115,9 @@ export const INTELS: Record<string, Intel> = {
     ],
   },
   whisk: {
-    name: 'OBJECT SMALL CAGE',
+    name: 'OBJECT LOOP ANTENNA',
     tag: 'FOUND: PUMP ROAD · SECTOR E2 · OLD EARTH',
-    guess: 'Prison for a single small bird. The bars are bent steel, closed at both ends, and there is no door, so the sentence was for life. Traces of egg inside confirm it. The long handle let a guard take the prisoner for walks. We found nine of them in one kitchen. Crime among birds must have been severe.',
+    guess: 'Receiving antenna, six troopers long. Eight steel loops meet at a sealed handle. We pointed it at the sky for three nights and logged a faint hum, which turned out to be Corporal Finch. Dried egg on the loops was sent to the lab. The lab says it is egg. Work continues.',
     parts: [
       { k: 'cyl', x: 0, y: -30, z: 0, r: 5, h: 40 },
       { k: 'ring', x: 0, y: -8, z: 0, r: 5.5, t: 1.5, axis: 'y' },
@@ -126,9 +128,9 @@ export const INTELS: Record<string, Intel> = {
     ],
   },
   skate: {
-    name: 'OBJECT LAND SHIP',
+    name: 'OBJECT ROVER, OPEN TOP',
     tag: 'FOUND: ICE WALL · SECTOR E1 · OLD EARTH',
-    guess: 'Armored transport for one foot. Four wheels, laced hull, a rubber brake at the bow. They were always issued in pairs, and each half steers for itself, which explains the many injuries in the record. Crews drove in circles for hours under colored lamps, to music. We have searched for the enemy they were fighting. There was none.',
+    guess: 'Surface rover with four wheels and no engine, seats six. The cabin laces shut from the front, which takes a full squad. The rubber block at the nose appears to be the brake. On a gentle slope it reached a good speed and we learned that the brake is at the wrong end. A second one was found nearby, facing the other way.',
     parts: [
       { k: 'box', x: -14, y: 18, z: 0, w: 28, h: 44, d: 24 },
       { k: 'box', x: 6, y: -8, z: 0, w: 68, h: 18, d: 26 },
@@ -143,9 +145,9 @@ export const INTELS: Record<string, Intel> = {
     ],
   },
   lavalamp: {
-    name: 'OBJECT CAPTIVE VOLCANO',
+    name: 'OBJECT SAMPLE TANK',
     tag: 'FOUND: THREE CAUSEWAYS · SECTOR E1 · OLD EARTH',
-    guess: 'A working volcano, caught young and sealed in glass. Warmed from below, it erupts slowly and without sound for as long as anyone will watch. The owners could watch for an entire evening. We believe volcanoes ruled their nights and this was how people made peace with them. Ours has erupted four thousand times. Nobody was hurt.',
+    guess: 'Sealed specimen tank, eight troopers tall. The sample is orange and soft. When the base is warm it rises, splits, sinks and joins up again. We counted this four thousand times and found no pattern. It does not respond to tapping. Two of the observers have asked to stay on the night shift.',
     parts: [
       { k: 'cyl', x: 0, y: -40, z: 0, r: 18, h: 20, r2: 12 },
       { k: 'cyl', x: 0, y: -26, z: 0, r: 12, h: 8, r2: 15 },
@@ -157,9 +159,9 @@ export const INTELS: Record<string, Intel> = {
     ],
   },
   bowlingpin: {
-    name: 'OBJECT PALE SOLDIER',
+    name: 'OBJECT FUEL CELL, EMPTY',
     tag: 'FOUND: SPORE WORKS · SECTOR A1 · OLD EARTH',
-    guess: 'One of ten identical warriors, found standing in a wedge at the end of a polished road. They carry no weapons and show no expression. Every one has dents in the chest and none in the back, so they never once turned to run. After each defeat a machine stood them up again. We have saluted this one.',
+    guess: 'Pressure bottle, eight troopers tall, solid all the way through. This leaves no room for fuel. Two red bands at the neck may be the fill line. It is easy to knock over and hard to stand back up, which took us most of a morning. Ten were stored together in a triangle. We do not know why they were kept so close.',
     parts: [
       { k: 'cyl', x: 0, y: -44, z: 0, r: 9, h: 8, r2: 12 },
       { k: 'cyl', x: 0, y: -28, z: 0, r: 12, h: 24, r2: 17 },
@@ -171,9 +173,9 @@ export const INTELS: Record<string, Intel> = {
     ],
   },
   deskfan: {
-    name: 'OBJECT CAGED STORM',
+    name: 'OBJECT PROPULSION UNIT',
     tag: 'FOUND: LOST SQUADS · SECTOR A1 · OLD EARTH',
-    guess: 'Weather, kept indoors. Three blades make a wind of fair strength, and the wire cage stops it from getting out. While it runs, the head turns slowly from left to right and back, looking for someone. When it finds a person, it blows on them and moves on. Survivors describe relief. We do not know what it was hoping for.',
+    guess: 'Engine with three blades, eight troopers tall, in a wire guard. It moves a good amount of air but the stand does not go anywhere. The head turns slowly from left to right, so steering seems to work. Anyone lighter than a full kit should stay behind the yellow line. We have added a yellow line.',
     parts: [
       { k: 'cyl', x: 0, y: -44, z: 0, r: 24, h: 7, r2: 18 },
       { k: 'cyl', x: 0, y: -26, z: 0, r: 4, h: 32 },
@@ -188,9 +190,9 @@ export const INTELS: Record<string, Intel> = {
     ],
   },
   umbrella: {
-    name: 'OBJECT PERSONAL ROOF',
+    name: 'OBJECT FOLDING DISH',
     tag: 'FOUND: RIVER FORTRESS · SECTOR E2 · OLD EARTH',
-    guess: 'The smallest house ever built. It sleeps no one, has no walls, and was carried folded until the owner felt the need to be at home. The curved handle hung it from an arm. In high wind the house attempted to leave, and many succeeded. Most were found on trains, where their owners had abandoned them without a note.',
+    guess: 'Portable signal dish, twenty troopers across when open. The fabric skin sheds water but picks up no signal we can detect. It opens with one button and closes with some effort. In a light wind it lifted three troopers off the pad. They reported a good view. We now test it indoors.',
     parts: [
       { k: 'cyl', x: 0, y: 30, z: 0, r: 48, h: 22, r2: 3 },
       { k: 'ring', x: 0, y: 19, z: 0, r: 48, t: 1.5, axis: 'y' },
@@ -201,9 +203,9 @@ export const INTELS: Record<string, Intel> = {
     ],
   },
   hydrant: {
-    name: 'OBJECT STREET SENTINEL',
+    name: 'OBJECT FUEL PORT',
     tag: 'FOUND: COLONY PLAZA · SECTOR D3 · OLD EARTH',
-    guess: 'A guard robot, and a far better one than ours. It stands at the curb in bright armor with both arms held out and has not left its post in two hundred years. No vehicle was allowed to stop near it. Old Earth dogs reported to it several times a day. We are still working to decode the messages they left.',
+    guess: 'Refuelling point for ground vehicles, fifteen troopers tall and bolted down. Three capped valves fit no hose we own. The iron is thick and the red paint has been redone many times, so it was well looked after. We opened one valve a quarter turn. The fuel is water. The camp has since been moved uphill.',
     parts: [
       { k: 'cyl', x: 0, y: -44, z: 0, r: 22, h: 8 },
       { k: 'cyl', x: 0, y: -12, z: 0, r: 15, h: 56 },
@@ -216,9 +218,9 @@ export const INTELS: Record<string, Intel> = {
     ],
   },
   cart: {
-    name: 'OBJECT WAR CHARIOT',
+    name: 'OBJECT CARGO LANDER',
     tag: 'FOUND: POWER DISTRICT · SECTOR C2 · OLD EARTH',
-    guess: 'Chariot of the great food raids. The driver pushed from behind while a small child rode in the front seat as lookout. Three wheels obey the driver and the fourth does as it likes, which made every charge a surprise to both sides. Thousands were left alone in open fields. We believe the fourth wheel led them there.',
+    guess: 'Open frame lander, twenty troopers tall. The wire hull keeps the weight down but does not hold air. Three wheels roll straight. The fourth turns on its own, and we have replaced it twice with the same result. A folding seat near the handle is about right for a pilot. A paper found in the hold lists milk, bread and batteries.',
     parts: [
       { k: 'box', x: 4, y: 10, z: 0, w: 66, h: 34, d: 40 },
       { k: 'box', x: 4, y: 2, z: 0, w: 58, h: 16, d: 34 },
@@ -232,9 +234,9 @@ export const INTELS: Record<string, Intel> = {
     ],
   },
   gamepad: {
-    name: 'OBJECT PEACE TREATY',
+    name: 'OBJECT FLIGHT CONTROLS',
     tag: 'FOUND: EVACUATION ROUTE · SECTOR C3 · OLD EARTH',
-    guess: 'Instrument for settling wars without leaving the couch. Both leaders held one and pressed the buttons with great force until a winner was declared. A cross on the left, four colored seals on the right. The grip is worn smooth, so the talks ran late into the night. We estimate it ended more wars than all our weapons together.',
+    guess: 'Control panel from a small ship, three troopers wide. The cross on the left steers. The four buttons on the right are marked by color only, so pilots must have trained for some time. Wear is heaviest on one button. We pressed it and nothing happened nearby. We have asked the other camps to check.',
     parts: [
       { k: 'box', x: 0, y: 6, z: 0, w: 60, h: 34, d: 14 },
       { k: 'cyl', x: -36, y: -8, z: 0, r: 11, h: 44, r2: 14 },
@@ -250,9 +252,9 @@ export const INTELS: Record<string, Intel> = {
     ],
   },
   discoball: {
-    name: 'OBJECT SMALL SUN',
+    name: 'OBJECT STAR PROJECTOR',
     tag: 'FOUND: THE CORE · SECTOR B1 · OLD EARTH',
-    guess: 'The spare sun. Old Earth hung one in every public hall in case the first should fail. It is covered in several hundred mirrors, turns on a motor, and fills a dark room with moving stars. People gathered below it on Saturday nights and practiced for the end of the world. By all accounts they looked forward to it.',
+    guess: 'Navigation aid, six troopers across, covered in small square mirrors. With one lamp on it, the walls fill with moving points of light. We compared them with the star charts and found no match. A slow motor in the mount turns it once a minute. The survey team stood under it for an hour, for accuracy.',
     parts: [
       { k: 'sphere', x: 0, y: -8, z: 0, r: 38 },
       { k: 'ring', x: 0, y: -8, z: 0, r: 38.5, t: 1, axis: 'y' },

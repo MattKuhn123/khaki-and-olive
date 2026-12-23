@@ -177,12 +177,12 @@ export const CINEMATICS: Record<string, Cinematic> = {
     look: { nearSize: 1, midSize: 1, flashes: 1, grain: 0.6, vignette: 0.35 },
   },
   finaleHall: {
-    name: 'Finale 4 (the Hall of Old Earth)',
+    name: 'Finale 4 (the Old Earth collection)',
     scene: 'hall',
     title: '',
     music: 'leaveHerJohnny',
     lines: [
-      { at: 1.4, from: 'HQ', text: 'The Hall of Old Earth is now open to the public.' },
+      { at: 1.4, from: 'HQ', text: 'The Old Earth collection is now open to the public.' },
       { at: 5.2, from: 'HQ', text: 'Everything you found is on display. We know exactly what all of it is.' },
     ],
     chapterAt: 11.4,
@@ -196,12 +196,12 @@ export const CINEMATICS: Record<string, Cinematic> = {
     look: { nearSize: 1, midSize: 1, flashes: 1, grain: 0.6, vignette: 0.45 },
   },
   finaleWait: {
-    name: 'Finale 5 (the shrine)',
+    name: 'Finale 5 (the double hatch)',
     scene: 'wait',
     title: '',
     music: 'leaveHerJohnny',
     lines: [
-      { at: 1.0, from: 'HQ', text: 'The shrine has been silent for two hundred years.' },
+      { at: 1.0, from: 'HQ', text: 'The double hatch has not opened in two hundred years.' },
       { at: 4.8, from: 'HQ', text: 'We do not expect that to change.' },
     ],
     chapterAt: 11.4,
@@ -215,7 +215,7 @@ export const CINEMATICS: Record<string, Cinematic> = {
     look: { nearSize: 1, midSize: 1, flashes: 1, grain: 0.6, vignette: 0.6 },
   },
   finaleToast: {
-    name: 'Finale 6 (the shrine speaks)',
+    name: 'Finale 6 (the hatch opens)',
     scene: 'toast',
     title: 'Cobalt & Crimson',
     music: 'leaveHerJohnny',
