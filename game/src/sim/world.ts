@@ -155,7 +155,7 @@ export class World {
     const hills = outlines.map(roundOff)
     for (let i = 0; i < this.N; i++) {
       const p = { x: this.ccx(i), y: this.ccy(i) }
-      if (hills.some(h => inPoly(p, h) && hillHeight(p, h, cuts) > 0) || cliffs.some(c => onClifftop(p, c, STATS.highGround.clifftop))) this.highG[i] = 1
+      if (hills.some(h => inPoly(p, h) && hillHeight(p, h, cuts) > 0) || (cliffs.some(c => onClifftop(p, c, STATS.highGround.clifftop)) && cuts.every(c => cutDist(p, c) > c.half))) this.highG[i] = 1
     }
   }
   onHigh(p: Pt) { return this.highG[this.cellOf(p.x, p.y)] === 1 }
@@ -444,13 +444,16 @@ export function hillCuts(m: { lines: { k: string; w: number; pts: Pt[] }[]; area
   return [...m.lines.filter(l => (l.k === 'river' || l.k === 'ravine') && l.pts.length > 1).map(l => ({ pts: l.pts, half: l.k === 'river' ? l.w / 2 + 8 : l.w * 0.8 })),
     ...m.areas.filter(a => a.k === 'water' && a.pts.length > 2).map(a => ({ pts: a.pts, half: 7, lake: true }))]
 }
+/** How far p is from a line of dots (loop: from an outline). */
+function lineDist(p: Pt, q: Pt[], loop: boolean) { let d = 1e9; for (let i = loop ? 0 : 1; i < q.length; i++) { const a = q[(i || q.length) - 1], b = q[i]; d = Math.min(d, segPointDist(a.x, a.y, b.x, b.y, p.x, p.y)) } return d }
+/** How far p is from the middle of a river or ravine, or from a lake's outline (0: in the lake). */
+const cutDist = (p: Pt, c: Cut) => (c.lake && inPoly(p, c.pts) ? 0 : lineDist(p, c.pts, !!c.lake))
 /** How far p is inside a hill, in px from its foot (below 0: off it). A river through the hill has a foot on each bank. */
 export function hillHeight(p: Pt, hill: Pt[], cuts: Cut[]) {
-  const away = (q: Pt[], loop: boolean) => { let d = 1e9; for (let i = loop ? 0 : 1; i < q.length; i++) { const a = q[(i || q.length) - 1], b = q[i]; d = Math.min(d, segPointDist(a.x, a.y, b.x, b.y, p.x, p.y)) } return d }
-  let d = away(hill, true); if (!inPoly(p, hill)) d = -d
+  let d = lineDist(p, hill, true); if (!inPoly(p, hill)) d = -d
   for (const c of cuts) {
     // the smaller of the two, eased where they meet so the bank's corners come out round
-    const w = (c.lake && inPoly(p, c.pts) ? 0 : away(c.pts, !!c.lake)) - c.half - VALLEY, near = Math.max(0, CORNER - Math.abs(d - w)) / CORNER
+    const w = cutDist(p, c) - c.half - VALLEY, near = Math.max(0, CORNER - Math.abs(d - w)) / CORNER
     d = Math.min(d, w) - (near * near * CORNER) / 4
   }
   return d

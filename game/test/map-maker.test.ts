@@ -598,6 +598,12 @@ describe('High ground: hills and clifftops', () => {
     expect(W.onHigh({ x: 200, y: 300 - near })).toBe(false)
     expect(cliff([[650, 300], [250, 300]]).onHigh({ x: 450, y: 300 - near }), 'flipped').toBe(false)
   })
+  it('a river through a clifftop is low ground too: no bonus on the bridge over it', () => {
+    const up = { y: 300 - STATS.highGround.clifftop / 2 }
+    const W = sim({ lines: [{ k: 'cliff', w: 18, pts: P([[250, 300], [650, 300]]) }, { k: 'river', w: 30, pts: P([[450, -10], [450, 310]]) }], crossings: [{ k: 'bridge', x: 450, y: up.y, r: 36 }] }).world
+    expect(W.onHigh({ x: 450, ...up })).toBe(false)
+    expect(W.onHigh({ x: 380, ...up })).toBe(true)
+  })
   it('round a bend in the cliff the high side stays the high side', () => {
     const line = P([[250, 400], [450, 200], [650, 400]])
     expect(onClifftop({ x: 450, y: 160 }, line, 90)).toBe(true)
