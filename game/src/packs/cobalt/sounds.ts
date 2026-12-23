@@ -65,6 +65,11 @@ export const SOUNDS: Record<string, Sound> = {
     { k: 'tone', dur: 0.65, f0: 120, f1: 26, vol: 0.75, wave: 'sine', blast: true },
     { k: 'tone', dur: 0.35, f0: 880, f1: 70, vol: 0.09, wave: 'sawtooth', blast: true },
   ] },
+  pickup: { name: 'Crate picked up', when: 'A squad takes a crate the enemy left behind', volume: 1, layers: [
+    { k: 'noise', dur: 0.08, freq: 900, q: 0.8, vol: 0.2, filter: 'bandpass' },
+    { k: 'tone', at: 0.05, dur: 0.12, f0: 520, f1: 540, vol: 0.09, wave: 'triangle' },
+    { k: 'tone', at: 0.15, dur: 0.2, f0: 780, f1: 800, vol: 0.09, wave: 'triangle' },
+  ] },
   spark: { name: 'Shield ping', when: 'A shot bounces off armor', volume: 1, gap: 0.06, layers: [
     { k: 'tone', dur: 0.14, f0: 2300, jitter: 500, f1: 3300, vol: 0.05, wave: 'sine' },
     { k: 'tone', at: 0.01, dur: 0.09, f0: 4600, f1: 3000, vol: 0.03, wave: 'triangle' },

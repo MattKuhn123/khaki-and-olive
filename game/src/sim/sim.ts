@@ -13,10 +13,11 @@ import { nearestIn, partAt, partRects, sectorParts, type Parts } from './sector-
 import { Script } from '../missions/triggers'
 import type { Logged } from './replay'
 import { buildJobs, jobsTick, orderJob } from './jobs'
+import { dropPickup, pickupsTick, squadDown } from './pickups'
 import { dropShotDown, flakBlast, flakPlane, flakTick, manEmplacements, type Flak } from './emplacements'
 import type {
   RadioTags,
-  BlastRun, ControlPoint, Crate, DeathKind, Fire, GameStats, Order, ParaDrop, Plane, PowerState, Rocket, SeenRecord,
+  BlastRun, ControlPoint, Crate, DeathKind, Fire, GameStats, Order, ParaDrop, Pickup, Plane, PowerState, Rocket, SeenRecord,
   Activity, Heli, Job, RifleState, SectorGoal, Shell, Side, SimEvent, Slot, Smoke, SpecialState, Squad, Stance, SupportRequest, Transport, Trouble, Uav, Unit,
 } from './types'
 import { POWER_STYLES } from '../data/power-styles'
@@ -97,6 +98,9 @@ export class Sim {
   smokes: Smoke[] = []
   uavs: Uav[] = []
   crates: Crate[] = []
+  /** supply crates the enemy left behind (src/sim/pickups.ts), and how many enemy squads have been wiped out */
+  pickups: Pickup[] = []
+  squadsDown = 0; pickupTold = false
   paraFall: ParaDrop[] = []
   transports: Transport[] = []
   helis: Heli[] = []
@@ -214,7 +218,7 @@ export class Sim {
   }
   makeSquad(side: Side, role: Squad['role'], name: string, key: string, spots: Pt[], kinds: UnitKind[], opts: { ai?: Squad['ai']; home?: Pt; special?: SpecialId } = {}): Squad {
     const sq: Squad = {
-      id: this.nextId++, side, role, special: opts.special, name, key, num: 0, members: [],
+      id: this.nextId++, side, role, special: opts.special, name, key, num: 0, members: [], kinds: spots.map((_, i) => kinds[i] ?? 'rifle'),
       order: { type: 'defend', x: 0, y: 0, stance: 'cautious', at: 0, quiet: true, initial: true }, arrived: true, ai: opts.ai ?? null,
       home: opts.home ?? spots[0], lastMsg: {}, size: spots.length, dead: false, lastReeval: 0, compromisedUntil: 0, noRespawn: true, wp: 0, engaged: false, calledAt: this.t,
     }
@@ -440,6 +444,8 @@ export class Sim {
     if (sq.side === 'khaki' && !quiet) { this.emit({ e: 'radio', from: sq.name, text: ORDER_ACK.flank, cmd: true }); this.emit({ e: 'orderFlash', x: best.x, y: best.y }) }
     return true
   }
+  /** Send one man to a spot of his own. post: it is his place now; without it he goes back to his place when it's quiet. */
+  sendMan(m: Unit, p: Pt, post = true) { if (post) m.post = p; this.setPath(m, p, m.squad.order.stance) }
   private setPath(m: Unit, p: Pt, st: Stance) { this.world.buildDanger(this.knownEnemies(m.side), st); m.path = this.world.findPath(m.x, m.y, p.x, p.y, st, m.armored, m.side); m.pi = 0; m.spot = p }
   formation(x: number, y: number, n: number, dx: number, dy: number, sp = 20) {
     const px = -dy, py = dx, per = Math.min(n, 4), out: Pt[] = []
@@ -707,7 +713,7 @@ export class Sim {
     // cheat codes: dice, deep pockets, and M80s going off a few at a time so a chain reaction plays out
     this.diceTick()
     for (const p of this.m80.splice(0, 6)) { this.emit({ e: 'explosion', x: p.x, y: p.y, r: CHEAT.m80Radius, small: true }); this.explode(p.x, p.y, CHEAT.m80Radius, CHEAT.m80Damage, null, 0.5, undefined, true) }
-    this.planesTick(dt); this.helisTick(dt); flakTick(this, dt); this.shellsTick(); this.powersTick(dt); this.transportsTick(dt); this.requestsTick(dt); stylesTick(this, dt)
+    this.planesTick(dt); this.helisTick(dt); flakTick(this, dt); this.shellsTick(); this.powersTick(dt); this.transportsTick(dt); this.requestsTick(dt); pickupsTick(this); stylesTick(this, dt)
     // forget dead special squads' units to keep loops short
     if (Math.floor(this.t) !== Math.floor(this.t - dt)) this.cleanup()
     if (!this.over) { const r = this.mission.checkEnd(this); if (r) this.end(r) }
@@ -1108,9 +1114,10 @@ export class Sim {
       this.emit({ e: 'decal', k: 'wreck', x: t.x, y: t.y, face: t.face, side: t.side }); this.emit({ e: 'explosion', x: t.x, y: t.y, r: 50 })
       this.callout(t.x, t.y, khaki ? LINES.callouts.tankLost : LINES.callouts.oliveTank, khaki ? '#e27a3b' : '#e6d39e')
       if (khaki) this.radio('HQ', rowOf(t.kind).lost ?? LINES.command.tankLost, { kind: 'loss' })
-      else this.radio('HQ', src && bh(src).travel === 'rocket' ? LINES.command.oliveTankRocket : LINES.command.oliveTank, { kind: 'good' })
+      else { this.radio('HQ', src && bh(src).travel === 'rocket' ? LINES.command.oliveTankRocket : LINES.command.oliveTank, { kind: 'good' }); dropPickup(this, t.x, t.y) }
       return
     }
+    if (!khaki) squadDown(this, t)
     if (khaki) this.callout(t.x, t.y, sq.role === 'special' ? fillLine(LINES.callouts.specialLost, { unit: rowOf(t.kind).name.toUpperCase() }) : LINES.callouts.manDown, '#e27a3b')
     else if (this.visK.has(t)) this.callout(t.x, t.y, LINES.callouts.oliveDown, '#e6d39e')
     if (khaki) {
@@ -1158,6 +1165,7 @@ export class Sim {
     this.emit({ e: 'decal', k: 'wreck', x: wx, y: wy, face: Math.PI / 2, side: 'olive' }); this.emit({ e: 'explosion', x: wx, y: wy, r: 46 })
     this.callout(wx, wy, n ? fillLine(LINES.callouts.truckAboard, { n }) : LINES.callouts.truckDestroyed, '#e6d39e')
     this.radio('HQ', n ? fillLine(LINES.command.truckDownAboard, { n }) : LINES.command.truckDown, { kind: 'good' })
+    dropPickup(this, wx, wy)
   }
 
   // ---------------- squads ----------------
@@ -1502,6 +1510,7 @@ export class Sim {
     } else {
       sq.members = sq.members.filter(m => m.alive)
       g.pts.forEach((p, i) => sq!.members.push(this.makeUnit('khaki', men[i], p.x, p.y, sq!)))
+      sq.kinds = sq.members.map(m => m.kind)
       sq.dead = false
     }
     const c = centroid(g.pts); this.issue(sq, 'defend', c.x, c.y, true)

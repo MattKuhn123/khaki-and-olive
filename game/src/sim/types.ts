@@ -58,6 +58,8 @@ export interface Squad {
   home: Pt
   lastMsg: Record<string, number>
   size: number       // men it started with
+  /** who they were: a man lost is dropped from `members`, never from here, so a crate can bring him back */
+  kinds: UnitKind[]
   dead: boolean
   lastReeval: number
   compromisedUntil: number
@@ -95,6 +97,8 @@ export interface Fire { x: number; y: number; r: number; until: number; seed: nu
 export interface Smoke { x: number; y: number; R: number; t0: number; until: number; seed: number }
 export interface Uav { x: number; y: number; r: number; t0: number; until: number; /** seconds a scan's ring takes to open */ open?: number }
 export interface Crate { x: number; y: number; t0: number; land: number; done?: boolean }
+/** A supply crate the enemy left behind: there from t0 until `until`, or until a squad that needs it walks over it. */
+export interface Pickup { x: number; y: number; t0: number; until: number; /** squads (ids) that can't get to it */ shut?: number[] }
 export interface ParaDrop { pts: Pt[]; t0: number; land: number; done?: boolean }
 export interface Transport {
   id: number; x: number; y: number; ty: number; state: 'in' | 'drop' | 'out'; wait: number; men: UnitKind[]; name: string; hp: number; dead: boolean

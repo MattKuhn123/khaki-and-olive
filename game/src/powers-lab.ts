@@ -30,7 +30,7 @@ const svg = (path: string, size = 22) => `<svg width="${size}" height="${size}" 
 // ---------------- what can be tuned ----------------
 // The two roots the lab edits, and their game values to compare against.
 const ROOTS = { stats: STATS as any, look: POWERS as any }
-const DEF = { stats: clone({ powers: STATS.powers, commandPoints: STATS.commandPoints, requests: STATS.requests }) as any, look: clone(POWERS) as any }
+const DEF = { stats: clone({ powers: STATS.powers, commandPoints: STATS.commandPoints, requests: STATS.requests, pickups: STATS.pickups }) as any, look: clone(POWERS) as any }
 type Root = keyof typeof ROOTS
 
 interface Num { f: string; label: string; help?: string; int?: boolean; max?: number; step?: number }
@@ -57,6 +57,8 @@ const CP_RULES: Num[] = [{ f: 'start', label: 'Command points at the start' }, {
 const REQ_RULES: Num[] = [{ f: 'range', label: 'Squads ask about enemies within (px)' }, { f: 'expire', label: 'Marker stays on the map (s)' }, { f: 'gap', label: 'No new request sooner than (s)' },
   { f: 'squadGap', label: 'A squad waits before asking again (s)' }, { f: 'losing', label: 'Asks for help when down to this share of men', max: 1, step: 0.05 },
   { f: 'blind', label: 'Shot at by unseen enemies within (s)', max: 10 }, { f: 'check', label: 'Squads look for trouble every (s)', max: 5, step: 0.25 }]
+const CRATE_RULES: Num[] = [{ f: 'share', label: 'Gives back this share of full strength', max: 1, step: 0.05, help: 'Wounds first, then missing men' }, { f: 'every', label: 'Dropped by every nth enemy squad wiped out', int: true, max: 12, help: 'Tanks and trucks always drop one' },
+  { f: 'reach', label: 'Picked up within (px)', max: 120 }, { f: 'fetch', label: 'A quiet squad sends a man for one within (px)', max: 300 }, { f: 'life', label: 'Lies there for (s)', max: 120 }]
 const COLORS: [keyof PowerLook, string][] = [['color', 'Callout text over the map'], ['ring', 'Rings (and the UAV drone)'], ['cloud', 'Smoke cloud'], ['flame', 'Flames'], ['core', 'Flame centre'], ['canopy', 'Parachutes'], ['crate', 'Crate'], ['plane', 'Plane'], ['heli', 'Gunships']]
 const WORDS: [keyof PowerLook, string, string][] = [
   ['name', 'Full name', 'Briefing, quartermaster, tooltips'], ['short', 'Short label', 'Under the button when the HUD shows short words'], ['key', 'Keyboard key', ''],
@@ -85,7 +87,7 @@ function leaves(o: any, pre: string[] = []): string[][] {
 function diff(): Record<Root, Record<string, unknown>> {
   const out = { stats: {} as Record<string, unknown>, look: {} as Record<string, unknown> }
   for (const root of ['stats', 'look'] as Root[]) {
-    const cur = root === 'stats' ? { powers: STATS.powers, commandPoints: STATS.commandPoints, requests: STATS.requests } : POWERS
+    const cur = root === 'stats' ? { powers: STATS.powers, commandPoints: STATS.commandPoints, requests: STATS.requests, pickups: STATS.pickups } : POWERS
     const paths = new Map<string, string[]>()
     for (const p of [...leaves(DEF[root]), ...leaves(cur)]) paths.set(p.join('.'), p)
     for (const [k, p] of paths) { const a = get(cur, p), b = get(DEF[root], p); if (!same(a, b)) out[root][k] = a === undefined ? null : a }
@@ -341,6 +343,8 @@ function costPane(k: PowerId) {
   for (const n of CP_RULES) numRow('stats', ['commandPoints', n.f], n)
   head('Squad requests (a map marker asks for the power that fits)')
   for (const n of REQ_RULES) numRow('stats', ['requests', n.f], n)
+  head('Crates the enemy leaves behind')
+  for (const n of CRATE_RULES) numRow('stats', ['pickups', n.f], n)
 }
 
 function soundPane(k: PowerId) {
@@ -519,7 +523,7 @@ function resetPower(k: PowerId) {
 $('resetOne').addEventListener('click', () => { resetPower(sel); changedSomething(); buildPane() })
 $('reset').addEventListener('click', () => {
   for (const k of IDS) resetPower(k)
-  Object.assign(STATS.commandPoints, clone(DEF.stats.commandPoints)); Object.assign(STATS.requests, clone(DEF.stats.requests))
+  Object.assign(STATS.commandPoints, clone(DEF.stats.commandPoints)); Object.assign(STATS.requests, clone(DEF.stats.requests)); Object.assign(STATS.pickups, clone(DEF.stats.pickups))
   changedSomething(); buildPane()
 })
 
