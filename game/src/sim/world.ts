@@ -151,11 +151,11 @@ export class World {
     }
   }
   /** Mark high ground: cells inside these hills, and the strip along the top of each cliff. */
-  paintHigh(outlines: Pt[][], cliffs: Pt[][]) {
+  paintHigh(outlines: Pt[][], cliffs: Pt[][], cuts: Cut[]) {
     const hills = outlines.map(roundOff)
     for (let i = 0; i < this.N; i++) {
       const p = { x: this.ccx(i), y: this.ccy(i) }
-      if (hills.some(h => inPoly(p, h)) || cliffs.some(c => onClifftop(p, c, STATS.highGround.clifftop))) this.highG[i] = 1
+      if (hills.some(h => inPoly(p, h) && hillHeight(p, h, cuts) > 0) || cliffs.some(c => onClifftop(p, c, STATS.highGround.clifftop))) this.highG[i] = 1
     }
   }
   onHigh(p: Pt) { return this.highG[this.cellOf(p.x, p.y)] === 1 }
@@ -433,6 +433,27 @@ export function inPoly(p: Pt, poly: Pt[]) {
     if ((a.y > p.y) !== (b.y > p.y) && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) inside = !inside
   }
   return inside
+}
+/** What carves a valley through a hill: a river or ravine (a line, `half` px to its painted edge) or a lake (an outline). */
+export interface Cut { pts: Pt[]; half: number; lake?: boolean }
+/** Flat ground left between the water and the foot of the hill. */
+const VALLEY = 12
+/** How round the corners are where a valley meets the hill's own edge. */
+const CORNER = 70
+export function hillCuts(m: { lines: { k: string; w: number; pts: Pt[] }[]; areas: { k: string; pts: Pt[] }[] }): Cut[] {
+  return [...m.lines.filter(l => (l.k === 'river' || l.k === 'ravine') && l.pts.length > 1).map(l => ({ pts: l.pts, half: l.k === 'river' ? l.w / 2 + 8 : l.w * 0.8 })),
+    ...m.areas.filter(a => a.k === 'water' && a.pts.length > 2).map(a => ({ pts: a.pts, half: 7, lake: true }))]
+}
+/** How far p is inside a hill, in px from its foot (below 0: off it). A river through the hill has a foot on each bank. */
+export function hillHeight(p: Pt, hill: Pt[], cuts: Cut[]) {
+  const away = (q: Pt[], loop: boolean) => { let d = 1e9; for (let i = loop ? 0 : 1; i < q.length; i++) { const a = q[(i || q.length) - 1], b = q[i]; d = Math.min(d, segPointDist(a.x, a.y, b.x, b.y, p.x, p.y)) } return d }
+  let d = away(hill, true); if (!inPoly(p, hill)) d = -d
+  for (const c of cuts) {
+    // the smaller of the two, eased where they meet so the bank's corners come out round
+    const w = (c.lake && inPoly(p, c.pts) ? 0 : away(c.pts, !!c.lake)) - c.half - VALLEY, near = Math.max(0, CORNER - Math.abs(d - w)) / CORNER
+    d = Math.min(d, w) - (near * near * CORNER) / 4
+  }
+  return d
 }
 /** Is p on top of this cliff, within `depth` of its edge? The high side is on the left going from the first
  *  dot to the last; past either end of the line is not on top. */

@@ -20,7 +20,7 @@ import { line, LINES, numberWord } from '../data/lines'
 import { CLIFF_DROP, forceMen, MAPS, oliveSteps, type CustomMap, type ForceMen, type OliveForce, type OliveStep, type OliveWhen } from '../data/maps'
 import { themeId } from '../audio/theme'
 import { biomeLook } from '../data/biomes'
-import { inPoly } from '../sim/world'
+import { inPoly, hillCuts } from '../sim/world'
 import { segPointDist, type Pt } from '../sim/geom'
 import { centroid, isCargo, type Sim } from '../sim/sim'
 import { gridFor, inSector, sectorAt, sectorCenter, sectorName } from '../sim/sectors'
@@ -522,7 +522,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     get intel() { return M().intel },
     // fords over a ravine are a rough track down and up: no wading
     get marsh() { const m = M(); return { areas: m.areas.filter(a => a.k === 'marsh').map(a => a.pts), fords: m.crossings.filter(c => c.k === 'ford' && crossingOn(m, c).line?.k !== 'ravine') } },
-    get highGround() { const m = M(); return { hills: m.areas.filter(a => a.k === 'hill' && a.pts.length > 2).map(a => a.pts), cliffs: m.lines.filter(l => l.k === 'cliff').map(l => l.pts) } },
+    get highGround() { const m = M(); return { hills: m.areas.filter(a => a.k === 'hill' && a.pts.length > 2).map(a => a.pts), cliffs: m.lines.filter(l => l.k === 'cliff').map(l => l.pts), cuts: hillCuts(m) } },
     get phoneCamera() { const m = M(); return m.anchors.rally ?? { x: m.size.w / 2, y: m.size.h / 2 } },
     get powers() { return M().powers },
     get standardPowers() { return M().standardPowers },

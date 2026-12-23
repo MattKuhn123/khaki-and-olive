@@ -583,6 +583,11 @@ describe('High ground: hills and clifftops', () => {
       expect(W.findPath(200, 300, 700, 300, 'aggressive', heavy).length).toBeLessThanOrEqual(sim().world.findPath(200, 300, 700, 300, 'aggressive', heavy).length)
     }
   })
+  it('a river through a hill runs in a valley: low ground along the water, high ground on both banks', () => {
+    const W = sim({ ...HILL, lines: [{ k: 'river', w: 30, pts: P([[450, -10], [450, 610]]) }], crossings: [{ k: 'bridge', x: 450, y: 300, r: 36 }] }).world
+    expect(W.onHigh({ x: 450, y: 300 }), 'on the bridge').toBe(false)
+    for (const x of [380, 520]) expect(W.onHigh({ x, y: 300 }), `bank at ${x}`).toBe(true)
+  })
   it('the top edge of a cliff is high ground, on its high side only and not past its ends', () => {
     // drawn left to right: the high side is to the north
     const cliff = (pts: number[][]) => sim({ lines: [{ k: 'cliff', w: 18, pts: P(pts) }] }).world

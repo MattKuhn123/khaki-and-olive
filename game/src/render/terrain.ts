@@ -1,9 +1,9 @@
 // Paints the ground once per mission: sand, wadi, tracks, tape, obstacles and the scrub layer.
 import type { MissionDef } from '../missions/types'
-import { clamp, mulberry32, roundOff, segPointDist } from '../sim/geom'
+import { clamp, mulberry32, roundOff } from '../sim/geom'
 import { STATS } from '../data/stats'
 import { CLIFF_DROP } from '../data/maps'
-import { inPoly, type World } from '../sim/world'
+import { hillCuts, hillHeight, type Cut, type World } from '../sim/world'
 import { biomeLook, type BiomeLook, type LightLook } from '../data/biomes'
 import { drawProp } from './props'
 import { inLight, lightOf, litLook, outlines, paintBands, paintShadows, paintSunlight } from './light'
@@ -239,7 +239,7 @@ function paintMap(g: CanvasRenderingContext2D, r: () => number, P: Paint, B: Bio
     else { line(L.pts, L.w + 6, R.edge); line(L.pts, L.w, R.surface) }
   }
   // hills over roads: a road climbs over the hill and is lit and shaded with it
-  for (const A of P.areas.filter(a => a.k === 'hill')) if (A.pts.length > 2) drawHill(g, r, A.pts, B)
+  for (const A of P.areas.filter(a => a.k === 'hill')) if (A.pts.length > 2) drawHill(g, r, A.pts, hillCuts(P), B)
   // cliffs over roads: a road drawn into a cliff stops at it
   for (const L of P.lines.filter(l => l.k === 'cliff')) if (L.pts.length >= 2) drawCliff(g, r, L.pts, L.w, B)
   for (const c of P.crossings) if (!c.blow && !c.broken && !c.live) drawCrossing(g, c, B)
@@ -247,8 +247,8 @@ function paintMap(g: CanvasRenderingContext2D, r: () => number, P: Paint, B: Bio
 }
 /** A hill: ground stepping up to a pale top, each step with a shaded earth bank on the side facing us (the
  *  table's tilt, like the cliffs, but no rock: rock means nobody climbs it) and a lit rim. See-through, so
- *  whatever is painted under it climbs over it. Its foot is the outline drawn in the lab: inside it is high ground. */
-function drawHill(g: CanvasRenderingContext2D, r: () => number, dots: { x: number; y: number }[], B: BiomeLook) {
+ *  whatever is painted under it climbs over it; a river, ravine or lake carves a valley through it instead. Its foot is the outline drawn in the lab: inside it is high ground. */
+function drawHill(g: CanvasRenderingContext2D, r: () => number, dots: { x: number; y: number }[], cuts: Cut[], B: BiomeLook) {
   const pts = roundOff(dots), S = 7, STEP = 26, RISE = 9, LOW = 40 // LOW: the height of the outline itself (outlines() wants no heights below 0)
   const x0 = Math.min(...pts.map(p => p.x)) - S * 3, y0 = Math.min(...pts.map(p => p.y)) - S * 3
   const cols = Math.ceil((Math.max(...pts.map(p => p.x)) - x0) / S) + 4, rows = Math.ceil((Math.max(...pts.map(p => p.y)) - y0) / S) + 4
@@ -256,9 +256,7 @@ function drawHill(g: CanvasRenderingContext2D, r: () => number, dots: { x: numbe
   const h = new Float32Array(cols * rows); let top = 0
   const a1 = r() * 6, a2 = r() * 6
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-    const p = { x: x0 + i * S, y: y0 + j * S }; let d = 1e9
-    for (let k = 0; k < pts.length; k++) { const a = pts[k], b = pts[(k + 1) % pts.length]; d = Math.min(d, segPointDist(a.x, a.y, b.x, b.y, p.x, p.y)) }
-    if (!inPoly(p, pts)) d = -d
+    const p = { x: x0 + i * S, y: y0 + j * S }; let d = hillHeight(p, pts, cuts)
     if (d > 0) d += Math.min(d, STEP) * 0.3 * Math.sin(p.x / 47 + a1) * Math.cos(p.y / 39 + a2)
     h[j * cols + i] = Math.max(0, d + LOW); top = Math.max(top, d)
   }

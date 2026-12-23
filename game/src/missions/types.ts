@@ -5,6 +5,7 @@ import type { TimeOfDay } from '../data/biomes'
 import type { PowerId, UnitKind } from '../data/stats'
 import type { Pt } from '../sim/geom'
 import type { Sim } from '../sim/sim'
+import type { Cut } from '../sim/world'
 import type { Side, Squad, Unit } from '../sim/types'
 import type { GridSpec } from '../sim/sectors'
 
@@ -104,8 +105,8 @@ export interface MissionDef {
   intel?: string
   /** Marsh areas and fords (STATS.marsh). */
   marsh?: { areas: Pt[][]; fords: { x: number; y: number; r: number }[] }
-  /** Hill outlines and cliff lines: the high ground (STATS.highGround). */
-  highGround?: { hills: Pt[][]; cliffs: Pt[][] }
+  /** Hill outlines and cliff lines: the high ground (STATS.highGround). cuts: the water and ravines that carve valleys through the hills. */
+  highGround?: { hills: Pt[][]; cliffs: Pt[][]; cuts: Cut[] }
   /** Spots a khaki squad ordered into their sector goes to (targets to blow up), like an objective. */
   sectorSpots?(sim: Sim): Pt[]
   /** Targets to blow up, drawn on the map. */
