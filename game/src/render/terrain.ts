@@ -335,7 +335,6 @@ function drawCliff(g: CanvasRenderingContext2D, r: () => number, pts: { x: numbe
     if (snow) blob(cx - R * 0.1, cy - R * 0.45, R * 0.55, R * 0.25, 'rgba(244,248,251,.95)')
     if (swamp && r() < 0.5) blob(cx + R * 0.2, cy - R * 0.4, R * 0.4, R * 0.2, 'rgba(84,104,52,.8)')
   }
-  const down = (q: { x: number; y: number }[], k: number) => q.map(p => ({ x: p.x, y: p.y + k }))
   const h = w / 2, drop = w * CLIFF_DROP
   if (part === 'top') {
     // the high ground along the top: stepped and paler toward the edge like a hill, as deep as the rule (STATS.highGround)
@@ -345,14 +344,13 @@ function drawCliff(g: CanvasRenderingContext2D, r: () => number, pts: { x: numbe
       const inner = q.filter(p => Math.hypot(p.x - from.x, p.y - from.y) > d * 0.5 && Math.hypot(p.x - to.x, p.y - to.y) > d * 0.5)
       let back = [edge[0], ...inner, edge[edge.length - 1]]
       for (let k = 0; k < 3; k++) back = [back[0], ...back.slice(1).flatMap((p, i) => { const o = back[i]; return [{ x: o.x * 0.75 + p.x * 0.25, y: o.y * 0.75 + p.y * 0.25 }, { x: o.x * 0.25 + p.x * 0.75, y: o.y * 0.25 + p.y * 0.75 }] }), back[back.length - 1]]
-      // the same plain pale colour as a hill, each step ending in a low earth bank down to the ordinary ground
-      if (f === 1) { stroke(down(back, 5), 9, C.shadow); stroke(down(back, 3), 6, 'rgba(58,34,24,.62)') }
-      strip(edge, back, `rgba(255,246,220,${f === 1 ? 0.3 : 0.12})`); stroke(back, f === 1 ? 3 : 2, `rgba(255,246,220,${f === 1 ? 0.6 : 0.45})`)
+      strip(edge, back, 'rgba(255,246,220,.12)'); stroke(back, 1.8, 'rgba(255,246,220,.34)')
     }
     return
   }
   g.save(); g.lineCap = 'round'; g.lineJoin = 'round'
   const lip = jag(off(h * 0.2), 2.5, 5), foot = lip.map(p => ({ x: p.x + (r() - 0.5) * 4, y: p.y + drop + (r() - 0.5) * 5 }))
+  const down = (q: { x: number; y: number }[], k: number) => q.map(p => ({ x: p.x, y: p.y + k }))
   strip(down(off(h * 0.2), drop), down(off(-w * 0.9), drop + 10), c[4]) // shadow on the low ground
   if (sand) strip(down(off(h * 0.2), drop + 2), down(off(-w * 0.5), drop + 6), 'rgba(214,190,140,.35)') // drifted sand at the foot
   if (swamp) strip(down(off(h * 0.2), drop + 1), down(off(-w * 0.3), drop + 4), 'rgba(48,58,40,.45)') // a wet, dark foot
