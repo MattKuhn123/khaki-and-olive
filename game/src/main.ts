@@ -227,11 +227,27 @@ const TIPS: Record<string, () => [string, string]> = {
   callin: () => [ut('tips.reinforceTitle'), ut('tips.reinforce')],
   jobs: () => [ut('tips.jobsTitle'), ut(touchUI ? 'tips.jobsTouch' : 'tips.jobsMouse')],
   posts: () => [ut('tips.postsTitle'), ut(touchUI ? 'tips.postsTouch' : 'tips.postsMouse')],
+  power: () => [ut('tips.powerTitle'), ut('tips.power', { tap: tapWord(), Tap: capFirst(tapWord()) })],
+  crate: () => [ut('tips.crateTitle'), ut('tips.crate')],
+  request: () => [ut('tips.requestTitle'), ut('tips.request')],
+  allies: () => [ut('tips.alliesTitle'), ut('tips.allies')],
+  many: () => [ut('tips.manyTitle'), ut(touchUI ? 'tips.manyTouch' : 'tips.manyMouse')],
 }
 let tipsSeen: Record<string, number> = {}; try { tipsSeen = JSON.parse(localStorage.getItem('kao2-tips') || '{}') || {} } catch (_) { /* */ }
 const tips = new Tips(() => tipsSeen, id => { tipsSeen[id] = 1; try { localStorage.setItem('kao2-tips', JSON.stringify(tipsSeen)) } catch (_) { /* */ } })
 const queueTip = (id: string) => tips.add(id), doneTip = (id: string) => { tips.done(id); if (sim && !theater) uiTip(0) }
 let tipAt = 0
+/** Teach a thing the first time it turns up, once giving an order is learned. */
+function watchTips(s: Sim) {
+  if (!tipsSeen.posts && s.commandPosts().length > 1) queueTip('posts')
+  if (!running || s.over || !tipsSeen.order) return
+  const spot = (id: string, there: () => boolean) => { if (!tipsSeen[id] || tips.now?.id === id) tips.when(id, there()) }
+  spot('request', () => !!s.request)
+  spot('crate', () => s.pickups.length > 0)
+  spot('power', () => s.powers.some(k => s.powerReady(k)))
+  spot('allies', () => { const mine = s.units.filter(u => u.alive && u.side === 'khaki' && u.squad.role !== 'ally'); return s.units.some(u => u.alive && u.squad.role === 'ally' && mine.some(m => dist(m, u) < 350)) })
+  spot('many', () => s.t > 40 && !selected && liveSquads().length > 2)
+}
 /** The tip on screen: its words on the radio's strip, and a pulse on what it is about (index.html body[data-teach]). */
 function uiTip(dt: number) {
   if (!sim) return
@@ -272,7 +288,7 @@ let lastPick: { key: Squad; t: number } | null = null
 function typeTap(sq: Squad) {
   const now = performance.now(), dbl = isDoubleTap(lastPick, sq, now)
   lastPick = dbl ? null : { key: sq, t: now }
-  if (dbl) { const l = sameType(liveSquads(), sq); pickGroup(l) }
+  if (dbl) { const l = sameType(liveSquads(), sq); pickGroup(l); doneTip('many') }
   return dbl
 }
 function selectAll() { if (!sim || theater || sim.over) return; const l = liveSquads(); if (!l.length) return; const first = !selected; selected = l[0]; allSel = true; group = null; armedPower = null; doneTip('select'); if (first) queueTip('order'); ui() }
@@ -359,7 +375,7 @@ function buildCallIn() {
 // never changes what the button does: a request is only a marker on the map.
 function pressPower(k: PowerId) {
   if (!sim || !running || sim.over || !sim.powerReady(k)) return
-  armedPower = armedPower === k ? null : k; ui()
+  armedPower = armedPower === k ? null : k; doneTip('power'); ui()
 }
 // Reinforcements arrive on their own. With more than one command post you hold, tapping a post's name tag
 // sets where they come in (the tag, not the ground: your squads often stand right on the post).
@@ -388,7 +404,7 @@ function ui() {
   const phone = phoneQ()
   updateCards()
   // a second command post: teach the name tags once
-  if (!theater && !tipsSeen.posts && sim.commandPosts().length > 1) queueTip('posts')
+  if (!theater) watchTips(sim)
   const sub = (b: HTMLElement, txt: string, cd = false) => { const e = b.querySelector('.sub')!; e.textContent = txt; e.classList.toggle('cd', cd) }
   const sm = sim
   // empty field slots show what is on its way: the next squads to arrive, with how long they wait
@@ -812,7 +828,7 @@ function finishSweep() {
   const r = sweepR(); cancelAnimationFrame(sw.raf); sweep = null; rend.sweepAim = null
   selected = null; allSel = false; group = null
   const caught = sweptSquads(liveSquads(), sw.pts, r)
-  if (caught.length) pickGroup(caught); else ui()
+  if (caught.length) { pickGroup(caught); doneTip('many') } else ui()
 }
 
 // ---------------- spot orders: hold, drag, let go ----------------

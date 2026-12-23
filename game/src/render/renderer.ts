@@ -1347,6 +1347,11 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
     const col = h === 'hot' ? THEME.colors.alert : h === 'busy' ? '#f3e3a6' : a === 'cover' ? '#9fb7c9' : a === 'waiting' ? '#a29c86' : '#ebe4cf'
     return [t, col, h]
   }
+  /** The pulse round whatever a first-time tip is about, the same size at every zoom. */
+  private teachRing(x: number, y: number, r: number) {
+    const p = 0.5 + 0.5 * Math.sin(performance.now() / 160), ctx = this.ctx
+    ctx.strokeStyle = rgba(THEME.colors.alert, 1 - 0.55 * p); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, r + 5 * p, 0, 7); ctx.stroke()
+  }
   /** A crate the enemy left behind (sim/pickups.ts), lying on the ground. */
   private drawPickup(c: Pickup) {
     const ctx = this.ctx
@@ -1370,6 +1375,7 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
       ctx.fillStyle = PICKUP[c.k]
       if (c.k === 'cp') star5(ctx, p.x, y, 6.5); else { ctx.fillRect(p.x - 1.5, y - 5, 3, 10); ctx.fillRect(p.x - 5, y - 1.5, 10, 3) }
       ctx.globalAlpha = 1
+      if (this.teach === 'crate') this.teachRing(p.x, y, 15)
     }
   }
   /** What a squad is asking for, marked on the map like an objective: a ring on the spot and a name plate over it with
@@ -1379,7 +1385,7 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
     const ctx = this.ctx, p = this.w2s(q.x, q.y), { w, h } = box
     const left = clamp((q.until - this.sim!.t) / (q.until - q.t0), 0, 1), col = THEME.colors.alert
     const below = box.y > p.y
-    ctx.lineCap = 'round'
+    ctx.lineCap = 'round'; if (this.teach === 'request') this.teachRing(p.x, p.y, 18)
     for (const [c, lw] of [['rgba(24,26,19,.7)', 5], [col, 2.5]] as const) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(p.x, p.y, 12, 0, 7); ctx.moveTo(p.x, p.y + (below ? 12 : -12)); ctx.lineTo(p.x, below ? box.y : box.y + h); ctx.stroke() }
     ctx.fillStyle = rgba(PAL.tagBack, .85); rr(ctx, box.x, box.y, w, h, 3); ctx.fill()
     ctx.fillStyle = col; rr(ctx, box.x, box.y, h, h, 3); ctx.fill()
@@ -1468,6 +1474,10 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
     if (this.tagStyle !== 'off') this.drawTags(selSet, fs)
     this.drawPickupMarks()
     this.drawRequest()
+    if (this.teach === 'allies') for (const sq of sim.squads) {
+      const al = sq.role === 'ally' ? sq.members.filter(m => m.alive) : []; if (!al.length) continue
+      const c = centroid(al), p = this.w2s(c.x, c.y); this.teachRing(p.x, p.y, Math.max(20, 26 * this.view.sc))
+    }
     ctx.font = `700 ${fs}px "Barlow Condensed", Arial Narrow, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
     for (const co of this.callouts) {
       const age = sim.t - co.t0; if (age > 2.4 || age < 0) continue
