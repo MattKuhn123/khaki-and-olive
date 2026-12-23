@@ -83,3 +83,16 @@ describe('Packs', () => {
     expect(packPath('play', 'medieval', '../', 'scifi')).toBe('../../medieval/play/')
   })
 })
+
+describe('A pack as an installed app', () => {
+  const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url))
+  it('Cobalt & Crimson has its own icon, id and saved copy, apart from the army men game\'s', () => {
+    const [army, cobalt] = ['play', 'cobalt/play'].map(d => JSON.parse(read(`${d}/manifest.webmanifest`).toString()))
+    expect(cobalt.id).not.toBe(army.id); expect(cobalt.name).not.toBe(army.name)
+    for (const f of ['icon-192.png', 'icon-512.png', 'apple-touch-icon.png']) {
+      expect(read(`cobalt/play/${f}`).equals(read(`play/${f}`)), f).toBe(false)
+      expect(read(`cobalt/play/${f}`).equals(read(`game/src/packs/cobalt/icons/${f}`)), f).toBe(true)
+    }
+    expect(read('cobalt/play/sw.js').toString()).not.toContain('kao-play-')
+  })
+})

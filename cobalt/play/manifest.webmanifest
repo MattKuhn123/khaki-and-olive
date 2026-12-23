@@ -2,12 +2,12 @@
   "name": "Cobalt and Crimson",
   "short_name": "Cobalt & Crimson",
   "description": "Real-time battles.",
-  "id": "./",
+  "id": "./cobalt",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#1b1d16",
-  "theme_color": "#1b1d16",
+  "background_color": "#071018",
+  "theme_color": "#071018",
   "icons": [
     {
       "src": "icon-192.png",

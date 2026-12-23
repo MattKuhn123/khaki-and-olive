@@ -6,7 +6,7 @@
 // The theme (colours, fonts) is also written straight into play/index.html here, so the page never
 // flashes the wrong colours while the script loads.
 import { createHash } from 'node:crypto'
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
@@ -91,14 +91,21 @@ export function packTheme(pack = packName()): Plugin {
       if (!fonts) html = html.replace(/<link [^>]*%THEME_FONTS%[^>]*>\n?/, '')
       return html.replace('%THEME_FONTS%', fonts).replace('%THEME_VARS%', css.themeCss(THEME)).replace('%THEME_TABLE%', THEME.colors.table).replace('%THEME_PANEL%', THEME.panel).replace('%THEME_BTN%', THEME.buttons.shape).replace('%THEME_BTN_FINISH%', THEME.buttons.finish).replace('%THEME_BTN_CASE%', THEME.buttons.letters)
     } },
-    // the installed app's name (public/manifest.webmanifest, copied next to the page)
+    // the installed app (public/, copied next to the page): the pack's own name, colours, icon (src/packs/<name>/icons)
+    // and saved copy. Its id keeps a phone from taking it for the army men game.
     async writeBundle(opts) {
       const file = join(opts.dir ?? '', 'manifest.webmanifest')
       if (!pack || !opts.dir || !existsSync(file)) return
       const { tsImport } = await import('tsx/esm/api')
       const { first, second } = (await tsImport(packFile('title.ts', pack), import.meta.url)).TITLE.logo
+      const { table } = (await tsImport(packFile('theme.ts', pack), import.meta.url)).THEME.colors
       const m = JSON.parse(readFileSync(file, 'utf8'))
-      writeFileSync(file, JSON.stringify({ ...m, name: `${first} and ${second}`, short_name: `${first} & ${second}`, description: 'Real-time battles.' }, null, 2) + '\n')
+      writeFileSync(file, JSON.stringify({ ...m, name: `${first} and ${second}`, short_name: `${first} & ${second}`, description: 'Real-time battles.', id: `./${pack}`, background_color: table, theme_color: table }, null, 2) + '\n')
+      const icons = join(ROOT, 'src', 'packs', pack, 'icons'), own = existsSync(icons) ? readdirSync(icons) : []
+      for (const f of own) copyFileSync(join(icons, f), join(opts.dir, f))
+      // a new icon gets a new saved copy, so phones drop the old one
+      const sw = join(opts.dir, 'sw.js'), stamp = own.length ? gitBlob(Buffer.concat(own.map(f => readFileSync(join(icons, f))))).slice(0, 8) : 'v1'
+      writeFileSync(sw, readFileSync(sw, 'utf8').replace(/'kao-play-v\d+'/, `'kao-${pack}-${stamp}'`).replaceAll("'kao-play-'", `'kao-${pack}-'`))
     },
   }
 }
