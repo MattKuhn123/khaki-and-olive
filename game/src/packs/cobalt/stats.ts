@@ -253,29 +253,25 @@ export const STATS = {
   // Names, words, colours, sounds and HUD icons live in data/powers.ts (the powers lab tunes both).
   powers: {
     uav:    { kind: 'timer', cooldown: 15, firstReady: 0,  radius: 240, duration: 15 },
-    // Smoke blocks sight both ways; squads told to attack walk on through it. Keep cooldown longer than fadeIn +
-    // duration, or one spot can stay smoked for good. fadeIn: how long the canister takes to bloom before it blocks sight.
-    smoke:  { kind: 'timer', cooldown: 35, firstReady: 0,  radius: 78, duration: 22, fadeIn: 1.2 },
-    // fall: seconds the crate hangs under its chute.
-    supply: { kind: 'timer', cooldown: 15, firstReady: 20, radius: 100, specialCooldownCut: 15, fall: 2.6 },
-    // delay: first shell lands this long after the call; gap: seconds between shells.
+    // The shield dome: shots and shells from outside stop at it, your men shoot out. fadeIn: seconds until it is up.
+    smoke:  { kind: 'timer', cooldown: 45, firstReady: 0,  radius: 85, duration: 14, fadeIn: 0.6 },
+    // fall: seconds until the pod lands.
+    supply: { kind: 'timer', cooldown: 15, firstReady: 20, radius: 100, specialCooldownCut: 15, fall: 1.7 },
+    // The orbital strike: its shells are beams. delay: first shell lands this long after the call; gap: seconds between shells.
     // spread: scatter around the mark for a plain tap. Drag out from the mark to pick your own,
     // from `minSpread` (all shells on one spot) to `maxSpread` (peppering a whole area).
     arty:   { kind: 'cp', cost: 3, shells: 7, spread: 70, minSpread: 20, maxSpread: 180, radius: 44, damage: 130, delay: 2.2, gap: 0.45 },
-    // fires: blobs of fire in a line, `fireGap` apart; tanks take `vsArmor` of the damage; each burn adds `pin` pinning.
-    napalm: { kind: 'cp', cost: 4, burn: 9, radius: 36, damage: 9, fires: 6, fireGap: 40, vsArmor: 0.5, pin: 0.3, planeSpeed: 520 },
-    // men drop in a ring `spread` px wide around the first man; fall: seconds under the chutes.
-    para:   { kind: 'cp', cost: 4, men: ['rifle', 'rifle', 'mg', 'rifle', 'rifle'], spread: 26, fall: 2.8, planeSpeed: 520 },
-    // bombGap: px between bombs along the line; scatter: px a bomb may drift sideways.
-    air:    { kind: 'cp', cost: 5, bombs: 5, radius: 54, damage: 150, bombGap: 55, scatter: 14, planeSpeed: 520 },
-    // Helicopter gunships: `helis` fly out from HQ at `speed`, hover in a ring `spread` px round the
-    // mark and rake olive men within `radius` of it for `duration` s, then fly home. Each heli fires a round every
-    // `rate` s: it hits with `accuracy` for `damage` (x`vsArmor` on tanks), pins by `pin`, and ignores cover and
-    // foxholes. Olive MGs and bazookas shoot back: they hit a heli `aaHit` of the time, bullets do x`bulletDamage`.
-    // A heli with `hp` health leaves early once it's down to `smokeAt` of it; at 0 it spins down for `fall` s
-    // and crashes, blasting `crashRadius` px for `crashDamage` (it never hurts khaki).
-    heli:   { kind: 'cp', cost: 5, helis: 3, speed: 240, spread: 40, radius: 75, duration: 7, rate: 0.12, accuracy: 0.5, damage: 12, vsArmor: 0.1, pin: 0.12,
-              hp: 320, aaHit: 0.4, bulletDamage: 0.35, smokeAt: 0.4, fall: 1.6, crashRadius: 50, crashDamage: 120 },
+    // The EMP: freezes every machine within `radius` px for `burn` seconds. The rest is the army men game's napalm, not used here.
+    napalm: { kind: 'cp', cost: 3, burn: 8, radius: 105, damage: 9, fires: 6, fireGap: 40, vsArmor: 0.5, pin: 0.3, planeSpeed: 520 },
+    // men drop in a ring `spread` px wide around the first man; fall: seconds until the pods land.
+    para:   { kind: 'cp', cost: 4, men: ['rifle', 'rifle', 'mg', 'rifle', 'rifle'], spread: 46, fall: 1.7, planeSpeed: 520 },
+    // The beam sweep: its line is `bombs` - 1 times `bombGap` px long. How hard it burns: power-styles.ts.
+    air:    { kind: 'cp', cost: 5, bombs: 6, radius: 34, damage: 150, bombGap: 56, scatter: 14, planeSpeed: 520 },
+    // The sentry turret: lands `fall` s after the call and shoots the nearest machine within `radius` px it can see for
+    // `duration` s, a round every `rate` s that hits with `accuracy` for `damage` (x`vsArmor` on armor) and pins by `pin`.
+    // The rest is the army men game's gunships, not used here.
+    heli:   { kind: 'cp', cost: 4, helis: 3, speed: 240, spread: 40, radius: 175, duration: 25, rate: 0.14, accuracy: 0.5, damage: 13, vsArmor: 0.15, pin: 0.1,
+              hp: 320, aaHit: 0.4, bulletDamage: 0.35, smokeAt: 0.4, fall: 1.7, crashRadius: 50, crashDamage: 120 },
   },
   // ---------------- Squads calling for support ----------------
   // A khaki squad in trouble pops a red flare and radios for the power that fits its trouble.
@@ -289,9 +285,9 @@ export const STATS = {
   requests: {
     check: 1, range: 230, expire: 12, gap: 20, squadGap: 45, losing: 0.5, blind: 3,
     wants: {
-      armor: ['air', 'arty'],
-      losing: ['heli', 'smoke', 'supply'],
-      pinned: ['arty', 'smoke'],
+      armor: ['napalm', 'air', 'arty'],
+      losing: ['smoke', 'heli', 'para', 'supply'],
+      pinned: ['smoke', 'arty', 'heli'],
       blind: ['uav'],
     } as Record<string, string[]>,
   },

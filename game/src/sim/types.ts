@@ -33,6 +33,8 @@ export interface Unit {
   workAt?: number
   /** in a pillbox or a flak gun's ring: he never leaves it (src/sim/emplacements.ts) */
   stay?: boolean
+  /** an EMP pulse (packs only) holds him still until then */
+  frozenUntil?: number
 }
 
 /** What a squad is doing right now, shown on its map tag and card. */
@@ -82,7 +84,7 @@ export interface ControlPoint {
 }
 
 export interface Rocket { x: number; y: number; sx: number; sy: number; tx: number; ty: number; t0: number; land: number; side: Side; targetId: number; direct: boolean; owner: number; weapon: string; heli?: boolean }
-export interface Shell { x: number; y: number; land: number; r?: number; dmg?: number; bomb?: boolean; napalm?: boolean; run?: BlastRun; whistled?: boolean; done?: boolean }
+export interface Shell { x: number; y: number; land: number; r?: number; dmg?: number; bomb?: boolean; napalm?: boolean; /** a pack's beam from orbit, not a shell */ beam?: boolean; run?: BlastRun; whistled?: boolean; done?: boolean }
 export interface BlastRun { k: 'arty' | 'air' | 'tank' | 'rocket' | 'grenade' | 'mortar'; kills: number; left: number }
 /** A plane on a bombing (or drop) run. (vx, vy) is its heading, length 1: it flies along it at `speed` px/s. */
 export interface Plane { kind: 'air' | 'napalm' | 'para'; x: number; y: number; vx: number; vy: number; speed: number; bombs: { x: number; y: number; dropped: boolean }[]; target?: Pt; run?: BlastRun; /** flak guns that have had their shot at it */ flak?: number[]; /** shot down: when */ downAt?: number; gone?: boolean }
@@ -91,7 +93,7 @@ export interface Plane { kind: 'air' | 'napalm' | 'para'; x: number; y: number; 
 export interface Heli { id: number; x: number; y: number; hx: number; hy: number; c: Pt; home: Pt; face: number; state: 'in' | 'hover' | 'out' | 'down'; hp: number; until: number; cool: number; downAt: number; hurt: boolean; lead: boolean; gone?: boolean }
 export interface Fire { x: number; y: number; r: number; until: number; seed: number; acc: number }
 export interface Smoke { x: number; y: number; R: number; t0: number; until: number; seed: number }
-export interface Uav { x: number; y: number; r: number; t0: number; until: number }
+export interface Uav { x: number; y: number; r: number; t0: number; until: number; /** seconds a scan's ring takes to open */ open?: number }
 export interface Crate { x: number; y: number; t0: number; land: number; done?: boolean }
 export interface ParaDrop { pts: Pt[]; t0: number; land: number; done?: boolean }
 export interface Transport {
@@ -115,9 +117,12 @@ export interface GameStats {
 }
 
 export type SimEvent =
-  | { e: 'shot'; x1: number; y1: number; x2: number; y2: number; side: Side; weapon: WeaponId; hit: boolean; heavy?: boolean; from?: 'heli'; at?: 'heli' }
+  | { e: 'shot'; x1: number; y1: number; x2: number; y2: number; side: Side; weapon: WeaponId; hit: boolean; heavy?: boolean; from?: 'heli' | 'turret'; at?: 'heli' }
   | { e: 'spark'; x: number; y: number }
   | { e: 'rocket'; x: number; y: number }
+  /** an enemy shot stopped by a shield dome; a beam from orbit striking (packs only, see power-styles.ts) */
+  | { e: 'block'; x: number; y: number }
+  | { e: 'strike'; x: number; y: number }
   | { e: 'flame'; x: number; y: number; a: number; side: Side }
   | { e: 'explosion'; x: number; y: number; r: number; small?: boolean; air?: boolean }
   | { e: 'death'; x: number; y: number; face: number; side: Side; kind: UnitKind; how: DeathKind; bx: number; by: number }
@@ -129,7 +134,7 @@ export type SimEvent =
   | { e: 'sfx'; kind: string; x?: number; y?: number } // a sound id from data/sounds.ts
   | { e: 'banner'; t: string; p: string }
   | { e: 'ping'; x: number; y: number }
-  | { e: 'decal'; k: 'crate' | 'wreck' | 'truckwreck' | 'scorch'; x: number; y: number; r?: number; face?: number; side?: Side }
+  | { e: 'decal'; k: 'crate' | 'supplyPod' | 'pod' | 'wreck' | 'truckwreck' | 'scorch'; x: number; y: number; r?: number; face?: number; side?: Side }
   | { e: 'orderFlash'; x: number; y: number }
   | { e: 'respawn'; squad: string }
   | { e: 'end'; result: 'win' | 'lose' }
