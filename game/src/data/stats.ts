@@ -205,18 +205,19 @@ export const STATS = {
   // Arrive on their own at a command post. `cost`: what an arrival takes from the reserves.
   // `cooldown`: wait before a replacement can come after one arrives or is lost. `firstReady`: when
   // the first one can arrive. Losing specials is what costs you.
-  // label: the squad's name on its card and the requisition form. short: what each squad is called, numbered (MG 1, MG 2...).
+  // label: the squad's name on its card and the requisition form. short: what each squad is called, numbered (Machine gun 1, Machine gun 2...).
+  // Spelled out whole, never shortened: it is what the squad card, the map and the radio all say.
   // beats: the hint under it. counters: the enemy units it is strong against (the test bot's picks). arrive: its first radio words.
   specials: {
-    mg:      { label: 'MG team',  short: 'MG',      beats: 'counters bazookas', men: ['mg', 'mg'],           cost: 3, cooldown: 15, firstReady: 15, counters: ['bazooka'], arrive: 'MG team on the field.' },
+    mg:      { label: 'MG team',  short: 'Machine gun',      beats: 'counters bazookas', men: ['mg', 'mg'],           cost: 3, cooldown: 15, firstReady: 15, counters: ['bazooka'], arrive: 'MG team on the field.' },
     bazooka: { label: 'Bazookas', short: 'Bazooka', beats: 'counters tanks',    men: ['bazooka', 'bazooka'], cost: 3, cooldown: 15, firstReady: 15, counters: ['tank', 'ltank'], arrive: 'Bazookas ready.' },
     tank:    { label: 'Tank',     short: 'Tank',    beats: 'counters MGs',      men: ['tank'],               cost: 6, cooldown: 25, firstReady: 25, counters: ['mg'], arrive: 'Tank, rolling in.' },
     // The light tank: a quicker, smaller tank with thinner armor.
-    ltank:   { label: 'Light tank', short: 'L.Tank', beats: 'quick, thin armor', men: ['ltank'],         cost: 4, cooldown: 22, firstReady: 22 },
+    ltank:   { label: 'Light tank', short: 'Light tank', beats: 'quick, thin armor', men: ['ltank'],         cost: 4, cooldown: 22, firstReady: 22 },
     // The flamethrower: a panic button that burns out defenders in cover.
-    flame:   { label: 'Flamer',   short: 'Flame',   beats: 'burns cover',    men: ['flame', 'flame'],              cost: 3, cooldown: 20, firstReady: 20, arrive: 'Flamer here.' },
+    flame:   { label: 'Flamer',   short: 'Flamer',   beats: 'burns cover',    men: ['flame', 'flame'],              cost: 3, cooldown: 20, firstReady: 20, arrive: 'Flamer here.' },
     // Engineers: only on maps with engineer jobs (a special whose men are all engineers is left out everywhere else).
-    engineer: { label: 'Engineers', short: 'Eng',   beats: 'map jobs',       men: ['engineer', 'engineer'], cost: 3, cooldown: 10, firstReady: 0, arrive: 'Ready to work.' },
+    engineer: { label: 'Engineers', short: 'Engineer',   beats: 'map jobs',       men: ['engineer', 'engineer'], cost: 3, cooldown: 10, firstReady: 0, arrive: 'Ready to work.' },
   } as Record<string, SpecialRow>,
   // Field cap: the most squads you can have out at once, riflemen and specials together
   // (paratroopers and convoys don't count). Full means: a new squad waits until one is lost.

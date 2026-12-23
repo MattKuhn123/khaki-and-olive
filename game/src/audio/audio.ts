@@ -16,7 +16,10 @@ try { AUD.on = localStorage.getItem('kao-sound') !== 'off' } catch (_) { /* priv
 
 export function audioInit() {
   try {
-    if (AUD.ctx) { if (AUD.ctx.state === 'suspended') AUD.ctx.resume(); return }
+    // not just 'suspended': a call or Siri leaves an iPhone's sound 'interrupted'
+    if (AUD.ctx) { if (AUD.ctx.state !== 'running') AUD.ctx.resume().catch(() => {}); return }
+    // iPhones hush web sound while the silent switch is on, unless the page says it plays sound like a video does (iOS 17+)
+    try { const s = (navigator as any).audioSession; if (s) s.type = 'playback' } catch (_) { /* */ }
     const AC = window.AudioContext || (window as any).webkitAudioContext; if (!AC) return
     const c = (AUD.ctx = new AC()), len = c.sampleRate, b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0)
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1

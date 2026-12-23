@@ -716,7 +716,7 @@ describe('Reserves: what is on its way', () => {
   it('each empty place on the roster shows as incoming, with how long until it can come and why it is held back', () => {
     const sim = arena({ auto: true, reserves: STATS.specials.mg.cost, roster: [{ id: 'mg' }, { id: 'tank' }] })
     const inc = sim.incoming()
-    expect(inc.map(x => x.label)).toEqual(['MG', 'Tank'])
+    expect(inc.map(x => x.label)).toEqual([STATS.specials.mg.short, STATS.specials.tank.short])
     expect(inc[0].secs).toBe(Math.ceil(STATS.specials.mg.firstReady))
     expect(inc[1].blocked).toBe('reserves')
   })

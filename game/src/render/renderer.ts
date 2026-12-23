@@ -1265,7 +1265,7 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
     const squads = sim.squads.filter(sq => sq.side === 'khaki' && (sq.role !== 'ally' || sq.cutOff) && sq.members.some(m => m.alive))
     const al = squads.map(sq => sq.members.filter(m => m.alive))
     ctx.font = `400 ${fs}px "Saira Stencil One", Impact, sans-serif`
-    const chipW = Math.max(20, ...squads.map(sq => Math.max(16, Math.ceil(ctx.measureText(sq.key).width) + 6) + 4))
+    const chipW = Math.max(20, ...squads.map(sq => Math.max(16, Math.ceil(ctx.measureText(sq.key).width) + 6) + h - 2))
     // what the mission wants taken or blown up: while it is off screen, a red chip on the edge points the way
     const goals = [...(sim.mission.targets?.(sim) ?? []).filter(t => !t.dead).map(t => ({ x: t.x, y: t.y, take: false })), ...sim.points.filter(p => p.owner !== 'khaki' && !p.base).map(p => ({ x: p.x, y: p.y, take: true }))]
     const marks = edgeMarks([...al.map(a => centroid(a)), ...goals].map(c => this.w2s(c.x, c.y)), view, h, 3, chipW)
@@ -1288,13 +1288,15 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
     const lead = (x: number, y0: number, y1: number) => { ctx.strokeStyle = 'rgba(24,26,19,.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke() }
     squads.forEach((sq, i) => {
       const s = selSet.has(sq), [st, scol, heat] = this.squadStatus(sq), mk = marks[i]
-      // the badge holds the squad's tag (R1, G2...): its role letter and number
-      ctx.font = `400 ${fs}px "Saira Stencil One", Impact, sans-serif`; const kw = Math.max(16, Math.ceil(ctx.measureText(sq.key).width) + 6)
-      const words = !mk && tagShowsWords(this.tagStyle, s), alarm = !words && badgeAlarm(heat)
+      // the badge holds the squad's name (Rifles 1); a chip on the edge has room only for its unit's icon and number
+      const own = sq.role === 'rifle' || sq.role === 'special', icon = !!mk && own, label = !mk ? sq.name : own ? sq.key.slice(1) : sq.key
+      ctx.font = `400 ${fs}px "Saira Stencil One", Impact, sans-serif`; const kw = Math.max(16, Math.ceil(ctx.measureText(label).width) + 6) + (icon ? h - 6 : 0)
+      const words = !mk && (tagShowsWords(this.tagStyle, s) || (this.tagStyle === 'picked' && !!sq.status)), alarm = !words && badgeAlarm(heat)
       const badge = (x: number, y: number) => {
         ctx.fillStyle = sq.role === 'ally' ? LOOK.ally.col : s ? PAL.khaki : alarm ? THEME.colors.alert : sq.role === 'special' ? '#4a4a2c' : '#3a3e30'; rr(ctx, x + 2, y - h / 2 + 2, kw, h - 4, 2); ctx.fill()
         ctx.textBaseline = 'middle'; ctx.textAlign = 'center'
-        ctx.font = `400 ${fs}px "Saira Stencil One", Impact, sans-serif`; ctx.fillStyle = sq.role === 'ally' ? '#f3e7c8' : s || alarm ? '#231f12' : PAL.khaki; ctx.fillText(sq.key, x + 2 + kw / 2, y + 1)
+        ctx.font = `400 ${fs}px "Saira Stencil One", Impact, sans-serif`; ctx.fillStyle = sq.role === 'ally' ? '#f3e7c8' : s || alarm ? '#231f12' : PAL.khaki; ctx.fillText(label, x + 2 + (icon ? (kw + h - 6) / 2 : kw / 2), y + 1)
+        if (icon) { ctx.save(); ctx.translate(x + 2 + h / 2 - 1, y); F.setCtx(ctx); F.glyph(sq.members[0].kind, -Math.PI / 2, -Math.PI / 2, F.BASE_PAL.khaki, 'khaki', (h - 7) / 1.7, 1, false); ctx.restore() }
       }
       if (mk) {
         // off screen: a letter chip on the edge with a notch pointing the way to the squad
@@ -1361,7 +1363,7 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
       const s = selSet.has(sq), p = this.w2s(o.x, o.y), col = s ? 'rgba(244,232,196,.95)' : 'rgba(244,232,196,.5)'
       ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2; ICON[o.type](ctx, p.x, p.y)
       ctx.font = `600 ${fs}px "Barlow Condensed", Arial Narrow, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'
-      const label = sq.key
+      const label = sq.name
       ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(20,22,16,.7)'; ctx.strokeText(label, p.x, p.y + 12); ctx.fillText(label, p.x, p.y + 12)
     }
     const flashAge = this.orderFlash ? sim.t - this.orderFlash.t0 : -1

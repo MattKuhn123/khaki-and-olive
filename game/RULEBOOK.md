@@ -259,7 +259,7 @@ Regenerate with `npm run rulebook`.
 
 ## The screen: keeping the map clear
 
-- ✓ Squad tags over your men follow the HUD setting (now: full); with "picked", only the squad you picked spells out what it is doing
+- ✓ Squad tags over your men follow the HUD setting (now: picked); with "picked", only the squad you picked spells out what it is doing
 - ✓ The HUD lab can switch squad tags to full words, letters only, or none
 - ✓ A letter badge glows orange while its squad is pinned, attacking or trading shots, and stays dark otherwise
 - ✓ A squad sitting quietly at the start has a dark badge
@@ -326,6 +326,17 @@ Regenerate with `npm run rulebook`.
 - ✓ The issue link carries the changes (7500 characters): readable when they fit, packed when not
 - ✓ Only sends too big even packed go by clipboard, and the pasted block reads back, fenced or bare
 - ✓ Pasting a lab's Copy settings text instead says so in a plain sentence (issue #244)
+
+## Time of day
+
+- ✓ Every ground has a light for every time of day, with four bands of ground
+- ✓ A map with no time of day, or one nobody knows, gets the usual light
+- ✓ Every map in the game is fought at a time of day the game knows, and the painter gets it
+- ✓ A Skirmish code always has the same time of day, and every one comes up
+- ✓ Tinting keeps a colour see-through, white changes nothing, and the ground settings are left as they were
+- ✓ The bands of ground are closed loops, also where high ground runs off the map
+- ✓ Gear gets its own side's colours, also when both sides are drawn brighter, and the man's own colours are left as they were
+- ✓ The terrain lab has a control for every light setting
 
 ## Radio lines and map words: one file the radio lab can reword
 
@@ -703,7 +714,7 @@ Regenerate with `npm run rulebook`.
 - ✓ Fresh rifle squads arrive at the command post nearest where you want them
 - ✓ A rifle squad comes only for an empty rifle place on the map's roster: two places, two squads
 - ✓ A roster holds at most 6 squads, riflemen and specials together; the rest are dropped
-- ✓ Every squad is named by its type and a number: Rifles 1, Rifles 2... tagged R1, R2... on the map, like MG 1 (M1) or Tank 1 (T1)
+- ✓ Every squad is named by its type and a number: Rifles 1, Rifles 2... tagged R1, R2... on the map, like Machine gun 1 (M1) or Tank 1 (T1)
 - ✓ Riflemen are tuned like any special: their card and requisition line say "Riflemen" with the hint "Generalist", and a new name carries into the field
 - ✓ A wiped-out rifle squad is gone for good: its card disappears
 - ✓ Lost riflemen are counted
@@ -841,6 +852,16 @@ Regenerate with `npm run rulebook`.
 - ✓ A plan can hand the battle to a bot, which plays on from there
 - ✓ A step that never got its moment (or its squad) is reported as never went
 - ✓ A plan's game is saved and plays back exactly, like anyone's
+
+## Power styles
+
+- ✓ The army men game has none: smoke is smoke and an airstrike is a plane
+- ✓ A shield dome stops enemy shots from outside, not yours and not from inside
+- ✓ Men under a dome take no harm from a rank firing at them, and shoot back
+- ✓ An EMP freezes the enemy in its circle, tanks too, and it wears off
+- ✓ A beam sweep burns the enemy along its line and spares your men
+- ✓ Drop pods crush what they land on and leave their men
+- ✓ A sentry turret lands, shoots the enemy in reach and packs up
 
 ## Power visuals: the lab can tune every one
 

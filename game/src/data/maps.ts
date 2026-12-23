@@ -360,7 +360,7 @@ export const MAPS: { custom: CustomMap[] } = {
         { k: 'rock', x: 416, y: 1134, r: 20 },
         { k: 'rock', x: 380, y: 1126, r: 20 },
       ],
-      points: [{ id: 'rally', name: 'Trucks', x: 348, y: 2795, r: 70, owner: 'khaki', base: true }, { id: 'obj2', name: 'Strnoghold', x: 585, y: 140, r: 55, owner: 'olive' }],
+      points: [{ id: 'rally', name: 'Trucks', x: 348, y: 2795, r: 70, owner: 'khaki', base: true }, { id: 'obj2', name: 'Stronghold', x: 585, y: 140, r: 55, owner: 'olive' }],
       garrisons: [
         {
           name: 'Olive squad 1',
