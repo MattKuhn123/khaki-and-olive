@@ -487,6 +487,7 @@ Regenerate with `npm run rulebook`.
 - ✓ Anyone can climb a hill, tanks too: the straight way over it stays open
 - ✓ A river through a hill runs in a valley: low ground along the water, high ground on both banks
 - ✓ The top edge of a cliff is high ground, on its high side only and not past its ends
+- ✓ A river through a clifftop is low ground too: no bonus on the bridge over it
 - ✓ Round a bend in the cliff the high side stays the high side
 - ✓ The briefing says what high ground does
 
