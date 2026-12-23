@@ -28,7 +28,7 @@ import { CHEAT_IDS, CHEAT_KIND, discoverCheat, parseCheat, type CheatId } from '
 import { applyHud } from './ui/hud-apply'
 import { fingersOf, otherLevel, stepLevel, twoFingers } from './ui/zoom-levels'
 import { isDoubleTap, sameType, sweepRadius, sweptSquads } from './ui/sweep'
-import { FOOT_MARK, radioHome } from './ui/map-tags'
+import { radioHome } from './ui/map-tags'
 import { radioIcon } from './ui/radio-icons'
 import { RadioFeed, radioKind, type Heard, type RadioIn } from './ui/radio-feed'
 import { Tips } from './ui/tips'
@@ -304,7 +304,7 @@ function buildCards() {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'squad' + (sq.role !== 'rifle' ? ' special' : '')
     const role = sq.role === 'rifle' ? STATS.riflemen.label : sq.role === 'para' ? ut('panels.paratroopers') : STATS.specials[sq.special!].label
     b.id = 'sq-' + sq.num
-    b.innerHTML = `<span class="sq-key">${sq.num}</span><span class="sq-name"><span class="sq-words">${sq.name.replace(/ (?=\d+$)/, '\u00a0')}</span></span><span class="sq-role">${role}</span><span class="pips"></span><span class="sq-order"></span><span class="sq-foot" hidden></span>`
+    b.innerHTML = `<span class="sq-key">${sq.num}</span><span class="sq-name"><span class="sq-words">${sq.name.replace(/ (?=\d+$)/, '\u00a0')}</span></span><span class="sq-role">${role}</span><span class="pips"></span><span class="sq-order"></span>`
     b.querySelector('.sq-name')!.prepend(unitIconCanvas(sq.members[0].kind, 18))
     b.addEventListener('click', () => { if (typeTap(sq)) return; if (sq === selected && !allSel && !group) return deselect(); select(sq); const al = sq.members.filter(m => m.alive); if (al.length && rend.view.zoom > 1.05) { const c = centroid(al); rend.centerOn(c.x, c.y - 60) } })
     box.appendChild(b); cardEls.set(sq, b)
@@ -339,13 +339,6 @@ function updateCards() {
     b.querySelector('.pips')!.innerHTML = sq.members.map(m => `<span class="pip ${!m.alive ? 'gone' : m.hp < m.maxHp * 0.6 ? 'hurt' : ''}"></span>`).join('') + '<span class="pip gone"></span>'.repeat(Math.max(0, sq.kinds.length - sq.members.length))
     const oe = b.querySelector('.sq-order')!
     b.classList.toggle('dead', !al.length)
-    // on high ground or in water: the same small mark as on its map tag
-    const foot = al.length ? sim.footing(sq) : null, fe = b.querySelector<HTMLElement>('.sq-foot')!
-    if ((fe.dataset.on ?? '') !== (foot ?? '')) {
-      fe.dataset.on = foot ?? ''; fe.hidden = !foot
-      const what = foot === 'high' ? ut('panels.high') : ut('panels.water')
-      fe.innerHTML = foot ? `<svg viewBox="0 0 10 10" role="img" aria-label="${what}"><title>${what}</title><path fill="${FOOT_MARK[foot].col}" d="${FOOT_MARK[foot].d}"/></svg>` : ''
-    }
     const act = sim.activity(sq), sec = sq.order.sector
     oe.textContent = ACT_LABEL[act] + (sec && act !== 'pinned' && act !== 'regroup' ? ` ${sectorName(sec)}` : '')
     oe.classList.toggle('pin', act === 'pinned')

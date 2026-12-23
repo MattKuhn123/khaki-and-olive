@@ -4,7 +4,7 @@ import { SOUNDS } from '../data/sounds'
 import { POWER_STYLES } from '../data/power-styles'
 import * as FX from './power-fx'
 import { ACT_LABEL } from '../data/lines'
-import { badgeAlarm, clearOf, edgeMarks, FOOT_MARK, heatOf, placeTag, tagShowsWords, type Box, type EdgeMark, type Heat, type TagStyle } from '../ui/map-tags'
+import { badgeAlarm, clearOf, edgeMarks, heatOf, placeTag, tagShowsWords, type Box, type EdgeMark, type Heat, type TagStyle } from '../ui/map-tags'
 import { behaviourOf, bodyOf, handOf, rowOf, STATS } from '../data/stats'
 import { LOOK } from '../data/look'
 import { THEME } from '../data/theme'
@@ -1256,7 +1256,6 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
   }
   /** Tags over your squads (see src/ui/map-tags.ts). On screen: a tag that keeps clear of every soldier and other tag.
    *  Off screen: only a small letter chip on the edge, notched toward the squad. */
-  private footPath = { high: new Path2D(FOOT_MARK.high.d), water: new Path2D(FOOT_MARK.water.d) }
   private drawTags(selSet: Set<Squad>, fs: number) {
     const sim = this.sim!, ctx = this.ctx, v = this.view, fig = this.figMode, h = 18
     const vx = Math.max(v.ox, 0), vy = Math.max(v.oy, 0)
@@ -1318,26 +1317,23 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
       }
       const a = al[i], c = centroid(a); let top = a[0], bot = a[0]; for (const m of a) { if (m.y < top.y) top = m; if (m.y > bot.y) bot = m }
       const pt = this.w2s(c.x, top.y), pb = this.w2s(c.x, bot.y)
-      const headroom = fig ? (top.armored ? 22 * this.TS : 31 * this.FS) * v.sc + 8 : 21, drop = fig ? (bot.armored ? 14 * this.TS * v.sc : 6) + 12 : 16
+      const headroom = fig ? (top.armored ? 22 * this.TS : 31 * this.FS) * v.sc + 8 : 21, foot = fig ? (bot.armored ? 14 * this.TS * v.sc : 6) + 12 : 16
       ctx.font = `600 ${fs}px "Barlow Condensed", Arial Narrow, sans-serif`
-      // on high ground or in water: a small mark right after the name
-      const foot = sim.footing(sq), fw = foot ? 13 : 0
-      const w = fw + (words ? kw + 2 + 6 + ctx.measureText(st).width + 22 : kw + 4)
+      const w = words ? kw + 2 + 6 + ctx.measureText(st).width + 22 : kw + 4
       const x = clamp(pt.x - w / 2, view.x + 4, view.x + view.w - w - 4)
       const at = (cy: number): Box => ({ x, y: clamp(cy, view.y + h / 2 + 2, view.y + view.h - h / 2 - 2) - h / 2, w, h })
       // above the men, below them, then further up, whichever covers nobody
-      const spots = [at(pt.y - headroom), at(pb.y + drop), ...[1, 2, 3, 4].flatMap(k => [at(pt.y - headroom - k * (h + 3)), at(pb.y + drop + k * (h + 3))])]
+      const spots = [at(pt.y - headroom), at(pb.y + foot), ...[1, 2, 3, 4].flatMap(k => [at(pt.y - headroom - k * (h + 3)), at(pb.y + foot + k * (h + 3))])]
       const box = placeTag(spots, men, this.requestPlate ? [...this.tagRects, this.requestPlate] : this.tagRects), y = box.y + h / 2, below = box.y > pb.y
       ctx.fillStyle = 'rgba(24,26,19,.9)'; rr(ctx, x, box.y, w, h, 3); ctx.fill()
       if (s) { ctx.strokeStyle = PAL.khaki; ctx.lineWidth = 1.5; ctx.stroke() }
       badge(x, y)
-      if (foot) { ctx.save(); ctx.translate(x + kw + 4, y - 5); ctx.fillStyle = FOOT_MARK[foot].col; ctx.fill(this.footPath[foot]); ctx.restore() }
       const lx = clamp(pt.x, x + 3, x + w - 3)
       if (below) lead(lx, box.y, pb.y + (fig ? 4 : 8)); else lead(lx, box.y + h, pt.y - (fig ? (top.armored ? 18 * this.TS : 27 * this.FS) * v.sc : 8))
       this.tagRects.push({ sq, ...box })
       if (!words) return
       ctx.font = `600 ${fs}px "Barlow Condensed", Arial Narrow, sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'
-      ctx.fillStyle = scol; ctx.fillText(st, x + kw + fw + 8, y + 1)
+      ctx.fillStyle = scol; ctx.fillText(st, x + kw + 8, y + 1)
       const ex = x + w - 11
       if (a.some(m => sim.visO.has(m))) { ctx.strokeStyle = THEME.colors.alert; ctx.fillStyle = THEME.colors.alert; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.ellipse(ex, y, 6, 3.6, 0, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(ex, y, 1.8, 0, 7); ctx.fill() }
       else { ctx.strokeStyle = '#7f7a66'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(ex - 6, y - 1); ctx.quadraticCurveTo(ex, y + 4, ex + 6, y - 1); ctx.stroke() }

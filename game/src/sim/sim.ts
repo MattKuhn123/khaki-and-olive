@@ -18,7 +18,7 @@ import { dropShotDown, flakBlast, flakPlane, flakTick, manEmplacements, type Fla
 import type {
   RadioTags,
   BlastRun, ControlPoint, Crate, DeathKind, Fire, GameStats, Order, ParaDrop, Pickup, PickupKind, Plane, PowerState, Rocket, SeenRecord,
-  Activity, Footing, Heli, Job, RifleState, SectorGoal, Shell, Side, SimEvent, Slot, Smoke, SpecialState, Squad, Stance, SupportRequest, Transport, Trouble, Uav, Unit,
+  Activity, Heli, Job, RifleState, SectorGoal, Shell, Side, SimEvent, Slot, Smoke, SpecialState, Squad, Stance, SupportRequest, Transport, Trouble, Uav, Unit,
 } from './types'
 import { POWER_STYLES } from '../data/power-styles'
 import { callStyled, domeCovers, domeRoof, domeStop, frozen, podLand, stylesTick, type Dome, type Emp, type Sweep, type Turret } from './power-styles'
@@ -353,12 +353,6 @@ export class Sim {
     }
     if (moving) return 'moving'
     return al.some(m => this.t - m.lastFired < 1.2) ? 'fighting' : 'cover'
-  }
-  /** The ground most of a squad's living men stand on, when it helps or hurts them: 'high' = they see and shoot
-   *  further, 'water' = they wade (slower, and men are easier to hit). For its map tag and its card. */
-  footing(sq: Squad): Footing {
-    const al = this.aliveOf(sq), most = (f: (u: Unit) => boolean) => al.length > 0 && al.filter(f).length * 2 > al.length
-    return most(u => this.wading(u)) ? 'water' : most(u => this.world.onHigh(u)) ? 'high' : null
   }
   private objectiveAt(x: number, y: number) { return this.points.find(q => !q.base && Math.hypot(q.x - x, q.y - y) < q.r) ?? null }
   /** Squads settled quietly in cover lie low on their own: they are harder to spot. */

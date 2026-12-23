@@ -590,18 +590,6 @@ describe('High ground: hills and clifftops', () => {
     expect(chance(sim(HILL))).toEqual(chance(sim()))
     expect(sim(HILL).world.los({ x: 200, y: 300 }, { x: 700, y: 300 })).toBe(true)
   })
-  it('a squad carries the high ground or water mark when most of its living men stand there, and none on plain ground', () => {
-    const s = sim({ ...HILL, areas: [...HILL.areas, { k: 'marsh', pts: P([[650, 400], [850, 400], [850, 550], [650, 550]]) }] })
-    const at = (x: number, y: number) => place(s, 'khaki', ['rifle', 'rifle', 'rifle'], x, y)
-    const high = at(up.x, up.y), wet = at(750, 475), dry = at(flat.x, flat.y)
-    expect([high, wet, dry].map(q => s.footing(q))).toEqual(['high', 'water', null])
-    // one man off the hill changes nothing; two do; the dead don't count
-    const [a, b, c] = high.members
-    Object.assign(a, flat); expect(s.footing(high)).toBe('high')
-    Object.assign(b, flat); expect(s.footing(high)).toBe(null)
-    a.alive = b.alive = false; expect(s.footing(high)).toBe('high')
-    c.alive = false; expect(s.footing(high)).toBe(null)
-  })
   it('anyone can climb a hill, tanks too: the straight way over it stays open', () => {
     const W = sim(HILL).world
     for (const heavy of [false, true]) {
