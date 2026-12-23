@@ -5,6 +5,9 @@ import { MAPS, type Biome } from '../src/data/maps'
 import { SKIRMISH_CODES } from '../src/data/skirmish-codes'
 import { oliveProblems } from '../src/missions/custom'
 import { UI } from '../src/data/ui-text'
+import { STATS } from '../src/data/stats'
+import { segPointDist } from '../src/sim/geom'
+import { inPoly } from '../src/sim/world'
 import { codeOfId, codeText, codeTraits, codesFor, dealCode, isSkirmishId, layoutProblems, parseCode, reachProblems, skirmishId, skirmishMap, SK_BIOMES, type SkCode } from '../src/missions/skirmish'
 
 // a few codes on every ground, the same ones every run
@@ -77,6 +80,46 @@ describe('Skirmish: the maps follow the map rules', () => {
       if (m.goal.type === 'destroy') expect(m.goal.targets.length).toBe(3)
       if (m.goal.type === 'escort') expect(m.lines[m.goal.road].k).toBe('road')
     }
+  })
+})
+
+describe('Skirmish: hills', () => {
+  const S = STATS.highGround.skirmish
+  const hillsOf = (m: ReturnType<typeof skirmishMap>) => m.areas.filter(a => a.k === 'hill').map(a => a.pts)
+  const maps = SAMPLE.map(c => ({ c, m: skirmishMap(c), hills: hillsOf(skirmishMap(c)) }))
+  it('hills come up to the number set for the ground, and never in towns', () => {
+    const want: Record<Biome, number> = { desert: STATS.highGround.skirmish.desert, alpine: STATS.highGround.skirmish.alpine, swamp: STATS.highGround.skirmish.swamp, urban: STATS.highGround.skirmish.urban }
+    expect(want.urban).toBe(0)
+    for (const { c, hills } of maps) {
+      expect(hills.length).toBeLessThanOrEqual(Math.ceil(want[c.biome]))
+      if (want[c.biome] >= 1) expect(hills.length, codeText(c)).toBeGreaterThan(0); else expect(hills.length).toBe(0)
+    }
+  })
+  it('hills are only added: the rest of a code\'s map is the same with none', () => {
+    const was = { ...S }
+    try {
+      Object.assign(S, { desert: 0, alpine: 0, swamp: 0 })
+      for (const { c, m } of maps) expect(JSON.stringify(skirmishMap(c))).toBe(JSON.stringify({ ...m, areas: m.areas.filter(a => a.k !== 'hill') }))
+    } finally { Object.assign(S, was) }
+  })
+  it('no hill covers an objective, the start, an entry, a crossing, a building or a guard, or touches water or a cliff', () => {
+    for (const { c, m, hills } of maps) for (const h of hills) {
+      const keep = [...m.points, ...m.goal.targets, ...m.entries, ...m.crossings, ...m.garrisons.flatMap(g => g.men), ...m.obstacles.filter(o => o.k === 'bld').map(o => ({ x: o.x + o.w / 2, y: o.y + o.h / 2 }))]
+      expect(keep.filter(p => inPoly(p, h)), codeText(c)).toEqual([])
+      const near = m.lines.filter(l => l.k !== 'road').flatMap(l => l.pts.slice(1).flatMap((b, i) => h.filter(p => segPointDist(l.pts[i].x, l.pts[i].y, b.x, b.y, p.x, p.y) < l.w / 2)))
+      expect(near, codeText(c)).toEqual([])
+    }
+  })
+  it('some hills have a job: most battles to take a place have one where a rifle outranges its guards', () => {
+    const rifle = STATS.weapons.rifle.range, up = rifle * STATS.highGround.reach
+    let n = 0, ok = 0
+    for (let k = 0; k < 30; k++) {
+      const m = skirmishMap({ biome: SK_BIOMES[k % 3], n: k }), at = [...m.points.filter(p => !p.base), ...m.goal.targets]
+      if (!S[m.biome] || !at.length) continue
+      n++
+      if (hillsOf(m).some(h => at.some(t => { for (let a = 0; a < 6.28; a += 0.1) { const p = { x: t.x + Math.cos(a) * (rifle + up) / 2, y: t.y + Math.sin(a) * (rifle + up) / 2 }; if (inPoly(p, h)) return true } return false }))) ok++
+    }
+    expect(ok / n).toBeGreaterThan(0.8)
   })
 })
 

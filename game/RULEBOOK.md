@@ -1115,6 +1115,13 @@ Regenerate with `npm run rulebook`.
 - ✓ Hold maps come in two phases: outer objectives first, then a main one shows up, and olive hits back when you take ground
 - ✓ Every map has at least two olive entries, an objective or targets or a road to drive, and a full squad roster
 
+## Skirmish: hills
+
+- ✓ Hills come up to the number set for the ground, and never in towns
+- ✓ Hills are only added: the rest of a code's map is the same with none
+- ✓ No hill covers an objective, the start, an entry, a crossing, a building or a guard, or touches water or a cliff
+- ✓ Some hills have a job: most battles to take a place have one where a rifle outranges its guards
+
 ## Skirmish: the Random button
 
 - ✓ Deals only codes on the checked list, narrowed by ground, goal and difficulty

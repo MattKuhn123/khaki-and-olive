@@ -9,7 +9,7 @@
 // some ways lead into dead ends; olive hits back when khaki takes ground instead of sitting still.
 // Skirmish has NO intentional tricks (Matt 2026-12-14): no wire, mines, traps, pillboxes, flak,
 // rescues or engineers (a Hold map keeps its second-phase objective, Matt's call; mortars and tanks are fine: they are forces). It is forces thrown at each other over open
-// ground, rivers, cliffs, marsh and towns; a defended spot near a bridge just happens.
+// ground, hills, rivers, cliffs, marsh and towns; a defended spot near a bridge just happens.
 //
 // Whether a code is winnable is measured by the bots ahead of time (scripts/skirmish-check.ts):
 // the Random button only deals codes in src/data/skirmish-codes.ts.
@@ -24,6 +24,7 @@ import { dist, mulberry32, segPointDist, type Pt } from '../sim/geom'
 import { gridFor, sectorAt } from '../sim/sectors'
 import { Sim } from '../sim/sim'
 import { customMission } from './custom'
+import { skirmishHills } from './skirmish-hills'
 
 export type SkirmishGoal = 'hold' | 'destroy' | 'escort' | 'survive'
 export const SK_BIOMES: Biome[] = ['desert', 'alpine', 'swamp', 'urban']
@@ -529,7 +530,7 @@ function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = fals
   if (biome === 'urban') tips.push(ut('skBrief.tipTown'))
   if (areas.some(a => a.k === 'marsh') && roads.some(rd => areas.some(a => a.k === 'marsh' && rd.some(p => inPoly(a.pts, p))))) tips.push(ut('skBrief.tipMarsh'))
   const seedN = hash(biomeNo(biome), c.n)
-  return {
+  const map: CustomMap = {
     id: skirmishId(c),
     name: ut('skNames.operation', { name: opName }),
     sub: pick(r, nameList(placeNames[biome]())),
@@ -550,6 +551,9 @@ function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = fals
     seeds: { map: seedN % 100000, ground: (seedN >>> 7) % 100000 },
     ...withCarnage(garrisons, olive, S, easy ? 120 : hard ? 90 : 100),
   }
+  // hills last, on their own dice: the rest of a code's map stays as it was before there were any
+  for (const pts of skirmishHills(map, mulberry32(hash(biomeNo(biome), c.n, 61)))) areas.push({ k: 'hill', pts })
+  return map
 }
 
 /** Carnage medal marks from how many olive the map holds and sends (10 points a man, 30 a tank).

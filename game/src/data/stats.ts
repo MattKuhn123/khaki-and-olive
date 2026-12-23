@@ -328,7 +328,8 @@ export const STATS = {
   marsh: { men: 0.55, tank: 0.2, pathCost: 1.8, tankPathCost: 6, hitChance: 1.3 },
   // High ground (hills, and the top edge of a cliff): whoever stands on it, either side, sees and shoots further.
   // reach: sight and weapon range x this; clifftop: how far back from a cliff's edge still counts, in px.
-  highGround: { reach: 1.25, clifftop: 90 },
+  // skirmish: how many hills a Skirmish map gets on each ground, if there's room (0: none).
+  highGround: { reach: 1.25, clifftop: 90, skirmish: { desert: 7, alpine: 14, swamp: 7, urban: 0 } },
   // Buildings marked "can be entered": a squad inside shoots out through the windows.
   // hitChance: what a shot from outside at a man inside is worth (x); blast and burn: men inside
   // take this much more from shells, rockets and flames, so flamers and tanks clear houses.
