@@ -3,7 +3,7 @@
 // reaches the phone on the next launch; the saved copy is only used when offline
 // (or when the network takes too long). Fonts and icons come from the saved copy first.
 // Progress lives in localStorage and is never touched here.
-const CACHE = 'kao-play-v2'
+const CACHE = 'kao-cobalt-92f8b687'
 const SHELL = ['./', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png']
 const WAIT_MS = 4000
 
@@ -11,7 +11,7 @@ self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()))
 })
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('kao-play-') && k !== CACHE).map(k => caches.delete(k))))
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('kao-cobalt-') && k !== CACHE).map(k => caches.delete(k))))
     .then(() => self.clients.claim()))
 })
 

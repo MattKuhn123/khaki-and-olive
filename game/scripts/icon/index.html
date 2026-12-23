@@ -1,5 +1,9 @@
 <!doctype html>
 <html><body style="margin:0;background:#333">
-<!-- Draws the app icon with the game's own figure code. Run: node scripts/make-icons.mjs -->
-<script type="module" src="./icon.ts"></script>
+<!-- Draws the app icon with the game's own figure code. Run: node scripts/make-icons.mjs
+     A pack draws its own in <pack>.ts beside this page (?pack=<pack>). -->
+<script type="module">
+const pack = new URLSearchParams(location.search).get('pack')
+import(`./${pack || 'icon'}.ts`)
+</script>
 </body></html>
