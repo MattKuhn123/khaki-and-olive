@@ -81,7 +81,7 @@ The list of labs lives in [`game/src/data/pages.ts`](game/src/data/pages.ts).
 `/units/`. Every unit as a recipe: body, weapon and how it fires, numbers, traits, call-in timer, and its look (gear, weapon style, pose). Army look sets both sides' colours (body, helmet, weapon, straps, pack) and how strong the light, shade and bold edge are. Make a new unit or change one and watch it fight with the real game.
 
 - **Words**: each unit's name, plural, and the radio lines when it arrives, is spotted or is lost. **Strong against** ticks drive the threat radio and which unit the bots pick as a counter.
-- **Fight rules**: the numbers every unit shares (hit chances, cover, stray rounds, friendly fire switch).
+- **Fight rules**: the numbers every unit shares (hit chances, cover, stray rounds, friendly fire switch), how strong enterable buildings and pillboxes are, and how wide a gap opens in barbed wire and tank traps.
 - **Test fight**: pit any two armies against each other 20 times, with powers to drop.
 - **Gear maker**: every weapon, hat, pack, strap, tank part and map prop is a list of shapes. Drag points on the big grid, add and recolour shapes, save as a new piece.
 - Writes `stats.ts`, `look.ts`, `gear.ts`, `props.ts`.
@@ -91,7 +91,7 @@ The list of labs lives in [`game/src/data/pages.ts`](game/src/data/pages.ts).
 `/maps/`. Missions are made here. Pick a mission or make a new one, then:
 
 - paint ground (roads, rivers with fords and bridges, marsh, lakes, hills, cliffs, town), drop buildings, cover, props, barbed wire, tank traps, minefields, gates, pillboxes, flak guns and allies;
-- **high ground**: whoever stands on a hill or along the top of a cliff, either side, sees and shoots further. How much further, and how deep a clifftop is, are the High ground sliders under Fight rules in the units lab (`highGround` in `stats.ts`);
+- **high ground**: whoever stands on a hill or along the top of a cliff, either side, sees and shoots further and aims better. How much, and how deep a clifftop is, are the High ground sliders under Fight rules in the units lab (`highGround` in `stats.ts`);
 - pick the **time of day** (noon, sunset, dusk or night): looks only, it changes the ground's colours and the shadows, never the rules;
 - place objectives and pick the goal (take and hold, escort a convoy, destroy targets, survive, and more);
 - script the enemy as **when / who / do** steps (waves, squads, attacks): each step is one line on a timeline under Rules > Olive; click it to change it;

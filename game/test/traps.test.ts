@@ -82,7 +82,7 @@ describe('Tank traps', () => {
     for (let i = 0; i < 60 * 60 && !job.done; i++) s.tick()
     expect(job.done).toBe(true)
     expect(s.world.pointBlocked(job.x, 300, true)).toBe(false)
-    expect(s.world.pointBlocked(job.x + STATS.traps.gap * 3, 300, true)).toBe(true)
+    for (const j of s.jobs) if (j.k === 'traps' && j !== job) expect(s.world.pointBlocked(j.x, j.y, true)).toBe(true)
     expect(s.jobs.filter(j => j.k === 'traps' && j.done).length).toBe(1)
     const tank = place(s, 'khaki', ['tank'], 200, 420)
     s.sectorOrder(tank, 'defend', north, true)
@@ -90,8 +90,10 @@ describe('Tank traps', () => {
     expect(tank.members[0].y).toBeLessThan(290)
   })
   it(`a convoy halts when tank traps stand across its road ${STATS.traps.stop} px ahead of a truck, and rolls on once engineers blow them`, () => {
+    // three stretches, the middle one square across the road
+    const half = STATS.traps.gap * 1.5
     const s = sim({
-      lines: [{ k: 'road', w: 18, pts: P([[425, 580], [425, 20]]) }, { k: 'traps', w: 16, pts: P([[350, 300], [550, 300]]) }],
+      lines: [{ k: 'road', w: 18, pts: P([[425, 580], [425, 20]]) }, { k: 'traps', w: 16, pts: P([[425 - half, 300], [425 + half, 300]]) }],
       goal: { type: 'escort', survive: 6000, road: 0, trucks: 1, need: 1, targets: [] },
     })
     const cv = s.ms.convoy as Convoy, lead = cv.lead()!

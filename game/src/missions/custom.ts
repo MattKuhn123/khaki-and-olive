@@ -562,7 +562,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
         const rivers = m.lines.some(l => l.k === 'river') || m.areas.some(a => a.k === 'water'), ravines = m.lines.some(l => l.k === 'ravine')
         if (rivers || ravines) out.push(`${rivers && ravines ? 'Deep water and ravines stop' : rivers ? 'Deep water stops' : 'Ravines stop'} everyone. Cross at the fords and bridges.${rivers ? ' Wading a ford is slow, and you are easier to hit.' : ''}`)
         if (m.lines.some(l => l.k === 'cliff')) out.push('Nobody climbs the cliffs. Go round them; you can still shoot over.')
-        if (m.lines.some(l => l.k === 'cliff') || m.areas.some(a => a.k === 'hill')) out.push('Men and tanks on a hill or a clifftop see and shoot further. So does the enemy.')
+        if (m.lines.some(l => l.k === 'cliff') || m.areas.some(a => a.k === 'hill')) out.push('Men and tanks on a hill or a clifftop see and shoot further, and aim better. So does the enemy.')
         if (m.lines.some(l => l.k === 'wire')) out.push('Men can\'t get through barbed wire. Drive a tank or truck over it to flatten a gap, or send engineers to cut one.')
         if (m.lines.some(l => l.k === 'traps')) out.push(`Tanks and trucks can't get through tank traps${g === 'escort' ? ', and the convoy stops at them' : ''}. Men walk through. Send engineers to blow a gap.`)
         if (m.areas.some(a => a.k === 'marsh')) out.push('Marsh bogs men down and nearly stops tanks, and makes both easier to hit. Roads across it are fine.')

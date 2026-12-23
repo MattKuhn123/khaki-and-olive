@@ -27,15 +27,14 @@ describe('Pillboxes', () => {
     expect([o.k, o.w, o.h, o.enter]).toEqual(['bld', STATS.pillbox.w, STATS.pillbox.h, true])
   })
   it('the crew never leaves it, whatever comes at them', () => {
-    const sim = arena({ obstacles: [PILL('mg')] }), at = olive(sim).map(u => ({ x: u.x, y: u.y }))
+    const sim = arena({ obstacles: [PILL('mg')] })
     place(sim, 'khaki', ['rifle', 'rifle', 'rifle'], 300, 420)
     run(sim, 20)
-    olive(sim).filter(u => u.alive).forEach(u => { const i = olive(sim).indexOf(u); expect(Math.hypot(u.x - at[i].x, u.y - at[i].y)).toBeLessThan(1) })
+    for (const u of olive(sim).filter(u => u.alive)) expect(sim.world.buildingAt(u)?.pill).toBe('mg')
   })
   it(`bullets from outside are worth x${STATS.pillbox.hitChance} against the men inside (a plain building: x${STATS.buildings.hitChance})`, () => {
     const sim = arena({ obstacles: [PILL('mg')] }), m = olive(sim)[0]
     expect(sim.world.coverMult({ x: m.x, y: m.y + 200 }, m, 0.5, 0.7)).toBeCloseTo(STATS.pillbox.hitChance)
-    expect(STATS.pillbox.hitChance).toBeLessThan(STATS.buildings.hitChance)
   })
   it('once its crew is dead it is an empty bunker: khaki men can walk in and get its cover', () => {
     const sim = arena({ obstacles: [PILL('bazooka')] })

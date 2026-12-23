@@ -946,7 +946,7 @@ export class Sim {
   private wadingMult(u: Unit) { return this.wading(u) ? STATS.marsh.hitChance : 1 }
   private hitChance(s: Unit, t: Unit, d: number, coverOK = true) {
     const W = STATS.weapons[s.weapon]
-    // high ground adds reach, not aim: shots past the weapon's own range are as good as its longest ones
+    // shots past the weapon's own range (from high ground) are as good as its longest ones, before the better aim up there
     let p = (W.accuracy ?? 1) * (1 - (W.falloff ?? 0) * Math.pow(Math.min(1, d / W.range), 1.2))
     if (!t.armored) p *= W.vsSoftAccuracy ?? 1
     if (s.moving) p *= STATS.movingShooter
@@ -954,6 +954,7 @@ export class Sim {
     if (coverOK) p *= this.world.coverMult(s, t, STATS.coverHard, STATS.coverScrub)
     if (t.moving) p *= STATS.movingTarget
     p *= rowOf(t.kind).profile * this.scaleOf(t) * this.wadingMult(t)
+    if (this.world.onHigh(s)) p *= STATS.highGround.aim
     return p
   }
   private shoot(s: Unit, t: Unit) {

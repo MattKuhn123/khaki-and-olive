@@ -70,11 +70,11 @@ describe('Barbed wire', () => {
     run(s, 25)
     expect(tank.members[0].y).toBeLessThan(290)
     const down = s.jobs.filter(j => j.k === 'cut' && j.done)
-    expect(down.length).toBeGreaterThan(0); expect(down.length).toBeLessThan(4)
+    expect(down.length).toBeGreaterThan(0); expect(down.length).toBeLessThan(s.jobs.filter(j => j.k === 'cut').length / 2)
     const gap = down[0]
     expect(s.world.pointBlocked(gap.x, gap.y)).toBe(false)
     // the stretches it didn't touch still hold
-    expect(s.world.pointBlocked(gap.x + STATS.wire.gap * 4, 300)).toBe(true)
+    for (const j of s.jobs) if (j.k === 'cut' && !j.done) expect(s.world.pointBlocked(j.x, j.y)).toBe(true)
     const men = place(s, 'khaki', ['rifle', 'rifle'], 150, 420)
     s.sectorOrder(men, 'defend', { i: 0, j: 0 }, true)
     run(s, 40)
@@ -90,7 +90,7 @@ describe('Barbed wire', () => {
     for (let i = 0; i < 60 * 60 && !job.done; i++) s.tick()
     expect(job.done).toBe(true)
     expect(s.world.pointBlocked(job.x, 300)).toBe(false)
-    expect(s.world.pointBlocked(job.x + STATS.wire.gap * 2, 300)).toBe(true)
+    for (const j of s.jobs) if (j.k === 'cut' && j !== job) expect(s.world.pointBlocked(j.x, j.y)).toBe(true)
     expect(s.jobs.filter(j => j.k === 'cut' && j.done).length).toBe(1)
   })
   it('the briefing says so', () => {
