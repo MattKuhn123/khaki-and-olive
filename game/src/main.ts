@@ -870,11 +870,7 @@ function placeRadio() { const r = $('radio'), onMap = radioHome(phoneQ()) === 'm
   if (r.parentElement !== home) { if (onMap) home.insertBefore(r, b); else home.appendChild(r); uiRadio() } }
 placeRadio(); window.addEventListener('resize', () => { placeRadio(); uiRadio() })
 fitVV(); window.addEventListener('resize', fitVV); window.visualViewport?.addEventListener('resize', fitVV)
-function closeBrief() {
-  $('brief').hidden = true
-  openQM()
-}
-$('beginBtn').addEventListener('click', () => { if (document.querySelector('#brief .manual-mode') && bPage < B_PAGES - 1) briefShow(bPage + 1); else closeBrief() })
+$('beginBtn').addEventListener('click', () => { if (document.querySelector('#brief .manual-mode') && bPage < B_PAGES - 1) briefShow(bPage + 1); else startGame(loadout) })
 const fileNo = (M: MissionDef) => { const c = CAMPAIGNS.findIndex(c => c.slots.some(s => 'mission' in s && s.mission === M.id)); return c < 0 ? null : c }
 function where(M: MissionDef) {
   for (const c of CAMPAIGNS) for (const s of c.slots) if ('mission' in s && s.mission === M.id) return s.where
@@ -968,7 +964,8 @@ if (window.parent === window) {
 }
 $('pfAbandon').addEventListener('click', () => { if (armed('pfAbandon', 'pause.quit')) { $('pf').hidden = true; paused = false; openMissions() } })
 
-// ---------------- quartermaster: requisition form QM-7, a read-only look at what the mission issues ----------------
+// ---------------- quartermaster: requisition form QM-7, a read-only look at what the mission issues.
+// A side page of the briefing (its own button there), never a step on the way to the battle. ----------------
 function openQM() {
   musicStop(); loadout = loadPowers(mission); running = false; $('qm').hidden = false; renderQM()
   if (sim && !phoneQ()) drawBriefMap($('qmMap'), mission, sim, rend.paperGround(), briefingFor(mission).marks) } // the desk layout shows the marked map beside the form
@@ -983,7 +980,8 @@ function renderQM() {
     + ids.map(k => { const S = STATS.specials[k]; return `<div class="qrow"><span><b>${S.label}</b><small>${S.beats}</small></span><span class="iss">${ut('qm.costs', { n: S.cost })}</span></div>` }).join('')
 }
 $('qmDeploy').addEventListener('click', () => startGame(loadout))
-$('qmBack').addEventListener('click', () => { $('qm').hidden = true; $('brief').hidden = false; briefQuick() })
+for (const id of ['qmBack', 'qmPrev']) $(id).addEventListener('click', () => { $('qm').hidden = true; $('brief').hidden = false; briefQuick() })
+$('bQM').addEventListener('click', () => { $('brief').hidden = true; openQM() })
 
 // ---------------- title screen: painted scene, opens silent; first press = Theme 5 + title, Start = fade out ----------------
 // the look, words and music come from src/data/title.ts (tuned in /title/)
@@ -1348,8 +1346,7 @@ $('clConfirm').addEventListener('click', () => {
 $('toMissions').addEventListener('click', openMissions); $('endMissions').addEventListener('click', openMissions)
 // a skirmish's report: a fresh map with the same choices, straight to its briefing
 $('skNew').addEventListener('click', () => { const c = dealCode(SKIRMISH_CODES, skFilter, Math.random, skRecent, skTiers()); if (c) { $('end').hidden = true; playSkirmish(c) } })
-const replay = () => { $('end').hidden = true; openQM() }
-$('againBtn').addEventListener('click', replay)
+$('againBtn').addEventListener('click', () => startGame(loadPowers(mission)))
 
 // ---------------- the loop ----------------
 let last = performance.now(), acc = 0, uiT = 0

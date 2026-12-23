@@ -107,7 +107,7 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
 .mcard .best .medal{width:16px;height:16px;margin:0;border-width:1.5px}
 .mcard .best .medal::before{display:none}
 .mcard .swatch{position:absolute;right:-34px;top:-34px;width:80px;height:80px;border-radius:50%;opacity:.3}
-.brief-card:not(.manual-mode) .btabs,.brief-card:not(.manual-mode) .bpage,.brief-card:not(.manual-mode) #bPrev,.brief-card.manual-mode #bQuick,.brief-card.manual-mode #bManual{display:none!important}
+.brief-card:not(.manual-mode) .btabs,.brief-card:not(.manual-mode) .bpage,.brief-card:not(.manual-mode) #bPrev,.brief-card.manual-mode #bQuick,.brief-card.manual-mode #bManual,.brief-card.manual-mode #bQM{display:none!important}
 #bShort h2{margin:8px 0 4px}
 #bShort p{font-size:17px;line-height:1.4;margin:6px 0}
 #bShort .tip{color:var(--khaki);font-size:15px}
@@ -427,7 +427,7 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
     </table></div></section>
     <section class="bpage manual" data-p="2" hidden><h3 data-ui="manual.supportTitle"></h3><p class="sub" data-ui="manual.supportBody"></p><p class="sub" data-ui="manual.aiming"></p><p class="sub" data-ui="manual.flares"></p><div class="tablewrap"><table id="bPowers"></table></div></section>
     </div>
-    <div class="dsr-nav"><button id="bManual" type="button" data-ui="brief.manual"></button><button id="bPrev" type="button" data-ui="brief.prev"></button><button class="go" id="beginBtn" type="button"></button></div>
+    <div class="dsr-nav"><button id="bManual" type="button" data-ui="brief.manual"></button><button id="bQM" type="button" data-ui="brief.quartermaster"></button><button id="bPrev" type="button" data-ui="brief.prev"></button><button class="go" id="beginBtn" type="button"></button></div>
   </div>
 </div>
 
@@ -445,7 +445,7 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
       <div id="qmSquads"></div>
     </div>
     <div class="qm-side" aria-hidden="true"><div class="mapcell"><div class="clipmap"><div class="bmap" id="qmMap"></div></div></div></div>
-    <div class="dsr-nav"><button class="go" id="qmDeploy" type="button" data-ui="qm.deploy"></button></div>
+    <div class="dsr-nav"><button id="qmPrev" type="button" data-ui="brief.prev"></button><button class="go" id="qmDeploy" type="button" data-ui="qm.deploy"></button></div>
   </div>
 </div>
 
