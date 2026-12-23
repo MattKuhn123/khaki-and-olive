@@ -25,19 +25,19 @@ export const MEASURED: Record<string, Measured> = {
     "tier": "hard",
     "win": {
       "grunts": 0,
-      "army": 0,
+      "army": 0.16666666666666666,
       "commander": 1
     },
-    "winTime": 422
+    "winTime": 424
   },
   "c-mudlark": {
     "tier": "medium",
     "win": {
       "grunts": 0,
       "army": 0.8333333333333334,
-      "commander": 0.9166666666666666
+      "commander": 1
     },
-    "winTime": 255
+    "winTime": 234
   },
   "c-spillway": {
     "tier": "medium",
@@ -46,43 +46,43 @@ export const MEASURED: Record<string, Measured> = {
       "army": 1,
       "commander": 0.8333333333333334
     },
-    "winTime": 284
+    "winTime": 291
   },
   "c-brickyard": {
+    "tier": "medium",
+    "win": {
+      "grunts": 0.08333333333333333,
+      "army": 1,
+      "commander": 1
+    },
+    "winTime": 279
+  },
+  "c-wellhead": {
+    "tier": "hard",
+    "win": {
+      "grunts": 0,
+      "army": 0.4166666666666667,
+      "commander": 0.9166666666666666
+    },
+    "winTime": 397
+  },
+  "c-tripwire": {
+    "tier": "hard",
+    "win": {
+      "grunts": 0.08333333333333333,
+      "army": 0.75,
+      "commander": 0.8333333333333334
+    },
+    "winTime": 383
+  },
+  "c-lantern": {
     "tier": "medium",
     "win": {
       "grunts": 0,
       "army": 1,
       "commander": 1
     },
-    "winTime": 265
-  },
-  "c-wellhead": {
-    "tier": "hard",
-    "win": {
-      "grunts": 0,
-      "army": 0.5,
-      "commander": 0.9166666666666666
-    },
-    "winTime": 380
-  },
-  "c-tripwire": {
-    "tier": "medium",
-    "win": {
-      "grunts": 0.08333333333333333,
-      "army": 0.8333333333333334,
-      "commander": 0.9166666666666666
-    },
-    "winTime": 480
-  },
-  "c-lantern": {
-    "tier": "medium",
-    "win": {
-      "grunts": 0,
-      "army": 0.9166666666666666,
-      "commander": 0.9166666666666666
-    },
-    "winTime": 453
+    "winTime": 455
   },
   "c-undertow": {
     "tier": "medium",
@@ -91,23 +91,23 @@ export const MEASURED: Record<string, Measured> = {
       "army": 1,
       "commander": 0.9166666666666666
     },
-    "winTime": 283
+    "winTime": 273
   },
   "c-breakwire": {
     "tier": "hard",
     "win": {
       "grunts": 0,
-      "army": 0.5833333333333334,
+      "army": 0.4166666666666667,
       "commander": 1
     },
-    "winTime": 268
+    "winTime": 279
   },
   "c-turnstile": {
     "tier": "medium",
     "win": {
       "grunts": 0,
       "army": 0.9166666666666666,
-      "commander": 1
+      "commander": 0.9166666666666666
     },
     "winTime": 420
   },
@@ -115,36 +115,36 @@ export const MEASURED: Record<string, Measured> = {
     "tier": "medium",
     "win": {
       "grunts": 0,
-      "army": 1,
+      "army": 0.9166666666666666,
       "commander": 1
     },
-    "winTime": 527
+    "winTime": 567
   },
   "c-stopwatch": {
     "tier": "too hard",
     "win": {
       "grunts": 0,
-      "army": 0.25,
-      "commander": 0.75
+      "army": 0.3333333333333333,
+      "commander": 0.6666666666666666
     }
   },
   "c-gully": {
     "tier": "hard",
     "win": {
       "grunts": 0,
-      "army": 0.25,
+      "army": 0.4166666666666667,
       "commander": 1
     },
-    "winTime": 316
+    "winTime": 273
   },
   "c-alleycat": {
     "tier": "medium",
     "win": {
-      "grunts": 0.08333333333333333,
+      "grunts": 0,
       "army": 1,
       "commander": 1
     },
-    "winTime": 464
+    "winTime": 466
   },
   "c-kingfisher": {
     "tier": "hard",
@@ -153,7 +153,7 @@ export const MEASURED: Record<string, Measured> = {
       "army": 0,
       "commander": 1
     },
-    "winTime": 382
+    "winTime": 381
   },
   "c-stampede": {
     "tier": "easy",
@@ -171,7 +171,7 @@ export const MEASURED: Record<string, Measured> = {
       "army": 0,
       "commander": 1
     },
-    "winTime": 263
+    "winTime": 258
   },
   "c-reveille": {
     "tier": "easy",
@@ -180,6 +180,6 @@ export const MEASURED: Record<string, Measured> = {
       "army": 1,
       "commander": 1
     },
-    "winTime": 116
+    "winTime": 104
   }
 }
