@@ -16,9 +16,20 @@ export const PACK_NAME = /^[a-z][a-z0-9]{1,19}$/
 /** The key a save is kept under in a pack. */
 export function packKey(key: string, pack = PACK): string { return pack && key.startsWith('kao') ? `kao@${pack}:${key}` : key }
 
-if (PACK && typeof Storage !== 'undefined') {
-  const S = Storage.prototype, get = S.getItem, set = S.setItem, del = S.removeItem
-  S.getItem = function (k: string) { return get.call(this, packKey(String(k))) }
-  S.setItem = function (k: string, v: string) { set.call(this, packKey(String(k)), v) }
-  S.removeItem = function (k: string) { del.call(this, packKey(String(k))) }
+/** The other way round, for listing saves: the key as the game knows it, or null for a save that belongs to another pack or the army men game. */
+export function ownKey(raw: string | null, pack = PACK): string | null {
+  if (raw === null || !pack || !raw.startsWith('kao')) return raw
+  const mine = `kao@${pack}:`
+  return raw.startsWith(mine) ? raw.slice(mine.length) : null
 }
+
+/** Makes a storage read, write, remove and list only this pack's saves. */
+export function keepApart(S: Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key'>, pack: string) {
+  const get = S.getItem, set = S.setItem, del = S.removeItem, key = S.key
+  S.getItem = function (k: string) { return get.call(this, packKey(String(k), pack)) }
+  S.setItem = function (k: string, v: string) { set.call(this, packKey(String(k), pack), v) }
+  S.removeItem = function (k: string) { del.call(this, packKey(String(k), pack)) }
+  S.key = function (i: number) { return ownKey(key.call(this, i), pack) }
+}
+
+if (PACK && typeof Storage !== 'undefined') keepApart(Storage.prototype, PACK)

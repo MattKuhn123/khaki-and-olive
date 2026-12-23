@@ -1,5 +1,6 @@
 // Backing up campaign progress: a code you copy out and paste back in on another device.
 // Whatever is pasted is untrusted, so these rules also cover bad and hostile input.
+import { keepApart } from '../src/ui/pack'
 import { describe, expect, it } from 'vitest'
 import { applyProgress, clearProgress, CODE_MAX, CODE_PREFIX, exportCode, parseCode, readProgress, type Store } from '../src/sim/progress-code'
 
@@ -65,5 +66,17 @@ describe('Progress backup code', () => {
     expect([...s.m.keys()].sort()).toEqual(['kao-sharp', 'kao2-campaignlab', 'kao2-maplab', 'kao2-plans', 'kao2-replays'])
     expect(readProgress(s)).toEqual({ best: {}, tips: {} })
     expect(clearProgress(s)).toBe(0)
+  })
+
+  it('in a pack, clearing and backing up reach that pack\'s own saves, and never the army men game\'s or another pack\'s', () => {
+    const s = store({ 'kao@cobalt:kao2-best-a': win, 'kao@cobalt:kao2-tips': '{"flare":1}', 'kao@cobalt:kao-sharp': 'fast', 'kao2-best-army': win, 'kao@scifi:kao2-best-b': win })
+    keepApart(s, 'cobalt')
+    expect(Object.keys(readProgress(s).best)).toEqual(['a'])
+    const code = parseCode(exportCode(s))
+    expect(code.ok && code.missions).toBe(1)
+    expect(clearProgress(s)).toBe(1)
+    expect([...s.m.keys()].sort()).toEqual(['kao2-best-army', 'kao@cobalt:kao-sharp', 'kao@scifi:kao2-best-b'])
+    if (code.ok) applyProgress(s, code.progress)
+    expect(s.m.has('kao@cobalt:kao2-best-a')).toBe(true)
   })
 })
