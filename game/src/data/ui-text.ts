@@ -312,6 +312,7 @@ export const UI = {
     eyebrowFieldTest: '{biome} · Field test',
     eyebrow: 'Chapter {num} · {tab}',
     stamp: 'Orders',
+    tabScreen: 'Screen',
     tabUnits: 'Units',
     tabOrders: 'Controls',
     tabSupport: 'Support',
@@ -322,8 +323,13 @@ export const UI = {
     next: 'Next ›',
     tip: 'Tip: {tip}',
   },
-  /** The manual: the Units, Orders and Support pages (in the briefing and under Pause > How to Play). */
+  /** The manual: the Screen, Units, Orders and Support pages (in the briefing and under Pause > How to Play). */
   manual: {
+    screenReserves: '**Reserves.** New squads use these up.',
+    screenSquads: '**Your squads.** One dot per man.',
+    screenNext: '**On the way.** The next squads, and how long they take.',
+    screenPoints: '**Support points.** Earned by fighting.',
+    screenPowers: '**Support.** ★ is the cost in points.',
     unitsTitle: 'Units',
     unitHead: 'Unit',
     counterHead: 'Counters',

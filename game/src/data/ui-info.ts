@@ -201,13 +201,14 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
     lines: {
       back: 'Top left, back to the operations', backSkirmish: 'Top left, in a skirmish',
       eyebrowFieldTest: ['Top right, a map no campaign lists', 'biome'], eyebrow: ['Top right, a campaign mission', 'num', 'tab'],
-      stamp: 'Red stamp on the folder', tabUnits: 'Manual tab', tabOrders: 'Manual tab', tabSupport: 'Manual tab',
+      stamp: 'Red stamp on the folder', tabScreen: 'Manual tab', tabUnits: 'Manual tab', tabOrders: 'Manual tab', tabSupport: 'Manual tab',
       manual: 'Bottom left of the quick view, opens the manual', quartermaster: 'Between How to Play and Okay, opens the requisition form', prev: 'Bottom left in the manual and on the requisition form', okay: 'Bottom right (quick view and last manual page)', next: 'Bottom right on the first manual pages', tip: ['Line under the mission text', 'tip'],
     },
   },
   manual: {
-    title: 'Manual', note: 'The Units, Orders and Support pages, in the briefing and under Pause > How to Play. {tap} and {drag on} turn into click and right-drag on on a laptop; **stars** make bold.',
+    title: 'Manual', note: 'The Screen, Units, Orders and Support pages, in the briefing and under Pause > How to Play. {tap} and {drag on} turn into click and right-drag on on a laptop; **stars** make bold.',
     lines: {
+      screenReserves: 'Screen page, beside its number', screenSquads: 'Screen page, beside its number', screenNext: 'Screen page, beside its number', screenPoints: 'Screen page, beside its number', screenPowers: 'Screen page, beside its number',
       unitsTitle: 'Units page heading', unitHead: 'Table heading', counterHead: 'Table heading', rifleName: 'Table row', rifleCounters: 'Table row', mgName: 'Table row', mgCounters: 'Table row',
       bazookaName: 'Table row', bazookaCounters: 'Table row', tankName: 'Table row', tankCounters: 'Table row', flameName: 'Table row', flameCounters: 'Table row',
       reinforcements: ['Under the units table', 'Tap'],

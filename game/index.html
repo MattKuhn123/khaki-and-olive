@@ -144,7 +144,7 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
 .btab{min-width:0;font:600 12px var(--f-body);letter-spacing:.06em;text-transform:uppercase;background:var(--panel-2);color:var(--muted);border:1px solid var(--line);border-radius:3px;padding:7px 8px;cursor:pointer}
 .btab[aria-selected="true"]{background:var(--khaki);color:var(--ink);border-color:var(--khaki)}
 .cardbody{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding:4px 16px 14px}
-.bpage h3{margin:10px 0 4px;font:400 17px var(--f-display);color:var(--khaki);letter-spacing:.03em}
+.bpage>h3{margin:10px 0 4px;font:400 17px var(--f-display);color:var(--khaki);letter-spacing:.03em}
 .bnav{flex:none;display:flex;justify-content:space-between;gap:8px;padding:10px 16px 12px;border-top:1px solid var(--line)}
 .bnav .go{margin:0;padding:8px 14px;font-size:15px}
 .bnav .ghost{background:transparent;color:var(--muted);border:1px solid var(--line)}
@@ -335,6 +335,18 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
   .squads.compact .pip{width:4.5px;height:4.5px}
 }
 @media (max-width:380px){.squads.compact .squad:not(.allcard) .sq-name{font-size:11px;letter-spacing:0;gap:3px}.squads.compact .sq-name .uico{width:14px!important;height:14px!important}}
+/* How to Play's Screen page: a small copy of this screen, numbered (src/ui/screen-pic.ts) */
+.scr-pic{position:relative;margin:10px 0 12px}
+.scr-pic .app{position:absolute;top:0;height:auto;transform-origin:0 0;padding:10px;border-radius:6px;background:var(--table);color:var(--text);font-family:var(--f-body);pointer-events:none}
+.scr-pic .mapwrap{min-height:96px}
+.scr-pic .mapwrap canvas{position:absolute;inset:0;width:100%;height:100%}
+.scr-pic aside{overflow:visible}
+.scr-n{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--alert);color:var(--ink);border:2px solid var(--paper);font:700 12px/1 var(--f-body);flex:none}
+.scr-pic .scr-n{position:absolute;transform:translate(-45%,-45%)}
+.scr-pic .scr-n.right{transform:translate(-12%,-45%)}
+.scr-list{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.scr-list li{display:flex;gap:8px;align-items:center}
+@media (min-width:821px){.scr-list{grid-template-columns:1fr 1fr;gap:8px 20px;max-width:860px;margin:0 auto}}
 /* HUD lab switches (src/data/hud.ts, applied by src/ui/hud-apply.ts) */
 .hud-no-brand .brand,.hud-no-speed #speedBtn,.hud-no-chips .chips,.hud-no-zoom .mapctl,.hud-no-all .allcard,.hud-no-pips .squad .pips,.hud-no-act .squad .sq-order,.hud-no-counter .cb .sub{display:none!important}
 .hud-lbl-short .cb .nm.s,.hud-lbl-full .cb .nm.f{display:block}
@@ -410,8 +422,9 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
         <div class="mapcell"><div class="clipmap"><div class="bmap" id="bMap"></div></div></div>
         <div class="typed borders" id="bOrders"></div>
       </section>
-      <div class="btabs" id="bTabs" role="tablist"><button class="btab" type="button" role="tab" data-p="0" aria-selected="true" data-ui="brief.tabUnits"></button><button class="btab" type="button" role="tab" data-p="1" aria-selected="false" data-ui="brief.tabOrders"></button><button class="btab" type="button" role="tab" data-p="2" aria-selected="false" data-ui="brief.tabSupport"></button></div>
-    <section class="bpage manual" data-p="0"><h3 data-ui="manual.unitsTitle"></h3><div class="tablewrap"><table>
+      <div class="btabs" id="bTabs" role="tablist"><button class="btab" type="button" role="tab" data-p="0" aria-selected="true" data-ui="brief.tabScreen"></button><button class="btab" type="button" role="tab" data-p="1" aria-selected="false" data-ui="brief.tabUnits"></button><button class="btab" type="button" role="tab" data-p="2" aria-selected="false" data-ui="brief.tabOrders"></button><button class="btab" type="button" role="tab" data-p="3" aria-selected="false" data-ui="brief.tabSupport"></button></div>
+    <section class="bpage" data-p="0"><div class="scr-pic" id="scrPic" aria-hidden="true"></div><div class="manual"><ol class="scr-list" id="scrList"></ol></div></section>
+    <section class="bpage manual" data-p="1" hidden><h3 data-ui="manual.unitsTitle"></h3><div class="tablewrap"><table>
       <tr><th data-ui="manual.unitHead"></th><th data-ui="manual.counterHead"></th></tr>
       <tr><td data-ui="manual.rifleName"></td><td data-ui="manual.rifleCounters"></td></tr>
       <tr><td data-ui="manual.mgName"></td><td data-ui="manual.mgCounters"></td></tr>
@@ -419,7 +432,7 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
       <tr><td data-ui="manual.tankName"></td><td data-ui="manual.tankCounters"></td></tr>
       <tr><td data-ui="manual.flameName"></td><td data-ui="manual.flameCounters"></td></tr>
     </table></div><p class="sub" data-ui="manual.reinforcements"></p><p class="sub" data-ui="manual.crates"></p></section>
-    <section class="bpage manual" data-p="1" hidden><h3 data-ui="manual.ordersTitle"></h3><div class="tablewrap"><table class="orders">
+    <section class="bpage manual" data-p="2" hidden><h3 data-ui="manual.ordersTitle"></h3><div class="tablewrap"><table class="orders">
       <tr><th data-ui="manual.doesHead"></th><th data-ui="manual.howHead"></th></tr>
       <tr><td data-ui="manual.selOneWhat"></td><td data-ui="manual.selOneHow"></td></tr>
       <tr><td data-ui="manual.selAreaWhat"></td><td data-ui="manual.selAreaHow"></td></tr>
@@ -432,7 +445,7 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
       <tr><td data-ui="manual.panWhat"></td><td data-ui="manual.panHow"></td></tr>
       <tr><td data-ui="manual.zoomWhat"></td><td data-ui="manual.zoomHow"></td></tr>
     </table></div></section>
-    <section class="bpage manual" data-p="2" hidden><h3 data-ui="manual.supportTitle"></h3><p class="sub" data-ui="manual.supportBody"></p><p class="sub" data-ui="manual.aiming"></p><p class="sub" data-ui="manual.flares"></p><div class="tablewrap"><table id="bPowers"></table></div></section>
+    <section class="bpage manual" data-p="3" hidden><h3 data-ui="manual.supportTitle"></h3><p class="sub" data-ui="manual.supportBody"></p><p class="sub" data-ui="manual.aiming"></p><p class="sub" data-ui="manual.flares"></p><div class="tablewrap"><table id="bPowers"></table></div></section>
     </div>
     <div class="dsr-nav"><button id="bManual" type="button" data-ui="brief.manual"></button><button id="bQM" type="button" data-ui="brief.quartermaster"></button><button id="bPrev" type="button" data-ui="brief.prev"></button><button class="go" id="beginBtn" type="button"></button></div>
   </div>

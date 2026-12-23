@@ -8,6 +8,7 @@ import { BIOMES } from './data/biomes'
 import { AUD, audioInit, cycleLevel, cycleMusic, LEV, MUS, musicAnalyser, musicFadeOut, musicOutro, musicSting, musicStop, musicTheme, musicTick, musicTitle, radioAlarm, radioTag, radioVoice, sfx, toggleSound } from './audio/audio'
 import { ACT_LABEL, LINES, speaker } from './data/lines'
 import { applyUiText, ut, utHtml } from './data/ui-text'
+import { mountScreenPic } from './ui/screen-pic'
 import { hasEngineers, jobAt } from './sim/jobs'
 import { powerText } from './data/powers'
 import { STATS, type PowerId, type SpecialId } from './data/stats'
@@ -405,9 +406,9 @@ function ui() {
   }
   const cue = armedPower ? powerText(armedPower).hint : wheelHint
   if (cue !== radioCue) { radioCue = cue; uiRadio() }
-  const chip = (txt: string, own: string) => `<span class="chip" data-own="${own}">${txt}</span>`
+  const chip = (txt: string, own: string, hud = '') => `<span class="chip" data-own="${own}"${hud && ` data-hud="${hud}"`}>${txt}</span>`
   $('chips').innerHTML = (hud.top.objectiveChips ? mission.hud(sim).map(c => chip(c.text, c.own)).join('') : '')
-    + chip(ut('top.reserves', { n: sim.reserves }), sim.reserves < Math.min(...sim.slots.map(sl => sim!.costOf(sl.id)), 99) ? 'alert' : 'khaki')
+    + chip(ut('top.reserves', { n: sim.reserves }), sim.reserves < Math.min(...sim.slots.map(sl => sim!.costOf(sl.id)), 99) ? 'alert' : 'khaki', 'reserves')
   // phones: the chips' strip never gives a row back during a battle, so the map under it keeps its size
   const cb = $('chips'); if (phone && cb.offsetHeight > chipsTall) { chipsTall = cb.offsetHeight; cb.style.minHeight = chipsTall + 'px' }
   const t = Math.floor(sim.t); if (!theater) $('clock').textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
@@ -888,6 +889,7 @@ document.querySelectorAll<HTMLElement>('.btab').forEach(el => el.addEventListene
 $('bManual').addEventListener('click', () => briefShow(0))
 $('bPrev').addEventListener('click', () => (bPage ? briefShow(bPage - 1) : briefQuick()))
 applyUiText()
+mountScreenPic($('scrPic'), $('scrList'), () => { if (sim) rend.render({ squads: selSquads(), all: allSel }, armedPower) })
 // {tap} and {drag on} in the static screens become this device's words, keeping a capital where there was one
 for (const [sel, word] of [['.tap-word', tapWord()], ['.order-word', ut(touchUI ? 'device.dragOn' : 'device.rightDragOn')]]) document.querySelectorAll(sel).forEach(el => { el.textContent = /^[A-Z]/.test(el.textContent!) ? capFirst(word) : word })
 document.querySelectorAll<HTMLElement>('[data-stat]').forEach(el => { el.textContent = String(el.dataset.stat!.split('.').reduce((o: any, k) => o?.[k], STATS)) })
