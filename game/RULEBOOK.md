@@ -858,6 +858,7 @@ Regenerate with `npm run rulebook`.
 ## A pack's soundtrack
 
 - ✓ Every Cobalt & Crimson mission and its title screen name a song the pack has
+- ✓ Cobalt & Crimson opens and closes on its own music, not the army men game's
 
 ## A pack as an installed app
 

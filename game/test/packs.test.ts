@@ -12,8 +12,11 @@ import { issueFor, packEdit } from '../src/ui/lab-send'
 import { overlay } from '../src/data/overlay'
 import { LINES_CHANGES, UI_CHANGES } from '../src/data/pack-words'
 import { MAPS as COBALT_MAPS } from '../src/packs/cobalt/maps'
-import { THEMES as COBALT_SONGS } from '../src/packs/cobalt/songs'
+import { STINGS as COBALT_STINGS, THEMES as COBALT_SONGS } from '../src/packs/cobalt/songs'
 import { TITLE as COBALT_TITLE } from '../src/packs/cobalt/title'
+import { ENDING as COBALT_ENDING } from '../src/packs/cobalt/ending'
+import { STINGS, THEMES } from '../src/data/songs'
+import { TITLE } from '../src/data/title'
 import { labNavHtml, packPath } from '../src/ui/lab-nav'
 
 const fresh = () => {
@@ -91,6 +94,11 @@ describe('A pack\'s soundtrack', () => {
   it('every Cobalt & Crimson mission and its title screen name a song the pack has', () => {
     for (const m of COBALT_MAPS.custom) expect(COBALT_SONGS[m.music!], m.id).toBeTruthy()
     expect(COBALT_SONGS[COBALT_TITLE.music.theme]).toBeTruthy()
+    expect(COBALT_SONGS[COBALT_ENDING.music.theme]).toBeTruthy()
+  })
+  it('Cobalt & Crimson opens and closes on its own music, not the army men game\'s', () => {
+    expect(COBALT_SONGS[COBALT_TITLE.music.theme].hash).not.toBe(THEMES[TITLE.music.theme].hash)
+    for (const k of ['victory', 'defeat'] as const) expect(COBALT_STINGS[k].hash).not.toBe(STINGS[k].hash)
   })
 })
 
