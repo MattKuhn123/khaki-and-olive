@@ -1,11 +1,12 @@
 // The dossier screens' pieces: the briefing map with its grease-pencil marks.
 // The map is the mission's own painted ground, shrunk, with the sector grid and the
 // objectives on it; the marks (src/data/briefings.ts) are an SVG drawn over it.
+import { THEME } from '../data/theme'
 import { BRIEFINGS, type Briefing, type Mark } from '../data/briefings'
 import type { MissionDef } from '../missions/types'
 import type { Sim } from '../sim/sim'
 
-export const PENCIL = { khaki: '#2f5d8a', olive: '#b0362a' } as const
+export const PENCIL = THEME.pencil
 
 /** The mission's briefing: its marks (none unless it has an entry) and its one briefing text as HTML
  *  (story, then the objective bullets), without the name heading: the folder prints the name itself. */

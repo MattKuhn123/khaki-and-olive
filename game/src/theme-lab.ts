@@ -42,7 +42,7 @@ const BATTLE_GROUPS: { head: string; note?: string; keys: [BattleKey, string, st
   ] },
   { head: 'Battlefield: fire and marks', keys: [
     ['tracerKhaki', 'Your rifle shots'], ['tracerOlive', 'Enemy rifle shots'], ['mgKhaki', 'Your machine-gun shots'], ['mgOlive', 'Enemy machine-gun shots'],
-    ['tagBack', 'Map label backing'], ['tagText', 'Map label writing'], ['ghost', 'Last seen enemy'], ['mapEdge', 'Beyond the map edge'],
+    ['heldText', 'Enemy-held objective'], ['heldFill', 'Enemy-held circle'], ['tagBack', 'Map label backing'], ['tagText', 'Map label writing'], ['ghost', 'Last seen enemy'], ['mapEdge', 'Beyond the map edge'],
   ] },
 ]
 const FONT_JOBS: [FontKey, string, string][] = [
@@ -115,6 +115,11 @@ function build() {
   slide('corner', 'Corner size', 12, 'Also the size of cut corners and points')
   slide('border', 'Border width', 4, 'Small buttons')
   pick('letters', 'Letters', [['asis', 'As designed'], ['caps', 'CAPITALS'], ['normal', 'Normal']])
+  head(box, 'Shots', 'How shots look in flight. Their colours are under the battlefield colours.')
+  const gr = row(box, 'shots.glow', 'Glow', '0 = plain thin tracers, 1 = bright energy bolts'), gi = document.createElement('input'), go = document.createElement('output')
+  gi.type = 'range'; gi.min = '0'; gi.max = '1'; gi.step = '0.1'; gi.value = String(S.shots.glow); go.textContent = gi.value
+  gi.addEventListener('input', () => { S.shots.glow = +gi.value; go.textContent = gi.value; changed() })
+  const gw = document.createElement('span'); gw.className = 'slide'; gw.append(gi, go); gr.appendChild(gw)
   for (const g of COLOR_GROUPS) {
     head(box, g.head, g.note)
     for (const [k, label, help] of g.keys) {

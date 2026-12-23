@@ -4,6 +4,7 @@
 // drawing in JavaScript at all, so the music synth on the main thread isn't disturbed (phones
 // crackled when the map kept redrawing) and a laptop without a graphics chip only moves pictures around.
 import * as F from '../render/figures'
+import { LOOK } from '../data/look'
 import { rgba } from '../render/renderer'
 
 const TAU = Math.PI * 2
@@ -83,6 +84,9 @@ export function rng(seed: number) { let s = seed >>> 0; return () => { s = (s * 
 let sunX = 0
 /** The two sides as they look in the battle: light and shade, gear in its own colours. */
 export const khaki = () => F.dressed({ ...F.BASE_PAL.khaki, side: 'khaki' }), olive = () => F.dressed({ ...F.BASE_PAL.olive, side: 'olive' })
+/** The enemy's man, or tank: drawn as the enemy's own unit where the game names one (LOOK.foes). */
+export const foe = (kind: F.FigKind, prone = false, P = olive()) => F.figure(kind, 'side', prone, P, false, false, null, LOOK.foes[(kind === 'rifleAim' ? 'rifle' : kind) as keyof typeof LOOK.foes])
+export const foeTank = (hull: number, turret: number, kick = 0, melt = 0, P = olive()) => F.drawTank(hull, turret, P, 0, kick, melt, F.tankLookOf(LOOK.foes.tank ?? ''))
 export const put = (g: G, x: number, y: number, k: number, flip: boolean, draw: () => void, rot = 0) => {
   F.sunFrom(x < sunX ? 'right' : 'left')
   g.save(); g.translate(x, y); if (rot) g.rotate(rot); g.scale(flip ? -k : k, k); draw(); g.restore()

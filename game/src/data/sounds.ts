@@ -13,6 +13,7 @@
 //          f1 over `slide` s, and fades out by `dur`. lowpass: muffles it.
 // at: delay before the layer starts. vol: loudness. blast: the layer
 // stretches with the size of the explosion.
+// A name ending in Foe (rifleFoe) is the enemy's own version of that sound; without one both sides share it.
 // Per sound: volume scales every layer, gap is the shortest time between
 // two of them (stops a hundred rifles from deafening you), repeat/every
 // plays the whole sound several times.

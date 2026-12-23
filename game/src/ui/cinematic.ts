@@ -7,7 +7,7 @@
 import * as F from '../render/figures'
 import { rgba } from '../render/renderer'
 import type { Cinematic } from '../data/cinematics'
-import { khaki as kh, olive as ol, paintLayers, rng, put, smoke, tracer, burst, flash, sandbags, blownApart, dune, type Base, type Flick, type G, type PaintLayer } from './scene-paint'
+import { khaki as kh, foe, foeTank, paintLayers, rng, put, smoke, tracer, burst, flash, sandbags, blownApart, dune, type Base, type Flick, type G, type PaintLayer } from './scene-paint'
 
 const TAU = Math.PI * 2
 /** Where each painted scene has its sun, across the screen (the capital at dusk is lit by the fires in the middle). */
@@ -184,9 +184,9 @@ function barge(g: G, x: number, wl: number, s: number, f: Flick[]) {
   for (const dx of [-30, -8, 14, 34]) { g.beginPath(); g.moveTo(x + dx * s, wl - 19 * s); g.quadraticCurveTo(x + (dx + 3) * s, wl - 52 * s, x + (dx + 6) * s, wl - 19 * s); g.stroke() }
   // a gun crew at the stern
   sandbags(g, x + 62 * s, wl - 20 * s, 1.6 * s)
-  put(g, x + 66 * s, wl - 22 * s, 1.7 * s, true, () => F.figure('mg', 'side', true, ol()))
+  put(g, x + 66 * s, wl - 22 * s, 1.7 * s, true, () => foe('mg', true))
   f.push({ x: x + 46 * s, y: wl - 27 * s, r: 5 * s })
-  put(g, x - 64 * s, wl - 19 * s, 1.8 * s, true, () => F.figure('rifleAim', 'side', false, ol()))
+  put(g, x - 64 * s, wl - 19 * s, 1.8 * s, true, () => foe('rifleAim'))
   f.push({ x: x - 92 * s, y: wl - 33 * s, r: 4 * s })
 }
 /** A khaki assault boat: men crouched behind the gunwale. */
@@ -309,7 +309,7 @@ const SCENES: Record<Cinematic['scene'], Layer[]> = {
         stiltHut(g, Lw * 0.93, wl, 1.6 * u, !!C.look.smoke)
         for (const fx of [0.26, 0.31, 0.5, 0.82, 0.86]) {
           const x = Lw * fx
-          put(g, x, wl - 4 * u, 2.1 * u, true, () => F.figure('rifleAim', 'side', false, ol()))
+          put(g, x, wl - 4 * u, 2.1 * u, true, () => foe('rifleAim'))
           sandbags(g, x - 5 * u, wl - 2 * u, 2.1 * u)
           flicks.push({ x: x - 34 * u, y: wl - 22 * u, r: 5 * u })
         }
@@ -427,9 +427,9 @@ const SCENES: Record<Cinematic['scene'], Layer[]> = {
         flicks.push({ x: bx - 14 * u, y: by - 1 * u, r: 7 * u }, { x: bx + 10 * u, y: by - 1 * u, r: 7 * u })
         // the switchback road and an olive tank on it
         g.strokeStyle = 'rgba(120,110,100,.5)'; g.lineWidth = 7 * u; g.beginPath(); g.moveTo(Lw * 0.3, hz + 100 * u); g.lineTo(Lw * 0.5, hz + 50 * u); g.lineTo(Lw * 0.38, hz + 30 * u); g.lineTo(Lw * 0.56, ry - 6 * u); g.stroke()
-        put(g, Lw * 0.47, hz + 40 * u, 1.9 * u, false, () => F.drawTank(Math.PI - 0.3, Math.PI - 0.1, ol(), 0, 0))
+        put(g, Lw * 0.47, hz + 40 * u, 1.9 * u, false, () => foeTank(Math.PI - 0.3, Math.PI - 0.1))
         flicks.push({ x: Lw * 0.47 - 44 * u, y: hz + 28 * u, r: 8 * u })
-        for (const fx of [0.2, 0.25, 0.86, 0.92]) { const x = Lw * fx, y = ry - Math.sin(x / (260 * u)) * 26 * u - (x / Lw) * 40 * u + 4 * u; put(g, x, y, 2 * u, true, () => F.figure('rifleAim', 'side', false, ol())); flicks.push({ x: x - 32 * u, y: y - 16 * u, r: 4.5 * u }) }
+        for (const fx of [0.2, 0.25, 0.86, 0.92]) { const x = Lw * fx, y = ry - Math.sin(x / (260 * u)) * 26 * u - (x / Lw) * 40 * u + 4 * u; put(g, x, y, 2 * u, true, () => foe('rifleAim')); flicks.push({ x: x - 32 * u, y: y - 16 * u, r: 4.5 * u }) }
       } },
     { depth: 'snowfield', top: c => c.hz + 40 * c.u - taller(c, 'midSize', 90), bottom: c => c.H,
       paint: ({ g, C, Lw, H, u, hz, portrait, flicks }) => {
@@ -529,18 +529,18 @@ const SCENES: Record<Cinematic['scene'], Layer[]> = {
         const R = rng(19)
         for (const [fx, w, h] of [[0.02, 120, 210], [0.18, 90, 160], [0.78, 110, 190], [0.92, 130, 230]] as const) {
           const x = Lw * fx; block(g, x, sy + 4 * u, w * u, h * u, C.colours.buildings, u * 1.4, R, flicks, 0.15)
-          for (let i = 0; i < 2; i++) { const wx = x + (20 + R() * (w - 40)) * u, wy = sy + 4 * u - (50 + R() * (h - 80)) * u; g.fillStyle = '#100c0c'; g.fillRect(wx - 9 * u, wy - 14 * u, 18 * u, 18 * u); put(g, wx, wy + 4 * u, 1.6 * u, true, () => F.figure('rifleAim', 'side', false, ol())); flicks.push({ x: wx - 22 * u, y: wy - 9 * u, r: 4 * u }) }
+          for (let i = 0; i < 2; i++) { const wx = x + (20 + R() * (w - 40)) * u, wy = sy + 4 * u - (50 + R() * (h - 80)) * u; g.fillStyle = '#100c0c'; g.fillRect(wx - 9 * u, wy - 14 * u, 18 * u, 18 * u); put(g, wx, wy + 4 * u, 1.6 * u, true, () => foe('rifleAim')); flicks.push({ x: wx - 22 * u, y: wy - 9 * u, r: 4 * u }) }
           banner(g, x + w * u * 0.5, sy + 4 * u - h * u * 0.85, 16 * u, 48 * u)
         }
         // the barricade: sandbags and steel hedgehogs across the street, the tank behind
         const bx = Lw * (portrait ? 0.6 : 0.55)
-        put(g, bx + 40 * u, sy + 20 * u, 3 * u, false, () => F.drawTank(Math.PI - 0.15, Math.PI - 0.05, ol(), 0, 0))
+        put(g, bx + 40 * u, sy + 20 * u, 3 * u, false, () => foeTank(Math.PI - 0.15, Math.PI - 0.05))
         flicks.push({ x: bx - 40 * u, y: sy + 4 * u, r: 12 * u })
         for (let i = -6; i <= 6; i++) sandbags(g, bx + i * 16 * u, sy + 40 * u, 2 * u)
         g.strokeStyle = '#1b1a1a'; g.lineWidth = 2.4 * u
         for (const dx of [-140, -100, 110, 150]) { const x = bx + dx * u, y = sy + 46 * u; g.beginPath(); g.moveTo(x - 10 * u, y); g.lineTo(x + 10 * u, y - 16 * u); g.moveTo(x + 10 * u, y); g.lineTo(x - 10 * u, y - 16 * u); g.moveTo(x, y + 2 * u); g.lineTo(x, y - 18 * u); g.stroke() }
-        for (const dx of [-60, -20, 30]) { put(g, bx + dx * u, sy + 36 * u, 2.2 * u, true, () => F.figure('rifleAim', 'side', false, ol())); flicks.push({ x: bx + dx * u - 36 * u, y: sy + 18 * u, r: 5 * u }) }
-        put(g, bx + 70 * u, sy + 38 * u, 2.2 * u, true, () => F.figure('mg', 'side', true, ol())); flicks.push({ x: bx + 40 * u, y: sy + 32 * u, r: 6 * u })
+        for (const dx of [-60, -20, 30]) { put(g, bx + dx * u, sy + 36 * u, 2.2 * u, true, () => foe('rifleAim')); flicks.push({ x: bx + dx * u - 36 * u, y: sy + 18 * u, r: 5 * u }) }
+        put(g, bx + 70 * u, sy + 38 * u, 2.2 * u, true, () => foe('mg', true)); flicks.push({ x: bx + 40 * u, y: sy + 32 * u, r: 6 * u })
       } },
     { depth: 'street', top: c => c.hz + 70 * c.u - taller(c, 'midSize', 90), bottom: c => c.H,
       paint: ({ g, C, Lw, H, u, hz, portrait, flicks }) => {
