@@ -1,5 +1,5 @@
 // The powers lab: every setting for the eight support powers in one place. Numbers come from
-// STATS.powers (plus the command-point and squad-flare rules); names, words, colours, sounds
+// STATS.powers (plus the command-point and squad-request rules); names, words, colours, sounds
 // and HUD icons come from data/powers.ts. The controls edit those same objects, so the test
 // field (the real sim and renderer) plays each drop exactly as the game would.
 // "Copy settings" copies the changes out (README, Copy settings); Send to game puts them in the game.
@@ -54,7 +54,7 @@ const EFFECT: Record<PowerId, Num[]> = {
 const COST_KEYS = ['kind', 'cooldown', 'firstReady', 'cost']
 const CP_RULES: Num[] = [{ f: 'start', label: 'Command points at the start' }, { f: 'perKill', label: 'Earned per olive killed', max: 2, step: 0.05 }, { f: 'perCapture', label: 'Earned per point captured' },
   { f: 'perWave', label: 'Earned per wave beaten' }, { f: 'max', label: 'Most you can hold' }, { f: 'lockout', label: 'After a CP power, it rests for (s)' }]
-const REQ_RULES: Num[] = [{ f: 'range', label: 'Squads ask about enemies within (px)' }, { f: 'expire', label: 'Flare burns for (s)', help: 'Answer it before then' }, { f: 'gap', label: 'No new flare sooner than (s)' },
+const REQ_RULES: Num[] = [{ f: 'range', label: 'Squads ask about enemies within (px)' }, { f: 'expire', label: 'Marker stays on the map (s)' }, { f: 'gap', label: 'No new request sooner than (s)' },
   { f: 'squadGap', label: 'A squad waits before asking again (s)' }, { f: 'losing', label: 'Asks for help when down to this share of men', max: 1, step: 0.05 },
   { f: 'blind', label: 'Shot at by unseen enemies within (s)', max: 10 }, { f: 'check', label: 'Squads look for trouble every (s)', max: 5, step: 0.25 }]
 const COLORS: [keyof PowerLook, string][] = [['color', 'Callout text over the map'], ['ring', 'Rings (and the UAV drone)'], ['cloud', 'Smoke cloud'], ['flame', 'Flames'], ['core', 'Flame centre'], ['canopy', 'Parachutes'], ['crate', 'Crate'], ['plane', 'Plane'], ['heli', 'Gunships']]
@@ -339,7 +339,7 @@ function costPane(k: PowerId) {
   else numRow('stats', ['powers', k, 'cost'], { f: 'cost', label: 'Command points', int: true, max: 15 })
   head('Command points (all CP powers)')
   for (const n of CP_RULES) numRow('stats', ['commandPoints', n.f], n)
-  head('Squad flares (squads ask for the power that fits)')
+  head('Squad requests (a map marker asks for the power that fits)')
   for (const n of REQ_RULES) numRow('stats', ['requests', n.f], n)
 }
 

@@ -82,13 +82,13 @@ export const LINE_INFO: Record<string, GroupInfo> = {
     },
   },
   requests: {
-    title: 'Flares: squads asking for support', note: 'A squad in trouble pops a flare. The red line stays until you answer or the flare burns out.', how: 'act', from: 'Rifles 3',
+    title: 'Squads asking for support', note: 'A squad in trouble marks the map with the support it wants. The red line stays as long as the marker.', how: 'act', from: 'Rifles 3',
     lines: {
       armor: { when: 'An olive tank is on them.', blanks: ['s', 'power'] },
       losing: { when: 'They are losing men fast.', blanks: ['s', 'power'] },
       pinned: { when: 'They are pinned and cannot move.', blanks: ['s', 'power'] },
       blind: { when: 'Shot at by olive they cannot see.', blanks: ['s', 'power'] },
-      gone: { when: 'The flare burned out unanswered.', how: 'chat' },
+      gone: { when: 'The marker ran out unanswered.', how: 'chat' },
     },
   },
   command: {
@@ -220,7 +220,6 @@ export const LINE_INFO: Record<string, GroupInfo> = {
     lines: {
       contact: { when: 'A squad spots olive.' },
       pinned: { when: 'Half a squad pinned.' },
-      flare: { when: 'A squad pops a flare.' },
       mine: { when: 'One of your men steps on a mine.' },
       wireDown: { when: 'A tank flattens barbed wire.' },
       riflemenArrived: { when: 'A rifle squad comes in.' },
@@ -265,10 +264,10 @@ export const LINE_INFO: Record<string, GroupInfo> = {
     },
   },
   words: {
-    title: 'Small words', note: 'Dropped into other lines: where a plane comes from, what a flare asks for, how many targets are left.', how: 'status',
+    title: 'Small words', note: 'Dropped into other lines: where a plane comes from, what a squad asks for, how many targets are left.', how: 'status',
     lines: {
       ...Object.fromEntries((['north', 'northEast', 'east', 'southEast', 'south', 'southWest', 'west', 'northWest'] as const).map(k => [k, { when: 'Where a plane comes from: fills {from} in the airstrike and napalm lines.' }])),
-      aPower: { when: 'A flare asking for a power whose name is all capitals, like UAV: fills {power}.', blanks: ['power'] },
+      aPower: { when: 'A squad asking for a power whose name is all capitals, like UAV: fills {power}.', blanks: ['power'] },
       mortars: { when: 'A wave that brings mortars: part of {with}.' },
       targetOne: { when: 'Destroy maps, one target left: fills {left}.', blanks: ['n'] }, targetMany: { when: 'Destroy maps, any other number left: fills {left}.', blanks: ['n'] },
     },

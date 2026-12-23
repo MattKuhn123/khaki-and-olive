@@ -81,8 +81,6 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
       jobsTitle: 'Engineer jobs tip, title', jobsTouch: 'Engineer jobs tip, on a phone', jobsMouse: 'Engineer jobs tip, on a laptop',
       postsTitle: 'Two command posts tip, title', postsTouch: 'Two command posts tip, on a phone', postsMouse: 'Two command posts tip, on a laptop',
       pickFirst: 'Radio strip hint when a drag starts with no squad picked (phone)',
-      flareUp: ['Radio strip hint once a power is armed on a flare', 'Tap', 'tap', 'power'],
-      flareWants: ['Radio strip hint when a squad asks for a power', 'Tap', 'squad', 'power'],
     },
   },
   ops: {
@@ -225,7 +223,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
       unpickWhat: 'Orders table row, left', unpickHow: ['Orders table row, right', 'Tap', 'tap', 'Drag on', 'drag on'],
       panWhat: 'Orders table row, left', panHow: ['Orders table row, right', 'Tap', 'tap', 'Drag on', 'drag on'],
       zoomWhat: 'Orders table row, left', zoomHow: ['Orders table row, right', 'Tap', 'tap', 'Drag on', 'drag on'],
-      supportTitle: 'Support page heading', supportBody: ['Support page text', 'Tap', 'tap'], aiming: 'Support page text', flares: ['Support page text', 'Tap'],
+      supportTitle: 'Support page heading', supportBody: ['Support page text', 'Tap', 'tap'], aiming: 'Support page text', flares: 'Support page text',
       powerHead: 'Powers table heading', costHead: 'Powers table heading', doesHead: 'Powers table heading', powerSecs: ['A timer power\'s cost', 'n'], powerCp: ['A support-point power\'s cost', 'n'],
     },
   },

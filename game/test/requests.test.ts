@@ -1,6 +1,5 @@
-// Squads calling for support: a squad in trouble pops a red flare and radios for the power that
-// fits. You answer with two presses of that power's button: the first jumps to the flare, the
-// second sends the power onto it (sim.answerRequest). It costs what the power always costs.
+// Squads calling for support: a squad in trouble marks the map with the power that fits and radios
+// for it. It is only a marker (sim.request): you send the power, or not, as you would any other time.
 import { describe, expect, it } from 'vitest'
 import { STATS } from '../src/data/stats'
 import { arena, place, run } from './helpers'
@@ -13,8 +12,8 @@ function setup() {
 }
 const radioLines = (sim: ReturnType<typeof arena>) => sim.drainEvents().filter(e => e.e === 'radio').map(e => (e as { text: string }).text)
 
-describe('Squads call for support with a flare', () => {
-  it(`a squad with an olive tank within ${STATS.requests.range} px asks for ${STATS.requests.wants.armor.join(', or else ')}, and the flare lands on the tank`, () => {
+describe('Squads call for support with a marker on the map', () => {
+  it(`a squad with an olive tank within ${STATS.requests.range} px asks for ${STATS.requests.wants.armor.join(', or else ')}, and the marker sits on the tank`, () => {
     const { sim } = setup()
     const tank = place(sim, 'olive', ['tank'], 450, 420 - 150).members[0]
     run(sim, STATS.requests.check + 0.5)
@@ -34,7 +33,7 @@ describe('Squads call for support with a flare', () => {
     const { sim, sq } = setup()
     place(sim, 'olive', ['rifle'], 420, 260)
     run(sim, 0.5)
-    // men drop one at a time: no flare until the squad is down to that share of its men
+    // men drop one at a time: no marker until the squad is down to that share of its men
     for (const m of sq.members) {
       expect(sim.trouble(sq)).toBeNull()
       m.alive = false
@@ -70,7 +69,7 @@ describe('Squads call for support with a flare', () => {
     run(sim, STATS.requests.check + 0.5)
     expect(sim.request?.k).toBe(wants.find(k => cost(k) <= cp))
   })
-  it(`two presses: the power lands on the flare and costs what it always costs (${STATS.powers.air.cost} CP for the airstrike)`, () => {
+  it(`older saved games could OK a request: the power lands on the marker and costs what it always costs (${STATS.powers.air.cost} CP for the airstrike)`, () => {
     const { sim } = setup()
     place(sim, 'olive', ['tank'], 450, 270)
     run(sim, STATS.requests.check + 0.5)
@@ -82,7 +81,17 @@ describe('Squads call for support with a flare', () => {
     // the bomber comes in over the squad's heads: from the south here, since the squad is south of the tank
     expect(sim.planes[0].vy).toBeLessThan(0)
   })
-  it(`ignored, the flare burns out after ${STATS.requests.expire} s`, () => {
+  it('sending the power it asked for by hand, anywhere on the map, ends the request: the squad knows it is spent', () => {
+    const { sim } = setup()
+    place(sim, 'olive', ['tank'], 450, 270)
+    run(sim, STATS.requests.check + 0.5)
+    const q = sim.request!
+    expect(sim.callPower(q.k as 'air', { x: 700, y: 700 })).toBe(true) // it lands where you aimed it, not on the marker
+    expect(Math.abs(sim.planes[0].bombs[0].x - 700)).toBeLessThan(200)
+    run(sim, 0.1)
+    expect(sim.request).toBeNull()
+  })
+  it(`ignored, the marker goes away after ${STATS.requests.expire} s`, () => {
     const { sim } = setup()
     place(sim, 'olive', ['tank'], 450, 270)
     run(sim, STATS.requests.check + 0.5); expect(sim.request).not.toBeNull()
@@ -93,21 +102,21 @@ describe('Squads call for support with a flare', () => {
     expect(sim.request).not.toBeNull()
     run(sim, 0.3)
     expect(sim.request).toBeNull()
-    expect(radioLines(sim)).toContain("Flare's out, we're on our own!")
+    expect(radioLines(sim)).toContain("No support coming. We're on our own!")
   })
-  it(`one flare at a time, none sooner than ${STATS.requests.gap} s after the last, and the same squad waits ${STATS.requests.squadGap} s`, () => {
+  it(`one request at a time, none sooner than ${STATS.requests.gap} s after the last, and the same squad waits ${STATS.requests.squadGap} s`, () => {
     const { sim, sq } = setup()
     const other = place(sim, 'khaki', ['rifle', 'rifle'], 650, 420)
     const trouble = new Set([sq, other])
     sim.trouble = s => trouble.has(s) ? { why: 'pinned', at: { x: s.home.x, y: s.home.y - 100 }, home: s.home } : null
-    const R = STATS.requests, nextFlare = () => { const t0 = sim.t; while (!sim.request && sim.t < t0 + R.squadGap + 3 * R.check + 5) sim.tick(); return sim.t }
-    const t0 = nextFlare(), first = sim.request!.sq
+    const R = STATS.requests, nextAsk = () => { const t0 = sim.t; while (!sim.request && sim.t < t0 + R.squadGap + 3 * R.check + 5) sim.tick(); return sim.t }
+    const t0 = nextAsk(), first = sim.request!.sq
     expect(sim.answerRequest()).toBe(true); sim.powerReadyAt.arty = 0; sim.cp = STATS.commandPoints.max
-    const t1 = nextFlare()
+    const t1 = nextAsk()
     expect(t1 - t0).toBeGreaterThanOrEqual(R.gap); expect(t1 - t0).toBeLessThan(R.gap + R.check + 0.5)
     expect(sim.request?.sq).not.toBe(first) // the other squad gets its turn
     trouble.delete(sim.request!.sq); sim.answerRequest(); sim.powerReadyAt.arty = 0; sim.powerReadyAt.smoke = 0; sim.cp = STATS.commandPoints.max
-    const t2 = nextFlare()
+    const t2 = nextAsk()
     expect(sim.request?.sq).toBe(first)
     expect(t2 - t0).toBeGreaterThanOrEqual(R.squadGap); expect(t2 - t1).toBeGreaterThanOrEqual(R.gap)
   })

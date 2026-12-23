@@ -109,8 +109,6 @@ export const UI = {
     postsTouch: "Tap a command post's name tag to send fresh squads there.",
     postsMouse: "Click a command post's name tag to send fresh squads there.",
     pickFirst: 'Pick a squad to give orders, or hold to sweep up several. Two fingers move the map.',
-    flareUp: '**Flare up!** {Tap} {power} again to hit the flare, or {tap} the map to aim it yourself.',
-    flareWants: '**{squad} wants {power}.** {Tap} the flashing button to see the flare.',
   },
   /** The operations list: the campaign index, one chapter per tab, with a Skirmish slip above. */
   ops: {
@@ -365,7 +363,7 @@ export const UI = {
     supportTitle: 'Support abilities',
     supportBody: '{Tap} an ability, then {tap} the map. Some recharge over time. The others cost support points, which you earn by fighting and taking objectives.',
     aiming: '**Aiming:** for an airstrike or napalm, press and drag the way the plane should fly. For artillery, press and drag outward to spread the shells wider.',
-    flares: '**Flares:** a squad in trouble pops a red flare and asks for support, and that support\'s button flashes. {Tap} it once to see the flare, and again to drop the power on it.',
+    flares: '**Squads asking for help:** a squad in trouble marks the spot on the map with the icon of the support it wants. Send that support there if you like. The marker goes away on its own.',
     powerHead: 'Support',
     costHead: 'Cost',
     doesHead: 'What it does',

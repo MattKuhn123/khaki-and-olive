@@ -198,7 +198,7 @@ function buildCards() {
 // Lines like the game's, short to long, so you can hear what the speed and length sliders do to each.
 const TALK: [string, string][] = [
   ['HQ', 'Roger.'], ['Rifles 1', 'Contact, C3!'], ['Rifles 2', 'Moving out, holding the ridge.'],
-  ['HQ', 'Artillery on the way. Heads down.'], ['Rifles 1', 'Pinned in C3! Flare is up, requesting artillery!'],
+  ['HQ', 'Artillery on the way. Heads down.'], ['Rifles 1', 'Pinned in C3! Requesting artillery!'],
   ['HQ', 'Enemy armor rolling down the north road toward the bridge, get bazookas up front and dig in by the wall.'],
 ]
 function talkCard(who: HTMLSelectElement) {
