@@ -92,15 +92,14 @@ describe('Marsh', () => {
     expect(W.cellCost(a, 'aggressive') / W.cellCost(b, 'aggressive')).toBeCloseTo(STATS.marsh.pathCost, 6)
     expect(W.cellCost(a, 'aggressive', true) / W.cellCost(b, 'aggressive', true)).toBeCloseTo(STATS.marsh.tankPathCost, 6)
   })
-  it(`men in a marsh or a ford are easier to hit (x${STATS.marsh.hitChance}), either side; a tank isn't, nor men on a road through it`, () => {
+  it(`men and tanks in a marsh or a ford are easier to hit (x${STATS.marsh.hitChance}), either side, but not on a road through it`, () => {
     // the same shot, 60 px apart, with the target at (450, 200) in the marsh and without the marsh
     const chance = (over: Partial<CustomMap>, side: 'khaki' | 'olive', kind: 'rifle' | 'tank', at = { x: 450, y: 200 }) => {
       const s = sim(over), t = place(s, side, [kind], at.x, at.y).members[0], a = place(s, side === 'khaki' ? 'olive' : 'khaki', ['rifle'], at.x, at.y - 60).members[0]
       return (s as any).hitChance(a, t, 60) as number
     }
-    for (const side of ['khaki', 'olive'] as const) {
-      expect(chance(MARSH, side, 'rifle') / chance({}, side, 'rifle'), side).toBeCloseTo(STATS.marsh.hitChance, 6)
-      expect(chance(MARSH, side, 'tank')).toBe(chance({}, side, 'tank'))
+    for (const side of ['khaki', 'olive'] as const) for (const kind of ['rifle', 'tank'] as const) {
+      expect(chance(MARSH, side, kind) / chance({}, side, kind), `${side} ${kind}`).toBeCloseTo(STATS.marsh.hitChance, 6)
     }
     const road = [{ k: 'road' as const, w: 18, pts: P([[450, 0], [450, 600]]) }]
     expect(chance({ ...MARSH, lines: road }, 'khaki', 'rifle')).toBe(chance({ lines: road }, 'khaki', 'rifle'))

@@ -942,8 +942,8 @@ export class Sim {
 
   /** Is u up to its knees in marsh or a ford? (A road through it is dry.) */
   private wading(u: Unit) { return this.world.inMarsh(u) && !this.world.onRoad(u) }
-  /** Men caught in the water are easier to hit; a tank is no bigger a target there. */
-  private wadingMult(u: Unit) { return !u.armored && this.wading(u) ? STATS.marsh.hitChance : 1 }
+  /** Whoever is caught in the water, man or tank, is easier to hit. */
+  private wadingMult(u: Unit) { return this.wading(u) ? STATS.marsh.hitChance : 1 }
   private hitChance(s: Unit, t: Unit, d: number, coverOK = true) {
     const W = STATS.weapons[s.weapon]
     // high ground adds reach, not aim: shots past the weapon's own range are as good as its longest ones

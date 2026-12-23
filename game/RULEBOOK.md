@@ -370,7 +370,7 @@ Regenerate with `npm run rulebook`.
 
 - ✓ Bogs men down to x0.55 and nearly stops tanks (x0.2)
 - ✓ So routes go round it: a marsh step counts x1.8 for men and x6 for tanks
-- ✓ Men in a marsh or a ford are easier to hit (x1.3), either side; a tank isn't, nor men on a road through it
+- ✓ Men and tanks in a marsh or a ford are easier to hit (x1.3), either side, but not on a road through it
 - ✓ A road across the marsh is a causeway: full speed on it
 - ✓ And routes take the causeway: a road step across the marsh costs no more than one on dry ground
 

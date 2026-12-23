@@ -565,7 +565,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
         if (m.lines.some(l => l.k === 'cliff') || m.areas.some(a => a.k === 'hill')) out.push('Men and tanks on a hill or a clifftop see and shoot further. So does the enemy.')
         if (m.lines.some(l => l.k === 'wire')) out.push('Men can\'t get through barbed wire. Drive a tank or truck over it to flatten a gap, or send engineers to cut one.')
         if (m.lines.some(l => l.k === 'traps')) out.push(`Tanks and trucks can't get through tank traps${g === 'escort' ? ', and the convoy stops at them' : ''}. Men walk through. Send engineers to blow a gap.`)
-        if (m.areas.some(a => a.k === 'marsh')) out.push('Marsh bogs men down, makes them easier to hit and nearly stops tanks. Roads across it are fine.')
+        if (m.areas.some(a => a.k === 'marsh')) out.push('Marsh bogs men down and nearly stops tanks, and makes both easier to hit. Roads across it are fine.')
         const blows = m.crossings.some(c => c.k === 'bridge' && c.blow) || m.obstacles.some(o => o.k === 'bld' && o.blow)
         const fixes = m.crossings.some(c => c.k === 'bridge' && c.broken) || m.obstacles.some(o => o.k === 'gate')
         if (blows || fixes || m.obstacles.some(o => o.k === 'mines')) out.push(`Engineers can ${[blows ? 'blow up marked bridges and buildings' : '', m.obstacles.some(o => o.k === 'gate') ? 'open gates' : '', m.crossings.some(c => c.k === 'bridge' && c.broken) ? 'rebuild broken bridges' : '', m.obstacles.some(o => o.k === 'mines') ? 'clear minefields' : ''].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1')}: pick them, then hold on it (right-click on a laptop). They only carry pistols.`)

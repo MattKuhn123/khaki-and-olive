@@ -331,7 +331,7 @@ export const STATS = {
   // ---------------- Painted ground (maps made in the map lab) ----------------
   // Marsh (and a ford across a river) bogs everyone down, tanks nearly to a stop.
   // pathCost: how much more a marsh step counts when men pick a route; tanks count it x`tankPathCost`.
-  // hitChance: a shot at a man wading (not at a tank) is worth this much more.
+  // hitChance: a shot at a man or tank wading is worth this much more.
   marsh: { men: 0.55, tank: 0.2, pathCost: 1.8, tankPathCost: 6, hitChance: 1.3 },
   // High ground (hills, and the top edge of a cliff): whoever stands on it, either side, sees and shoots further.
   // reach: sight and weapon range x this; clifftop: how far back from a cliff's edge still counts, in px.
