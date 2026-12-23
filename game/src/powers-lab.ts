@@ -13,6 +13,7 @@ import { SOUNDS } from './data/sounds'
 import { bodyOf, STATS, type PowerId, type UnitKind } from './data/stats'
 import type { MissionDef, ObstacleSpec } from './missions/types'
 import { Renderer } from './render/renderer'
+import { dropPickup } from './sim/pickups'
 import { DT, Sim } from './sim/sim'
 import type { Unit } from './sim/types'
 import { ICON_GALLERY } from './ui/power-icon-gallery'
@@ -60,6 +61,10 @@ const REQ_RULES: Num[] = [{ f: 'range', label: 'Squads ask about enemies within 
 const CRATE_RULES: Num[] = [{ f: 'share', label: 'Gives back this share of full strength', max: 1, step: 0.05, help: 'Wounds first, then missing men' }, { f: 'every', label: 'Squads: one crate for every … wiped out', int: true, max: 12, help: 'Lower is more often. 1 = every squad, 0 = never' },
   { f: 'everyVehicle', label: 'Tanks and trucks: one crate for every … destroyed', int: true, max: 12, help: '1 = every one, 0 = never' },
   { f: 'reach', label: 'Picked up within (px)', max: 120 }, { f: 'fetch', label: 'A quiet squad sends a man for one within (px)', max: 300 }, { f: 'life', label: 'Lies there for (s)', max: 120 }]
+function cratePane() {
+  head('Supply crates beaten enemies leave behind')
+  for (const n of CRATE_RULES) numRow('stats', ['pickups', n.f], n)
+}
 const COLORS: [keyof PowerLook, string][] = [['color', 'Callout text over the map'], ['ring', 'Rings (and the UAV drone)'], ['cloud', 'Smoke cloud'], ['flame', 'Flames'], ['core', 'Flame centre'], ['canopy', 'Parachutes'], ['crate', 'Crate'], ['plane', 'Plane'], ['heli', 'Gunships']]
 const WORDS: [keyof PowerLook, string, string][] = [
   ['name', 'Full name', 'Briefing, quartermaster, tooltips'], ['short', 'Short label', 'Under the button when the HUD shows short words'], ['key', 'Keyboard key', ''],
@@ -101,6 +106,9 @@ const isChanged = (root: Root, p: string[]) => !same(get(root === 'stats' ? STAT
 // ---------------- saved tinkering ----------------
 const SAVE = 'kao-powers-lab'
 let sel: PowerId = 'arty', tab = 'Effect', target = 'squad'
+/** The last entry of the list is not a power: the crates the enemy leaves behind (STATS.pickups). */
+let crates = false
+const CRATE_ICON = 'M4 6h16v13H4zM12 9v7M8.5 12.5h7'
 try {
   const s = JSON.parse(localStorage.getItem(SAVE) || 'null')
   if (s) {
@@ -108,12 +116,13 @@ try {
       const p = k.split('.'); if (get(DEF[root], p.slice(0, -1)) !== undefined || get(ROOTS[root], p.slice(0, -1)) !== undefined) setPath(root, p, v)
     }
     if (IDS.includes(s.sel)) sel = s.sel
+    if (s.crates) crates = true
     if (s.tab) tab = s.tab
     if (s.target) target = s.target
   }
 } catch (_) { /* start from the game */ }
-{ const [k] = labOpen(); if (IDS.includes(k as PowerId)) sel = k as PowerId }
-const save = () => { try { localStorage.setItem(SAVE, JSON.stringify({ ...diff(), sel, tab, target })) } catch (_) { /* private mode */ } }
+{ const [k] = labOpen(); if (IDS.includes(k as PowerId)) { sel = k as PowerId; crates = false } else if (k === 'crates') crates = true }
+const save = () => { try { localStorage.setItem(SAVE, JSON.stringify({ ...diff(), sel, crates, tab, target })) } catch (_) { /* private mode */ } }
 
 // ---------------- the list of powers ----------------
 const P = (k: PowerId) => STATS.powers[k] as any
@@ -122,12 +131,20 @@ function buildList() {
   const box = $('list'); box.innerHTML = ''
   const ch = changedPaths()
   for (const k of IDS) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'pick'; b.setAttribute('aria-pressed', String(k === sel))
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'pick'; b.setAttribute('aria-pressed', String(k === sel && !crates))
     const dirty = ch.some(c => c.startsWith(`stats.powers.${k}.`) || c.startsWith(`look.${k}.`))
     b.innerHTML = `${svg(POWERS[k].icon, 26)}<b>${esc(POWERS[k].name)}${dirty ? ' <span class="dot" title="Changed">●</span>' : ''}</b><small>${costText(k)}</small>`
-    b.addEventListener('click', () => { sel = k; buildList(); buildTabs(); buildPane(); updateTag(); save() })
+    b.addEventListener('click', () => pickEntry(k))
     box.appendChild(b)
   }
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'pick'; b.setAttribute('aria-pressed', String(crates))
+  b.innerHTML = `${svg(CRATE_ICON, 26)}<b>Enemy crates${ch.some(c => c.startsWith('stats.pickups.')) ? ' <span class="dot" title="Changed">●</span>' : ''}</b><small>Each gives back ${Math.round(STATS.pickups.share * 100)}%</small>`
+  b.addEventListener('click', () => pickEntry('crates'))
+  box.appendChild(b)
+}
+function pickEntry(k: PowerId | 'crates') {
+  crates = k === 'crates'; if (k !== 'crates') sel = k
+  buildList(); buildTabs(); buildPane(); updateTag(); save()
 }
 function changedSomething() {
   const n = changedPaths().length
@@ -140,7 +157,7 @@ function changedSomething() {
 const TABS = ['Effect', 'Cost', 'Look', 'Visuals', 'Sound', 'Words', 'Icon']
 function tabOf(path: string): string | null {
   const p = path.split('.')
-  if (p[0] === 'stats') { if (p[1] !== 'powers') return 'Cost'; if (p[2] !== sel) return null; return COST_KEYS.includes(p[3]) ? 'Cost' : 'Effect' }
+  if (p[0] === 'stats') { if (p[1] === 'pickups') return null; if (p[1] !== 'powers') return 'Cost'; if (p[2] !== sel) return null; return COST_KEYS.includes(p[3]) ? 'Cost' : 'Effect' }
   if (p[1] !== sel) return null
   const f = p[2]
   if (f === 'icon') return 'Icon'
@@ -150,7 +167,7 @@ function tabOf(path: string): string | null {
   return 'Words'
 }
 function buildTabs() {
-  const box = $('tabs'); box.innerHTML = ''
+  const box = $('tabs'); box.innerHTML = ''; box.hidden = crates; $('resetOne').textContent = crates ? 'Reset crates' : 'Reset this power'
   for (const t of TABS) {
     const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.t = t
     b.setAttribute('aria-selected', String(t === tab)); b.innerHTML = t
@@ -207,6 +224,7 @@ let afterChange = () => {}
 
 function buildPane() {
   const box = pane(); box.innerHTML = ''; afterChange = () => {}
+  if (crates) return cratePane()
   const k = sel, L = POWERS[k]
   if (tab === 'Effect') {
     head(L.name)
@@ -344,8 +362,6 @@ function costPane(k: PowerId) {
   for (const n of CP_RULES) numRow('stats', ['commandPoints', n.f], n)
   head('Squad requests (a map marker asks for the power that fits)')
   for (const n of REQ_RULES) numRow('stats', ['requests', n.f], n)
-  head('Crates the enemy leaves behind')
-  for (const n of CRATE_RULES) numRow('stats', ['pickups', n.f], n)
 }
 
 function soundPane(k: PowerId) {
@@ -426,7 +442,7 @@ function block(n: number, x: number, y: number, gap: number, rows: number) {
 const cv = $('field') as HTMLCanvasElement
 const rend = new Renderer(cv)
 let sim: Sim, olive: Unit[] = [], khaki: Unit[] = []
-let snap: { k: PowerId; t: number; hp: Map<Unit, number>; alive: number; landed: number } | null = null
+let snap: { k: PowerId | 'crates'; t: number; hp: Map<Unit, number>; alive: number; landed: number } | null = null
 function fresh() {
   sim = new Sim(mission(), { seed: (Math.random() * 1e9) | 0, events: true, noRifles: true, noAuto: true, powers: IDS }); sim.cp = 1e9
   const t = TARGETS.find(x => x.id === target)!
@@ -443,11 +459,11 @@ function fresh() {
 }
 function drop(at?: { x: number; y: number }, to?: { x: number; y: number }) {
   audioInit()
-  const k = sel
-  if (!at) { const who = k === 'supply' && khaki.length ? khaki : olive, live = who.filter(u => u.alive); const c = live.length ? live : who; at = { x: c.reduce((a, u) => a + u.x, 0) / c.length, y: c.reduce((a, u) => a + u.y, 0) / c.length } }
-  sim.powerReadyAt[k] = 0; sim.cp = 1e9 // no cooldowns or costs in the lab
+  const k = crates ? 'crates' : sel
+  if (!at) { const who = (k === 'supply' || k === 'crates') && khaki.length ? khaki : olive, live = who.filter(u => u.alive); const c = live.length ? live : who; at = { x: c.reduce((a, u) => a + u.x, 0) / c.length, y: c.reduce((a, u) => a + u.y, 0) / c.length } }
   const hp = new Map<Unit, number>(); for (const u of sim.units) hp.set(u, u.hp)
-  sim.callPower(k, at, to)
+  if (k === 'crates') dropPickup(sim, at.x, at.y)
+  else { sim.powerReadyAt[k] = 0; sim.cp = 1e9; sim.callPower(k, at, to) } // no cooldowns or costs in the lab
   snap = { k, t: sim.t, hp, alive: olive.filter(u => u.alive).length, landed: 0 }
 }
 function readout() {
@@ -460,10 +476,10 @@ function readout() {
   if (healed) parts.push(`${Math.round(healed)} health patched up`)
   if (s.k === 'uav') parts.push(`${olive.filter(u => u.alive && sim.visK.has(u)).length} olive marked`)
   if (s.k === 'para') { const n = sim.units.filter(u => u.alive && u.squad.role === 'para').length; if (n) parts.push(`${n} paras on the ground`) }
-  if (!parts.length) parts.push('Nothing hit yet')
-  $('readout').textContent = `${POWERS[s.k].name}: ${parts.join(' · ')} · ${Math.round(sim.t - s.t)} s ago`
+  if (!parts.length) parts.push(s.k === 'crates' ? 'Nobody hurt has picked it up yet' : 'Nothing hit yet')
+  $('readout').textContent = `${s.k === 'crates' ? 'Crate' : POWERS[s.k].name}: ${parts.join(' · ')} · ${Math.round(sim.t - s.t)} s ago`
 }
-function updateTag() { $('tag').textContent = sel === 'air' || sel === 'napalm' ? `Press the field and slide the way the ${sel === 'air' ? 'bomber' : 'plane'} flies (a click: from the south)` : `Click the field to drop ${POWERS[sel].name.toLowerCase()}` }
+function updateTag() { $('drop').textContent = crates ? 'Drop one on your men' : 'Drop on the targets'; $('tag').textContent = crates ? 'Click the field to leave a crate there' : sel === 'air' || sel === 'napalm' ? `Press the field and slide the way the ${sel === 'air' ? 'bomber' : 'plane'} flies (a click: from the south)` : `Click the field to drop ${POWERS[sel].name.toLowerCase()}` }
 
 // targets and switches
 for (const t of TARGETS) {
@@ -484,7 +500,7 @@ function sound(kind: string, x?: number, _y?: number, r?: number) { if (soundOn)
 document.addEventListener('pointerdown', () => audioInit(), { once: true })
 // press the field to drop there; for planes, slide the way they should fly first (like the game)
 const toWorld = (e: PointerEvent) => { const r = cv.getBoundingClientRect(), v = rend.view; return { x: (e.clientX - r.left - v.ox) / v.sc, y: (e.clientY - r.top - v.oy) / v.sc } }
-cv.addEventListener('pointerdown', e => { if (e.button > 0) return; try { cv.setPointerCapture(e.pointerId) } catch (_) { /* */ } const w = toWorld(e); rend.aim = { k: sel, from: w, to: w } })
+cv.addEventListener('pointerdown', e => { if (e.button > 0) return; try { cv.setPointerCapture(e.pointerId) } catch (_) { /* */ } const w = toWorld(e); if (crates) return drop(w); rend.aim = { k: sel, from: w, to: w } })
 cv.addEventListener('pointermove', e => { if (rend.aim) rend.aim.to = toWorld(e) })
 cv.addEventListener('pointerup', () => { const a = rend.aim; rend.aim = null; if (a) drop(a.from, a.to) })
 cv.addEventListener('pointercancel', () => { rend.aim = null })
@@ -521,7 +537,7 @@ function resetPower(k: PowerId) {
   const p = STATS.powers[k] as any; for (const key of Object.keys(p)) delete p[key]; Object.assign(p, clone(DEF.stats.powers[k]))
   const l = POWERS[k] as any; for (const key of Object.keys(l)) delete l[key]; Object.assign(l, clone(DEF.look[k]))
 }
-$('resetOne').addEventListener('click', () => { resetPower(sel); changedSomething(); buildPane() })
+$('resetOne').addEventListener('click', () => { if (crates) Object.assign(STATS.pickups, clone(DEF.stats.pickups)); else resetPower(sel); changedSomething(); buildPane() })
 $('reset').addEventListener('click', () => {
   for (const k of IDS) resetPower(k)
   Object.assign(STATS.commandPoints, clone(DEF.stats.commandPoints)); Object.assign(STATS.requests, clone(DEF.stats.requests)); Object.assign(STATS.pickups, clone(DEF.stats.pickups))
@@ -529,7 +545,7 @@ $('reset').addEventListener('click', () => {
 })
 
 buildTabs(); buildPane(); updateTag(); changedSomething(); fresh()
-onLabOpen(([k]) => { if (IDS.includes(k as PowerId)) { sel = k as PowerId; buildList(); buildTabs(); buildPane(); updateTag(); save() } })
+onLabOpen(([k]) => { if (IDS.includes(k as PowerId) || k === 'crates') pickEntry(k as PowerId | 'crates') })
 ;(window as any).__powers = { get sim() { return sim }, STATS, POWERS, diff }
 requestAnimationFrame(frame)
 guardSliders()
