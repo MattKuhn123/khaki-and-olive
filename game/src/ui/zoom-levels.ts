@@ -28,3 +28,22 @@ export function stepLevel(level: number, dir: number) { return Math.max(0, Math.
 export function figuresAt(level: number) { return level === LEVEL_NAMES.length - 1 }
 /** Smooth start and stop for a step's glide, t from 0 to 1. */
 export function ease(t: number) { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t) }
+
+// ---------------- two fingers on a phone: pan or pinch? ----------------
+/** px the fingers must travel together before a two-finger gesture is settled as a pan. */
+const PAN_SURE = 24
+/** px the gap between the fingers must change by at least, so two fingers held close together don't zoom at a twitch. */
+const PINCH_LEAST = 40
+export interface Fingers { gap: number; cx: number; cy: number }
+export const fingersOf = (a: { x: number; y: number }, b: { x: number; y: number }): Fingers => ({ gap: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 })
+/** What two fingers are doing, from where they landed to where they are now: spreading ('in'), pinching ('out'),
+ *  moving together ('pan'), or too early to say (null; the map pans meanwhile). It's a pinch only if the gap grew by the
+ *  share `pinch` (or shrank by as much) and by more than the fingers travelled together. */
+export function twoFingers(from: Fingers, now: Fingers, pinch = HUD.zoom.pinch): 'in' | 'out' | 'pan' | null {
+  const change = Math.abs(now.gap - from.gap), travel = Math.hypot(now.cx - from.cx, now.cy - from.cy)
+  if (change > travel && change >= PINCH_LEAST) {
+    if (now.gap >= from.gap * (1 + pinch)) return 'in'
+    if (now.gap <= from.gap / (1 + pinch)) return 'out'
+  }
+  return travel >= PAN_SURE && travel >= change ? 'pan' : null
+}

@@ -14,10 +14,10 @@ export const HUD = {
   },
   // The map.
   map: {
-    zoomButtons: true,  // + and − in the corner (the only way to zoom on a phone)
+    zoomButtons: true,  // + and − in the corner (a pinch or the mouse wheel does the same)
     squadTags: 'picked' as import('../ui/map-tags').TagStyle, // tags over your men: full (name + what it is doing), picked (what it is doing only on the picked squad), letter (name only), off
   },
-  // Zoom: two fixed levels, Out (map icons) and In (plastic figures), stepped with + and − or one mouse-wheel notch.
+  // Zoom: two fixed levels, Out (map icons) and In (plastic figures), switched with + and −, a pinch, or the mouse wheel.
   // Phone: counted from the view that fills the screen's height on a Sandbox-sized map (1).
   // Laptop: counted from the whole Sandbox-sized map on screen (1). Bigger maps keep Sandbox's soldier size at each level.
   zoom: {
@@ -26,6 +26,7 @@ export const HUD = {
     laptopOut: 1,
     laptopIn: 2.2,
     glide: 0.25,        // seconds a step takes
+    pinch: 0.35,        // phone: how much the gap between two fingers must grow or shrink to zoom (0.35 = by 35%); less than that pans
   },
   // Area select: with nobody picked, hold on the map and a circle grows; slide to paint it; let go to pick every squad it touched.
   sweep: {

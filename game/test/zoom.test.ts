@@ -1,8 +1,8 @@
-// How zooming works in the game: two fixed levels, Out (map icons) and In (plastic figures), stepped with + and − (or one mouse-wheel notch).
+// How zooming works in the game: two fixed levels, Out (map icons) and In (plastic figures), switched with + and −, a pinch, or the mouse wheel.
 // The level sizes live in src/data/hud.ts (HUD.zoom) and can be tuned in the HUD lab (/hud/).
 import { describe, expect, it } from 'vitest'
 import { HUD } from '../src/data/hud'
-import { figuresAt, LEVEL_NAMES, startLevel, stepLevel, zoomLevels } from '../src/ui/zoom-levels'
+import { figuresAt, fingersOf, LEVEL_NAMES, startLevel, stepLevel, twoFingers, zoomLevels } from '../src/ui/zoom-levels'
 
 const PHONE = { cw: 356, ch: 622 }   // the map area of an upright phone
 const LAPTOP = { cw: 1022, ch: 646 } // the map area of a laptop screen
@@ -47,5 +47,26 @@ describe('Zoom: two fixed levels', () => {
   })
   it(`a step glides over ${HUD.zoom.glide}s instead of jumping (0 would snap)`, () => {
     expect(HUD.zoom.glide).toBeGreaterThanOrEqual(0); expect(HUD.zoom.glide).toBeLessThan(1)
+  })
+})
+
+describe('Two fingers on a phone: pan or pinch', () => {
+  const at = (ax: number, ay: number, bx: number, by: number) => fingersOf({ x: ax, y: ay }, { x: bx, y: by })
+  const start = at(100, 300, 200, 300), P = 0.35
+  it('spreading two fingers zooms in; pinching them together zooms out', () => {
+    expect(twoFingers(start, at(75, 300, 225, 300), P)).toBe('in')
+    expect(twoFingers(start, at(125, 300, 175, 300), P)).toBe('out')
+  })
+  it('one finger may stay still while the other does the pinching', () => {
+    expect(twoFingers(start, at(100, 300, 250, 300), P)).toBe('in')
+  })
+  it('two fingers moving together pan, even when the gap between them drifts', () => {
+    expect(twoFingers(start, at(100, 340, 200, 340), P)).toBe('pan')
+    expect(twoFingers(start, at(90, 380, 230, 380), P)).toBe('pan')
+  })
+  it('a small change of the gap is neither: it takes the share set in the HUD lab, and at least 40 px', () => {
+    expect(twoFingers(start, at(95, 300, 215, 300), P)).toBeNull()
+    expect(twoFingers(at(100, 300, 140, 300), at(95, 300, 155, 300), P)).toBeNull()
+    expect(twoFingers(start, at(75, 300, 225, 300), 0.8)).toBeNull()
   })
 })
