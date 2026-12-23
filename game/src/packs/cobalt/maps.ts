@@ -208,6 +208,7 @@ export const MAPS: { custom: CustomMap[] } = {
       biome: 'desert',
       time: 'sunset',
       music: 'drunkenSailor',
+      intel: 'toaster',
       size: { w: 2000, h: 1250 },
       sectors: { xs: [400, 800, 1200, 1600], ys: [400, 760, 1000] },
       lines: [
@@ -221,6 +222,7 @@ export const MAPS: { custom: CustomMap[] } = {
       ],
       crossings: [],
       props: [
+        { k: 'toaster', x: 765, y: 232, r: 22, a: -14 },
         { k: 'wreck', x: 700, y: 330, r: 105, a: 18 },
         { k: 'dish', x: 1010, y: 505, r: 30, a: 20 },
         { k: 'dish', x: 1090, y: 520, r: 22, a: -30 },
@@ -323,6 +325,7 @@ export const MAPS: { custom: CustomMap[] } = {
       biome: 'desert',
       time: 'dusk',
       music: 'santianna',
+      intel: 'duck',
       size: { w: 2400, h: 1600 },
       sectors: { xs: [420, 860, 1300, 1700], ys: [480, 860, 1120] },
       lines: [
@@ -339,6 +342,7 @@ export const MAPS: { custom: CustomMap[] } = {
       ],
       crossings: [],
       props: [
+        { k: 'duck', x: 755, y: 1425, r: 22, a: 25 },
         { k: 'wreck', x: 470, y: 760, r: 105, a: -14 },
         { k: 'dish', x: 1950, y: 250, r: 30, a: 20 },
         { k: 'dish', x: 2090, y: 300, r: 24, a: -40 },
@@ -436,6 +440,7 @@ export const MAPS: { custom: CustomMap[] } = {
       biome: 'desert',
       time: 'noon',
       music: 'randyDandy',
+      intel: 'cone',
       size: { w: 2400, h: 1600 },
       sectors: { xs: [620, 1120, 1640, 1960], ys: [440, 900] },
       lines: [
@@ -453,6 +458,7 @@ export const MAPS: { custom: CustomMap[] } = {
       ],
       crossings: [],
       props: [
+        { k: 'cone', x: 385, y: 735, r: 22, a: 12 },
         { k: 'wreck', x: 1890, y: 480, r: 105, a: 30 },
         { k: 'pod', x: 2210, y: 1290, r: 24, a: 10 },
         { k: 'pod', x: 2300, y: 1000, r: 24, a: -30 },
@@ -551,6 +557,7 @@ export const MAPS: { custom: CustomMap[] } = {
       biome: 'desert',
       time: 'night',
       music: 'spanishLadies',
+      intel: 'gnome',
       size: { w: 2400, h: 1600 },
       sectors: { xs: [480, 960, 1440, 1920], ys: [530, 1090] },
       lines: [
@@ -566,6 +573,7 @@ export const MAPS: { custom: CustomMap[] } = {
       ],
       crossings: [],
       props: [
+        { k: 'gnome', x: 1108, y: 982, r: 22, a: -8 },
         { k: 'dish', x: 1200, y: 730, r: 36, a: 20 },
         { k: 'pod', x: 1040, y: 960, r: 22, a: 10 },
         { k: 'pod', x: 1360, y: 960, r: 22, a: -30 },
