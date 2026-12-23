@@ -498,10 +498,13 @@ function grabFrame(): HTMLCanvasElement | null {
 function startEnding(toReport = false, frame: HTMLCanvasElement | null = null) {
   ;['ms', 'brief', 'qm', 'pf', 'end', 'title'].forEach(id => ($(id).hidden = true))
   running = false
+  const done = () => { if (toReport) $('end').hidden = false; else openMissions() }
+  const reel = ENDING.reel.filter(id => CINEMATICS[id])
+  if (reel.length) { playReel(reel, done); return }
   runEnding($('ending'), {
     frame,
     music: { start: () => { audioInit(); musicTitle(ENDING.music.theme) }, outro: () => musicOutro(ENDING.music.outroFrom, ENDING.music.outroTo), stop: musicStop },
-    done: () => { if (toReport) $('end').hidden = false; else openMissions() },
+    done,
   })
 }
 document.addEventListener('click', e => { if ((e.target as HTMLElement).closest('[data-ending]')) startEnding() })
@@ -1281,18 +1284,32 @@ function openingChapter(id: string) {
 }
 /** Plays chapter c's film; the briefing is already open underneath and shows when it ends. */
 const filmTitle = (c: number): [string, string] => [ut('cine.chapter', { num: roman(c + 1) }), CAMPAIGNS[c]?.title ?? '']
+/** The words that slam in over a film: its own, or its chapter's. */
+const filmWords = (film: Cinematic, c: number): [string, string] => (film.title === undefined ? filmTitle(c) : ['', film.title])
 /** The chapter a film opens (its number and title slam in at the end); one no chapter uses borrows Chapter II's. */
 const filmChapter = (id: string) => { const c = CAMPAIGNS.findIndex(x => x.opening === id); return c >= 0 ? c : 1 }
 function playOpening(c: number, film = CINEMATICS[CAMPAIGNS[c]?.opening ?? ''], done = () => {}, from = 0) {
   if (!film) return
   $('cineSkip').textContent = ut('cine.skip')
-  playCinematic($('cine'), film, ...filmTitle(c), {
+  playCinematic($('cine'), film, ...filmWords(film, c), {
     music: theme => { audioInit(); musicTitle(theme) },
     fadeMusic: secs => musicFadeOut(secs),
     voice: (_from, text) => radioVoice('HQ', text, true),
     slam: () => sfx('boom', 1, 80),
     done,
   }, from)
+}
+/** A pack's ending: its shots one after another on one song (ENDING.reel). A tap skips to the end. */
+function playReel(ids: string[], done: () => void, i = 0) {
+  const last = i === ids.length - 1, film = CINEMATICS[ids[i]]
+  $('cineSkip').textContent = ut('cine.skip')
+  playCinematic($('cine'), film, ...filmWords(film, 0), {
+    music: theme => { if (!i) { audioInit(); musicTitle(theme) } },
+    fadeMusic: (secs, skipped) => { if (last || skipped) musicFadeOut(secs) },
+    voice: (_from, text) => radioVoice('HQ', text, true),
+    slam: () => sfx('boom', 1, 80),
+    done: skipped => { if (last || skipped) done(); else playReel(ids, done, i + 1) },
+  })
 }
 $('cine').addEventListener('click', () => skipCinematic())
 window.addEventListener('keydown', e => { if (!cinematicPlaying()) return; e.stopImmediatePropagation(); e.preventDefault(); skipCinematic() }, true)
@@ -1417,7 +1434,7 @@ if (hudLab) {
       if (!$('title').hidden) { $('title').hidden = true; stopTitleScene() }
       musicStop()
       if (d.play !== undefined) playOpening(c, set, () => { musicStop(); window.parent?.postMessage({ filmDone: true }, '*') }, d.play)
-      else { $('cineSkip').textContent = ut('cine.skip'); holdCinematic($('cine'), set, ...filmTitle(c), d.at ?? 0) }
+      else { $('cineSkip').textContent = ut('cine.skip'); holdCinematic($('cine'), set, ...filmWords(set, c), d.at ?? 0) }
     } else if (d.film === null) { stopCinematic($('cine')); musicStop(); openTitle() }
     if (d.title) { setTitleSettings(d.title); applyTitleLook($('title')); if (!$('title').hidden) paintTitleScene($('titleCv')) }
     if (d.sleep) { musicStop(); for (const id of ['ms', 'brief', 'qm']) $(id).hidden = true; openTitle() }
