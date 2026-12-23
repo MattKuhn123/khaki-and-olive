@@ -15,7 +15,7 @@ export const HUD = {
   // The map.
   map: {
     zoomButtons: true,  // + and − in the corner (the only way to zoom on a phone)
-    squadTags: 'full' as import('../ui/map-tags').TagStyle, // tags over your men: full (letter + words), picked (words only on the picked squad), letter, off
+    squadTags: 'picked' as import('../ui/map-tags').TagStyle, // tags over your men: full (name + what it is doing), picked (what it is doing only on the picked squad), letter (name only), off
   },
   // Zoom: two fixed levels, Out (map icons) and In (plastic figures), stepped with + and − or one mouse-wheel notch.
   // Phone: counted from the view that fills the screen's height on a Sandbox-sized map (1).

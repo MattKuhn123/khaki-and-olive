@@ -287,7 +287,8 @@ function buildCards() {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'squad' + (sq.role !== 'rifle' ? ' special' : '')
     const role = sq.role === 'rifle' ? STATS.riflemen.label : sq.role === 'para' ? ut('panels.paratroopers') : STATS.specials[sq.special!].label
     b.id = 'sq-' + sq.num
-    b.innerHTML = `<span class="sq-key">${sq.num}</span><span class="sq-name">${sq.name}</span><span class="sq-tag">${sq.key}</span><span class="sq-role">${role}</span><span class="pips"></span><span class="sq-order"></span>`
+    b.innerHTML = `<span class="sq-key">${sq.num}</span><span class="sq-name"><span class="sq-words">${sq.name.replace(/ (?=\d+$)/, '\u00a0')}</span></span><span class="sq-role">${role}</span><span class="pips"></span><span class="sq-order"></span>`
+    b.querySelector('.sq-name')!.prepend(unitIconCanvas(sq.members[0].kind, 18))
     b.addEventListener('click', () => { if (typeTap(sq)) return; if (sq === selected && !allSel && !group) return deselect(); select(sq); const al = sq.members.filter(m => m.alive); if (al.length && rend.view.zoom > 1.05) { const c = centroid(al); rend.centerOn(c.x, c.y - 60) } })
     box.appendChild(b); cardEls.set(sq, b)
   }
@@ -295,13 +296,13 @@ function buildCards() {
   const capped = [...cardEls.keys()].filter(q => q.role === 'rifle' || q.role === 'special').length
   for (let i = capped; i < STATS.fieldCap; i++) {
     const e = document.createElement('div'); e.className = 'squad slot'; e.setAttribute('aria-hidden', 'true')
-    e.innerHTML = '<span class="sq-key">0</span><span class="sq-name">&nbsp;</span><span class="sq-tag">&nbsp;</span><span class="pips"><span class="pip"></span></span><span class="sq-order">&nbsp;</span>'
+    e.innerHTML = '<span class="sq-key">0</span><span class="sq-name">&nbsp;</span><span class="pips"><span class="pip"></span></span><span class="sq-order">&nbsp;</span>'
     box.appendChild(e)
   }
   fitCards()
 }
-// Phone: a fixed grid of field-cap slots, All standing tall at the start: cards show their map tag (R1, M1...)
-// in two rows, so they never resize as squads come and go. (Paratroopers, outside the cap, add a column.)
+// Phone: a fixed grid of field-cap slots, All standing tall at the start: cards show their unit's icon and whole
+// name in two rows, so they never resize as squads come and go. (Paratroopers, outside the cap, add a column.)
 function fitCards() {
   const box = $('squads'), n = box.querySelectorAll('.squad:not(.allcard)').length
   box.classList.remove('compact')
@@ -394,10 +395,9 @@ function ui() {
   document.querySelectorAll<HTMLElement>('#squads .squad.slot').forEach((e, i) => {
     const x = inc[i], name = e.querySelector<HTMLElement>('.sq-name'), order = e.querySelector<HTMLElement>('.sq-order')
     e.classList.toggle('next', !!x)
-    // the name carries the wait (the activity line is off by default); on phone the tag does
+    // the name carries the wait (the activity line is off by default)
     const txt = !x ? '\u00a0' : x.blocked === 'reserves' ? ut('panels.slotNoReserves', { label: x.label }) : x.blocked === 'full' ? ut('panels.slotFull', { label: x.label }) : x.secs > 0 ? ut('panels.slotWait', { label: x.label, secs: x.secs }) : ut('panels.slotNow', { label: x.label })
     if (name) name.textContent = txt
-    const tag = e.querySelector<HTMLElement>('.sq-tag'); if (tag) tag.textContent = txt
     if (order) order.textContent = !x ? '\u00a0' : x.blocked === 'reserves' ? ut('panels.waitNoReserves') : x.blocked === 'full' ? ut('panels.waitFull') : x.secs > 0 ? ut('panels.waitSecs', { secs: x.secs }) : ut('panels.waitArriving')
   })
   for (const k of sim.powers) {

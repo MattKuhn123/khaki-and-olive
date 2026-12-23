@@ -228,7 +228,7 @@ export const STATS = {
     // The flamethrower: a panic button that burns out defenders in cover.
     flame:   { label: 'Burners',   short: 'Burner',   beats: 'burns cover',    men: ['flame', 'flame'],              cost: 3, cooldown: 20, firstReady: 20, arrive: 'Burners here.' },
     // Engineers: only on maps with engineer jobs (a special whose men are all engineers is left out everywhere else).
-    engineer: { label: 'Engineers', short: 'Eng',   beats: 'map jobs',       men: ['engineer', 'engineer'], cost: 3, cooldown: 10, firstReady: 0, arrive: 'Ready to work.' },
+    engineer: { label: 'Engineers', short: 'Engineer',   beats: 'map jobs',       men: ['engineer', 'engineer'], cost: 3, cooldown: 10, firstReady: 0, arrive: 'Ready to work.' },
   } as Record<string, SpecialRow>,
   // Field cap: the most squads you can have out at once, riflemen and specials together
   // (paratroopers and convoys don't count). Full means: a new squad waits until one is lost.

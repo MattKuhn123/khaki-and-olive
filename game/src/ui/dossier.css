@@ -184,7 +184,7 @@
 .banner h2{color:var(--pencil-o)}
 .banner p{color:var(--paper-ink);font-family:var(--f-type)}
 .squad{background:var(--manila);border:1px solid var(--manila);border-radius:2px 8px 2px 2px;color:var(--paper-ink)}
-.squad .sq-name,.squad.special .sq-name,.squad .sq-tag,.squad.special .sq-tag{color:var(--paper-head)}
+.squad .sq-name,.squad.special .sq-name{color:var(--paper-head)}
 .squad .sq-order,.squad .sq-stats,.squad .sq-role{color:var(--paper-sub)}
 .squad .sq-order.pin{color:var(--pencil-o)}
 .squad .sq-order.flash{color:var(--pencil-k)}
