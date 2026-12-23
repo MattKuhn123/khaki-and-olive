@@ -113,6 +113,8 @@ export class Renderer {
   orderFlash: { x: number; y: number; t0: number } | null = null
   shake = 0; flash = 0
   /** name tags of the command posts you can send reinforcements to (only with more than one), in screen space */
+  /** the first-time tip that is up: the renderer pulses what it is about ('posts': name tags, 'jobs': the job rings) */
+  teach = ''
   postTags: { id: string; x: number; y: number; w: number; h: number }[] = []
   tagRects: { sq: Squad; x: number; y: number; w: number; h: number; edge?: boolean }[] = [] // edge: a chip for a squad off screen
   private requestPlate: Box | null = null // the marker of what a squad asks for: squad tags keep off it
@@ -935,7 +937,7 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
         if (j.x + j.r < x0 || j.x - j.r > x1 || j.y + j.r < y0 || j.y - j.r > y1) continue
         if (j.k === 'traps') drawTraps(ctx, j.seg, j.done, biome, sc); else drawWire(ctx, j.seg, j.done, biome, sc)
         if (j.done) continue
-        if (eng) { const g = j.seg, nx = -Math.sin(j.a) * (g.w / 2 + 5), ny = Math.cos(j.a) * (g.w / 2 + 5); ctx.strokeStyle = `rgba(${rgbOf(THEME.colors.alert)},${0.45 + 0.3 * Math.sin(t * 4)})`; ctx.lineWidth = 1.6 / sc; ctx.setLineDash([5 / sc, 4 / sc]); ctx.beginPath(); for (const k of [1, -1]) { ctx.moveTo(g.a.x + nx * k, g.a.y + ny * k - 5); ctx.lineTo(g.b.x + nx * k, g.b.y + ny * k - 5) } ctx.stroke(); ctx.setLineDash([]) }
+        if (eng) { const g = j.seg, nx = -Math.sin(j.a) * (g.w / 2 + 5), ny = Math.cos(j.a) * (g.w / 2 + 5); ctx.strokeStyle = `rgba(${rgbOf(THEME.colors.alert)},${0.45 + 0.3 * Math.sin(t * 4)})`; ctx.lineWidth = (this.teach === 'jobs' ? 3.6 : 1.6) / sc; ctx.setLineDash([5 / sc, 4 / sc]); ctx.beginPath(); for (const k of [1, -1]) { ctx.moveTo(g.a.x + nx * k, g.a.y + ny * k - 5); ctx.lineTo(g.b.x + nx * k, g.b.y + ny * k - 5) } ctx.stroke(); ctx.setLineDash([]) }
         if (j.work > 0) { const R0 = 16; ctx.strokeStyle = 'rgba(20,20,20,.5)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(j.x, j.y - 6, R0, 0, 7); ctx.stroke(); ctx.strokeStyle = '#e6d39e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(j.x, j.y - 6, R0, -Math.PI / 2, -Math.PI / 2 + Math.min(1, j.work / STATS.engineers.work) * Math.PI * 2); ctx.stroke() }
         continue
       }
@@ -949,7 +951,7 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
       }
       if (j.done) continue
       const big = j.box ? Math.hypot(j.box.w, j.box.h) / 2 + 10 : j.k === 'mines' ? j.r + 10 : Math.max(j.r, 30) + 16
-      if (eng) { ctx.strokeStyle = `rgba(${rgbOf(THEME.colors.alert)},${0.55 + 0.3 * Math.sin(t * 4)})`; ctx.lineWidth = 2 / this.view.sc; ctx.setLineDash([6 / this.view.sc, 4 / this.view.sc]); ctx.beginPath(); ctx.arc(j.x, j.y, big, 0, 7); ctx.stroke(); ctx.setLineDash([]) }
+      if (eng) { ctx.strokeStyle = `rgba(${rgbOf(THEME.colors.alert)},${0.55 + 0.3 * Math.sin(t * 4)})`; ctx.lineWidth = (this.teach === 'jobs' ? 4 : 2) / this.view.sc; ctx.setLineDash([6 / this.view.sc, 4 / this.view.sc]); ctx.beginPath(); ctx.arc(j.x, j.y, big, 0, 7); ctx.stroke(); ctx.setLineDash([]) }
       if (j.work > 0) { ctx.strokeStyle = 'rgba(20,20,20,.5)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(j.x, j.y, big, 0, 7); ctx.stroke(); ctx.strokeStyle = '#e6d39e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(j.x, j.y, big, -Math.PI / 2, -Math.PI / 2 + Math.min(1, j.work / STATS.engineers.work) * Math.PI * 2); ctx.stroke() }
       // a small badge on every job: a red charge to blow it, a shovel to fix or clear it
       const bx = j.x + big * 0.7, by = j.y - big * 0.7, r = Math.max(6, 7 / Math.sqrt(this.view.sc))
@@ -1424,6 +1426,10 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
     const cps = calling ? sim.commandPosts() : [], pick = calling ? sim.arrivalPost() : null
     const postTag = (id: string, x: number, y: number, w: number) => {
       this.postTags.push({ id, x: x - w / 2, y: y - 12, w, h: 24 })
+      if (this.teach === 'posts') {
+        const p = 0.5 + 0.5 * Math.sin(performance.now() / 160), g = 3 + 5 * p
+        ctx.strokeStyle = rgba(THEME.colors.alert, 1 - 0.55 * p); ctx.lineWidth = 3; rr(ctx, x - w / 2 - g, y - 12 - g, w + 2 * g, 24 + 2 * g, 5); ctx.stroke()
+      }
       if (!pick || pick.id !== id) return
       const a = 0.65 + 0.35 * Math.sin(performance.now() / 220)
       ctx.strokeStyle = `rgba(244,232,196,${a})`; ctx.lineWidth = 2; rr(ctx, x - w / 2 - 2, y - 14, w + 4, 28, 4); ctx.stroke()

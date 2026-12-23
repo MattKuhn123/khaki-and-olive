@@ -31,6 +31,7 @@ import { isDoubleTap, sameType, sweepRadius, sweptSquads } from './ui/sweep'
 import { radioHome } from './ui/map-tags'
 import { radioIcon } from './ui/radio-icons'
 import { RadioFeed, radioKind, type Heard, type RadioIn } from './ui/radio-feed'
+import { Tips } from './ui/tips'
 import { RADIO } from './data/sounds'
 import { clamp, dist } from './sim/geom'
 import { fmtT, reportData } from './sim/report'
@@ -143,7 +144,7 @@ let lastGame: Replay | null = null
 let theater: { play: Player; back: Sim | null; from: 'report' | 'menu'; acc: number; paused: boolean; seekTo: number | null; wasRunning: boolean } | null = null
 let selected: Squad | null = null, allSel = false, group: Squad[] | null = null, armedPower: PowerId | null = null
 const radio = new RadioFeed(() => hud.radio)
-let banner: { until: number; tip?: string } | null = null
+let banner: { until: number } | null = null
 
 // The mission decides the powers (map lab Rules tab); the player is only shown them.
 function loadPowers(M: MissionDef): PowerId[] { return M.standardPowers.slice() }
@@ -162,7 +163,7 @@ function newGame(powers = loadout, preview = false) {
   if (rec) sim.log = []
   if (codes.length) orders.cheat(sim, codes)
   rend.setSim(sim, true)
-  selected = null; allSel = false; group = null; armedPower = null; radio.clear(); tipQ = []; cancelSpot(); resetChips()
+  selected = null; allSel = false; group = null; armedPower = null; radio.clear(); tips.clear(); cancelSpot(); resetChips()
   buildCards(); buildCallIn(); drainEvents(preview); uiRadio(); ui()
 }
 function startGame(powers: PowerId[]) {
@@ -184,6 +185,7 @@ function drainEvents(quiet = false) {
   for (const ev of sim.drainEvents()) {
     if (quiet && (ev.e === 'radio' || ev.e === 'radioDone')) continue
     if (ev.e === 'radio') {
+      if (tips.holds(ev)) continue
       speak(ev, radio.hear(ev, sim.t))
       uiRadio()
     }
@@ -202,11 +204,9 @@ function fitRadioLog(el: HTMLElement) {
   const drop = (sel: string) => { for (const d of [...el.querySelectorAll<HTMLElement>(sel)]) { if (fits()) return; d.remove() } }
   drop(':scope > div:not(.act):not(.cue)'); drop(':scope > div.act:not(.lastact)'); drop(':scope > div.act')
 }
-function showBanner(t: string, p: string, dur = 5) { $('bannerT').textContent = t; $('bannerP').textContent = p; $('banner').hidden = false; banner = { until: performance.now() + dur * 1000 } }
+function showBanner(t: string, p: string, dur = 5) { $('bannerT').textContent = t; $('bannerP').textContent = p; $('banner').hidden = false; $('banner').classList.remove('tip'); banner = { until: performance.now() + dur * 1000 } }
 // The radio strip also carries the one thing to do next (where to tap after arming a call-in or a power).
 let radioCue = ''
-/** when ui() last ran, to hold a covered tip's clock */
-let tipSeen = 0
 function uiRadio() {
   const max = phoneQ() ? hud.radio.phoneLines : hud.radio.laptopLines
   const lines = Math.max(0, max - (radioCue ? 1 : 0)), { pinned, log } = radio.view(lines, phoneQ() ? hud.radio.pinPhone : hud.radio.pinLaptop)
@@ -215,8 +215,8 @@ function uiRadio() {
     + log.map((m, i) => `<div class="${m.from === 'HQ' ? 'hq' : ''} ${i < log.length - 3 ? 'old' : ''}">${radioIcon(m.kind)}<b>${speaker(m.from)}:</b> ${m.text}</div>`).join('') + (radioCue ? `<div class="cue">${radioCue}</div>` : '')
   fitRadioLog(el)
   const shown = el.children.length
-  // phones: a tip steps aside while a red line or a where-to-tap cue needs the strip (index.html .banner.aside)
-  $('banner').classList.toggle('aside', pinned.length > 0 || !!radioCue)
+  // phones: a battle banner steps aside while a red line or a where-to-tap cue needs the strip (index.html .banner.aside)
+  $('banner').classList.toggle('aside', !tips.now && (pinned.length > 0 || !!radioCue))
   el.classList.toggle('empty', !shown); el.classList.toggle('hasact', pinned.length > 0); el.classList.toggle('hascue', !!radioCue); el.style.setProperty('--radio-lines', String(Math.max(max, radioCue ? 1 : 0)))
 }
 
@@ -229,14 +229,23 @@ const TIPS: Record<string, () => [string, string]> = {
   posts: () => [ut('tips.postsTitle'), ut(touchUI ? 'tips.postsTouch' : 'tips.postsMouse')],
 }
 let tipsSeen: Record<string, number> = {}; try { tipsSeen = JSON.parse(localStorage.getItem('kao2-tips') || '{}') || {} } catch (_) { /* */ }
-let tipQ: string[] = []
-function queueTip(id: string) { if (tipsSeen[id]) return; tipsSeen[id] = 1; try { localStorage.setItem('kao2-tips', JSON.stringify(tipsSeen)) } catch (_) { /* */ } tipQ.push(id) }
-function pumpTips() {
-  if (!sim || banner || sim.over || !tipQ.length) return
-  const id = tipQ.shift()!; if (id === 'select' && selected) return
-  const [t, p] = TIPS[id](); showBanner(t, p, id === 'select' || id === 'order' ? 12 : id === 'jobs' ? 10 : 7); banner!.tip = id
+const tips = new Tips(() => tipsSeen, id => { tipsSeen[id] = 1; try { localStorage.setItem('kao2-tips', JSON.stringify(tipsSeen)) } catch (_) { /* */ } })
+const queueTip = (id: string) => tips.add(id), doneTip = (id: string) => { tips.done(id); if (sim && !theater) uiTip(0) }
+let tipAt = 0
+/** The tip on screen: its words on the radio's strip, and a pulse on what it is about (index.html body[data-teach]). */
+function uiTip(dt: number) {
+  if (!sim) return
+  const phone = phoneQ(), live = running && !paused && !sim.over && !theater
+  // a battle banner, or (phones) the where-to-tap cue, has the tip's place
+  const covered = !!banner || (phone && !!radioCue)
+  if (live) tips.tick(dt, covered, phone)
+  const id = live || paused ? tips.now?.id : undefined, up = !!id && tips.up(covered, phone), el = $('banner')
+  if (up) { const [t, p] = TIPS[id!](); if ($('bannerT').textContent !== t) $('bannerT').textContent = t; if ($('bannerP').textContent !== p) $('bannerP').textContent = p }
+  el.classList.toggle('tip', up); if (up) el.classList.remove('aside'); el.hidden = !up && !banner
+  if (id) document.body.dataset.teach = id; else delete document.body.dataset.teach
+  rend.teach = id ?? ''
+  for (const m of tips.release()) { speak(m, radio.hear(m, sim.t)); uiRadio() }
 }
-function doneTip(id: string) { if (banner?.tip === id) banner.until = 0 }
 
 // ---------------- selection ----------------
 const liveSquads = () => sim ? sim.squads.filter(q => q.side === 'khaki' && q.role !== 'convoy' && q.role !== 'ally' && q.members.some(m => m.alive)) : []
@@ -358,14 +367,14 @@ function tapPost(l: { x: number; y: number }): boolean {
   if (!sim) return false
   const t = rend.postTags.find(t => l.x >= t.x - 6 && l.x <= t.x + t.w + 6 && l.y >= t.y - 8 && l.y <= t.y + t.h + 8); if (!t) return false
   const c = sim.commandPosts().find(c => c.id === t.id); if (!c) return false
-  orders.post(sim, c.id)
+  orders.post(sim, c.id); doneTip('posts')
   rend.callouts = rend.callouts.filter(o => o.text !== LINES.callouts.reinforcements)
   rend.callouts.push({ x: c.x, y: c.y - 30, text: LINES.callouts.reinforcements, col: '#f4e8c4', t0: sim.t })
   ui(); return true
 }
 // ---------------- the HUD ----------------
 /** the tallest the chips have been this battle (phones; see ui()) */
-let chipsTall = 0
+let chipsTall = 0, chipsHtml = ''
 const resetChips = () => { chipsTall = 0; $('chips').style.minHeight = '' }
 window.addEventListener('resize', resetChips)
 let wheelHint = ''
@@ -380,7 +389,6 @@ function ui() {
   updateCards()
   // a second command post: teach the name tags once
   if (!theater && !tipsSeen.posts && sim.commandPosts().length > 1) queueTip('posts')
-  if (!theater) pumpTips()
   const sub = (b: HTMLElement, txt: string, cd = false) => { const e = b.querySelector('.sub')!; e.textContent = txt; e.classList.toggle('cd', cd) }
   const sm = sim
   // empty field slots show what is on its way: the next squads to arrive, with how long they wait
@@ -407,18 +415,18 @@ function ui() {
   const cue = armedPower ? powerText(armedPower).hint : wheelHint
   if (cue !== radioCue) { radioCue = cue; uiRadio() }
   const chip = (txt: string, own: string, hud = '') => `<span class="chip" data-own="${own}"${hud && ` data-hud="${hud}"`}>${txt}</span>`
-  $('chips').innerHTML = (hud.top.objectiveChips ? mission.hud(sim).map(c => chip(c.text, c.own)).join('') : '')
+  const chipsNow = (hud.top.objectiveChips ? mission.hud(sim).map(c => chip(c.text, c.own)).join('') : '')
     + chip(ut('top.reserves', { n: sim.reserves }), sim.reserves < Math.min(...sim.slots.map(sl => sim!.costOf(sl.id)), 99) ? 'alert' : 'khaki', 'reserves')
+  if (chipsNow !== chipsHtml) $('chips').innerHTML = chipsHtml = chipsNow // only when they change, so a tip's pulse runs smoothly
   // phones: the chips' strip never gives a row back during a battle, so the map under it keeps its size
   const cb = $('chips'); if (phone && cb.offsetHeight > chipsTall) { chipsTall = cb.offsetHeight; cb.style.minHeight = chipsTall + 'px' }
   const t = Math.floor(sim.t); if (!theater) $('clock').textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
   $('pauseBtn').textContent = (theater ? theater.paused : paused) ? ut(phone || theater ? 'top.play' : 'top.resume') : ut('top.pause')
   const sp = speedMul === 0.5 ? '½' : String(speedMul); $('speedBtn').textContent = ut(phone ? 'top.speedShort' : 'top.speed', { x: sp });
   settingsUi()
-  // a tip that had to step aside (phones) still gets its time on screen afterwards
-  if (banner?.tip && banner.until && phone && $('banner').classList.contains('aside')) banner.until += Math.max(0, performance.now() - tipSeen)
-  tipSeen = performance.now()
-  if (banner && performance.now() > banner.until) { $('banner').hidden = true; banner = null }
+  const at = performance.now()
+  if (banner && at > banner.until) { $('banner').hidden = true; banner = null }
+  uiTip(Math.min(1, (at - tipAt) / 1000)); tipAt = at
   uiTheater()
 }
 
@@ -515,7 +523,7 @@ function openTheater(game: Replay | null = lastGame, from: 'report' | 'menu' = '
   // view only: with the battle not "running", every pick, order, power and sweep path does nothing
   // (they all check it); pan and zoom don't. The sim itself refuses orders too (watchOnly, see sim/replay.ts).
   running = false; lpCancel(); cancelSweep(); rend.aim = null; armedPower = null
-  speedMul = 1; radio.clear(); cancelSpot(); selected = null; allSel = false; group = null; tipQ = []; banner = null; $('banner').hidden = true
+  speedMul = 1; radio.clear(); cancelSpot(); selected = null; allSel = false; group = null; tips.clear(); banner = null; $('banner').hidden = true
   thScrub.max = String(Math.ceil(game.time)); thScrub.value = '0'; $('thDone').textContent = ut(from === 'menu' ? 'panels.theaterBack' : 'panels.report')
   $('end').hidden = true; $('ms').hidden = true; app.classList.add('theater'); rend.resize(); uiRadio(); ui(); uiTheater()
 }
