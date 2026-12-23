@@ -162,8 +162,8 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
 .stats div{background:var(--panel-2);padding:8px;border-radius:3px;font-size:12px;color:var(--muted)}
 .stats b{display:block;font-size:20px;color:var(--text);font-weight:500;font-variant-numeric:tabular-nums}
 .sq-stats{grid-column:2/4;font:12px var(--f-mono);color:var(--muted)}
-.mapctl{position:absolute;right:10px;bottom:10px;display:flex;gap:4px}
-.mapctl button{min-width:36px;height:36px;padding:0 8px;font:600 17px var(--f-body);background:rgba(36,39,29,.92);color:var(--text);border:1px solid var(--line);border-radius:3px;cursor:pointer}
+.mapctl{position:absolute;right:10px;bottom:10px;display:flex}
+.mapctl button{display:grid;place-items:center;min-width:36px;height:36px;padding:0;background:rgba(36,39,29,.92);color:var(--text);border:1px solid var(--line);border-radius:3px;cursor:pointer}
 .mapctl button:hover{border-color:var(--khaki-deep)}
 .manual{margin-top:0}
 .manual h3{margin:12px 0 4px;font:400 17px var(--f-display);color:var(--khaki);letter-spacing:.03em}
@@ -402,7 +402,7 @@ body:is([data-teach=order],[data-teach=many]) #mapwrap::after{content:'';positio
     <div class="radio" id="radio"></div>
     <div class="glitch" id="glitch" hidden></div>
     <div class="banner" id="banner" hidden><h2 id="bannerT"></h2><p id="bannerP"></p></div>
-    <div class="mapctl"><button type="button" id="zin" aria-label="Zoom in one level">+</button><button type="button" id="zout" aria-label="Zoom out one level">−</button></div>
+    <div class="mapctl"><button type="button" id="zoomBtn" aria-label="Zoom in"></button></div>
   </div>
   <aside>
     <div class="box box-squads"><h3 data-ui="panels.squads"></h3><div class="sqrow"><div class="squads" id="squads"></div></div></div>

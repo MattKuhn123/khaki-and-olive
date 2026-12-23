@@ -31,7 +31,7 @@ describe('The screen: keeping the map clear', () => {
     expect(on).toBeNull()
     expect(off!.edge).toBe('right'); expect(view.w - off!.x).toBeLessThan(20); expect(Math.abs(off!.ang)).toBeLessThan(0.2)
   })
-  it('chips on the map edge slide out from under the zoom buttons, still in a row', () => {
+  it('chips on the map edge slide out from under the zoom button, still in a row', () => {
     const view = { x: 0, y: 0, w: 400, h: 600 }, keep = { x: 300, y: 5, w: 95, h: 42 }
     const marks = edgeMarks([{ x: 290, y: -400 }, { x: 330, y: -300 }, { x: 420, y: -300 }], view, 18)
     clearOf(marks, keep, view, 18)

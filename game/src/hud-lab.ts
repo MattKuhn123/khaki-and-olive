@@ -22,7 +22,7 @@ const CTLS: Ctl[] = [
   { kind: 'bool', path: 'top.cpChip', label: 'Support points counter' },
   { kind: 'bool', path: 'top.speedButton', label: 'Speed button' },
   { kind: 'head', label: 'Map' },
-  { kind: 'bool', path: 'map.zoomButtons', label: 'Zoom buttons', help: '+ and − step between Out (icons) and In (figures) (a pinch or the mouse wheel does too)' },
+  { kind: 'bool', path: 'map.zoomButtons', label: 'Zoom button', help: 'Switches between Out (icons) and In (figures) (a pinch or the mouse wheel does too)' },
   { kind: 'enum', path: 'map.squadTags', label: 'Squad tags', options: [['full', 'Full'], ['picked', 'Picked'], ['letter', 'Name only'], ['off', 'Off']], help: 'Picked: what it is doing shows only on the squad you picked. The others glow orange in a fight.' },
   { kind: 'head', label: 'Zoom levels' },
   { kind: 'range', path: 'zoom.phoneOut', label: 'Phone: Out (icons)', min: 0.4, max: 1.5, step: 0.025, unit: '×', help: '1 = the map fills the phone\'s height (on a Sandbox-sized map)' },

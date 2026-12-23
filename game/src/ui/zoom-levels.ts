@@ -24,6 +24,8 @@ export function zoomLevels(cw: number, ch: number, W: number, H: number, z = HUD
 export function startLevel(_cw: number) { return 0 }
 /** One step in (+1) or out (-1), staying inside Out..In. */
 export function stepLevel(level: number, dir: number) { return Math.max(0, Math.min(LEVEL_NAMES.length - 1, level + Math.sign(dir))) }
+/** Where the zoom button goes: from Out to In, and from In back to Out. */
+export function otherLevel(level: number) { return stepLevel(level, 1) !== level ? stepLevel(level, 1) : 0 }
 /** Plastic figures show only zoomed in; zoomed out shows map icons. */
 export function figuresAt(level: number) { return level === LEVEL_NAMES.length - 1 }
 /** Smooth start and stop for a step's glide, t from 0 to 1. */

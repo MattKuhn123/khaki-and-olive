@@ -1,8 +1,8 @@
-// How zooming works in the game: two fixed levels, Out (map icons) and In (plastic figures), switched with + and −, a pinch, or the mouse wheel.
+// How zooming works in the game: two fixed levels, Out (map icons) and In (plastic figures), switched with the zoom button, a pinch, or the mouse wheel.
 // The level sizes live in src/data/hud.ts (HUD.zoom) and can be tuned in the HUD lab (/hud/).
 import { describe, expect, it } from 'vitest'
 import { HUD } from '../src/data/hud'
-import { figuresAt, fingersOf, LEVEL_NAMES, startLevel, stepLevel, twoFingers, zoomLevels } from '../src/ui/zoom-levels'
+import { figuresAt, fingersOf, LEVEL_NAMES, startLevel, otherLevel, stepLevel, twoFingers, zoomLevels } from '../src/ui/zoom-levels'
 
 const PHONE = { cw: 356, ch: 622 }   // the map area of an upright phone
 const LAPTOP = { cw: 1022, ch: 646 } // the map area of a laptop screen
@@ -19,7 +19,10 @@ describe('Zoom: two fixed levels', () => {
   it('zoomed out shows map icons; zoomed in shows the plastic figures', () => {
     expect([0, 1].map(figuresAt)).toEqual([false, true])
   })
-  it('+ zooms in and − zooms out; pressing again at either end does nothing', () => {
+  it('one zoom button switches between the two: in when zoomed out, out when zoomed in', () => {
+    expect(otherLevel(0)).toBe(1); expect(otherLevel(1)).toBe(0)
+  })
+  it('the mouse wheel and a pinch zoom in or out; doing it again at either end does nothing', () => {
     expect(stepLevel(0, 1)).toBe(1); expect(stepLevel(1, 1)).toBe(1)
     expect(stepLevel(1, -1)).toBe(0); expect(stepLevel(0, -1)).toBe(0)
   })

@@ -26,7 +26,7 @@ import { unitIconCanvas } from './ui/unit-icon'
 import { HUD, type HudSettings } from './data/hud'
 import { CHEAT_IDS, CHEAT_KIND, discoverCheat, parseCheat, type CheatId } from './data/cheats'
 import { applyHud } from './ui/hud-apply'
-import { fingersOf, stepLevel, twoFingers } from './ui/zoom-levels'
+import { fingersOf, otherLevel, stepLevel, twoFingers } from './ui/zoom-levels'
 import { isDoubleTap, sameType, sweepRadius, sweptSquads } from './ui/sweep'
 import { radioHome } from './ui/map-tags'
 import { radioIcon } from './ui/radio-icons'
@@ -86,7 +86,7 @@ let hud: HudSettings = HUD
 applyHud(hud); rend.tagStyle = hud.map.squadTags
 // The canvas itself is watched too: on phones the radio strip shares its box, so the canvas can change size when the box does not.
 // (Missing that squashed the picture, and taps landed above the finger.)
-// (and where the zoom buttons sit over the map, so the chips on its edge keep clear of them)
+// (and where the zoom button sits over the map, so the chips on its edge keep clear of them)
 const zoomBox = () => { const b = document.querySelector('.mapctl')!.getBoundingClientRect(), c = cv.getBoundingClientRect(); rend.keepClear = b.width ? { x: b.x - c.x - 4, y: b.y - c.y - 4, w: b.width + 8, h: b.height + 8 } : null }
 const mapSize = new ResizeObserver(() => { rend.resize(); zoomBox() }); mapSize.observe(mapwrap); mapSize.observe(cv); mapSize.observe(document.querySelector('.mapctl')!)
 
@@ -609,7 +609,7 @@ window.addEventListener('keydown', e => {
   e.stopImmediatePropagation()
 }, true)
 
-// ---------------- input: pan, tap, long-press, zoom (pinch, mouse wheel, + and −) ----------------
+// ---------------- input: pan, tap, long-press, zoom (pinch, mouse wheel, the zoom button) ----------------
 const toWorld = (cx: number, cy: number) => { const r = cv.getBoundingClientRect(); return { x: (cx - r.left - rend.view.ox) / rend.view.sc, y: (cy - r.top - rend.view.oy) / rend.view.sc } }
 const localXY = (cx: number, cy: number) => { const r = cv.getBoundingClientRect(); return { x: cx - r.left, y: cy - r.top } }
 const ptrs = new Map<number, { x: number; y: number }>()
@@ -736,12 +736,19 @@ function tapAt(e: PointerEvent) {
   if (e.pointerType === 'mouse') return deselect()
   pressOrder(e.clientX, e.clientY, e.pointerId); finishSpot()
 }
-// + zooms in (figures), onto the picked squad if there is one; − steps one level out
-$('zin').addEventListener('click', () => {
-  const to = stepLevel(rend.level, 1), al = selected && !allSel && !group ? selected.members.filter(m => m.alive) : []
-  if (to !== rend.level || al.length) { rend.goLevel(to, al.length ? centroid(al) : null) }
+// the zoom button switches between Out and In; zooming in goes to the picked squad if there is one
+$('zoomBtn').addEventListener('click', () => {
+  const to = otherLevel(rend.level), al = to > rend.level && selected && !allSel && !group ? selected.members.filter(m => m.alive) : []
+  rend.goLevel(to, al.length ? centroid(al) : null); uiZoom()
 })
-$('zout').addEventListener('click', () => { const to = stepLevel(rend.level, -1); if (to !== rend.level) { rend.goLevel(to) } })
+/** The button shows what a press does next. Checked every frame, since a pinch, the wheel or a new mission moves the level too. */
+let zoomShown = -1
+function uiZoom() {
+  if (rend.level === zoomShown) return
+  zoomShown = rend.level
+  const goesIn = otherLevel(zoomShown) > zoomShown, b = $('zoomBtn')
+  b.innerHTML = icon(goesIn ? 'zoomIn' : 'zoomOut'); b.setAttribute('aria-label', goesIn ? 'Zoom in' : 'Zoom out')
+}
 
 const LP_MS = 420, LP_SHOW = 110
 let lp: { cx: number; cy: number; id: number; raf: number } | null = null
@@ -1428,6 +1435,7 @@ function frame(now: number) {
   // so phones spend their time on the music synth instead (it crackled while the map kept redrawing).
   const covered = !$('title').hidden || (!running && !$('ms').hidden) || (!phoneQ() && !running && ['brief', 'qm'].some(id => !$(id).hidden))
   if (!covered) part('map', () => rend.render({ squads: selSquads(), all: allSel }, armedPower, (sim?.commandPosts().length ?? 0) > 1))
+  uiZoom()
   if (rend.screenLost > lostSeen) { lostSeen = rend.screenLost; glitch('map', 'the browser dropped the map picture; redrawn') }
   if (sim) part('music', () => { let hot = false; for (const s of sim!.units) if (s.alive && ((s.side === 'olive' && sim!.visK.has(s)) || sim!.t - s.lastFired < 3)) { hot = true; break } musicTick(hot, sim!.t, theater ? !theater.paused && !theater.play.done : running && !paused && !sim!.over) })
   uiT -= dt; if (uiT <= 0) { uiT = 0.25; part('screen', ui) }
