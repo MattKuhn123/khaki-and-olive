@@ -66,7 +66,7 @@ h2{margin:6px 0 0;font:600 13px var(--f-body);letter-spacing:.1em;text-transform
 .srow.changed,.crow.changed{border-left-color:var(--khaki)}
 .srow input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--khaki)}
 .srow.sel{grid-template-columns:1fr}
-.srow select,.srow input[type=text],#foe{width:100%;font:500 15px var(--f-body);color:var(--text);background:var(--panel-2);border:1px solid var(--line);border-radius:4px;padding:5px 6px;min-height:32px}
+.srow select,.srow input[type=text],#foe,#scene select,#presets{width:100%;font:500 15px var(--f-body);color:var(--text);background:var(--panel-2);border:1px solid var(--line);border-radius:4px;padding:5px 6px;min-height:32px}
 .srow.check{display:flex;align-items:center;gap:8px;min-height:30px}
 .srow.check input{width:18px;height:18px;accent-color:var(--khaki);margin:0;flex:none}
 .srow.picks{display:flex;flex-wrap:wrap;gap:4px 14px}
@@ -115,8 +115,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #mtabs{display:flex;gap:4px}
 #mtabs button{min-height:30px;padding:4px 12px}
 #mtabs button[aria-selected=true]{background:var(--khaki);color:var(--ink);border-color:var(--khaki)}
-#testpane{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1.2fr);gap:14px;align-items:start}
+#testpane{display:grid;grid-template-columns:auto minmax(0,360px) minmax(150px,1fr);gap:8px 18px;align-items:start}
 #armies{display:grid;grid-template-columns:auto auto auto;gap:1px 10px;align-items:center;font-size:14px}
+#armies{max-height:186px;overflow-y:auto;padding-right:4px}
 #armies>b{font-size:12px;letter-spacing:.08em;text-transform:uppercase;text-align:center}
 #armies>b.k{color:var(--khaki)} #armies>b.o{color:var(--olive)}
 #armies .count{display:grid;grid-template-columns:24px 18px 24px;align-items:center;gap:2px}
@@ -124,12 +125,24 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #armies .count button{min-height:22px;padding:0;font-size:16px;line-height:1}
 .tcol{display:flex;flex-direction:column;gap:4px;min-width:0}
 .tcol h2{margin:0}
-.tcol .chips{padding-left:0}
-.tcol .srow.check{padding-left:0}
-.tcol a{color:var(--khaki)}
-.phead{display:flex;align-items:center;gap:8px}
-.phead .note{flex:1;min-width:0}
-#sound{min-height:26px;padding:2px 8px;font-size:12px}
+#scene{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:3px 6px;align-items:center;font-size:14px}
+#scene>b{font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+#scene>b.k{color:var(--khaki)} #scene>b.o{color:var(--olive)}
+#scene select{min-width:0;width:100%;min-height:26px;padding:2px 4px;font-size:14px}
+#scene select.changed{border-color:var(--khaki);color:var(--khaki)}
+/* a test fight takes over the middle: the figures step aside and the fight gets their room */
+body.testwide:not(.gearmode) #sheetstage{display:none}
+body.testwide #arenastage{grid-row:1/3}
+#powerbar{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;border-top:1px solid var(--line);padding-top:6px}
+#powerbar h2{margin:0}
+#powerbar a{color:var(--khaki);font-size:13px}
+#powerbar .chips{padding:0;margin:0}
+#powerbar .chips button{min-height:26px;padding:2px 7px;font-size:13px}
+#ptip:empty{display:none}
+#presets{width:auto}
+#plain{justify-self:start}
+#plain:disabled{visibility:hidden}
+#plain,#sound{min-height:26px;padding:2px 8px;font-size:12px}
 #powers button[aria-pressed=true]{background:var(--orange);border-color:var(--orange);color:var(--ink)}
 .tbar{display:flex;height:22px;border-radius:3px;overflow:hidden;margin:4px 0;font-weight:700;font-size:13px}
 .tbar span{display:flex;align-items:center;justify-content:center;flex-basis:0;white-space:nowrap;overflow:hidden}
@@ -141,8 +154,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
   .side,#sheetstage,#arenastage,#matchbox,.edit{grid-column:1;grid-row:auto;overflow:visible}
   #sheetstage{height:min(62vw,420px)}
   #arenastage{aspect-ratio:640/380}
+  body.testwide #arenastage{grid-row:auto;aspect-ratio:800/470}
   #roster{flex-direction:row;flex-wrap:wrap}
   #testpane{grid-template-columns:minmax(0,1fr)}
+  #armies{max-height:none}
   .ucard.army{margin-bottom:0}
 }
 /* the gear maker takes over the middle: the big grid and the live soldier on top, its shapes list under them */
@@ -193,23 +208,27 @@ body.gearmode #sheetstage,body.gearmode #arenastage,body.gearmode #matchbox{disp
     <div class="stagebtns"><select id="foe" aria-label="Opponent"></select><button id="speed" aria-label="Playback speed" hidden>1x</button><button id="again">New fight</button></div>
   </div>
   <div class="box" id="matchbox">
-    <div class="mhead"><div id="mtabs" role="tablist" aria-label="Fights"><button type="button" role="tab" id="mt-match">Matchups</button><button type="button" role="tab" id="mt-test">Test fight</button></div><p class="note" id="mnote"></p><button class="primary" id="match">Run matchups</button><button class="primary" id="run" hidden>Run 20 fights</button></div>
+    <div class="mhead"><div id="mtabs" role="tablist" aria-label="Fights"><button type="button" role="tab" id="mt-match">Matchups</button><button type="button" role="tab" id="mt-test">Test fight</button></div><p class="note" id="mnote"></p><select id="presets" aria-label="Quick matchup: sets both armies" hidden></select><button class="primary" id="match">Run matchups</button><button class="primary" id="run" hidden>Run 20 fights</button></div>
     <div id="matchpane"><div id="matchups"></div></div>
     <div id="testpane" hidden>
       <div id="armies" aria-label="How many of each unit on each side"></div>
       <div class="tcol">
-        <h2>Quick matchups</h2>
-        <div class="chips" id="presets"></div>
-        <div class="srow check"><input type="checkbox" id="dug"><label for="dug">Olive dug in behind sandbags</label></div>
+        <div id="scene"></div>
+      </div>
+      <div class="tcol">
+        <h2>Results</h2>
+        <p class="note" id="res-none">Run 20 fights to see who wins, how long it takes and who’s left.</p>
         <div id="results" hidden>
           <div class="tbar"><span id="bar-k"></span><span id="bar-d"></span><span id="bar-o"></span></div>
           <p id="res-text"></p>
         </div>
       </div>
-      <div class="tcol">
-        <div class="phead"><h2>Powers</h2><span id="ptip" class="note">Pick one, then tap the fight</span><button id="sound" aria-pressed="false">Sound off</button></div>
+      <div id="powerbar">
+        <h2>Powers</h2>
         <div class="chips" id="powers"></div>
-        <p class="note">Tune powers in the <a href="../powers/">powers lab</a>.</p>
+        <button id="sound" aria-pressed="false">Sound off</button>
+        <a href="../powers/" title="Change what powers do in the powers lab">Tune</a>
+        <span id="ptip" class="note" role="status"></span>
       </div>
     </div>
   </div>

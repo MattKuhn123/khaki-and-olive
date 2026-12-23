@@ -10,7 +10,7 @@ import { POWERS as POWERS_LOOK } from './data/powers'
 import { guardSliders } from './lab-touch'
 import { ARMY, attachPosing, handlesOf, buildLook, countLook, drawSheet, dropKit, fitKit, loadLook, lookChanged, lookDiff, newShades, posing, refreshPosing, resetLook, saveLook } from './look-panel'
 import { bodyOf, handOf, STATS, type PowerId, type Behaviour, type Body, type Family, type Hand, type SpecialRow, type UnitRow, type Weapon } from './data/stats'
-import type { MissionDef, ObstacleSpec } from './missions/types'
+import { arena, BIOME_NAMES, COVERS, FRONTS, GAPS, GROUNDS, menOf, ORDERS, plainScene, readScene, testFight, type Army, type Scene, type Stand } from './missions/test-fight'
 import { Renderer } from './render/renderer'
 import * as F from './render/figures'
 import { DT, Sim } from './sim/sim'
@@ -80,7 +80,7 @@ const RULE_GROUPS: { title: string; note?: string; rows: [string, string][] }[] 
   { title: 'Blasts, rockets and flame', rows: [['blastPush', 'Blast shove'], ['rocketSpeed', 'Rocket speed'], ['flameCone', 'Flame cone (radians)'], ['friendlyFire', 'Friendly fire']] },
   { title: 'High ground (hills and clifftops)', rows: [['highGround.reach', 'x sight and range up there'], ['highGround.aim', 'x hit chance when shooting from up there'], ['highGround.clifftop', 'How far back from a cliff edge counts'], ['highGround.skirmish.desert', 'Skirmish hills: desert'], ['highGround.skirmish.alpine', 'Skirmish hills: alpine'], ['highGround.skirmish.swamp', 'Skirmish hills: swamp'], ['highGround.skirmish.urban', 'Skirmish hills: town']] },
   { title: 'Water (fords and marsh)', rows: [['marsh.hitChance', 'x chance to hit anyone in it'], ['marsh.men', 'x speed of men in it'], ['marsh.tank', 'x speed of tanks in it']] },
-  { title: 'Buildings men can enter', note: 'For the men inside. Lower bullet chance = a stronger building; higher blast and flame damage = a weaker one. The test fight has no buildings: try these on a mission.', rows: [['buildings.hitChance', 'x chance a bullet hits them'], ['buildings.blast', 'x damage from shells and rockets (pillboxes too)'], ['buildings.burn', 'x damage from flames (pillboxes too)']] },
+  { title: 'Buildings men can enter', note: 'For the men inside. Lower bullet chance = a stronger building; higher blast and flame damage = a weaker one. Try these in the Test fight: set a side’s cover to Buildings.', rows: [['buildings.hitChance', 'x chance a bullet hits them'], ['buildings.blast', 'x damage from shells and rockets (pillboxes too)'], ['buildings.burn', 'x damage from flames (pillboxes too)']] },
   { title: 'Pillboxes', rows: [['pillbox.hitChance', 'x chance a bullet hits the crew'], ['pillbox.crew', 'Men in the crew']] },
   { title: 'Barbed wire and tank traps', note: 'How wide a gap opens when engineers clear a spot, or a tank flattens the wire. Lines are cut into whole stretches, so a gap comes out about this wide. A wider gap also means fewer stretches to clear.', rows: [['wire.gap', 'Gap in barbed wire (px)'], ['traps.gap', 'Gap in tank traps (px)']] },
   { title: 'Stray bullets', rows: [['stray.width', 'How close it passes'], ['stray.reach', 'x range it flies on'], ['stray.chance', 'Hit chance per man passed']] },
@@ -257,7 +257,7 @@ const carriers = (w: string) => Object.keys(T.units).filter(k => T.units[k].weap
 // the right-hand panel: the Army look, or one unit's Recipe or Look tab
 let pane: 'recipe' | 'look' = 'recipe'
 try { if (localStorage.getItem('kao-units-pane') === 'look') pane = 'look' } catch (_) { /* */ }
-for (const p of ['recipe', 'look'] as const) $('tab-' + p).addEventListener('click', () => { pane = p; try { localStorage.setItem('kao-units-pane', p) } catch (_) { /* */ } buildEditor(); changed() })
+for (const p of ['recipe', 'look'] as const) $('tab-' + p).addEventListener('click', () => { pane = p; try { localStorage.setItem('kao-units-pane', p) } catch (_) { /* */ } buildEditor(); layout(); changed() })
 function buildEditor() {
   const box = $('editor')
   $('tabs').hidden = sel === ARMY || sel === RULES || sel === GEAR_ID
@@ -440,24 +440,7 @@ function buildBehaviour(box: HTMLElement, W: Weapon) {
 
 // ---------------- fights ----------------
 const W0 = 640, H0 = 380, LIMIT = 150
-const POWERS = Object.keys(STATS.powers) as PowerId[]
-/** live: a test fight on screen never ends on its own, so you can keep dropping powers. dug: olive sandbags on the right. */
-function arena(o: { live?: boolean; dug?: boolean } = {}): MissionDef {
-  const obstacles: ObstacleSpec[] = o.dug ? [{ k: 'bags', x: 470, y: 90, w: 10, h: 200 }] : []
-  return {
-    id: 'unit-lab', number: 0, name: 'Unit lab', sub: '', biome: 'Desert', size: { w: W0, h: H0 }, mapSeed: 3, obstacles, points: [],
-    anchors: { rally: { x: 320, y: 360 } }, terrain: { biome: 'desert', seed: 3, wadis: [], tracks: [], tape: { x: 0, y: 0, w: 0, h: 0, label: '' } },
-    music: 'theme1', phoneCamera: { x: 320, y: 190 }, powers: POWERS, standardPowers: POWERS, medals: { speed: [0, 0], carnage: [0, 0, 0], thrift: [0, 0, 0] }, ribbons: [],
-    briefing: { short: '', tip: '', intro: '', rules: [] },
-    setup() {}, tick() {},
-    checkEnd(sim) {
-      if (o.live) return null
-      const k = sim.units.some(u => u.alive && u.side === 'khaki'), o2 = sim.units.some(u => u.alive && u.side === 'olive')
-      return !o2 ? 'win' : !k ? 'lose' : null
-    },
-    hud: () => [], endText: () => ({ title: '', text: '' }),
-  }
-}
+const duelGround = () => arena({ w: W0, h: H0 })
 // a unit fights as the squad it is called in as (or two of it), against each call-in squad and a rifle squad
 const squadOf = (id: string) => T.specials[id]?.men.slice() ?? [id, id]
 function foes(): [string, string, string[]][] {
@@ -473,7 +456,7 @@ function buildFoes() {
 }
 $('foe').addEventListener('change', e => { foe = (e.target as HTMLSelectElement).value; newFight() })
 function setup(mine: string[], theirs: string[], seed: number, swap: boolean, live = false) {
-  const sim = new Sim(arena(), { seed, events: live, noRifles: true, noAuto: true })
+  const sim = new Sim(duelGround(), { seed, events: live, noRifles: true, noAuto: true })
   const col = (n: number, x: number) => Array.from({ length: n }, (_, i) => ({ x, y: H0 / 2 + (i - (n - 1) / 2) * 40 }))
   const [ls, rs]: Side[] = swap ? ['olive', 'khaki'] : ['khaki', 'olive']
   const left = swap ? theirs : mine, right = swap ? mine : theirs
@@ -484,11 +467,10 @@ function setup(mine: string[], theirs: string[], seed: number, swap: boolean, li
 }
 
 // ---------------- test fight: any two armies, powers to drop, 20 fights at once ----------------
-type Army = Record<string, number>
 const FIGHT_STORE = 'kao-units-lab-fight'
-let armies: { khaki: Army; olive: Army } = { khaki: { mg: 2 }, olive: { bazooka: 2 } }, dug = false, testMode = false
-try { const f = JSON.parse(localStorage.getItem(FIGHT_STORE) || 'null'); if (f?.armies) armies = f.armies; if (f?.dug) dug = true; if (f?.test) testMode = true } catch (_) { /* */ }
-const saveFight = () => { try { localStorage.setItem(FIGHT_STORE, JSON.stringify({ armies, dug, test: testMode })) } catch (_) { /* */ } }
+let armies: { khaki: Army; olive: Army } = { khaki: { mg: 2 }, olive: { bazooka: 2 } }, scene = plainScene(), testMode = false
+try { const f = JSON.parse(localStorage.getItem(FIGHT_STORE) || 'null'); if (f?.armies) armies = f.armies; if (f?.scene) scene = readScene(f.scene); else if (f?.dug) scene.olive = { ...scene.olive, order: 'hold', cover: 'bags' }; if (f?.test) testMode = true } catch (_) { /* */ }
+const saveFight = () => { try { localStorage.setItem(FIGHT_STORE, JSON.stringify({ armies, scene, test: testMode })) } catch (_) { /* */ } }
 const PRESETS: { label: string; k: Army; o: Army }[] = [
   { label: 'MG vs bazookas', k: { mg: 2 }, o: { bazooka: 2 } },
   { label: 'Bazookas vs tank', k: { bazooka: 2 }, o: { tank: 1 } },
@@ -496,21 +478,6 @@ const PRESETS: { label: string; k: Army; o: Army }[] = [
   { label: 'Grunts vs tank', k: { rifle: 6 }, o: { tank: 1 } },
   { label: 'Squad vs squad', k: { rifle: 6 }, o: { rifle: 6 } },
 ]
-/** The men of an army, in roster order (units deleted since are left out). */
-const menOf = (a: Army) => Object.keys(T.units).flatMap(k => Array(a[k] ?? 0).fill(k) as string[])
-/** Set up a test fight. Khaki stands on the left; swap puts the olive army on the left. */
-function testSetup(seed: number, swap = false, live = false) {
-  const sim = new Sim(arena({ live, dug }), { seed, events: live, noRifles: true, noAuto: true })
-  const left = menOf(armies[swap ? 'olive' : 'khaki']), right = menOf(armies[swap ? 'khaki' : 'olive'])
-  const col = (list: string[], x: number, dir: number) => list.map((_, i) => {
-    const per = 8, c = Math.floor(i / per), r = i % per, n = Math.min(per, list.length - c * per)
-    return { x: x - dir * c * 34, y: H0 / 2 + (r - (n - 1) / 2) * 40 }
-  })
-  const lx = 90, rx = dug && !swap ? 494 : 550
-  if (left.length) { const A = sim.makeSquad('khaki', 'special', 'Khaki', 'A', col(left, lx, 1), left); sim.issue(A, 'attack', rx, H0 / 2, true) }
-  if (right.length) { const B = sim.makeSquad('olive', 'olive', 'Olive', 'B', col(right, rx, -1), right, { ai: dug && !swap ? 'garrison' : 'assault' }); if (!(dug && !swap)) sim.issue(B, 'attack', lx, H0 / 2, true) }
-  return sim
-}
 function buildArmies() {
   const box = $('armies'); box.innerHTML = '<span></span><b class="k">Khaki</b><b class="o">Olive</b>'
   for (const k of Object.keys(T.units)) {
@@ -527,13 +494,35 @@ function buildArmies() {
   }
 }
 const fightChanged = () => { buildArmies(); saveFight(); clearResults(); newFight() }
-for (const p of PRESETS) {
-  const b = document.createElement('button'); b.type = 'button'; b.textContent = p.label
-  b.addEventListener('click', () => { armies = { khaki: { ...p.k }, olive: { ...p.o } }; fightChanged() })
-  $('presets').appendChild(b)
+const presetBox = $('presets') as HTMLSelectElement
+presetBox.add(new Option('Quick matchup…', ''))
+PRESETS.forEach((p, i) => presetBox.add(new Option(p.label, String(i))))
+presetBox.addEventListener('change', () => { const p = PRESETS[Number(presetBox.value)]; presetBox.value = ''; if (p) { armies = { khaki: { ...p.k }, olive: { ...p.o } }; fightChanged() } })
+
+// the scene: each army's half of it, side by side, then what both share
+const SETS: [keyof Stand, string, Record<string, string>][] = [['order', 'Orders', ORDERS], ['cover', 'Cover', COVERS], ['ground', 'Standing on', GROUNDS], ['front', 'In front of them', FRONTS]]
+const GAP_NAMES: Record<keyof typeof GAPS, string> = { close: 'Close', normal: 'Normal', far: 'Far' }
+const sceneChanged = () => { buildScene(); saveFight(); clearResults(); newFight() }
+function buildScene() {
+  const box = $('scene'); box.innerHTML = '<button type="button" id="plain">Clear</button><b class="k">Khaki</b><b class="o">Olive</b>'
+  const pick = (label: string, list: Record<string, string>, get: string, plain: string, set: (v: string) => void) => {
+    const s = document.createElement('select'); s.setAttribute('aria-label', label); s.classList.toggle('changed', get !== plain)
+    for (const [v, l] of Object.entries(list)) { const o = document.createElement('option'); o.value = v; o.textContent = l; o.selected = v === get; s.appendChild(o) }
+    s.addEventListener('change', () => { set(s.value); sceneChanged(); [...box.querySelectorAll('select')].find(q => q.getAttribute('aria-label') === label)?.focus() })
+    box.appendChild(s)
+  }
+  const name = (t: string) => { const e = document.createElement('span'); e.textContent = t; box.appendChild(e) }
+  const none = plainScene()
+  for (const [k, label, list] of SETS) {
+    name(label)
+    for (const side of ['khaki', 'olive'] as const) pick(`${side === 'khaki' ? 'Khaki' : 'Olive'}: ${label.toLowerCase()}`, list, scene[side][k], none[side][k], v => { (scene[side] as Obj)[k] = v })
+  }
+  name('Distance, map'); pick('Distance apart', GAP_NAMES, scene.gap, none.gap, v => { scene.gap = v as Scene['gap'] }); pick('Map', BIOME_NAMES, scene.biome, none.biome, v => { scene.biome = v as Scene['biome'] })
+  const clear = $('plain') as HTMLButtonElement
+  clear.disabled = JSON.stringify(scene) === JSON.stringify(none)
+  clear.addEventListener('click', () => { scene = plainScene(); sceneChanged() })
 }
-const dugBox = $('dug') as HTMLInputElement; dugBox.checked = dug
-dugBox.addEventListener('change', () => { dug = dugBox.checked; saveFight(); clearResults(); newFight() })
+buildScene()
 
 // the box under the fight: this unit's Matchups, or the Test fight
 function setMode(test: boolean) { testMode = test; saveFight(); showBench(); newFight() }
@@ -543,18 +532,21 @@ function showBench() {
   const oneUnit = sel !== ARMY && sel !== RULES
   $('mt-match').setAttribute('aria-selected', String(!testMode)); $('mt-test').setAttribute('aria-selected', String(testMode))
   $('matchpane').hidden = testMode; $('testpane').hidden = !testMode
-  $('match').hidden = testMode || !oneUnit; $('run').hidden = !testMode
-  $('mnote').textContent = testMode ? 'Any two armies. Drop powers on the fight. Run 20 fights for win rates.'
+  $('match').hidden = testMode || !oneUnit; $('run').hidden = $('presets').hidden = !testMode
+  $('mnote').textContent = testMode ? 'Any two armies, each with its own orders, cover and ground.'
     : oneUnit ? '10 fights against each call-in squad and a rifle squad. Win rate for your unit.' : 'Matchups are for one unit: pick it on the left.'
   $('speed').hidden = !testMode
+  layout()
 }
+/** A test fight takes the whole middle of the page. The figures come back over it while you change looks. */
+function layout() { document.body.classList.toggle('testwide', testMode && sel !== ARMY && (sel === RULES || pane === 'recipe')) }
 
 const cv = $('arena') as HTMLCanvasElement
 const rend = new Renderer(cv); rend.hud = false; rend.forceFigures = true
 let sim: Sim, overAt = 0, speed = 1, startK = false, startO = false
 // the Army look's fight: every game soldier and a tank on each side
 function armyFight() {
-  const s = new Sim(arena(), { seed: (Math.random() * 1e9) | 0, events: true, noRifles: true, noAuto: true })
+  const s = new Sim(duelGround(), { seed: (Math.random() * 1e9) | 0, events: true, noRifles: true, noAuto: true })
   const line = (n: number, x: number) => Array.from({ length: n }, (_, i) => ({ x, y: 190 + (i - (n - 1) / 2) * 34 }))
   const team = ['rifle', 'rifle', 'rifle', 'mg', 'bazooka', 'flame']
   const A = s.makeSquad('khaki', 'special', 'Lab A', 'A', line(team.length, 90), team)
@@ -565,12 +557,13 @@ function armyFight() {
   s.issue(TA, 'attack', 500, 300, true); s.issue(TB, 'attack', 140, 80, true)
   return s
 }
+const fitFight = () => { rend.view.zoom = 1; rend.centerOn(sim.W / 2, sim.H / 2) }
 function newFight() {
   buildFoes()
   const army = sel === ARMY
   $('foe').hidden = army || testMode
   if (testMode) {
-    sim = testSetup((Math.random() * 1e9) | 0, false, true); sim.cp = 1e9
+    sim = testFight(armies, scene, { seed: (Math.random() * 1e9) | 0, live: true }); sim.cp = 1e9
     startK = sim.units.some(u => u.side === 'khaki'); startO = sim.units.some(u => u.side === 'olive')
     $('stagetag').textContent = 'Test fight: khaki vs olive'
   } else if (army) {
@@ -579,12 +572,13 @@ function newFight() {
     sim = setup(squadOf(sel), foes().find(([k]) => k === foe)![2], (Math.random() * 1e9) | 0, false, true)
     $('stagetag').textContent = `${nameOf(sel)} (khaki) vs ${foes().find(([k]) => k === foe)![1]} (olive)`
   }
-  rend.setSim(sim); rend.view.zoom = 1; rend.centerOn(W0 / 2, H0 / 2); overAt = 0
+  rend.reveal = testMode // a test fight shows both armies, with no fog: you set them up
+  rend.setSim(sim); fitFight(); overAt = 0
   $('verdict').textContent = ''
 }
 $('again').addEventListener('click', newFight)
 $('speed').addEventListener('click', () => { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; $('speed').textContent = `${speed}x` })
-new ResizeObserver(() => { rend.resize(); rend.view.zoom = 1; rend.centerOn(W0 / 2, H0 / 2) }).observe(cv)
+new ResizeObserver(() => { rend.resize(); fitFight() }).observe(cv)
 
 // matchups: 10 fights against each opponent, half of them with the ends of the map swapped
 $('match').addEventListener('click', () => {
@@ -613,7 +607,7 @@ $('match').addEventListener('click', () => {
 
 // test fights: 20 at once, half of them with the ends of the map swapped so neither colour gets the better start
 let testRun = 0
-function clearResults() { $('results').hidden = true; testRun++ }
+function clearResults() { $('results').hidden = true; $('res-none').hidden = false; testRun++ }
 $('run').addEventListener('click', () => {
   const N = 20, my = ++testRun, res = { k: 0, o: 0, d: 0, t: 0, kLeft: 0, oLeft: 0 }
   const btn = $('run') as HTMLButtonElement; btn.disabled = true
@@ -622,7 +616,7 @@ $('run').addEventListener('click', () => {
   const step = () => {
     if (my !== testRun) { btn.disabled = false; btn.textContent = 'Run 20 fights'; return }
     const swap = i % 2 === 1
-    const f = (s ??= testSetup(1000 + i * 7919, swap))
+    const f = (s ??= testFight(armies, scene, { seed: 1000 + i * 7919, swap }))
     // a few milliseconds at a time, so the fight on screen keeps moving
     const t0 = performance.now()
     while (!f.over && f.t < LIMIT && performance.now() - t0 < 8) f.tick()
@@ -641,13 +635,14 @@ $('run').addEventListener('click', () => {
 function showResults(r: { k: number; o: number; d: number; t: number; kLeft: number; oLeft: number }, N: number, k0: number, o0: number) {
   const pct = (n: number) => Math.round((n / N) * 100)
   $('bar-k').style.flexGrow = String(r.k); $('bar-d').style.flexGrow = String(r.d); $('bar-o').style.flexGrow = String(r.o)
-  $('bar-k').textContent = r.k ? `Khaki ${pct(r.k)}%` : ''; $('bar-d').textContent = r.d ? `Draw ${pct(r.d)}%` : ''; $('bar-o').textContent = r.o ? `Olive ${pct(r.o)}%` : ''
+  $('bar-k').textContent = pct(r.k) >= 25 ? `Khaki ${pct(r.k)}%` : ''; $('bar-d').textContent = pct(r.d) >= 25 ? `Draw ${pct(r.d)}%` : ''; $('bar-o').textContent = pct(r.o) >= 25 ? `Olive ${pct(r.o)}%` : ''
   const won = r.k + r.o
   $('res-text').textContent = [
-    won ? `A fight lasts ${Math.round(r.t / won)} s on average.` : 'Every fight ran out the clock.',
+    `Khaki won ${r.k}, olive ${r.o}${r.d ? `, ${r.d} ran out the clock` : ''}.`,
+    won ? `A fight lasts ${Math.round(r.t / won)} s on average.` : '',
     `Khaki keeps ${(r.kLeft / N).toFixed(1)} of ${k0} alive, olive ${(r.oLeft / N).toFixed(1)} of ${o0}.`,
-  ].join(' ')
-  $('results').hidden = false
+  ].filter(Boolean).join(' ')
+  $('results').hidden = false; $('res-none').hidden = true
 }
 
 // powers: tap one, then tap the fight. Their numbers and looks are tuned in the powers lab.
@@ -657,7 +652,7 @@ function sound(kind: string, x?: number, _y?: number, r?: number) { if (soundOn 
 function arm(p: PowerId | 'mortar' | null) {
   armed = armed === p ? null : p
   document.querySelectorAll<HTMLElement>('#powers button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.p === armed)))
-  $('ptip').textContent = armed ? `Tap the fight to drop ${POWER_NAME.find(([k]) => k === armed)![1].toLowerCase()}` : 'Pick one, then tap the fight'
+  $('ptip').textContent = armed ? `Tap the fight to drop ${POWER_NAME.find(([k]) => k === armed)![1].toLowerCase()}` : ''
   cv.style.cursor = armed ? 'crosshair' : ''
 }
 for (const [k, label] of POWER_NAME) {
