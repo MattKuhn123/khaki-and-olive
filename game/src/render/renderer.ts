@@ -19,8 +19,9 @@ import type { Heli, Job, Pickup, Side, SimEvent, Squad, Unit } from '../sim/type
 
 /** How high gunships fly above their shadows, in map px. */
 const HELI_ALT = 42
-/** the enemy's crates on the map: green, so they never look like orders (cream) or alarms (orange) */
-const PICKUP = '#b9d98a'
+/** the enemy's crates on the map: green for health, blue for command points, so they never look like orders (cream) or alarms (orange) */
+const star5 = (g: CanvasRenderingContext2D, x: number, y: number, r: number) => { g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.42 : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q) } g.closePath(); g.fill() }
+const PICKUP = { health: '#b9d98a', cp: '#8fc7ea' }
 import { biomeLook, type BiomeLook, type LightLook } from '../data/biomes'
 import { ut } from '../data/ui-text'
 import { castShadow, darkGround, FALL, glow, lightOf, litLook, star, type Lighting } from './light'
@@ -1350,10 +1351,11 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
     ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(Math.sin(c.x * 3 + c.y) * 0.3)
     ctx.fillStyle = 'rgba(40,30,10,.35)'; ctx.fillRect(-7, -4, 17, 13)
     ctx.fillStyle = POWERS.supply.crate ?? '#8a6a3a'; ctx.fillRect(-8, -6, 16, 12); ctx.strokeStyle = '#5a4322'; ctx.lineWidth = 1; ctx.strokeRect(-8, -6, 16, 12)
-    ctx.fillStyle = '#ece4cc'; ctx.fillRect(-1.5, -4.5, 3, 9); ctx.fillRect(-4.5, -1.5, 9, 3)
+    ctx.fillStyle = '#ece4cc'
+    if (c.k === 'cp') star5(ctx, 0, 0, 5.2); else { ctx.fillRect(-1.5, -4.5, 3, 9); ctx.fillRect(-4.5, -1.5, 9, 3) }
     ctx.restore()
   }
-  /** Its mark, the same size at every zoom: a plus over the crate, in a ring that runs down with the time left. */
+  /** Its mark, the same size at every zoom: a plus (health) or a star (command points) over the crate, in a ring that runs down with the time left. */
   private drawPickupMarks() {
     const ctx = this.ctx, sim = this.sim!, v = this.view
     for (const c of sim.pickups) {
@@ -1362,8 +1364,9 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
       ctx.globalAlpha = left < 6 ? 0.65 + 0.35 * Math.sin(sim.t * 9) : 1
       ctx.fillStyle = 'rgba(24,26,19,.85)'; ctx.beginPath(); ctx.arc(p.x, y, 11, 0, 7); ctx.fill()
       ctx.beginPath(); ctx.moveTo(p.x - 4, y + 10); ctx.lineTo(p.x + 4, y + 10); ctx.lineTo(p.x, y + 15); ctx.closePath(); ctx.fill()
-      ctx.strokeStyle = PICKUP; ctx.lineWidth = 2.5; ctx.lineCap = 'butt'; ctx.beginPath(); ctx.arc(p.x, y, 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(left / (c.until - c.t0), 0, 1)); ctx.stroke(); ctx.lineCap = 'round'
-      ctx.fillStyle = PICKUP; ctx.fillRect(p.x - 1.5, y - 5, 3, 10); ctx.fillRect(p.x - 5, y - 1.5, 10, 3)
+      ctx.strokeStyle = PICKUP[c.k]; ctx.lineWidth = 2.5; ctx.lineCap = 'butt'; ctx.beginPath(); ctx.arc(p.x, y, 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(left / (c.until - c.t0), 0, 1)); ctx.stroke(); ctx.lineCap = 'round'
+      ctx.fillStyle = PICKUP[c.k]
+      if (c.k === 'cp') star5(ctx, p.x, y, 6.5); else { ctx.fillRect(p.x - 1.5, y - 5, 3, 10); ctx.fillRect(p.x - 5, y - 1.5, 10, 3) }
       ctx.globalAlpha = 1
     }
   }

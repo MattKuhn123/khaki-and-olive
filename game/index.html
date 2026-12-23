@@ -291,6 +291,13 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
 .cb.on .sub{color:var(--ink)}
 .cb.pw{border-color:#6b4a2e}
 .cb.pw.on{background:var(--alert);border-color:var(--alert)}
+/* your support points, beside the buttons that spend them */
+.cpbox{flex:0 0 64px;height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#8fc7ea;border:1px dashed #4d6b7d;border-radius:3px}
+.cpbox b{font:700 19px/1 var(--f-body);white-space:nowrap}
+.cpbox small{font:500 10.5px/1 var(--f-mono);color:var(--muted)}
+.cpbox.up{animation:cpup .7s ease-out}
+@keyframes cpup{0%{background:#8fc7ea;color:var(--ink)}100%{background:transparent}}
+@media (prefers-reduced-motion:reduce){.cpbox.up{animation:none}}
 @media (prefers-reduced-motion:reduce){.cb.pw.req:not(.on){animation:none}}
 .calls .sep{flex:none;width:1px;background:var(--line);margin:4px 1px}
 .radio div.cue{border-left-color:var(--khaki);color:var(--khaki);background:rgba(48,46,28,.92)}
@@ -311,10 +318,10 @@ aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
 }
 @media (max-width:820px){
   .box-callin{order:2}
-  .cb{height:var(--cb-h,50px)}
+  .cb,.cpbox{height:var(--cb-h,50px)}
   .radio div.cue{white-space:normal}
 }
-@media (max-width:820px) and (max-height:700px){ .cb{height:44px;gap:1px} }
+@media (max-width:820px) and (max-height:700px){ .cb,.cpbox{height:44px;gap:1px} }
 /* Squad tags: only on phone when the squads are too many for one row of full cards (fitCards in main.ts). */
 /* a squad card's name: the unit's icon, then the name spelled out (it wraps before it is ever cut) */
 .squad:not(.allcard):not(.slot) .sq-name{display:flex;align-items:center;gap:5px;min-width:0;white-space:normal;line-height:1}.sq-name .uico{flex:none}.sq-words{min-width:0}

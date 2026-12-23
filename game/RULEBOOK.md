@@ -867,12 +867,14 @@ Regenerate with `npm run rulebook`.
 
 - ✓ One in every 1 enemy tanks and trucks destroyed drops one; your own tank never does
 - ✓ Set to 0, squads or vehicles never drop any
-- ✓ One in every 3 enemy squads wiped out drops one, and only once its last man is down
-- ✓ Gives back 20% of the squad's full strength: wounds first, then missing men
+- ✓ One in every 2 enemy squads wiped out drops one, and only once its last man is down
+- ✓ Gives back 40% of the squad's full strength: wounds first, then missing men
 - ✓ Men who come back fight on with the squad, and enough crates make it whole again, never more
 - ✓ A squad at full strength, an ally or the enemy leaves it where it is
 - ✓ It takes a man within 30 px, and an untouched crate is gone after 30 s
 - ✓ A squad with nobody to shoot at sends a man for one within 110 px, and he goes back to his place
+- ✓ One in every 2 crates holds command points, but only where a power costs them
+- ✓ A crate of points gives 2, to any squad, hurt or not; full up at 15, it stays where it is
 
 ## Player plans
 

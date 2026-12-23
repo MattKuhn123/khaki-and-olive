@@ -2,13 +2,14 @@
 // what the enemy drops patches the squad up.
 import { describe, expect, it } from 'vitest'
 import { STATS } from '../src/data/stats'
+import { dropPickup } from '../src/sim/pickups'
 import type { Sim } from '../src/sim/sim'
-import type { Squad } from '../src/sim/types'
+import type { PickupKind, Squad } from '../src/sim/types'
 import { arena, place, run } from './helpers'
 
 const P = STATS.pickups
 const wipe = (sim: Sim, sq: Squad) => { for (const m of sq.members) sim.kill(m, 'melt') }
-const crate = (sim: Sim, x: number, y: number) => sim.pickups.push({ x, y, t0: sim.t, until: sim.t + STATS.pickups.life })
+const crate = (sim: Sim, x: number, y: number, k: PickupKind = 'health') => sim.pickups.push({ k, x, y, t0: sim.t, until: sim.t + STATS.pickups.life })
 const strength = (sq: Squad) => sq.members.reduce((n, m) => n + (m.alive ? m.hp : 0), 0)
 const full = (sq: Squad) => sq.kinds.reduce((n, k) => n + STATS.units[k].hp, 0)
 /** Lose all but the first man, and long enough ago that the game has forgotten the dead. */
@@ -96,5 +97,19 @@ describe('Crates the enemy leaves behind', () => {
     expect(sim.pickups.length).toBe(0); expect(m.hp).toBeGreaterThan(10)
     run(sim, 8)
     for (const q of sq.members) expect(Math.hypot(q.x - home.x, q.y - home.y)).toBeLessThan(60)
+  })
+  it(`one in every ${P.cpEvery} crates holds command points, but only where a power costs them`, () => {
+    for (const [powers, some] of [[['uav', 'arty'], true], [['uav', 'smoke'], false], [[], false]] as const) {
+      const sim = arena(); sim.powers = [...powers]
+      const n = STATS.pickups.cpEvery, kinds = Array.from({ length: Math.max(1, n) * 2 }, () => { dropPickup(sim, 450, 200); return sim.pickups.at(-1)!.k })
+      kinds.forEach((k, i) => expect(k).toBe(some && n && (i + 1) % n === 0 ? 'cp' : 'health'))
+    }
+  })
+  it(`a crate of points gives ${P.cp}, to any squad, hurt or not; full up at ${STATS.commandPoints.max}, it stays where it is`, () => {
+    const sim = arena(); place(sim, 'khaki', ['rifle', 'rifle'], 300, 420)
+    sim.cp = 0; crate(sim, 300, 420, 'cp'); run(sim, 0.05)
+    expect(sim.cp).toBe(Math.min(STATS.commandPoints.max, STATS.pickups.cp)); expect(sim.pickups.length).toBe(0)
+    sim.cp = STATS.commandPoints.max; crate(sim, 300, 420, 'cp'); run(sim, 1)
+    expect(sim.pickups.length).toBe(1)
   })
 })
