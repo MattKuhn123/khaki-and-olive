@@ -3,7 +3,7 @@ import type { MissionDef } from '../missions/types'
 import { clamp, mulberry32, roundOff } from '../sim/geom'
 import { STATS } from '../data/stats'
 import { CLIFF_DROP } from '../data/maps'
-import { hillCuts, hillHeight, type Cut, type World } from '../sim/world'
+import { hillCuts, cutsNear, hillHeight, type Cut, type World } from '../sim/world'
 import { biomeLook, type BiomeLook, type LightLook } from '../data/biomes'
 import { drawProp } from './props'
 import { inLight, lightOf, litLook, outlines, paintBands, paintShadows, paintSunlight } from './light'
@@ -255,47 +255,51 @@ function drawHill(g: CanvasRenderingContext2D, r: () => number, dots: { x: numbe
   const x0 = Math.min(...pts.map(p => p.x)) - S * 3, y0 = Math.min(...pts.map(p => p.y)) - S * 3
   const cols = Math.ceil((Math.max(...pts.map(p => p.x)) - x0) / S) + 4, rows = Math.ceil((Math.max(...pts.map(p => p.y)) - y0) / S) + 4
   // how far each spot is inside the outline, a little uneven so the ledges aren't copies of each other
-  const h = new Float32Array(cols * rows); let top = 0
+  const h = new Float32Array(cols * rows), near = cutsNear(pts, cuts); let top = 0
   const a1 = r() * 6, a2 = r() * 6
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-    const p = { x: x0 + i * S, y: y0 + j * S }; let d = hillHeight(p, pts, cuts)
+    const p = { x: x0 + i * S, y: y0 + j * S }; let d = hillHeight(p, pts, near)
     if (d > 0) d += Math.min(d, STEP) * 0.3 * Math.sin(p.x / 47 + a1) * Math.cos(p.y / 39 + a2)
     h[j * cols + i] = Math.max(0, d + LOW); top = Math.max(top, d)
   }
-  const trace = (level: number, up: number) => {
+  // the outline of the ground above `level`, `up` px up the screen; its corners go into `edge`
+  const trace = (level: number, up: number, edge: number[][][] = []) => {
     const path = new Path2D()
     for (const loop of outlines(h, cols, rows, level + LOW)) {
       const q = loop.map(([x, y]) => [x0 + x * S, y0 + y * S - up]), z = q.length
-      path.moveTo((q[z - 1][0] + q[0][0]) / 2, (q[z - 1][1] + q[0][1]) / 2)
+      edge.push(q); path.moveTo((q[z - 1][0] + q[0][0]) / 2, (q[z - 1][1] + q[0][1]) / 2)
       for (let i = 0; i < z; i++) { const a = q[i], b = q[(i + 1) % z]; path.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2) }
       path.closePath()
     }
     return path
   }
-  /** fill `what`, moved, but not where `keep` is */
-  const around = (keep: Path2D, what: Path2D, moves: [number, number][], col: string) => {
-    g.save(); const all = new Path2D(); all.rect(x0 - 99, y0 - 99, cols * S + 198, rows * S + 198); all.addPath(keep); g.clip(all, 'evenodd')
-    const sum = new Path2D(); for (const [x, y] of moves) sum.addPath(what, new DOMMatrix([1, 0, 0, 1, x, y])); g.fillStyle = col; g.fill(sum, 'nonzero'); g.restore()
+  /** fill `what`, moved, in each of these ways, but not where it stood (one clip for them all: a clip is the slow part) */
+  const around = (what: Path2D, ...coats: { moves: [number, number][]; col: string }[]) => {
+    g.save(); const all = new Path2D(); all.rect(x0 - 99, y0 - 99, cols * S + 198, rows * S + 198); all.addPath(what); g.clip(all, 'evenodd')
+    for (const { moves, col } of coats) { const sum = new Path2D(); for (const [x, y] of moves) sum.addPath(what, new DOMMatrix([1, 0, 0, 1, x, y])); g.fillStyle = col; g.fill(sum, 'nonzero') }
+    g.restore()
   }
-  const down = (n: number): [number, number][] => Array.from({ length: n }, (_, i) => [0, i + 1])
+  const down = (n: number): [number, number][] => { const k = Math.ceil(n / 4); return Array.from({ length: k }, (_, i) => [0, (n * (i + 1)) / k]) } // a copy every 4 px or less: painting each one is slow
   const ledges = clamp(Math.floor((top * 0.7) / STEP) + 1, 1, 3), foot = trace(0, 0)
-  around(foot, foot, [[6, 5], [12, 10], [18, 15], [24, 20]], B.cliff.shadow) // its shadow on the low ground
+  around(foot, { moves: [[6, 5], [12, 10], [18, 15], [24, 20]], col: B.cliff.shadow }) // its shadow on the low ground
   // one pale colour all over, hiding the ground's own light and dark patches: only a hill is this plain
   g.fillStyle = 'rgba(255,246,220,.3)'; g.fill(foot, 'evenodd')
   for (let k = 0; k < ledges; k++) {
-    const P = trace(k * STEP, k * RISE)
-    around(P, P, down(RISE), 'rgba(58,34,24,.62)') // the bank, darkest under its rim
-    around(P, P, down(RISE * 0.4), 'rgba(34,20,20,.4)')
+    const edge: number[][][] = [], P = trace(k * STEP, k * RISE, edge)
+    around(P, { moves: down(RISE), col: 'rgba(58,34,24,.62)' }, { moves: down(RISE * 0.4), col: 'rgba(34,20,20,.4)' }) // the bank, darkest under its rim
     const x1 = x0 + cols * S, y1 = y0 + rows * S, last = k === ledges - 1
-    const teeth = new Path2D(); for (let x = x0; x < x1; x += 7 + r() * 16) teeth.rect(x, y0 - 99, 1.2, y1 - y0 + 198)
-    g.save(); g.clip(teeth); around(P, P, down(RISE + 4), 'rgba(44,28,26,.3)'); g.restore() // little gullies
-    g.save(); g.clip(P, 'evenodd')
+    // little gullies down the bank, from each place the rim passes on its lower side
+    g.fillStyle = 'rgba(44,28,26,.3)'
+    for (let x = x0; x < x1; x += 7 + r() * 16) {
+      const ys: number[] = []
+      for (const q of edge) q.forEach((b, i) => { const a = q[(i || q.length) - 1]; if ((a[0] > x) !== (b[0] > x)) ys.push(a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0])) })
+      ys.sort((a, b) => a - b).forEach((y, i) => { if (i % 2) g.fillRect(x, y, 1.2, RISE + 4) })
+    }
     // the slopes: lit toward the sun, in shade away from it; the top is pale all over
     const q = g.createLinearGradient(x0, y0, x1, y1), sun = 'rgba(255,246,220,'
     q.addColorStop(0.1, sun + '.2)'); q.addColorStop(0.5, sun + (last ? '.17)' : '.05)')); q.addColorStop(0.9, last ? sun + '.1)' : 'rgba(20,16,30,.16)')
     g.fillStyle = q; g.fill(P, 'evenodd')
-    g.lineWidth = 3; g.strokeStyle = sun + '.55)'; g.stroke(P) // the lit rim
-    g.restore()
+    g.lineWidth = 1.6; g.strokeStyle = sun + '.55)'; g.stroke(P) // the lit rim
   }
 }
 /** A cliff, painted in two goes: the high ground along its edge ('top', under any water), then the rock ('face').

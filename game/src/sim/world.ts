@@ -152,11 +152,18 @@ export class World {
   }
   /** Mark high ground: cells inside these hills, and the strip along the top of each cliff. */
   paintHigh(outlines: Pt[][], cliffs: Pt[][], cuts: Cut[]) {
-    const hills = outlines.map(roundOff)
-    for (let i = 0; i < this.N; i++) {
-      const p = { x: this.ccx(i), y: this.ccy(i) }
-      if (hills.some(h => inPoly(p, h) && hillHeight(p, h, cuts) > 0) || (cliffs.some(c => onClifftop(p, c, STATS.highGround.clifftop)) && cuts.every(c => cutDist(p, c) > c.half))) this.highG[i] = 1
+    // each hill and cliff looks only at the cells round it: maps have many, and this runs whenever one loads
+    const top = STATS.highGround.clifftop
+    const round = (pts: Pt[], pad: number, high: (p: Pt) => boolean) => {
+      const xs = pts.map(p => p.x), ys = pts.map(p => p.y), x0 = Math.min(...xs) - pad, x1 = Math.max(...xs) + pad, y0 = Math.min(...ys) - pad, y1 = Math.max(...ys) + pad
+      for (let i = 0; i < this.N; i++) {
+        if (this.highG[i]) continue
+        const p = { x: this.ccx(i), y: this.ccy(i) }
+        if (p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1 && high(p)) this.highG[i] = 1
+      }
     }
+    for (const h of outlines.map(roundOff)) { const near = cutsNear(h, cuts); round(h, 0, p => inPoly(p, h) && hillHeight(p, h, near) > 0) }
+    for (const c of cliffs) round(c, top, p => onClifftop(p, c, top) && cuts.every(w => cutDist(p, w) > w.half))
   }
   onHigh(p: Pt) { return this.highG[this.cellOf(p.x, p.y)] === 1 }
   inMarsh(p: Pt) { return this.marshG[this.cellOf(p.x, p.y)] === 1 }
@@ -448,6 +455,12 @@ export function hillCuts(m: { lines: { k: string; w: number; pts: Pt[] }[]; area
 function lineDist(p: Pt, q: Pt[], loop: boolean) { let d = 1e9; for (let i = loop ? 0 : 1; i < q.length; i++) { const a = q[(i || q.length) - 1], b = q[i]; d = Math.min(d, segPointDist(a.x, a.y, b.x, b.y, p.x, p.y)) } return d }
 /** How far p is from the middle of a river or ravine, or from a lake's outline (0: in the lake). */
 const cutDist = (p: Pt, c: Cut) => (c.lake && inPoly(p, c.pts) ? 0 : lineDist(p, c.pts, !!c.lake))
+/** The cuts near enough to shape this hill: hillHeight() comes out the same without the others. */
+export function cutsNear(hill: Pt[], cuts: Cut[]): Cut[] {
+  const c = { x: hill.reduce((s, p) => s + p.x, 0) / hill.length, y: hill.reduce((s, p) => s + p.y, 0) / hill.length }
+  const R = Math.max(...hill.map(p => Math.hypot(p.x - c.x, p.y - c.y)))
+  return cuts.filter(w => cutDist(c, w) - w.half - VALLEY < 2 * R + 2 * CORNER)
+}
 /** How far p is inside a hill, in px from its foot (below 0: off it). A river through the hill has a foot on each bank. */
 export function hillHeight(p: Pt, hill: Pt[], cuts: Cut[]) {
   let d = lineDist(p, hill, true); if (!inPoly(p, hill)) d = -d
