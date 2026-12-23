@@ -128,7 +128,7 @@ export type SimEvent =
   | { e: 'death'; x: number; y: number; face: number; side: Side; kind: UnitKind; how: DeathKind; bx: number; by: number }
   | { e: 'hurt'; x: number; y: number; side: Side }
   | { e: 'radio'; from: string; text: string; cmd?: boolean } & RadioTags
-  /** A sticky radio line is over (the flare was answered or burned out) */
+  /** A sticky radio line is over (the squad's request was answered or ran out) */
   | { e: 'radioDone'; key: string }
   | { e: 'callout'; x: number; y: number; text: string; col: string }
   | { e: 'sfx'; kind: string; x?: number; y?: number } // a sound id from data/sounds.ts
@@ -140,7 +140,7 @@ export type SimEvent =
   | { e: 'end'; result: 'win' | 'lose' }
 
 export type PowerState = Record<PowerId, number>
-/** A squad's flare: it wants power `k` dropped at x,y. `from` is where the squad stood. */
+/** A squad's request, a marker on the map: it wants power `k` dropped at x,y. `from` is where the squad stood. */
 export type Trouble = 'armor' | 'losing' | 'pinned' | 'blind'
 export interface SupportRequest { k: string; x: number; y: number; from: Pt; sq: Squad; why: Trouble; t0: number; until: number }
 export interface SpecialState { readyAt: number; called: number }

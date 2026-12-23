@@ -60,13 +60,13 @@ export const LINES = {
     fresh: 'Fresh squads, reporting in.',
     arrive: 'Reinforcements on station.',
   },
-  /** A squad in trouble pops a flare and asks for support (a red line that stays until answered). */
+  /** A squad in trouble marks the map and asks for support (a red line that stays as long as the marker). */
   requests: {
-    armor: 'Tank on us in {s}! Flare is up, need {power}!',
+    armor: 'Tank on us in {s}! Need {power}!',
     losing: "We're getting torn up in {s}! Need {power}, now!",
-    pinned: 'Pinned in {s}! Flare is up, requesting {power}!',
+    pinned: 'Pinned in {s}! Requesting {power}!',
     blind: "Taking fire in {s} and we can't see them! Need {power}!",
-    gone: "Flare's out, we're on our own!",
+    gone: "No support coming. We're on our own!",
   },
   /** HQ's news: losses, kills, objectives. */
   command: {
@@ -177,7 +177,6 @@ export const LINES = {
   callouts: {
     contact: 'CONTACT',
     pinned: 'PINNED',
-    flare: 'FLARE',
     mine: 'MINE!',
     wireDown: 'WIRE DOWN',
     riflemenArrived: 'RIFLEMEN ARRIVED',

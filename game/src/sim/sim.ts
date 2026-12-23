@@ -117,7 +117,7 @@ export class Sim {
 
   powers: PowerId[]
   powerReadyAt: PowerState
-  /** a squad's flare waiting for your OK (one at a time) */
+  /** what a squad is asking for, shown as a marker on the map (one at a time) */
   request: SupportRequest | null = null
   private reqTimer = 0; private lastReqAt = -999
   cp: number
@@ -628,7 +628,7 @@ export class Sim {
     return true
   }
   // ---------------- squads calling for support ----------------
-  /** What's wrong with a khaki squad, and where it would throw its flare (null: nothing it needs help with). */
+  /** What's wrong with a khaki squad, and where it would mark the map (null: nothing it needs help with). */
   trouble(sq: Squad): { why: Trouble; at: Pt; home: Pt } | null {
     const R = STATS.requests, al = this.aliveOf(sq); if (!al.length) return null
     const c = centroid(al), near = this.knownEnemies('khaki').filter(v => Math.hypot(v.x - c.x, v.y - c.y) < R.range)
@@ -657,19 +657,19 @@ export class Sim {
       const tr = this.trouble(sq); if (!tr) continue
       const k = (R.wants[tr.why] ?? []).find(w => w in STATS.powers && this.powerReady(w as PowerId)) as PowerId | undefined
       if (!k) continue
-      // a supply crate or a shield dome goes where the squad is; everything else goes on the flare
+      // a supply crate or a shield dome goes where the squad is; everything else goes on the trouble
       const at = k === 'supply' || (k === 'smoke' && POWER_STYLES.smoke) ? tr.home : tr.at
       const x = clamp(at.x, 20, this.W - 20), y = clamp(at.y, 20, this.H - 20)
       this.request = { k, x, y, from: tr.home, sq, why: tr.why, t0: this.t, until: this.t + R.expire }
       this.lastReqAt = this.t; sq.lastMsg.request = this.t
       const name = POWERS[k].name, power = name === name.toUpperCase() ? fillLine(LINES.words.aPower, { power: name }) : name.toLowerCase()
       this.alert(sq.name, fillLine(REQUEST_LINES[tr.why], { s: sectorName(this.sectorOf({ x, y })), power }), 'request', true)
-      this.callout(x, y, LINES.callouts.flare, '#ff6a4a'); this.emit({ e: 'sfx', kind: 'flare', x, y })
+      this.emit({ e: 'sfx', kind: 'flare', x, y })
       return
     }
   }
-  /** Your OK on the squad's flare: the power it asked for lands on the flare, paid for as usual.
-   *  Bombers and napalm fly in over the squad's heads toward the flare. */
+  /** Send the squad's request straight onto its marker, paid for as usual; bombers and napalm fly in over the
+   *  squad's heads. The game no longer offers this (you aim every power yourself): older saved games still play it back. */
   answerRequest() {
     const q = this.request; if (!q) return false
     const dx = q.x - q.from.x, dy = q.y - q.from.y

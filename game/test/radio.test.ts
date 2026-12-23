@@ -13,7 +13,7 @@ const K = { actHold: HUD.radio.actHold, chatGap: HUD.radio.chatGap, chatMerge: H
 const feed = () => new RadioFeed(() => K)
 
 describe('Radio: what matters stays on screen', () => {
-  it(`a red line (a threat, a flare, an objective slipping) sticks on top for ${K.actHold} s, however much chatter follows`, () => {
+  it(`a red line (a threat, a squad request, an objective slipping) sticks on top for ${K.actHold} s, however much chatter follows`, () => {
     const f = feed()
     f.hear({ from: 'HQ', text: 'Armor in D2! Bazookas up front!', tier: 'act', key: 'armor' }, 0)
     for (let t = 1; t < K.actHold; t++) f.hear({ from: 'HQ', text: `News ${t}`, tier: 'news' }, t)
@@ -31,9 +31,9 @@ describe('Radio: what matters stays on screen', () => {
     expect(f.view(HUD.radio.laptopLines, HUD.radio.pinLaptop).pinned.map(l => l.text)).toEqual(keys.slice(-HUD.radio.pinLaptop))
   })
 
-  it('a flare request stays up until it is answered or burns out, not just for a while', () => {
+  it('a squad request stays up until it is answered or runs out, not just for a while', () => {
     const f = feed()
-    f.hear({ from: 'Rifles 1', text: 'Pinned in C3! Flare is up, requesting artillery!', tier: 'act', key: 'request', sticky: true }, 0)
+    f.hear({ from: 'Rifles 1', text: 'Pinned in C3! Requesting artillery!', tier: 'act', key: 'request', sticky: true }, 0)
     f.tick(999)
     expect(f.pinned).toHaveLength(1)
     f.done('request')

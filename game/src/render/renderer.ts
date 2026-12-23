@@ -112,8 +112,10 @@ export class Renderer {
   /** name tags of the command posts you can send reinforcements to (only with more than one), in screen space */
   postTags: { id: string; x: number; y: number; w: number; h: number }[] = []
   tagRects: { sq: Squad; x: number; y: number; w: number; h: number; edge?: boolean }[] = [] // edge: a chip for a squad off screen
+  private requestPlate: Box | null = null // the marker of what a squad asks for: squad tags keep off it
+  private iconPath: { d: string; path: Path2D } | null = null
   keepClear: Box | null = null // the zoom buttons over the map: edge chips keep out from under them
-  goalRects: { gx: number; gy: number; x: number; y: number; w: number; h: number }[] = [] // chips pointing at goals off screen
+  goalRects: { gx: number; gy: number; x: number; y: number; w: number; h: number }[] = [] // chips pointing at goals (and at what a squad asks for) off screen
   /** A spot order being given: pressed at `from`, finger now at `to` (world px); r is the circle's radius so far. */
   /** Area select in progress: the painted trail of circles (map units). */
   sweepAim: { pts: { x: number; y: number }[]; r: number } | null = null
@@ -889,7 +891,6 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
     for (const w of sim.sweeps) FX.drawSweepBeam(ctx, w, sim.t)
     for (const b of this.strikes) { const f = 1 - (sim.t - b.t0) / 0.45; if (f > 0 && f <= 1) FX.drawStrike(ctx, b.x, b.y, f) }
     if (this.strikes.length) this.strikes = this.strikes.filter(b => sim.t - b.t0 < 0.45)
-    if (sim.request) this.drawFlare(sim.request)
     if (this.hud) this.drawOverlay(sel, armed, calling)
     if (this.look.snowfall && !reducedMotion) { // falling snow, in screen space
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = 'rgba(255,255,255,.75)'; const T = performance.now() / 1000, cw = this.view.cw, ch = this.view.ch
@@ -1267,7 +1268,9 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
     ctx.font = `400 ${fs}px "Saira Stencil One", Impact, sans-serif`
     const chipW = Math.max(20, ...squads.map(sq => Math.max(16, Math.ceil(ctx.measureText(sq.key).width) + 6) + h - 2))
     // what the mission wants taken or blown up: while it is off screen, a red chip on the edge points the way
-    const goals = [...(sim.mission.targets?.(sim) ?? []).filter(t => !t.dead).map(t => ({ x: t.x, y: t.y, take: false })), ...sim.points.filter(p => p.owner !== 'khaki' && !p.base).map(p => ({ x: p.x, y: p.y, take: true }))]
+    // and so does what a squad is asking for, wearing that power's icon
+    const rq = sim.request
+    const goals: { x: number; y: number; take: boolean; k?: string }[] = [...(rq ? [{ x: rq.x, y: rq.y, take: false, k: rq.k }] : []), ...(sim.mission.targets?.(sim) ?? []).filter(t => !t.dead).map(t => ({ x: t.x, y: t.y, take: false })), ...sim.points.filter(p => p.owner !== 'khaki' && !p.base).map(p => ({ x: p.x, y: p.y, take: true }))]
     const marks = edgeMarks([...al.map(a => centroid(a)), ...goals].map(c => this.w2s(c.x, c.y)), view, h, 3, chipW)
     if (this.keepClear) clearOf(marks, this.keepClear, view, h, 3, chipW)
     this.goalRects = []
@@ -1278,10 +1281,11 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
     goals.forEach((g, i) => {
       const mk = marks[al.length + i]; if (!mk) return
       const x = mk.x, y = mk.y
-      ctx.fillStyle = GOAL_RED; notch(mk, h); rr(ctx, x - h / 2, y - h / 2, h, h, 3); ctx.fill()
+      ctx.fillStyle = g.k ? THEME.colors.alert : GOAL_RED; notch(mk, h); rr(ctx, x - h / 2, y - h / 2, h, h, 3); ctx.fill()
       ctx.strokeStyle = ctx.fillStyle = '#f3e7c8'; ctx.lineWidth = 2; ctx.beginPath()
       // a flag to take, a cross (as on the briefing map) to blow up
-      if (g.take) { ctx.moveTo(x - 3.5, y - 5.5); ctx.lineTo(x - 3.5, y + 6); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x - 3, y - 5.5); ctx.lineTo(x + 5, y - 2.5); ctx.lineTo(x - 3, y + 0.5); ctx.fill() }
+      if (g.k) this.powerIcon(g.k, x, y, h - 3, '#231f12')
+      else if (g.take) { ctx.moveTo(x - 3.5, y - 5.5); ctx.lineTo(x - 3.5, y + 6); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x - 3, y - 5.5); ctx.lineTo(x + 5, y - 2.5); ctx.lineTo(x - 3, y + 0.5); ctx.fill() }
       else { ctx.moveTo(x - 4, y - 4); ctx.lineTo(x + 4, y + 4); ctx.moveTo(x + 4, y - 4); ctx.lineTo(x - 4, y + 4); ctx.stroke() }
       this.goalRects.push({ gx: g.x, gy: g.y, x: x - h / 2, y: y - h / 2, w: h, h })
     })
@@ -1314,7 +1318,7 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
       const at = (cy: number): Box => ({ x, y: clamp(cy, view.y + h / 2 + 2, view.y + view.h - h / 2 - 2) - h / 2, w, h })
       // above the men, below them, then further up, whichever covers nobody
       const spots = [at(pt.y - headroom), at(pb.y + foot), ...[1, 2, 3, 4].flatMap(k => [at(pt.y - headroom - k * (h + 3)), at(pb.y + foot + k * (h + 3))])]
-      const box = placeTag(spots, men, this.tagRects), y = box.y + h / 2, below = box.y > pb.y
+      const box = placeTag(spots, men, this.requestPlate ? [...this.tagRects, this.requestPlate] : this.tagRects), y = box.y + h / 2, below = box.y > pb.y
       ctx.fillStyle = 'rgba(24,26,19,.9)'; rr(ctx, x, box.y, w, h, 3); ctx.fill()
       if (s) { ctx.strokeStyle = PAL.khaki; ctx.lineWidth = 1.5; ctx.stroke() }
       badge(x, y)
@@ -1337,22 +1341,39 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
     const col = h === 'hot' ? THEME.colors.alert : h === 'busy' ? '#f3e3a6' : a === 'cover' ? '#9fb7c9' : a === 'waiting' ? '#a29c86' : '#ebe4cf'
     return [t, col, h]
   }
-  /** A squad's red flare: it arcs out from the squad, then burns and smokes on the spot until it's answered or burns out. */
-  private drawFlare(q: NonNullable<Sim['request']>) {
-    const ctx = this.ctx, t = this.sim!.t, age = t - q.t0, left = q.until - t, f = Math.min(1, age / 0.6), sc = this.view.sc
-    const x = q.from.x + (q.x - q.from.x) * f, y = q.from.y + (q.y - q.from.y) * f - Math.sin(f * Math.PI) * 40
-    if (f >= 1) {
-      // smoke drifting up off the flare
-      for (let i = 0; i < 6; i++) { const k = ((age * 0.7 + i / 6) % 1), r = 4 + k * 12; ctx.fillStyle = `rgba(214,120,104,${0.32 * (1 - k)})`; ctx.beginPath(); ctx.arc(q.x + Math.sin(i * 2.1 + age) * 5 + k * 10, q.y - 4 - k * 46, r, 0, 7); ctx.fill() }
-      // a pulsing ring that shrinks as the flare burns down
-      const pulse = 0.5 + 0.5 * Math.sin(t * 8)
-      ctx.strokeStyle = `rgba(255,106,74,${0.45 + 0.4 * pulse})`; ctx.lineWidth = 2 / Math.min(1, sc)
-      ctx.beginPath(); ctx.arc(q.x, q.y, 14 + 12 * Math.max(0, left / STATS.requests.expire), 0, 7); ctx.stroke()
-    }
-    const g = ctx.createRadialGradient(x, y, 0, x, y, 16)
-    const flick = 0.75 + 0.25 * Math.sin(t * 31 + Math.sin(t * 17))
-    g.addColorStop(0, `rgba(255,240,220,${flick})`); g.addColorStop(0.25, `rgba(255,90,60,${0.8 * flick})`); g.addColorStop(1, 'rgba(255,60,40,0)')
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 16, 0, 7); ctx.fill()
+  /** What a squad is asking for, marked on the map like an objective: a ring on the spot and a name plate over it with
+   *  the icon of the power it wants, and a bar that runs down with the time left. Only a marker: nothing to tap. */
+  private drawRequest() {
+    const q = this.sim!.request, box = this.requestPlate; if (!q || !box) return
+    const ctx = this.ctx, p = this.w2s(q.x, q.y), { w, h } = box
+    const left = clamp((q.until - this.sim!.t) / (q.until - q.t0), 0, 1), col = THEME.colors.alert
+    const below = box.y > p.y
+    ctx.lineCap = 'round'
+    for (const [c, lw] of [['rgba(24,26,19,.7)', 5], [col, 2.5]] as const) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(p.x, p.y, 12, 0, 7); ctx.moveTo(p.x, p.y + (below ? 12 : -12)); ctx.lineTo(p.x, below ? box.y : box.y + h); ctx.stroke() }
+    ctx.fillStyle = rgba(PAL.tagBack, .85); rr(ctx, box.x, box.y, w, h, 3); ctx.fill()
+    ctx.fillStyle = col; rr(ctx, box.x, box.y, h, h, 3); ctx.fill()
+    this.powerIcon(q.k, box.x + h / 2, box.y + h / 2, 18, '#231f12')
+    ctx.fillStyle = '#f3e7c8'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = this.plateFont(); ctx.fillText(this.requestWord(q.k), box.x + h + 7, box.y + h / 2)
+    ctx.fillStyle = col; ctx.fillRect(box.x + h, box.y + h - 2.5, (w - h - 2) * left, 2.5)
+  }
+  private plateFont() { return `400 ${this.view.cw < 600 ? 12 : 15}px "Saira Stencil One", Impact, sans-serif` }
+  private requestWord(k: string) { const P = POWERS[k as keyof typeof POWERS]; return (this.view.cw < 600 ? P.short : P.name).toUpperCase() }
+  /** Where the request's name plate goes: over its spot, or above an objective's plate that is already there. Null: none, or off screen. */
+  private placeRequest(plates: Box[]): Box | null {
+    const q = this.sim!.request; if (!q) return null
+    const ctx = this.ctx, v = this.view, p = this.w2s(q.x, q.y); if (p.x < 0 || p.y < 0 || p.x > v.cw || p.y > v.ch) return null
+    ctx.font = this.plateFont()
+    const h = 24, w = h + ctx.measureText(this.requestWord(q.k)).width + 14
+    const box = { x: clamp(p.x - w / 2, 4, Math.max(4, v.cw - w - 4)), y: p.y - 24 - h, w, h }
+    for (const o of plates) if (box.x < o.x + o.w && box.x + w > o.x && box.y < o.y + o.h + 3 && box.y + h + 3 > o.y) box.y = o.y - h - 4
+    if (box.y < 4) box.y = p.y + 24
+    return box
+  }
+  /** A power's button icon (data/powers.ts, a stroked 24x24 path), drawn on the map `size` px across. */
+  private powerIcon(k: string, x: number, y: number, size: number, col: string) {
+    const ctx = this.ctx, d = POWERS[k as keyof typeof POWERS].icon
+    const I = this.iconPath?.d === d ? this.iconPath : (this.iconPath = { d, path: new Path2D(d) })
+    ctx.save(); ctx.translate(x - size / 2, y - size / 2); ctx.scale(size / 24, size / 24); ctx.strokeStyle = col; ctx.lineWidth = 2.2; ctx.lineCap = ctx.lineJoin = 'round'; ctx.stroke(I.path); ctx.restore()
   }
   private drawOverlay(sel: SelState, armed: string | null, calling = false) {
     const sim = this.sim!, ctx = this.ctx, v = this.view, narrow = v.cw < 600, fs = narrow ? 11 : 12
@@ -1379,12 +1400,13 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
       ctx.strokeStyle = `rgba(244,232,196,${a})`; ctx.lineWidth = 2; rr(ctx, x - w / 2 - 2, y - 14, w + 4, 28, 4); ctx.stroke()
       ctx.fillStyle = `rgba(244,232,196,${a})`; ctx.beginPath(); ctx.moveTo(x, y - 16); ctx.lineTo(x - 7, y - 26); ctx.lineTo(x + 7, y - 26); ctx.closePath(); ctx.fill()
     }
+    const plates: Box[] = []
     for (const pt of sim.points) {
       const own = pt.owner, col = own === 'khaki' ? PAL.khaki : own === 'olive' ? PAL.heldText : '#c9bfa4'
       const q = this.w2s(pt.x, pt.y - pt.r), x = q.x, y = q.y - 14
       ctx.font = `400 ${narrow ? 12 : 15}px "Saira Stencil One", Impact, sans-serif`
       const lbl = (pt.owner === 'khaki' || pt.base ? ut('map.post', { name: pt.name }) : pt.name).toUpperCase(), tw = ctx.measureText(lbl).width
-      ctx.fillStyle = rgba(PAL.tagBack, .85); rr(ctx, x - tw / 2 - 26, y - 12, tw + 36, 24, 3); ctx.fill()
+      ctx.fillStyle = rgba(PAL.tagBack, .85); rr(ctx, x - tw / 2 - 26, y - 12, tw + 36, 24, 3); ctx.fill(); plates.push({ x: x - tw / 2 - 26, y: y - 12, w: tw + 36, h: 24 })
       ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(lbl, x - tw / 2 + 2, y + 1)
       const cx = x - tw / 2 - 13, f = (pt.prog + 100) / 200
       ctx.strokeStyle = 'rgba(255,255,255,.15)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, y, 6, 0, 7); ctx.stroke()
@@ -1407,7 +1429,9 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
       for (let i = 0; i < g.cols; i++) { const x0 = v.ox + g.xs[i] * v.sc, x1 = v.ox + g.xs[i + 1] * v.sc, x = clamp(x0 + 14, left + 20, x1 - 14); if (x1 - 14 > left + 20 && x < v.cw - 14) pill(String.fromCharCode(65 + i), x, top) }
       for (let j = 0; j < g.rows; j++) { const y0 = v.oy + g.ys[j] * v.sc, y1 = v.oy + g.ys[j + 1] * v.sc, y = clamp(y0 + 14, top + 20, y1 - 14); if (y1 - 14 > top + 20 && y < v.ch - 14) pill(String(j + 1), left, y) } }
     this.tagRects = []; this.goalRects = []
+    this.requestPlate = this.placeRequest(plates)
     if (this.tagStyle !== 'off') this.drawTags(selSet, fs)
+    this.drawRequest()
     ctx.font = `700 ${fs}px "Barlow Condensed", Arial Narrow, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
     for (const co of this.callouts) {
       const age = sim.t - co.t0; if (age > 2.4 || age < 0) continue

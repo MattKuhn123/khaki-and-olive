@@ -1,5 +1,5 @@
 // The radio sorts what it hears into three tiers so the lines that need you can't get buried.
-//   act:  needs you now (a flare, armor, an objective slipping). Sticks on top in red with an alarm.
+//   act:  needs you now (a squad request, armor, an objective slipping). Sticks on top in red with an alarm.
 //   news: Command's word. A normal line.
 //   chat: squads talking. The same kind of line soon after folds into one ("Contact, C3, D4!"),
 //         and anything else that comes too soon after the last chatter line is skipped.
@@ -60,7 +60,7 @@ export class RadioFeed {
     return tier
   }
 
-  /** A sticky line's business is over: the flare was answered or burned out. */
+  /** A sticky line's business is over: the squad's request was answered or ran out. */
   done(key: string) { this.pinned = this.pinned.filter(p => p.key !== key) }
 
   /** Drop red lines whose time is up. Returns true if anything changed. */

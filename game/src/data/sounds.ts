@@ -79,7 +79,7 @@ export const SOUNDS: Record<string, Sound> = {
     { k: 'noise', dur: 1.0, freq: 400, q: 0.6, vol: 0.5, filter: 'lowpass', sweep: 1600 },
     { k: 'noise', at: 0.05, dur: 1.4, freq: 2500, q: 0.8, vol: 0.12, filter: 'bandpass', sweep: 900 },
   ] },
-  flare: { name: 'Flare', when: 'A squad pops a flare for support', volume: 1, layers: [
+  flare: { name: 'Call for support', when: 'A squad asks for support', volume: 1, layers: [
     { k: 'tone', dur: 0.08, f0: 520, f1: 180, vol: 0.18, wave: 'sine' },
     { k: 'noise', at: 0.03, dur: 0.5, freq: 900, q: 0.7, vol: 0.12, filter: 'bandpass', sweep: 3200 },
     { k: 'noise', at: 0.4, dur: 1.6, freq: 2600, q: 1.2, vol: 0.05, filter: 'bandpass', sweep: 2200 },
@@ -116,7 +116,7 @@ export const RADIO = {
   voices: { HQ: 92, Rifles: 124, Para: 138, Gunship: 100, MG: 104, Bazooka: 118, Tank: 84, Flame: 96 } as Record<string, number>,
   otherVoice: 120,      // anyone not listed
   chatVolume: 0.55,     // squad chatter is quieter than Command and the red lines that need you
-  alarm: 1250,          // pitch of the two-tone alarm before a red line (a flare, armor, an objective slipping)
+  alarm: 1250,          // pitch of the two-tone alarm before a red line (a squad request, armor, an objective slipping)
   alarmVolume: 0.14,
   // A short sound before each kind of line, so you hear what it is about before it is said.
   // pitch = its main note in Hz, volume = how loud (0 = off). A red line opens with the alarm above.

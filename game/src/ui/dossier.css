@@ -161,7 +161,7 @@
 .radio .k-arrive{color:#4f6b22}
 .radio .k-good{color:#b08510}
 .radio div.act .k-alert{color:#fff6e6}
-/* Red lines: the ones that need you now (a flare, armor, an objective slipping). They stick on top until dealt with. */
+/* Red lines: the ones that need you now (a squad request, armor, an objective slipping). They stick on top until dealt with. */
 .radio div.act,.box-radio .radio div.act{background:var(--pencil-o);color:#fff6e6}
 .radio div.act.fresh{animation:radio-act .35s ease-out 2}
 .radio div.act b{color:#ffe0c8}

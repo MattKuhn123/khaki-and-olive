@@ -173,7 +173,7 @@ export const RADIO = {
   voices: { HQ: 92, Trooper: 124, Para: 138, Gunship: 100, Repeater: 104, Launcher: 118, Hover: 84, Scout: 90, Burner: 96 } as Record<string, number>,
   otherVoice: 120,      // anyone not listed
   chatVolume: 0.55,     // squad chatter is quieter than Command and the red lines that need you
-  alarm: 1250,          // pitch of the two-tone alarm before a red line (a flare, armor, an objective slipping)
+  alarm: 1250,          // pitch of the two-tone alarm before a red line (a squad request, armor, an objective slipping)
   alarmVolume: 0.14,
   // A short sound before each kind of line, so you hear what it is about before it is said.
   // pitch = its main note in Hz, volume = how loud (0 = off). A red line opens with the alarm above.

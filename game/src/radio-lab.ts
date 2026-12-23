@@ -53,7 +53,7 @@ function preview(r: Row): string {
     const k = radioKind({ tier: r.how === 'act' ? 'act' : undefined, cmd: r.how === 'order', kind: r.kind, key: keyOf(r) })
     return `<span class="rl ${r.how === 'act' ? 'act' : ''} ${r.from === 'HQ' ? 'hq' : ''}">${radioIcon(k)}<b>${esc(speaker(r.from))}:</b> ${t}</span>`
   }
-  if (r.how === 'word') return `<span class="word ${/ENEMY|LOST|DOWN|HALTED|PINNED|FLARE|MINE|FRIENDLY|SAPPERS|BLOWN|SHOT/.test(r.was) && !/OLIVE|SILENCED|FLAK GUN/.test(r.was) ? 'red' : ''}">${t}</span>`
+  if (r.how === 'word') return `<span class="word ${/ENEMY|LOST|DOWN|HALTED|PINNED|MINE|FRIENDLY|SAPPERS|BLOWN|SHOT/.test(r.was) && !/OLIVE|SILENCED|FLAK GUN/.test(r.was) ? 'red' : ''}">${t}</span>`
   if (r.how === 'banner') return `<span class="banner">${t}</span>`
   return `<span class="card">${t}</span>`
 }

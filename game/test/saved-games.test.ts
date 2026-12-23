@@ -6,7 +6,7 @@ import type { CustomMap } from '../src/data/maps'
 import { customMission } from '../src/missions/custom'
 import { runBotGame } from '../src/bot/bot'
 import { Sim } from '../src/sim/sim'
-import { makeReplay, orders, Player, statsPrint } from '../src/sim/replay'
+import { act, makeReplay, orders, Player, statsPrint } from '../src/sim/replay'
 import { STATS } from '../src/data/stats'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -85,7 +85,7 @@ describe('Saved games', () => {
     expect(orders.power(s, 'arty', { x: 450, y: 200 })).toBe(false)
     expect(orders.power(s, 'uav', { x: 450, y: 200 })).toBe(false)
     expect(orders.post(s, 'start')).toBe(false)
-    expect(orders.answer(s)).toBe(false)
+    expect(act(s, { c: 'answer' })).toBe(false)
     expect(orders.rifles(s)).toBe(null)
     expect(orders.special(s, 'mg')).toBe(null)
     expect(JSON.stringify(q.order)).toBe(before)

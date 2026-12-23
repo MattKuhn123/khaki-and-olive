@@ -26,7 +26,7 @@ export type Cmd =
   | { c: 'power'; k: PowerId; x: number; y: number; tx?: number; ty?: number }
   | { c: 'job'; q: number; job: number; quiet?: 1; n?: string }
   | { c: 'post'; id: string; n?: string }
-  | { c: 'answer' }
+  | { c: 'answer' } // only in older saved games: OKing a request with its power's button (requests are map markers now)
   | { c: 'cheat'; on: CheatId[] }
 // n: the squad's name when the order was given (only for the list of orders; playing back ignores it)
 
@@ -89,7 +89,7 @@ export function describe(sim: Sim, cmd: Cmd): string {
     case 'power': return `${POWERS[cmd.k]?.name ?? cmd.k} on ${sec(cmd.x, cmd.y)}`
     case 'job': return `${who}: engineer job`
     case 'post': return 'Reinforcements go to another post'
-    case 'answer': return 'OK a squad\'s flare'
+    case 'answer': return 'OK a squad\'s request'
     case 'cheat': return cmd.on.length ? `Codes: ${cmd.on.join(', ')}` : 'Codes off'
   }
 }
@@ -122,7 +122,6 @@ export const orders = {
   power: (sim: Sim, k: PowerId, p: Pt, to?: Pt): boolean => act(sim, { c: 'power', k, x: p.x, y: p.y, ...(to ? { tx: to.x, ty: to.y } : {}) }),
   job: (sim: Sim, q: Squad, job: { id: number }, quiet = false): boolean => act(sim, { c: 'job', q: q.id, job: job.id, ...(quiet ? { quiet: 1 as const } : {}) }),
   post: (sim: Sim, id: string): boolean => act(sim, { c: 'post', id }),
-  answer: (sim: Sim): boolean => act(sim, { c: 'answer' }),
   /** switch the cheat codes to exactly these (a saved game keeps when) */
   cheat: (sim: Sim, on: CheatId[]): boolean => act(sim, { c: 'cheat', on }),
 }

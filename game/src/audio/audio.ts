@@ -127,7 +127,7 @@ export function radioVoice(from: string, text: string, cmd = false, vol = 1) {
     AUD.radioBusy = tail + 0.18
   } catch (_) { /* best effort */ }
 }
-/** Two quick high-low beeps before a red line: a flare, armor, an objective slipping. */
+/** Two quick high-low beeps before a red line: a squad request, armor, an objective slipping. */
 export function radioAlarm() {
   if (!ok() || !AUD.rbus) return
   try {

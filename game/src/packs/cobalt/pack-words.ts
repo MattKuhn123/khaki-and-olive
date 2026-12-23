@@ -7,7 +7,7 @@ export const LINES_CHANGES = {
     shellHit: 'Hull hit! {n} left.',
   },
   requests: {
-    armor: 'Juggernaut on us in {s}! Flare is up, need {power}!',
+    armor: 'Juggernaut on us in {s}! Need {power}!',
   },
   command: {
     tankLost: 'We lost the hover tank!',

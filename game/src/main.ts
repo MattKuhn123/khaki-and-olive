@@ -236,15 +236,6 @@ function pumpTips() {
   const [t, p] = TIPS[id](); showBanner(t, p, id === 'select' || id === 'order' ? 12 : id === 'jobs' ? 10 : 7); banner!.tip = id
 }
 function doneTip(id: string) { if (banner?.tip === id) banner.until = 0 }
-/** The "X wants Y, tap the flashing button" line teaches flares once: it shows for the first flare only, ever. */
-let flareTaught: unknown = null
-function flareCue() {
-  if (!sim || tipsSeen.flare) return false
-  const r = sim.request && sim.powers.includes(sim.request.k as PowerId) ? sim.request : null
-  if (flareTaught && r !== flareTaught) { tipsSeen.flare = 1; try { localStorage.setItem('kao2-tips', JSON.stringify(tipsSeen)) } catch (_) { /* */ } return false }
-  if (r) flareTaught = r
-  return !!r
-}
 
 // ---------------- selection ----------------
 const liveSquads = () => sim ? sim.squads.filter(q => q.side === 'khaki' && q.role !== 'convoy' && q.role !== 'ally' && q.members.some(m => m.alive)) : []
@@ -347,16 +338,10 @@ function buildCallIn() {
     b.id = 'sup-' + k; b.querySelector('.sub')!.id = 'cd-' + k; box.appendChild(b)
   }
 }
-// A power button (or its key). When a squad has a flare up asking for this power, the first press
-// jumps the map to the flare and arms the power; the second press sends it onto the flare.
-// While it's armed you can still tap the map to aim it yourself.
+// A power button (or its key): arms the power, or puts it away again. What a squad is asking for (sim.request)
+// never changes what the button does: a request is only a marker on the map.
 function pressPower(k: PowerId) {
   if (!sim || !running || sim.over || !sim.powerReady(k)) return
-  const q = sim.request
-  if (q && q.k === k) {
-    if (armedPower === k) { orders.answer(sim); armedPower = null; drainEvents(); ui(); return }
-    armedPower = k; rend.centerOn(q.x, q.y); ui(); return
-  }
   armedPower = armedPower === k ? null : k; ui()
 }
 // Reinforcements arrive on their own. With more than one command post you hold, tapping a post's name tag
@@ -404,14 +389,9 @@ function ui() {
     const b = $('sup-' + k) as HTMLButtonElement; if (!b) continue
     const P = STATS.powers[k] as any, left = Math.ceil(sim.powerReadyAt[k] - sim.t), ready = sim.powerReady(k) && running
     b.disabled = !ready; b.classList.toggle('on', armedPower === k)
-    b.classList.toggle('req', !!ready && sim.request?.k === k)
     if (left > 0) sub(b, ut('panels.powerSecs', { secs: left }), true); else sub(b, P.kind === 'cp' ? ut('panels.powerCost', { n: P.cost }) : ut('panels.powerReady'))
   }
-  const tap = capFirst(tapWord())
-  const cue = armedPower && sim.request?.k === armedPower ? utHtml('tips.flareUp', { Tap: tap, tap: tap.toLowerCase(), power: powerText(armedPower).name })
-    : armedPower ? powerText(armedPower).hint
-    : flareCue() ? utHtml('tips.flareWants', { Tap: tap, tap: tap.toLowerCase(), squad: sim.request!.sq.name, power: powerText(sim.request!.k as PowerId).name })
-    : wheelHint
+  const cue = armedPower ? powerText(armedPower).hint : wheelHint
   if (cue !== radioCue) { radioCue = cue; uiRadio() }
   const chip = (txt: string, own: string) => `<span class="chip" data-own="${own}">${txt}</span>`
   $('chips').innerHTML = (hud.top.objectiveChips ? mission.hud(sim).map(c => chip(c.text, c.own)).join('') : '')

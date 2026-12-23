@@ -267,13 +267,13 @@ export const STATS = {
               hp: 320, aaHit: 0.4, bulletDamage: 0.35, smokeAt: 0.4, fall: 1.6, crashRadius: 50, crashDamage: 120 },
   },
   // ---------------- Squads calling for support ----------------
-  // A khaki squad in trouble pops a red flare and radios for the power that fits its trouble.
-  // You get one tap to jump to the flare and a second to send the power there (normal cost).
+  // A khaki squad in trouble marks the map with the icon of the power that fits, and radios for it.
+  // It is only a marker: you send the power (or don't) with its button, as ever.
   // Every `check` s each squad looks at the enemies it knows of within `range` px. Its trouble,
   // first match wins: armor (an olive tank), losing (down to
   // `losing` of its men with enemies near), pinned (half its men pinned, enemies near), blind
   // (shot at in the last `blind` s with no enemy in sight). It asks for the first power in
-  // `wants` that you brought and can pay for right now. The flare burns `expire` s.
+  // `wants` that you brought and can pay for right now. The marker stays `expire` s.
   // One request at a time; none sooner than `gap` s after the last, a squad waits `squadGap` s.
   requests: {
     check: 1, range: 230, expire: 12, gap: 20, squadGap: 45, losing: 0.5, blind: 3,
