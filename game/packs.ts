@@ -52,7 +52,8 @@ export function packData(pack = packName()): Plugin {
       if (!r || !r.id.startsWith(DATA)) return null
       const file = r.id.slice(DATA.length + 1)
       const own = packFile(file, pack)
-      return own === r.id ? null : own
+      // a pack file that builds on the army men game's own (ending.ts) means that one, not itself
+      return own === r.id || own === importer?.split('?')[0] ? null : own
     },
   }
 }
