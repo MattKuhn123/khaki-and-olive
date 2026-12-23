@@ -227,7 +227,7 @@ export class Bot {
       if (p === 'uav') { if (s.t > 30) orders.power(s, p, near); continue }
       if (p === 'supply') { if (s.t > 60) orders.power(s, p, near); continue }
       if (p === 'smoke') {
-        if (s.smokes.length) this.smokedAt = s.t
+        if (s.smokes.length || s.domes.length) this.smokedAt = s.t
         if (s.t - this.smokedAt < SMOKE_REST) continue
         // an allied squad walking into fire gets the smoke first (it's how you help men you can't command)
         const shot = s.squads.filter(q => q.role === 'ally' && !q.cutOff && q.order.type === 'attack').map(q => s.aliveOf(q)).filter(al => al.length >= 3 && al.filter(m => s.t - m.lastShotAt < 2).length >= 2)

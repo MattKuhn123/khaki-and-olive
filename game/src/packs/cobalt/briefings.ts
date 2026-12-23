@@ -31,6 +31,38 @@ export const BRIEFINGS: Record<string, Briefing> = {
       { k: 'note', side: 'khaki', x: 820, y: 500, text: 'TAKE FIRST', size: 50, rot: -4 },
     ],
   },
+  'c-meteor': {
+    marks: [
+      { k: 'box', side: 'khaki', x: 80, y: 230, w: 330, h: 250 },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 440, y: 400 }, { x: 740, y: 560 }, { x: 950, y: 620 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 1000, y: 790 }, { x: 900, y: 1030 }, { x: 780, y: 1190 }] },
+      { k: 'ring', side: 'olive', x: 1990, y: 330, rx: 170, ry: 140 },
+      { k: 'note', side: 'khaki', x: 1720, y: 170, text: 'DROP HERE', size: 60, rot: -5, align: 'end' },
+      { k: 'arrow', side: 'olive', pts: [{ x: 2260, y: 1190 }, { x: 1840, y: 1090 }, { x: 1440, y: 840 }] },
+      { k: 'note', side: 'olive', x: 2280, y: 1340, text: 'they march here', size: 56, rot: -3, align: 'end' },
+    ],
+  },
+  'c-breaker': {
+    marks: [
+      { k: 'box', side: 'khaki', x: 2030, y: 1040, w: 330, h: 240 },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 1990, y: 1080 }, { x: 1700, y: 760 }, { x: 1520, y: 470 }] },
+      { k: 'ring', side: 'olive', x: 1420, y: 330, rx: 130, ry: 100 },
+      { k: 'ring', side: 'olive', x: 850, y: 1330, rx: 130, ry: 100 },
+      { k: 'ring', side: 'olive', x: 460, y: 550, rx: 170, ry: 130 },
+      { k: 'note', side: 'khaki', x: 1660, y: 400, text: 'START HERE', size: 56, rot: -4 },
+      { k: 'note', side: 'olive', x: 420, y: 780, text: 'Juggernauts', size: 60, rot: -4 },
+    ],
+  },
+  'c-nightwatch': {
+    marks: [
+      { k: 'box', side: 'khaki', x: 1040, y: 710, w: 320, h: 220 },
+      { k: 'arrow', side: 'olive', pts: [{ x: 160, y: 850 }, { x: 520, y: 820 }, { x: 900, y: 800 }] },
+      { k: 'arrow', side: 'olive', pts: [{ x: 2260, y: 830 }, { x: 1880, y: 840 }, { x: 1500, y: 800 }] },
+      { k: 'arrow', side: 'olive', pts: [{ x: 1200, y: 120 }, { x: 1230, y: 330 }, { x: 1220, y: 560 }] },
+      { k: 'arrow', side: 'olive', pts: [{ x: 1210, y: 1500 }, { x: 1180, y: 1300 }, { x: 1160, y: 1080 }] },
+      { k: 'note', side: 'khaki', x: 1440, y: 1000, text: 'STAY TOGETHER', size: 56, rot: -4 },
+    ],
+  },
 }
 
 /** The campaign, in play order: chapters (any number), each a list of operations (any number, any biome).
@@ -43,5 +75,5 @@ export type CampaignSlot = { mission: string; where: string; finale?: true } | {
 export interface Campaign { tab: string; title: string; line: string; slots: CampaignSlot[]; unlocks?: string[]; opening?: string }
 export const CAMPAIGNS: Campaign[] = [
   { tab: 'Red desert', title: 'Landfall', line: 'The machines took the planet. We are taking it back.',
-    slots: [{ mission: 'c-landfall', where: 'Relay station' }, { plan: '' }] },
+    slots: [{ mission: 'c-landfall', where: 'Relay station' }, { mission: 'c-meteor', where: 'Gun mesa' }, { mission: 'c-breaker', where: 'War foundries' }, { mission: 'c-nightwatch', where: 'Last beacon' }] },
 ]

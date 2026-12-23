@@ -29,6 +29,7 @@ export const LINES_CHANGES = {
 export const UI_CHANGES = {
   map: { startPost: 'Landing zone · Command post', startConvoy: 'Landing zone · Convoy' },
   ops: { header: 'Colony HQ' },
+  panels: { paratroopers: 'Drop troops' },
   skBrief: { tipTown: 'Burners clear domes fast.' },
   manual: {
     rifleName: 'Troopers',
@@ -42,6 +43,6 @@ export const UI_CHANGES = {
     top: 'Colony HQ',
     holdWonText: 'Every objective is ours and the machines are scrap.',
     busterName: 'Juggernaut buster', busterHow: 'Launchers killed 2+ Juggernauts',
-    bombsHow: 'Airstrike wrecked 5+', rainHow: 'Artillery wrecked 5+', bigGunHow: 'Hover tank took a point alone',
+    bombsName: 'Clean sweep', bombsHow: 'Beam sweep wrecked 5+', rainName: 'Star fall', rainHow: 'Orbital strike wrecked 5+', bigGunHow: 'Hover tank took a point alone',
   },
 }

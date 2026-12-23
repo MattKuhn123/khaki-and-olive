@@ -60,7 +60,7 @@ export const SOUNDS: Record<string, Sound> = {
     { k: 'tone', dur: 0.55, f0: 260, f1: 1250, vol: 0.05, wave: 'triangle' },
     { k: 'tone', dur: 0.09, f0: 200, f1: 70, vol: 0.22, wave: 'sine' },
   ] },
-  boom: { name: 'Explosion', when: 'Rockets, shells, bombs, grenades; bigger blasts last longer', volume: 1, gap: 0.04, layers: [
+  boom: { name: 'Explosion', when: 'Rockets, shells, beams, charges; bigger blasts last longer', volume: 1, gap: 0.04, layers: [
     { k: 'noise', dur: 1.0, freq: 1700, q: 0.6, vol: 0.8, filter: 'lowpass', sweep: 50, blast: true },
     { k: 'tone', dur: 0.65, f0: 120, f1: 26, vol: 0.75, wave: 'sine', blast: true },
     { k: 'tone', dur: 0.35, f0: 880, f1: 70, vol: 0.09, wave: 'sawtooth', blast: true },
@@ -89,33 +89,55 @@ export const SOUNDS: Record<string, Sound> = {
     { k: 'hum', dur: 1.8, f0: 90, f1: 180, slide: 1.3, glide: 'linear', wave: 'sawtooth', attack: 0.35, vol: 0.12, lowpass: 520 },
     { k: 'hum', dur: 1.8, f0: 183, f1: 362, slide: 1.3, glide: 'linear', wave: 'triangle', attack: 0.35, vol: 0.05, lowpass: 900 },
   ] },
-  plane: { name: 'Dropship flyover', when: 'Airstrike, plasma run, drop troops, supply drop', volume: 1, layers: [
-    { k: 'hum', dur: 1.9, f0: 520, f1: 130, slide: 1.7, glide: 'exp', wave: 'sawtooth', attack: 0.4, vol: 0.1, lowpass: 1200 },
-    { k: 'hum', dur: 1.9, f0: 130, f1: 60, slide: 1.7, glide: 'exp', wave: 'sawtooth', attack: 0.4, vol: 0.2, lowpass: 420 },
+  podFall: { name: 'Drop pod', when: 'Supply pod, drop troops, sentry turret: falls, then slams down', volume: 1, layers: [
+    { k: 'noise', dur: 1.7, freq: 3400, q: 0.8, vol: 0.12, filter: 'bandpass', sweep: 500 },
+    { k: 'hum', dur: 1.7, f0: 620, f1: 90, slide: 1.65, glide: 'exp', wave: 'sawtooth', attack: 0.9, vol: 0.12, lowpass: 1500 },
+    { k: 'tone', at: 1.7, dur: 0.7, f0: 95, f1: 24, vol: 0.75, wave: 'sine' },
+    { k: 'noise', at: 1.7, dur: 0.6, freq: 900, q: 0.6, vol: 0.55, filter: 'lowpass', sweep: 60 },
+    { k: 'noise', at: 2.0, dur: 0.5, freq: 4200, q: 1, vol: 0.06, filter: 'highpass' },
   ] },
-  rotor: { name: 'Gunship engines', when: 'Gunships are called', volume: 1, repeat: 8, every: 0.2, layers: [
-    { k: 'tone', dur: 0.19, f0: 150, f1: 210, vol: 0.12, wave: 'sawtooth' },
-    { k: 'noise', dur: 0.17, freq: 500, q: 0.8, vol: 0.14, filter: 'lowpass', sweep: 900 },
+  charge: { name: 'Power charging', when: 'Orbital strike, beam sweep and EMP are called', volume: 1, layers: [
+    { k: 'hum', dur: 1, f0: 110, f1: 880, slide: 0.95, glide: 'exp', wave: 'sawtooth', attack: 0.7, vol: 0.09, lowpass: 1800 },
+    { k: 'tone', dur: 0.08, f0: 1500, f1: 1500, vol: 0.05, wave: 'square' },
+    { k: 'tone', at: 0.3, dur: 0.08, f0: 1500, f1: 1500, vol: 0.05, wave: 'square' },
+    { k: 'tone', at: 0.6, dur: 0.08, f0: 2000, f1: 2000, vol: 0.05, wave: 'square' },
   ] },
-  minigun: { name: 'Gunship beams', when: 'A gunship fires', volume: 1, gap: 0.03, layers: [
+  strike: { name: 'Orbital beam', when: 'One beam of an orbital strike lands', volume: 1, gap: 0.08, layers: [
+    { k: 'tone', dur: 0.4, f0: 2600, jitter: 300, f1: 140, vol: 0.14, wave: 'sawtooth' },
+    { k: 'tone', dur: 0.3, f0: 5200, f1: 1200, vol: 0.05, wave: 'sine' },
+  ] },
+  beam: { name: 'Beam sweep', when: 'The sweeping beam burns along its line', volume: 1, layers: [
+    { k: 'hum', dur: 2.4, f0: 170, f1: 120, slide: 2.2, glide: 'linear', wave: 'sawtooth', attack: 0.08, vol: 0.26, lowpass: 1400 },
+    { k: 'hum', dur: 2.4, f0: 684, f1: 470, slide: 2.2, glide: 'linear', wave: 'square', attack: 0.08, vol: 0.06, lowpass: 2400 },
+    { k: 'noise', dur: 2.4, freq: 700, q: 0.5, vol: 0.3, filter: 'lowpass', sweep: 1500 },
+    { k: 'tone', dur: 0.6, f0: 110, f1: 28, vol: 0.6, wave: 'sine' },
+  ] },
+  emp: { name: 'EMP pulse', when: 'An EMP goes off', volume: 1, layers: [
+    { k: 'tone', dur: 0.9, f0: 160, f1: 24, vol: 0.7, wave: 'sine' },
+    { k: 'tone', dur: 0.7, f0: 3200, f1: 60, vol: 0.13, wave: 'sawtooth' },
+    { k: 'noise', at: 0.05, dur: 0.12, freq: 5200, jitter: 1500, q: 2, vol: 0.14, filter: 'bandpass' },
+    { k: 'noise', at: 0.24, dur: 0.1, freq: 4600, jitter: 1500, q: 2, vol: 0.11, filter: 'bandpass' },
+    { k: 'noise', at: 0.45, dur: 0.1, freq: 5000, jitter: 1500, q: 2, vol: 0.08, filter: 'bandpass' },
+  ] },
+  minigun: { name: 'Sentry turret', when: 'A sentry turret fires', volume: 1, gap: 0.03, layers: [
     { k: 'tone', dur: 0.05, f0: 1700, jitter: 200, f1: 700, vol: 0.09, wave: 'sawtooth' },
     { k: 'noise', dur: 0.04, freq: 2400, q: 1.2, vol: 0.1, filter: 'bandpass' },
-  ] },
-  whoosh: { name: 'Plasma catches', when: 'A plasma run lands', volume: 1, layers: [
-    { k: 'noise', dur: 1.1, freq: 500, q: 0.7, vol: 0.42, filter: 'lowpass', sweep: 2200 },
-    { k: 'tone', dur: 1.1, f0: 95, f1: 320, vol: 0.12, wave: 'sawtooth' },
-    { k: 'noise', at: 0.05, dur: 1.4, freq: 3200, q: 1, vol: 0.08, filter: 'bandpass', sweep: 1100 },
   ] },
   flare: { name: 'Distress beacon', when: 'A squad calls for support', volume: 1, layers: [
     { k: 'tone', dur: 0.14, f0: 1320, f1: 1320, vol: 0.09, wave: 'square' },
     { k: 'tone', at: 0.17, dur: 0.14, f0: 880, f1: 880, vol: 0.09, wave: 'square' },
     { k: 'tone', at: 0.34, dur: 0.14, f0: 1320, f1: 1320, vol: 0.09, wave: 'square' },
   ] },
-  pop: { name: 'Smoke canisters', when: 'Smoke is called', volume: 1, repeat: 4, every: 0.18, layers: [
-    { k: 'tone', dur: 0.09, f0: 620, f1: 150, vol: 0.16, wave: 'sine' },
-    { k: 'noise', at: 0.02, dur: 0.8, freq: 2300, q: 0.6, vol: 0.07, filter: 'bandpass', sweep: 700 },
+  shieldUp: { name: 'Shield dome', when: 'A shield dome is called', volume: 1, layers: [
+    { k: 'hum', dur: 1.6, f0: 90, f1: 270, slide: 0.6, glide: 'exp', wave: 'triangle', attack: 0.3, vol: 0.28, lowpass: 900 },
+    { k: 'tone', at: 0.15, dur: 0.9, f0: 520, f1: 1560, vol: 0.07, wave: 'sine' },
+    { k: 'tone', at: 0.6, dur: 0.8, f0: 1560, f1: 1540, vol: 0.05, wave: 'sine' },
   ] },
-  drone: { name: 'Scan sweep', when: 'A scan drone comes on station', volume: 1, layers: [
+  shield: { name: 'Shield hit', when: 'A shot stops on a shield dome', volume: 1, gap: 0.09, layers: [
+    { k: 'tone', dur: 0.2, f0: 1100, jitter: 300, f1: 640, vol: 0.07, wave: 'sine' },
+    { k: 'tone', dur: 0.12, f0: 2200, jitter: 400, f1: 1500, vol: 0.03, wave: 'triangle' },
+  ] },
+  drone: { name: 'Scan sweep', when: 'An orbital scan opens', volume: 1, layers: [
     { k: 'tone', dur: 0.9, f0: 900, f1: 1800, vol: 0.06, wave: 'sine' },
     { k: 'tone', at: 0.75, dur: 0.9, f0: 900, f1: 1800, vol: 0.045, wave: 'sine' },
     { k: 'tone', at: 1.5, dur: 0.9, f0: 900, f1: 1800, vol: 0.03, wave: 'sine' },

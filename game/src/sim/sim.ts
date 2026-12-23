@@ -19,6 +19,8 @@ import type {
   BlastRun, ControlPoint, Crate, DeathKind, Fire, GameStats, Order, ParaDrop, Plane, PowerState, Rocket, SeenRecord,
   Activity, Heli, Job, RifleState, SectorGoal, Shell, Side, SimEvent, Slot, Smoke, SpecialState, Squad, Stance, SupportRequest, Transport, Trouble, Uav, Unit,
 } from './types'
+import { POWER_STYLES } from '../data/power-styles'
+import { callStyled, domeCovers, domeRoof, domeStop, frozen, podLand, stylesTick, type Dome, type Emp, type Sweep, type Turret } from './power-styles'
 
 export const DT = 1 / 60
 const ORDER_STANCE: Record<OrderType, Stance> = { move: 'cautious', attack: 'aggressive', defend: 'cautious', suppress: 'cautious', flank: 'cautious', escort: 'cautious' }
@@ -98,6 +100,11 @@ export class Sim {
   paraFall: ParaDrop[] = []
   transports: Transport[] = []
   helis: Heli[] = []
+  /** a pack's own powers (src/sim/power-styles.ts): shield domes, beam sweeps, EMP pulses and turrets */
+  domes: Dome[] = []
+  sweeps: Sweep[] = []
+  emps: Emp[] = []
+  turrets: Turret[] = []
   /** engineer jobs on the map (src/sim/jobs.ts) */
   jobs: Job[] = []
   /** olive flak guns (src/sim/emplacements.ts) */
@@ -590,9 +597,10 @@ export class Sim {
     const head = heading(p, to)
     this.radio('HQ', fill(k, L.radio, { from: compass(-head.x, -head.y) }), { kind: 'order' }); this.callout(p.x, p.y, L.callout, L.color)
     if (L.sound) this.emit({ e: 'sfx', kind: L.sound }) // HQ sounds play at full volume wherever you look
+    if (callStyled(this, k, p, to)) return true
     if (k === 'uav') {
       const down = dropShotDown(this, p)
-      this.uavs.push({ x: p.x, y: p.y, r: P.radius, t0: this.t, until: this.t + (down ? STATS.flak.uavLife : P.duration) }); this.visTimer = 0
+      this.uavs.push({ x: p.x, y: p.y, r: P.radius, t0: this.t, until: this.t + (down ? STATS.flak.uavLife : P.duration), ...(POWER_STYLES.uav ? { open: POWER_STYLES.uav.open } : {}) }); this.visTimer = 0
       if (down) { this.callout(p.x, p.y - 20, LINES.callouts.uavDown, '#e27a3b'); this.radio('HQ', LINES.command.uavDown, { kind: 'loss' }) }
     } else if (k === 'smoke') {
       this.smokes.push({ x: p.x, y: p.y, R: P.radius, t0: this.t + P.fadeIn, until: this.t + P.fadeIn + P.duration, seed: this.rand() * 100 })
@@ -606,7 +614,7 @@ export class Sim {
     } else if (k === 'arty') {
       const run: BlastRun = { k: 'arty', kills: 0, left: P.shells }
       const sp = artySpread(p, to)
-      for (let i = 0; i < P.shells; i++) this.shells.push({ x: p.x + this.R(-sp, sp), y: p.y + this.R(-sp * 0.85, sp * 0.85), land: this.t + P.delay + i * P.gap, r: P.radius, dmg: P.damage, run })
+      for (let i = 0; i < P.shells; i++) this.shells.push({ x: p.x + this.R(-sp, sp), y: p.y + this.R(-sp * 0.85, sp * 0.85), land: this.t + P.delay + i * P.gap, r: P.radius, dmg: P.damage, run, ...(POWER_STYLES.arty ? { beam: true } : {}) })
     } else if (k === 'air') {
       this.planes.push({ ...this.plane('air', p, head, P.planeSpeed, line(P.bombs, P.bombGap)), run: { k: 'air', kills: 0, left: P.bombs } })
     } else if (k === 'heli') {
@@ -649,8 +657,8 @@ export class Sim {
       const tr = this.trouble(sq); if (!tr) continue
       const k = (R.wants[tr.why] ?? []).find(w => w in STATS.powers && this.powerReady(w as PowerId)) as PowerId | undefined
       if (!k) continue
-      // a supply crate goes where the squad is; everything else goes on the flare
-      const at = k === 'supply' ? tr.home : tr.at
+      // a supply crate or a shield dome goes where the squad is; everything else goes on the flare
+      const at = k === 'supply' || (k === 'smoke' && POWER_STYLES.smoke) ? tr.home : tr.at
       const x = clamp(at.x, 20, this.W - 20), y = clamp(at.y, 20, this.H - 20)
       this.request = { k, x, y, from: tr.home, sq, why: tr.why, t0: this.t, until: this.t + R.expire }
       this.lastReqAt = this.t; sq.lastMsg.request = this.t
@@ -699,7 +707,7 @@ export class Sim {
     // cheat codes: dice, deep pockets, and M80s going off a few at a time so a chain reaction plays out
     this.diceTick()
     for (const p of this.m80.splice(0, 6)) { this.emit({ e: 'explosion', x: p.x, y: p.y, r: CHEAT.m80Radius, small: true }); this.explode(p.x, p.y, CHEAT.m80Radius, CHEAT.m80Damage, null, 0.5, undefined, true) }
-    this.planesTick(dt); this.helisTick(dt); flakTick(this, dt); this.shellsTick(); this.powersTick(dt); this.transportsTick(dt); this.requestsTick(dt)
+    this.planesTick(dt); this.helisTick(dt); flakTick(this, dt); this.shellsTick(); this.powersTick(dt); this.transportsTick(dt); this.requestsTick(dt); stylesTick(this, dt)
     // forget dead special squads' units to keep loops short
     if (Math.floor(this.t) !== Math.floor(this.t - dt)) this.cleanup()
     if (!this.over) { const r = this.mission.checkEnd(this); if (r) this.end(r) }
@@ -734,6 +742,8 @@ export class Sim {
   scaleOf(u: Unit) { return this.fx.GIANTS ? CHEAT.giants : this.fx.TINYTOTS ? CHEAT.tinyTots : 1 }
   private friendlyFire() { return STATS.friendlyFire || !!this.fx.CROSSFIRE }
   sightOf(u: Unit): number { return rowOf(u.kind).sight * (this.fx.BLINDFOLD && u.side === 'khaki' ? CHEAT.blindfold : 1) }
+  /** How far a UAV sees right now: a scan's ring opens out to its full size. */
+  scanned(u: Uav) { return u.open ? u.r * clamp((this.t - u.t0) / u.open, 0, 1) : u.r }
   private concealOf(e: Unit) {
     const S = STATS.spotting
     if (this.t - e.lastFired < 1.5) return 1
@@ -750,7 +760,7 @@ export class Sim {
     const prev = new Set(this.visK); this.visK.clear(); this.visO.clear()
     const pass = (viewers: Unit[], targets: Unit[], set: Set<Unit>, map: Map<number, SeenRecord>, reveal: boolean, khakiView: boolean) => {
       for (const e of targets) {
-        let seen = reveal || (khakiView && (this.uavs.some(u => (e.x - u.x) ** 2 + (e.y - u.y) ** 2 < u.r * u.r) || this.helis.some(h => h.state === 'hover' && (e.x - h.c.x) ** 2 + (e.y - h.c.y) ** 2 < STATS.powers.heli.radius ** 2)))
+        let seen = reveal || (khakiView && (this.uavs.some(u => (e.x - u.x) ** 2 + (e.y - u.y) ** 2 < this.scanned(u) ** 2) || this.turrets.some(g => g.down && (e.x - g.x) ** 2 + (e.y - g.y) ** 2 < POWER_STYLES.heli!.range ** 2) || this.helis.some(h => h.state === 'hover' && (e.x - h.c.x) ** 2 + (e.y - h.c.y) ** 2 < STATS.powers.heli.radius ** 2)))
         if (!seen) {
           const cf = this.concealOf(e)
           for (const u of viewers) {
@@ -843,6 +853,7 @@ export class Sim {
     return v
   }
   private unitTick(s: Unit, dt: number) {
+    if (frozen(this, s)) { s.moving = false; s.holding = false; s.prog = undefined; return } // an EMP caught it: it stands where it is
     s.supp = Math.max(0, s.supp - dt * STATS.suppressionRecovery)
     const hz = this.fx.HORNETS && s.side === 'olive' ? CHEAT.hornets : 1
     s.cool -= dt * hz; s.grenadeCool -= dt * hz
@@ -934,6 +945,7 @@ export class Sim {
     s.lastFired = this.t
     const tq = t.squad
     t.lastShotAt = this.t; t.attacker = s; tq.compromisedUntil = this.t + 8
+    if (this.domes.length) { const st = domeStop(this, s.side, s, t); if (st) { this.shotStopped(s, st, ang); return } }
 
     if (B.travel === 'cone') {
       s.flaming = this.t; s.cool = W.cooldown
@@ -999,6 +1011,15 @@ export class Sim {
     else s.cool = W.cooldown * this.R(0.8, 1.25)
     if (s.squad.order.type === 'suppress') s.cool /= STATS.orders.suppress.rate
   }
+  /** A shot that ends on a shield: seen and heard, but it hurts nobody. */
+  private shotStopped(s: Unit, at: Pt, ang: number) {
+    const W = STATS.weapons[s.weapon], B = bh(s)
+    if (B.travel === 'cone') { s.flaming = this.t; this.emit({ e: 'flame', x: s.x, y: s.y, a: ang, side: s.side }) }
+    else this.emit({ e: 'shot', x1: s.x + Math.cos(ang) * 9, y1: s.y + Math.sin(ang) * 9, x2: at.x, y2: at.y, side: s.side, weapon: s.weapon, hit: true, ...(B.sound === 'cannon' ? { heavy: true } : {}) })
+    this.emit({ e: 'block', x: at.x, y: at.y })
+    if ((W.burst ?? 1) > 1) { if (s.burstLeft <= 0) s.burstLeft = W.burst!; s.burstLeft--; s.cool = s.burstLeft > 0 ? W.burstGap ?? 0 : W.cooldown * this.R(0.85, 1.2) }
+    else s.cool = W.cooldown * this.R(0.85, 1.15)
+  }
   /** Follow a missed bullet past its target; return the first soldier it hits, if any. */
   strayRound(s: Unit, t: Unit, mx: number, my: number): { u: Unit; x: number; y: number } | null {
     const W = STATS.weapons[s.weapon], ST = STATS.stray
@@ -1018,6 +1039,7 @@ export class Sim {
     for (const c of cands) {
       const p = { x: s.x + ux * c.along, y: s.y + uy * c.along }
       if (!this.world.los(s, p)) return null // the round hit a wall first
+      if (this.domes.length && domeStop(this, s.side, s, p)) return null // or a shield
       let chance: number = ST.chance * this.world.coverMult(s, c.u, STATS.coverHard, STATS.coverScrub)
       if (c.u.armored) chance = 0.9
       if (this.rand() < chance) return { u: c.u, x: c.u.x, y: c.u.y }
@@ -1112,6 +1134,7 @@ export class Sim {
       if (!u.alive) continue
       if (!this.friendlyFire() && side && u.side === side) continue
       const d = Math.hypot(u.x - x, u.y - y)
+      if (this.domes.length && u.side === 'khaki' && side !== 'khaki' && domeCovers(this, x, y, u)) continue
       if (d < r) this.damage(u, (dmg * (1 - d / r) + 20) * (u.armored ? armorMult : 1), 'burst', null)
       if (u.alive && !u.armored && !isCargo(u) && !u.stay && d < r * 1.7 && d > 0.1) { const push = STATS.blastPush * (1 - d / (r * 1.7)); u.x += ((u.x - x) / d) * push; u.y += ((u.y - y) / d) * push }
       if (u.alive && d < 110 && !u.armored) { u.supp = Math.min(1, u.supp + 0.6 * (1 - d / 110)); u.squad.compromisedUntil = this.t + 6 }
@@ -1317,10 +1340,7 @@ export class Sim {
         const side = (s: number) => { const o = this.R(-s, s); return { x: b.x - pl.vy * o, y: b.y + pl.vx * o } } // drift off the line
         if (pl.kind === 'napalm') this.shells.push({ ...side(10), land: this.t + 0.35, napalm: true, bomb: true })
         else if (pl.kind === 'para') {
-          const c = pl.target!, pts: Pt[] = []
-          const P = STATS.powers.para, n = P.men.length, step = (Math.PI * 2) / Math.max(1, n - 1)
-          for (let i = 0; i < n; i++) pts.push(this.world.openPoint(c.x + Math.cos(i * step) * (i ? P.spread : 0), c.y + Math.sin(i * step) * (i ? P.spread * 0.85 : 0)))
-          this.paraFall.push({ pts, t0: this.t, land: this.t + P.fall })
+          this.paraFall.push({ pts: this.dropRing(pl.target!), t0: this.t, land: this.t + STATS.powers.para.fall })
         } else { const P = STATS.powers.air; this.shells.push({ ...side(P.scatter), land: this.t + 0.35, r: P.radius, dmg: P.damage, bomb: true, run: pl.run }) }
       }
     }
@@ -1411,10 +1431,12 @@ export class Sim {
     }
   }
   private shellsTick() {
-    for (const sh of this.shells) if (!sh.whistled && !sh.bomb && this.t >= sh.land - 1.1) { sh.whistled = true; this.emit({ e: 'sfx', kind: 'whistle', x: sh.x, y: sh.y }) }
+    for (const sh of this.shells) if (!sh.whistled && !sh.bomb && !sh.beam && this.t >= sh.land - 1.1) { sh.whistled = true; this.emit({ e: 'sfx', kind: 'whistle', x: sh.x, y: sh.y }) }
     for (const sh of this.shells) if (!sh.done && this.t >= sh.land) {
       sh.done = true
+      if (sh.beam) this.emit({ e: 'strike', x: sh.x, y: sh.y })
       if (sh.napalm) this.napalmLand(sh.x, sh.y)
+      else if (!sh.run && this.domes.length && domeRoof(this, sh)) { this.emit({ e: 'block', x: sh.x, y: sh.y }); this.emit({ e: 'explosion', x: sh.x, y: sh.y, r: 20, small: true, air: true }) }
       else this.explode(sh.x, sh.y, sh.r ?? STATS.explosion.radius, sh.dmg ?? STATS.explosion.damage, sh.run ?? null, 0.5, sh.run ? 'khaki' : 'olive')
     }
     this.shells = this.shells.filter(s => !s.done)
@@ -1447,7 +1469,8 @@ export class Sim {
   }
   private supplyLand(c: Crate) {
     const P = STATS.powers.supply
-    this.emit({ e: 'decal', k: 'crate', x: c.x, y: c.y })
+    if (POWER_STYLES.supply) this.emit({ e: 'explosion', x: c.x, y: c.y, r: 24, small: true })
+    this.emit({ e: 'decal', k: POWER_STYLES.supply ? 'supplyPod' : 'crate', x: c.x, y: c.y })
     let healed = 0
     for (const u of this.units) if (u.alive && u.side === 'khaki' && Math.hypot(u.x - c.x, u.y - c.y) < P.radius) { u.hp = u.maxHp; u.supp = 0; healed++ }
     this.rifles.readyAt = Math.max(this.t, this.rifles.readyAt - P.specialCooldownCut)
@@ -1456,7 +1479,21 @@ export class Sim {
     this.callout(c.x, c.y, L.landed!, L.color)
     this.radio('HQ', healed ? L.landedRadio! : LINES.command.dropMissed, { kind: 'arrive' })
   }
+  /** Burn every enemy within `r` of a beam's foot. The kills count toward `run`. */
+  beamBurn(x: number, y: number, r: number, dmg: number, vsArmor: number, run: BlastRun) {
+    const prev = this.blast; this.blast = { x, y, run, kills: 0, side: 'khaki' }
+    for (const u of this.units) if (u.alive && u.side === 'olive' && Math.hypot(u.x - x, u.y - y) < r + (u.armored ? 14 : 0)) { u.supp = 1; u.squad.compromisedUntil = this.t + 6; this.damage(u, dmg * (u.armored ? vsArmor : 1), 'burst', null) }
+    run.kills += this.blast.kills; this.blast = prev
+    this.mission.onBlast?.(this, x, y, r, dmg, 'khaki')
+  }
+  /** Where the men of a drop land: one on the mark, the rest in a ring round it. */
+  dropRing(c: Pt): Pt[] {
+    const P = STATS.powers.para, n = P.men.length, step = (Math.PI * 2) / Math.max(1, n - 1)
+    return Array.from({ length: n }, (_, i) => this.world.openPoint(c.x + Math.cos(i * step) * (i ? P.spread : 0), c.y + Math.sin(i * step) * (i ? P.spread * 0.85 : 0)))
+  }
+  turretLanded() { this.radio(LINES.speakers.gunship, POWERS.heli.landedRadio!, { kind: 'arrive' }) }
   private paraLand(g: ParaDrop) {
+    if (POWER_STYLES.para) for (const p of g.pts) { podLand(this, p); this.emit({ e: 'decal', k: 'pod', x: p.x, y: p.y }); this.emit({ e: 'explosion', x: p.x, y: p.y, r: 22, small: true }) }
     const men = STATS.powers.para.men as UnitKind[]
     let sq = this.squads.find(q => q.side === 'khaki' && q.role === 'para')
     if (!sq || sq.dead) {
@@ -1532,6 +1569,8 @@ export function heliSpot(p: Pt, i: number, n: number): Pt {
   const P = STATS.powers.heli, a = (i / n) * Math.PI * 2 - Math.PI / 2, r = n > 1 ? P.spread : 0
   return { x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r }
 }
+/** The open ground nearest where a turret is called. */
+export const heliSpotFree = (sim: Sim, p: Pt): Pt => sim.world.openPoint(p.x, p.y)
 export function centroid(list: Pt[]) {
   let x = 0, y = 0
   for (const m of list) { x += m.x; y += m.y }
