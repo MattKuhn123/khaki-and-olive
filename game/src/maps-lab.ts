@@ -368,7 +368,7 @@ const CUSTOM_TOOLS: { id: Tool; label: string; help: string }[] = [
   { id: 'wire', label: '+ Barbed wire', help: 'Barbed wire: men can\'t get through it anywhere. Tanks and trucks drive over it and flatten a gap men can follow through; engineers cut a gap where you send them. Men see and shoot across it.' + FINISH },
   { id: 'traps', label: '+ Tank traps', help: 'Tank traps (steel hedgehogs): tanks and trucks can\'t get through anywhere, and a convoy halts at them; men walk straight through. Engineers blow a gap where you send them. Men see and shoot across.' + FINISH },
   { id: 'wadi', label: '+ Dry wash', help: 'A wide dry river bed. Looks only.' + FINISH },
-  { id: 'marsh', label: '+ Marsh', help: 'Outline a marsh: men wade slowly and are easier to hit, tanks nearly stop.' + FINISH },
+  { id: 'marsh', label: '+ Marsh', help: 'Outline a marsh: men wade slowly, tanks nearly stop, and both are easier to hit.' + FINISH },
   { id: 'water', label: '+ Lake', help: 'Outline deep water: blocks everyone, like a river.' + FINISH },
   { id: 'hill', label: '+ Hill', help: 'Outline a hill: anyone can climb it, tanks too. Whoever is on it, either side, sees and shoots further.' + FINISH },
   { id: 'paved', label: '+ Town ground', help: 'Outline paved town ground. Looks only.' + FINISH },
@@ -1081,7 +1081,7 @@ function customPicked(s: Sel, h: string, del: (t: string) => string) {
   } else if (s.t === 'area') {
     const A = c.areas[s.i]
     h += `<div class="row"><label for="fkind">Kind</label><select id="fkind">${(['marsh', 'water', 'hill', 'paved'] as const).map(k => `<option value="${k}" ${A.k === k ? 'selected' : ''}>${AREA_NAME[k]}</option>`).join('')}</select></div>`
-    h += `<p class="note">${A.k === 'marsh' ? 'Men wade slowly and are easier to hit, tanks nearly stop. Roads across it are fine.' : A.k === 'water' ? 'Deep: blocks everyone. A ford or bridge on its edge opens a way.' : A.k === 'hill' ? `High ground anyone can climb, tanks too. Whoever is on it, either side, sees and shoots ${Math.round((STATS.highGround.reach - 1) * 100)}% further. It doesn't block sight.` : 'Paved town ground. Looks only.'} Drag a dot to reshape it.</p>`
+    h += `<p class="note">${A.k === 'marsh' ? 'Men wade slowly, tanks nearly stop, and both are easier to hit. Roads across it are fine.' : A.k === 'water' ? 'Deep: blocks everyone. A ford or bridge on its edge opens a way.' : A.k === 'hill' ? `High ground anyone can climb, tanks too. Whoever is on it, either side, sees and shoots ${Math.round((STATS.highGround.reach - 1) * 100)}% further. It doesn't block sight.` : 'Paved town ground. Looks only.'} Drag a dot to reshape it.</p>`
     h += `<div class="btns"><button id="addDot">Add a dot at the end</button>${s.p !== undefined ? '<button id="insDot">Add a dot after this one</button>' : ''}</div>`
     h += del(s.p !== undefined && A.pts.length > 3 ? 'Delete this dot' : 'Delete it')
     if (s.p !== undefined && A.pts.length > 3) h += `<div class="btns"><button id="delAll">Delete the whole outline</button></div>`
