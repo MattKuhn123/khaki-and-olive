@@ -318,6 +318,7 @@ export const UI = {
     tabOrders: 'Controls',
     tabSupport: 'Support',
     manual: 'How to Play',
+    quartermaster: 'Quartermaster',
     prev: '‹ Back',
     okay: 'Okay',
     next: 'Next ›',
@@ -389,7 +390,7 @@ export const UI = {
     none: 'None',
     noneSub: 'No support this time.',
     costs: '{n} reserves',
-    deploy: 'Play',
+    deploy: 'Okay',
   },
   /** The pause folder. */
   pause: {
