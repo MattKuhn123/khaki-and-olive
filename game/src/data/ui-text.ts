@@ -113,7 +113,7 @@ export const UI = {
     crateTitle: 'Grab that crate',
     crate: 'Send a squad over it. A plus heals them, a star gives support points.',
     requestTitle: 'A squad wants support',
-    request: 'The orange marker shows where, and what to send.',
+    request: 'The pulsing marker shows where, and what to send.',
     alliesTitle: 'Friends on the map',
     allies: "The pulsing squads are on your side, but don't take your orders.",
     manyTitle: 'Pick several squads',
