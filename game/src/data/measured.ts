@@ -118,7 +118,7 @@ export const MEASURED: Record<string, Measured> = {
       "army": 1,
       "commander": 1
     },
-    "winTime": 510
+    "winTime": 519
   },
   "c-stopwatch": {
     "tier": "hard",
@@ -154,7 +154,7 @@ export const MEASURED: Record<string, Measured> = {
       "army": 0.08333333333333333,
       "commander": 1
     },
-    "winTime": 374
+    "winTime": 373
   },
   "c-stampede": {
     "tier": "easy",
