@@ -36,6 +36,7 @@ export const LINES = {
     onFlank: 'On their flank. Hitting them now!',
     capture: 'In the {place}. Taking it!',
     crate: 'Got their supplies. Patching up!',
+    cpCrate: 'Support crate is ours!',
   },
   /** Sector talk: squads naming where they are. */
   sector: {
@@ -85,6 +86,7 @@ export const LINES = {
     baseOverrun: 'They\'re overrunning our position!',
     baseThreat: 'Enemy at our base! Get back there!',
     crateDropped: 'They left supplies behind! Grab them to patch up a squad.',
+    cpDropped: 'They dropped a support crate! Grab it for more points.',
     outOfReserves: 'No men left and nothing in reserve!',
     diceOn: 'The dice are rolling: {code}!',
     diceOff: 'The dice are quiet.',

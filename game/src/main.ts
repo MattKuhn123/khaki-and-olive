@@ -328,11 +328,18 @@ function callButton(id: string, cls: string, title: string, onClick: () => void,
   b.innerHTML = `${unit ? '' : icon(id, 22)}<span class="nm s">${short}</span><span class="nm f">${full}</span><span class="sub"></span>`
   if (unit) b.prepend(unitIconCanvas(unit, hud.calls.iconSize)); b.addEventListener('click', onClick); return b
 }
+/** The count of support points as last shown: it flashes when it goes up. */
+let cpShown = -1
 function buildCallIn() {
   const box = $('callin'); box.innerHTML = ''; if (!sim) return
   // a mission with no support has no support box either
   box.closest<HTMLElement>('.box')!.hidden = !sim.powers.length
   if (!sim.powers.length) return
+  // what you have to spend, beside what it buys (a mission whose powers only recharge needs no count)
+  if (hud.top.cpChip && sim.powers.some(k => STATS.powers[k].kind === 'cp')) {
+    const c = document.createElement('div'); c.className = 'cpbox'; c.id = 'cpBox'; cpShown = -1
+    c.innerHTML = `<b></b><small>${ut('panels.cpLabel')}</small>`; box.appendChild(c)
+  }
   for (const k of sim.powers) {
     const b = callButton(k, 'pw', `${powerText(k).name}: ${powerText(k).what} (${powerText(k).key.toUpperCase()})`, () => pressPower(k), powerText(k).short, powerText(k).name)
     b.id = 'sup-' + k; b.querySelector('.sub')!.id = 'cd-' + k; box.appendChild(b)
@@ -391,11 +398,15 @@ function ui() {
     b.disabled = !ready; b.classList.toggle('on', armedPower === k)
     if (left > 0) sub(b, ut('panels.powerSecs', { secs: left }), true); else sub(b, P.kind === 'cp' ? ut('panels.powerCost', { n: P.cost }) : ut('panels.powerReady'))
   }
+  const cpEl = document.querySelector<HTMLElement>('#cpBox b'), cpNow = Math.floor(sim.cp)
+  if (cpEl && cpNow !== cpShown) {
+    const up = cpShown >= 0 && cpNow > cpShown; cpShown = cpNow; cpEl.textContent = `★ ${cpNow}`
+    if (up) { const e = cpEl.parentElement!; e.classList.remove('up'); void e.offsetWidth; e.classList.add('up') }
+  }
   const cue = armedPower ? powerText(armedPower).hint : wheelHint
   if (cue !== radioCue) { radioCue = cue; uiRadio() }
   const chip = (txt: string, own: string) => `<span class="chip" data-own="${own}">${txt}</span>`
   $('chips').innerHTML = (hud.top.objectiveChips ? mission.hud(sim).map(c => chip(c.text, c.own)).join('') : '')
-    + (hud.top.cpChip && sim.powers.length ? chip(ut('top.cp', { n: Math.floor(sim.cp) }), 'khaki') : '')
     + chip(ut('top.reserves', { n: sim.reserves }), sim.reserves < Math.min(...sim.slots.map(sl => sim!.costOf(sl.id)), 99) ? 'alert' : 'khaki')
   // phones: the chips' strip never gives a row back during a battle, so the map under it keeps its size
   const cb = $('chips'); if (phone && cb.offsetHeight > chipsTall) { chipsTall = cb.offsetHeight; cb.style.minHeight = chipsTall + 'px' }

@@ -58,7 +58,9 @@ const CP_RULES: Num[] = [{ f: 'start', label: 'Command points at the start' }, {
 const REQ_RULES: Num[] = [{ f: 'range', label: 'Squads ask about enemies within (px)' }, { f: 'expire', label: 'Marker stays on the map (s)' }, { f: 'gap', label: 'No new request sooner than (s)' },
   { f: 'squadGap', label: 'A squad waits before asking again (s)' }, { f: 'losing', label: 'Asks for help when down to this share of men', max: 1, step: 0.05 },
   { f: 'blind', label: 'Shot at by unseen enemies within (s)', max: 10 }, { f: 'check', label: 'Squads look for trouble every (s)', max: 5, step: 0.25 }]
-const CRATE_RULES: Num[] = [{ f: 'share', label: 'Gives back this share of full strength', max: 1, step: 0.05, help: 'Wounds first, then missing men' }, { f: 'every', label: 'Squads: one crate for every … wiped out', int: true, max: 12, help: 'Lower is more often. 1 = every squad, 0 = never' },
+const CRATE_RULES: Num[] = [{ f: 'share', label: 'Health crate: gives back this share of full strength', max: 1, step: 0.05, help: 'Wounds first, then missing men' },
+  { f: 'cp', label: 'Points crate: command points in it', int: true, max: 15 },
+  { f: 'cpEvery', label: 'One in every … crates holds points', int: true, max: 12, help: '1 = all of them, 0 = never. The rest are health' }, { f: 'every', label: 'Squads: one crate for every … wiped out', int: true, max: 12, help: 'Lower is more often. 1 = every squad, 0 = never' },
   { f: 'everyVehicle', label: 'Tanks and trucks: one crate for every … destroyed', int: true, max: 12, help: '1 = every one, 0 = never' },
   { f: 'reach', label: 'Picked up within (px)', max: 120 }, { f: 'fetch', label: 'A quiet squad sends a man for one within (px)', max: 300 }, { f: 'life', label: 'Lies there for (s)', max: 120 }]
 function cratePane() {
@@ -138,7 +140,7 @@ function buildList() {
     box.appendChild(b)
   }
   const b = document.createElement('button'); b.type = 'button'; b.className = 'pick'; b.setAttribute('aria-pressed', String(crates))
-  b.innerHTML = `${svg(CRATE_ICON, 26)}<b>Enemy crates${ch.some(c => c.startsWith('stats.pickups.')) ? ' <span class="dot" title="Changed">●</span>' : ''}</b><small>Each gives back ${Math.round(STATS.pickups.share * 100)}%</small>`
+  b.innerHTML = `${svg(CRATE_ICON, 26)}<b>Enemy crates${ch.some(c => c.startsWith('stats.pickups.')) ? ' <span class="dot" title="Changed">●</span>' : ''}</b><small>Health ${Math.round(STATS.pickups.share * 100)}% · points ${STATS.pickups.cp}</small>`
   b.addEventListener('click', () => pickEntry('crates'))
   box.appendChild(b)
 }
@@ -462,7 +464,7 @@ function drop(at?: { x: number; y: number }, to?: { x: number; y: number }) {
   const k = crates ? 'crates' : sel
   if (!at) { const who = (k === 'supply' || k === 'crates') && khaki.length ? khaki : olive, live = who.filter(u => u.alive); const c = live.length ? live : who; at = { x: c.reduce((a, u) => a + u.x, 0) / c.length, y: c.reduce((a, u) => a + u.y, 0) / c.length } }
   const hp = new Map<Unit, number>(); for (const u of sim.units) hp.set(u, u.hp)
-  if (k === 'crates') dropPickup(sim, at.x, at.y)
+  if (k === 'crates') { sim.cp = 0; dropPickup(sim, at.x, at.y) }
   else { sim.powerReadyAt[k] = 0; sim.cp = 1e9; sim.callPower(k, at, to) } // no cooldowns or costs in the lab
   snap = { k, t: sim.t, hp, alive: olive.filter(u => u.alive).length, landed: 0 }
 }
@@ -476,7 +478,8 @@ function readout() {
   if (healed) parts.push(`${Math.round(healed)} health patched up`)
   if (s.k === 'uav') parts.push(`${olive.filter(u => u.alive && sim.visK.has(u)).length} olive marked`)
   if (s.k === 'para') { const n = sim.units.filter(u => u.alive && u.squad.role === 'para').length; if (n) parts.push(`${n} paras on the ground`) }
-  if (!parts.length) parts.push(s.k === 'crates' ? 'Nobody hurt has picked it up yet' : 'Nothing hit yet')
+  if (s.k === 'crates' && sim.cp >= 1) parts.push(`${Math.floor(sim.cp)} command points`)
+  if (!parts.length) parts.push(s.k === 'crates' ? 'Nobody has picked it up yet' : 'Nothing hit yet')
   $('readout').textContent = `${s.k === 'crates' ? 'Crate' : POWERS[s.k].name}: ${parts.join(' · ')} · ${Math.round(sim.t - s.t)} s ago`
 }
 function updateTag() { $('drop').textContent = crates ? 'Drop one on your men' : 'Drop on the targets'; $('tag').textContent = crates ? 'Click the field to leave a crate there' : sel === 'air' || sel === 'napalm' ? `Press the field and slide the way the ${sel === 'air' ? 'bomber' : 'plane'} flies (a click: from the south)` : `Click the field to drop ${POWERS[sel].name.toLowerCase()}` }

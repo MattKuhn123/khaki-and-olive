@@ -9,7 +9,7 @@ export const HUD = {
   top: {
     brand: false,        // laptop: the game's name and the mission line in the top-left corner
     objectiveChips: true, // who holds each objective, the wave timer
-    cpChip: true,       // command points
+    cpChip: true,       // your support points, counted beside the support buttons
     speedButton: true,  // ½× / 1× / 2×
   },
   // The map.

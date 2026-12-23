@@ -1,19 +1,26 @@
-// Supply crates the enemy leaves behind. One in every STATS.pickups.everyVehicle destroyed
-// tanks and trucks drops one, and one in every STATS.pickups.every enemy squads wiped out (0: never). Walk a squad over one and it wins back a share of its
-// full strength: wounds first, then missing men. A squad with nothing to gain leaves it lying for one that has.
+// Crates the enemy leaves behind. One in every STATS.pickups.everyVehicle tanks and trucks destroyed drops one,
+// and one in every STATS.pickups.every squads wiped out (0: never). Walk a squad over one to take it.
+//   health: the squad wins back a share of its full strength, wounds first, then missing men. A squad with nothing
+//           to gain leaves it lying for one that has.
+//   cp:     command points, for any squad to take, unless you hold all you can.
 import { rowOf, STATS, type UnitKind } from '../data/stats'
 import { line as fillLine, LINES } from '../data/lines'
 import type { Pt } from './geom'
 import type { Sim } from './sim'
-import type { Pickup, Squad, Unit } from './types'
+import type { Pickup, PickupKind, Squad, Unit } from './types'
 
 const TAKERS = new Set(['rifle', 'special', 'para'])
 
-export function dropPickup(sim: Sim, x: number, y: number) {
+/** What the next crate holds: every STATS.pickups.cpEvery-th is command points, where the mission has anything to spend them on. */
+function nextKind(sim: Sim): PickupKind {
+  const n = STATS.pickups.cpEvery
+  return ++sim.cratesDropped && n > 0 && sim.cratesDropped % n === 0 && sim.powers.some(k => STATS.powers[k].kind === 'cp') ? 'cp' : 'health'
+}
+export function dropPickup(sim: Sim, x: number, y: number, k: PickupKind = nextKind(sim)) {
   // clear of the map's edge (trucks burn right on it) and somewhere a man can stand
   const p = sim.world.openPoint(Math.min(sim.W - 40, Math.max(40, x)), Math.min(sim.H - 40, Math.max(40, y)))
-  sim.pickups.push({ x: p.x, y: p.y, t0: sim.t, until: sim.t + STATS.pickups.life })
-  if (!sim.pickupTold) { sim.pickupTold = true; sim.radio('HQ', LINES.command.crateDropped, { kind: 'good' }) }
+  sim.pickups.push({ k, x: p.x, y: p.y, t0: sim.t, until: sim.t + STATS.pickups.life })
+  if (!sim.pickupTold[k]) { sim.pickupTold[k] = true; sim.radio('HQ', k === 'cp' ? LINES.command.cpDropped : LINES.command.crateDropped, { kind: 'good' }) }
 }
 
 /** An enemy tank or truck is destroyed. */
@@ -34,8 +41,8 @@ export function missing(sq: Squad): UnitKind[] {
   for (const m of sq.members) if (m.alive) { const i = out.indexOf(m.kind); if (i >= 0) out.splice(i, 1) }
   return out
 }
-/** Would a crate do this squad any good? */
-const needs = (sq: Squad) => sq.members.some(m => m.alive && m.hp < m.maxHp) || missing(sq).length > 0
+/** Would this crate do the squad any good? */
+const wants = (sim: Sim, c: Pickup, sq: Squad) => c.k === 'cp' ? sim.cp < STATS.commandPoints.max : sq.members.some(m => m.alive && m.hp < m.maxHp) || missing(sq).length > 0
 
 /** Give a squad `share` of its full strength back. Returns how many men came back. */
 export function patchUp(sim: Sim, sq: Squad, share: number, at: Pt): number {
@@ -61,14 +68,20 @@ export function pickupsTick(sim: Sim) {
     if (sim.t >= c.until) return false
     const taker = nearest(sim, c, P.reach)
     if (!taker) { if (fetching) fetch(sim, c); return true }
+    sim.emit({ e: 'sfx', kind: 'pickup', x: c.x, y: c.y })
+    if (c.k === 'cp') {
+      sim.addCp(P.cp)
+      sim.callout(c.x, c.y, fillLine(LINES.callouts.cp, { n: P.cp }), '#8fc7ea')
+      sim.say(taker.squad, 'cpCrate', LINES.squad.cpCrate, 6)
+      return false
+    }
     const back = patchUp(sim, taker.squad, P.share, c)
     sim.callout(c.x, c.y, back ? fillLine(LINES.callouts.manBack, { n: back }) : LINES.callouts.patchedUp, '#b9d98a')
     sim.say(taker.squad, 'crate', LINES.squad.crate, 6)
-    sim.emit({ e: 'sfx', kind: 'pickup', x: c.x, y: c.y })
     return false
   })
 }
-/** Nobody is on it: the nearest man of a quiet squad that needs it runs over, then goes back to his place. */
+/** Nobody is on it: the nearest man of a quiet squad that wants it runs over, then goes back to his place. */
 function fetch(sim: Sim, c: Pickup) {
   const m = nearest(sim, c, STATS.pickups.fetch, u => !c.shut?.includes(u.squad.id) && u.squad.members.every(q => !q.alive || (!q.path && !q.target)))
   if (!m) return
@@ -81,7 +94,7 @@ function nearest(sim: Sim, c: Pickup, reach: number, ok?: (u: Unit) => boolean):
   for (const u of sim.units) {
     if (!u.alive || u.side !== 'khaki' || !TAKERS.has(u.squad.role)) continue
     const d = Math.hypot(u.x - c.x, u.y - c.y)
-    if (d < bd && needs(u.squad) && (!ok || ok(u))) { bd = d; best = u }
+    if (d < bd && wants(sim, c, u.squad) && (!ok || ok(u))) { bd = d; best = u }
   }
   return best
 }

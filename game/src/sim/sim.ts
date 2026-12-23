@@ -17,7 +17,7 @@ import { pickupsTick, squadDown, vehicleDown } from './pickups'
 import { dropShotDown, flakBlast, flakPlane, flakTick, manEmplacements, type Flak } from './emplacements'
 import type {
   RadioTags,
-  BlastRun, ControlPoint, Crate, DeathKind, Fire, GameStats, Order, ParaDrop, Pickup, Plane, PowerState, Rocket, SeenRecord,
+  BlastRun, ControlPoint, Crate, DeathKind, Fire, GameStats, Order, ParaDrop, Pickup, PickupKind, Plane, PowerState, Rocket, SeenRecord,
   Activity, Heli, Job, RifleState, SectorGoal, Shell, Side, SimEvent, Slot, Smoke, SpecialState, Squad, Stance, SupportRequest, Transport, Trouble, Uav, Unit,
 } from './types'
 import { POWER_STYLES } from '../data/power-styles'
@@ -100,7 +100,7 @@ export class Sim {
   crates: Crate[] = []
   /** supply crates the enemy left behind (src/sim/pickups.ts), and how many enemy squads and vehicles are down */
   pickups: Pickup[] = []
-  squadsDown = 0; vehiclesDown = 0; pickupTold = false
+  squadsDown = 0; vehiclesDown = 0; cratesDropped = 0; pickupTold: Partial<Record<PickupKind, boolean>> = {}
   paraFall: ParaDrop[] = []
   transports: Transport[] = []
   helis: Heli[] = []
