@@ -61,10 +61,10 @@ export const MEASURED: Record<string, Measured> = {
     "tier": "hard",
     "win": {
       "grunts": 0,
-      "army": 0.4166666666666667,
+      "army": 0.6666666666666666,
       "commander": 0.9166666666666666
     },
-    "winTime": 397
+    "winTime": 460
   },
   "c-tripwire": {
     "tier": "hard",
@@ -97,10 +97,10 @@ export const MEASURED: Record<string, Measured> = {
     "tier": "hard",
     "win": {
       "grunts": 0,
-      "army": 0.4166666666666667,
+      "army": 0.5,
       "commander": 1
     },
-    "winTime": 279
+    "winTime": 273
   },
   "c-turnstile": {
     "tier": "medium",
@@ -121,12 +121,13 @@ export const MEASURED: Record<string, Measured> = {
     "winTime": 567
   },
   "c-stopwatch": {
-    "tier": "too hard",
+    "tier": "hard",
     "win": {
       "grunts": 0,
       "army": 0.3333333333333333,
-      "commander": 0.6666666666666666
-    }
+      "commander": 0.9166666666666666
+    },
+    "winTime": 508
   },
   "c-gully": {
     "tier": "hard",
