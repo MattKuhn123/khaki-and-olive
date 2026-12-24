@@ -170,6 +170,7 @@ Bots play every mission many times with its own squads and powers, at three pace
 - The **Balance check** Action ([`.github/workflows/balance.yml`](.github/workflows/balance.yml)) runs after any change that can alter a fight lands on `main`. Five machines share the games, then the new badges merge themselves through a **Balance badges** pull request that holds the full report. A running check always finishes; whatever changed meanwhile is measured by one more check after it. You can also start it by hand: Actions tab, Balance check, Run workflow.
 - A game where 400 enemies are alive at once is called off as not won (`OVERRUN` in [`game/src/bot/bot.ts`](game/src/bot/bot.ts)), because on Last Light the enemy never stops coming.
 - Locally: `cd game && npm run balance -- 12` (games per bot per mission) writes [`game/balance-report.md`](game/balance-report.md) and `measured.ts`.
+- For a pack: `PACK=cobalt npm run balance -- 12` plays the pack's own missions by its own stats, and writes `balance-report-cobalt.md` and the pack's `measured.ts`. The Balance check Action does this for every pack too.
 - For one mission while you work on it, use the maps lab's bot report.
 - Targets (win time, win bar, how often each bot gives orders) live in the `difficulty` section of [`game/src/data/stats.ts`](game/src/data/stats.ts).
 
