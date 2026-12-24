@@ -72,7 +72,7 @@ export const CINEMATICS: Record<string, Cinematic> = {
   swamp: {
     name: 'Swamp (dawn on the bayou)',
     scene: 'swamp',
-    music: 'ironColumn',
+    music: 'filmSwamp',
     lines: [
       { at: 1.4, from: 'HQ', text: 'Lieutenant, this is HQ. The badlands are ours.' },
       { at: 4.8, from: 'HQ', text: 'The enemy ran for the bayou. They are moving something heavy downriver.' },
@@ -96,7 +96,7 @@ export const CINEMATICS: Record<string, Cinematic> = {
   alpine: {
     name: 'Alpine (squall on the high pass)',
     scene: 'alpine',
-    music: 'theme2',
+    music: 'filmAlpine',
     lines: [
       { at: 1.4, from: 'HQ', text: 'Lieutenant, this is HQ. The bayou is clear.' },
       { at: 4.8, from: 'HQ', text: 'The enemy is hauling its cargo over the high pass. Every ridge is dug in.' },
@@ -119,7 +119,7 @@ export const CINEMATICS: Record<string, Cinematic> = {
   urban: {
     name: 'Urban (the capital at dusk)',
     scene: 'urban',
-    music: 'theme4',
+    music: 'filmUrban',
     lines: [
       { at: 1.4, from: 'HQ', text: 'Lieutenant, this is HQ. The pass is open. The capital is in sight.' },
       { at: 5.2, from: 'HQ', text: 'The enemy holds every street and every window.' },
