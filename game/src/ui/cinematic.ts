@@ -6,7 +6,8 @@
 // the title lab (/title/); which chapter plays which film is set in the campaign lab.
 import * as F from '../render/figures'
 import { rgba } from '../render/renderer'
-import type { Cinematic } from '../data/cinematics'
+import { CINEMATICS, type Cinematic } from '../data/cinematics'
+import { LossFilm, type Cue } from './loss-film'
 import { FILM_SCENES, FILM_SUN } from '../data/film-scenes'
 import { khaki as kh, foe, foeTank, paintLayers, rng, put, smoke, tracer, burst, flash, sandbags, blownApart, dune, plane, type Base, type Flick, type G, type PaintLayer } from './scene-paint'
 
@@ -27,13 +28,18 @@ export interface CineDeps {
   voice(from: string, text: string): void
   /** a sound for the title slam */
   slam(): void
+  /** a sound in a film that is acted out (the lost battle's) */
+  cue?: Cue
   /** called once, when the film ends or is skipped */
   done(skipped: boolean): void
 }
 
+/** What a running film's picture answers to: a layer sliding, or a film acted out. */
+type Move = Pick<Animation, 'pause' | 'cancel'> & { currentTime: any }
+
 let live: { stop(): void; skip(): void } | null = null
 /** The film on hold (title lab): what its picture was painted from, and its camera moves. */
-let held: { look: string; anims: Animation[] } | null = null
+let held: { look: string; anims: Move[] } | null = null
 
 /** The film's own look on #cine, its words cleared, ready for the first frame. */
 function dress(root: HTMLElement, C: Cinematic, chapterNo: string, title: string) {
@@ -58,7 +64,7 @@ export function playCinematic(root: HTMLElement, C: Cinematic, chapterNo: string
   const timers: number[] = []
   const later = (s: number, f: () => void) => { if (s >= from) timers.push(window.setTimeout(f, (s - from) * 1000)) }
   let typing = 0, over = false
-  const anims = paintFilm(host, C)
+  const anims = paintFilm(host, C, D.cue)
   if (from) for (const a of anims) a.currentTime = from * 1000
   D.music(C.music)
   // a shot with no title card talks right up to its fade
@@ -112,8 +118,9 @@ export function skipCinematic() { live?.skip() }
 export const cinematicPlaying = () => !!live
 
 /** Paints the film's scene into host as sliding layers; returns the running camera moves. */
-function paintFilm(host: HTMLElement, C: Cinematic): Animation[] {
+function paintFilm(host: HTMLElement, C: Cinematic, cue: Cue = () => {}): Move[] {
   const W = host.clientWidth, H = host.clientHeight; if (!W || !H) return []
+  if (C.scene.startsWith('lost-')) return [new LossFilm(host, C.scene.slice(5), C.seconds, C.look.vignette, backdrop, cue)]
   const portrait = H > W
   // an upright phone gets a closer camera than the title's: the film has room to pan across what's off screen
   const u = portrait ? Math.min(W / 1000 * 2.3, H / 620) : Math.min(W / 1000, H / 620)
@@ -130,6 +137,12 @@ function paintFilm(host: HTMLElement, C: Cinematic): Animation[] {
   // a slow push in on the whole picture
   if (host.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) anims.push(host.animate([{ transform: 'scale(1)' }, { transform: `scale(${C.camera.push})` }], { duration, easing: 'ease-in', fill: 'forwards' }))
   return anims
+}
+
+/** The sky and the far country of a ground's chapter film, without the battle in front of it. */
+function backdrop(g: G, biome: string, W: number, H: number, u: number, hz: number) {
+  const scene = SCENES[biome] ? biome : 'desert', C = CINEMATICS[scene] ?? CINEMATICS.desert
+  for (const L of SCENES[scene].slice(0, 2)) L.paint({ W, H, u, hz, portrait: H > W, C, g, Lw: W, flicks: [] })
 }
 
 // ---------------------------------------------------------------- shared bits
