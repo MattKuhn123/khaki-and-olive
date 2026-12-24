@@ -414,7 +414,7 @@ body:is([data-teach=order],[data-teach=many]) #mapwrap::after{content:'';positio
 
 <div class="modal dossier" id="ms" hidden>
   <div class="dsr ms-card" role="dialog" aria-label="Operations">
-    <div class="dsr-top"><span class="dsr-links" id="msLinks"><button class="dlink" id="bkOpen" type="button" data-ui="backup.open"></button><button class="dlink" id="clOpen" type="button" data-ui="clear.open"></button></span><span data-ui="ops.header"></span></div>
+    <div class="dsr-top"><span class="dsr-links"><button class="dlink" id="bkOpen" type="button" data-ui="backup.open"></button><button class="dlink" id="clOpen" type="button" data-ui="clear.open"></button><button class="dlink" id="gmOpen" type="button" data-ui="games.open"></button></span><span data-ui="ops.header"></span></div>
     <div class="optabs" id="msBoot" role="tablist"></div>
     <div class="ctabs" id="msTabs" role="tablist"></div>
     <div class="sheet" id="msSheet"></div>
@@ -535,6 +535,13 @@ body:is([data-teach=order],[data-teach=many]) #mapwrap::after{content:'';positio
       <div class="pencil-w" id="bkMsg"></div>
     </div>
     <div class="dsr-nav"><button id="bkCopy" type="button" data-ui="backup.copy"></button><button id="bkRestore" type="button" data-ui="backup.restore"></button><button class="go" id="bkClose" type="button" data-ui="backup.close"></button></div>
+  </div>
+</div>
+<div class="modal dossier" id="gm" hidden>
+  <div class="dsr" role="dialog" aria-label="Games">
+    <div class="dsr-top"><span data-ui="games.title"></span><span></span></div>
+    <div class="sheet"><div class="gm-list" id="gmList"></div></div>
+    <div class="dsr-nav"><button class="go" id="gmClose" type="button" data-ui="games.close"></button></div>
   </div>
 </div>
 <div class="modal dossier" id="cl" hidden>

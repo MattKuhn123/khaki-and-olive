@@ -36,7 +36,7 @@ export function packed(pack = packName()) {
 }
 
 /** Tells the page every version of the game there is, with the name on its title screen (data title.ts), so the
- *  operations screen can link to the others (ui/pack.ts otherGames). The army men game comes first. */
+ *  Games list can link to them all (ui/pack.ts gameList). The army men game comes first. */
 export function gameNames(): Plugin {
   return {
     name: 'game-names',

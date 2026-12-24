@@ -131,6 +131,10 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
       sealed: 'Name shown on a film not yet opened', sealedNote: ['On a film not yet opened', 'chapter'], tapFilm: 'Small hint at the bottom of the films',
     },
   },
+  games: {
+    title: 'Games list', note: 'The other versions of the game. Their names come from their own title screens, their pictures are their app icons.',
+    lines: { open: 'Link next to Clear on the operations screen', title: 'Top of the list', here: 'Under the version you are in', close: 'Bottom button' },
+  },
   clear: {
     title: 'Clear progress', note: 'Wipes medals, wins, kept battles and tips on this device. Settings and lab drafts stay.',
     lines: {

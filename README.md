@@ -160,7 +160,7 @@ A pack is another version of the game on the same engine (a sci-fi or a medieval
 - **Work on one:** pick it in the **Pack** picker. Every lab then edits that pack, and Send to game writes into its folder. The first change to a file the pack doesn't have yet starts from the army men copy.
 - **Words:** a pack lists only the radio and menu lines it rewords (`pack-words.ts`); the rest fall back to the army men wording.
 - **Saves are kept apart:** each pack's lab drafts and campaign progress live under their own browser keys, so packs never mix.
-- **Links between versions:** the operations screen of every version links to all the others, beside Save and Clear. A new pack joins by itself, under the name on its title screen.
+- **Games list:** the operations screen of every version has a Games button beside Save and Clear, listing them all. A new pack joins by itself, with the name on its title screen and its app icon (`src/packs/<name>/icons/`).
 - **Pages:** each pack is built to `/<pack>/play/`, `/<pack>/maps/` and so on. Build details are in [`game/packs.ts`](game/packs.ts) and [`game/scripts/build-packs.mjs`](game/scripts/build-packs.mjs).
 
 ## Balance badges and the balance report
