@@ -93,7 +93,7 @@ export const INTELS: Record<string, Intel> = {
   },
   fork: {
     name: 'OBJECT CATWALK',
-    tag: 'FOUND: MINEFIELD · SECTOR F4 · 145 YARDS LONG',
+    tag: 'FOUND: LONG ROAD · SECTOR A3 · 145 YARDS LONG',
     guess: 'One piece of stainless steel: a long handle widening to a flat head that splits into four even tines. Every edge is rounded and polished, and no casting seam survives. Residue between the tines tests as cooked starch and animal fat. The proportions match the forks in our own mess kits almost exactly, many times over.',
     parts: [
       { k: 'box', x: 0, y: -20, z: 0, w: 8, h: 80, d: 4 },

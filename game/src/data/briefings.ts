@@ -135,19 +135,6 @@ export const BRIEFINGS: Record<string, Briefing> = {
       { k: 'note', side: 'olive', x: 1680, y: 800, text: '5 tanks?', size: 50, rot: -5 },
     ],
   },
-  'c-tripwire': {
-    marks: [
-      { k: 'arrow', side: 'khaki', pts: [{ x: 300, y: 780 }, { x: 650, y: 680 }, { x: 900, y: 600 }] },
-      { k: 'arrow', side: 'khaki', pts: [{ x: 1000, y: 560 }, { x: 1606, y: 244 }, { x: 1900, y: 900 }] },
-      { k: 'arrow', side: 'olive', pts: [{ x: 2420, y: 620 }, { x: 2000, y: 640 }, { x: 1750, y: 660 }] },
-      { k: 'ring', side: 'khaki', x: 1560, y: 840, rx: 160, ry: 560, dash: 'dash' },
-      { k: 'note', side: 'khaki', x: 1250, y: 1460, text: 'OUR MINES', size: 50, rot: -4 },
-      { k: 'note', side: 'khaki', x: 1520, y: 150, text: 'lane', size: 42, rot: -5 },
-      { k: 'ring', side: 'olive', x: 1960, y: 1000, rx: 110, ry: 90 },
-      { k: 'box', side: 'khaki', x: 30, y: 700, w: 340, h: 190 },
-    ],
-  },
-
   'c-lantern': {
     marks: [
       { k: 'arrow', side: 'khaki', pts: [{ x: 2150, y: 800 }, { x: 1550, y: 800 }] },
@@ -326,9 +313,8 @@ export const CAMPAIGNS: Campaign[] = [
       { mission: 'c-wellhead', where: 'Oil fields' },
       { mission: 'c-turnstile', where: 'Steel ring' },
       { mission: 'sandbox', where: 'Armored Fury' },
-      { mission: 'c-quickstep', where: 'Road race' },
       { mission: 'c-gully', where: 'Ravine ford' },
-      { mission: 'c-tripwire', where: 'Minefield' },
+      { mission: 'c-quickstep', where: 'Road race' },
     ] },
   { tab: 'Swamp', title: 'The bayou', line: 'Clear this swamp of hostile forces.', opening: 'swamp',
     slots: [
