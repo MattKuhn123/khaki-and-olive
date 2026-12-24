@@ -1,17 +1,13 @@
 // The film after a lost battle, acted out (data/loss.ts has its words and length; ui/cinematic.ts plays it like any
 // other film: bars, radio line, Skip, fade). Unlike the painted chapter films things move here, so it is drawn every
 // frame: the sky, the far country and the ground are painted once, only what moves is redrawn. Each ground has its own
-// story, always one where our own side comes to grief: ui/loss-desert.ts, loss-swamp.ts, loss-alpine.ts, loss-urban.ts.
+// story, always one where our own side comes to grief (data/loss-acts.ts lists them; a pack has its own).
 import * as F from '../render/figures'
 import { rng, type G } from './scene-paint'
 import { at, clamp, ease, GROUND, mix, Stage, TAU, type Act, type Cue } from './loss-stage'
-import { DESERT } from './loss-desert'
-import { SWAMP } from './loss-swamp'
-import { ALPINE } from './loss-alpine'
-import { URBAN } from './loss-urban'
+import { LOSS_ACTS } from '../data/loss-acts'
 
 export type { Cue } from './loss-stage'
-const ACTS: Record<string, Act> = { desert: DESERT, swamp: SWAMP, alpine: ALPINE, urban: URBAN }
 
 export class LossFilm {
   private cv = document.createElement('canvas'); private g: G
@@ -22,7 +18,7 @@ export class LossFilm {
 
   constructor(private host: HTMLElement, private biome: string, private seconds: number, private vignette: number,
     private backdrop: (g: G, biome: string, W: number, H: number, u: number, hz: number) => void, private cue: Cue) {
-    this.act = ACTS[biome] ?? DESERT; this.S = new Stage(GROUND[biome] ?? GROUND.desert)
+    this.act = LOSS_ACTS[biome] ?? LOSS_ACTS.desert; this.S = new Stage(this.act.look ?? GROUND[biome] ?? GROUND.desert)
     this.cv.className = 'p-layer'; this.cv.style.cssText = 'top:0;width:100%;height:100%'
     this.g = this.cv.getContext('2d')!; host.textContent = ''; host.appendChild(this.cv)
     this.t0 = performance.now(); this.loop()

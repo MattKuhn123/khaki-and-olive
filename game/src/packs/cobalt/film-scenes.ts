@@ -9,7 +9,7 @@ const TAU = Math.PI * 2
 const BLUE = '#8fe6ff', RED = '#ff5a48'
 
 // ---------------------------------------------------------------- light
-function glow(g: G, x: number, y: number, r: number, rgb: string, a = 0.6) {
+export function glow(g: G, x: number, y: number, r: number, rgb: string, a = 0.6) {
   const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${rgb},${a})`); q.addColorStop(0.4, `rgba(${rgb},${a * 0.4})`); q.addColorStop(1, `rgba(${rgb},0)`)
   g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill()
 }
@@ -34,7 +34,7 @@ function haze(g: G, Lw: number, y0: number, y1: number, rgb: string, a: number) 
 
 // ---------------------------------------------------------------- things
 /** A drop ship from the side: hull, cockpit, engines burning blue behind it, under it, or off. */
-function ship(g: G, x: number, y: number, s: number, burn: 'back' | 'down' | 'off' = 'back', tilt = 0) {
+export function ship(g: G, x: number, y: number, s: number, burn: 'back' | 'down' | 'off' = 'back', tilt = 0) {
   g.save(); g.translate(x, y); g.rotate(tilt); g.scale(s, s)
   if (burn === 'down') for (const dx of [-15, 11]) { const q = g.createLinearGradient(0, 6, 0, 34); q.addColorStop(0, 'rgba(210,245,255,.95)'); q.addColorStop(0.35, 'rgba(90,190,255,.6)'); q.addColorStop(1, 'rgba(60,140,255,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(dx - 4, 6); g.lineTo(dx + 4, 6); g.lineTo(dx, 34); g.closePath(); g.fill() }
   else if (burn === 'back') { const q = g.createLinearGradient(-24, 0, -62, 0); q.addColorStop(0, 'rgba(210,245,255,.95)'); q.addColorStop(0.3, 'rgba(90,190,255,.6)'); q.addColorStop(1, 'rgba(60,140,255,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(-24, -4); g.lineTo(-62, -1); g.lineTo(-24, 3); g.closePath(); g.fill() }
@@ -68,7 +68,7 @@ function asleep(g: G, draw: (o: G) => void, dim: number) {
   g.save(); g.resetTransform(); g.drawImage(b, 0, 0); g.restore()
 }
 /** A dome of the colony, lit inside. lit 0 = dark windows. */
-function dome(g: G, x: number, y: number, r: number, lit: number, seed: number) {
+export function dome(g: G, x: number, y: number, r: number, lit: number, seed: number) {
   const R = rng(seed), q = g.createLinearGradient(0, y - r, 0, y); q.addColorStop(0, '#5f93c4'); q.addColorStop(1, '#1e3352')
   g.fillStyle = q; g.beginPath(); g.arc(x, y, r, Math.PI, TAU); g.closePath(); g.fill()
   g.strokeStyle = 'rgba(190,220,245,.55)'; g.lineWidth = Math.max(0.7, r * 0.02); for (const k of [0.35, 0.75]) { g.beginPath(); g.ellipse(x, y, r * k, r, 0, Math.PI, TAU); g.stroke() }
@@ -107,7 +107,7 @@ function core(g: G, x: number, base: number, h: number, cracks: number, dead: bo
   }
 }
 /** A stand of ice crystals. */
-function crystals(g: G, x: number, y: number, s: number, seed: number, far = false) {
+export function crystals(g: G, x: number, y: number, s: number, seed: number, far = false) {
   const R = rng(seed)
   for (let i = 0; i < 6; i++) {
     const dx = (i - 2.5) * s * 0.34 + (R() - 0.5) * s * 0.2, h = s * (0.8 + R() * 1.5) * (1 - Math.abs(i - 2.5) * 0.13), w = s * (0.16 + R() * 0.12), lean = (i - 2.5) * s * 0.12
@@ -124,7 +124,7 @@ function icePeaks(g: G, Lw: number, base: number, top: number, lit: string, shad
   }
 }
 /** A giant fungus from the side, glowing under its cap. */
-function fungus(g: G, x: number, y: number, h: number, cap: string, stem: string, light: string, lean: number, dots: boolean, seed: number) {
+export function fungus(g: G, x: number, y: number, h: number, cap: string, stem: string, light: string, lean: number, dots: boolean, seed: number) {
   const R = rng(seed), w = h * 0.42, tx = x + lean * h, ty = y - h * 0.78
   if (dots) glow(g, tx, ty + h * 0.06, w * 1.5, light, 0.4)
   g.fillStyle = stem; g.beginPath(); g.moveTo(x - h * 0.07, y); g.quadraticCurveTo(x - h * 0.02, y - h * 0.4, tx - h * 0.04, ty); g.lineTo(tx + h * 0.04, ty); g.quadraticCurveTo(x + h * 0.05, y - h * 0.4, x + h * 0.08, y); g.closePath(); g.fill()
