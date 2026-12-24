@@ -8,11 +8,11 @@ import * as F from '../render/figures'
 import { rgba } from '../render/renderer'
 import type { Cinematic } from '../data/cinematics'
 import { FILM_SCENES, FILM_SUN } from '../data/film-scenes'
-import { khaki as kh, foe, foeTank, paintLayers, rng, put, smoke, tracer, burst, flash, sandbags, blownApart, dune, type Base, type Flick, type G, type PaintLayer } from './scene-paint'
+import { khaki as kh, foe, foeTank, paintLayers, rng, put, smoke, tracer, burst, flash, sandbags, blownApart, dune, plane, type Base, type Flick, type G, type PaintLayer } from './scene-paint'
 
 const TAU = Math.PI * 2
 /** Where each painted scene has its sun, across the screen (the capital at dusk is lit by the fires in the middle). */
-const SUN_ACROSS: Record<string, number> = { swamp: 0.26, alpine: 0.7, urban: 0.5, ...FILM_SUN }
+const SUN_ACROSS: Record<string, number> = { desert: 0.8, swamp: 0.26, alpine: 0.7, urban: 0.5, ...FILM_SUN }
 /** The layer painters also know the film's settings, C. */
 export interface FilmBase extends Base { C: Cinematic }
 /** depth: which of the film's `depth` settings says how far this layer slides */
@@ -263,11 +263,207 @@ function squall(g: G, Lw: number, y0: number, y1: number, n: number, u: number, 
   for (let i = 0; i < n; i++) { const x = R() * Lw, y = y0 + R() * (y1 - y0), r = (0.8 + R() * 1.8) * u * big; g.fillStyle = `rgba(245,248,255,${0.35 + R() * 0.5})`; g.beginPath(); g.ellipse(x, y, r * 2.4, r, 0.35, 0, TAU); g.fill() }
 }
 
+/** A flat-topped mesa: steep banded cliffs on a skirt of fallen rock, the side away from the sun darker. */
+function mesa(g: G, x: number, base: number, w: number, h: number, col: string, band: string, u: number, seed: number) {
+  const R = rng(seed), half = w / 2, top = base - h, skirt = base - h * 0.42
+  const wall: [number, number][] = [[x - half * 1.5, base], [x - half * 1.02, skirt]]
+  wall.push([x - half * 0.95, top + (4 + R() * 8) * u], [x - half * 0.6, top], [x + half * (0.1 + R() * 0.3), top + 3 * u], [x + half * 0.45, top - (2 + R() * 6) * u], [x + half * 0.92, top + 5 * u])
+  wall.push([x + half * 1.02, skirt], [x + half * 1.55, base])
+  g.save(); g.beginPath(); for (const [px, py] of wall) g.lineTo(px, py); g.closePath()
+  g.fillStyle = col; g.fill(); g.clip()
+  g.fillStyle = band
+  for (let y = top + 12 * u; y < skirt; y += (12 + R() * 14) * u) g.fillRect(x - half * 2, y, w * 2, (2 + R() * 4) * u)
+  // cracks down the cliff, and the shaded side
+  g.fillStyle = 'rgba(70,28,18,.22)'
+  for (let i = 0; i < 7; i++) { const cx = x - half * 0.9 + R() * w * 0.9, cw = (3 + R() * 6) * u; g.beginPath(); g.moveTo(cx, top); g.lineTo(cx + cw, top); g.lineTo(cx + cw * 0.4, skirt + 6 * u); g.closePath(); g.fill() }
+  g.beginPath(); g.moveTo(x - half * 1.6, base); g.lineTo(x - half * 1.02, top - 9 * u); g.lineTo(x - half * 0.45, top - 9 * u); g.lineTo(x - half * 0.7, skirt); g.lineTo(x - half * 0.9, base); g.closePath(); g.fill()
+  g.restore()
+}
+/** An oil derrick: a tapering lattice tower. */
+function derrick(g: G, x: number, base: number, h: number, u: number) {
+  const w = h * 0.17, at = (t: number) => w * (1 - t * 0.78)
+  g.strokeStyle = '#33211a'; g.lineCap = 'butt'; g.lineWidth = 3 * u
+  g.beginPath(); g.moveTo(x - w, base); g.lineTo(x - at(1), base - h); g.lineTo(x + at(1), base - h); g.lineTo(x + w, base); g.stroke()
+  g.lineWidth = 1.4 * u; g.beginPath()
+  for (let i = 0; i < 6; i++) { const a = i / 6, b = (i + 1) / 6; g.moveTo(x - at(a), base - h * a); g.lineTo(x + at(b), base - h * b); g.moveTo(x + at(a), base - h * a); g.lineTo(x - at(b), base - h * b); g.lineTo(x + at(b), base - h * b) }
+  g.stroke()
+}
+/** A pump: the nodding beam on its frame, s tall. */
+function pumpjack(g: G, x: number, base: number, s: number) {
+  g.strokeStyle = '#38251c'; g.fillStyle = '#38251c'; g.lineCap = 'butt'
+  g.lineWidth = s * 0.07; g.beginPath(); g.moveTo(x - s * 0.24, base); g.lineTo(x, base - s * 0.78); g.lineTo(x + s * 0.24, base); g.stroke()
+  g.save(); g.translate(x, base - s * 0.8); g.rotate(-0.2)
+  g.fillRect(-s * 0.62, -s * 0.05, s * 1.3, s * 0.1)
+  g.beginPath(); g.arc(s * 0.56, 0, s * 0.22, -1.2, 1.2); g.closePath(); g.fill() // the horse head
+  g.restore()
+  g.lineWidth = s * 0.03; g.beginPath(); g.moveTo(x + s * 0.76, base - s * 0.9); g.lineTo(x + s * 0.76, base); g.stroke()
+  g.fillRect(x - s * 0.78, base - s * 0.62, s * 0.24, s * 0.3); g.fillRect(x - s * 0.7, base - s * 0.36, s * 0.07, s * 0.36); g.fillRect(x - s * 0.85, base - s * 0.08, s * 1.8, s * 0.08)
+}
+/** The enemy's heavy truck driving off right, something big, round and smooth roped down under a tarp. */
+function haulTruck(g: G, x: number, y: number, k: number) {
+  g.fillStyle = '#3d4424'; g.fillRect(x - 52 * k, y - 13 * k, 84 * k, 6 * k)
+  g.beginPath(); g.moveTo(x + 32 * k, y - 7 * k); g.lineTo(x + 32 * k, y - 32 * k); g.lineTo(x + 47 * k, y - 32 * k); g.lineTo(x + 52 * k, y - 20 * k); g.lineTo(x + 63 * k, y - 18 * k); g.lineTo(x + 63 * k, y - 7 * k); g.closePath(); g.fill()
+  g.fillStyle = '#c9d6cf'; g.beginPath(); g.moveTo(x + 39 * k, y - 29 * k); g.lineTo(x + 46 * k, y - 29 * k); g.lineTo(x + 50 * k, y - 20 * k); g.lineTo(x + 39 * k, y - 20 * k); g.closePath(); g.fill()
+  // the load
+  const lg = g.createLinearGradient(0, y - 56 * k, 0, y - 13 * k); lg.addColorStop(0, '#8d9390'); lg.addColorStop(1, '#4f5653')
+  g.fillStyle = lg; g.beginPath(); g.moveTo(x - 50 * k, y - 13 * k); g.bezierCurveTo(x - 48 * k, y - 68 * k, x + 24 * k, y - 68 * k, x + 27 * k, y - 13 * k); g.closePath(); g.fill()
+  g.strokeStyle = 'rgba(30,30,26,.7)'; g.lineWidth = 1.4 * k
+  for (const dx of [-30, -11, 8]) { g.beginPath(); g.moveTo(x + dx * k, y - 13 * k); g.quadraticCurveTo(x + (dx * 0.7 - 3) * k, y - 36 * k, x + (dx * 0.8 - 2) * k, y - (dx === -11 ? 54 : 50) * k); g.stroke() }
+  for (const dx of [-42, -28, -14, 22, 50]) { g.fillStyle = '#1d1a14'; g.beginPath(); g.arc(x + dx * k, y - 4 * k, 7 * k, 0, TAU); g.fill(); g.fillStyle = '#6b6a50'; g.beginPath(); g.arc(x + dx * k, y - 4 * k, 2.6 * k, 0, TAU); g.fill() }
+}
+/** A tall cactus with its arms up, dark against the light. */
+function cactus(g: G, x: number, base: number, h: number, col: string, R: () => number) {
+  const w = h * 0.115
+  g.strokeStyle = col; g.lineCap = 'round'; g.lineJoin = 'round'
+  g.lineWidth = w; g.beginPath(); g.moveTo(x, base); g.lineTo(x, base - h); g.stroke()
+  g.lineWidth = w * 0.72
+  for (const side of R() < 0.5 ? [-1, 1] : [1, -1]) {
+    const y = base - h * (0.36 + R() * 0.2), out = side * h * 0.2, up = h * (0.2 + R() * 0.16)
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + out * 0.7, y); g.quadraticCurveTo(x + out, y, x + out, y - h * 0.07); g.lineTo(x + out, y - up); g.stroke()
+  }
+  g.strokeStyle = 'rgba(255,220,160,.13)'; g.lineWidth = w * 0.1
+  for (const d of [-0.22, 0.05, 0.3]) { g.beginPath(); g.moveTo(x + d * w, base); g.lineTo(x + d * w, base - h); g.stroke() }
+}
+
 // ---------------------------------------------------------------- the scenes
 /** Room above a layer for figures drawn bigger than usual. */
 const taller = (c: FilmBase, k: 'midSize' | 'nearSize', by: number) => Math.max(0, c.C.look[k] - 1) * by * c.u
 const nearTop = (c: FilmBase) => c.H * (c.portrait ? 0.7 : 0.66) - taller(c, 'nearSize', 180)
 const SCENES: Record<string, FilmLayer[]> = {
+  // The badlands in hard morning light: red mesas, an oil field burning, the enemy sitting across the road out while
+  // a truck hauls something big under a tarp away behind them; khaki breaking out of the outpost with a tank.
+  desert: [
+    { depth: 'sky', top: () => 0, bottom: c => c.hz + 40 * c.u,
+      paint: ({ g, C, Lw, u, hz }) => {
+        const sky = g.createLinearGradient(0, 0, 0, hz + 40 * u)
+        sky.addColorStop(0, C.colours.skyTop); sky.addColorStop(0.5, C.colours.skyMid); sky.addColorStop(0.85, C.colours.skyLow); sky.addColorStop(1, C.colours.horizon)
+        g.fillStyle = sky; g.fillRect(0, 0, Lw, hz + 40 * u)
+        const sx = Lw * SUN_ACROSS.desert, sy = hz * 0.42
+        const glow = g.createRadialGradient(sx, sy, 0, sx, sy, 320 * u); glow.addColorStop(0, 'rgba(255,248,220,.85)'); glow.addColorStop(0.25, 'rgba(255,240,200,.35)'); glow.addColorStop(1, 'rgba(255,236,190,0)')
+        g.fillStyle = glow; g.fillRect(0, 0, Lw, hz + 40 * u)
+        g.fillStyle = C.colours.sun; g.beginPath(); g.arc(sx, sy, 26 * u, 0, TAU); g.fill()
+        // three planes over the fight, each drawing a long white trail
+        for (const [fx, fy, s] of [[0.52, 0.2, 1], [0.58, 0.27, 0.85], [0.47, 0.3, 0.8]] as const) {
+          const x = Lw * fx, y = hz * fy, L = 330 * u * s
+          const tr = g.createLinearGradient(x - L, 0, x, 0); tr.addColorStop(0, 'rgba(255,255,255,0)'); tr.addColorStop(1, 'rgba(255,255,255,.7)')
+          g.fillStyle = tr; g.beginPath(); g.moveTo(x - 24 * u * s, y - 1 * u); g.lineTo(x - L, y + 12 * u); g.lineTo(x - L, y + 22 * u); g.lineTo(x - 24 * u * s, y + 2 * u); g.closePath(); g.fill()
+          plane(g, x, y, 8 * u * s)
+        }
+      } },
+    { depth: 'mesas', top: c => c.hz - 330 * c.u, bottom: c => c.hz + 40 * c.u,
+      paint: ({ g, C, Lw, u, hz }) => {
+        const base = hz + 40 * u
+        for (const [fx, w, h] of [[0.02, 150, 90], [0.3, 210, 70], [0.56, 120, 100], [0.83, 230, 84]] as const) mesa(g, Lw * fx, base, w * u, (h + 40) * u, C.colours.mesaFar, 'rgba(255,225,185,.18)', u, Math.round(fx * 100) + 3)
+        for (const [fx, w, h] of [[0.14, 170, 150], [0.44, 90, 178], [0.7, 200, 128], [0.98, 150, 170]] as const) mesa(g, Lw * fx, base, w * u, (h + 40) * u, C.colours.mesaNear, 'rgba(255,205,150,.22)', u, Math.round(fx * 100) + 9)
+        const haze = g.createLinearGradient(0, hz - 60 * u, 0, base); haze.addColorStop(0, 'rgba(246,222,178,0)'); haze.addColorStop(1, 'rgba(246,222,178,.8)')
+        g.fillStyle = haze; g.fillRect(0, hz - 60 * u, Lw, 100 * u)
+      } },
+    // the oil field and the road: burning derricks, pumps, the roadblock, the truck getting away
+    { depth: 'oilfield', top: c => c.hz - 400 * c.u, bottom: c => c.hz + 130 * c.u,
+      paint: ({ g, C, Lw, u, hz, portrait, flicks }) => {
+        g.miterLimit = 2 // no spikes where a side-on tank's outlines meet
+        dune(g, Lw, hz + 24 * u, hz + 130 * u, C.colours.flat, C.colours.flatShade, 3, u, 6)
+        for (const [fx, h, fire] of [[0.1, 120, true], [0.27, 96, false], [0.6, 130, true], [0.93, 112, true]] as const) {
+          const x = Lw * fx, y = hz + 30 * u
+          if (fire && C.look.smoke) smoke(g, x, y - h * u, 250 * u, 26 * u, 0, true)
+          derrick(g, x, y, h * u, u)
+          if (fire) { flash(g, x, y - (h + 8) * u, 26 * u); flicks.push({ x, y: y - (h + 6) * u, r: 24 * u }) }
+        }
+        pumpjack(g, Lw * 0.19, hz + 36 * u, 44 * u); pumpjack(g, Lw * 0.36, hz + 32 * u, 36 * u); pumpjack(g, Lw * 0.8, hz + 34 * u, 40 * u)
+        // the road out, and the truck on it with its tarped load, dust boiling up behind
+        const ry = hz + 74 * u
+        g.fillStyle = C.colours.road; g.beginPath(); g.moveTo(0, ry - 7 * u); g.lineTo(Lw, ry - 12 * u); g.lineTo(Lw, ry + 8 * u); g.lineTo(0, ry + 13 * u); g.closePath(); g.fill()
+        g.fillStyle = 'rgba(255,236,190,.5)'; for (let x = 10 * u; x < Lw; x += 46 * u) g.fillRect(x, ry + (1 - x / Lw * 5) * u, 22 * u, 2 * u)
+        const tx = Lw * (portrait ? 0.86 : 0.72)
+        const R = rng(17)
+        for (let i = 0; i < 22; i++) { const t = i / 21; g.fillStyle = `rgba(232,204,156,${0.55 - t * 0.45})`; g.beginPath(); g.arc(tx - (62 + t * 170) * u, ry - (4 + t * 26 * R()) * u, (8 + t * 24) * u, 0, TAU); g.fill() }
+        haulTruck(g, tx, ry + 2 * u, 1.15 * u)
+        // the roadblock: a tank square across the road, sandbags, men firing back at the outpost
+        const bx = Lw * (portrait ? 0.5 : 0.46)
+        put(g, bx, hz + 88 * u, 2.7 * u, false, () => foeTank(Math.PI - 0.26, Math.PI - 0.08))
+        flicks.push({ x: bx - 72 * u, y: hz + 74 * u, r: 12 * u })
+        for (const [fx, dy] of portrait ? [[0.16, 98], [0.26, 108], [0.7, 100], [0.8, 110]] as const : [[0.31, 98], [0.36, 104], [0.55, 100], [0.6, 106]] as const) {
+          const x = Lw * fx, y = hz + dy * u
+          put(g, x, y, 2.3 * u, true, () => foe('rifleAim')); sandbags(g, x - 8 * u, y + 3 * u, 2.3 * u)
+          flicks.push({ x: x - 37 * u, y: y - 18 * u, r: 5 * u })
+        }
+        const gx = Lw * (portrait ? 0.44 : 0.41)
+        put(g, gx, hz + 112 * u, 2.3 * u, true, () => foe('mg', true)); flicks.push({ x: gx - 35 * u, y: hz + 105 * u, r: 6 * u })
+        // heat coming off the ground
+        const heat = g.createLinearGradient(0, hz - 10 * u, 0, hz + 60 * u); heat.addColorStop(0, 'rgba(255,238,200,0)'); heat.addColorStop(0.5, 'rgba(255,238,200,.32)'); heat.addColorStop(1, 'rgba(255,238,200,0)')
+        g.fillStyle = heat; g.fillRect(0, hz - 10 * u, Lw, 70 * u)
+      } },
+    // the open ground in front of the outpost: khaki and their tank going for the road
+    { depth: 'sand', top: c => c.hz + 20 * c.u - taller(c, 'midSize', 90), bottom: c => c.H,
+      paint: ({ g, C, Lw, H, u, hz, portrait, flicks }) => {
+        const top = hz + 122 * u
+        g.miterLimit = 2
+        dune(g, Lw, top, H, C.colours.sand, C.colours.sandShade, 6, u, 9)
+        const R = rng(29)
+        for (let i = 0; i < 70; i++) { const x = R() * Lw, y = top + 14 * u + R() * (H - top), r = (1.5 + R() * 4) * u; g.fillStyle = R() < 0.5 ? 'rgba(120,64,30,.3)' : 'rgba(255,236,190,.35)'; g.beginPath(); g.ellipse(x, y, r * 2, r * 0.8, 0, 0, TAU); g.fill() }
+        // shell holes
+        for (const fx of [0.22, 0.55, 0.88]) { const x = Lw * fx, y = top + 26 * u; g.fillStyle = 'rgba(90,48,24,.55)'; g.beginPath(); g.ellipse(x, y, 30 * u, 8 * u, 0, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,226,175,.5)'; g.lineWidth = 3 * u; g.beginPath(); g.ellipse(x, y + 2 * u, 32 * u, 9 * u, 0, 0.2, Math.PI - 0.2); g.stroke() }
+        g.lineCap = 'round'
+        tracer(g, Lw * 0.14, top + 34 * u, Lw * 0.33, hz + 84 * u, '#fff0b8', u)
+        tracer(g, Lw * 0.62, top + 30 * u, Lw * 0.52, hz + 74 * u, '#fff0b8', u)
+        tracer(g, Lw * 0.4, hz + 98 * u, Lw * 0.2, top + 40 * u, '#ff8a50', u)
+        tracer(g, Lw * 0.6, hz + 86 * u, Lw * 0.78, top + 42 * u, '#ff8a50', u)
+        const k = 3.2 * u * C.look.midSize, gy = top + (portrait ? 72 : 50) * u
+        // the khaki tank, dust at its tracks
+        const kx = Lw * (portrait ? 0.4 : 0.36)
+        for (let i = 0; i < 16; i++) { const t = i / 15; g.fillStyle = `rgba(236,206,156,${0.6 - t * 0.5})`; g.beginPath(); g.arc(kx - (50 + t * 120) * u, gy - (2 + t * 26 * R()) * u, (9 + t * 20) * u, 0, TAU); g.fill() }
+        put(g, kx, gy, k * 1.05, true, () => F.drawTank(Math.PI - 0.26, Math.PI - 0.05, kh(), 0, 0, 0))
+        flicks.push({ x: kx + 29 * k, y: gy - 6.5 * k, r: 5 * k })
+        const men: [number, number, F.FigKind, boolean][] = [[0.04, 6, 'rifle', false], [0.13, -2, 'rifleAim', false], [0.22, 8, 'rifle', false], [0.53, 4, 'bazooka', false], [0.62, -4, 'rifleAim', false], [0.72, 6, 'rifle', false], [0.84, 4, 'mg', true], [0.94, -2, 'rifle', false]]
+        for (const [fx, d, kind, prone] of men) {
+          const x = Lw * fx, y = gy + d * u
+          put(g, x, y, k, false, () => F.figure(kind, 'side', prone, kh()))
+          if (kind === 'rifleAim') flicks.push({ x: x + 16 * k, y: y - 8 * k, r: 3 * k })
+          if (kind === 'mg') flicks.push({ x: x + 15 * k, y: y - 3 * k, r: 3.4 * k })
+        }
+        burst(g, Lw * 0.78, gy - 26 * u, 28 * u)
+      } },
+    // dust blowing across between the two lines
+    { depth: 'dust', top: c => c.hz + 60 * c.u, bottom: c => c.H,
+      paint: ({ g, C, Lw, H, u, hz }) => {
+        const R = rng(43)
+        for (let i = 0; i < 34 * C.look.mist!; i++) {
+          const x = R() * Lw, y = hz + 110 * u + R() * (H - hz - 150 * u), rx = (70 + R() * 150) * u, ry = (8 + R() * 18) * u
+          const mg = g.createRadialGradient(0, 0, 0, 0, 0, rx); mg.addColorStop(0, `rgba(244,214,160,${0.12 + R() * 0.14})`); mg.addColorStop(1, 'rgba(244,214,160,0)')
+          g.save(); g.translate(x, y); g.scale(1, ry / rx); g.fillStyle = mg; g.beginPath(); g.arc(0, 0, rx, 0, TAU); g.fill(); g.restore()
+        }
+      } },
+    // the outpost's own wall: khaki going over the sandbags
+    { depth: 'outpost', top: nearTop, bottom: c => c.H,
+      paint: ({ g, C, Lw, H, u, portrait, flicks }) => {
+        const gy = H * (portrait ? 0.97 : 0.95), lip = gy - 24 * u
+        dune(g, Lw, lip, H, C.colours.outpost, C.colours.outpostShade, 8, u, 10)
+        const R = rng(51)
+        for (let i = 0; i < 40; i++) { const x = R() * Lw, y = lip + 14 * u + R() * (H - lip), r = (2 + R() * 4) * u; g.fillStyle = R() < 0.5 ? 'rgba(70,34,14,.35)' : 'rgba(255,222,170,.25)'; g.beginPath(); g.ellipse(x, y, r * 1.8, r * 0.8, 0, 0, TAU); g.fill() }
+        const fk = 6.2 * u * C.look.nearSize
+        const men: [number, number, F.FigKind, boolean, number][] = portrait
+          ? [[0.1, 0, 'rifle', false, 1], [0.32, -12, 'rifleAim', false, 0.94], [0.56, 4, 'rifle', false, 1.04], [0.78, -10, 'bazooka', false, 0.96], [0.95, 2, 'rifle', false, 1]]
+          : [[0.04, 0, 'rifle', false, 1], [0.16, -12, 'mg', true, 0.95], [0.31, 4, 'rifle', false, 1.04], [0.43, -8, 'rifleAim', false, 0.98], [0.66, -10, 'bazooka', false, 0.95], [0.8, 6, 'rifle', false, 1.05], [0.94, -10, 'rifleAim', false, 0.94]]
+        men.sort((a, b) => a[1] - b[1])
+        for (const [fx, dy, kind, prone, sc] of men) {
+          const k = fk * sc, x = Lw * fx, y = gy + dy * u
+          put(g, x, y, k, false, () => F.figure(kind, 'side', prone, kh()))
+          if (kind === 'rifleAim') { flicks.push({ x: x + 16 * k, y: y - 8 * k, r: 3 * k }); for (const dx of [8, 19]) sandbags(g, x + dx * k, y + 1.5 * k, k * 1.3) }
+          if (kind === 'mg') { flicks.push({ x: x + 15 * k, y: y - 3 * k, r: 3.4 * k }); sandbags(g, x + 9 * k, y + 3 * k, k * 1.1) }
+        }
+        const bx = Lw * (portrait ? 0.66 : 0.55), by = gy - 28 * u
+        burst(g, bx, by, 30 * u)
+        blownApart(g, bx, by, fk * 0.7, kh(), 'rifle', 77)
+      } },
+    // cactus and dry brush sliding past right in front of the lens
+    { depth: 'cactus', top: c => c.H * 0.45, bottom: c => c.H,
+      paint: ({ g, C, Lw, H, u }) => {
+        const R = rng(62)
+        for (let x = 70 * u + R() * 120 * u; x < Lw; x += (560 + R() * 380) * u) cactus(g, x, H + 10 * u, (190 + R() * 70) * u, C.colours.cactus, R)
+        g.strokeStyle = C.colours.cactus; g.lineWidth = 2.2 * u; g.lineCap = 'round'
+        for (let x = 0; x < Lw; x += (130 + R() * 170) * u) for (let i = 0; i < 13; i++) { const a = -Math.PI * (0.1 + 0.8 * i / 12), L = (22 + R() * 34) * u; g.beginPath(); g.moveTo(x, H + 4 * u); g.quadraticCurveTo(x + Math.cos(a) * L * 0.4, H - L * 0.6, x + Math.cos(a) * L, H + 4 * u + Math.sin(a) * L); g.stroke() }
+      } },
+  ],
   // Dawn on the bayou: mist on the water, cypress and stilt huts, a rusty barge hauling something under a tarp,
   // khaki wading in and coming up the bank, a red flare hanging over it all.
   swamp: [

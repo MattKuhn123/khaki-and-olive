@@ -45,6 +45,30 @@ export interface Cinematic {
 }
 
 export const CINEMATICS: Record<string, Cinematic> = {
+  desert: {
+    name: 'Desert (breakout from the outpost)',
+    scene: 'desert',
+    music: 'filmDesert',
+    lines: [
+      { at: 1.4, from: 'HQ', text: 'Lieutenant, this is HQ. The enemy hit every outpost in the badlands at dawn.' },
+      { at: 5.0, from: 'HQ', text: 'They hold the road and the oil fields. Yours is the last outpost standing.' },
+      { at: 8.7, from: 'HQ', text: 'So we start with you. Hit them back!' },
+    ],
+    chapterAt: 11.4,
+    seconds: 16,
+    typing: 32,
+    fade: 1.2,
+    slam: { seconds: 0.42, from: 2.4, shake: 1, size: 1, colour: '#e6d39e' },
+    camera: { sweep: 0.9, push: 1.07, horizon: 0.46, horizonPhone: 0.4 },
+    depth: { sky: 0.04, mesas: 0.09, oilfield: 0.18, sand: 0.32, dust: 0.45, outpost: 0.55, cactus: 0.85 },
+    colours: {
+      skyTop: '#2f7f97', skyMid: '#74b3b4', skyLow: '#d9dcb4', horizon: '#fbe6b4', sun: '#fffbe8',
+      mesaFar: '#c08a74', mesaNear: '#a9512f',
+      flat: '#dcae74', flatShade: '#c08a50', road: '#86705c',
+      sand: '#e0ae6c', sandShade: '#bd7c40', outpost: '#b9743c', outpostShade: '#6e3d1c', cactus: '#23261a',
+    },
+    look: { nearSize: 1, midSize: 1, flashes: 1, grain: 1, vignette: 0.55, smoke: true, mist: 1 },
+  },
   swamp: {
     name: 'Swamp (dawn on the bayou)',
     scene: 'swamp',
