@@ -49,6 +49,8 @@ import { briefingFor, drawBriefMap } from './ui/dossier'
 import { applyTitleLook, paintTitleScene, setTitleSettings, stopTitleScene, titleSettings } from './ui/title'
 import { playCinematic, skipCinematic, cinematicPlaying, holdCinematic, stopCinematic } from './ui/cinematic'
 import { CINEMATICS, type Cinematic } from './data/cinematics'
+import { LOSS } from './data/loss'
+import { PACK } from './ui/pack'
 import './ui/dossier.css'
 import './ui/panels.css'
 import './ui/buttons.css'
@@ -500,8 +502,19 @@ function endGame(result: 'win' | 'lose') {
   $('endMissions').textContent = ut(isSk(mission) ? 'report.skirmish' : 'report.operations'); $('skNew').hidden = !isSk(mission)
   // winning the flagged finale plays the ending; the report follows it
   if (win && !isSk(mission) && finaleId(CAMPAIGNS) === mission.id) { const frame = grabFrame(); setTimeout(() => startEnding(true, frame), ENDING.delay * 1000) }
+  else if (!win && lossFilm()) { const lost = sim; setTimeout(() => { if (sim === lost) playLoss(mission.biome, () => { $('end').hidden = false }) }, LOSS.delay * 1000) }
   else setTimeout(() => { $('end').hidden = false }, 1500)
   ui()
+}
+/** A lost battle plays a short film before its report (data/loss.ts). A pack has no such film yet: its men and world are its own. */
+const lossFilm = () => LOSS.on && !PACK
+/** The defeat tune is already playing, so the film brings no song of its own and leaves the tune to finish. */
+function playLoss(biome: string, done: () => void) {
+  $('cineSkip').textContent = ut('cine.skip')
+  playCinematic($('cine'), { ...LOSS.film, scene: `lost-${biome}` }, '', '', {
+    music: () => {}, fadeMusic: () => {}, slam: () => {}, cue: sfx, done,
+    voice: (_from, text) => radioVoice('HQ', text, true),
+  })
 }
 
 // ---------------- the ending (the pull-back to a sandbox, a flashlight beside it, the light switching on) ----------------
@@ -1433,7 +1446,7 @@ function frame(now: number) {
   if (spotDrag && (!sim || sim.over || !running)) cancelSpot()
   // The title, the operations desk (all screens) and, on a laptop, the other desk menus cover the map completely: skip drawing it,
   // so phones spend their time on the music synth instead (it crackled while the map kept redrawing).
-  const covered = !$('title').hidden || (!running && !$('ms').hidden) || (!phoneQ() && !running && ['brief', 'qm'].some(id => !$(id).hidden))
+  const covered = !$('title').hidden || cinematicPlaying() || (!running && !$('ms').hidden) || (!phoneQ() && !running && ['brief', 'qm'].some(id => !$(id).hidden))
   if (!covered) part('map', () => rend.render({ squads: selSquads(), all: allSel }, armedPower, (sim?.commandPosts().length ?? 0) > 1))
   uiZoom()
   if (rend.screenLost > lostSeen) { lostSeen = rend.screenLost; glitch('map', 'the browser dropped the map picture; redrawn') }
@@ -1446,6 +1459,7 @@ newGame(loadout, true); fillBrief()
 const hudLab = new URLSearchParams(location.search).has('hudlab')
 const titleLab = new URLSearchParams(location.search).has('titlelab')
 const cinePreview = new URLSearchParams(location.search).get('cine')
+const lossPreview = new URLSearchParams(location.search).get('loss')
 const charityLab = new URLSearchParams(location.search).has('charitylab')
 const themeLab = new URLSearchParams(location.search).has('themelab')
 if (hudLab) {
@@ -1510,6 +1524,10 @@ if (hudLab) {
 else if (cinePreview && CINEMATICS[cinePreview]) {
   // /play/?cine=swamp: watch a chapter opening on its own (sound starts on a first tap); it ends on the title
   playOpening(filmChapter(cinePreview), CINEMATICS[cinePreview], () => openTitle())
+}
+else if (lossPreview !== null && lossFilm()) {
+  // /play/?loss=alpine: watch the lost battle's film on its own, on that ground (sound needs a tap on the page first)
+  playLoss(lossPreview || 'desert', () => openTitle())
 }
 else openTitle()
 requestAnimationFrame(frame)
