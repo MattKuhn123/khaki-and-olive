@@ -502,7 +502,7 @@ function endGame(result: 'win' | 'lose') {
   $('endMissions').textContent = ut(isSk(mission) ? 'report.skirmish' : 'report.operations'); $('skNew').hidden = !isSk(mission)
   // winning the flagged finale plays the ending; the report follows it
   if (win && !isSk(mission) && finaleId(CAMPAIGNS) === mission.id) { const frame = grabFrame(); setTimeout(() => startEnding(true, frame), ENDING.delay * 1000) }
-  else if (!win && lossFilm()) { const lost = sim; setTimeout(() => { if (sim === lost) playLoss(mission.biome, () => { $('end').hidden = false }) }, LOSS.delay * 1000) }
+  else if (!win && lossFilm()) { const lost = sim; setTimeout(() => { if (sim === lost) playLoss(lost.mission.terrain.biome, () => { $('end').hidden = false }) }, LOSS.delay * 1000) }
   else setTimeout(() => { $('end').hidden = false }, 1500)
   ui()
 }
@@ -511,7 +511,7 @@ const lossFilm = () => LOSS.on && !PACK
 /** The defeat tune is already playing, so the film brings no song of its own and leaves the tune to finish. */
 function playLoss(biome: string, done: () => void) {
   $('cineSkip').textContent = ut('cine.skip')
-  playCinematic($('cine'), { ...LOSS.film, scene: `lost-${biome}` }, '', '', {
+  playCinematic($('cine'), { ...LOSS.film, scene: `lost-${biome}`, lines: LOSS.lines[biome] ?? LOSS.lines.desert }, '', '', {
     music: () => {}, fadeMusic: () => {}, slam: () => {}, cue: sfx, done,
     voice: (_from, text) => radioVoice('HQ', text, true),
   })
