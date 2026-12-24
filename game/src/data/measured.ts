@@ -5,190 +5,191 @@ import type { Tier } from '../sim/difficulty'
 
 export interface Measured {
   tier: Tier | 'too hard'
-  /** win rate of each toolkit's bot, 0..1 */
-  win: { grunts: number; army: number; commander: number }
-  /** average length of a win with the measured tier's toolkit, in seconds */
+  /** win rate of each bot, 0..1 */
+  win: { relaxed: number; steady: number; commander: number }
+  /** average length of a win with the measured tier's bot, in seconds */
   winTime?: number
 }
 
 export const MEASURED_ON = '2026-12-24'
 export const MEASURED: Record<string, Measured> = {
   "sandbox": {
-    "tier": "too hard",
+    "tier": "easy",
     "win": {
-      "grunts": 0,
-      "army": 0.25,
-      "commander": 0.25
-    }
+      "relaxed": 1,
+      "steady": 1,
+      "commander": 1
+    },
+    "winTime": 191
   },
   "frost": {
-    "tier": "hard",
+    "tier": "medium",
     "win": {
-      "grunts": 0,
-      "army": 0.6666666666666666,
+      "relaxed": 0.44,
+      "steady": 0.83,
       "commander": 1
     },
-    "winTime": 419
+    "winTime": 439
   },
   "c-mudlark": {
-    "tier": "medium",
+    "tier": "easy",
     "win": {
-      "grunts": 0,
-      "army": 0.8333333333333334,
+      "relaxed": 1,
+      "steady": 1,
       "commander": 1
     },
-    "winTime": 214
+    "winTime": 350
   },
   "c-highwater": {
-    "tier": "hard",
+    "tier": "easy",
     "win": {
-      "grunts": 0,
-      "army": 0.3333333333333333,
-      "commander": 0.9166666666666666
+      "relaxed": 1,
+      "steady": 1,
+      "commander": 0.89
     },
-    "winTime": 246
+    "winTime": 413
   },
   "c-brickyard": {
-    "tier": "medium",
+    "tier": "easy",
     "win": {
-      "grunts": 0,
-      "army": 1,
+      "relaxed": 1,
+      "steady": 1,
       "commander": 1
     },
-    "winTime": 246
+    "winTime": 305
   },
   "c-wellhead": {
-    "tier": "hard",
+    "tier": "medium",
     "win": {
-      "grunts": 0,
-      "army": 0.6666666666666666,
-      "commander": 0.9166666666666666
+      "relaxed": 0.78,
+      "steady": 0.92,
+      "commander": 0.92
     },
-    "winTime": 364
+    "winTime": 430
   },
   "c-quickstep": {
-    "tier": "medium",
+    "tier": "easy",
     "win": {
-      "grunts": 0.3333333333333333,
-      "army": 1,
+      "relaxed": 1,
+      "steady": 1,
       "commander": 1
     },
-    "winTime": 394
+    "winTime": 395
   },
   "c-lantern": {
-    "tier": "medium",
+    "tier": "easy",
     "win": {
-      "grunts": 0,
-      "army": 1,
+      "relaxed": 1,
+      "steady": 0.92,
       "commander": 1
     },
-    "winTime": 417
+    "winTime": 533
   },
   "c-undertow": {
     "tier": "medium",
     "win": {
-      "grunts": 0,
-      "army": 0.9166666666666666,
+      "relaxed": 0.25,
+      "steady": 1,
       "commander": 1
     },
-    "winTime": 266
+    "winTime": 278
   },
   "c-breakwire": {
-    "tier": "medium",
+    "tier": "easy",
     "win": {
-      "grunts": 0,
-      "army": 0.8333333333333334,
+      "relaxed": 1,
+      "steady": 1,
       "commander": 1
     },
-    "winTime": 377
+    "winTime": 443
   },
   "c-turnstile": {
     "tier": "medium",
     "win": {
-      "grunts": 0,
-      "army": 1,
+      "relaxed": 0.67,
+      "steady": 0.92,
       "commander": 1
     },
     "winTime": 420
   },
   "c-boardwalk": {
-    "tier": "medium",
+    "tier": "easy",
     "win": {
-      "grunts": 0,
-      "army": 1,
+      "relaxed": 0.92,
+      "steady": 1,
       "commander": 1
     },
-    "winTime": 432
+    "winTime": 531
   },
   "c-stopwatch": {
     "tier": "too hard",
     "win": {
-      "grunts": 0,
-      "army": 0.08333333333333333,
-      "commander": 0.6666666666666666
+      "relaxed": 0,
+      "steady": 0.33,
+      "commander": 0.67
     }
   },
   "c-gully": {
-    "tier": "hard",
-    "win": {
-      "grunts": 0,
-      "army": 0.75,
-      "commander": 0.9166666666666666
-    },
-    "winTime": 273
-  },
-  "c-alleycat": {
     "tier": "medium",
     "win": {
-      "grunts": 0.08333333333333333,
-      "army": 1,
+      "relaxed": 0.78,
+      "steady": 1,
       "commander": 1
     },
-    "winTime": 457
+    "winTime": 361
+  },
+  "c-alleycat": {
+    "tier": "easy",
+    "win": {
+      "relaxed": 1,
+      "steady": 1,
+      "commander": 1
+    },
+    "winTime": 522
   },
   "c-kingfisher": {
-    "tier": "hard",
+    "tier": "easy",
     "win": {
-      "grunts": 0,
-      "army": 0.5,
-      "commander": 0.9166666666666666
+      "relaxed": 0.92,
+      "steady": 0.92,
+      "commander": 1
     },
-    "winTime": 332
+    "winTime": 593
   },
   "c-stampede": {
     "tier": "easy",
     "win": {
-      "grunts": 1,
-      "army": 1,
+      "relaxed": 1,
+      "steady": 1,
       "commander": 1
     },
-    "winTime": 717
+    "winTime": 526
   },
   "c-lastlight": {
-    "tier": "hard",
+    "tier": "medium",
     "win": {
-      "grunts": 0,
-      "army": 0,
+      "relaxed": 0.38,
+      "steady": 1,
       "commander": 1
     },
-    "winTime": 291
+    "winTime": 292
   },
   "c-reveille": {
     "tier": "easy",
     "win": {
-      "grunts": 1,
-      "army": 1,
+      "relaxed": 1,
+      "steady": 1,
       "commander": 1
     },
-    "winTime": 85
+    "winTime": 65
   },
   "c-kingpin": {
-    "tier": "medium",
+    "tier": "easy",
     "win": {
-      "grunts": 0.4166666666666667,
-      "army": 1,
+      "relaxed": 1,
+      "steady": 1,
       "commander": 1
     },
-    "winTime": 408
+    "winTime": 409
   }
 }

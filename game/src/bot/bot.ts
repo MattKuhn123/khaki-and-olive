@@ -5,7 +5,8 @@
 import { rowOf, STATS, type PowerId, type SpecialId } from '../data/stats'
 import { flakOver } from '../sim/emplacements'
 import { centroid, Sim } from '../sim/sim'
-import type { Squad } from '../sim/types'
+import type { Job, Squad } from '../sim/types'
+import { segPointDist } from '../sim/geom'
 import { hasEngineers, jobDist } from '../sim/jobs'
 import { sectorName } from '../sim/sectors'
 import type { MissionDef } from '../missions/types'
@@ -13,8 +14,10 @@ import { polyAt, polyLen, type Convoy } from '../missions/convoy'
 import { orders } from '../sim/replay'
 import { PlanBot, type Plan } from './plan'
 
-/** grunts: riflemen only, no powers. army: every unit, no powers. commander: every unit and the standard powers. */
-export type BotStyle = 'commander' | 'army' | 'grunts'
+/** Every bot plays the mission as it is, with its own squads and powers. They differ only in how often they look
+ *  up and give orders (STATS.difficulty.orderEvery). commander: all the time. steady: now and then. relaxed: rarely. */
+export type BotStyle = 'commander' | 'steady' | 'relaxed'
+export const BOT_STYLES: BotStyle[] = ['commander', 'steady', 'relaxed']
 
 export interface GameResult { seed: number; style: BotStyle; result: 'win' | 'lose' | 'timeout'; time: number; riflesLost: number; reservesLeft: number; specialsCalled: number; oliveLost: number; wave: number
   /** with a plan: the steps (by index) that never went */
@@ -26,8 +29,8 @@ export interface GameResult { seed: number; style: BotStyle; result: 'win' | 'lo
  *  end (Last Light), a bot that can't win would otherwise play on for many minutes against a thousand men. */
 export const OVERRUN = 400
 export function runBotGame(mission: MissionDef, seed: number, style: BotStyle, maxTime = 30 * 60, watch?: (sim: Sim) => void, plan?: Plan): GameResult {
-  const powers: PowerId[] = plan ? mission.standardPowers : style === 'commander' ? mission.standardPowers : []
-  const sim = new Sim(mission, { seed, powers, events: false, ...(!plan && style === 'grunts' ? { onlyRifles: true } : {}) })
+  const powers: PowerId[] = mission.standardPowers
+  const sim = new Sim(mission, { seed, powers, events: false })
   watch?.(sim)
   const bot = plan ? new PlanBot(sim, plan) : new Bot(sim, style)
   while (!sim.over && sim.t < maxTime) {
@@ -54,6 +57,7 @@ export class Bot {
   private lastOrder = new Map<Squad, string>()
   private bridgesDown = 0
   private smokedAt = -Infinity
+  private nextLook = -Infinity
   constructor(private sim: Sim, private style: BotStyle) {}
 
   /** Like a player: "Attack C3" or "Defend A2" on the sector holding (x, y). Repeating the same order does nothing. */
@@ -64,7 +68,12 @@ export class Bot {
     orders.sector(this.sim, sq, goal, sec, true)
   }
 
-  think() { this.thinkCustom() }
+  /** Call it twice a second or so: a slower player lets most of those go by. */
+  think() {
+    if (this.sim.t < this.nextLook) return
+    this.nextLook = this.sim.t + STATS.difficulty.orderEvery[this.style] - 0.01
+    this.thinkCustom()
+  }
 
   /** Any map, any goal: escort rides with the trucks, guards a bridge olive sappers want until the
    *  convoy is over it, and clears the road ahead (near the end, the objective there); destroy goes for
@@ -80,6 +89,7 @@ export class Bot {
     let rifles = squads.filter(q => q.role === 'rifle' || q.role === 'para'); const allSpecials = squads.filter(q => q.role === 'special' && !hasEngineers(q)); let specials = allSpecials
     const known = s.knownEnemies('khaki')
     const threatAt = (p: { x: number; y: number }, r = 260) => known.filter(e => Math.hypot(e.x - p.x, e.y - p.y) < r).length
+    const near = <T extends { x: number; y: number }>(from: { x: number; y: number }, list: T[]): T | undefined => list.slice().sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y))[0]
     const cv: Convoy | null = s.ms.convoy ?? null, lead = cv?.lead() ?? null
     // a cut-off ally: everyone but one rifle squad goes and gets it out (at least the two squads nearest it)
     const cutOff = s.squads.filter(q => q.role === 'ally' && q.cutOff && s.aliveOf(q).length).map(q => centroid(s.aliveOf(q)))
@@ -93,10 +103,17 @@ export class Bot {
     }
     // engineers wait until the rescue squads are there and the olive round it is cleared out
     const guarded = !!pen && (!there || known.some(e => Math.hypot(e.x - pen.x, e.y - pen.y) < 320))
-    this.engineers(squads.filter(q => q.role === 'special' && hasEngineers(q)), base, cv?.why === 'traps' ? lead : null, pen, guarded)
+    // escorting: a bridge the trucks don't need only lets the enemy across, so a team clears it and engineers blow it
+    const crews = squads.filter(q => q.role === 'special' && hasEngineers(q))
+    const spare = cv && crews.length ? near(base, s.jobs.filter(j => j.k === 'blowBridge' && !j.done && cv.main.pts.every((p: { x: number; y: number }, i: number, l: { x: number; y: number }[]) => !i || segPointDist(l[i - 1].x, l[i - 1].y, p.x, p.y, j.x, j.y) > 60))) as Job | undefined : undefined
+    if (spare && rifles.length > 1) {
+      const team = [rifles[rifles.length - 1], ...specials.filter(q => !s.aliveOf(q).some(u => u.armored)).slice(0, 1)]
+      for (const q of team) this.order(q, 'attack', spare.x, spare.y)
+      rifles = rifles.filter(q => !team.includes(q)); specials = specials.filter(q => !team.includes(q))
+    }
+    this.engineers(crews, base, cv?.why === 'traps' ? lead : null, pen, guarded, spare && !known.some(e => Math.hypot(e.x - spare.x, e.y - spare.y) < 200) ? spare : undefined)
     const objs = s.points.filter(p => !p.base)
     const targets = (s.mission.targets?.(s) ?? []).filter(t => !t.dead)
-    const near = (from: { x: number; y: number }, list: { x: number; y: number }[]) => list.slice().sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y))[0]
     if (s.riflesReady()) orders.rifles(s, lead ?? base)
     let goal: { x: number; y: number } | null = null
     if (lead && cv!.why !== 'arrived') {
@@ -117,8 +134,8 @@ export class Bot {
     } else {
       const front = squads.length ? centroid(squads.flatMap(q => s.aliveOf(q))) : base
       const open = objs.filter(p => p.owner !== 'khaki')
-      goal = targets.length ? near(front, targets) : open.length ? near(front, open) : null
-      if (threatAt(base, 300) >= 3) goal = base
+      goal = near<{ x: number; y: number }>(front, targets.length ? targets : open) ?? null
+      if (threatAt(base, 300) >= 3) goal = near(base, known.map(e => ({ x: e.x, y: e.y }))) ?? base // go and meet them: some just sit there, and waiting for those takes forever
       // a straggler or two slipping in to take the base: the nearest two squads go home for them
       else if ('prog' in base && base.prog < 100 && rifles.length + specials.length > 1) {
         const home = [...rifles, ...specials].sort((a, b) => { const p = centroid(s.aliveOf(a)), q = centroid(s.aliveOf(b)); return Math.hypot(p.x - base.x, p.y - base.y) - Math.hypot(q.x - base.x, q.y - base.y) }).slice(0, 2)
@@ -130,7 +147,7 @@ export class Bot {
       const keeper = span && rifles.length >= 2 ? rifles[0] : null
       if (keeper) { this.order(keeper, 'defend', span!.x, span!.y); rifles = rifles.filter(q => q !== keeper) }
       if (goal) {
-        const guard = goal !== base && rifles.length >= 3 && (s.ms.wave ?? 0) >= 1 ? rifles[rifles.length - 1] : null
+        const guard = threatAt(base, 300) < 3 && rifles.length >= 3 && (s.ms.wave ?? 0) >= 1 ? rifles[rifles.length - 1] : null
         ;[...rifles, ...specials].forEach(q => q === guard ? this.order(q, 'defend', base.x, base.y - 40) : this.order(q, 'attack', goal!.x, goal!.y))
       } else {
         // hold what we have: share the squads out over the objectives (or the base), specials to the hottest
@@ -141,16 +158,15 @@ export class Bot {
         goal = hot
       }
     }
-    if (this.style === 'grunts') return
     // with a convoy rolling, specials and powers go where the trucks are
     const at = lead && cv!.why !== 'arrived' ? lead : goal ?? base
     this.answer(known, allSpecials, at, s.t > 120 && !!goal && threatAt(goal, 120) > 2)
     this.usePowers(known, at)
   }
 
-  /** Engineers open the way: gates, broken bridges and minefields, nearest first, then gaps in barbed wire and tank traps (blowing things up is left to
-   *  players). With nothing left to open they wait at the base. */
-  private engineers(crews: Squad[], base: { x: number; y: number }, stuck: { x: number; y: number } | null = null, pen: { x: number; y: number } | null = null, guarded = false) {
+  /** Engineers open the way: gates, broken bridges and minefields, nearest first, then gaps in barbed wire and tank traps (of the things to
+   *  blow up, only a `spare` bridge: one that just lets the enemy across). With nothing left to open they wait at the base. */
+  private engineers(crews: Squad[], base: { x: number; y: number }, stuck: { x: number; y: number } | null = null, pen: { x: number; y: number } | null = null, guarded = false, spare?: Job) {
     const s = this.sim, line = (k: string) => k === 'cut' || k === 'traps', gaps = (k: string) => s.jobs.filter(j => j.k === k && j.done).length
     // wire and tank traps: a couple of gaps in each is plenty
     const open = s.jobs.filter(j => !j.done && !j.k.startsWith('blow') && (!line(j.k) || gaps(j.k) < 2))
@@ -170,7 +186,7 @@ export class Bot {
       if (cur && s.aliveOf(q).every(m => !m.path && jobDist(cur, m) >= STATS.engineers.reach)) { orders.job(s, q, cur, true); continue }
       if (cur) continue
       const c = centroid(s.aliveOf(q)), next = pin && !crews.some(o => o.order.job === pin.id) ? pin : road && !crews.some(o => o.order.job === road.id) ? road : open.slice().sort((a, b) => (line(a.k) ? 1 : 0) - (line(b.k) ? 1 : 0) || Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0]
-      if (next) { orders.job(s, q, next, true); this.lastOrder.delete(q) } else if (!this.bridgeTrap(q, base)) this.order(q, 'defend', base.x, base.y - 40)
+      if (next) { orders.job(s, q, next, true); this.lastOrder.delete(q) } else if (spare) { orders.job(s, q, spare, true); this.lastOrder.delete(q) } else if (!this.bridgeTrap(q, base)) this.order(q, 'defend', base.x, base.y - 40)
     }
   }
   /** Nothing left to open: engineers wait by a bridge they can blow, on our side of it, and blow it once
