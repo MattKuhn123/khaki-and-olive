@@ -36,7 +36,7 @@
 .ctabs::-webkit-scrollbar{display:none}
 .ctab{flex:1 0 auto;min-width:58px;max-width:40%;background:var(--manila-2);color:var(--paper-head);border:0;border-radius:6px 6px 0 0;padding:8px 6px 6px;font:400 14px var(--f-display);cursor:pointer;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ctab[aria-selected="true"]{background:var(--paper);opacity:1;padding-bottom:10px}
-.ctab.locked{opacity:.5;color:#6b604a}
+.ctab.locked{opacity:.5;color:var(--ink-2)}
 .ctab.locked[aria-selected="true"]{opacity:.85}
 .ptest{color:var(--pencil-o);letter-spacing:.08em;text-transform:uppercase}
 .ctabs+.sheet{border-radius:0 0 3px 3px}
@@ -151,10 +151,10 @@
 .chip[data-own="alert"]{background:#f1d3c6;color:var(--pencil-o);border:0}
 /* Radio lines: paper strips, but the words are in a plain mono (the grungy typewriter face blurs at this size on
    ordinary laptop screens). Only the speaker tag keeps the typewriter look. Older lines go a duller paper, never faded text. */
-.radio div{background:var(--paper-2);color:#1d1810;font-family:var(--f-mono);font-weight:500;border-left:0}
+.radio div{background:var(--paper-2);color:var(--paper-ink);font-family:var(--f-mono);font-weight:500;border-left:0}
 .radio div b{color:var(--ink-2);font-family:var(--f-type);font-weight:400}
 .radio div.hq b{color:var(--pencil-o);font-weight:400}
-.radio div.old{opacity:1;background:var(--manila);color:#3a3020}
+.radio div.old{opacity:1;background:var(--manila);color:var(--paper-sub)}
 .radio div.cue{background:var(--khaki);color:var(--ink);border-left:0}
 /* Each line's kind stamp: a tiny picture in its own ink, so you know what a line is about without reading it. */
 .radio .rk{display:inline-block;width:1.05em;height:1.05em;margin-right:.4em;vertical-align:-.17em;font-style:normal}
@@ -442,7 +442,7 @@
 .thplay{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .thsub{font-size:12px;color:var(--paper-faint)}
 .thbtns{display:flex;gap:6px;justify-self:end}
-.thbtns button{font:600 11px var(--f-body);letter-spacing:.06em;text-transform:uppercase;background:none;border:1px dashed var(--rule);color:#5a4d34;padding:4px 8px;cursor:pointer}
+.thbtns button{font:600 11px var(--f-body);letter-spacing:.06em;text-transform:uppercase;background:none;border:1px dashed var(--rule);color:var(--ink-2);padding:4px 8px;cursor:pointer}
 .thcode input{text-transform:none}
 
 /* Soundtrack: song rows reuse the Medal room row; a lock note under the ones not yet won */
@@ -454,7 +454,7 @@
 /* Intel: a blueprint panel you can spin, file chips along the top, code name and the Khaki's guess beside or below */
 .iohead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.iohead .camp-h{margin:0;font-size:24px}.iohead .camp-line{margin:0;font-size:14px}
 .iochips{flex:none;min-height:42px;display:flex;gap:6px;overflow-x:auto;padding:8px 0;scrollbar-width:thin}
-.ms-card .iochip{flex:none;font:600 12px var(--f-body);letter-spacing:.06em;text-transform:uppercase;background:none;border:1px dashed var(--rule);color:#5a4d34;padding:5px 9px;cursor:pointer;white-space:nowrap}
+.ms-card .iochip{flex:none;font:600 12px var(--f-body);letter-spacing:.06em;text-transform:uppercase;background:none;border:1px dashed var(--rule);color:var(--ink-2);padding:5px 9px;cursor:pointer;white-space:nowrap}
 .ms-card .iochip.on{background:rgba(255,255,255,.4);border-style:solid;color:var(--paper-head)}.ms-card .iochip.locked{opacity:.6}
 .iobody{display:block}
 .iowrap{position:relative;border:1px solid #2c4f86;background:#e9eef0}
