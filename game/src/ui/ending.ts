@@ -172,7 +172,7 @@ export function runEnding(host: HTMLElement, deps: EndingDeps) {
   })
   // 2. a dark beat, then the light switches on: it catches once, then holds
   const lightAt = ENDING.fadeIn + ENDING.beat + ENDING.pullBack + ENDING.dark
-  at(lightAt - 1.5, () => { if (!over) deps.music.start() })
+  at(lightAt - ENDING.music.lead, () => { if (!over) deps.music.start() })
   at(lightAt, () => {
     if (over) return
     const set = (v: number, secs: number) => { lit.style.transition = night.style.transition = `opacity ${secs}s`; lit.style.opacity = String(v); night.style.opacity = String(1 - v) }
