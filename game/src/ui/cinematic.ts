@@ -139,6 +139,21 @@ function paintFilm(host: HTMLElement, C: Cinematic, cue: Cue = () => {}): Move[]
   return anims
 }
 
+/** One moment of a film as a small picture, w by h, for the Theater: its layers where they are t seconds in, flattened. */
+export function filmStill(C: Cinematic, t: number, w: number, h: number): HTMLCanvasElement {
+  const host = document.createElement('div'); host.style.cssText = `position:fixed;left:0;top:0;width:${w}px;height:${h}px;visibility:hidden;overflow:hidden;pointer-events:none`
+  document.body.appendChild(host)
+  const dpr = Math.min(2, window.devicePixelRatio || 1), out = document.createElement('canvas'); out.width = Math.round(w * dpr); out.height = Math.round(h * dpr)
+  const g = out.getContext('2d')!, anims = paintFilm(host, C)
+  for (const a of anims) { a.pause(); a.currentTime = t * 1000 }
+  g.fillStyle = C.colours.skyTop; g.fillRect(0, 0, out.width, out.height); g.scale(dpr, dpr)
+  const box = host.getBoundingClientRect(), k = w / box.width
+  for (const c of host.querySelectorAll('canvas')) { const r = c.getBoundingClientRect(); g.drawImage(c, (r.left - box.left) * k, (r.top - box.top) * k, r.width * k, r.height * k) }
+  for (const a of anims) a.cancel()
+  host.remove()
+  return out
+}
+
 /** The sky and the far country of a ground's chapter film, without the battle in front of it. */
 function backdrop(g: G, biome: string, W: number, H: number, u: number, hz: number) {
   const scene = SCENES[biome] ? biome : 'desert', C = CINEMATICS[scene] ?? CINEMATICS.desert

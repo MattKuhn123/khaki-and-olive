@@ -18,6 +18,8 @@ export const GROUND: Record<string, Ground> = {
 export type Cue = (sound: string, v?: number, r?: number) => void
 /** One ground's film. */
 export interface Act {
+  /** the moment its picture in the Theater shows, in seconds: before it all goes wrong */
+  still: number
   /** its sounds: when, which, how loud, how big */
   cues: [number, string, number, number][]
   /** the camera: when, where it looks, how many units wide it sees (laptop); then the same for an upright phone */

@@ -25,6 +25,7 @@ function caught(x: number) { let t = T.go; while (t < T.stop && ball(t).x + ball
 const WHEN = MEN.map(m => caught(m.x)), WHEN_TANK = caught(TANK_X - 40)
 
 export const ALPINE: Act = {
+  still: 2.5,
   cues: [
     [0.3, 'engine', 0.3, 44], [T.plant, 'grenade', 1, 44], [T.plant + 0.02, 'boom', 0.12, 30], ...WHEN.map((t): [number, string, number, number] => [t, 'pop', 0.3, 30]), ...WHEN.map((t): [number, string, number, number] => [t, 'boom', 0.22, 30]),
     [4.2, 'whoosh', 0.35, 40], [5.4, 'whoosh', 0.6, 50], [WHEN_TANK, 'boom', 0.7, 60], [WHEN_TANK + 0.05, 'spark', 0.8, 44], [T.stop, 'boom', 0.5, 60],

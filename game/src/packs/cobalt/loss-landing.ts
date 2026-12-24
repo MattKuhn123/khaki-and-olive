@@ -17,6 +17,7 @@ const HINGE = { x: SHIP.x - 118, y: -58 }, RAMP = 178
 
 export const LANDING: Act = {
   look: { far: '#c96f48', near: '#6f3530', stone: '#5a2a2c', dust: '236,166,124' },
+  still: 4.1,
   cues: [
     [0.3, 'engine', 0.8, 44], [2.2, 'engine', 0.6, 44], [3.3, 'engine', 0.7, 44], [T.hold, 'whistle', 0.9, 44], [T.slam, 'podFall', 1.1, 60], [T.slam + 0.02, 'boom', 1.2, 80],
     [T.slam + 0.4, 'spark', 0.5, 44], [T.creak, 'spark', 0.4, 44], [T.ramp, 'boom', 0.8, 44], [T.ramp + 0.05, 'spark', 0.8, 44], [T.lift, 'engine', 1.1, 44], [T.lift + 0.1, 'whoosh', 0.7, 60],

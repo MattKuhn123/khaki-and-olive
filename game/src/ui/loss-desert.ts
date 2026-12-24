@@ -18,6 +18,7 @@ const PHOTO = { x: 66, y: 76 } // the camera on its legs; its man stands beside 
 const CRATER = { x: -262, y: 34 }
 
 export const DESERT: Act = {
+  still: 3.3,
   cues: [
     [0.25, 'engine', 0.6, 44], [2.1, 'grenade', 1, 44], [2.12, 'boom', 0.12, 30], [3.4, 'spark', 0.9, 44], [4.3, 'spark', 1.2, 44], [4.32, 'boom', 0.18, 30],
     [4.6, 'engine', 0.8, 44], [5.5, 'cannon', 1.1, 60], [5.65, 'boom', 0.9, 44], [6.1, 'spark', 0.5, 44], [6.7, 'spark', 0.6, 44], [7.2, 'whistle', 1, 44],

@@ -15,6 +15,7 @@ const CREW: { x: number; kind: F.FigKind }[] = [{ x: -62, kind: 'rifle' }, { x: 
 const HATS: [number, number, number][] = [[-262, 10, 8.7], [-176, 40, 9.1], [-322, 34, 9.5], [-110, 6, 9.9]]
 
 export const SWAMP: Act = {
+  still: 3.0,
   cues: [
     [0.2, 'engine', 0.5, 44], [2.7, 'engine', 0.4, 44], [T.fire, 'cannon', 1.2, 60], [T.fire + 0.5, 'boom', 0.45, 60], [3.75, 'engine', 0.9, 44],
     [4.1, 'whoosh', 0.35, 40], [4.3, 'whoosh', 0.35, 40], [4.5, 'whoosh', 0.35, 40], [T.off, 'boom', 0.7, 70], [T.off + 0.03, 'whoosh', 1.1, 60],

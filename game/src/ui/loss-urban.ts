@@ -18,6 +18,7 @@ const BOX = { x: 74, y: 40 }, ENEMY = 322
 const TUB = { x: LUCKY.x - 2, floor: 168 }
 
 export const URBAN: Act = {
+  still: 2.1,
   cues: [
     [1.0, 'spark', 0.25, 44], [T.push, 'grenade', 1.2, 44], [T.push + 0.02, 'boom', 0.12, 30], ...T.blow.map((t): [number, string, number, number] => [t, 'boom', 0.8, 40]),
     [4.0, 'spark', 0.3, 44], [T.lean, 'engine', 0.7, 44], [4.9, 'spark', 0.4, 44], [T.fall, 'whistle', 0.7, 44], [T.slam, 'boom', 1.4, 90], [T.slam + 0.06, 'whoosh', 0.9, 60], [6.7, 'boom', 0.4, 60],

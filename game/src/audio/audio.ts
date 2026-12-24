@@ -200,6 +200,8 @@ export function musicFadeOut(secs: number) {
 /** End the playing theme with its own outro: finish the bar, jump to bar `from`, stop at bar `to` (0-based). */
 export function musicOutro(from: number, to: number) { if (!MUS.md || !MUS.playing || MUS.playing === 'stinger') return; try { MUS.md.playOutro(from, to); MUS.want = MUS.playing = 'outro' } catch (_) { /* */ } }
 export function musicSting(win: boolean) { if (!MUS.md || !MUS.playing) return; try { MUS.md.playStinger(STINGS[win ? 'victory' : 'defeat'].hash); MUS.want = MUS.playing = 'stinger' } catch (_) { /* */ } }
+/** The defeat tune on its own, with no song before it (a lost battle's film watched in the Theater). */
+export function musicDefeat() { musicTheme(''); MUS.want = null; if (!musicOK()) return; try { if (!MUS.md) MUS.md = new MusicDirector(AUD.ctx!, AUD.ctx!.destination); MUS.md.setVolume(MUS_VOL[MUS.level]); MUS.md.playStinger(STINGS.defeat.hash); MUS.want = MUS.playing = 'stinger' } catch (_) { /* */ } }
 /** hot: an olive soldier is in sight or someone fired lately. t: game time. */
 export function musicTick(hot: boolean, t: number, live: boolean) {
   const md = MUS.md; if (!md || !MUS.playing) return

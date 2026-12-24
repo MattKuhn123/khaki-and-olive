@@ -14,6 +14,7 @@ const MEN: { dx: number; y: number; kind: F.FigKind }[] = [{ dx: -112, y: 14, ki
 
 export const JUNGLE: Act = {
   look: { far: '#4a3a78', near: '#1c1238', stone: '#120b28', dust: '196,150,230' },
+  still: 3.0,
   cues: [
     [0.2, 'engine', 0.6, 44], [T.fire, 'cannon', 1.1, 60], [T.fire + 0.35, 'boom', 0.5, 50], [T.twitch, 'whoosh', 0.3, 40], [T.close, 'whoosh', 1, 50], [T.shut, 'boom', 0.8, 50],
     [5.7, 'boom', 0.3, 30], [6.35, 'spark', 0.7, 44], [7.0, 'boom', 0.3, 30], [7.6, 'spark', 0.6, 44], [T.gulp + 0.5, 'whoosh', 0.7, 40], [T.burp, 'boom', 0.55, 40], [T.burp + 0.05, 'whoosh', 0.9, 60], [11.25, 'spark', 0.6, 44], [T.open, 'whoosh', 0.35, 40],
