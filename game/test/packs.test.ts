@@ -4,10 +4,10 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { packData, packFile, packOut } from '../packs'
+import { gameNames, packData, packFile, packList, packOut } from '../packs'
 import { readPatch } from '../scripts/lab-patch'
 import { copyToPack, makePack, NEW_CAMPAIGN, packCopyText } from '../scripts/pack-files'
-import { packKey } from '../src/ui/pack'
+import { otherGames, packKey } from '../src/ui/pack'
 import { issueFor, packEdit } from '../src/ui/lab-send'
 import { overlay } from '../src/data/overlay'
 import { LINES_CHANGES, UI_CHANGES } from '../src/data/pack-words'
@@ -30,6 +30,15 @@ describe('Packs', () => {
     expect(packOut('../play', 'scifi')).toBe('../scifi/play')
     expect(packOut('../../units', 'scifi')).toBe('../../scifi/units')
     expect(packOut('../../units', '')).toBe('../../units')
+  })
+  it('every version of the game links to all the others, by the name on their title screens', async () => {
+    const { define } = await (gameNames().config as () => Promise<{ define: Record<string, string> }>)()
+    const games = JSON.parse(define.__GAMES__)
+    expect(games.map((g: { pack: string }) => g.pack)).toEqual(['', ...packList()])
+    expect(games.every((g: { name: string }) => g.name)).toBe(true)
+    const three = [{ pack: '', name: 'A' }, { pack: 'scifi', name: 'B' }, { pack: 'castle', name: 'C' }]
+    expect(otherGames(three, '')).toEqual([{ name: 'B', href: '../scifi/play/' }, { name: 'C', href: '../castle/play/' }])
+    expect(otherGames(three, 'scifi')).toEqual([{ name: 'A', href: '../../play/' }, { name: 'C', href: '../../castle/play/' }])
   })
   it('every page loads ui/pack first, so a pack\'s saves never mix with another\'s', () => {
     const entries = ['src/main.ts', ...['campaign', 'charity', 'hud', 'intel', 'maps', 'menus', 'music', 'powers', 'radio', 'sfx', 'terrain', 'theme', 'title', 'units'].map(l => `src/${l}-lab.ts`)]

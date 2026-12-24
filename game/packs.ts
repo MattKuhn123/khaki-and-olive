@@ -35,6 +35,23 @@ export function packed(pack = packName()) {
   return { plugins: [packData(pack), packTheme(pack), dataStamp()], define: { __PACK__: JSON.stringify(pack), __PACKS__: JSON.stringify(packList()) } }
 }
 
+/** Tells the page every version of the game there is, with the name on its title screen (data title.ts), so the
+ *  operations screen can link to the others (ui/pack.ts otherGames). The army men game comes first. */
+export function gameNames(): Plugin {
+  return {
+    name: 'game-names',
+    async config() {
+      const { tsImport } = await import('tsx/esm/api')
+      const games = []
+      for (const pack of ['', ...packList()]) {
+        const { first, and, second } = (await tsImport(packFile('title.ts', pack), import.meta.url)).TITLE.logo
+        games.push({ pack, name: [first, and, second].filter(Boolean).join(' ') })
+      }
+      return { define: { __GAMES__: JSON.stringify(games) } }
+    },
+  }
+}
+
 /** The file a data import resolves to in a pack: the pack's copy if it has one, else src/data's. */
 export function packFile(file: string, pack = packName(), root = ROOT): string {
   const own = join(root, 'src', 'packs', pack, file)

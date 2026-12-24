@@ -495,6 +495,10 @@
 
 /* clear progress: a link beside Backup, then a warning sheet; the safe button is big, the destructive one is held apart */
 .dsr-links{display:flex;gap:16px}
+/* the other versions of the game: links after Save and Clear, set off by a thin line */
+.dsr-links .game{white-space:nowrap}
+.dsr-links .game::before{content:'';display:inline-block;width:1px;height:.9em;margin-right:16px;background:currentColor;opacity:.45;vertical-align:-.1em}
+@media (max-width:820px){ #ms .dsr-top{letter-spacing:.07em} #ms .dsr-top>span:last-child{white-space:nowrap} #ms .dsr-links{flex-wrap:wrap;gap:12px} #ms .dsr-links .game::before{margin-right:12px} }
 .cl-warn{color:var(--pencil-o);font-weight:700}
 #cl .dsr-nav{gap:10px}
 #cl .dsr-nav .cl-gap{flex:0 0 28px}

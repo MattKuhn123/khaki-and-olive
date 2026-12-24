@@ -4,11 +4,21 @@
 // keeps its own progress, settings and lab work even though all packs share one web address.
 declare const __PACK__: string | undefined
 declare const __PACKS__: string[] | undefined
+declare const __GAMES__: Game[] | undefined
+
+/** A version of the game: its pack ('' = the army men game) and the name on its title screen. */
+export interface Game { pack: string; name: string }
 
 /** This page's pack ('' = the army men game). */
 export const PACK: string = typeof __PACK__ !== 'undefined' ? __PACK__ : ''
 /** Every pack there was when the page was built. */
 export const PACKS: string[] = typeof __PACKS__ !== 'undefined' ? __PACKS__ : []
+
+/** Every other version of the game, with the way there from this one's /play/ page. */
+export function otherGames(games: Game[] = typeof __GAMES__ !== 'undefined' ? __GAMES__ : [], pack = PACK): { name: string; href: string }[] {
+  const root = pack ? '../../' : '../'
+  return games.filter(g => g.pack !== pack).map(g => ({ name: g.name, href: `${root}${g.pack ? g.pack + '/' : ''}play/` }))
+}
 
 /** A pack's name: lower-case letters and digits, starting with a letter (it becomes part of the address). */
 export const PACK_NAME = /^[a-z][a-z0-9]{1,19}$/

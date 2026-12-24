@@ -1,5 +1,6 @@
 // The browser game: wires the simulation to the screen, the controls and the sound.
 import './ui/pack' // first: keeps each pack's saves apart (ui/pack.ts)
+import { otherGames } from './ui/pack'
 import { medalRoom } from './sim/medal-room'
 import { soundtrack } from './sim/soundtrack'
 import { intelFile, medalsMissing } from './sim/intel'
@@ -1424,6 +1425,11 @@ $('codeIn').addEventListener('keydown', e => { e.stopPropagation(); if ((e as Ke
 const codeIn = $('codeIn') as HTMLInputElement; codeIn.placeholder = ut('cheats.hint'); codeIn.setAttribute('aria-label', ut('cheats.label'))
 codesUi()
 $('bkOpen').addEventListener('click', openBackup)
+// the other versions of the game, beside Save and Clear; playtest stays playtest on the way over
+for (const g of otherGames()) {
+  const a = document.createElement('a'); a.className = 'dlink game'; a.textContent = g.name; a.href = g.href + (new URLSearchParams(location.search).has('playtest') ? '?playtest' : '')
+  $('msLinks').append(a)
+}
 $('bkClose').addEventListener('click', () => { $('bk').hidden = true })
 $('bkCopy').addEventListener('click', async () => {
   bkCode.select()
