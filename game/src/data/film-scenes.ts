@@ -1,5 +1,5 @@
 // A pack's own painted scenes for its films (data/cinematics.ts names them, ui/cinematic.ts plays them). The army men
-// game's scenes (swamp, alpine, urban) live in ui/cinematic.ts, so this list is empty here; a pack's copy adds scenes, or
+// game's scenes (desert, swamp, alpine, urban) live in ui/cinematic.ts, so this list is empty here; a pack's copy adds scenes, or
 // replaces one by using its name.
 import type { FilmLayer } from '../ui/cinematic'
 

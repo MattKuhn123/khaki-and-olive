@@ -307,7 +307,7 @@ export type CampaignSlot = { mission: string; where: string; finale?: true } | {
 /** `opening`: a film from data/cinematics.ts that plays before the briefing of the chapter's first operation (set in the campaign lab). */
 export interface Campaign { tab: string; title: string; line: string; slots: CampaignSlot[]; unlocks?: string[]; opening?: string }
 export const CAMPAIGNS: Campaign[] = [
-  { tab: 'Desert', title: 'The badlands', line: 'We need to drive the enemy out of this remote region.',
+  { tab: 'Desert', title: 'The badlands', line: 'We need to drive the enemy out of this remote region.', opening: 'desert',
     slots: [
       { mission: 'c-reveille', where: 'Road outpost' },
       { mission: 'c-wellhead', where: 'Oil fields' },

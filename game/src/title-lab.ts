@@ -93,12 +93,14 @@ const CTLS: Ctl[] = [
 /** What each film's layers and colours are, far to near (data/cinematics.ts names them; ui/cinematic.ts paints them). */
 const LAYER_NAMES: Record<string, string> = {
   sky: 'Sky', trees: 'Cypress trees', bank: 'Far bank, huts, barge', water: 'Wading men, boat', mist: 'Mist', shore: 'Near bank', reeds: 'Reeds at the lens',
+  mesas: 'Mesas', oilfield: 'Oil field, roadblock, truck', sand: 'Open sand, tank and men', dust: 'Blowing dust', outpost: 'Near ground, big men', cactus: 'Cactus at the lens',
   peaks: 'Peaks', ridge: 'Ridge, bunker, cable car', snowfield: 'Snowfield, climbing men', slope: 'Near slope', pines: 'Pines at the lens', squall: 'Snow at the lens',
   skyline: 'Skyline, palace', avenue: 'Avenue, barricade', street: 'Street, middle men', rubble: 'Near rubble', ruins: 'Ruins at the lens',
 }
 const COLOUR_NAMES: Record<string, string> = {
   skyTop: 'Sky, top', skyMid: 'Sky, middle', skyLow: 'Sky, low', horizon: 'Horizon', sun: 'Sun', treesFar: 'Far trees', treesNear: 'Nearer trees',
   water: 'Water, far', waterMid: 'Water, middle', waterLow: 'Water, near', shore: 'Near bank', shoreShade: 'Near bank shade', reeds: 'Reeds',
+  mesaFar: 'Far mesas', mesaNear: 'Nearer mesas', flat: 'Oil field ground', flatShade: 'Oil field ground shade', road: 'Road', sand: 'Open sand', sandShade: 'Open sand shade', outpost: 'Near ground', outpostShade: 'Near ground shade', cactus: 'Cactus',
   peaksFar: 'Far peaks', peaksNear: 'Nearer peaks', ridgeSnow: 'Ridge snow', ridgePines: 'Ridge pines', snow: 'Snowfield', snowShade: 'Snowfield shade', slope: 'Near slope', slopeShade: 'Near slope shade', pines: 'Near pines',
   cityFar: 'Far city', palace: 'Palace', cityNear: 'Nearer city', avenue: 'Avenue', buildings: 'Buildings', street: 'Street', streetShade: 'Street shade', rubble: 'Rubble', rubbleShade: 'Rubble shade', ruins: 'Ruins',
 }
