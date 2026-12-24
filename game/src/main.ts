@@ -1043,7 +1043,7 @@ $('qmDeploy').addEventListener('click', () => startGame(loadout))
 for (const id of ['qmBack', 'qmPrev']) $(id).addEventListener('click', () => { $('qm').hidden = true; $('brief').hidden = false; briefQuick() })
 $('bQM').addEventListener('click', () => { $('brief').hidden = true; openQM() })
 
-// ---------------- title screen: painted scene, opens silent; first press = Theme 5 + title, Start = fade out ----------------
+// ---------------- title screen: painted scene, opens silent; first press = the theme + title, Start = fade out ----------------
 // the look, words and music come from src/data/title.ts (tuned in /title/)
 let titleAwake = false
 /** /play/?ending: the title's Start plays the ending instead of opening the operations (the press gives the sound its first gesture). */

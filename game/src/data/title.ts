@@ -78,7 +78,7 @@ export const TITLE = {
   },
   // The music: the first press starts the theme, Start fades it out along with the picture.
   music: {
-    theme: 'theme5' as string, // the id of a song in data/songs.ts
+    theme: 'johnnyMarching' as string, // the id of a song in data/songs.ts
     fade: 1.6,         // seconds the music (and the picture) fade out when Start is pressed
   },
 }
