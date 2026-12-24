@@ -59,7 +59,7 @@ export const INTELS: Record<string, Intel> = {
   },
   mug: {
     name: 'OBJECT KILN',
-    tag: 'FOUND: RIVER BARGES · SECTOR E4 · 85 YARDS ACROSS',
+    tag: 'FOUND: THE FORD · SECTOR B4 · 85 YARDS ACROSS',
     guess: 'Fired clay, glazed inside and out, with one loop handle fused to the wall. The bottom holds a dark dried residue: roasted plant matter and traces of sugar. Wall thickness is even to a fraction of an inch all the way round. By every test we have, it is a cup. We have no theory for who drinks from it.',
     parts: [
       { k: 'cyl', x: 0, y: 0, z: 0, r: 35, h: 70 },
