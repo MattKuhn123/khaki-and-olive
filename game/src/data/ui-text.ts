@@ -232,6 +232,13 @@ export const UI = {
     broken: 'That code is damaged.',
     close: 'Close',
   },
+  /** The list of every version of the game (their names come from their title screens). */
+  games: {
+    open: 'Games',
+    title: 'Games',
+    here: 'playing now',
+    close: 'Close',
+  },
   /** Clearing all progress on this device (two steps: a warning sheet, then a confirm). */
   clear: {
     open: 'Clear',

@@ -1,5 +1,6 @@
 // The browser game: wires the simulation to the screen, the controls and the sound.
 import './ui/pack' // first: keeps each pack's saves apart (ui/pack.ts)
+import { gameList } from './ui/pack'
 import { medalRoom } from './sim/medal-room'
 import { soundtrack } from './sim/soundtrack'
 import { intelFile, medalsMissing } from './sim/intel'
@@ -1006,6 +1007,7 @@ function backStep(): (() => void) | null {
   const open = (id: string) => !$(id).hidden
   if (cinematicPlaying()) return skipCinematic
   if (open('bk')) return () => { $('bk').hidden = true }
+  if (open('gm')) return () => { $('gm').hidden = true }
   if (open('cl')) return () => { $('cl').hidden = true }
   if (open('pf')) return closePause
   if (theater) return () => leaveTheater()
@@ -1424,6 +1426,21 @@ $('codeIn').addEventListener('keydown', e => { e.stopPropagation(); if ((e as Ke
 const codeIn = $('codeIn') as HTMLInputElement; codeIn.placeholder = ut('cheats.hint'); codeIn.setAttribute('aria-label', ut('cheats.label'))
 codesUi()
 $('bkOpen').addEventListener('click', openBackup)
+// Games, beside Save and Clear: a list of every version of the game; playtest stays playtest on the way over
+const games = gameList()
+$('gmOpen').hidden = games.length < 2
+$('gmOpen').addEventListener('click', () => { $('gm').hidden = false })
+$('gmClose').addEventListener('click', () => { $('gm').hidden = true })
+for (const g of games) {
+  const a = document.createElement(g.here ? 'div' : 'a'); a.className = 'gm-game'
+  if (a instanceof HTMLAnchorElement) a.href = g.href + (new URLSearchParams(location.search).has('playtest') ? '?playtest' : '')
+  else a.setAttribute('aria-current', 'page')
+  const pic = document.createElement('img'); pic.src = g.icon; pic.alt = ''; pic.loading = 'lazy'
+  const name = document.createElement('b'); name.textContent = g.name
+  a.append(pic, name)
+  if (g.here) { const tag = document.createElement('span'); tag.className = 'pencil-w'; tag.innerHTML = utHtml('games.here'); a.append(tag) }
+  $('gmList').append(a)
+}
 $('bkClose').addEventListener('click', () => { $('bk').hidden = true })
 $('bkCopy').addEventListener('click', async () => {
   bkCode.select()

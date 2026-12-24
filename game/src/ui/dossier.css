@@ -495,6 +495,15 @@
 
 /* clear progress: a link beside Backup, then a warning sheet; the safe button is big, the destructive one is held apart */
 .dsr-links{display:flex;gap:16px}
+/* Games: every version of the game as icon tiles, as many to a row as fit; the list scrolls when there are many */
+#gm.dossier{background:rgba(14,15,11,.95)}
+.gm-list{display:grid;grid-template-columns:repeat(auto-fit,124px);justify-content:center;gap:20px 14px}
+.gm-game{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;text-decoration:none;color:var(--paper-head)}
+.gm-game img{width:88px;height:88px;border-radius:18px;box-shadow:0 2px 6px rgba(0,0,0,.45)}
+.gm-game b{font:400 17px/1.15 var(--f-display);overflow-wrap:anywhere}
+.gm-game[aria-current] img{outline:3px solid var(--pencil-k);outline-offset:3px}
+a.gm-game:hover img,a.gm-game:focus-visible img{outline:3px solid var(--paper-head);outline-offset:3px}
+@media (min-width:821px){ #gm .dsr{max-width:860px} .gm-list{grid-template-columns:repeat(auto-fit,170px);gap:26px 18px} }
 .cl-warn{color:var(--pencil-o);font-weight:700}
 #cl .dsr-nav{gap:10px}
 #cl .dsr-nav .cl-gap{flex:0 0 28px}
