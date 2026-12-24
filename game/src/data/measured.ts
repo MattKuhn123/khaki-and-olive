@@ -25,8 +25,8 @@ export const MEASURED: Record<string, Measured> = {
   "frost": {
     "tier": "medium",
     "win": {
-      "relaxed": 0.44,
-      "steady": 0.83,
+      "relaxed": 0.4166666666666667,
+      "steady": 0.8333333333333334,
       "commander": 1
     },
     "winTime": 439
@@ -38,16 +38,16 @@ export const MEASURED: Record<string, Measured> = {
       "steady": 1,
       "commander": 1
     },
-    "winTime": 350
+    "winTime": 349
   },
   "c-highwater": {
     "tier": "easy",
     "win": {
       "relaxed": 1,
       "steady": 1,
-      "commander": 0.89
+      "commander": 0.9166666666666666
     },
-    "winTime": 413
+    "winTime": 412
   },
   "c-brickyard": {
     "tier": "easy",
@@ -56,31 +56,31 @@ export const MEASURED: Record<string, Measured> = {
       "steady": 1,
       "commander": 1
     },
-    "winTime": 305
+    "winTime": 302
   },
   "c-wellhead": {
     "tier": "medium",
     "win": {
-      "relaxed": 0.78,
-      "steady": 0.92,
-      "commander": 0.92
+      "relaxed": 0.75,
+      "steady": 0.9166666666666666,
+      "commander": 0.9166666666666666
     },
-    "winTime": 430
+    "winTime": 436
   },
   "c-quickstep": {
     "tier": "easy",
     "win": {
-      "relaxed": 1,
+      "relaxed": 0.9166666666666666,
       "steady": 1,
       "commander": 1
     },
-    "winTime": 395
+    "winTime": 394
   },
   "c-lantern": {
     "tier": "easy",
     "win": {
       "relaxed": 1,
-      "steady": 0.92,
+      "steady": 0.9166666666666666,
       "commander": 1
     },
     "winTime": 533
@@ -101,60 +101,60 @@ export const MEASURED: Record<string, Measured> = {
       "steady": 1,
       "commander": 1
     },
-    "winTime": 443
+    "winTime": 438
   },
   "c-turnstile": {
     "tier": "medium",
     "win": {
-      "relaxed": 0.67,
-      "steady": 0.92,
+      "relaxed": 0.6666666666666666,
+      "steady": 0.9166666666666666,
       "commander": 1
     },
     "winTime": 420
   },
   "c-boardwalk": {
-    "tier": "easy",
+    "tier": "hard",
     "win": {
-      "relaxed": 0.92,
-      "steady": 1,
+      "relaxed": 0.3333333333333333,
+      "steady": 0.75,
       "commander": 1
     },
-    "winTime": 531
+    "winTime": 356
   },
   "c-stopwatch": {
     "tier": "too hard",
     "win": {
       "relaxed": 0,
-      "steady": 0.33,
-      "commander": 0.67
+      "steady": 0.4166666666666667,
+      "commander": 0.6666666666666666
     }
   },
   "c-gully": {
     "tier": "medium",
     "win": {
-      "relaxed": 0.78,
-      "steady": 1,
+      "relaxed": 0.3333333333333333,
+      "steady": 0.9166666666666666,
       "commander": 1
     },
-    "winTime": 361
+    "winTime": 344
   },
   "c-alleycat": {
     "tier": "easy",
     "win": {
-      "relaxed": 1,
-      "steady": 1,
+      "relaxed": 0.9166666666666666,
+      "steady": 0.9166666666666666,
       "commander": 1
     },
-    "winTime": 522
+    "winTime": 521
   },
   "c-kingfisher": {
     "tier": "easy",
     "win": {
-      "relaxed": 0.92,
-      "steady": 0.92,
-      "commander": 1
+      "relaxed": 0.8333333333333334,
+      "steady": 0.9166666666666666,
+      "commander": 0.9166666666666666
     },
-    "winTime": 593
+    "winTime": 592
   },
   "c-stampede": {
     "tier": "easy",
@@ -163,12 +163,12 @@ export const MEASURED: Record<string, Measured> = {
       "steady": 1,
       "commander": 1
     },
-    "winTime": 526
+    "winTime": 549
   },
   "c-lastlight": {
     "tier": "medium",
     "win": {
-      "relaxed": 0.38,
+      "relaxed": 0.16666666666666666,
       "steady": 1,
       "commander": 1
     },
