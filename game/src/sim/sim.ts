@@ -54,7 +54,7 @@ const bh = (u: Unit): Behaviour => behaviourOf(u.weapon)
 /** Convoy trucks: driven by the mission script, unarmed, never selected. */
 export const isCargo = (u: Unit) => u.squad.role === 'convoy'
 
-export interface SimOptions { seed?: number; powers?: PowerId[]; events?: boolean; noRifles?: boolean; /** only rifle squads arrive (the grunts bot) */ onlyRifles?: boolean; /** no squads arrive on their own */ noAuto?: boolean }
+export interface SimOptions { seed?: number; powers?: PowerId[]; events?: boolean; noRifles?: boolean; /** no squads arrive on their own */ noAuto?: boolean }
 
 /** Is e in front of a pillbox gunner at s: within STATS.pillbox.arc of straight out of its front (south) slit? */
 export function inSlit(s: Pt, e: Pt) {
@@ -167,7 +167,6 @@ export class Sim {
     const rifleSlots: Slot[] = Array.from({ length: opts.noRifles ? 0 : STATS.riflemen.squads }, () => ({ id: 'rifles', start: true }))
     let slots: Slot[] = mission.roster ? mission.roster.filter(r => r.id === 'rifles' || okSpecial(r.id)).map(r => ({ id: r.id, start: !!r.start })) : [...rifleSlots, ...(mission.specials ?? Object.keys(STATS.specials)).filter(okSpecial).map(id => ({ id, start: false }))]
     if (opts.noRifles) slots = slots.filter(s => s.id !== 'rifles')
-    if (opts.onlyRifles) slots = slots.filter(s => s.id === 'rifles')
     this.slots = slots.slice(0, STATS.fieldCap)
     this.noAuto = !!opts.noAuto || !!mission.noAuto
     this.reserves = mission.reserves ?? STATS.reserves.start

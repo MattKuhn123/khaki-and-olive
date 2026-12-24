@@ -9,9 +9,9 @@ import { INTELS } from './data/intel'
 import { propsForIntel } from './sim/intel'
 import { THEMES } from './data/songs'
 import { audioInit, sfx } from './audio/audio'
-import { Bot, type BotStyle } from './bot/bot'
-import { loadPlans, needsWho, PlanBot, storePlans, type Do, type Plan, type Step, type When } from './bot/plan'
-import { inTargetLength, measuredTier, TIER_LABEL, TIERS, TOOLKIT, type Tier } from './sim/difficulty'
+import { Bot, BOT_STYLES, type BotStyle } from './bot/bot'
+import { loadPlans, needsWho, PlanBot, botStyle, storePlans, type Do, type Plan, type Step, type When } from './bot/plan'
+import { BOT_LABEL, fairReserves, inTargetLength, measuredTier, TIER_BOT, TIER_LABEL, TIERS, type Tier } from './sim/difficulty'
 import type { LabGame } from './bot/lab-games'
 import { BRIEFINGS, type Briefing, type Mark, type MarkSide } from './data/briefings'
 import { forceMen, MAPS, oliveSteps, type Biome, type CustomMap, type GarrisonSpec, type MapBase, type OliveDo, type OliveForce, type OliveStep, type OliveWhen, type OliveWho, type Prop, type PropKind } from './data/maps'
@@ -1523,9 +1523,9 @@ const POOL = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1))
 const workers: Worker[] = []
 let job = 0, part = 0
 interface Rep { games: LabGame[]; want: number }
-let rep: { mid: Mid; n: number; grunts: boolean; yours: Record<string, Rep>; game: Record<string, Rep>; running: boolean; t0: number } | null = null
+let rep: { mid: Mid; n: number; tiers: boolean; yours: Record<string, Rep>; game: Record<string, Rep>; running: boolean; t0: number } | null = null
 const gameCache = new Map<string, LabGame[]>()
-let repN = 10, repGrunts = false
+let repN = 10, repTiers = false
 function play(map: unknown, seeds: number[], style: BotStyle, onGame: (g: LabGame) => void, plan?: Plan) {
   const id = ++part
   while (workers.length < POOL) { const w = new ReportWorker(); w.addEventListener('error', e => console.error('Report worker:', e.message)); workers.push(w) }
@@ -1545,9 +1545,9 @@ function play(map: unknown, seeds: number[], style: BotStyle, onGame: (g: LabGam
 function runReport() {
   for (const w of workers) w.terminate()
   workers.length = 0
-  const id = ++job, n = repN, styles: BotStyle[] = repGrunts ? ['commander', 'army', 'grunts'] : ['commander']
+  const id = ++job, n = repN, styles: BotStyle[] = repTiers ? BOT_STYLES : ['commander']
   const seeds = Array.from({ length: n }, (_, i) => 1000 + i)
-  rep = { mid, n, grunts: repGrunts, yours: {}, game: {}, running: true, t0: performance.now() }
+  rep = { mid, n, tiers: repTiers, yours: {}, game: {}, running: true, t0: performance.now() }
   const R = rep
   // the jobs run in order on each worker: your version first, then the game's own if not cached
   for (const st of styles) {
@@ -1570,38 +1570,41 @@ function progress() {
 }
 function reportPane() {
   const pane = $('pane')
-  let h = `<p class="note">The bots play your version of ${esc(mission().name)} many times in the background, next to the game’s own version, and compare. The commander bot plays like a decent player: the triangle and the standard powers.</p>`
-  h += `<div class="btns"><label class="inl">Games <select id="repN">${[6, 10, 20].map(v => `<option ${v === repN ? 'selected' : ''}>${v}</option>`).join('')}</select></label><label class="inl"><input type="checkbox" id="repG" ${repGrunts ? 'checked' : ''}> Measure difficulty (also the all-units and riflemen-only bots)</label></div>`
+  let h = `<p class="note">The bots play your version of ${esc(mission().name)} many times in the background, next to the game’s own version, and compare. The commander bot plays like a decent player who never looks away: the triangle and the standard powers.</p>`
+  h += `<div class="btns"><label class="inl">Games <select id="repN">${[6, 10, 20].map(v => `<option ${v === repN ? 'selected' : ''}>${v}</option>`).join('')}</select></label><label class="inl"><input type="checkbox" id="repG" ${repTiers ? 'checked' : ''}> Measure difficulty (also bots that give orders less often)</label></div>`
   h += `<div class="btns" style="margin-top:6px"><button class="primary" id="repRun">${rep?.running ? 'Running…' : 'Run the report'}</button></div>`
   if (rep && rep.mid === mid) {
     const all = [...Object.values(rep.yours), ...Object.values(rep.game)]
     const done = all.reduce((a, r) => a + r.games.length, 0), want = all.reduce((a, r) => a + r.want, 0)
     if (rep.running) h += `<div class="bar" style="margin-top:8px"><i style="width:${(100 * done) / Math.max(1, want)}%"></i></div><p class="note">${done} of ${want} games played</p>`
-    if (rep.grunts) h += difficultyLine(rep.yours)
+    if (rep.tiers) h += difficultyLine(rep.yours)
     for (const st of Object.keys(rep.yours) as BotStyle[]) {
       const Y = rep.yours[st].games, G = rep.game[st].games
       if (!Y.length) continue
-      h += `<h3>${BOT_NAME[st]}</h3>` + compare(Y, G)
+      h += `<h3>${BOT_LABEL[st]}</h3>` + compare(Y, G)
       if (st === 'commander') h += hotspots(Y)
     }
   } else if (rep && rep.mid !== mid) h += `<p class="note">The last report was for the other mission.</p>`
   pane.innerHTML = h
   ;($('repN') as HTMLSelectElement).addEventListener('change', e => { repN = Number((e.target as HTMLSelectElement).value) })
-  ;($('repG') as HTMLInputElement).addEventListener('change', e => { repGrunts = (e.target as HTMLInputElement).checked })
+  ;($('repG') as HTMLInputElement).addEventListener('change', e => { repTiers = (e.target as HTMLInputElement).checked })
   $('repRun').addEventListener('click', () => { runReport() })
 }
-const BOT_NAME: Record<BotStyle, string> = { commander: 'Commander bot (units and powers)', army: 'All-units bot (no powers)', grunts: 'Riflemen-only bot' }
 /** Which tier your version plays like, once all three bots are done, next to the tier it's meant to be. */
 function difficultyLine(Y: Record<string, Rep>) {
-  const done = (Object.keys(TOOLKIT) as Tier[]).every(t => Y[TOOLKIT[t]] && Y[TOOLKIT[t]].games.length >= Y[TOOLKIT[t]].want)
+  const done = (Object.keys(TIER_BOT) as Tier[]).every(t => Y[TIER_BOT[t]] && Y[TIER_BOT[t]].games.length >= Y[TIER_BOT[t]].want)
   if (!done) return `<p class="note">Difficulty: waiting for all three bots…</p>`
   const win: Partial<Record<BotStyle, number>> = {}
   for (const st of Object.keys(Y) as BotStyle[]) { const g = Y[st].games; win[st] = g.filter(r => r.result === 'win').length / g.length }
   const got = measuredTier(win), meant = D().tier
-  const wins = got === 'too hard' ? [] : Y[TOOLKIT[got]].games.filter(r => r.result === 'win'), t = wins.length ? wins.reduce((a, r) => a + r.time, 0) / wins.length : NaN
+  const wins = got === 'too hard' ? [] : Y[TIER_BOT[got]].games.filter(r => r.result === 'win'), t = wins.length ? wins.reduce((a, r) => a + r.time, 0) / wins.length : NaN
   const verdict = !meant ? 'Set the tier it’s meant to be on the Rules tab, Goal and medals.' : got === meant ? 'Matches what it’s meant to be.' : `Meant to be ${TIER_LABEL[meant]}.`
-  const len = Number.isFinite(t) ? ` Wins with that toolkit take ${mmss(t)}${inTargetLength(t) ? '' : ' (target: 5 to 10 min)'}.` : ''
-  return `<p class="tierline ${!meant ? '' : got === meant ? 'ok' : 'off'}"><b>Plays like: ${TIER_LABEL[got]}</b> · ${verdict}${len}</p>`
+  // reserves for the pace it's meant for (or plays like, when that isn't set)
+  const pace = meant ?? (got === 'too hard' ? 'hard' : got), have = D().reserves ?? STATS.reserves.start
+  const fair = fairReserves(Y[TIER_BOT[pace]].games.filter(r => r.result === 'win').map(r => have - r.reservesLeft))
+  const res = fair === null ? '' : `<br>Reserves: ${have}. Fair for ${TIER_LABEL[pace]}: about <b>${fair}</b> (enough for 9 of 10 of the ${BOT_SHORT[TIER_BOT[pace]].toLowerCase()}’s wins, plus a fifth).`
+  const len = Number.isFinite(t) ? ` That bot’s wins take ${mmss(t)}${inTargetLength(t) ? '' : ' (target: 5 to 10 min)'}.` : ''
+  return `<p class="tierline ${!meant ? '' : got === meant ? 'ok' : 'off'}"><b>Plays like: ${TIER_LABEL[got]}</b> · ${verdict}${len}${res}</p>`
 }
 function stats(rs: LabGame[]) {
   const avg = (f: (r: LabGame) => number, of = rs) => of.length ? of.reduce((a, r) => a + f(r), 0) / of.length : NaN
@@ -1633,12 +1636,12 @@ function hotspots(Y: LabGame[]) {
 
 // ---------------- watching the bot, and replays ----------------
 let speed = 8, soundOn = false
-const BOT_SHORT: Record<BotStyle, string> = { commander: 'Commander bot', army: 'All-units bot', grunts: 'Riflemen-only bot' }
+const BOT_SHORT: Record<BotStyle, string> = { commander: 'Commander bot', steady: 'Steady bot', relaxed: 'Relaxed bot' }
 /** Watch a bot play the map as it is now. Its orders are written down, so the game can be saved as a replay. */
 function startWatch() {
   audioInit()
   const m = mission(), style = ($('botStyle') as HTMLSelectElement).value as BotStyle
-  const seed = (Math.random() * 1e9) | 0, powers = style === 'commander' ? m.standardPowers : []
+  const seed = (Math.random() * 1e9) | 0, powers = m.standardPowers
   const s = new Sim(m, { seed, powers, events: true }); s.log = []
   watching = { sim: s, bot: new Bot(s, style), play: null, acc: 0, paused: false, seekTo: null, who: BOT_SHORT[style], seed, powers, map: clone(C()), kept: null }
   beginWatch(`Watching the ${BOT_SHORT[style].toLowerCase()} play your ${m.name}. Drag to pan, wheel to zoom.`)
@@ -1800,7 +1803,7 @@ function stepRow(pl: Plan, st: Step, i: number) {
   else if (d.k === 'call') dp = `<input class="n" type="number" min="1" max="9" data-f="n" value="${d.n}" aria-label="How many"> × <select data-f="what">${opt('rifles', STATS.riflemen.label, d.what === 'rifles')}${[...new Set(effectiveRoster(mission()).map(r => r.id).filter(k => k !== 'rifles' && STATS.specials[k]))].map(k => opt(k, STATS.specials[k].label, d.what === k)).join('')}</select>`
   else if (d.k === 'power') dp = `<select data-f="p">${mission().standardPowers.map(k => opt(k, POWERS[k]?.name ?? k, d.p === k)).join('')}</select> ${pick('do', 'spot', `at ${secWord(sectorAtP(d))}`)}`
   else if (d.k === 'job') dp = pick('do', 'spot', `nearest ${secWord(sectorAtP(d))}`)
-  else if (d.k === 'bot') dp = `<select data-f="style">${(['commander', 'army', 'grunts'] as BotStyle[]).map(k => opt(k, BOT_SHORT[k], d.style === k)).join('')}</select>`
+  else if (d.k === 'bot') dp = `<select data-f="style">${BOT_STYLES.map(k => opt(k, BOT_SHORT[k], botStyle(d.style) === k)).join('')}</select>`
   return `<div class="step ${planPick?.step === i ? 'picking' : ''}" data-i="${i}">
     <div class="sh"><b>${i + 1}</b><span class="went" data-went="${i}"></span><span class="sp"></span><button data-mv="${i}:-1" ${i === 0 ? 'disabled' : ''} aria-label="Move up">↑</button><button data-mv="${i}:1" ${i === n - 1 ? 'disabled' : ''} aria-label="Move down">↓</button><button data-del="${i}" aria-label="Delete step">✕</button></div>
     <div class="sl"><span class="lb">When</span><select data-part="when">${WHEN_KINDS.map(([k, l]) => opt(k, l, w.k === k)).join('')}</select><span class="pp" data-pp="when">${wp}</span></div>

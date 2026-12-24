@@ -7,7 +7,8 @@ import { AIM_MIN, Sim } from '../src/sim/sim'
 import { dist } from '../src/sim/geom'
 import type { Unit } from '../src/sim/types'
 import { arena, place, run } from './helpers'
-import { inTargetLength, measuredTier } from '../src/sim/difficulty'
+import { Bot, type BotStyle } from '../src/bot/bot'
+import { fairReserves, inTargetLength, measuredTier } from '../src/sim/difficulty'
 import { sectorName } from '../src/sim/sectors'
 
 const KINDS = Object.keys(STATS.units) as UnitKind[]
@@ -738,11 +739,29 @@ describe('Objectives', () => {
 
 describe('Mission difficulty (for Matt and Claude, never shown to players)', () => {
   const bar = STATS.difficulty.winBar
-  it(`a mission is Easy if the riflemen-only bot wins ${bar * 100}% of games, Medium if it takes the all-units bot, Hard if it takes units and powers`, () => {
-    expect(measuredTier({ grunts: bar, army: 1, commander: 1 })).toBe('easy')
-    expect(measuredTier({ grunts: bar - 0.01, army: bar, commander: 1 })).toBe('medium')
-    expect(measuredTier({ grunts: 0, army: bar - 0.01, commander: bar })).toBe('hard')
-    expect(measuredTier({ grunts: 0, army: 0, commander: bar - 0.01 })).toBe('too hard')
+  it(`a mission is Easy if the relaxed bot (orders every ${STATS.difficulty.orderEvery.relaxed} s) wins ${bar * 100}% of games, Medium if it takes the steady bot (every ${STATS.difficulty.orderEvery.steady} s), Hard if it takes the commander`, () => {
+    expect(measuredTier({ relaxed: bar, steady: 1, commander: 1 })).toBe('easy')
+    expect(measuredTier({ relaxed: bar - 0.01, steady: bar, commander: 1 })).toBe('medium')
+    expect(measuredTier({ relaxed: 0, steady: bar - 0.01, commander: bar })).toBe('hard')
+    expect(measuredTier({ relaxed: 0, steady: 0, commander: bar - 0.01 })).toBe('too hard')
+  })
+  it('the bots differ only in how often they give orders', () => {
+    const looks = (style: BotStyle) => {
+      const sim = arena(); let n = 0
+      const seen = sim.khakiSquads.bind(sim), bot = new Bot(sim, style)
+      sim.khakiSquads = () => { n++; return seen() }
+      for (let k = 0; k <= 240; k++) { sim.t = k / 2; const was = n; bot.think(); if (n > was) n = was + 1 }
+      return n
+    }
+
+    expect(looks('commander')).toBe(Math.floor(120 / STATS.difficulty.orderEvery.commander) + 1)
+    expect(looks('steady')).toBe(Math.floor(120 / STATS.difficulty.orderEvery.steady) + 1)
+    expect(looks('relaxed')).toBe(Math.floor(120 / STATS.difficulty.orderEvery.relaxed) + 1)
+  })
+  it('fair reserves cover 9 of 10 wins plus a fifth to spare, rounded up to the next 5', () => {
+    expect(fairReserves([10, 20, 20, 30, 30, 30, 40, 40, 50, 95])).toBe(60)
+    expect(fairReserves([0, 0])).toBe(10)
+    expect(fairReserves([])).toBe(null)
   })
   it(`a win should take ${STATS.difficulty.winTime[0] / 60} to ${STATS.difficulty.winTime[1] / 60} minutes`, () => {
     const [lo, hi] = STATS.difficulty.winTime

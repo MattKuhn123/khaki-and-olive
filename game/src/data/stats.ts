@@ -231,10 +231,11 @@ export const STATS = {
   threatCall: { sameKind: 20, anyKind: 6 },
 
   // ---------------- Mission difficulty (for Matt and Claude, never shown to players) ----------------
-  // A mission is Easy if the riflemen-only bot wins it, Medium if it takes the all-units bot,
-  // Hard if it takes the all-units-and-powers bot. "Wins" = at least `winBar` of its games.
+  // The bots play every mission as it is, with its own squads and powers, and differ only in how often they give
+  // orders: every `orderEvery` seconds. A mission is Easy if the relaxed bot wins it, Medium if it takes the steady
+  // bot, Hard if it takes the commander, who never looks away. "Wins" = at least `winBar` of its games.
   // winTime: how long a win should take, in seconds (5 to 10 minutes).
-  difficulty: { winBar: 0.8, winTime: [300, 600] as [number, number] },
+  difficulty: { winBar: 0.8, orderEvery: { relaxed: 40, steady: 15, commander: 0.5 }, winTime: [300, 600] as [number, number] },
 
   // ---------------- Support powers ----------------
   // timer powers recharge on `cooldown`; cp powers cost command points.

@@ -213,6 +213,11 @@ Regenerate with `npm run rulebook`.
 - ✓ A lying gunner seen side-on has his far arm behind his torso
 - ✓ A standing rifleman seen side-on has his near leg in front of his torso
 
+## Films in the Theater
+
+- ✓ Lists each chapter's opening that still exists, open once its chapter is
+- ✓ Lists every ground's losing film in the order the campaign reaches it, open with the first chapter on that ground
+
 ## Mission triggers: the building blocks every mission script is made of
 
 - ✓ After: fires once, that many seconds into the mission
@@ -357,6 +362,12 @@ Regenerate with `npm run rulebook`.
 - ✓ No line is empty, and every blank the lab offers has a sample and a word of help
 - ✓ Blanks are filled by name; one the game does not give is left as it is
 - ✓ The game says what the file says: reword a line and the radio and map words change with it
+
+## Films after a lost battle
+
+- ✓ Army men: every ground has its own film and its own words from HQ, spoken before the film ends
+- ✓ Cobalt & Crimson: every ground has its own film and its own words from HQ, spoken before the film ends
+- ✓ The ground a mission names is one with a film
 
 ## Rivers, lakes, fords and bridges
 
@@ -830,7 +841,9 @@ Regenerate with `npm run rulebook`.
 
 ## Mission difficulty (for Matt and Claude, never shown to players)
 
-- ✓ A mission is Easy if the riflemen-only bot wins 80% of games, Medium if it takes the all-units bot, Hard if it takes units and powers
+- ✓ A mission is Easy if the relaxed bot (orders every 40 s) wins 80% of games, Medium if it takes the steady bot (every 15 s), Hard if it takes the commander
+- ✓ The bots differ only in how often they give orders
+- ✓ Fair reserves cover 9 of 10 wins plus a fifth to spare, rounded up to the next 5
 - ✓ A win should take 5 to 10 minutes
 
 ## The game keeps olive as steps

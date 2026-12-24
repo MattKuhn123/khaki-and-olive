@@ -1,6 +1,6 @@
 // Balance report: the bots play every mission many times and we summarise.
-// Each mission is played by three bots, one per difficulty toolkit (riflemen only; all units;
-// all units and powers), and the report says which tier the mission really is.
+// Each mission is played by three bots that give orders at different paces (relaxed, steady,
+// commander), and the report says which tier the mission really is.
 // It also writes src/data/measured.ts, which the campaign lab reads to badge each mission.
 // Usage: npm run balance -- [games per style, default 12]
 // The games are dealt out over this computer's processors. The Balance check Action deals them out over
@@ -14,9 +14,9 @@ import { fileURLToPath } from 'node:url'
 import { STATS } from '../data/stats'
 import { allMissions } from '../missions'
 import { fmtT } from '../sim/report'
-import { inTargetLength, measuredTier, TIER_LABEL, TOOLKIT, TOOLKIT_LABEL } from '../sim/difficulty'
+import { BOT_LABEL, fairReserves, inTargetLength, measuredTier, TIER_BOT, TIER_LABEL } from '../sim/difficulty'
 import type { Measured } from '../data/measured'
-import { runBotGame, type BotStyle, type GameResult } from './bot'
+import { BOT_STYLES, runBotGame, type BotStyle, type GameResult } from './bot'
 import { duelReport } from './duel'
 
 const args = process.argv.slice(2)
@@ -25,7 +25,7 @@ const share = (v?: string) => { const m = /^(\d+)\/(\d+)$/.exec(v ?? '1/1'); if 
 const [machine, machines] = share(flag('--machine')), hand = flag('--hand'), out = flag('--out'), from = flag('--from')
 const n = Number(args[0] ?? 12)
 if (!(n >= 1)) throw new Error('Games per style must be a number.')
-const styles: BotStyle[] = ['grunts', 'army', 'commander']
+const styles = BOT_STYLES.slice().reverse()
 type Played = GameResult & { mission: string }
 
 // one hand (a process of its own): every so-many-th game, so each hand gets a bit of every mission
@@ -53,8 +53,8 @@ if (played.length !== want) throw new Error(`Expected ${want} games, found ${pla
 
 const D = STATS.difficulty
 const lines: string[] = ['# Balance report', '', `${n} bot games per play style per mission. Numbers come from \`src/data/stats.ts\`.`, '']
-lines.push(`Each mission is played by three bots, one per difficulty toolkit. A mission's measured tier is the first toolkit that wins at least ${D.winBar * 100}% of its games: Easy = ${TOOLKIT_LABEL.grunts.toLowerCase()}, Medium = ${TOOLKIT_LABEL.army.toLowerCase()}, Hard = ${TOOLKIT_LABEL.commander.toLowerCase()}. Wins should take ${fmtT(D.winTime[0])} to ${fmtT(D.winTime[1])}.`, '')
-const summary: string[] = ['## Difficulty', '', '| Mission | Meant to be | Bots say | Win length with its toolkit |', '|---|---|---|---|']
+lines.push(`Each mission is played by three bots, with its own squads and powers. They differ only in how often they give orders. A mission's measured tier is the slowest bot that wins at least ${D.winBar * 100}% of its games: Easy = ${BOT_LABEL.relaxed}, Medium = ${BOT_LABEL.steady}, Hard = ${BOT_LABEL.commander}. Wins should take ${fmtT(D.winTime[0])} to ${fmtT(D.winTime[1])}. Fair reserves: what the bot for the tier the mission is meant to be used up in 9 of 10 wins, plus a fifth.`, '')
+const summary: string[] = ['## Difficulty', '', '| Mission | Meant to be | Bots say | Win length with that bot | Reserves | Fair reserves |', '|---|---|---|---|---|---|']
 const measured: Record<string, Measured> = {}
 const body: string[] = []
 for (const mission of allMissions()) {
@@ -73,14 +73,16 @@ for (const mission of allMissions()) {
   }
   body.push('')
   const tier = measuredTier(win)
-  const t = tier === 'too hard' ? undefined : winTime[TOOLKIT[tier]]
-  measured[mission.id] = { tier, win: { grunts: win.grunts ?? 0, army: win.army ?? 0, commander: win.commander ?? 0 }, ...(t ? { winTime: Math.round(t) } : {}) }
+  const t = tier === 'too hard' ? undefined : winTime[TIER_BOT[tier]]
+  measured[mission.id] = { tier, win: { relaxed: win.relaxed ?? 0, steady: win.steady ?? 0, commander: win.commander ?? 0 }, ...(t ? { winTime: Math.round(t) } : {}) }
   const meant = mission.tier ? TIER_LABEL[mission.tier] : 'not set'
+  // reserves for the pace it's meant for (or plays like, when that isn't set)
+  const pace = TIER_BOT[mission.tier ?? (tier === 'too hard' ? 'hard' : tier)], have = mission.reserves ?? STATS.reserves.start
+  const fair = fairReserves(played.filter(r => r.mission === mission.id && r.style === pace && r.result === 'win').map(r => have - r.reservesLeft))
   const ok = !mission.tier ? '' : mission.tier === tier ? ' ✓' : ' ✗'
-  summary.push(`| ${mission.name} | ${meant} | ${TIER_LABEL[tier]}${ok} | ${t ? `${fmtT(t)}${inTargetLength(t) ? '' : ' (outside target)'}` : 'n/a'} |`)
+  summary.push(`| ${mission.name} | ${meant} | ${TIER_LABEL[tier]}${ok} | ${t ? `${fmtT(t)}${inTargetLength(t) ? '' : ' (outside target)'}` : 'n/a'} | ${have} | ${fair ?? 'n/a'} |`)
 }
 lines.push(...summary, '', ...body)
-lines.push('`grunts` only ever uses riflemen, no specials and no powers. `army` calls every special but uses no powers. `commander` plays the triangle and the standard powers.', '')
 lines.push('## Triangle duels', '', 'Even-cost fights in open desert, 40 seeds each. Counters should be harsh: the counter wins nearly every time (about 95%).', '')
 const duel = duelReport(40)
 lines.push(...duel.lines)
@@ -94,9 +96,9 @@ import type { Tier } from '../sim/difficulty'
 
 export interface Measured {
   tier: Tier | 'too hard'
-  /** win rate of each toolkit's bot, 0..1 */
-  win: { grunts: number; army: number; commander: number }
-  /** average length of a win with the measured tier's toolkit, in seconds */
+  /** win rate of each bot, 0..1 */
+  win: { relaxed: number; steady: number; commander: number }
+  /** average length of a win with the measured tier's bot, in seconds */
   winTime?: number
 }
 

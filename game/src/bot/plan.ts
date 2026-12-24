@@ -10,7 +10,7 @@ import { hasEngineers } from '../sim/jobs'
 import { inSector, sectorName } from '../sim/sectors'
 import { orders } from '../sim/replay'
 import type { Squad } from '../sim/types'
-import { Bot, type BotStyle } from './bot'
+import { Bot, BOT_STYLES, type BotStyle } from './bot'
 
 /** When a step goes. */
 export type When =
@@ -62,6 +62,9 @@ export interface Plan {
   autoRifles?: boolean
   steps: Step[]
 }
+
+/** Plans saved before 2026-12-24 can name bots that are gone (riflemen only, no powers): the commander plays on instead. */
+export const botStyle = (k: string): BotStyle => BOT_STYLES.includes(k as BotStyle) ? k as BotStyle : 'commander'
 
 /** The squads a step's order is for, among the live ones on the field. */
 export function squadsFor(sim: Sim, who: Who): Squad[] {
@@ -149,7 +152,7 @@ export class PlanBot {
       return this.called[i] >= d.n || s.reserves < s.costOf(d.what)
     }
     if (d.k === 'power') return s.powerReady(d.p) && orders.power(s, d.p, { x: d.x, y: d.y }, d.tx != null && d.ty != null ? { x: d.tx, y: d.ty } : undefined)
-    if (d.k === 'bot') { this.bot = new Bot(s, d.style); this.bot.think(); return true }
+    if (d.k === 'bot') { this.bot = new Bot(s, botStyle(d.style)); this.bot.think(); return true }
     const qs = squadsFor(s, st.who)
     if (!qs.length) return false
     for (const q of qs) this.give(q, d)
@@ -181,7 +184,7 @@ export function stepWords(st: Step, at: { point: (id: string) => string; sector:
     : w.k === 'seen' ? `When olive is seen in ${sectorName(w)}` : w.k === 'hold' ? `When we hold ${at.point(w.id)}` : w.k === 'targets' ? `When ${w.n} target${w.n === 1 ? '' : 's'} are down`
     : w.k === 'freed' ? 'When the cut-off allies are free' : w.k === 'wave' ? `When olive wave ${w.n} comes` : `When ${w.n} of our squads are wiped out`
   const what = d.k === 'attack' || d.k === 'defend' ? `${d.k} ${sectorName(d)}` : d.k === 'escort' ? 'escort the nearest tank or truck'
-    : d.k === 'call' ? `call in ${d.n} × ${d.what === 'rifles' ? 'riflemen' : STATS.specials[d.what]?.label ?? d.what}` : d.k === 'power' ? `${POWERS[d.p]?.name ?? d.p} on ${at.sector(d)}` : d.k === 'job' ? 'engineer job' : d.k === 'bot' ? `hand over to the ${d.style} bot` : ''
+    : d.k === 'call' ? `call in ${d.n} × ${d.what === 'rifles' ? 'riflemen' : STATS.specials[d.what]?.label ?? d.what}` : d.k === 'power' ? `${POWERS[d.p]?.name ?? d.p} on ${at.sector(d)}` : d.k === 'job' ? 'engineer job' : d.k === 'bot' ? `hand over to the ${botStyle(d.style)} bot` : ''
   return `${when} · ${needsWho(d) ? whoWords(st.who) + ' · ' : ''}${what}`
 }
 export function whoWords(who: Who): string {

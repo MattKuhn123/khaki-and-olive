@@ -657,8 +657,6 @@ describe('Whole games', () => {
   it('a bot that plays the triangle plays Operation Sandbox (on the test range) through to a win or a loss', () => {
     expect(['win', 'lose']).toContain(runBotGame(sandbox, 1000, 'commander').result)
   })
-  // A riflemen-only win is a bonus, not a rule (Matt, 2026-12-05), and how the grunt bot does next
-  // to the triangle bot is balance: the balance report keeps both as gauges, not as tests.
 })
 
 describe('Reserves: reinforcements arrive on their own', () => {
