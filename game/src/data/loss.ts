@@ -1,22 +1,39 @@
-// The film after a lost battle (Matt 2026-12-24: "just something fun to look at so you didn't feel too bad about
-// losing"). Our side poses for a victory photo too soon; our own flagpole starts a chain of accidents and a water
-// tower lands on the lot of us (Matt: it must be the player's side that is crushed). Played straight, no words but HQ's. It plays on the ground the battle was lost on
-// (ui/loss-film.ts acts it out), before the report; a tap skips it. The defeat tune plays under it.
-import type { Cinematic } from './cinematics'
+// The films after a lost battle (Matt 2026-12-24: "just something fun to look at so you didn't feel too bad about
+// losing"), one for each ground, always with the player's own side coming to grief (Matt: it must be the player's side
+// that loses). Played straight, no words but HQ's. The film of the ground the battle was lost on plays before the report;
+// a tap skips it. The defeat tune plays under it. What happens in each: ui/loss-desert.ts, -swamp, -alpine, -urban.
+import type { Cinematic, CineLine } from './cinematics'
 
 export const LOSS = {
-  /** play it at all; seconds from losing to the film */
+  /** play them at all; seconds from losing to the film */
   on: true,
   delay: 1.6,
-  film: {
-    name: 'Lost battle (the victory photo)',
-    scene: 'lost',
-    title: '',
-    music: '',
-    lines: [
+  /** what HQ says over each film's end */
+  lines: {
+    desert: [
       { at: 9.9, from: 'HQ', text: 'Lieutenant, this is HQ. What was that noise?' },
       { at: 12.3, from: 'HQ', text: 'Never mind. Regroup and hit them again!' },
     ],
+    swamp: [
+      { at: 9.9, from: 'HQ', text: 'Lieutenant, this is HQ. How deep is that water?' },
+      { at: 12.3, from: 'HQ', text: 'Never mind. Regroup and hit them again!' },
+    ],
+    alpine: [
+      { at: 10.3, from: 'HQ', text: 'Lieutenant, this is HQ. We lost sight of you.' },
+      { at: 12.5, from: 'HQ', text: 'Never mind. Regroup and hit them again!' },
+    ],
+    urban: [
+      { at: 9.2, from: 'HQ', text: 'Lieutenant, this is HQ. Did you get the building?' },
+      { at: 12.4, from: 'HQ', text: 'Never mind. Regroup and hit them again!' },
+    ],
+  } as Record<string, CineLine[]>,
+  /** what every one of them shares */
+  film: {
+    name: 'Lost battle',
+    scene: 'lost',
+    title: '',
+    music: '',
+    lines: [],
     chapterAt: 15,
     seconds: 15.2,
     typing: 32,
