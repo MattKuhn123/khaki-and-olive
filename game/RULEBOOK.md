@@ -1160,7 +1160,7 @@ Regenerate with `npm run rulebook`.
 
 - ✓ A map plays the song it names; with none named, Theme 1: the ground never picks the song
 - ✓ No two maps play the same song
-- ✓ A skirmish plays a song named for its ground, the same one every time for a code
+- ✓ A skirmish plays a song from an operation on the same ground, the same one every time for a code
 - ✓ A song that has been taken out never means silence: the map falls back to Theme 1, then the first song there is
 - ✓ Every map and the title screen resolve to a song in the list
 

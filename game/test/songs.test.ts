@@ -56,12 +56,12 @@ describe('The soundtrack: which song plays', () => {
     const songs = MAPS.custom.map(m => m.music)
     expect(new Set(songs).size, 'no song twice').toBe(songs.length)
   })
-  it('a skirmish plays a song named for its ground, the same one every time for a code', () => {
+  it('a skirmish plays a song from an operation on the same ground, the same one every time for a code', () => {
     for (const biome of ['desert', 'alpine', 'swamp', 'urban'] as const) {
       const heard = new Set<string>()
       for (let n = 1; n <= 6; n++) {
         const id = skirmishMap({ biome, n }).music!
-        expect(THEMES[id].name.toLowerCase().startsWith(biome), id).toBe(true)
+        expect(MAPS.custom.some(m => m.biome === biome && m.music === id), id).toBe(true)
         if (n === 1) expect(skirmishMap({ biome, n }).music).toBe(id)
         heard.add(id)
       }

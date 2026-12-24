@@ -207,7 +207,7 @@ export const MAPS: { custom: CustomMap[] } = {
       sub: 'Dry wadi crossing',
       biome: 'desert',
       time: 'sunset',
-      music: 'theme1',
+      music: 'joshuaJericho',
       intel: 'spoon',
       size: { w: 900, h: 3000 },
       // everyday objects, scenery only (world bible: relics + wrong-sized landscape)
@@ -554,7 +554,7 @@ export const MAPS: { custom: CustomMap[] } = {
       sub: 'Alpine pass',
       biome: 'alpine',
       time: 'noon',
-      music: 'theme2',
+      music: 'strasbourgeoise',
       intel: 'thumbtack',
       size: { w: 1500, h: 950 },
       // everyday objects, scenery only (world bible: relics + wrong-sized landscape)
@@ -728,7 +728,7 @@ export const MAPS: { custom: CustomMap[] } = {
       sub: 'Bayou crossing',
       biome: 'swamp',
       time: 'sunset',
-      music: 'ironColumn',
+      music: 'foggyDew',
       intel: 'pencil',
       size: { w: 1500, h: 950 },
       // everyday objects, scenery only (world bible: relics + wrong-sized landscape)
@@ -828,7 +828,7 @@ export const MAPS: { custom: CustomMap[] } = {
       sub: 'The ford',
       biome: 'swamp',
       time: 'dusk',
-      music: 'swamp5',
+      music: 'kalinaMalina',
       intel: 'mug',
       size: { w: 2400, h: 1600 },
       props: [
@@ -973,7 +973,7 @@ export const MAPS: { custom: CustomMap[] } = {
       sub: 'Canal town',
       biome: 'urban',
       time: 'noon',
-      music: 'theme4',
+      music: 'minstrelBoy',
       intel: 'key',
       size: { w: 1500, h: 950 },
       // everyday objects, scenery only (world bible: relics + wrong-sized landscape)
@@ -1119,7 +1119,7 @@ export const MAPS: { custom: CustomMap[] } = {
       sub: 'Oil fields',
       biome: 'desert',
       time: 'noon',
-      music: 'desert2',
+      music: 'overTheHills',
       intel: 'clothespin',
       size: { w: 2400, h: 1600 },
       props: [{ k: 'clothespin', x: 940, y: 1430, r: 110, a: -30 }], // the Intel object (see data/intel.ts)
@@ -1262,7 +1262,7 @@ export const MAPS: { custom: CustomMap[] } = {
       sub: 'Road race',
       biome: 'desert',
       time: 'noon',
-      music: 'desert5',
+      music: 'johnnyMarching',
       intel: 'fork',
       size: { w: 2400, h: 1600 },
       props: [
@@ -1400,7 +1400,7 @@ export const MAPS: { custom: CustomMap[] } = {
       sub: 'Village',
       biome: 'urban',
       time: 'sunset',
-      music: 'urban2',
+      music: 'charlieDarling',
       intel: 'screw',
       size: { w: 2400, h: 1600 },
       props: [{ k: 'screw', x: 1891, y: 1301, r: 121, a: -22 }], // the Intel object (see data/intel.ts)
@@ -1562,7 +1562,7 @@ export const MAPS: { custom: CustomMap[] } = {
       sub: 'Bayou bridge',
       biome: 'swamp',
       time: 'dusk',
-      music: 'swamp4',
+      music: 'oroSeDoBheatha',
       intel: 'spool',
       size: { w: 2400, h: 1600 },
       props: [{ k: 'spool', x: 1538, y: 1398, r: 88, a: 8 }], // the Intel object (see data/intel.ts)
@@ -1734,7 +1734,7 @@ export const MAPS: { custom: CustomMap[] } = {
       sub: 'Wire belt',
       biome: 'alpine',
       time: 'sunset',
-      music: 'song-song-7',
+      music: 'scotsWhaHae',
       intel: 'paperclip',
       size: { w: 2400, h: 1600 },
       props: [{ k: 'paperclip', x: 2181, y: 1091, r: 121, a: 28 }], // the Intel object (see data/intel.ts)
@@ -1906,7 +1906,7 @@ export const MAPS: { custom: CustomMap[] } = {
       sub: 'Steel ring',
       biome: 'desert',
       time: 'noon',
-      music: 'desert3',
+      music: 'menOfHarlech',
       intel: 'nut',
       size: { w: 2400, h: 1600 },
       props: [{ k: 'nut', x: 1427, y: 647, r: 77, a: 0 }], // the Intel object (see data/intel.ts)
@@ -2149,7 +2149,7 @@ export const MAPS: { custom: CustomMap[] } = {
       sub: 'Causeway',
       biome: 'swamp',
       time: 'noon',
-      music: 'swamp2',
+      music: 'battleOfAughrim',
       intel: 'comb',
       size: { w: 2400, h: 1600 },
       props: [{ k: 'comb', x: 1641, y: 181, r: 121, a: 20 }], // the Intel object (see data/intel.ts)
@@ -2315,7 +2315,7 @@ export const MAPS: { custom: CustomMap[] } = {
       sub: 'Steel in the pass',
       biome: 'alpine',
       time: 'night',
-      music: 'alpine4',
+      music: 'brianBoru',
       intel: 'dice',
       size: { w: 2400, h: 1600 },
       props: [{ k: 'dice', x: 1136, y: 406, r: 66, a: 0 }], // the Intel object (see data/intel.ts)
@@ -2484,7 +2484,7 @@ export const MAPS: { custom: CustomMap[] } = {
       sub: 'Ravine ford',
       biome: 'desert',
       time: 'dusk',
-      music: 'desert4',
+      music: 'battleCry',
       intel: 'funnel',
       size: { w: 2400, h: 1600 },
       props: [{ k: 'funnel', x: 220, y: 470, r: 110, a: 5 }], // the Intel object (see data/intel.ts)
@@ -2655,7 +2655,7 @@ export const MAPS: { custom: CustomMap[] } = {
       sub: 'House to house',
       biome: 'urban',
       time: 'dusk',
-      music: 'urban3',
+      music: 'marseillaise',
       intel: 'thimble',
       size: { w: 2400, h: 1600 },
       props: [{ k: 'thimble', x: 746, y: 1266, r: 66, a: 0 }], // the Intel object (see data/intel.ts)
@@ -2845,7 +2845,7 @@ export const MAPS: { custom: CustomMap[] } = {
       sub: 'Main bridge',
       biome: 'swamp',
       time: 'sunset',
-      music: 'swamp3',
+      music: 'crossingTheRhine',
       intel: 'hammer',
       size: { w: 2400, h: 1600 },
       props: [{ k: 'hammer', x: 2191, y: 591, r: 121, a: 18 }], // the Intel object (see data/intel.ts)
@@ -3009,7 +3009,7 @@ export const MAPS: { custom: CustomMap[] } = {
       sub: 'The Narrows',
       biome: 'alpine',
       time: 'dusk',
-      music: 'alpine3',
+      music: 'odonnellAbu',
       intel: 'dominoes',
       size: { w: 2400, h: 1600 },
       props: [{ k: 'dominoes', x: 1321, y: 801, r: 121, a: 0 }], // the Intel object (see data/intel.ts)
@@ -3200,7 +3200,7 @@ export const MAPS: { custom: CustomMap[] } = {
       sub: 'The Field',
       biome: 'desert',
       time: 'night',
-      music: 'finale',
+      music: 'battleHymn',
       intel: 'flashlight',
       size: { w: 2400, h: 1600 },
       sectors: { xs: [400, 800, 1200, 1600, 2000], ys: [400, 800, 1200] },
@@ -3460,6 +3460,7 @@ export const MAPS: { custom: CustomMap[] } = {
       sub: 'Road outpost',
       biome: 'desert',
       time: 'sunset',
+      music: 'johnnieCope',
       size: { w: 1400, h: 1100 },
       sectors: { xs: [350, 700, 1050], ys: [370, 730] },
       lines: [
@@ -3542,7 +3543,7 @@ export const MAPS: { custom: CustomMap[] } = {
       sub: 'King of the hill',
       biome: 'alpine',
       time: 'noon',
-      music: 'theme3',
+      music: 'kingButCharlie',
       size: { w: 2400, h: 1600 },
       sectors: { xs: [480, 900, 1480, 1960], ys: [540, 1030, 1270] },
       lines: [

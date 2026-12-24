@@ -13,7 +13,7 @@
 //
 // Whether a code is winnable is measured by the bots ahead of time (scripts/skirmish-check.ts):
 // the Random button only deals codes in src/data/skirmish-codes.ts.
-import { forceMen, legacyMen, type Biome, type CustomMap, type GarrisonSpec, type ManSpec, type OliveStep, type PaintArea, type PaintLine, type Crossing, type TargetSpec } from '../data/maps'
+import { forceMen, legacyMen, MAPS, type Biome, type CustomMap, type GarrisonSpec, type ManSpec, type OliveStep, type PaintArea, type PaintLine, type Crossing, type TargetSpec } from '../data/maps'
 import { TIMES, type TimeOfDay } from '../data/biomes'
 import { STATS, type PowerId } from '../data/stats'
 import { THEMES } from '../data/songs'
@@ -145,9 +145,9 @@ const placeNames: Record<Biome, () => string> = { desert: () => ut('skNames.plac
 const pointNames: Record<Biome, () => string> = { desert: () => ut('skNames.pointsDesert'), alpine: () => ut('skNames.pointsAlpine'), swamp: () => ut('skNames.pointsSwamp'), urban: () => ut('skNames.pointsUrban') }
 
 // ---------------- the map maker ----------------
-/** A song named for the ground, picked by the code (not the map's own dice, so layouts stay as they are). */
+/** A song from one of the operations fought on this ground, picked by the code (not the map's own dice, so layouts stay as they are). */
 function skirmishSong(c: SkCode): string | undefined {
-  const songs = Object.keys(THEMES).filter(id => THEMES[id].name.toLowerCase().startsWith(c.biome))
+  const songs = MAPS.custom.filter(m => m.biome === c.biome && m.music && THEMES[m.music]).map(m => m.music!)
   return songs[hash(biomeNo(c.biome), c.n, 31) % songs.length]
 }
 
