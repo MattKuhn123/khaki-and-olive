@@ -7,6 +7,16 @@
 /* ---------- console: glass screens, cut corners, glow ---------- */
 [data-panel="console"]{--glow:color-mix(in srgb,var(--pencil-k) 45%,transparent);--glow-o:color-mix(in srgb,var(--pencil-o) 45%,transparent);--cut:14px}
 [data-panel="console"] .radio div.cue b{color:inherit}
+/* dark paper: the radio stamps and other small marks need brighter inks than the ones made for cream paper */
+[data-panel="console"]{--soft-green:color-mix(in srgb,var(--pencil-k) 45%,var(--alert));--soft-orange:color-mix(in srgb,var(--pencil-o) 35%,var(--alert))}
+[data-panel="console"] .radio .k-contact{color:var(--soft-orange)}
+[data-panel="console"] .radio .k-arrive{color:var(--soft-green)}
+[data-panel="console"] .radio .k-good{color:var(--alert)}
+[data-panel="console"] .radio div.act,[data-panel="console"] .radio div.act b,[data-panel="console"] .radio div.act .k-alert{color:var(--ink);--rk-cut:var(--pencil-o)}
+[data-panel="console"] .thstamp.win,[data-panel="console"] .setlist .codechips button.code.helpful{color:var(--soft-green)}
+[data-panel="console"] .thstamp.lose{color:var(--pencil-o)}
+[data-panel="console"] .setlist .codechips button.code.chaotic{color:var(--soft-orange)}
+[data-panel="console"] .iosealed{color:var(--pencil-k)}
 [data-panel="console"] #ms.dossier,[data-panel="console"] #brief.dossier,[data-panel="console"] #qm.dossier,[data-panel="console"] .modal.dossier{background:
   linear-gradient(color-mix(in srgb,var(--pencil-k) 7%,transparent) 1px,transparent 1px) 0 0/24px 24px,
   linear-gradient(90deg,color-mix(in srgb,var(--pencil-k) 7%,transparent) 1px,transparent 1px) 0 0/24px 24px,
