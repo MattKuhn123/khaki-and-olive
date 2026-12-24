@@ -8,6 +8,8 @@ export const LOSS = {
   /** play them at all; seconds from losing to the film */
   on: true,
   delay: 1.6,
+  /** what each is called in the Theater */
+  names: { desert: 'The victory photo', swamp: 'The raft', alpine: 'The snowball', urban: 'The wrong building' } as Record<string, string>,
   /** what HQ says over each film's end */
   lines: {
     desert: [

@@ -25,6 +25,7 @@ const PATH = (() => {
 
 export const CITY: Act = {
   look: { far: '#454a6c', near: '#181a30', stone: '#0f1122', dust: '150,156,196' },
+  still: 2.7,
   cues: [
     [0.6, 'charge', 0.5, 44], [T.on, 'shieldUp', 1, 60], ...T.shots.flatMap((t): [number, string, number, number][] => [[t, 'rifleFoe', 0.7, 44], [t + 0.12, 'shield', 0.8, 44]]),
     [T.fire, 'rocket', 1.1, 44], ...PATH.slice(1, -1).map((p, i): [number, string, number, number] => [p.t, 'shield', 0.55 + i * 0.05, 44]),

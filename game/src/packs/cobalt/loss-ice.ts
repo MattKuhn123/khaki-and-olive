@@ -16,6 +16,7 @@ const BLOCK = { w: 268, h: 176 }
 
 export const ICE: Act = {
   look: { far: '#d5ecfb', near: '#6d98cc', stone: '#4a7fb4', dust: '232,246,255' },
+  still: 3.8,
   cues: [
     [0.2, 'engine', 0.3, 44], [T.up1, 'spark', 0.5, 44], [T.up1 + 0.05, 'whoosh', 0.4, 40], [T.up2, 'spark', 0.6, 44], [T.up2 + 0.05, 'whoosh', 0.8, 50], [T.crack, 'spark', 0.8, 44], [T.crack + 0.4, 'spark', 0.9, 44], [T.crack + 0.75, 'boom', 0.25, 30],
     [T.drop, 'boom', 0.9, 70], [T.drop + 0.05, 'whoosh', 1, 60], [T.freeze + 0.2, 'shield', 0.4, 44], [T.frozen, 'shield', 0.6, 44], [T.rise, 'boom', 0.8, 50], [T.rise + 0.05, 'shield', 0.9, 44], [T.push, 'spark', 0.4, 44],

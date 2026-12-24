@@ -5,7 +5,7 @@ import { soundtrack } from './sim/soundtrack'
 import { intelFile, medalsMissing } from './sim/intel'
 import { mountBlueprint, partsToSegments } from './render/blueprint'
 import { BIOMES } from './data/biomes'
-import { AUD, audioInit, cycleLevel, cycleMusic, LEV, MUS, musicAnalyser, musicFadeOut, musicOutro, musicSting, musicStop, musicTheme, musicTick, musicTitle, radioAlarm, radioTag, radioVoice, sfx, toggleSound } from './audio/audio'
+import { AUD, audioInit, cycleLevel, cycleMusic, LEV, MUS, musicAnalyser, musicFadeOut, musicDefeat, musicOutro, musicSting, musicStop, musicTheme, musicTick, musicTitle, radioAlarm, radioTag, radioVoice, sfx, toggleSound } from './audio/audio'
 import { ACT_LABEL, LINES, speaker } from './data/lines'
 import { applyUiText, ut, utHtml } from './data/ui-text'
 import { mountScreenPic } from './ui/screen-pic'
@@ -47,9 +47,11 @@ import { runEnding } from './ui/ending'
 import { applyProgress, clearProgress, exportCode, parseCode as parseBackup } from './sim/progress-code'
 import { briefingFor, drawBriefMap } from './ui/dossier'
 import { applyTitleLook, paintTitleScene, setTitleSettings, stopTitleScene, titleSettings } from './ui/title'
-import { playCinematic, skipCinematic, cinematicPlaying, holdCinematic, stopCinematic } from './ui/cinematic'
+import { filmStill, playCinematic, skipCinematic, cinematicPlaying, holdCinematic, stopCinematic } from './ui/cinematic'
 import { CINEMATICS, type Cinematic } from './data/cinematics'
 import { LOSS } from './data/loss'
+import { LOSS_ACTS } from './data/loss-acts'
+import { filmList } from './sim/films'
 import './ui/dossier.css'
 import './ui/panels.css'
 import './ui/buttons.css'
@@ -507,11 +509,13 @@ function endGame(result: 'win' | 'lose') {
 }
 /** A lost battle plays a short film before its report (data/loss.ts). */
 const lossFilm = () => LOSS.on
-/** The defeat tune is already playing, so the film brings no song of its own and leaves the tune to finish. */
-function playLoss(biome: string, done: () => void) {
+const lossOf = (biome: string): Cinematic => ({ ...LOSS.film, scene: `lost-${biome}`, lines: LOSS.lines[biome] ?? LOSS.lines.desert })
+/** The defeat tune is already playing, so the film brings no song of its own and leaves the tune to finish. In the
+ *  Theater (alone) nothing is, so it starts the tune and ends it. */
+function playLoss(biome: string, done: () => void, alone = false) {
   $('cineSkip').textContent = ut('cine.skip')
-  playCinematic($('cine'), { ...LOSS.film, scene: `lost-${biome}`, lines: LOSS.lines[biome] ?? LOSS.lines.desert }, '', '', {
-    music: () => {}, fadeMusic: () => {}, slam: () => {}, cue: sfx, done,
+  playCinematic($('cine'), lossOf(biome), '', '', {
+    music: () => { if (alone) { audioInit(); musicDefeat() } }, fadeMusic: secs => { if (alone) musicFadeOut(secs) }, slam: () => {}, cue: sfx, done,
     voice: (_from, text) => radioVoice('HQ', text, true),
   })
 }
@@ -1106,6 +1110,9 @@ let skOpen = false
 let mrOpen = false
 /** the Theater sheet is open in place of the campaign index */
 let thOpen = false
+/** ...showing its films instead of its battles; the films' little pictures, each painted once */
+let thFilms = false
+const stills = new Map<string, HTMLCanvasElement>()
 /** the Soundtrack sheet is open in place of the campaign index, and the song playing on it */
 let muOpen = false, muPlaying = ''
 /** the Intel sheet is open in place of the campaign index, which file is showing, and the running blueprint viewer */
@@ -1213,14 +1220,41 @@ function renderMedalRoom() {
     + `<div class="sheet-foot"><span>${ut('medals.tapRow')}</span></div>`
   $('msSheet').querySelectorAll<HTMLElement>('.mrrow').forEach(b => b.addEventListener('click', () => { mrRow = mrRow === b.dataset.id ? '' : b.dataset.id!; renderMedalRoom() }))
 }
+/** The Theater's heading, and its switch between battles and films. */
+const thHead = () => `<div class="thhead"><h2 class="stencil camp-h">${ut('theater.title')}</h2><div class="skchips thtabs" role="group">${([['', ut('theater.battles')], ['1', ut('theater.films')]] as const).map(([v, k]) => `<button type="button" class="skchip" data-v="${v}" aria-pressed="${thFilms === !!v}">${k}</button>`).join('')}</div></div>`
+function wireThSwitch() { $('msSheet').querySelectorAll<HTMLElement>('.thtabs .skchip').forEach(b => b.addEventListener('click', () => { thFilms = !!b.dataset.v; renderTheaterSheet() })) }
+/** The Theater's films: every chapter's opening, and every ground's film after a lost battle. A film opens with its chapter (sim/films.ts). */
+function renderFilms() {
+  const L = filmList(CAMPAIGNS, progress().chapters, Object.keys(CINEMATICS), LOSS.on ? Object.keys(LOSS_ACTS) : [], id => missionById(id)?.terrain.biome)
+  const chapter = (c: number) => ut('cine.chapter', { num: roman(c + 1) })
+  const tile = (kind: 'open' | 'loss', f: (typeof L.openings)[number], name: string) => `<button type="button" class="thfilm${f.open ? '' : ' locked'}" data-kind="${kind}" data-id="${f.id}"${f.open ? '' : ' disabled'}><span class="thpic">${f.open ? '' : `🔒<small>${ut('theater.sealedNote', { chapter: chapter(f.chapter) })}</small>`}</span><b class="mrname">${f.open ? name : ut('theater.sealed')}</b></button>`
+  const group = (title: string, tiles: string[]) => (tiles.length ? `<section class="thgroup"><h3 class="tsmall">${title}</h3><div class="thgrid">${tiles.join('')}</div></section>` : '')
+  $('msSheet').innerHTML = `${thHead()}<div class="thfilms">`
+    + group(ut('theater.openings'), L.openings.map(f => tile('open', f, CINEMATICS[f.id].title || CAMPAIGNS[f.chapter].title))) + group(ut('theater.losses'), L.losses.map(f => tile('loss', f, LOSS.names[f.id] ?? ''))) + '</div>'
+    + `<div class="sheet-foot thfoot"><span>${ut('theater.tapFilm')}</span></div>`
+  wireThSwitch()
+  const tiles = [...$('msSheet').querySelectorAll<HTMLElement>('.thfilm:not(.locked)')]
+  for (const b of tiles) b.addEventListener('click', () => (b.dataset.kind === 'loss' ? playLoss(b.dataset.id!, () => {}, true) : playOpening(filmChapter(b.dataset.id!), CINEMATICS[b.dataset.id!])))
+  // the pictures are painted one at a time after the sheet is up, so it opens at once
+  const next = () => {
+    const b = tiles.shift(); if (!b?.isConnected) return
+    const id = b.dataset.id!, loss = b.dataset.kind === 'loss', key = b.dataset.kind + id, had = stills.get(key)
+    if (!had) stills.set(key, loss ? filmStill(lossOf(id), LOSS_ACTS[id].still, 320, 180) : filmStill(CINEMATICS[id], CINEMATICS[id].seconds * 0.55, 320, 180))
+    b.querySelector('.thpic')!.appendChild(stills.get(key)!)
+    if (had) next(); else setTimeout(next, 0)
+  }
+  next()
+}
 /** The Theater: the last few battles, newest first. Tap one to watch it back (view only, fog lifted). A code copies one out or adds one in. */
 function renderTheaterSheet(note = '') {
+  if (thFilms) { renderFilms(); return }
   const rows = theaterRows(theaterList()), stamp = { win: ut('theater.won'), lose: ut('theater.lost'), unfinished: ut('theater.left') }
   const when = (ms: number) => new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-  $('msSheet').innerHTML = `<h2 class="stencil camp-h">${ut('theater.title')}</h2><p class="camp-line">${note || ut('theater.count', { n: rows.length })}</p>`
+  $('msSheet').innerHTML = `${thHead()}<p class="camp-line">${note || ut('theater.count', { n: rows.length })}</p>`
     + (rows.length ? rows.map(r => `<div class="mrrow throw" data-id="${r.id}"><button type="button" class="thplay"><b class="mrname">${r.name.replace(/^Operation\s+/i, '')}</b><span class="thstamp ${r.result}">${stamp[r.result]} · ${fmtT(r.time)}</span></button><span class="thsub">${when(r.saved)}${r.old ? ' · ' + ut('theater.old') : ''}</span><span class="thbtns"><button type="button" class="thcopy">${ut('theater.copy')}</button></span></div>`).join('') : `<p class="camp-line">${ut('theater.empty')}</p>`)
     + `<form class="skcode thcode" id="thForm"><input id="thCode" type="text" autocomplete="off" spellcheck="false" placeholder="${ut('theater.codeHint')}" aria-label="${ut('theater.codeHint')}"><button type="submit">${ut('theater.add')}</button></form>`
     + `<div class="sheet-foot"><span>${ut('theater.tapRow')}</span></div>`
+  wireThSwitch()
   $('msSheet').querySelectorAll<HTMLElement>('.throw').forEach(row => {
     const id = row.dataset.id!, game = () => theaterList().find(r => r.id === id)
     row.querySelector('.thplay')!.addEventListener('click', () => { const g = game(); if (!g || openTheater(g, 'menu') === false) renderTheaterSheet(ut('theater.broken')) })

@@ -197,6 +197,13 @@ export const UI = {
     notCode: 'That is not a battle code.',
     damaged: 'That code is damaged.',
     full: 'No room left on this device.',
+    battles: 'Battles',
+    films: 'Films',
+    openings: 'Chapter openings',
+    losses: 'After a defeat',
+    sealed: '???',
+    sealedNote: 'Opens with {chapter}',
+    tapFilm: 'Tap a film to watch it',
   },
   /** Cheat codes (called code words, so they don't read as save codes): the box in Settings, and the marks that show they are on. */
   cheats: {
