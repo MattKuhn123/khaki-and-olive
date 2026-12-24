@@ -11,7 +11,7 @@ export interface Measured {
   winTime?: number
 }
 
-export const MEASURED_ON = '2026-12-23'
+export const MEASURED_ON = '2026-12-24'
 export const MEASURED: Record<string, Measured> = {
   "sandbox": {
     "tier": "too hard",
@@ -39,14 +39,14 @@ export const MEASURED: Record<string, Measured> = {
     },
     "winTime": 214
   },
-  "c-spillway": {
-    "tier": "medium",
+  "c-highwater": {
+    "tier": "hard",
     "win": {
       "grunts": 0,
-      "army": 0.9166666666666666,
-      "commander": 0.8333333333333334
+      "army": 0.3333333333333333,
+      "commander": 0.9166666666666666
     },
-    "winTime": 279
+    "winTime": 246
   },
   "c-brickyard": {
     "tier": "medium",
@@ -66,14 +66,14 @@ export const MEASURED: Record<string, Measured> = {
     },
     "winTime": 364
   },
-  "c-tripwire": {
+  "c-quickstep": {
     "tier": "medium",
     "win": {
-      "grunts": 0,
+      "grunts": 0.3333333333333333,
       "army": 1,
       "commander": 1
     },
-    "winTime": 387
+    "winTime": 394
   },
   "c-lantern": {
     "tier": "medium",
@@ -181,5 +181,14 @@ export const MEASURED: Record<string, Measured> = {
       "commander": 1
     },
     "winTime": 85
+  },
+  "c-kingpin": {
+    "tier": "medium",
+    "win": {
+      "grunts": 0.4166666666666667,
+      "army": 1,
+      "commander": 1
+    },
+    "winTime": 408
   }
 }
