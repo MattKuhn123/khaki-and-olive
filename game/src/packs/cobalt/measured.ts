@@ -8,34 +8,34 @@ export const MEASURED: Record<string, Measured> = {
   "c-landfall": {
     "tier": "easy",
     "win": {
-      "relaxed": 1,
+      "relaxed": 0.9166666666666666,
       "steady": 1,
       "commander": 1
     },
-    "winTime": 446
+    "winTime": 533
   },
   "c-meteor": {
-    "tier": "easy",
+    "tier": "medium",
     "win": {
-      "relaxed": 1,
+      "relaxed": 0.5,
       "steady": 1,
       "commander": 1
     },
-    "winTime": 547
+    "winTime": 512
   },
   "c-breaker": {
-    "tier": "easy",
+    "tier": "medium",
     "win": {
-      "relaxed": 1,
-      "steady": 1,
-      "commander": 1
+      "relaxed": 0.5833333333333334,
+      "steady": 0.9166666666666666,
+      "commander": 0.9166666666666666
     },
-    "winTime": 390
+    "winTime": 399
   },
   "c-nightwatch": {
     "tier": "easy",
     "win": {
-      "relaxed": 1,
+      "relaxed": 0.8333333333333334,
       "steady": 1,
       "commander": 1
     },
@@ -44,8 +44,8 @@ export const MEASURED: Record<string, Measured> = {
   "c-thinice": {
     "tier": "easy",
     "win": {
-      "relaxed": 1,
-      "steady": 1,
+      "relaxed": 0.9166666666666666,
+      "steady": 0.75,
       "commander": 1
     },
     "winTime": 420
@@ -69,84 +69,84 @@ export const MEASURED: Record<string, Measured> = {
     "winTime": 352
   },
   "c-whiteout": {
-    "tier": "easy",
+    "tier": "medium",
     "win": {
-      "relaxed": 1,
-      "steady": 1,
+      "relaxed": 0.5,
+      "steady": 0.9166666666666666,
       "commander": 1
     },
-    "winTime": 304
+    "winTime": 308
   },
   "c-longline": {
     "tier": "easy",
     "win": {
-      "relaxed": 1,
+      "relaxed": 0.9166666666666666,
       "steady": 1,
       "commander": 1
     },
     "winTime": 420
   },
   "c-decoy": {
-    "tier": "easy",
+    "tier": "medium",
     "win": {
-      "relaxed": 1,
+      "relaxed": 0.5,
       "steady": 0.9166666666666666,
       "commander": 1
     },
-    "winTime": 336
+    "winTime": 244
   },
   "c-lifeline": {
     "tier": "easy",
     "win": {
-      "relaxed": 1,
-      "steady": 1,
+      "relaxed": 0.8333333333333334,
+      "steady": 0.9166666666666666,
       "commander": 1
     },
-    "winTime": 353
+    "winTime": 382
   },
   "c-keystone": {
     "tier": "easy",
     "win": {
-      "relaxed": 1,
-      "steady": 1,
+      "relaxed": 0.9166666666666666,
+      "steady": 0.6666666666666666,
       "commander": 1
     },
-    "winTime": 422
+    "winTime": 443
   },
   "c-doorstep": {
-    "tier": "easy",
+    "tier": "medium",
     "win": {
-      "relaxed": 1,
-      "steady": 1,
+      "relaxed": 0.5833333333333334,
+      "steady": 0.9166666666666666,
       "commander": 1
     },
-    "winTime": 430
+    "winTime": 465
   },
   "c-blackout": {
     "tier": "easy",
     "win": {
       "relaxed": 1,
-      "steady": 1,
-      "commander": 1
+      "steady": 0.9166666666666666,
+      "commander": 0.9166666666666666
     },
-    "winTime": 372
+    "winTime": 428
   },
   "c-exodus": {
     "tier": "easy",
     "win": {
-      "relaxed": 0.9166666666666666,
+      "relaxed": 1,
       "steady": 0.9166666666666666,
       "commander": 1
     },
-    "winTime": 367
+    "winTime": 365
   },
   "c-daybreak": {
-    "tier": "easy",
+    "tier": "hard",
     "win": {
-      "relaxed": 0.8333333333333334,
-      "steady": 1,
-      "commander": 1
+      "relaxed": 0,
+      "steady": 0.5833333333333334,
+      "commander": 0.9166666666666666
     },
-    "winTime": 394
+    "winTime": 276
   }
 }
