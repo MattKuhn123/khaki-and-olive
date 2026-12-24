@@ -50,7 +50,6 @@ import { applyTitleLook, paintTitleScene, setTitleSettings, stopTitleScene, titl
 import { playCinematic, skipCinematic, cinematicPlaying, holdCinematic, stopCinematic } from './ui/cinematic'
 import { CINEMATICS, type Cinematic } from './data/cinematics'
 import { LOSS } from './data/loss'
-import { PACK } from './ui/pack'
 import './ui/dossier.css'
 import './ui/panels.css'
 import './ui/buttons.css'
@@ -506,8 +505,8 @@ function endGame(result: 'win' | 'lose') {
   else setTimeout(() => { $('end').hidden = false }, 1500)
   ui()
 }
-/** A lost battle plays a short film before its report (data/loss.ts). A pack has no such film yet: its men and world are its own. */
-const lossFilm = () => LOSS.on && !PACK
+/** A lost battle plays a short film before its report (data/loss.ts). */
+const lossFilm = () => LOSS.on
 /** The defeat tune is already playing, so the film brings no song of its own and leaves the tune to finish. */
 function playLoss(biome: string, done: () => void) {
   $('cineSkip').textContent = ut('cine.skip')

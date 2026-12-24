@@ -25,6 +25,8 @@ export interface Act {
   /** the picture shakes: when, for how long, how hard; and flashes white: when, for how long, how bright */
   jolts: [number, number, number][]
   flashes: [number, number, number][]
+  /** the ground's colours, where they aren't the army men game's (GROUND) */
+  look?: Ground
   /** paints the ground (a sheet from x -800 to 900, y -110 to 350, already moved so 0,0 is the stage's); left out: bare ground with craters */
   ground?(S: Stage, g: G): void
   /** how far above the stage line that sheet reaches (left out: 110, the horizon): more where buildings stand on it */
