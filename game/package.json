@@ -9,7 +9,7 @@
     "lab": "vite lab",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "balance": "tsx src/bot/balance.ts",
+    "balance": "node --import tsx --import ./scripts/pack-hook.mjs src/bot/balance.ts",
     "rulebook": "node scripts/rulebook.mjs",
     "skirmish": "tsx scripts/skirmish-check.ts",
     "build:pages": "vite build && vite build -c vite.sfx.config.ts && vite build -c vite.units.config.ts && vite build -c vite.hud.config.ts && vite build -c vite.title.config.ts && vite build -c vite.theme.config.ts && vite build -c vite.radio.config.ts && vite build -c vite.menus.config.ts && vite build -c vite.terrain.config.ts && vite build -c vite.powers.config.ts && vite build -c vite.maps.config.ts && vite build -c vite.campaign.config.ts && vite build -c vite.music.config.ts && vite build -c vite.intel.config.ts && vite build -c vite.charity.config.ts"

@@ -3,6 +3,8 @@
 // commander), and the report says which tier the mission really is.
 // It also writes src/data/measured.ts, which the campaign lab reads to badge each mission.
 // Usage: npm run balance -- [games per style, default 12]
+// PACK=<name> npm run balance plays that pack's missions by its own stats (scripts/pack-hook.mjs) and writes
+// src/packs/<name>/measured.ts and balance-report-<name>.md instead.
 // The games are dealt out over this computer's processors. The Balance check Action deals them out over
 // several machines too: `--machine 2/5 --out dir` plays that machine's share and leaves the results in dir,
 // and `--from dir` writes the report from the results gathered there. Same seeds, so the same numbers either way.
@@ -19,6 +21,7 @@ import type { Measured } from '../data/measured'
 import { BOT_STYLES, runBotGame, type BotStyle, type GameResult } from './bot'
 import { duelReport } from './duel'
 
+const pack = (process.env.PACK ?? '').trim()
 const args = process.argv.slice(2)
 const flag = (name: string) => { const i = args.indexOf(name); return i < 0 ? undefined : args.splice(i, 2)[1] }
 const share = (v?: string) => { const m = /^(\d+)\/(\d+)$/.exec(v ?? '1/1'); if (!m || +m[1] < 1 || +m[1] > +m[2]) throw new Error(`Not a share: ${v}`); return [+m[1] - 1, +m[2]] }
@@ -52,7 +55,8 @@ const want = allMissions().length * styles.length * n
 if (played.length !== want) throw new Error(`Expected ${want} games, found ${played.length}.`)
 
 const D = STATS.difficulty
-const lines: string[] = ['# Balance report', '', `${n} bot games per play style per mission. Numbers come from \`src/data/stats.ts\`.`, '']
+const report = `balance-report${pack ? `-${pack}` : ''}.md`, badges = `${pack ? `packs/${pack}` : 'data'}/measured.ts`
+const lines: string[] = [`# Balance report${pack ? ` (${pack})` : ''}`, '', `${n} bot games per play style per mission. Numbers come from \`${pack ? `src/packs/${pack}` : 'src/data'}/stats.ts\`.`, '']
 lines.push(`Each mission is played by three bots, with its own squads and powers. They differ only in how often they give orders. A mission's measured tier is the slowest bot that wins at least ${D.winBar * 100}% of its games: Easy = ${BOT_LABEL.relaxed}, Medium = ${BOT_LABEL.steady}, Hard = ${BOT_LABEL.commander}. Wins should take ${fmtT(D.winTime[0])} to ${fmtT(D.winTime[1])}. Fair reserves: what the bot for the tier the mission is meant to be used up in 9 of 10 wins, plus a fifth.`, '')
 const summary: string[] = ['## Difficulty', '', '| Mission | Meant to be | Bots say | Win length with that bot | Reserves | Fair reserves |', '|---|---|---|---|---|---|']
 const measured: Record<string, Measured> = {}
@@ -83,16 +87,20 @@ for (const mission of allMissions()) {
   summary.push(`| ${mission.name} | ${meant} | ${TIER_LABEL[tier]}${ok} | ${t ? `${fmtT(t)}${inTargetLength(t) ? '' : ' (outside target)'}` : 'n/a'} | ${have} | ${fair ?? 'n/a'} |`)
 }
 lines.push(...summary, '', ...body)
-lines.push('## Triangle duels', '', 'Even-cost fights in open desert, 40 seeds each. Counters should be harsh: the counter wins nearly every time (about 95%).', '')
-const duel = duelReport(40)
-lines.push(...duel.lines)
-console.log(duel.lines.join('\n'))
-writeFileSync(new URL('../../balance-report.md', import.meta.url), lines.join('\n') + '\n')
+// the duels are between the army men game's own three; a pack's enemies are its own
+if (!pack) {
+  lines.push('## Triangle duels', '', 'Even-cost fights in open desert, 40 seeds each. Counters should be harsh: the counter wins nearly every time (about 95%).', '')
+  const duel = duelReport(40)
+  lines.push(...duel.lines)
+  console.log(duel.lines.join('\n'))
+}
+writeFileSync(new URL(`../../${report}`, import.meta.url), lines.join('\n') + '\n')
 // short runs (CI plays 3 games a bot) are too noisy to measure tiers, so only full runs update the badges
-if (n >= 10) writeFileSync(new URL('../data/measured.ts', import.meta.url), `// Written by \`npm run balance\`: the difficulty tier the bots measured for each mission
+if (n >= 10) writeFileSync(new URL(`../${badges}`, import.meta.url), `// Written by \`npm run balance\`: the difficulty tier the bots measured for each mission
 // (see src/sim/difficulty.ts). The campaign lab and the map lab show it next to the tier
 // each mission is meant to be. Don't edit by hand: run the balance report again.
-import type { Tier } from '../sim/difficulty'
+${pack ? `import type { Measured } from '../../data/measured'
+` : `import type { Tier } from '../sim/difficulty'
 
 export interface Measured {
   tier: Tier | 'too hard'
@@ -101,8 +109,8 @@ export interface Measured {
   /** average length of a win with the measured tier's bot, in seconds */
   winTime?: number
 }
-
+`}
 export const MEASURED_ON = '${new Date().toISOString().slice(0, 10)}'
 export const MEASURED: Record<string, Measured> = ${JSON.stringify(measured, null, 2)}
 `)
-console.log(n >= 10 ? '\nWrote game/balance-report.md and src/data/measured.ts' : '\nWrote game/balance-report.md (src/data/measured.ts needs 10+ games a bot)')
+console.log(n >= 10 ? `\nWrote game/${report} and src/${badges}` : `\nWrote game/${report} (src/${badges} needs 10+ games a bot)`)

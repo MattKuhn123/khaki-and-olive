@@ -2,7 +2,7 @@ name: Balance check
 
 # The bots play every mission, dealt out over several machines, so this never blocks a send or a merge.
 # It runs in the background after game changes land on main, or when started by hand (Actions tab ->
-# Balance check -> Run workflow). When done it puts the new src/data/measured.ts and the rebuilt lab pages in
+# Balance check -> Run workflow). When done it puts the new measured.ts files (the game's and each pack's) and the rebuilt lab pages in
 # the game through a "Balance badges" pull request it merges itself (Matt, 2026-12-22), with the full report on it.
 # A running check always finishes; changes that land meanwhile are measured together by one more check after it.
 # Changes that cannot alter a fight (wording, art, music, HUD...) don't start it.
@@ -18,6 +18,7 @@ on:
     paths:
       - 'game/src/**'
       - '!game/src/data/measured.ts'
+      - '!game/src/packs/*/measured.ts'
       - '!game/src/data/briefings.ts'
       - '!game/src/data/hud.ts'
       - '!game/src/data/title.ts'
@@ -75,7 +76,10 @@ jobs:
       - name: Play this machine's share of the games
         env:
           GAMES: ${{ github.event.inputs.games || 12 }}
-        run: npm run balance -- "$GAMES" --machine ${{ matrix.machine }}/5 --out /tmp/games
+        # the army men game, then every pack by its own stats
+        run: |
+          npm run balance -- "$GAMES" --machine ${{ matrix.machine }}/5 --out /tmp/games/base
+          for d in src/packs/*/; do p=$(basename "$d"); PACK=$p npm run balance -- "$GAMES" --machine ${{ matrix.machine }}/5 --out "/tmp/games/$p"; done
       - uses: actions/upload-artifact@v4
         with:
           name: games-${{ matrix.machine }}
@@ -108,11 +112,18 @@ jobs:
         env:
           GAMES: ${{ github.event.inputs.games || 12 }}
         run: |
-          npm run balance -- "$GAMES" --from /tmp/games
+          npm run balance -- "$GAMES" --from /tmp/games/base
           cp balance-report.md /tmp/report.md
-          cp src/data/measured.ts /tmp/measured.ts
-          cat balance-report.md >> "$GITHUB_STEP_SUMMARY"
-          git checkout -- .
+          mkdir -p /tmp/badges/data
+          cp src/data/measured.ts /tmp/badges/data/
+          for d in src/packs/*/; do
+            p=$(basename "$d")
+            PACK=$p npm run balance -- "$GAMES" --from "/tmp/games/$p"
+            { echo; cat "balance-report-$p.md"; } >> /tmp/report.md
+            mkdir -p "/tmp/badges/packs/$p" && cp "$d/measured.ts" "/tmp/badges/packs/$p/"
+          done
+          cat /tmp/report.md >> "$GITHUB_STEP_SUMMARY"
+          git checkout -- . && git clean -fdq src balance-report-*.md
       - name: Merge the badges
         run: |
           git config user.name 'github-actions[bot]'
@@ -128,8 +139,8 @@ jobs:
             done
             git fetch -q origin main
             git checkout -q -f -B "$BRANCH" origin/main
-            cp /tmp/measured.ts src/data/measured.ts
-            if git diff --quiet; then echo "Badges unchanged."; exit 0; fi
+            cp -r /tmp/badges/. src/
+            if [ -z "$(git status --porcelain -- src)" ]; then echo "Badges unchanged."; exit 0; fi
             npm ci > /dev/null
             npm run typecheck
             npm test > /tmp/tests.log 2>&1 || { tail -n 60 /tmp/tests.log; exit 1; }
