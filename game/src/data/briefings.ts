@@ -83,18 +83,16 @@ export const BRIEFINGS: Record<string, Briefing> = {
       { k: 'note', side: 'khaki', x: 900, y: 900, text: 'hold the landing!', size: 48, rot: -4 },
     ],
   },
-  'c-spillway': {
+  'c-highwater': {
     marks: [
-      { k: 'arrow', side: 'khaki', pts: [{ x: 760, y: 820 }, { x: 765, y: 600 }, { x: 760, y: 330 }] },
-      { k: 'arrow', side: 'khaki', pts: [{ x: 700, y: 820 }, { x: 420, y: 620 }, { x: 300, y: 470 }] },
-      { k: 'ring', side: 'olive', x: 760, y: 150, rx: 190, ry: 130 },
-      { k: 'ring', side: 'olive', x: 300, y: 378, rx: 80, ry: 70, dash: 'dash' },
-      { k: 'ring', side: 'olive', x: 588, y: 352, rx: 60, ry: 45 },
-      { k: 'box', side: 'khaki', x: 610, y: 800, w: 300, h: 140 },
-      { k: 'note', side: 'olive', x: 980, y: 90, text: 'BARGES' },
-      { k: 'note', side: 'olive', x: 150, y: 330, text: 'MINES', rot: -4 },
-      { k: 'note', side: 'khaki', x: 900, y: 520, text: 'fix it!', size: 46, rot: -6 },
-      { k: 'note', side: 'khaki', x: 1280, y: 540, text: 'blow it?', size: 44, rot: 4 },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 1080, y: 1330 }, { x: 1075, y: 1100 }, { x: 1080, y: 930 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 1300, y: 1350 }, { x: 2440, y: 1480 }, { x: 2440, y: 480 }, { x: 1500, y: 290 }] },
+      { k: 'ring', side: 'olive', x: 1075, y: 690, rx: 270, ry: 70 },
+      { k: 'note', side: 'olive', x: 790, y: 740, text: 'GUNS', align: 'end', rot: -4 },
+      { k: 'note', side: 'khaki', x: 1190, y: 960, text: 'short, deadly', size: 46, rot: -4 },
+      { k: 'note', side: 'khaki', x: 1560, y: 1420, text: 'long, quiet', size: 46, rot: -4 },
+      { k: 'ring', side: 'olive', x: 660, y: 260, rx: 120, ry: 90, dash: 'dash' },
+      { k: 'box', side: 'khaki', x: 910, y: 1300, w: 340, h: 200 },
     ],
   },
   'c-brickyard': {
@@ -137,19 +135,6 @@ export const BRIEFINGS: Record<string, Briefing> = {
       { k: 'note', side: 'olive', x: 1680, y: 800, text: '5 tanks?', size: 50, rot: -5 },
     ],
   },
-  'c-tripwire': {
-    marks: [
-      { k: 'arrow', side: 'khaki', pts: [{ x: 300, y: 780 }, { x: 650, y: 680 }, { x: 900, y: 600 }] },
-      { k: 'arrow', side: 'khaki', pts: [{ x: 1000, y: 560 }, { x: 1606, y: 244 }, { x: 1900, y: 900 }] },
-      { k: 'arrow', side: 'olive', pts: [{ x: 2420, y: 620 }, { x: 2000, y: 640 }, { x: 1750, y: 660 }] },
-      { k: 'ring', side: 'khaki', x: 1560, y: 840, rx: 160, ry: 560, dash: 'dash' },
-      { k: 'note', side: 'khaki', x: 1250, y: 1460, text: 'OUR MINES', size: 50, rot: -4 },
-      { k: 'note', side: 'khaki', x: 1520, y: 150, text: 'lane', size: 42, rot: -5 },
-      { k: 'ring', side: 'olive', x: 1960, y: 1000, rx: 110, ry: 90 },
-      { k: 'box', side: 'khaki', x: 30, y: 700, w: 340, h: 190 },
-    ],
-  },
-
   'c-lantern': {
     marks: [
       { k: 'arrow', side: 'khaki', pts: [{ x: 2150, y: 800 }, { x: 1550, y: 800 }] },
@@ -274,6 +259,29 @@ export const BRIEFINGS: Record<string, Briefing> = {
       { k: 'note', side: 'khaki', x: 1300, y: 700, text: 'gaps', size: 46, rot: -5, align: 'end' },
     ],
   },
+  'c-quickstep': {
+    marks: [
+      { k: 'arrow', side: 'khaki', pts: [{ x: 960, y: 300 }, { x: 760, y: 620 }, { x: 660, y: 900 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 1140, y: 300 }, { x: 1260, y: 560 }, { x: 1330, y: 800 }] },
+      { k: 'arrow', side: 'olive', pts: [{ x: 2390, y: 1410 }, { x: 2100, y: 1380 }, { x: 2230, y: 600 }, { x: 1720, y: 610 }] },
+      { k: 'ring', side: 'olive', x: 640, y: 1010, rx: 160, ry: 130 },
+      { k: 'note', side: 'khaki', x: 480, y: 780, text: 'beat them here', size: 46, rot: -4 },
+      { k: 'note', side: 'khaki', x: 1180, y: 780, text: 'or hide', size: 46, rot: -5, align: 'end' },
+      { k: 'note', side: 'olive', x: 2020, y: 1340, text: 'columns', size: 50, rot: -4, align: 'end' },
+    ],
+  },
+  'c-kingpin': {
+    marks: [
+      { k: 'arrow', side: 'khaki', pts: [{ x: 420, y: 1290 }, { x: 680, y: 1000 }, { x: 930, y: 840 }] },
+      { k: 'ring', side: 'khaki', x: 1190, y: 770, rx: 300, ry: 230, dash: 'dash' },
+      { k: 'note', side: 'khaki', x: 1010, y: 800, text: 'THE HILL', size: 60, rot: -4 },
+      { k: 'ring', side: 'olive', x: 1210, y: 400, rx: 170, ry: 110 },
+      { k: 'ring', side: 'olive', x: 1580, y: 1150, rx: 170, ry: 120 },
+      { k: 'arrow', side: 'olive', pts: [{ x: 2390, y: 180 }, { x: 1900, y: 300 }, { x: 1510, y: 620 }] },
+      { k: 'note', side: 'olive', x: 1900, y: 420, text: 'they want it too', size: 46, rot: -5 },
+      { k: 'box', side: 'khaki', x: 130, y: 1290, w: 340, h: 190 },
+    ],
+  },
   'c-stampede': {
     marks: [
       { k: 'arrow', side: 'khaki', pts: [{ x: 1150, y: 1560 }, { x: 1150, y: 1100 }, { x: 1150, y: 720 }] },
@@ -306,7 +314,7 @@ export const CAMPAIGNS: Campaign[] = [
       { mission: 'c-turnstile', where: 'Steel ring' },
       { mission: 'sandbox', where: 'Armored Fury' },
       { mission: 'c-gully', where: 'Ravine ford' },
-      { mission: 'c-tripwire', where: 'Minefield' },
+      { mission: 'c-quickstep', where: 'Road race' },
     ] },
   { tab: 'Swamp', title: 'The bayou', line: 'Clear this swamp of hostile forces.', opening: 'swamp',
     slots: [
@@ -314,11 +322,12 @@ export const CAMPAIGNS: Campaign[] = [
       { mission: 'c-boardwalk', where: 'Causeway' },
       { mission: 'c-kingfisher', where: 'Main bridge' },
       { mission: 'c-undertow', where: 'Bayou bridge' },
-      { mission: 'c-spillway', where: 'River barges' },
+      { mission: 'c-highwater', where: 'The ford' },
     ] },
   { tab: 'Alpine', title: 'The high pass', line: 'The mountain road is the only way through. We take it, ridge by ridge.', opening: 'alpine',
     slots: [
       { mission: 'frost', where: 'Convoy over the pass' },
+      { mission: 'c-kingpin', where: 'King of the hill' },
       { mission: 'c-breakwire', where: 'Wire belt' },
       { mission: 'c-stampede', where: 'The Narrows' },
       { mission: 'c-stopwatch', where: 'Steel in the pass' },

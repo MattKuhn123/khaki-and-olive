@@ -59,7 +59,7 @@ export const INTELS: Record<string, Intel> = {
   },
   mug: {
     name: 'OBJECT KILN',
-    tag: 'FOUND: RIVER BARGES · SECTOR E4 · 85 YARDS ACROSS',
+    tag: 'FOUND: THE FORD · SECTOR B4 · 85 YARDS ACROSS',
     guess: 'Fired clay, glazed inside and out, with one loop handle fused to the wall. The bottom holds a dark dried residue: roasted plant matter and traces of sugar. Wall thickness is even to a fraction of an inch all the way round. By every test we have, it is a cup. We have no theory for who drinks from it.',
     parts: [
       { k: 'cyl', x: 0, y: 0, z: 0, r: 35, h: 70 },
@@ -93,7 +93,7 @@ export const INTELS: Record<string, Intel> = {
   },
   fork: {
     name: 'OBJECT CATWALK',
-    tag: 'FOUND: MINEFIELD · SECTOR F4 · 145 YARDS LONG',
+    tag: 'FOUND: LONG ROAD · SECTOR A3 · 145 YARDS LONG',
     guess: 'One piece of stainless steel: a long handle widening to a flat head that splits into four even tines. Every edge is rounded and polished, and no casting seam survives. Residue between the tines tests as cooked starch and animal fat. The proportions match the forks in our own mess kits almost exactly, many times over.',
     parts: [
       { k: 'box', x: 0, y: -20, z: 0, w: 8, h: 80, d: 4 },

@@ -533,7 +533,7 @@ Regenerate with `npm run rulebook`.
 - ✓ Everything sits on the map, and every olive step points at things the map has
 - ✓ Standard issue only picks powers the quartermaster offers
 
-## The game's own maps (whatever the map lab makes of them) › Operation Spillway
+## The game's own maps (whatever the map lab makes of them) › Operation Highwater
 
 - ✓ Loads and plays: nobody has won or lost at the start, and it runs a minute without a hitch
 - ✓ Has a goal: an objective to take or a job to do, and a khaki start
@@ -554,7 +554,7 @@ Regenerate with `npm run rulebook`.
 - ✓ Everything sits on the map, and every olive step points at things the map has
 - ✓ Standard issue only picks powers the quartermaster offers
 
-## The game's own maps (whatever the map lab makes of them) › Operation Tripwire
+## The game's own maps (whatever the map lab makes of them) › Operation Quickstep
 
 - ✓ Loads and plays: nobody has won or lost at the start, and it runs a minute without a hitch
 - ✓ Has a goal: an objective to take or a job to do, and a khaki start
@@ -639,6 +639,13 @@ Regenerate with `npm run rulebook`.
 - ✓ Standard issue only picks powers the quartermaster offers
 
 ## The game's own maps (whatever the map lab makes of them) › Operation Reveille
+
+- ✓ Loads and plays: nobody has won or lost at the start, and it runs a minute without a hitch
+- ✓ Has a goal: an objective to take or a job to do, and a khaki start
+- ✓ Everything sits on the map, and every olive step points at things the map has
+- ✓ Standard issue only picks powers the quartermaster offers
+
+## The game's own maps (whatever the map lab makes of them) › Operation Kingpin
 
 - ✓ Loads and plays: nobody has won or lost at the start, and it runs a minute without a hitch
 - ✓ Has a goal: an objective to take or a job to do, and a khaki start
