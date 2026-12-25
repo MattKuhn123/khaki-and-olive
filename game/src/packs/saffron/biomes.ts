@@ -48,6 +48,8 @@ export interface BiomeLook {
   }
   rocks: { color: string; cap: boolean; capColor: string }
   scrub: { style: ScrubStyle; shadow: string; dark: string; light: string; reeds: boolean; reedColor: string }
+  /** what low cover is built of (left out: sandbags) */
+  ramparts?: 'timber'
   buildings: { openWall: string; openFloor: string; solid: RoofStyle; yardWall: string; yardFloor: string; roofs: string[] }
   camp: { tape: string; label: string; trucks: boolean }
   wash: { outer: string; inner: string }
@@ -78,6 +80,7 @@ export const BIOMES: Record<'desert' | 'alpine' | 'swamp' | 'urban', BiomeLook> 
     },
     rocks: { color: '#8f8c7e', cap: true, capColor: '#7f9a4a99' },
     scrub: { style: 'bush', shadow: '#22301a40', dark: '#3d6428e6', light: '#7fa044bf', reeds: false, reedColor: '#4f7a2fcc' },
+    ramparts: 'timber',
     buildings: {
       openWall: '#cdb98c', openFloor: '#a98a5c',
       solid: 'roof', yardWall: '#cdb98c', yardFloor: '#b89a6a',
@@ -133,6 +136,7 @@ export const BIOMES: Record<'desert' | 'alpine' | 'swamp' | 'urban', BiomeLook> 
     },
     rocks: { color: '#8d9196', cap: true, capColor: '#fafcffd9' },
     scrub: { style: 'pine', shadow: '#283c4633', dark: '#224030e6', light: '#f0f6fabf', reeds: false, reedColor: '#465428cc' },
+    ramparts: 'timber',
     buildings: {
       openWall: '#7a6550', openFloor: '#c9c2b6',
       solid: 'yard', yardWall: '#7a6550', yardFloor: '#f1f4f7',
@@ -188,6 +192,7 @@ export const BIOMES: Record<'desert' | 'alpine' | 'swamp' | 'urban', BiomeLook> 
     },
     rocks: { color: '#7d7a62', cap: false, capColor: '#546834d9' },
     scrub: { style: 'bush', shadow: '#46401e2e', dark: '#3a4e28d9', light: '#6e824699', reeds: true, reedColor: '#465428cc' },
+    ramparts: 'timber',
     buildings: {
       openWall: '#7c6a4c', openFloor: '#8a7d5e',
       solid: 'roof', yardWall: '#b8976a', yardFloor: '#c9a97a',
@@ -243,6 +248,7 @@ export const BIOMES: Record<'desert' | 'alpine' | 'swamp' | 'urban', BiomeLook> 
     },
     rocks: { color: '#8f8b84', cap: false, capColor: '#fafcffd9' },
     scrub: { style: 'bush', shadow: '#46401e2e', dark: '#546238d1', light: '#808c5499', reeds: false, reedColor: '#465428cc' },
+    ramparts: 'timber',
     buildings: {
       openWall: '#8e8679', openFloor: '#9d978a',
       solid: 'roof', yardWall: '#b8976a', yardFloor: '#c9a97a',

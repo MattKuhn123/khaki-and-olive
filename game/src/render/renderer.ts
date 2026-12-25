@@ -2,7 +2,7 @@
 // like puddles, flying plastic men, smoke and sparks, lives here and uses Math.random freely.
 import { SOUNDS } from '../data/sounds'
 import { POWER_STYLES } from '../data/power-styles'
-import { SCULPTS, WAGON, type Pose } from '../data/sculpts'
+import { SCULPTS, STRAW, WAGON, type Pose } from '../data/sculpts'
 import * as FX from './power-fx'
 import { ACT_LABEL } from '../data/lines'
 import { badgeAlarm, clearOf, edgeMarks, heatOf, placeTag, tagShowsWords, type Box, type EdgeMark, type Heat, type TagStyle } from '../ui/map-tags'
@@ -16,7 +16,7 @@ import { clamp } from '../sim/geom'
 import { HUD } from '../data/hud'
 import { ease, figuresAt, REF_H, REF_W, startLevel, zoomLevels } from '../ui/zoom-levels'
 import { sectorName, sectorRect, type Sector } from '../sim/sectors'
-import type { Heli, Job, Pickup, Side, SimEvent, Squad, Unit } from '../sim/types'
+import type { Heli, Job, Pickup, Side, SimEvent, Smoke, Squad, Unit } from '../sim/types'
 
 /** How high gunships fly above their shadows, in map px. */
 const HELI_ALT = 42
@@ -389,6 +389,24 @@ export class Renderer {
     const ctx = this.ctx, k = Math.max(1, this.figMode ? this.FS : 0.8 / this.view.sc)
     ctx.save(); ctx.translate(x, y); ctx.scale(flip ? -k : k, k); F.setCtx(ctx); WAGON?.(F.dressed(F.BASE_PAL.khaki), t); ctx.restore()
   }
+  /** The heaps of straw a cloud comes from: they turn up at once, smoke by themselves before the cloud is up, and leave a burnt patch. */
+  private drawStraw(m: Smoke, out: number) {
+    const ctx = this.ctx, t = this.sim!.t, lit = m.t0 - STATS.powers.smoke.fadeIn, burnt = clamp((t - lit) / (m.until - lit), 0, 1), k = Math.max(1.25, this.figMode ? this.FS * 1.1 : 0.9 / this.view.sc)
+    const heaps = [0, 1, 2].map(i => { const a = m.seed + i * 2.09; return { x: m.x + Math.cos(a) * m.R * 0.42, y: m.y + Math.sin(a) * m.R * 0.32 } }).sort((a, b) => a.y - b.y)
+    if (!this.strawLit.has(m)) { this.strawLit.add(m); for (const h of heaps) this.decals.push({ k: 'scorch', x: h.x, y: h.y, r: 20 * k }) }
+    const pop = clamp((t - lit) / 0.18, 0, 1), gone = clamp((m.until - t) / out, 0, 1)
+    heaps.forEach((h, n) => {
+      ctx.save(); ctx.globalAlpha = Math.min(1, gone * 2); ctx.translate(h.x, h.y); ctx.scale(k * (0.6 + 0.4 * pop), k * (0.6 + 0.4 * pop)); F.setCtx(ctx); STRAW!(burnt, t + n); ctx.restore()
+      // its own thick plume, leaning with the wind
+      for (let i = 0; i < 7; i++) {
+        const f = (t * 0.42 + i / 7 + n * 0.31) % 1; if (t - lit < f / 0.42) continue
+        const r = (4 + 15 * f) * k, x = h.x + (Math.sin(i * 2.3 + t * 0.8) * 3 + f * 15) * k, y = h.y - (8 + f * 46) * k
+        ctx.globalAlpha = 0.62 * (1 - f) * gone * Math.min(1, f * 6); ctx.fillStyle = i % 2 ? '#efe9d8' : '#c4bca8'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill()
+      }
+      ctx.globalAlpha = 1
+    })
+  }
+  private strawLit = new WeakSet<Smoke>()
   /** Something heavy comes down and there is no powder in it (thrown stones): earth flies, nothing flashes. */
   private earthFx(x: number, y: number, r: number, small?: boolean) {
     for (let i = 0; i < (small ? 6 : 16); i++) { const a = Math.random() * 6.28, v = R(20, 90); this.parts.push({ k: 'smoke', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6 - 14, life: R(0.7, 1.5), max: 1.5, r: R(4, 9), delay: 0, gray: 150 + Math.random() * 30 }) }
@@ -899,6 +917,7 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
       for (let i = 0; i < CV.puffs; i++) { const ang = m.seed + i * 0.57 + age * CV.drift * (i % 3 - 1), d = i ? CV.near + ((m.seed * 7 + i * 13) % CV.reach) : 0, x = m.x + Math.cos(ang) * d * (0.6 + 0.4 * Math.min(1, age)), y = m.y + Math.sin(ang) * d * 0.8, r = (CV.size + ((i * 17) % CV.sizeVar)) * (0.7 + 0.3 * Math.min(1, age / 2))
         const g = ctx.createRadialGradient(x, y, 0, x, y, r); const cl = POWERS.smoke.cloud!; g.addColorStop(0, rgba(cl, CV.alpha * a)); g.addColorStop(0.7, rgba(cl, CV.mid * a, -22)); g.addColorStop(1, rgba(cl, 0, -32)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill() }
     }
+    if (STRAW) for (const m of sim.smokes) this.drawStraw(m, CV.fadeOut)
     if (!showAll) {
       // the fog is repainted a few times a second (units move slowly), not every frame, straight into its
       // screen-sized layer: only the sight rings near the screen are cut out of it

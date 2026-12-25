@@ -324,3 +324,19 @@ export function wagon(P: F.Pal, t: number) {
     }
   })
 }
+
+/** A heap of wet straw, alight underneath, its foot at y = 0. burnt: 0 fresh, 1 burnt black and sunk. t: the clock, for the embers. */
+export function straw(burnt: number, t: number) {
+  const c = g(), h = 1 - burnt * 0.45, mix = (a: number[], b: number[]) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * burnt)).join(',')})`
+  const heap = (k: number): P2[] => ([[-13, 0], [-12, -4], [-8, -9.5], [-3, -13], [2, -13.6], [7, -10], [11.4, -4.6], [13, 0], [6, 2.4], [-6, 2.4]] as P2[]).map(([x, y]) => [x * k, y * k * (y < 0 ? h : 1)])
+  c.fillStyle = 'rgba(20,16,8,.32)'; c.beginPath(); c.ellipse(4, 1.6, 17, 4.6, 0, 0, TAU); c.fill()
+  fill(heap(1.08), '#2c1d0c'); fill(heap(1), mix([190, 146, 58], [54, 44, 34])); fill(heap(0.72).map(([x, y]) => [x - 1.6, y - 2.4 * h]), mix([224, 184, 88], [82, 68, 52]))
+  for (let i = 0; i < 15; i++) {
+    const a = i * 2.4, x = Math.cos(a) * (3 + (i % 5) * 1.9), y = (-1.5 - ((i * 7) % 10)) * h, w = 3.2 + (i % 3)
+    stroke([[x - w / 2, y + Math.sin(a * 3) * 1.6], [x + w / 2, y - Math.sin(a * 3) * 1.6]], i % 3 ? mix([245, 214, 130], [110, 94, 74]) : mix([120, 86, 34], [30, 24, 18]), 0.9, true)
+  }
+  for (const [x, y, n] of [[-7, -1.6, 0], [0.5, -0.6, 1], [7.5, -2, 2]]) {
+    const f = 0.65 + 0.35 * Math.sin(t * 7 + n * 2.1); c.globalAlpha = f * (1 - burnt * 0.6)
+    fill([[x - 2.6, y + 1.4], [x - 1.2, y - 2.6 * f], [x, y - 0.8], [x + 1.4, y - 3.4 * f], [x + 2.6, y + 1.4]], '#f0702a'); fill([[x - 1.2, y + 1.2], [x, y - 1.6 * f], [x + 1.2, y + 1.2]], '#ffd45e'); c.globalAlpha = 1
+  }
+}

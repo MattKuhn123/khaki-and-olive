@@ -162,6 +162,7 @@ export class Sim {
     this.world = new World(this.W, this.H, mission.obstacles, mission.mapSeed)
     if (mission.marsh) this.world.paintMarsh(mission.marsh.areas, mission.marsh.fords)
     if (mission.highGround) this.world.paintHigh(mission.highGround.hills, mission.highGround.cliffs, mission.highGround.cuts)
+    if (mission.woods?.length) this.world.plantWoods(mission.woods)
     this.rng = mulberry32(opts.seed ?? 1)
     this.keepEvents = opts.events !== false
     this.powers = (opts.powers ?? mission.standardPowers).filter(p => mission.powers.includes(p))

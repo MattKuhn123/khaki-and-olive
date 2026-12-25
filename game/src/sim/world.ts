@@ -6,7 +6,7 @@ import type { ObstacleSpec } from '../missions/types'
 import type { Side } from './types'
 import { STATS } from '../data/stats'
 
-export type ObstacleKind = 'rock' | 'bld' | 'bags' | 'scrub' | 'post' | 'gorge' | 'water' | 'cliff' | 'gate' | 'mines' | 'wire' | 'traps'
+export type ObstacleKind = 'rock' | 'bld' | 'bags' | 'scrub' | 'post' | 'gorge' | 'water' | 'cliff' | 'wood' | 'gate' | 'mines' | 'wire' | 'traps'
 export interface Obstacle {
   k: ObstacleKind
   post?: string        // for k === 'post': which landmark (mast, well)
@@ -67,6 +67,8 @@ export class World {
   trapG: Uint8Array
   trapOb: Obstacle[] = []
   enterOb: Obstacle[] = []
+  /** Thick woods, by outline: they stop every look and shot across them. */
+  woods: { pts: Pt[]; x0: number; y0: number; x1: number; y1: number }[] = []
   /** Each cell's short list of nearby obstacles, made when first needed: for men, and for tanks (heavy). */
   private nearMen: (Obstacle[] | undefined)[] = []
   private nearHeavy: (Obstacle[] | undefined)[] = []
@@ -165,6 +167,17 @@ export class World {
     for (const h of outlines.map(roundOff)) { const near = cutsNear(h, cuts); round(h, 0, p => inPoly(p, h) && hillHeight(p, h, near) > 0) }
     for (const c of cliffs) round(c, top, p => onClifftop(p, c, top) && cuts.every(w => cutDist(p, w) > w.half))
   }
+  /** Thick woods: what stands in the way of sight. (Their trees are obstacles, so nobody walks in.) */
+  plantWoods(outlines: Pt[][]) {
+    this.woods = outlines.map(pts => { const xs = pts.map(p => p.x), ys = pts.map(p => p.y); return { pts, x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) } })
+  }
+  private woodBetween(a: Pt, b: Pt) {
+    for (const w of this.woods) {
+      if (Math.max(a.x, b.x) < w.x0 || Math.min(a.x, b.x) > w.x1 || Math.max(a.y, b.y) < w.y0 || Math.min(a.y, b.y) > w.y1) continue
+      for (let i = 0, j = w.pts.length - 1; i < w.pts.length; j = i++) if (segsCross(a, b, w.pts[j], w.pts[i])) return true
+    }
+    return false
+  }
   onHigh(p: Pt) { return this.highG[this.cellOf(p.x, p.y)] === 1 }
   inMarsh(p: Pt) { return this.marshG[this.cellOf(p.x, p.y)] === 1 }
   /** The enterable building this point is inside, if any. */
@@ -231,6 +244,7 @@ export class World {
 
   /** Line of sight. Rocks are low (a man hugging one sees over it); buildings always block. */
   los(a: Pt, b: Pt, among = this.losOb) {
+    if (this.woods.length && this.woodBetween(a, b)) return false
     for (const o of among) {
       if (o.k === 'bld') {
         if (!segHits(a, b, o, -3)) continue
@@ -454,6 +468,11 @@ export function inPoly(p: Pt, poly: Pt[]) {
   }
   return inside
 }
+/** Do the lines a-b and c-d cross? */
+function segsCross(a: Pt, b: Pt, c: Pt, d: Pt) {
+  const side = (p: Pt, q: Pt, r: Pt) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x)
+  return side(a, b, c) > 0 !== side(a, b, d) > 0 && side(c, d, a) > 0 !== side(c, d, b) > 0
+}
 /** What carves a valley through a hill: a river or ravine (a line, `half` px to its painted edge) or a lake (an outline). */
 export interface Cut { pts: Pt[]; half: number; lake?: boolean }
 /** Flat ground left between the water and the foot of the hill. */
@@ -530,6 +549,8 @@ function makeObstacle(s: ObstacleSpec, rng: () => number): Obstacle {
     case 'gorge': return { ...base, k: 'gorge', c: true, r: s.r, block: true, los: false, cover: null }
     // a cliff face: nobody climbs it, anywhere, but you can see and shoot across
     case 'cliff': return { ...base, k: 'cliff', c: true, r: s.r, block: true, los: false, cover: null }
+    // a piece of a wood: nobody gets in (sight across it: World.plantWoods)
+    case 'wood': return { ...base, k: 'wood', c: true, r: s.r, block: true, los: false, cover: null }
     // deep water (a river, a lake): nobody crosses it except at a ford or a bridge; it doesn't block sight
     case 'water': return { ...base, k: 'water', c: true, r: s.r, block: true, los: false, cover: null }
     case 'post': return { ...base, k: 'post', post: s.post, c: true, r: s.r, block: true, los: false, cover: 'hard' }
