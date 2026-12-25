@@ -84,6 +84,7 @@ const RULE_GROUPS: { title: string; note?: string; rows: [string, string][] }[] 
   { title: 'Buildings men can enter', note: 'For the men inside. Lower bullet chance = a stronger building; higher blast and flame damage = a weaker one. Try these in the Test fight: set a side’s cover to Buildings.', rows: [['buildings.hitChance', 'x chance a bullet hits them'], ['buildings.blast', 'x damage from shells and rockets (pillboxes too)'], ['buildings.burn', 'x damage from flames (pillboxes too)']] },
   { title: 'Pillboxes', rows: [['pillbox.hitChance', 'x chance a bullet hits the crew'], ['pillbox.crew', 'Men in the crew']] },
   { title: 'Barbed wire and tank traps', note: 'How wide a gap opens when engineers clear a spot, or a tank flattens the wire. Lines are cut into whole stretches, so a gap comes out about this wide. A wider gap also means fewer stretches to clear.', rows: [['wire.gap', 'Gap in barbed wire (px)'], ['traps.gap', 'Gap in tank traps (px)']] },
+  { title: 'All in (the last gamble)', note: 'The button that spends all the reserves at once on rifle squads, once per battle. Pressed early it loses battles: keep it that way.', rows: [['everyoneIn.share', 'Turns up when this share of the reserves is left'], ['everyoneIn.squads', 'Most squads it brings'], ['everyoneIn.gap', 'Seconds between them']] },
   { title: 'Stray bullets', rows: [['stray.width', 'How close it passes'], ['stray.reach', 'x range it flies on'], ['stray.chance', 'Hit chance per man passed']] },
   { title: 'Grenades (riflemen vs tanks)', rows: [['grenade.range', 'Range'], ['grenade.cooldown', 'Seconds between throws'], ['grenade.damage', 'Damage'], ['grenade.chance', 'Chance it lands on the tank']] },
   { title: 'Olive mortars', rows: [['explosion.radius', 'Blast radius'], ['explosion.damage', 'Damage']] },
@@ -97,7 +98,7 @@ const RULE_DEFAULT: Obj = Object.fromEntries(RULE_KEYS.map(k => [k, ruleGet(k)])
 function rulesDiff() { const out: Obj = {}; for (const k of RULE_KEYS) if (ruleGet(k) !== RULE_DEFAULT[k]) out[k] = ruleGet(k); return out }
 /** Rules whose slider needs its own range: a gap must let a man (wire) or a tank (traps) through, and a pillbox only fits so many. */
 const RULE_RANGE: Record<string, { min: number; max: number; step: number }> = {
-  'highGround.reach': { min: 1, max: 2.5, step: 0.05 }, 'highGround.aim': { min: 1, max: 2, step: 0.05 }, 'roads.speed': { min: 1, max: 2, step: 0.05 },
+  'highGround.reach': { min: 1, max: 2.5, step: 0.05 }, 'highGround.aim': { min: 1, max: 2, step: 0.05 }, 'roads.speed': { min: 1, max: 2, step: 0.05 }, 'everyoneIn.squads': { min: 1, max: 15, step: 1 },
   'pillbox.crew': { min: 1, max: 4, step: 1 }, 'wire.gap': { min: 36, max: 160, step: 2 }, 'traps.gap': { min: 40, max: 160, step: 2 },
 }
 /** Slider range for a rule: 0..1 for shares, else up to 3x the game's value. */

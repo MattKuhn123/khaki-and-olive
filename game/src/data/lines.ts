@@ -87,6 +87,7 @@ export const LINES = {
     baseThreat: 'Enemy at our base! Get back there!',
     crateDropped: 'They left supplies behind! Grab them to patch up a squad.',
     cpDropped: 'They dropped a support crate! Grab it for more points.',
+    everyoneIn: 'All in! Send every last man!',
     outOfReserves: 'No men left and nothing in reserve!',
     diceOn: 'The dice are rolling: {code}!',
     diceOff: 'The dice are quiet.',
@@ -139,6 +140,7 @@ export const LINES = {
     convoyArmor: { title: 'Enemy armor', text: 'A tank is coming for the convoy.' },
     nextObjective: { title: 'Take the {place}', text: 'Ground held. Now take the {place} in {s}.' },
     beam: { title: 'The lens wakes', text: 'A beam sweeps the field. Stay out of the killzone.' },
+    everyoneIn: { title: 'All in', text: 'That is every man we have. Make it count.' },
     mortarsOn: { title: 'Mortars on the {place}', text: 'Enemy artillery is zeroing in. Spread out.' },
   },
   /** The convoy on escort maps: what it says, and the word on its squad card. */

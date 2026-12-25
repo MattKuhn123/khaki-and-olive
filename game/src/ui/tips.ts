@@ -4,7 +4,7 @@
 import type { RadioIn } from './radio-feed'
 
 /** seconds on screen before a tip gives up (time spent covered doesn't count) */
-export const TIP_SECS: Record<string, number> = { select: 12, order: 12, callin: 7, jobs: 10, posts: 7, power: 9, crate: 8, request: 7, allies: 8, many: 10 }
+export const TIP_SECS: Record<string, number> = { select: 12, order: 12, callin: 7, jobs: 10, posts: 7, power: 9, crate: 8, everyone: 9, request: 7, allies: 8, many: 10 }
 /** the first two lead straight on; every other tip waits this many seconds after the last one, so they never pile up */
 export const TIP_GAP = 8
 const LEAD = new Set(['select', 'order', 'callin', 'jobs', 'posts'])
