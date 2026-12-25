@@ -71,15 +71,24 @@ export function waterPieces(m: CustomMap, only?: number): ObstacleSpec[] {
       for (let j = i === 1 ? 0 : 1; j <= n; j++) add(a.x + ((b.x - a.x) * j) / n, a.y + ((b.y - a.y) * j) / n, R, k)
     }
   }
-  for (const A of m.areas) {
-    if (A.k !== 'water' || A.pts.length < 3) continue
-    const xs = A.pts.map(p => p.x), ys = A.pts.map(p => p.y)
-    for (let y = Math.min(...ys) + 8; y < Math.max(...ys); y += 20) for (let x = Math.min(...xs) + 8; x < Math.max(...xs); x += 20) if (inPoly({ x, y }, A.pts)) add(x, y, 14)
-    for (let i = 0; i < A.pts.length; i++) {
-      const a = A.pts[i], b = A.pts[(i + 1) % A.pts.length], d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.max(1, Math.ceil(d / 12))
-      for (let k = 0; k < n; k++) add(a.x + ((b.x - a.x) * k) / n, a.y + ((b.y - a.y) * k) / n, 8)
-    }
+  for (const A of m.areas) if (A.k === 'water' && A.pts.length > 2) fillArea(A.pts, add)
+  return out
+}
+
+/** Fill an outline with pieces: a grid inside, small ones close together along the edge. */
+function fillArea(pts: Pt[], add: (x: number, y: number, r: number) => void) {
+  const xs = pts.map(p => p.x), ys = pts.map(p => p.y)
+  for (let y = Math.min(...ys) + 8; y < Math.max(...ys); y += 20) for (let x = Math.min(...xs) + 8; x < Math.max(...xs); x += 20) if (inPoly({ x, y }, pts)) add(x, y, 14)
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length], d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.max(1, Math.ceil(d / 12))
+    for (let k = 0; k < n; k++) add(a.x + ((b.x - a.x) * k) / n, a.y + ((b.y - a.y) * k) / n, 8)
   }
+}
+/** Thick woods: nobody gets in, at a ford or anywhere else. */
+const woodsOf = (m: CustomMap) => m.areas.filter(a => a.k === 'wood' && a.pts.length > 2).map(a => a.pts)
+export function woodPieces(m: CustomMap): ObstacleSpec[] {
+  const out: ObstacleSpec[] = []
+  for (const w of woodsOf(m)) fillArea(w, (x, y, r) => out.push({ k: 'wood', x: Math.round(x), y: Math.round(y), r }))
   return out
 }
 
@@ -502,7 +511,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     get name() { return M().name }, get sub() { return M().sub }, get biome() { return biomeLook(M().biome).name },
     get size() { return M().size }, get mapSeed() { return M().seeds?.map ?? 3000 + this.number },
     get sectors() { return M().sectors },
-    get obstacles() { return [...waterPieces(M()), ...cliffPieces(M()), ...wirePieces(M().lines), ...trapPieces(M().lines), ...M().obstacles] },
+    get obstacles() { return [...waterPieces(M()), ...cliffPieces(M()), ...woodPieces(M()), ...wirePieces(M().lines), ...trapPieces(M().lines), ...M().obstacles] },
     /** the river (or ravine) under a bridge, once it goes */
     crossingWater(i) { return waterPieces(M(), i) },
     onCrossingDown(sim, i) { detour(sim, i) },
@@ -522,6 +531,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     get intel() { return M().intel },
     // fords over a ravine are a rough track down and up: no wading
     get marsh() { const m = M(); return { areas: m.areas.filter(a => a.k === 'marsh').map(a => a.pts), fords: m.crossings.filter(c => c.k === 'ford' && crossingOn(m, c).line?.k !== 'ravine') } },
+    get woods() { return woodsOf(M()) },
     get highGround() { const m = M(); return { hills: m.areas.filter(a => a.k === 'hill' && a.pts.length > 2).map(a => a.pts), cliffs: m.lines.filter(l => l.k === 'cliff').map(l => l.pts), cuts: hillCuts(m) } },
     get phoneCamera() { const m = M(); return m.anchors.rally ?? { x: m.size.w / 2, y: m.size.h / 2 } },
     get powers() { return M().powers },
@@ -561,6 +571,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
         if (g === 'escort' && m.goal.tankAt != null) out.push('Late on, an enemy tank comes for the convoy. Get bazookas up front.')
         const rivers = m.lines.some(l => l.k === 'river') || m.areas.some(a => a.k === 'water'), ravines = m.lines.some(l => l.k === 'ravine')
         if (rivers || ravines) out.push(`${rivers && ravines ? 'Deep water and ravines stop' : rivers ? 'Deep water stops' : 'Ravines stop'} everyone. Cross at the fords and bridges.${rivers ? ' Wading a ford is slow, and you are easier to hit.' : ''}`)
+        if (woodsOf(m).length) out.push('Nobody gets through thick woods, or sees what is behind them. Go round.')
         if (m.lines.some(l => l.k === 'cliff')) out.push('Nobody climbs the cliffs. Go round them; you can still shoot over.')
         if (m.lines.some(l => l.k === 'cliff') || m.areas.some(a => a.k === 'hill')) out.push('Men and tanks on a hill or a clifftop see and shoot further, and aim better. So does the enemy.')
         if (m.lines.some(l => l.k === 'wire')) out.push('Men can\'t get through barbed wire. Drive a tank or truck over it to flatten a gap, or send engineers to cut one.')

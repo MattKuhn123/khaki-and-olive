@@ -18,9 +18,10 @@ import { dropShotDown, flakBlast, flakPlane, flakTick, manEmplacements, type Fla
 import type {
   RadioTags,
   BlastRun, ControlPoint, Crate, DeathKind, Fire, GameStats, Order, ParaDrop, Pickup, PickupKind, Plane, PowerState, Rocket, SeenRecord,
-  Activity, Heli, Job, RifleState, SectorGoal, Shell, Side, SimEvent, Slot, Smoke, SpecialState, Squad, Stance, SupportRequest, Transport, Trouble, Uav, Unit,
+  Activity, Arrow, Heli, Job, RifleState, SectorGoal, Shell, Side, SimEvent, Slot, Smoke, SpecialState, Squad, Stance, SupportRequest, Transport, Trouble, Uav, Unit,
 } from './types'
 import { POWER_STYLES } from '../data/power-styles'
+import { arrowsTick, blow, handToHand, loose, meleeMove, vsOf } from './melee'
 import { callStyled, domeCovers, domeRoof, domeStop, frozen, podLand, stylesTick, type Dome, type Emp, type Sweep, type Turret } from './power-styles'
 
 export const DT = 1 / 60
@@ -93,6 +94,7 @@ export class Sim {
   points: ControlPoint[] = []
   rockets: Rocket[] = []
   shells: Shell[] = []
+  arrows: Arrow[] = []
   planes: Plane[] = []
   fires: Fire[] = []
   smokes: Smoke[] = []
@@ -160,6 +162,7 @@ export class Sim {
     this.world = new World(this.W, this.H, mission.obstacles, mission.mapSeed)
     if (mission.marsh) this.world.paintMarsh(mission.marsh.areas, mission.marsh.fords)
     if (mission.highGround) this.world.paintHigh(mission.highGround.hills, mission.highGround.cliffs, mission.highGround.cuts)
+    if (mission.woods?.length) this.world.plantWoods(mission.woods)
     this.rng = mulberry32(opts.seed ?? 1)
     this.keepEvents = opts.events !== false
     this.powers = (opts.powers ?? mission.standardPowers).filter(p => mission.powers.includes(p))
@@ -382,6 +385,8 @@ export class Sim {
     dir = dl > 1 ? { x: dir.x / dl, y: dir.y / dl } : sq.side === 'khaki' ? { x: 0, y: -1 } : { x: 0, y: 1 }
     let spots: Pt[]
     if (type === 'escort') spots = this.ring(x, y, alive.length, STATS.orders.escort.ring)
+    // men with hand weapons gain nothing behind a wall: they stand in ranks on the spot itself
+    else if (handToHand(alive[0])) spots = this.formation(x, y, alive.length, dir.x, dir.y, 12 + 2 * rowOf(alive[0].kind).size)
     else if (type === 'attack') {
       const pt = this.points.find(q => Math.hypot(q.x - x, q.y - y) < q.r)
       let cands = W.coverSpots(x, y, 85, dir, false)
@@ -645,7 +650,7 @@ export class Sim {
     } else if (k === 'arty') {
       const run: BlastRun = { k: 'arty', kills: 0, left: P.shells }
       const sp = artySpread(p, to)
-      for (let i = 0; i < P.shells; i++) this.shells.push({ x: p.x + this.R(-sp, sp), y: p.y + this.R(-sp * 0.85, sp * 0.85), land: this.t + P.delay + i * P.gap, r: P.radius, dmg: P.damage, run, ...(POWER_STYLES.arty ? { beam: true } : {}) })
+      for (let i = 0; i < P.shells; i++) this.shells.push({ x: p.x + this.R(-sp, sp), y: p.y + this.R(-sp * 0.85, sp * 0.85), land: this.t + P.delay + i * P.gap, r: P.radius, dmg: P.damage, run, ...(POWER_STYLES.arty?.as === 'beams' ? { beam: true } : {}) })
     } else if (k === 'air') {
       this.planes.push({ ...this.plane('air', p, head, P.planeSpeed, line(P.bombs, P.bombGap)), run: { k: 'air', kills: 0, left: P.bombs } })
     } else if (k === 'heli') {
@@ -738,7 +743,7 @@ export class Sim {
     // cheat codes: dice, deep pockets, and M80s going off a few at a time so a chain reaction plays out
     this.diceTick()
     for (const p of this.m80.splice(0, 6)) { this.emit({ e: 'explosion', x: p.x, y: p.y, r: CHEAT.m80Radius, small: true }); this.explode(p.x, p.y, CHEAT.m80Radius, CHEAT.m80Damage, null, 0.5, undefined, true) }
-    this.planesTick(dt); this.helisTick(dt); flakTick(this, dt); this.shellsTick(); this.powersTick(dt); this.transportsTick(dt); this.requestsTick(dt); pickupsTick(this); stylesTick(this, dt)
+    this.planesTick(dt); this.helisTick(dt); flakTick(this, dt); this.shellsTick(); this.powersTick(dt); this.transportsTick(dt); this.requestsTick(dt); pickupsTick(this); stylesTick(this, dt); if (this.arrows.length) arrowsTick(this)
     // forget dead special squads' units to keep loops short
     if (Math.floor(this.t) !== Math.floor(this.t - dt)) this.cleanup()
     if (!this.over) { const r = this.mission.checkEnd(this); if (r) this.end(r) }
@@ -853,6 +858,7 @@ export class Sim {
     else if (ec === 'mg' && b.likeVsMG) sc += b.likeVsMG
     else if (ec === 'bazooka' && b.likeVsBazooka) sc += b.likeVsBazooka
     else sc += b.likeSoft
+    if (STATS.weapons[s.weapon].vs) sc -= (vsOf(s.weapon, e) - 1) * 60
     return sc
   }
   private pickTarget(s: Unit) {
@@ -900,6 +906,7 @@ export class Sim {
       if (s.target && !prev && s.side === 'khaki' && this.say(sq, 'contact', fillLine(SECTOR_LINES.contact, { s: sectorName(this.sectorOf(s.target)) }), 20, sectorName(this.sectorOf(s.target)))) this.callout(s.x, s.y, LINES.callouts.contact, '#f3e3a6')
     }
     if (s.target && !s.target.alive) s.target = null
+    const planted = s.planted; if (planted) s.planted = false // melee.ts plants him again below while he's in reach
     if (s.target) s.lastTargetAt = this.t
     const comp = this.t < sq.compromisedUntil, d = s.target ? dist(s, s.target) : 0
     const W = STATS.weapons[s.weapon], range = this.rangeOf(s)
@@ -909,7 +916,7 @@ export class Sim {
     // olive machine guns and bazookas turn on any gunship in reach
     const heli = s.side === 'olive' ? this.heliInReach(s) : null
     // a flamer with a target out of reach walks at it
-    const chase = !!s.target && bh(s).sightReach > 1 && d > range * 0.85
+    const melee = bh(s).travel === 'melee', chase = !melee && !!s.target && bh(s).sightReach > 1 && d > range * 0.85
     s.holding = false
     // flankers keep quiet and keep moving until they reach their spot
     if (fire && o.type === 'flank' && s.path && !comp && d > 60) { fire = false; s.holding = true }
@@ -922,7 +929,8 @@ export class Sim {
     }
     s.moving = false
     if (!s.path || halt) s.prog = undefined // jam clock only runs while he's trying to walk
-    if (chase && !s.path && !s.stay) { const tg = s.target!; const k = (d - range * 0.6) / d; this.moveToward(s, s.x + (tg.x - s.x) * k, s.y + (tg.y - s.y) * k, dt) }
+    if (melee && meleeMove(this, s, dt, planted)) { /* running at an enemy, or toe to toe with him */ }
+    else if (chase && !s.path && !s.stay) { const tg = s.target!; const k = (d - range * 0.6) / d; this.moveToward(s, s.x + (tg.x - s.x) * k, s.y + (tg.y - s.y) * k, dt) }
     else if (s.path && !halt) {
       const tg = s.path[s.pi], dx = tg.x - s.x, dy = tg.y - s.y, dd = Math.hypot(dx, dy), last = s.pi >= s.path.length - 1
       if (dd < (last ? 3 : 8)) { s.pi++; if (s.pi >= s.path.length) s.path = null; s.prog = { x: s.x, y: s.y, t: this.t } }
@@ -935,6 +943,7 @@ export class Sim {
         else if (this.t - pg.t > (last && dd < STATS.jam.near ? STATS.jam.skip : STATS.jam.giveUp)) { s.path = null; s.spot = { x: s.x, y: s.y }; s.prog = undefined }
       }
     }
+    if (W.charge) s.run = s.moving ? (s.run ?? 0) + dt : 0
     if (heli) {
       this.turn(s, Math.atan2(heli.y - s.y, heli.x - s.x), dt * 2)
       if (s.cool <= 0) this.shootHeli(s, heli)
@@ -959,11 +968,11 @@ export class Sim {
       }
     }
   }
-  private moveToward(s: Unit, x: number, y: number, dt: number) {
+  moveToward(s: Unit, x: number, y: number, dt: number) {
     const dx = x - s.x, dy = y - s.y, dd = Math.hypot(dx, dy); if (dd < 2) return
     const mv = Math.min(dd, this.speedOf(s) * dt); s.x += (dx / dd) * mv; s.y += (dy / dd) * mv; s.moving = true
   }
-  private turn(s: Unit, a: number, dt: number) { const d = angleDiff(a, s.face); s.face += clamp(d, -8 * dt, 8 * dt) }
+  turn(s: Unit, a: number, dt: number) { const d = angleDiff(a, s.face); s.face += clamp(d, -8 * dt, 8 * dt) }
 
   /** Is u up to its knees in marsh or a ford? (A road through it is dry.) */
   private wading(u: Unit) { return this.world.inMarsh(u) && !this.world.onRoad(u) }
@@ -989,6 +998,8 @@ export class Sim {
     t.lastShotAt = this.t; t.attacker = s; tq.compromisedUntil = this.t + 8
     if (this.domes.length) { const st = domeStop(this, s.side, s, t); if (st) { this.shotStopped(s, st, ang); return } }
 
+    if (B.travel === 'melee') { blow(this, s, t); return }
+    if (B.travel === 'arrow') { loose(this, s, t, this.hitChance(s, t, d)); return }
     if (B.travel === 'cone') {
       s.flaming = this.t; s.cool = W.cooldown
       this.emit({ e: 'flame', x: s.x, y: s.y, a: ang, side: s.side })
@@ -1513,8 +1524,8 @@ export class Sim {
   }
   private supplyLand(c: Crate) {
     const P = STATS.powers.supply
-    if (POWER_STYLES.supply) this.emit({ e: 'explosion', x: c.x, y: c.y, r: 24, small: true })
-    this.emit({ e: 'decal', k: POWER_STYLES.supply ? 'supplyPod' : 'crate', x: c.x, y: c.y })
+    if (POWER_STYLES.supply?.as === 'pod') this.emit({ e: 'explosion', x: c.x, y: c.y, r: 24, small: true })
+    this.emit({ e: 'decal', k: POWER_STYLES.supply?.as === 'pod' ? 'supplyPod' : 'crate', x: c.x, y: c.y })
     let healed = 0
     for (const u of this.units) if (u.alive && u.side === 'khaki' && Math.hypot(u.x - c.x, u.y - c.y) < P.radius) { u.hp = u.maxHp; u.supp = 0; healed++ }
     this.rifles.readyAt = Math.max(this.t, this.rifles.readyAt - P.specialCooldownCut)
@@ -1591,6 +1602,14 @@ export class Sim {
       const a = al[i], b = al[j], dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy
       const md = size[i] + size[j]
       if (d2 < md * md) {
+        // men trading blows stand their ground: whoever runs into them goes round (two of them only part if one stands on the other)
+        if (a.planted || b.planted) {
+          if (a.planted && b.planted && d2 > md * md * 0.36) continue
+          const d = Math.max(Math.sqrt(d2), 0.01), push = (md - d) * 0.5, ux = d2 > 0.0001 ? dx / d : Math.cos(a.id), uy = d2 > 0.0001 ? dy / d : Math.sin(a.id), k = a.planted && b.planted ? 0.5 : 1
+          if (!a.planted || k < 1) { a.x -= ux * push * k; a.y -= uy * push * k }
+          if (!b.planted || k < 1) { b.x += ux * push * k; b.y += uy * push * k }
+          continue
+        }
         // trucks on the road don't get shoved: men step round them, like round a tank
         const ha = a.armored || isCargo(a), hb = b.armored || isCargo(b)
         // exactly on top of each other: split along a fixed direction so they can't stay stacked

@@ -121,7 +121,8 @@ export function drawBlock(g: G, x: number, y: number, f: number) { glow(g, x, y,
 
 /** The beam sweep: a target line while it charges, then the beam and the ground glowing behind it. */
 export function drawSweepBeam(g: G, s: Sweep, t: number) {
-  const S = POWER_STYLES.air!, col = POWERS.air.color, dx = s.x1 - s.x0, dy = s.y1 - s.y0, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L
+  const S = POWER_STYLES.air; if (S?.as !== 'sweep') return
+  const col = POWERS.air.color, dx = s.x1 - s.x0, dy = s.y1 - s.y0, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L
   g.save(); g.setLineDash([8, 7]); g.strokeStyle = PALE; g.globalAlpha = 0.85; g.lineWidth = 1.8; g.beginPath(); g.moveTo(s.x, s.y); g.lineTo(s.x1, s.y1); g.stroke(); g.restore()
   poly(g, [[s.x1 + ux * 14, s.y1 + uy * 14], [s.x1 - uy * 7, s.y1 + ux * 7], [s.x1 + uy * 7, s.y1 - ux * 7]], PALE, 1)
   if (t < s.start) { const f = clamp((t - s.t0) / Math.max(0.01, s.start - s.t0), 0, 1); drawBeamDown(g, s.x0, s.y0, 1.2 + 2 * f, 0.3 + 0.4 * f, col); ring(g, s.x0, s.y0, S.width * (2 - f), PALE, 1.6, 0.8); return }
@@ -131,7 +132,7 @@ export function drawSweepBeam(g: G, s: Sweep, t: number) {
 }
 /** One beam of an orbital strike: a thin aiming line, then (f from 1 to 0) the hit. */
 export function drawStrikeAim(g: G, x: number, y: number, f: number) { ring(g, x, y, 22 - 12 * f, PALE, 1.4, 0.4 + 0.5 * f); drawBeamDown(g, x, y, 0.8 + f, 0.15 + 0.35 * f, POWERS.arty.ring!) }
-export function drawStrike(g: G, x: number, y: number, f: number) { const w = POWER_STYLES.arty!.width; drawBeamDown(g, x, y, w * (0.35 + 0.65 * f), Math.min(1, f * 1.6), POWERS.arty.ring!); if (f > 0.4) sparks(g, x, y, 10, 16, 42, x + y) }
+export function drawStrike(g: G, x: number, y: number, f: number) { const w = POWER_STYLES.arty?.as === 'beams' ? POWER_STYLES.arty.width : 0; drawBeamDown(g, x, y, w * (0.35 + 0.65 * f), Math.min(1, f * 1.6), POWERS.arty.ring!); if (f > 0.4) sparks(g, x, y, 10, 16, 42, x + y) }
 
 /** The EMP: a ring that draws in while it charges, then a pulse bursting out. */
 export function drawEmp(g: G, e: Emp, t: number) {
@@ -166,3 +167,13 @@ export function drawTurret(g: G, T: Turret, t: number) {
 export const drawTurretReach = (g: G, T: Turret, sc: number) => ring(g, T.x, T.y, POWER_STYLES.heli!.range, POWERS.heli.color, 1.6 / Math.min(1, sc), 0.45, [8, 7])
 /** The muzzle a turret's shot leaves from. */
 export const turretMuzzle = (x: number, y: number, x2: number, y2: number) => { const a = Math.atan2(y2 - y, x2 - x); return { x: x + Math.cos(a) * 34, y: y - 21 + Math.sin(a) * 29 } }
+
+/** A stone (or a burning pot of pitch) from off the map: f runs from 0, just thrown, to 1, down. */
+export function drawThrown(g: G, from: { x: number; y: number }, to: { x: number; y: number }, f: number, fire: boolean, r: number) {
+  const at = (q: number) => ({ x: from.x + (to.x - from.x) * q, y: from.y + (to.y - from.y) * q - Math.sin(Math.PI * q) * 260 }), p = at(f)
+  g.save(); g.fillStyle = `rgba(20,16,8,${0.12 + 0.3 * f})`; g.beginPath(); g.ellipse(from.x + (to.x - from.x) * f, from.y + (to.y - from.y) * f, r * (1.5 - 0.5 * f), r * 0.6, 0, 0, TAU); g.fill()
+  if (fire) for (let i = 6; i > 0; i--) { const q = at(Math.max(0, f - i * 0.018)); g.fillStyle = i > 3 ? 'rgba(70,58,50,.35)' : 'rgba(240,130,40,.6)'; g.beginPath(); g.arc(q.x, q.y, r * (1.1 - i * 0.1), 0, TAU); g.fill() }
+  g.translate(p.x, p.y); g.rotate(f * 9)
+  const n = 7, pts: P2[] = Array.from({ length: n }, (_, i) => { const a = (i / n) * TAU, k = r * (i % 2 ? 0.86 : 1.06); return [Math.cos(a) * k, Math.sin(a) * k] })
+  poly(g, pts, fire ? '#4a3020' : '#8d8778', 1.6); g.fillStyle = fire ? '#f0a030' : 'rgba(255,245,220,.35)'; g.beginPath(); g.arc(-r * 0.3, -r * 0.35, r * 0.4, 0, TAU); g.fill(); g.restore()
+}

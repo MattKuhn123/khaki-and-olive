@@ -169,7 +169,7 @@ const centroid = (pts: Pt[]) => ({ x: pts.reduce((a, p) => a + p.x, 0) / Math.ma
 const tagAt = (g: GarrisonSpec) => { const c = centroid(g.men); return { x: c.x, y: Math.max(...g.men.map(m => m.y)) + 22 } }
 const sameSel = (a: Sel | null, b: Sel | null) => same(a, b)
 
-const AREA_NAME: Record<string, string> = { marsh: 'Marsh', water: 'Lake', hill: 'Hill', paved: 'Town ground' }
+const AREA_NAME: Record<string, string> = { marsh: 'Marsh', water: 'Lake', hill: 'Hill', paved: 'Town ground', wood: 'Thick woods' }
 function obCenter(o: ObstacleSpec): Pt { return 'w' in o ? { x: o.x + o.w / 2, y: o.y + o.h / 2 } : { x: o.x, y: o.y } }
 function inOb(o: ObstacleSpec, p: Pt, pad: number) {
   if (o.k === 'flak') return Math.hypot(p.x - o.x, p.y - o.y) <= STATS.flak.size + pad // pick the gun, not its whole reach
@@ -348,12 +348,12 @@ function endDrag() {
 }
 
 // ---------------- adding and removing ----------------
-type Tool = 'select' | 'arrow' | 'ring' | 'box' | 'note' | 'rock' | 'scrub' | 'bld' | 'house' | 'bags' | 'squad' | 'ally' | 'road' | 'river' | 'ravine' | 'wadi' | 'cliff' | 'wire' | 'traps' | 'marsh' | 'water' | 'hill' | 'paved' | 'ford' | 'bridge' | 'objective' | 'target' | 'entry' | 'gate' | 'mines' | 'pill' | 'flak' | 'prop'
+type Tool = 'select' | 'arrow' | 'ring' | 'box' | 'note' | 'rock' | 'scrub' | 'bld' | 'house' | 'bags' | 'squad' | 'ally' | 'road' | 'river' | 'ravine' | 'wadi' | 'cliff' | 'wire' | 'traps' | 'marsh' | 'water' | 'hill' | 'paved' | 'wood' | 'ford' | 'bridge' | 'objective' | 'target' | 'entry' | 'gate' | 'mines' | 'pill' | 'flak' | 'prop'
 let tool: Tool = 'select'
 /** A line or outline being drawn, dot by dot. */
 let drawing: { kind: LineKind | CustomMap['areas'][number]['k']; pts: Pt[] } | null = null
 type LineKind = CustomMap['lines'][number]['k']
-const LINE_TOOLS = ['road', 'river', 'ravine', 'cliff', 'wire', 'traps', 'wadi'], AREA_TOOLS = ['marsh', 'water', 'hill', 'paved']
+const LINE_TOOLS = ['road', 'river', 'ravine', 'cliff', 'wire', 'traps', 'wadi'], AREA_TOOLS = ['marsh', 'water', 'hill', 'paved', 'wood']
 const lineName = (k: LineKind) => k === 'road' ? 'Road' : k === 'river' ? 'River' : k === 'ravine' ? 'Ravine' : k === 'cliff' ? 'Cliff' : k === 'wire' ? 'Barbed wire' : k === 'traps' ? 'Tank traps' : 'Dry wash'
 /** A new line's width, by kind. */
 const LINE_W: Record<LineKind, () => number> = { road: () => (C().biome === 'urban' ? 22 : 18), river: () => 44, ravine: () => 52, cliff: () => 26, wire: () => 14, traps: () => 16, wadi: () => 70 }
@@ -371,6 +371,7 @@ const CUSTOM_TOOLS: { id: Tool; label: string; help: string }[] = [
   { id: 'marsh', label: '+ Marsh', help: 'Outline a marsh: men wade slowly, tanks nearly stop, and both are easier to hit.' + FINISH },
   { id: 'water', label: '+ Lake', help: 'Outline deep water: blocks everyone, like a river.' + FINISH },
   { id: 'hill', label: '+ Hill', help: 'Outline a hill: anyone can climb it, tanks too. Whoever is on it, either side, sees and shoots further.' + FINISH },
+  { id: 'wood', label: '+ Thick woods', help: 'Outline thick woods: nobody gets in, sees or shoots through. Good for walling off lanes.' + FINISH },
   { id: 'paved', label: '+ Town ground', help: 'Outline paved town ground. Looks only.' + FINISH },
   { id: 'ford', label: '+ Ford', help: 'Click on a river or ravine to make a ford: wade across a river, slow and easier to hit, like marsh; over a ravine, neither.' },
   { id: 'bridge', label: '+ Bridge', help: 'Click on a river or ravine to put a bridge over it. Pick it to let engineers blow it up, to have it start broken for them to rebuild, or to send olive sappers for it.' },
@@ -481,7 +482,7 @@ function remove(s: Sel | null) {
 const toolsHere = () => tab === 'brief' ? MARK_TOOLS : [...TOOLS, ...CUSTOM_TOOLS]
 /** Tool groups in the left list; each folds away and is remembered. Anything not listed lands in "More". */
 const TOOL_GROUPS: { name: string; ids: Tool[] }[] = [
-  { name: 'Natural land', ids: ['rock', 'scrub', 'hill', 'cliff', 'ravine', 'wadi'] },
+  { name: 'Natural land', ids: ['rock', 'scrub', 'wood', 'hill', 'cliff', 'ravine', 'wadi'] },
   { name: 'Natural water', ids: ['river', 'water', 'marsh', 'ford'] },
   { name: 'Town and roads', ids: ['bld', 'house', 'road', 'bridge', 'paved', 'prop'] },
   { name: 'Obstacles', ids: ['bags', 'wire', 'traps', 'gate', 'mines'] },
@@ -1080,8 +1081,8 @@ function customPicked(s: Sel, h: string, del: (t: string) => string) {
     wireDots(L.pts, s)
   } else if (s.t === 'area') {
     const A = c.areas[s.i]
-    h += `<div class="row"><label for="fkind">Kind</label><select id="fkind">${(['marsh', 'water', 'hill', 'paved'] as const).map(k => `<option value="${k}" ${A.k === k ? 'selected' : ''}>${AREA_NAME[k]}</option>`).join('')}</select></div>`
-    h += `<p class="note">${A.k === 'marsh' ? 'Men wade slowly, tanks nearly stop, and both are easier to hit. Roads across it are fine.' : A.k === 'water' ? 'Deep: blocks everyone. A ford or bridge on its edge opens a way.' : A.k === 'hill' ? `High ground anyone can climb, tanks too. Whoever is on it, either side, sees and shoots ${Math.round((STATS.highGround.reach - 1) * 100)}% further. It doesn't block sight.` : 'Paved town ground. Looks only.'} Drag a dot to reshape it.</p>`
+    h += `<div class="row"><label for="fkind">Kind</label><select id="fkind">${(['marsh', 'water', 'hill', 'paved', 'wood'] as const).map(k => `<option value="${k}" ${A.k === k ? 'selected' : ''}>${AREA_NAME[k]}</option>`).join('')}</select></div>`
+    h += `<p class="note">${A.k === 'marsh' ? 'Men wade slowly, tanks nearly stop, and both are easier to hit. Roads across it are fine.' : A.k === 'wood' ? 'Thick trees: nobody gets in, sees or shoots through.' : A.k === 'water' ? 'Deep: blocks everyone. A ford or bridge on its edge opens a way.' : A.k === 'hill' ? `High ground anyone can climb, tanks too. Whoever is on it, either side, sees and shoots ${Math.round((STATS.highGround.reach - 1) * 100)}% further. It doesn't block sight.` : 'Paved town ground. Looks only.'} Drag a dot to reshape it.</p>`
     h += `<div class="btns"><button id="addDot">Add a dot at the end</button>${s.p !== undefined ? '<button id="insDot">Add a dot after this one</button>' : ''}</div>`
     h += del(s.p !== undefined && A.pts.length > 3 ? 'Delete this dot' : 'Delete it')
     if (s.p !== undefined && A.pts.length > 3) h += `<div class="btns"><button id="delAll">Delete the whole outline</button></div>`

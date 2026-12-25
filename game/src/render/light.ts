@@ -139,6 +139,7 @@ export function paintShadows(g: CanvasRenderingContext2D, world: World, light: L
     else if (o.k === 'bags') castShadow(g, box(o.x, o.y, o.w, o.h), 12 * L)
     else if (o.k === 'post') castShadow(g, round(o.x, o.y, 4), 40 * L)
   }
+  for (const w of world.woods) castShadow(g, w.pts.map(p => [p.x, p.y] as P), 40 * L)
   for (const o of world.scrubOb) for (const [x, y, r] of o.blobs!) castShadow(g, round(o.x + x, o.y + y, r * 0.9), o.r * 1.5 * L)
   g.fillStyle = light.shadow; g.fill('nonzero')
 }

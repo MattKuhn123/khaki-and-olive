@@ -22,6 +22,8 @@ export type ObstacleSpec =
   | { k: 'post'; post: string; x: number; y: number; r: number }
   | { k: 'gorge'; x: number; y: number; r: number }
   | { k: 'water'; x: number; y: number; r: number }
+  // a piece of a wood: nobody gets in. What it hides goes by the wood's outline (World.woods)
+  | { k: 'wood'; x: number; y: number; r: number }
   // a piece of a cliff face: nobody climbs it, but men see and shoot across
   | { k: 'cliff'; x: number; y: number; r: number }
   // a piece of barbed wire: men can't get through, tanks and trucks flatten it. ch: which stretch of wire (src/sim/wire.ts)
@@ -54,7 +56,7 @@ export interface TerrainSpec {
    *  A crossing with `live` set is drawn by the renderer as it stands (a bridge sappers can blow). */
   paint?: {
     lines: { k: 'road' | 'river' | 'ravine' | 'wadi' | 'cliff' | 'wire' | 'traps'; w: number; pts: Pt[]; track?: boolean }[]
-    areas: { k: 'marsh' | 'water' | 'hill' | 'paved'; pts: Pt[] }[]
+    areas: { k: 'marsh' | 'water' | 'hill' | 'paved' | 'wood'; pts: Pt[] }[]
     crossings: { k: 'ford' | 'bridge'; x: number; y: number; r: number; a: number; blow?: boolean; broken?: boolean; live?: boolean }[]
     /** everyday objects, scenery only (see Prop in data/maps.ts) */
     props?: { k: string; x: number; y: number; r: number; a: number }[]
@@ -105,6 +107,8 @@ export interface MissionDef {
   intel?: string
   /** Marsh areas and fords (STATS.marsh). */
   marsh?: { areas: Pt[][]; fords: { x: number; y: number; r: number }[] }
+  /** The outlines of thick woods: nobody sees or shoots through them. */
+  woods?: Pt[][]
   /** Hill outlines and cliff lines: the high ground (STATS.highGround). cuts: the water and ravines that carve valleys through the hills. */
   highGround?: { hills: Pt[][]; cliffs: Pt[][]; cuts: Cut[] }
   /** Spots a khaki squad ordered into their sector goes to (targets to blow up), like an objective. */

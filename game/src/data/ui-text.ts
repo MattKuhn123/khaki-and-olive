@@ -566,4 +566,6 @@ export const utHtml = (path: string, blanks: Record<string, string | number> = {
 /** Fill every element marked data-ui="group.key" (words) or data-ui-html (with bold and tap words) under root. */
 export function applyUiText(root: ParentNode = document): void {
   root.querySelectorAll<HTMLElement>('[data-ui]').forEach(el => { el.innerHTML = utHtml(el.dataset.ui!) })
+  // a row of the manual whose name a pack leaves empty is about something that game doesn't have
+  root.querySelectorAll<HTMLElement>('td[data-ui]:first-child').forEach(td => { if (!uiAt(td.dataset.ui!)) td.parentElement!.hidden = true })
 }

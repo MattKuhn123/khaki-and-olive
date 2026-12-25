@@ -33,7 +33,7 @@ export function marksSvg(marks: Mark[], W: number, H: number) {
     if (m.k === 'arrow') out.push(`<path d="${pathOf(m.pts)}" fill="none" stroke="${c}" stroke-width="18" stroke-linecap="round" marker-end="url(#${pid}-${m.side})"/>`)
     else if (m.k === 'ring') out.push(`<ellipse cx="${m.x}" cy="${m.y}" rx="${m.rx}" ry="${m.ry}" fill="none" stroke="${c}" stroke-width="${m.dash === 'dot' ? 8 : 9}" stroke-linecap="round" ${m.dash === 'dash' ? 'stroke-dasharray="30 16"' : m.dash === 'dot' ? 'stroke-dasharray="6 18"' : ''}/>`)
     else if (m.k === 'box') out.push(`<rect x="${m.x}" y="${m.y}" width="${m.w}" height="${m.h}" fill="none" stroke="${c}" stroke-width="9"/>`)
-    else out.push(`<text x="${m.x}" y="${m.y}" fill="${c}" font-family="'Permanent Marker',cursive" font-size="${m.size ?? 54}"${m.align === 'end' ? ' text-anchor="end"' : ''}${m.rot ? ` transform="rotate(${m.rot} ${m.x} ${m.y})"` : ''}>${esc(m.text)}</text>`)
+    else out.push(`<text x="${m.x}" y="${m.y}" fill="${c}" style="font-family:var(--f-pencil)" font-size="${m.size ?? 54}"${m.align === 'end' ? ' text-anchor="end"' : ''}${m.rot ? ` transform="rotate(${m.rot} ${m.x} ${m.y})"` : ''}>${esc(m.text)}</text>`)
   }
   return `<svg class="pencil" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${out.join('')}</svg>`
 }

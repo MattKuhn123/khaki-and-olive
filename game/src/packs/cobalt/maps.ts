@@ -60,8 +60,9 @@ export type Biome = 'desert' | 'alpine' | 'swamp' | 'urban'
 export const CLIFF_DROP = 1.5
 export interface PaintLine { k: 'road' | 'river' | 'ravine' | 'wadi' | 'cliff' | 'wire' | 'traps'; w: number; pts: Pt[] }
 /** A painted outline: marsh (bogs everyone down, tanks nearly stop), water (deep: blocks like a
- *  river), hill (high ground anyone can climb, tanks too: STATS.highGround) or paved (town ground, looks only). */
-export interface PaintArea { k: 'marsh' | 'water' | 'hill' | 'paved'; pts: Pt[] }
+ *  river), wood (thick trees: nobody gets in, sees or shoots through),
+ *  hill (high ground anyone can climb, tanks too: STATS.highGround) or paved (town ground, looks only). */
+export interface PaintArea { k: 'marsh' | 'water' | 'hill' | 'paved' | 'wood'; pts: Pt[] }
 /** A way over a river, a ravine or water: a ford (wade across, slow like marsh; over a ravine it's a
  *  rough track down and up, no slower) or a bridge. r: its half width.
  *  A bridge can be marked for engineers: blow (they can blow it up) or broken (it starts down, and they rebuild it).

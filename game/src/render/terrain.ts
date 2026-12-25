@@ -56,7 +56,8 @@ export function paintTerrain(m: MissionDef, world: World, lit = false, res = res
       g.restore()
     } else if (o.k === 'bld') {
       if (!o.blow) drawBuilding(g, o, L)
-    } else if (o.k === 'bags') {
+    } else if (o.k === 'bags' && L.ramparts === 'timber') drawRampart(g, o, seen)
+    else if (o.k === 'bags') {
       g.fillStyle = 'rgba(80,60,30,.25)'; g.fillRect(o.x + 3, o.y + 4, o.w, o.h)
       const horiz = o.w >= o.h, len = horiz ? o.w : o.h, n = Math.max(1, Math.round(len / 13))
       for (let row = 0; row < 2; row++) for (let i = 0; i < n; i++) {
@@ -83,6 +84,7 @@ export function paintTerrain(m: MissionDef, world: World, lit = false, res = res
       g.fillStyle = '#c0453a'; g.beginPath(); g.arc(o.x, o.y - 9, 2.2, 0, 7); g.fill()
     }
   }
+  paintWoods(g, world, L)
   for (const o of world.scrubOb) {
     const S = L.scrub
     if (S.style === 'pine') { // little pine clumps
@@ -178,6 +180,44 @@ function paintGround(g: CanvasRenderingContext2D, r: () => number, W: number, H:
     const [a, b, c, d] = t.pts
     g.strokeStyle = L.road.trackSurface; g.lineWidth = t.w; g.beginPath(); g.moveTo(a.x, a.y); g.bezierCurveTo(b.x, b.y, c.x, c.y, d.x, d.y); g.stroke()
     if (t.ruts) { g.strokeStyle = L.road.mark; g.lineWidth = 1.5; g.setLineDash([4, 5]); g.beginPath(); g.moveTo(a.x - 6, a.y); g.bezierCurveTo(b.x - 6, b.y, c.x - 6, c.y, d.x - 6, d.y); g.stroke(); g.setLineDash([]) }
+  }
+}
+
+/** A low rampart: sharpened logs side by side, lashed to a rail, with earth thrown up behind them. */
+function drawRampart(g: CanvasRenderingContext2D, o: { x: number; y: number; w: number; h: number }, seen: (c: string) => string) {
+  const flat = o.w >= o.h, ink = '#24140a', wood = ['#8a5f36', '#7a5230', '#96693e', '#6f4a2a'].map(seen)
+  g.fillStyle = seen('#6a5232'); rr(g, o.x - 4, o.y - 4, o.w + 8, o.h + 9, 6); g.fill(); g.fillStyle = seen('#83683f'); rr(g, o.x - 2, o.y - 4, o.w + 4, o.h + 5, 5); g.fill()
+  g.lineJoin = 'round'
+  const stake = (x: number, y: number, tx: number, ty: number, w: number, col: string) => {
+    const l = Math.hypot(tx - x, ty - y), ux = (tx - x) / l, uy = (ty - y) / l, nx = -uy * w, ny = ux * w, sx = tx - ux * 5, sy = ty - uy * 5
+    g.beginPath(); g.moveTo(x + nx, y + ny); g.lineTo(sx + nx, sy + ny); g.lineTo(tx, ty); g.lineTo(sx - nx, sy - ny); g.lineTo(x - nx, y - ny); g.closePath()
+    g.fillStyle = col; g.fill(); g.strokeStyle = ink; g.lineWidth = 1.1; g.stroke()
+    g.beginPath(); g.moveTo(sx + nx, sy + ny); g.lineTo(tx, ty); g.lineTo(sx - nx, sy - ny); g.closePath(); g.fillStyle = seen('#e0bd86'); g.fill(); g.stroke()
+  }
+  if (flat) { // a row across the map: its logs stand side by side, tied to a rail
+    const n = Math.max(2, Math.round(o.w / 6.5)), step = o.w / n, y = o.y + o.h - 8
+    for (let i = 0; i < n; i++) { const x = o.x + (i + 0.5) * step; stake(x, o.y + o.h, x, o.y + o.h - 19 - ((i * 7) % 3) * 1.6, step * 0.47, wood[i % 4]) }
+    g.fillStyle = ink; g.fillRect(o.x - 1, y - 0.8, o.w + 2, 4.4); g.fillStyle = wood[2]; g.fillRect(o.x, y, o.w, 2.8); g.fillStyle = seen('#c9b27a'); for (let i = 1; i < n; i += 3) g.fillRect(o.x + i * step - 1.2, y - 1, 2.4, 4.8)
+  } else { // a row up the map: stakes crossed over a long beam, points out both ways
+    const n = Math.max(2, Math.round(o.h / 11)), step = o.h / n, x = o.x + o.w / 2
+    for (let i = 0; i < n; i++) { const y = o.y + (i + 0.5) * step + 4; stake(x + 9, y + 3, x - 14, y - 10, 2, wood[i % 4]) }
+    g.fillStyle = ink; g.fillRect(x - 3, o.y - 3, 6, o.h + 6); g.fillStyle = wood[2]; g.fillRect(x - 2, o.y - 2, 4, o.h + 4)
+    for (let i = 0; i < n; i++) { const y = o.y + (i + 0.5) * step + 4; stake(x - 9, y + 3, x + 14, y - 10, 2, wood[(i + 1) % 4]); g.fillStyle = seen('#c9b27a'); g.fillRect(x - 2.4, y - 4, 4.8, 2.2) }
+  }
+}
+/** The trees of thick woods, one to every piece, those further down the map in front. */
+function paintWoods(g: CanvasRenderingContext2D, world: World, B: BiomeLook) {
+  const trees = world.ob.filter(o => o.k === 'wood').sort((a, b) => a.y - b.y); if (!trees.length) return
+  const r = mulberry32(trees.length), { dark, light } = B.scrub, crown = (x: number, y: number, rad: number, turn: number) => {
+    g.beginPath(); for (let i = 0; i < 18; i++) { const a = turn + (i / 18) * 6.283, d = rad * (i % 2 ? 0.86 : 1.05); g.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.92) } g.closePath()
+  }
+  g.lineJoin = 'round'
+  for (const o of trees) {
+    const big = o.r > 10, x = o.x + (r() - 0.5) * (big ? 17 : 5), y = o.y - 4 + (r() - 0.5) * (big ? 17 : 5), rad = o.r * (big ? 0.95 + r() * 0.55 : 1 + r() * 0.5), t = r() * 6
+    crown(x, y, rad + 1.6, t); g.fillStyle = '#18230f'; g.fill()
+    crown(x, y, rad, t); g.fillStyle = '#2f4d20'; g.fill(); g.fillStyle = dark; g.globalAlpha = 0.35 + r() * 0.5; g.fill(); g.globalAlpha = 1
+    crown(x - rad * 0.22, y - rad * 0.25, rad * 0.62, t + 1); g.fillStyle = light; g.globalAlpha = 0.6; g.fill()
+    crown(x - rad * 0.36, y - rad * 0.4, rad * 0.26, t + 2); g.globalAlpha = 0.85; g.fill(); g.globalAlpha = 1
   }
 }
 

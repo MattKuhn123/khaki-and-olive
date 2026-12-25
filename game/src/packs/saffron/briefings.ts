@@ -1,0 +1,49 @@
+// What the commander tells you before each mission, and the grease-pencil marks on the briefing map.
+// Marks are in map pixels (the same as the mission's size). Olive marks are red, khaki marks blue.
+// Only write what our own scouts could know: guesses and hunches, never exact wave counts or timings.
+import type { Pt } from '../../sim/geom'
+
+export type MarkSide = 'khaki' | 'olive'
+export type Mark =
+  /** A pencil arrow through 2 to 4 points; the head is at the last one. */
+  | { k: 'arrow'; side: MarkSide; pts: Pt[] }
+  /** A ring around something. dash: 'dash' for a guess, 'dot' for a loose patrol. */
+  | { k: 'ring'; side: MarkSide; x: number; y: number; rx: number; ry: number; dash?: 'dash' | 'dot' }
+  /** A box around something (usually ours). */
+  | { k: 'box'; side: MarkSide; x: number; y: number; w: number; h: number }
+  /** A scribbled note. size in map px (default 54), rot in degrees, align 'end' writes leftwards from x. */
+  | { k: 'note'; side: MarkSide; x: number; y: number; text: string; size?: number; rot?: number; align?: 'end' }
+
+export interface Briefing {
+  marks: Mark[]
+}
+
+export const BRIEFINGS: Record<string, Briefing> = {
+  'c-millbrook': {
+    marks: [
+      { k: 'box', side: 'khaki', x: 80, y: 850, w: 290, h: 230 },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 150, y: 830 }, { x: 150, y: 330 }, { x: 510, y: 220 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 390, y: 880 }, { x: 720, y: 710 }, { x: 960, y: 665 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 390, y: 1050 }, { x: 700, y: 1095 }, { x: 1080, y: 1085 }] },
+      { k: 'ring', side: 'olive', x: 660, y: 215, rx: 120, ry: 95 },
+      { k: 'ring', side: 'olive', x: 1170, y: 660, rx: 120, ry: 95 },
+      { k: 'ring', side: 'olive', x: 1230, y: 1085, rx: 120, ry: 95 },
+      { k: 'ring', side: 'olive', x: 1720, y: 505, rx: 150, ry: 125 },
+      { k: 'arrow', side: 'olive', pts: [{ x: 1690, y: 190 }, { x: 1400, y: 190 }, { x: 1120, y: 205 }] },
+      { k: 'arrow', side: 'olive', pts: [{ x: 1690, y: 1200 }, { x: 1560, y: 1090 }, { x: 1390, y: 1085 }] },
+    ],
+  },
+}
+
+/** The campaign, in play order: chapters (any number), each a list of operations (any number, any biome).
+ *  A slot is a mission id with the place it's fought, or a name still in planning. Set in the campaign
+ *  lab (/campaign/), which sends this whole list. A mission sits in at most one slot. */
+/** `finale: true` marks the campaign's last mission: winning it plays the ending (set in the campaign lab). */
+export type CampaignSlot = { mission: string; where: string; finale?: true } | { plan: string }
+/** `unlocks`: the Skirmish words (Light/Normal/Heavy = easy/medium/hard, hold/destroy/escort/survive) that clearing this chapter opens; set in the campaign lab. */
+/** `opening`: a film from data/cinematics.ts that plays before the briefing of the chapter's first operation (set in the campaign lab). */
+export interface Campaign { tab: string; title: string; line: string; slots: CampaignSlot[]; unlocks?: string[]; opening?: string }
+export const CAMPAIGNS: Campaign[] = [
+  { tab: 'Farmland', title: 'The bread war', line: 'The violet host is in our fields.',
+    slots: [{ mission: 'c-millbrook', where: 'Farms and a mill' }] },
+]

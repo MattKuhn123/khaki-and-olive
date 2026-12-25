@@ -2,10 +2,11 @@
 // like puddles, flying plastic men, smoke and sparks, lives here and uses Math.random freely.
 import { SOUNDS } from '../data/sounds'
 import { POWER_STYLES } from '../data/power-styles'
+import { SCULPTS, STRAW, WAGON, type Pose } from '../data/sculpts'
 import * as FX from './power-fx'
 import { ACT_LABEL } from '../data/lines'
 import { badgeAlarm, clearOf, edgeMarks, heatOf, placeTag, tagShowsWords, type Box, type EdgeMark, type Heat, type TagStyle } from '../ui/map-tags'
-import { behaviourOf, bodyOf, handOf, rowOf, STATS } from '../data/stats'
+import { behaviourOf, bodyOf, handOf, rowOf, STATS, type Hand } from '../data/stats'
 import { LOOK } from '../data/look'
 import { THEME } from '../data/theme'
 import { POWERS } from '../data/powers'
@@ -15,7 +16,7 @@ import { clamp } from '../sim/geom'
 import { HUD } from '../data/hud'
 import { ease, figuresAt, REF_H, REF_W, startLevel, zoomLevels } from '../ui/zoom-levels'
 import { sectorName, sectorRect, type Sector } from '../sim/sectors'
-import type { Heli, Job, Pickup, Side, SimEvent, Squad, Unit } from '../sim/types'
+import type { Heli, Job, Pickup, Side, SimEvent, Smoke, Squad, Unit } from '../sim/types'
 
 /** How high gunships fly above their shadows, in map px. */
 const HELI_ALT = 42
@@ -323,6 +324,16 @@ export class Renderer {
         for (let i = 0; i < 6; i++) { const a = Math.random() * 6.28, v = R(40, 120); this.parts.push({ k: 'spark', x: ev.x, y: ev.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: R(0.15, 0.3), max: 0.3 }) }
         play('spark', ev.x, ev.y); break
       case 'rocket': play('rocket', ev.x, ev.y); break
+      case 'blow': {
+        const y = ev.y - (this.figMode ? 13 * this.FS : 0)
+        for (let i = 0; i < (ev.charge ? 9 : ev.hit ? 4 : 2); i++) { const a = Math.random() * 6.28, v = R(30, ev.charge ? 150 : 90); this.parts.push({ k: 'spark', x: ev.x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: R(0.1, 0.22), max: 0.22 }) }
+        if (ev.charge) { this.parts.push({ k: 'dust', x: ev.x, y: ev.y, life: 0.6, max: 0.6, r: 6 }); this.shake = Math.max(this.shake, reducedMotion ? 0 : 1.5) }
+        play(ev.charge ? 'charge' : ev.hit ? 'clash' : 'parry', ev.x, ev.y); break
+      }
+      case 'loose': play(voiced('bow', ev.side), ev.x, ev.y); break
+      case 'arrowDown':
+        if (!ev.hit) { this.decals.push({ k: 'arrow', x: ev.x, y: ev.y, rot: Math.PI / 2 + Math.cos(ev.a) * -0.7 }); this.parts.push({ k: 'dust', x: ev.x, y: ev.y, life: 0.35, max: 0.35, r: 1.4 }) }
+        play('thud', ev.x, ev.y); break
       case 'block': this.blocks.push({ x: ev.x, y: ev.y, t0: t }); if (this.blocks.length > 40) this.blocks.shift(); play('shield', ev.x, ev.y); break
       case 'strike': this.strikes.push({ x: ev.x, y: ev.y, t0: t }); play('strike', ev.x, ev.y); break
       case 'flame': {
@@ -335,7 +346,7 @@ export class Renderer {
         play('boom', ev.x, ev.y, ev.r); break
       case 'hurt': { const col = ev.side === 'khaki' ? PAL.khaki : PAL.olive; for (let i = 0; i < 2; i++) this.parts.push({ k: 'chip', x: ev.x, y: ev.y, vx: R(-40, 40), vy: R(-40, 40), rot: R(0, 6), vr: R(-10, 10), life: 0.5, max: 0.5, col, sz: 1.4 }); break }
       case 'death': this.death(ev, t, play); break
-      case 'callout': this.callouts.push({ x: ev.x, y: ev.y, text: ev.text, col: ev.col, t0: t }); if (this.callouts.length > 30) this.callouts.shift(); break
+      case 'callout': if (!ev.text) break; this.callouts.push({ x: ev.x, y: ev.y, text: ev.text, col: ev.col, t0: t }); if (this.callouts.length > 30) this.callouts.shift(); break
       case 'ping': this.pings.push({ x: ev.x, y: ev.y, t0: t }); break
       case 'decal':
         if (ev.k === 'scorch') this.decals.push({ k: 'scorch', x: ev.x, y: ev.y, r: ev.r })
@@ -372,7 +383,39 @@ export class Renderer {
     const a = c.dir + R(-1.1, 1.1), sp = R(40, 90) * f
     this.bits.push({ shape, kind: c.kind, P: c.P, x: c.x, y: c.y, z: shape === 'head' || shape === 'helmet' ? 20 : shape === 'leg' ? 6 : 15, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.8, vz: R(90, 160) * f, rot: R(0, 6.28), spin: R(-16, 16), b: 0 })
   }
+  /** Which side a supply wagon rolls in from: the side your own base is on. */
+  private wagonSide(p: { x: number }) { return this.sim!.hq().x > p.x ? 1 : -1 }
+  private drawWagon(x: number, y: number, flip: boolean, t: number) {
+    const ctx = this.ctx, k = Math.max(1, this.figMode ? this.FS : 0.8 / this.view.sc)
+    ctx.save(); ctx.translate(x, y); ctx.scale(flip ? -k : k, k); F.setCtx(ctx); WAGON?.(F.dressed(F.BASE_PAL.khaki), t); ctx.restore()
+  }
+  /** The heaps of straw a cloud comes from: they turn up at once, smoke by themselves before the cloud is up, and leave a burnt patch. */
+  private drawStraw(m: Smoke, out: number) {
+    const ctx = this.ctx, t = this.sim!.t, lit = m.t0 - STATS.powers.smoke.fadeIn, burnt = clamp((t - lit) / (m.until - lit), 0, 1), k = Math.max(1.25, this.figMode ? this.FS * 1.1 : 0.9 / this.view.sc)
+    const heaps = [0, 1, 2].map(i => { const a = m.seed + i * 2.09; return { x: m.x + Math.cos(a) * m.R * 0.42, y: m.y + Math.sin(a) * m.R * 0.32 } }).sort((a, b) => a.y - b.y)
+    if (!this.strawLit.has(m)) { this.strawLit.add(m); for (const h of heaps) this.decals.push({ k: 'scorch', x: h.x, y: h.y, r: 20 * k }) }
+    const pop = clamp((t - lit) / 0.18, 0, 1), gone = clamp((m.until - t) / out, 0, 1)
+    heaps.forEach((h, n) => {
+      ctx.save(); ctx.globalAlpha = Math.min(1, gone * 2); ctx.translate(h.x, h.y); ctx.scale(k * (0.6 + 0.4 * pop), k * (0.6 + 0.4 * pop)); F.setCtx(ctx); STRAW!(burnt, t + n); ctx.restore()
+      // its own thick plume, leaning with the wind
+      for (let i = 0; i < 7; i++) {
+        const f = (t * 0.42 + i / 7 + n * 0.31) % 1; if (t - lit < f / 0.42) continue
+        const r = (4 + 15 * f) * k, x = h.x + (Math.sin(i * 2.3 + t * 0.8) * 3 + f * 15) * k, y = h.y - (8 + f * 46) * k
+        ctx.globalAlpha = 0.62 * (1 - f) * gone * Math.min(1, f * 6); ctx.fillStyle = i % 2 ? '#efe9d8' : '#c4bca8'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill()
+      }
+      ctx.globalAlpha = 1
+    })
+  }
+  private strawLit = new WeakSet<Smoke>()
+  /** Something heavy comes down and there is no powder in it (thrown stones): earth flies, nothing flashes. */
+  private earthFx(x: number, y: number, r: number, small?: boolean) {
+    for (let i = 0; i < (small ? 6 : 16); i++) { const a = Math.random() * 6.28, v = R(20, 90); this.parts.push({ k: 'smoke', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6 - 14, life: R(0.7, 1.5), max: 1.5, r: R(4, 9), delay: 0, gray: 150 + Math.random() * 30 }) }
+    for (let i = 0; i < (small ? 8 : 26); i++) { const a = Math.random() * 6.28, v = R(60, 240); this.parts.push({ k: 'chip', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, rot: R(0, 6), vr: R(-20, 20), life: 0.6, max: 0.6, col: i % 3 ? '#7a5a34' : '#a39a86', sz: R(1.5, 3) }) }
+    if (!small) this.decals.push({ k: 'crater', x, y, r: r * 0.42, rot: Math.random() * 6 })
+    this.shake = Math.max(this.shake, reducedMotion ? 0 : r / (small ? 14 : 6))
+  }
   explodeFx(x: number, y: number, r: number, small?: boolean) {
+    if (POWER_STYLES.air?.as === 'stones') return this.earthFx(x, y, r, small)
     this.parts.push({ k: 'boom', x, y, life: 0.35, max: 0.35, r: r * 1.05 })
     this.parts.push({ k: 'ring', x, y, life: 0.5, max: 0.5, r })
     this.flash = Math.max(this.flash, Math.min(0.45, r / 120) * (small ? 0.4 : 1))
@@ -451,7 +494,7 @@ export class Renderer {
   }
   private drawShadow(s: Unit) {
     if (s.armored || s.kind === 'truck') return
-    const ctx = this.ctx, v = this.vis.get(s), sh = 1, k = this.FS * this.own(s.kind)
+    const ctx = this.ctx, v = this.vis.get(s), sh = SCULPTS[handOf(s.kind) ?? 'rifle']?.shadow ?? 1, k = this.FS * this.own(s.kind)
     const prone = v && F.stanceOf(s.kind).fire === 'prone' && v.setup > 0.5
     ctx.fillStyle = 'rgba(70,48,18,.3)'; ctx.beginPath(); ctx.ellipse(s.x + 2.5 * k, s.y + 0.8 * k, (prone ? 12 : 8.5) * sh * k, 3.2 * sh * k, 0, 0, 7); ctx.fill()
   }
@@ -465,17 +508,24 @@ export class Renderer {
         const k = this.TS * F.tankSizeOf(s.kind) * (rowOf(s.kind).size / STATS.units.tank.size), c = Math.cos(v.hull), n = Math.sin(v.hull)
         castShadow(ctx, [[-17, -9], [17, -9], [17, 9], [-17, 9]].map(([u, w]) => [s.x + (u * c - w * n) * k, s.y + (u * n + w * c) * 0.7 * k] as [number, number]), 26 * k * light.shadowLength); continue
       }
-      const k = this.FS * this.own(s.kind) * this.sim!.scaleOf(s), prone = F.stanceOf(s.kind).fire === 'prone' && v.setup > 0.5, long = (prone ? 0.3 : v.aim > 0.5 ? 0.72 : 1) * light.shadowLength
+      const k = this.FS * this.own(s.kind) * this.sim!.scaleOf(s), prone = F.stanceOf(s.kind).fire === 'prone' && v.setup > 0.5, own = SCULPTS[handOf(s.kind) ?? 'rifle'], wide = own?.shadow ?? 1, long = (prone ? 0.3 : v.aim > 0.5 && !own ? 0.72 : wide > 1 ? 1.3 : 1) * light.shadowLength
       // a slab from a to b along the fall of the shadow, w0 wide at one end and w1 at the other
       const slab = (a: number, b: number, w0: number, w1: number) => {
         const { x, y } = FALL, px = -y * 0.7, py = x * 0.7
         ctx.moveTo(s.x + (x * a + px * w0) * k, s.y + (y * a + py * w0) * k); ctx.lineTo(s.x + (x * a - px * w0) * k, s.y + (y * a - py * w0) * k)
         ctx.lineTo(s.x + (x * b - px * w1) * k, s.y + (y * b - py * w1) * k); ctx.lineTo(s.x + (x * b + px * w1) * k, s.y + (y * b + py * w1) * k); ctx.closePath()
       }
-      ctx.moveTo(s.x + ((prone ? 12 : 8.5) + 1.5) * k, s.y + 0.6 * k); ctx.ellipse(s.x + 1.5 * k, s.y + 0.6 * k, (prone ? 12 : 8.5) * k, 3.6 * k, 0, 0, 7); ctx.closePath()
-      slab(0, 15 * long, 3.2, 3.6); slab(14 * long, 27 * long, 5, 4.2); slab(27 * long, 34 * long, 3.4, 1.8) // legs, body, head
+      ctx.moveTo(s.x + ((prone ? 12 : 8.5 * wide) + 1.5) * k, s.y + 0.6 * k); ctx.ellipse(s.x + 1.5 * k, s.y + 0.6 * k, (prone ? 12 : 8.5 * wide) * k, 3.6 * k, 0, 0, 7); ctx.closePath()
+      slab(0, 15 * long, 3.2 * wide, 3.6 * wide); slab(14 * long, 27 * long, 5, 4.2); slab(27 * long, 34 * long, 3.4, 1.8) // legs, body, head
     }
     ctx.fillStyle = light.shadow; ctx.fill('nonzero')
+  }
+  /** How a man with a sculpt of his own stands just now: at rest, ready (a rider at the gallop, a bow drawn), or striking. */
+  private poseOf(s: Unit, v: { moving: boolean; aim: number }, hand: Hand): Pose {
+    const since = this.sim!.t - s.lastFired, foe = s.target?.alive ? s.target : null, near = !!foe && Math.hypot(foe.x - s.x, foe.y - s.y) < 75
+    if (hand === 'bow') return since < 0.25 ? 'hit' : v.aim > 0.5 ? 'ready' : 'rest'
+    if (hand === 'lance') return v.moving ? 'ready' : near || since < 1 ? 'hit' : 'rest'
+    return since < 0.24 ? 'hit' : near ? 'ready' : 'rest'
   }
   private drawUnit(s: Unit, ghost = false) {
     if (s.armored) return this.drawTank(s, ghost)
@@ -487,20 +537,21 @@ export class Renderer {
     ctx.scale(k, k)
     F.setCtx(ctx)
     F.arrowUp(s.face, P, 6.5, 12)
-    const c = Math.cos(s.face), sn = Math.sin(s.face), kb = (handOf(s.kind) === 'bazooka' ? 4 : 1.4) * F.lk(s.kind, 'recoil')
+    const c = Math.cos(s.face), sn = Math.sin(s.face), kb = (handOf(s.kind) === 'bazooka' ? 4 : behaviourOf(s.weapon).travel === 'melee' ? -3.5 : 1.4) * F.lk(s.kind, 'recoil')
     ctx.translate(-c * v.kick * kb, -sn * v.kick * kb * 0.5)
     // prone: the body's firing pose (the gunner sets up; the bazooka and flamer aim)
     const hand = handOf(s.kind) ?? 'rifle', vw = F.viewFor(s.face), working = hand === 'engineer' && s.workAt !== undefined && this.sim!.t - s.workAt < 0.4
     // the firing pose: the prone-firing man has his lie-down timer, the others their aim timer; a sapper only "fires" when he works
-    const prone = hand === 'engineer' ? working : F.stanceOf(s.kind).fire === 'prone' ? v.setup > 0.5 : v.aim > 0.5
+    const pose = SCULPTS[hand] ? this.poseOf(s, v, hand) : null
+    const prone = pose ? pose === 'ready' : hand === 'engineer' ? working : F.stanceOf(s.kind).fire === 'prone' ? v.setup > 0.5 : v.aim > 0.5
     const fk: FigKind = working ? 'engineerWork' : hand
     ctx.scale(F.lk(s.kind, 'bodyWidth') * (vw.flip ? -1 : 1), F.lk(s.kind, 'bodyHeight'))
     if (hand === 'bazooka' && v.kick > 0 && vw.view === 'side') ctx.rotate(-v.kick * 0.18)
-    const lit = this.sim!.t - s.flaming < 0.3, turned = hand === 'bazooka' && v.kick > 0 && vw.view === 'side'
+    const lit = pose ? pose === 'hit' : this.sim!.t - s.flaming < 0.3, turned = hand === 'bazooka' && v.kick > 0 && vw.view === 'side'
     // The labs change the look while you watch, so only the game keeps ready-made figures
     if (!this.useLevels || !Renderer.SPRITES || turned) F.figure(fk, vw.view, prone, P, false, lit, v.grime, s.kind)
     else {
-      const m = ctx.getTransform(), sp = this.sprite(v, `${fk}|${vw.view}|${prone}|${lit}|${m.a.toFixed(3)}|${m.d.toFixed(3)}`, m.a, m.d, () => F.figure(fk, vw.view, prone, P, false, lit, v.grime, s.kind))
+      const m = ctx.getTransform(), sp = this.sprite(v, `${fk}|${vw.view}|${prone}|${lit}|${m.a.toFixed(3)}|${m.d.toFixed(3)}`, m.a, m.d, () => F.figure(fk, vw.view, prone, P, false, lit, v.grime, s.kind), SCULPTS[hand]?.box)
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(sp.cv, Math.round(m.e) - sp.ox, Math.round(m.f) - sp.oy)
     }
     ctx.restore()
@@ -511,11 +562,11 @@ export class Renderer {
   /** Room round the feet for any figure in any pose, in figure units: to each side, above, below. */
   static SPRITE_BOX = { side: 32, up: 44, down: 12 }
   /** One man's figure in one pose, ready made at this size (a, d: its scale in canvas pixels; a < 0 = facing left). */
-  private sprite(v: { sprites?: Map<string, Sprite> }, key: string, a: number, d: number, draw: () => void): Sprite {
+  private sprite(v: { sprites?: Map<string, Sprite> }, key: string, a: number, d: number, draw: () => void, box?: { side: number; up: number; down: number }): Sprite {
     const now = performance.now(), all = (v.sprites ??= new Map<string, Sprite>())
     let sp = all.get(key)
     if (!sp) {
-      const B = Renderer.SPRITE_BOX, ox = Math.ceil(B.side * Math.abs(a)), oy = Math.ceil(B.up * d), cv = document.createElement('canvas')
+      const B = box ?? Renderer.SPRITE_BOX, ox = Math.ceil(B.side * Math.abs(a)), oy = Math.ceil(B.up * d), cv = document.createElement('canvas')
       cv.width = 2 * ox; cv.height = oy + Math.ceil(B.down * d)
       const g = cv.getContext('2d')
       if (g) { g.setTransform(a, 0, 0, d, ox, oy); F.setCtx(g); try { draw() } finally { F.setCtx(this.ctx) } }
@@ -554,6 +605,12 @@ export class Renderer {
     ctx.fillStyle = 'rgba(250,252,255,.75)'; ctx.fillRect(-8, -21, 9, 3)
     ctx.restore()
     if (s.hp < s.maxHp) { const w = 28 * k, f = Math.max(0, s.hp / s.maxHp), y = s.y + 22 * k; ctx.fillStyle = 'rgba(20,22,16,.7)'; ctx.fillRect(s.x - w / 2, y, w, 3.5 * k); ctx.fillStyle = f > 0.4 ? '#cdb47b' : THEME.colors.alert; ctx.fillRect(s.x - w / 2, y, w * f, 3.5 * k) }
+  }
+  /** An arrow with its point at (x, y), flying (or stuck) along angle a. */
+  private arrow(x: number, y: number, a: number, n: number) {
+    const ctx = this.ctx; ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.lineCap = 'butt'
+    ctx.strokeStyle = '#2a1c0c'; ctx.lineWidth = n * 0.22; ctx.beginPath(); ctx.moveTo(-n, 0); ctx.lineTo(0, 0); ctx.stroke()
+    ctx.strokeStyle = '#e2cfa0'; ctx.lineWidth = n * 0.1; ctx.stroke(); ctx.fillStyle = '#fff6e2'; ctx.fillRect(-n * 1.05, -n * 0.17, n * 0.3, n * 0.34); ctx.restore()
   }
   private drawGlyph(s: Unit) {
     const ctx = this.ctx, v = this.vis.get(s); if (!v) return
@@ -594,7 +651,7 @@ export class Renderer {
   private fallen(c: Corpse, fk: FigKind, stump: boolean, z: number) {
     const draw = () => F.figure(fk, 'side', false, c.P, stump, false, null, c.kind)
     if (!c.P.gear || !this.useLevels || !Renderer.SPRITES) return draw()
-    const sp = this.sprite(c, `${stump}|${z.toFixed(2)}`, z, z, draw)
+    const sp = this.sprite(c, `${stump}|${z.toFixed(2)}`, z, z, draw, SCULPTS[handOf(c.kind) ?? 'rifle']?.box)
     this.ctx.drawImage(sp.cv, -sp.ox / z, -sp.oy / z, sp.cv.width / z, sp.cv.height / z)
   }
   private drawBit(b: Bit) {
@@ -612,7 +669,9 @@ export class Renderer {
   private drawDecal(d: Decal) {
     const ctx = this.ctx
     if (d.k === 'supplyPod' || d.k === 'pod') { FX.drawPodDecal(ctx, d.x, d.y, d.k === 'supplyPod'); return }
+    if (d.k === 'crate' && POWER_STYLES.supply?.as === 'wagon') { this.drawWagon(d.x, d.y, this.wagonSide(d) > 0, 0); return }
     if (d.k === 'crate') { ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot!); ctx.fillStyle = 'rgba(40,30,10,.3)'; ctx.fillRect(-6, -4, 14, 12); ctx.fillStyle = POWERS.supply.crate!; ctx.fillRect(-7, -6, 14, 12); ctx.strokeStyle = '#5a4322'; ctx.lineWidth = 1; ctx.strokeRect(-7, -6, 14, 12); ctx.beginPath(); ctx.moveTo(-7, -6); ctx.lineTo(7, 6); ctx.moveTo(7, -6); ctx.lineTo(-7, 6); ctx.stroke(); ctx.restore(); return }
+    if (d.k === 'arrow') { this.arrow(d.x, d.y, d.rot!, 8); return }
     if (d.k === 'crater') { ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot!); ctx.fillStyle = 'rgba(70,52,30,.35)'; ctx.beginPath(); ctx.ellipse(0, 0, d.r! * 1.15, d.r!, 0, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(220,200,160,.35)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(-1, -1, d.r! * 1.15, d.r!, 0, 3.6, 6.0); ctx.stroke(); ctx.restore(); return }
     if (d.k === 'puddle') { F.setCtx(ctx); F.drawPuddle(d.x, d.y, d.r!, d.pal!, d.n!, 0.95); return }
     if (d.k === 'bit') { const b = d.bit!, k = d.scale || 1; F.setCtx(ctx); ctx.save(); ctx.translate(d.x, d.y); ctx.scale(1, 0.75); ctx.rotate(Math.cos(d.rot!) > 0 ? 0.15 : -0.15); ctx.scale(k, k); if (b.shape === 'helmet') F.drawHelmet(b.P, b.kind); else F.drawChunkShape(b.shape, b.kind, b.P); ctx.restore(); return }
@@ -795,6 +854,13 @@ export class Renderer {
     // olive troop trucks
     for (const tr of sim.transports) { ctx.save(); ctx.translate(tr.x, tr.y); ctx.fillStyle = 'rgba(40,30,10,.3)'; ctx.fillRect(-11, -24, 26, 52); ctx.fillStyle = PAL.oliveDeep; ctx.fillRect(-13, -28, 26, 50); ctx.fillStyle = PAL.olive; ctx.fillRect(-11, -26, 22, 30); ctx.fillStyle = PAL.oliveLight; ctx.fillRect(-10, 8, 20, 12); ctx.fillStyle = PAL.glassOlive; ctx.fillRect(-8, 12, 16, 4); ctx.restore() }
     this.blit(this.layer('scrub', quick ? 1 : 0, g => { g.imageSmoothingEnabled = !quick; g.drawImage(this.scrubLayer!, 0, 0, W, H) }), sx, sy)
+    // arrows: up and over, nose along the way they fly
+    for (const a of sim.arrows) {
+      const p = clamp((sim.t - a.t0) / (a.land - a.t0), 0, 1), L = Math.hypot(a.tx - a.x, a.ty - a.y), at = (q: number) => ({ x: a.x + (a.tx - a.x) * q, y: a.y + (a.ty - a.y) * q - (this.figMode ? 14 * this.FS * (1 - q) + 8 * this.FS * q : 0) - Math.sin(q * Math.PI) * L * 0.2 })
+      const h = at(p), b = at(p - 0.03), an = Math.atan2(h.y - b.y, h.x - b.x), n = this.figMode ? 9 : 5 / sc
+      ctx.strokeStyle = 'rgba(30,24,12,.28)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(a.x + (a.tx - a.x) * p, a.y + (a.ty - a.y) * p); ctx.lineTo(a.x + (a.tx - a.x) * p - Math.cos(an) * n, a.y + (a.ty - a.y) * p - Math.sin(an) * n * 0.6); ctx.stroke()
+      this.arrow(h.x, h.y, an, n)
+    }
     // rockets: a dart with a smoky trail
     for (const r of sim.rockets) {
       const a = Math.atan2(r.ty - r.sy, r.tx - r.sx)
@@ -851,6 +917,7 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
       for (let i = 0; i < CV.puffs; i++) { const ang = m.seed + i * 0.57 + age * CV.drift * (i % 3 - 1), d = i ? CV.near + ((m.seed * 7 + i * 13) % CV.reach) : 0, x = m.x + Math.cos(ang) * d * (0.6 + 0.4 * Math.min(1, age)), y = m.y + Math.sin(ang) * d * 0.8, r = (CV.size + ((i * 17) % CV.sizeVar)) * (0.7 + 0.3 * Math.min(1, age / 2))
         const g = ctx.createRadialGradient(x, y, 0, x, y, r); const cl = POWERS.smoke.cloud!; g.addColorStop(0, rgba(cl, CV.alpha * a)); g.addColorStop(0.7, rgba(cl, CV.mid * a, -22)); g.addColorStop(1, rgba(cl, 0, -32)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill() }
     }
+    if (STRAW) for (const m of sim.smokes) this.drawStraw(m, CV.fadeOut)
     if (!showAll) {
       // the fog is repainted a few times a second (units move slowly), not every frame, straight into its
       // screen-sized layer: only the sight rings near the screen are cut out of it
@@ -887,13 +954,15 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
     const chute = (x: number, y: number, f: number, col: string, canopy: string, C: NonNullable<typeof POWERS.supply.visuals.chute>) => { const z = (1 - f) * C.height, k = 1 + (1 - f) * C.grow; ctx.fillStyle = `rgba(60,44,18,${C.shadow * (0.43 + 0.57 * f)})`; ctx.beginPath(); ctx.ellipse(x, y, 6, 4, 0, 0, 7); ctx.fill()
       ctx.save(); ctx.translate(x + Math.sin(sim.t * 3 + x) * C.sway * (1 - f), y - z); ctx.scale(k, k); ctx.strokeStyle = 'rgba(80,70,50,.8)'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(-0.9 * C.canopy, -C.cord); ctx.lineTo(0, 0); ctx.lineTo(0.9 * C.canopy, -C.cord); ctx.stroke()
       ctx.fillStyle = canopy; ctx.strokeStyle = '#8f8670'; ctx.beginPath(); ctx.arc(0, -C.cord, C.canopy, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, C.load, 0, 7); ctx.fill(); ctx.restore() }
-    if (POWER_STYLES.supply) for (const c of sim.crates) FX.drawPodFall(ctx, c.x, c.y, clamp((sim.t - c.t0) / (c.land - c.t0), 0, 1), 1.2, '#7dffc8')
+    for (const sh of sim.shells) if (sh.thrown && sh.land - sim.t < sh.thrown.flight) FX.drawThrown(ctx, sh.thrown.from, sh, clamp(1 - (sh.land - sim.t) / sh.thrown.flight, 0, 1), !!sh.thrown.fire, sh.thrown.fire ? 6 : 9)
+    if (POWER_STYLES.supply?.as === 'wagon') for (const c of sim.crates) this.drawWagon(c.x + (1 - clamp((sim.t - c.t0) / (c.land - c.t0), 0, 1)) * 260 * this.wagonSide(c), c.y, this.wagonSide(c) > 0, sim.t)
+    else if (POWER_STYLES.supply) for (const c of sim.crates) FX.drawPodFall(ctx, c.x, c.y, clamp((sim.t - c.t0) / (c.land - c.t0), 0, 1), 1.2, '#7dffc8')
     else for (const c of sim.crates) chute(c.x, c.y, clamp((sim.t - c.t0) / (c.land - c.t0), 0, 1), POWERS.supply.crate!, POWERS.supply.canopy!, POWERS.supply.visuals.chute!)
     if (POWER_STYLES.para) for (const g of sim.paraFall) for (const p of g.pts) FX.drawPodFall(ctx, p.x, p.y, clamp((sim.t - g.t0) / (g.land - g.t0), 0, 1), 0.8, POWERS.para.color)
     else for (const g of sim.paraFall) for (const p of g.pts) chute(p.x, p.y, clamp((sim.t - g.t0) / (g.land - g.t0), 0, 1), PAL.khaki, POWERS.para.canopy!, POWERS.para.visuals.chute!)
     // light from orbit shows over the dark of the fog
     for (const e of sim.emps) FX.drawEmp(ctx, e, sim.t)
-    if (POWER_STYLES.arty) for (const sh of sim.shells) if (sh.beam && sh.land - sim.t < 0.9) FX.drawStrikeAim(ctx, sh.x, sh.y, clamp(1 - (sh.land - sim.t) / 0.9, 0, 1))
+    if (POWER_STYLES.arty?.as === 'beams') for (const sh of sim.shells) if (sh.beam && sh.land - sim.t < 0.9) FX.drawStrikeAim(ctx, sh.x, sh.y, clamp(1 - (sh.land - sim.t) / 0.9, 0, 1))
     for (const w of sim.sweeps) FX.drawSweepBeam(ctx, w, sim.t)
     for (const b of this.strikes) { const f = 1 - (sim.t - b.t0) / 0.45; if (f > 0 && f <= 1) FX.drawStrike(ctx, b.x, b.y, f) }
     if (this.strikes.length) this.strikes = this.strikes.filter(b => sim.t - b.t0 < 0.45)
@@ -1493,7 +1562,7 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
       ctx.fillStyle = 'rgba(200,50,40,.10)'; ctx.strokeStyle = 'rgba(200,50,40,.85)'; ctx.lineWidth = 2; ctx.setLineDash([8, 6]); ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, 7); ctx.fill(); ctx.stroke(); ctx.setLineDash([])
       ctx.fillStyle = 'rgba(200,50,40,.95)'; ctx.font = '700 13px "Barlow Condensed", Arial Narrow, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(ut('map.flak').toUpperCase(), p.x, p.y - rad + 16); ctx.textAlign = 'left'
     }
-    const circle = armed === 'napalm' ? POWER_STYLES.napalm?.radius : armed === 'heli' ? POWER_STYLES.heli?.range : armed === 'smoke' && POWER_STYLES.smoke ? STATS.powers.smoke.radius : armed === 'uav' && POWER_STYLES.uav ? STATS.powers.uav.radius : undefined
+    const circle = armed === 'napalm' ? (POWER_STYLES.napalm?.as === 'emp' ? POWER_STYLES.napalm.radius : undefined) : armed === 'heli' ? POWER_STYLES.heli?.range : armed === 'smoke' && POWER_STYLES.smoke ? STATS.powers.smoke.radius : armed === 'uav' && POWER_STYLES.uav ? STATS.powers.uav.radius : undefined
     if (circle && at) { const p = this.w2s(at.x, at.y); ctx.save(); ctx.fillStyle = rgba(THEME.colors.alert, .08); ctx.strokeStyle = rgba(THEME.colors.alert, .85); ctx.lineWidth = 2; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.arc(p.x, p.y, circle * this.view.sc, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore() }
     if ((armed === 'air' || (armed === 'napalm' && !circle)) && at) this.drawRunAim(armed, at, this.aim?.to)
     if (armed === 'arty' && at) this.drawArtyAim(at, this.aim?.to)

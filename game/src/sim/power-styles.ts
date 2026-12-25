@@ -9,9 +9,13 @@
 //   napalm: emp   a pulse that freezes every enemy in the ring
 //   para: pods    each man lands in a pod that crushes the enemy under it
 //   heli: turret  a gun that lands on the mark and guards it for a while
+//   supply: wagon the same crate, brought by a wagon (only looks different)
+//   arty: volley  a storm of arrows in place of shells: each one that comes down on an enemy hits him alone
+//   air: stones   big stones thrown from off the map, along the line, one after another
+//   napalm: pitch pots of burning pitch thrown the same way
 import { POWER_STYLES } from '../data/power-styles'
 import { STATS, type PowerId } from '../data/stats'
-import { heliSpotFree, runSpots, type Sim } from './sim'
+import { artySpread, heliSpotFree, runSpots, type Sim } from './sim'
 import type { Pt } from './geom'
 import type { BlastRun, Side, Unit } from './types'
 
@@ -19,19 +23,22 @@ export interface PowerStyles {
   /** open: seconds the ring takes to reach its full size */
   uav?: { as: 'scan'; open: number }
   smoke?: { as: 'dome' }
-  supply?: { as: 'pod' }
+  supply?: { as: 'pod' } | { as: 'wagon' }
   /** width: how wide each beam is drawn, px */
-  arty?: { as: 'beams'; width: number }
+  arty?: { as: 'beams'; width: number } | { as: 'volley' }
   /** delay: seconds before it starts. speed: px/s along the line. width: px it reaches each side. damage: to anything it
    *  crosses, a second. vsArmor: share of that a tank takes. */
-  air?: { as: 'sweep'; delay: number; speed: number; width: number; damage: number; vsArmor: number }
+  air?: { as: 'sweep'; delay: number; speed: number; width: number; damage: number; vsArmor: number } | Thrown<'stones'>
   /** delay: seconds before the pulse. freeze / freezeArmor: seconds men and tanks stand frozen. */
-  napalm?: { as: 'emp'; delay: number; radius: number; freeze: number; freezeArmor: number }
+  napalm?: { as: 'emp'; delay: number; radius: number; freeze: number; freezeArmor: number } | Thrown<'pitch'>
   /** crush: px round each pod it hits. damage: what it does there. */
   para?: { as: 'pods'; crush: number; damage: number }
   /** fall: seconds until it lands. rate: seconds between shots. vsArmor: share of the damage a tank takes. */
   heli?: { as: 'turret'; fall: number; duration: number; range: number; rate: number; accuracy: number; damage: number; vsArmor: number; pin: number }
 }
+
+/** delay: seconds before the first comes down. gap: seconds between them. flight: seconds one is in the air. */
+interface Thrown<K> { as: K; delay: number; gap: number; flight: number }
 
 export interface Dome { x: number; y: number; r: number; t0: number; until: number }
 export interface Sweep { x0: number; y0: number; x1: number; y1: number; x: number; y: number; t0: number; start: number; end: number; run: BlastRun; burnt: number }
@@ -61,16 +68,31 @@ export const domeCovers = (sim: Sim, x: number, y: number, u: Pt) => sim.domes.s
 export const domeRoof = (sim: Sim, p: Pt) => sim.domes.some(d => domeUp(sim, d) && inside(d, p))
 export const frozen = (sim: Sim, u: Unit) => (u.frozenUntil ?? 0) > sim.t
 
+/** A point `d` px from p towards your own base: where things thrown at p come from. */
+function fromHome(sim: Sim, p: Pt, d: number): Pt { const h = sim.hq(), dx = h.x - p.x, dy = h.y - p.y, L = Math.hypot(dx, dy) || 1; return { x: p.x + (dx / L) * d, y: p.y + (dy / L) * d } }
+
 /** Calls power `k` its pack's way. False: it has no style of its own (or only looks different), so sim.ts plays it. */
 export function callStyled(sim: Sim, k: PowerId, p: Pt, to?: Pt): boolean {
   const S = POWER_STYLES
   if (k === 'smoke' && S.smoke) {
     const P = STATS.powers.smoke
     sim.domes.push({ x: p.x, y: p.y, r: P.radius, t0: sim.t + P.fadeIn, until: sim.t + P.fadeIn + P.duration })
-  } else if (k === 'air' && S.air) {
+  } else if (k === 'arty' && S.arty?.as === 'volley') {
+    const P = STATS.powers.arty, sp = artySpread(p, to), run: BlastRun = { k: 'arty', kills: 0, left: P.shells }, back = fromHome(sim, p, 420)
+    for (let i = 0; i < P.shells; i++) {
+      const a = sim.rand() * Math.PI * 2, r = Math.sqrt(sim.rand()) * sp, tx = p.x + Math.cos(a) * r, ty = p.y + Math.sin(a) * r * 0.85, land = sim.t + P.delay + i * P.gap
+      sim.arrows.push({ x: back.x + (tx - p.x), y: back.y + (ty - p.y), tx, ty, t0: land - 1.1, land, side: 'khaki', target: null, hit: false, owner: null, weapon: '', storm: run })
+    }
+  } else if (k === 'air' && S.air?.as === 'stones') {
+    const P = STATS.powers.air, T = S.air, run: BlastRun = { k: 'air', kills: 0, left: P.bombs }
+    runSpots('air', p, to).forEach((q, i) => { const x = q.x + sim.R(-P.scatter, P.scatter), y = q.y + sim.R(-P.scatter, P.scatter); sim.shells.push({ x, y, land: sim.t + T.delay + i * T.gap, r: P.radius, dmg: P.damage, run, thrown: { from: fromHome(sim, { x, y }, 700), flight: T.flight } }) })
+  } else if (k === 'napalm' && S.napalm?.as === 'pitch') {
+    const T = S.napalm
+    runSpots('napalm', p, to).forEach((q, i) => sim.shells.push({ x: q.x + sim.R(-8, 8), y: q.y + sim.R(-8, 8), land: sim.t + T.delay + i * T.gap, napalm: true, thrown: { from: fromHome(sim, q, 700), flight: T.flight, fire: true } }))
+  } else if (k === 'air' && S.air?.as === 'sweep') {
     const spots = runSpots('air', p, to), a = spots[0], b = spots[spots.length - 1], start = sim.t + S.air.delay
     sim.sweeps.push({ x0: a.x, y0: a.y, x1: b.x, y1: b.y, x: a.x, y: a.y, t0: sim.t, start, end: start + Math.max(0.1, Math.hypot(b.x - a.x, b.y - a.y) / S.air.speed), run: { k: 'air', kills: 0, left: 1 }, burnt: 0 })
-  } else if (k === 'napalm' && S.napalm) {
+  } else if (k === 'napalm' && S.napalm?.as === 'emp') {
     sim.emps.push({ x: p.x, y: p.y, r: S.napalm.radius, t0: sim.t, at: sim.t + S.napalm.delay, done: false })
   } else if (k === 'para' && S.para) {
     const P = STATS.powers.para
@@ -95,7 +117,7 @@ export function stylesTick(sim: Sim, dt: number) {
   if (sim.turrets.length) turretsTick(sim, dt)
 }
 function sweepsTick(sim: Sim, dt: number) {
-  const P = POWER_STYLES.air!
+  const P = POWER_STYLES.air; if (P?.as !== 'sweep') return
   for (const s of sim.sweeps) {
     if (sim.t < s.start) continue
     if (!s.burnt) sim.emit({ e: 'sfx', kind: 'beam', x: s.x0, y: s.y0 })
@@ -108,7 +130,7 @@ function sweepsTick(sim: Sim, dt: number) {
   sim.sweeps = sim.sweeps.filter(s => sim.t < s.end)
 }
 function empsTick(sim: Sim) {
-  const P = POWER_STYLES.napalm!
+  const P = POWER_STYLES.napalm; if (P?.as !== 'emp') return
   for (const e of sim.emps) if (!e.done && sim.t >= e.at) {
     e.done = true
     sim.emit({ e: 'sfx', kind: 'emp', x: e.x, y: e.y })

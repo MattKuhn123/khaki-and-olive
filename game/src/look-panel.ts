@@ -54,7 +54,7 @@ export function dropKit(id: string) { if (!(id in DEFAULT.kits)) delete kits[id]
 // a unit's body changed: keep its gear, but give it a weapon style its new body can carry
 export function fitKit(id: string) {
   const k = kits[id], h = handOf(id)
-  if (k && h && !gunsFor(h).some(([g]) => g === k.gun)) k.gun = DEFAULT.kits[h].gun
+  if (k && h && !gunsFor(h).some(([g]) => g === k.gun)) k.gun = (DEFAULT.kits as Record<string, Kit>)[h]?.gun ?? ''
 }
 
 // only what differs from the game, nested like LOOK; a new unit's own gear comes in full
@@ -108,7 +108,7 @@ type Soldier = Hand
 const hatOpts = (): [string, string][] => Object.entries(HATS).map(([k, g]) => [k, g.name])
 const packOpts = (): [string, string][] => Object.entries(PACKS).map(([k, g]) => [k, g.name])
 const gunsFor = (h: Soldier): [string, string][] => Object.entries(GEAR).filter(([, g]) => g.fits === h && g.on === (h === 'flame' ? 'back' : 'hands')).map(([k, g]) => [k, g.name])
-const BODY_NAME: Record<Hand, string> = { rifle: 'Rifleman', mg: 'Machine gunner', bazooka: 'Bazooka', flame: 'Flamer', engineer: 'Engineer' }
+const BODY_NAME: Record<Hand, string> = { rifle: 'Rifleman', mg: 'Machine gunner', bazooka: 'Bazooka', flame: 'Flamer', engineer: 'Engineer', sword: 'Swordsman', pike: 'Pikeman', bow: 'Archer', lance: 'Rider' }
 const COLORS: [keyof TeamColors, string][] = [['col', 'Body'], ['deep', 'Shade'], ['light', 'Light'], ['ink', 'Outline'], ['tread', 'Treads']]
 
 const GEAR_COLORS: [keyof GearColors, string][] = [['helmet', 'Helmet'], ['gun', 'Weapon'], ['straps', 'Straps'], ['pack', 'Pack']]
@@ -328,6 +328,8 @@ const BODY_ROWS: Record<Hand | 'tank', { kind: RowKind; label: string }[]> = {
   mg: [{ kind: 'mg', label: 'Walking' }, { kind: 'mgProne', label: 'Firing' }],
   bazooka: [{ kind: 'bazooka', label: 'Walking' }, { kind: 'bazookaFire', label: 'Firing' }], flame: [{ kind: 'flame', label: 'Walking' }, { kind: 'flameFire', label: 'Firing' }], tank: [{ kind: 'tank', label: 'Driving' }],
   engineer: [{ kind: 'engineer', label: 'Walking' }, { kind: 'engineerWork', label: 'Working' }],
+  // sculpted by packs (data/sculpts.ts), shown as they stand
+  sword: [{ kind: 'sword', label: 'Standing' }], pike: [{ kind: 'pike', label: 'Standing' }], bow: [{ kind: 'bow', label: 'Standing' }], lance: [{ kind: 'lance', label: 'Standing' }],
 }
 const FACES = [0, Math.PI, Math.PI / 2, -Math.PI / 2] // right, left, toward you, away
 
