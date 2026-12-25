@@ -238,7 +238,7 @@ function describe(s: Sel | null): string {
   if (!s) return ''
   const d = D()
   switch (s.t) {
-    case 'ob': { const o = d.obstacles[s.i]; return o ? (o.k === 'bld' && o.enter ? 'Building (can be entered)' : ({ rock: 'Rock', scrub: 'Scrub', bld: 'Building', bags: 'Sandbags', post: 'Landmark', gorge: 'Gorge', gate: 'Gate (engineers open it)', mines: 'Minefield (engineers clear it)', pill: 'Pillbox', flak: 'Flak gun' } as any)[o.k]) + ((o.k === 'bld' || o.k === 'pill') && o.blow ? ', engineers can blow it up' : '') + (o.k === 'pill' && o.slit ? ', fires south only' : '') : '' }
+    case 'ob': { const o = d.obstacles[s.i]; return o ? (o.k === 'bld' && o.enter ? 'Building (can be entered)' : o.k === 'palisade' ? (o.gate ? 'Fort gate' : 'Fort wall') : ({ rock: 'Rock', scrub: 'Scrub', bld: 'Building', bags: 'Sandbags', post: 'Landmark', gorge: 'Gorge', gate: 'Gate (engineers open it)', mines: 'Minefield (engineers clear it)', pill: 'Pillbox', flak: 'Flak gun' } as any)[o.k]) + ((o.k === 'bld' || o.k === 'pill') && o.blow ? ', engineers can blow it up' : '') + (o.k === 'pill' && o.slit ? ', fires south only' : '') : '' }
     case 'line': { const L = C().lines[s.i]; return L ? `${lineName(L.k)}${s.p !== undefined ? `, dot ${s.p + 1}` : ''}` : '' }
     case 'area': { const A = C().areas[s.i]; return A ? `${AREA_NAME[A.k]}${s.p !== undefined ? `, dot ${s.p + 1}` : ''}` : '' }
     case 'cross': { const q = C().crossings[s.i]; return q?.k === 'ford' ? 'Ford' : q?.broken ? 'Broken bridge (engineers rebuild it)' : q?.blow ? 'Bridge (engineers can blow it up)' : q?.sappers ? 'Bridge (olive sappers come for it)' : 'Bridge' }
@@ -348,7 +348,7 @@ function endDrag() {
 }
 
 // ---------------- adding and removing ----------------
-type Tool = 'select' | 'arrow' | 'ring' | 'box' | 'note' | 'rock' | 'scrub' | 'bld' | 'house' | 'bags' | 'squad' | 'ally' | 'road' | 'river' | 'ravine' | 'wadi' | 'cliff' | 'wire' | 'traps' | 'marsh' | 'water' | 'hill' | 'paved' | 'wood' | 'ford' | 'bridge' | 'objective' | 'target' | 'entry' | 'gate' | 'mines' | 'pill' | 'flak' | 'prop'
+type Tool = 'wall' | 'fortgate' | 'select' | 'arrow' | 'ring' | 'box' | 'note' | 'rock' | 'scrub' | 'bld' | 'house' | 'bags' | 'squad' | 'ally' | 'road' | 'river' | 'ravine' | 'wadi' | 'cliff' | 'wire' | 'traps' | 'marsh' | 'water' | 'hill' | 'paved' | 'wood' | 'ford' | 'bridge' | 'objective' | 'target' | 'entry' | 'gate' | 'mines' | 'pill' | 'flak' | 'prop'
 let tool: Tool = 'select'
 /** A line or outline being drawn, dot by dot. */
 let drawing: { kind: LineKind | CustomMap['areas'][number]['k']; pts: Pt[] } | null = null
@@ -382,6 +382,10 @@ const CUSTOM_TOOLS: { id: Tool; label: string; help: string }[] = [
   { id: 'target', label: '+ Target', help: 'Click the map to add a target to blow up (the destroy goal).' },
   { id: 'entry', label: '+ Wave entry', help: 'Click near the map edge to add a spot where olive waves come in.' },
 ]
+const FORT: { id: Tool; label: string; help: string }[] = STATS.families.siege ? [
+  { id: 'wall', label: '+ Fort wall', help: 'Click the map to drop a wall of logs: nobody gets through until a siege engine breaks it, a stretch at a time. Low: men see and shoot over it. Make it longer or turn it with its width and height.' },
+  { id: 'fortgate', label: '+ Fort gate', help: 'Click the map to drop a gate for a fort wall. A ram breaks it fastest; men with swords can hack through, slowly.' },
+] : []
 const TOOLS: { id: Tool; label: string; help: string }[] = [
   { id: 'select', label: 'Pick & drag', help: 'Drag things on the map to move them. Click one to see its settings.' },
   { id: 'rock', label: '+ Rock', help: 'Click the map to drop a rock: hard cover, blocks sight and movement.' },
@@ -411,6 +415,7 @@ function place(p: Pt) {
     let n = c.points.length + 1; while (c.points.some(q => q.id === `obj${n}`)) n++
     c.points.push({ id: `obj${n}`, name: `Objective ${n}`, x, y, r: 55, owner: 'olive' }); sel = { t: 'pt', i: c.points.length - 1 }; done(false); return
   }
+  if (tool === 'wall' || tool === 'fortgate') { d.obstacles.push(tool === 'wall' ? { k: 'palisade', x: round(x - 90), y: round(y - 5), w: 180, h: 10 } : { k: 'palisade', x: round(x - 42), y: round(y - 6), w: 84, h: 12, gate: true }); sel = { t: 'ob', i: d.obstacles.length - 1 }; done(true); return }
   if (tool === 'gate') { d.obstacles.push({ k: 'gate', x: x - 40, y: y - 6, w: 80, h: 12 }); sel = { t: 'ob', i: d.obstacles.length - 1 }; done(true); return }
   if (tool === 'mines') { d.obstacles.push({ k: 'mines', x, y, r: 60 }); sel = { t: 'ob', i: d.obstacles.length - 1 }; done(true); return }
   if (tool === 'house') { d.obstacles.push({ k: 'bld', x: x - 35, y: y - 25, w: 70, h: 50, enter: true }); sel = { t: 'ob', i: d.obstacles.length - 1 }; done(true); return }
@@ -479,13 +484,13 @@ function remove(s: Sel | null) {
   if (s.t === 'route') { const r = d.garrisons[s.g].route!; if (r.length > 2) r.splice(s.i, 1); else delete d.garrisons[s.g].route; sel = { t: 'gar', g: s.g }; changed(false); return }
   if (s.t === 'xs' || s.t === 'ys') { d.sectors[s.t].splice(s.i, 1); sel = null; changed(false) }
 }
-const toolsHere = () => tab === 'brief' ? MARK_TOOLS : [...TOOLS, ...CUSTOM_TOOLS]
+const toolsHere = () => tab === 'brief' ? MARK_TOOLS : [...TOOLS, ...CUSTOM_TOOLS, ...FORT]
 /** Tool groups in the left list; each folds away and is remembered. Anything not listed lands in "More". */
 const TOOL_GROUPS: { name: string; ids: Tool[] }[] = [
   { name: 'Natural land', ids: ['rock', 'scrub', 'wood', 'hill', 'cliff', 'ravine', 'wadi'] },
   { name: 'Natural water', ids: ['river', 'water', 'marsh', 'ford'] },
   { name: 'Town and roads', ids: ['bld', 'house', 'road', 'bridge', 'paved', 'prop'] },
-  { name: 'Obstacles', ids: ['bags', 'wire', 'traps', 'gate', 'mines'] },
+  { name: 'Obstacles', ids: ['bags', 'wire', 'traps', 'gate', 'mines', 'wall', 'fortgate'] },
   { name: 'Combat', ids: ['squad', 'ally', 'pill', 'flak'] },
   { name: 'Mission points', ids: ['objective', 'target', 'entry'] },
 ]

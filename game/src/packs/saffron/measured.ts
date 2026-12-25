@@ -12,6 +12,15 @@ export const MEASURED: Record<string, Measured> = {
       "steady": 1,
       "commander": 1
     },
-    "winTime": 556
+    "winTime": 587
+  },
+  "c-thornwick": {
+    "tier": "easy",
+    "win": {
+      "relaxed": 1,
+      "steady": 1,
+      "commander": 1
+    },
+    "winTime": 446
   }
 }

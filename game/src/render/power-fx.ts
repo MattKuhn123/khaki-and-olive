@@ -169,8 +169,8 @@ export const drawTurretReach = (g: G, T: Turret, sc: number) => ring(g, T.x, T.y
 export const turretMuzzle = (x: number, y: number, x2: number, y2: number) => { const a = Math.atan2(y2 - y, x2 - x); return { x: x + Math.cos(a) * 34, y: y - 21 + Math.sin(a) * 29 } }
 
 /** A stone (or a burning pot of pitch) from off the map: f runs from 0, just thrown, to 1, down. */
-export function drawThrown(g: G, from: { x: number; y: number }, to: { x: number; y: number }, f: number, fire: boolean, r: number) {
-  const at = (q: number) => ({ x: from.x + (to.x - from.x) * q, y: from.y + (to.y - from.y) * q - Math.sin(Math.PI * q) * 260 }), p = at(f)
+export function drawThrown(g: G, from: { x: number; y: number }, to: { x: number; y: number }, f: number, fire: boolean, r: number, arc = 260) {
+  const at = (q: number) => ({ x: from.x + (to.x - from.x) * q, y: from.y + (to.y - from.y) * q - Math.sin(Math.PI * q) * arc }), p = at(f)
   g.save(); g.fillStyle = `rgba(20,16,8,${0.12 + 0.3 * f})`; g.beginPath(); g.ellipse(from.x + (to.x - from.x) * f, from.y + (to.y - from.y) * f, r * (1.5 - 0.5 * f), r * 0.6, 0, 0, TAU); g.fill()
   if (fire) for (let i = 6; i > 0; i--) { const q = at(Math.max(0, f - i * 0.018)); g.fillStyle = i > 3 ? 'rgba(70,58,50,.35)' : 'rgba(240,130,40,.6)'; g.beginPath(); g.arc(q.x, q.y, r * (1.1 - i * 0.1), 0, TAU); g.fill() }
   g.translate(p.x, p.y); g.rotate(f * 9)

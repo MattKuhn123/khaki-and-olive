@@ -340,3 +340,61 @@ export function straw(burnt: number, t: number) {
     fill([[x - 2.6, y + 1.4], [x - 1.2, y - 2.6 * f], [x, y - 0.8], [x + 1.4, y - 3.4 * f], [x + 2.6, y + 1.4]], '#f0702a'); fill([[x - 1.2, y + 1.2], [x, y - 1.6 * f], [x + 1.2, y + 1.2]], '#ffd45e'); c.globalAlpha = 1
   }
 }
+
+// ---------- siege engines, each with its crew ----------
+/** One of the crew, his arms out to (hx, hy) from his feet. */
+function crewman(A: Army, x: number, y: number, hx: number, hy: number) {
+  at(x, y, () => { const near = legs('side', A.hose, BOOT); surcoat(A, 'side', -6.6); near(); head(kettle, A, 'side', false, 1.7, -19.6); limb([0, -15.6], [hx * 0.5, hy * 0.5 - 6], 2.3, A.cloth); limb([hx * 0.5, hy * 0.5 - 6], [hx, hy], 2, A.cloth); hand(A, hx, hy) })
+}
+const wheel = (x: number, y: number, r: number) => { F.ball(x, y, r, '#5a3a1e', '#24140a', 1); F.ball(x, y, r * 0.68, '#a57c49', '#24140a', 0.6); for (const a of [0.3, 1.87]) stroke([[x - Math.cos(a) * r * 0.75, y - Math.sin(a) * r * 0.75], [x + Math.cos(a) * r * 0.75, y + Math.sin(a) * r * 0.75]], '#5a3a1e', 1); F.ball(x, y, r * 0.24, '#5a3a1e', '#24140a', 0.5) }
+const HIDE: Tone = tone('#8a6a48', '#5f452c', '#ab8a62', '#2a1a0c')
+/** A log with an iron ram's head, slung under a long roof of hides on wheels. ready: drawn back. hit: swung home. */
+function ram(P: F.Pal, view: F.View, pose: Pose) {
+  const A = army(P), k = pose === 'hit' ? 9 : pose === 'ready' ? -7 : 0; footing(A, view === 'side' ? 30 : 14, view === 'side' ? 6 : 8); g().translate(0, -1.4)
+  if (view === 'side') {
+    for (const x of [-22, 20]) rod([x, -4], [x, -24], 2.4, A.wood)
+    crewman(A, -13, -2, 5 + k * 0.4, -12); crewman(A, 6, -2, 5 + k * 0.4, -12)
+    rod([-26 + k, -11.4], [28 + k, -11.4], 6, '#7a5230'); for (const x of [-18, -2, 14]) stroke([[x + k, -14.8], [x + k, -8]], '#3a3a40', 1.8)
+    plate([[27 + k, -15.6], [33 + k, -15.4], [38 + k, -12], [36 + k, -8.4], [30 + k, -7.4], [27 + k, -8]], A.steel); stroke([[32 + k, -14.4], [35.5 + k, -17.4], [38.6 + k, -14.8]], A.steel.deep, 1.7)
+    for (const x of [-16, 12]) stroke([[x, -24], [x + k * 0.8, -14]], '#d9c39a', 0.9)
+    rod([-25, -4.6], [24, -4.6], 2.4, A.wood)
+    // the roof: hides over a ridge, in the army's cloth along its edge
+    plate([[-27, -22], [-22, -33], [20, -33], [26, -22]], HIDE, { shade: 0.2 }); for (const x of [-13, -2, 9]) trim([[x, -33], [x + 1.4, -22]], HIDE.deep, 0.9)
+    plate([[-27, -22], [26, -22], [26.6, -18], [21, -20], [15.6, -17.4], [10, -20], [4.6, -17.4], [-1, -20], [-6.4, -17.4], [-12, -20], [-17.4, -17.4], [-23, -20], [-27.6, -18]], A.cloth, { shade: 0.2 }); emblem(A, -1, -27.6, 4.4)
+    for (const x of [-18, 15]) wheel(x, -4.6, 5.4)
+    return
+  }
+  const f = view === 'front', y = f ? k * 0.5 : -k * 0.5
+  const log = () => { if (f) { F.ball(0, -11 + y, 4.6, '#7a5230', '#24140a', 0.8); plate([[-4, -14 + y], [4, -14 + y], [4.4, -9 + y], [0, -5.4 + y], [-4.4, -9 + y]], A.steel); stroke([[-4, -13 + y], [-7, -11 + y], [-5.6, -8 + y]], A.steel.deep, 1.6); stroke([[4, -13 + y], [7, -11 + y], [5.6, -8 + y]], A.steel.deep, 1.6) } else F.ball(0, -11 + y, 4, '#b98a55', '#24140a', 0.8) }
+  for (const x of [-10, 10]) rod([x, -3], [x, -22], 2.4, A.wood)
+  crewman(A, -5, -3, 3, -11); crewman(A, 5, -2, -3, -11); log()
+  plate([[-14, -20], [0, -34], [14, -20], [11, -18.4], [0, -29], [-11, -18.4]], HIDE, { shade: 0.2 }); plate([[-6, -26], [0, -31.4], [6, -26], [4, -20], [0, -17.6], [-4, -20]], A.cloth, { shade: 0.2 }); emblem(A, 0, -24.6, 2.6)
+  for (const x of [-11.4, 11.4]) plate([[x - 1.8, -10], [x + 1.8, -10], [x + 1.8, 0.6], [x - 1.8, 0.6]], { col: '#7a5230', ink: '#24140a' })
+}
+/** A throwing arm on a wheeled frame. rest and ready: wound down, a stone in its cup. hit: just let go. */
+function catapult(P: F.Pal, view: F.View, pose: Pose) {
+  const A = army(P), up = pose === 'hit', wood = { col: '#8b5a30', ink: '#24140a' }; footing(A, view === 'side' ? 25 : 14, view === 'side' ? 6 : 8); g().translate(0, -1.4)
+  const stone = (x: number, y: number) => { if (!up) { F.ball(x, y, 4, '#8d8778', '#2c2a24', 0.8); F.ball(x - 1.2, y - 1.3, 1.4, '#b5af9e', '#b5af9e', 0) } }
+  if (view === 'side') {
+    crewman(A, -19, -3, 6, -13)
+    rod([-6, -7], [2, -27], 2.6, '#7a5230'); rod([10, -7], [2, -27], 2.6, '#7a5230')
+    // the arm turns on the axle by the front wheel: back and low, or up against the crossbar
+    const a: P2 = [5, -9], b: P2 = up ? [4, -40] : [-21, -17]; rod(a, b, 3, '#a87443'); plate(up ? [[0, -40], [8.4, -39], [7, -44], [1, -45]] : [[-25.6, -17.6], [-16.6, -19.4], [-18, -14.8], [-24, -13.6]], LEATHER); stone(-21.4, -20)
+    if (!up) stroke([[-18, -16], [-14, -7]], '#d9c39a', 1)
+    rod([-22, -7], [20, -7], 3.6, A.wood); plate([[-1.4, -29.6], [6, -29.6], [6, -24.4], [-1.4, -24.4]], LEATHER)
+    plate([[8, -9.6], [18, -9.6], [18, -1.6], [13, 1.2], [8, -1.6]], A.cloth, { shade: 0.2 }); emblem(A, 13, -5.4, 2.7)
+    for (const x of [-15, 2]) wheel(x, -4.6, 5.2)
+    crewman(A, 24, 1, -5, -10); return
+  }
+  const f = view === 'front'
+  rod([-9, -4], [-7, -26], 2.6, '#7a5230'); rod([9, -4], [7, -26], 2.6, '#7a5230')
+  if (up) { rod([0, -8], [0, -40], 3, '#a87443'); plate([[-4, -39], [4, -39], [3, -44.6], [-3, -44.6]], LEATHER) } else if (!f) { rod([0, -20], [0, -8], 3, '#a87443'); plate([[-4.4, -10], [4.4, -10], [3.4, -5], [-3.4, -5]], LEATHER); stone(0, -10) } else { rod([0, -8], [0, -21], 3, '#a87443'); stone(0, -23) }
+  plate([[-9, -29], [9, -29], [9, -24.6], [-9, -24.6]], LEATHER); plate([[-11, -9], [11, -9], [11, -4.4], [-11, -4.4]], wood)
+  if (f) { plate([[-5, -10], [5, -10], [5, -2], [0, 1], [-5, -2]], A.cloth, { shade: 0.2 }); emblem(A, 0, -5.8, 2.7) }
+  for (const x of [-12.4, 12.4]) plate([[x - 1.8, -10], [x + 1.8, -10], [x + 1.8, 0.6], [x - 1.8, 0.6]], { col: '#7a5230', ink: '#24140a' })
+  crewman(A, -19, 0, 6, -10); crewman(A, 18, 1, -5, -10)
+}
+/** What flies off a wrecked engine: beams and wheels. */
+const timber: Sculpt['chunk'] = (_, shape) => { if (shape === 'head' || shape === 'helmet') wheel(0, 0, 5); else rod([-8, 0], [shape === 'gun' ? 14 : 8, 0], 2.8, '#8b5a30'); return true }
+KNIGHTS.ram = { body: ram, chunk: timber, box: { side: 46, up: 42, down: 14 }, shadow: 3 }
+KNIGHTS.catapult = { body: catapult, chunk: timber, box: { side: 36, up: 52, down: 14 }, shadow: 2.6 }

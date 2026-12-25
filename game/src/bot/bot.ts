@@ -8,6 +8,7 @@ import { centroid, Sim } from '../sim/sim'
 import type { Job, Squad } from '../sim/types'
 import { segPointDist } from '../sim/geom'
 import { hasEngineers, jobDist } from '../sim/jobs'
+import { wallMid } from '../sim/siege'
 import { sectorName } from '../sim/sectors'
 import type { MissionDef } from '../missions/types'
 import { polyAt, polyLen, type Convoy } from '../missions/convoy'
@@ -53,6 +54,7 @@ const TRAP_AT = 360, TRAP_WAIT = 140
  *  the last cloud is gone, and a bot that kept its own fight smoked in stood there until the clock ran out. */
 const SMOKE_REST = 25
 
+const isEngine = (q: Squad) => q.members.some(m => m.alive && rowOf(m.kind).engine)
 export class Bot {
   private lastOrder = new Map<Squad, string>()
   private bridgesDown = 0
@@ -86,7 +88,7 @@ export class Bot {
     if (down !== this.bridgesDown) { this.bridgesDown = down; this.lastOrder.clear() }
     const base = s.points.find(p => p.base) ?? { ...s.mission.anchors.rally, base: true, owner: 'khaki', k: 0, o: 0 }
     const squads = s.khakiSquads().filter(q => s.aliveOf(q).length)
-    let rifles = squads.filter(q => q.role === 'rifle' || q.role === 'para'); const allSpecials = squads.filter(q => q.role === 'special' && !hasEngineers(q)); let specials = allSpecials
+    let rifles = squads.filter(q => q.role === 'rifle' || q.role === 'para'); const allSpecials = squads.filter(q => q.role === 'special' && !hasEngineers(q) && !isEngine(q)); let specials = allSpecials
     const known = s.knownEnemies('khaki')
     const threatAt = (p: { x: number; y: number }, r = 260) => known.filter(e => Math.hypot(e.x - p.x, e.y - p.y) < r).length
     const near = <T extends { x: number; y: number }>(from: { x: number; y: number }, list: T[]): T | undefined => list.slice().sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y))[0]
@@ -146,7 +148,8 @@ export class Bot {
       const span = (s.mission.bridges?.(s) ?? []).map(b => ({ x: (b.x1 + b.x2) / 2, y: (b.y1 + b.y2) / 2, blown: b.blown })).find(b => !b.blown)
       const keeper = span && rifles.length >= 2 ? rifles[0] : null
       if (keeper) { this.order(keeper, 'defend', span!.x, span!.y); rifles = rifles.filter(q => q !== keeper) }
-      if (goal) {
+      if (s.walls.length && this.siege(squads.filter(isEngine), [...rifles, ...specials], base, goal)) { /* before the walls of a fort */ }
+      else if (goal) {
         const guard = threatAt(base, 300) < 3 && rifles.length >= 3 && (s.ms.wave ?? 0) >= 1 ? rifles[rifles.length - 1] : null
         ;[...rifles, ...specials].forEach(q => q === guard ? this.order(q, 'defend', base.x, base.y - 40) : this.order(q, 'attack', goal!.x, goal!.y))
       } else {
@@ -164,6 +167,18 @@ export class Bot {
     this.usePowers(known, at)
   }
 
+  /** A fort: the engines wait at home until nothing outside the walls is left to take, then the ram and the catapult go for the
+   *  gate and everyone else stands before it, ready to go in. True: the squads have their orders. */
+  private siege(engines: Squad[], men: Squad[], base: { x: number; y: number }, goal: { x: number; y: number } | null): boolean {
+    const s = this.sim
+    if (goal) s.world.findPath(base.x, base.y, goal.x, goal.y, 'aggressive')
+    const shut = !!goal && !s.world.pathFound, gate = s.walls.find(w => w.gate && !w.down)
+    if (!shut || !gate) return false
+    const g = wallMid(gate), d = Math.hypot(base.x - g.x, base.y - g.y) || 1, at = { x: g.x + ((base.x - g.x) / d) * 120, y: g.y + ((base.y - g.y) / d) * 120 }
+    for (const q of engines) if (q.order.wall !== gate.id) orders.spot(s, q, g.x, g.y, 60, undefined, true)
+    for (const q of men) { if (this.lastOrder.get(q) === 'gate') continue; this.lastOrder.set(q, 'gate'); orders.spot(s, q, at.x, at.y, 90, undefined, true) }
+    return true
+  }
   /** Engineers open the way: gates, broken bridges and minefields, nearest first, then gaps in barbed wire and tank traps (of the things to
    *  blow up, only a `spare` bridge: one that just lets the enemy across). With nothing left to open they wait at the base. */
   private engineers(crews: Squad[], base: { x: number; y: number }, stuck: { x: number; y: number } | null = null, pen: { x: number; y: number } | null = null, guarded = false, spare?: Job) {

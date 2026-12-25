@@ -55,7 +55,7 @@ export function paintTerrain(m: MissionDef, world: World, lit = false, res = res
       if (L.rocks.cap) { g.fillStyle = L.rocks.capColor; g.beginPath(); g.ellipse(-o.r * 0.2, -o.r * 0.35, o.r * 0.55, o.r * 0.3, -0.3, 0, 7); g.fill() }
       g.restore()
     } else if (o.k === 'bld') {
-      if (!o.blow) drawBuilding(g, o, L)
+      if (!o.blow && !(o.pill && L.ramparts === 'timber')) drawBuilding(g, o, L) // (a timber tower is drawn live: render/forts.ts)
     } else if (o.k === 'bags' && L.ramparts === 'timber') drawRampart(g, o, seen)
     else if (o.k === 'bags') {
       g.fillStyle = 'rgba(80,60,30,.25)'; g.fillRect(o.x + 3, o.y + 4, o.w, o.h)

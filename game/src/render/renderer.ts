@@ -16,7 +16,7 @@ import { clamp } from '../sim/geom'
 import { HUD } from '../data/hud'
 import { ease, figuresAt, REF_H, REF_W, startLevel, zoomLevels } from '../ui/zoom-levels'
 import { sectorName, sectorRect, type Sector } from '../sim/sectors'
-import type { Heli, Job, Pickup, Side, SimEvent, Smoke, Squad, Unit } from '../sim/types'
+import type { Wall, Heli, Job, Pickup, Side, SimEvent, Smoke, Squad, Unit } from '../sim/types'
 
 /** How high gunships fly above their shadows, in map px. */
 const HELI_ALT = 42
@@ -26,6 +26,7 @@ const PICKUP = { health: '#b9d98a', cp: '#8fc7ea' }
 import { biomeLook, type BiomeLook, type LightLook } from '../data/biomes'
 import { ut } from '../data/ui-text'
 import { castShadow, darkGround, FALL, glow, lightOf, litLook, star, type Lighting } from './light'
+import { drawPalisade, drawTower, TOWER_FLOOR } from './forts'
 import { drawBuilding, drawCrossing, drawFlakGun, drawTraps, drawWire, paintTerrain, resFor, rr } from './terrain'
 import { flakLive } from '../sim/emplacements'
 import { hasEngineers } from '../sim/jobs'
@@ -157,7 +158,9 @@ export class Renderer {
   /** The ground for a map on paper (briefing, pause): always in plain colours, so the pencil marks read at night too. */
   paperGround(): (HTMLCanvasElement | null)[] {
     if (!this.light || !this.sim) return [this.terrain, this.scrubLayer]
-    if (!this.plain) { const t = paintTerrain(this.sim.mission, this.sim.world, false, 0.5); this.plain = [t.terrain, t.scrubLayer] }
+    if (!this.plain) { const t = paintTerrain(this.sim.mission, this.sim.world, false, 0.5); this.plain = [t.terrain, t.scrubLayer]
+      // a fort's walls and towers stand on the paper too (in the battle they are drawn live)
+      const g = t.terrain.getContext('2d'); if (g && this.sim.walls.length) { for (const w of this.sim.walls) drawPalisade(g, w, this.sim.t, LOOK.olive.col, '#f1edf8'); if (this.look.ramparts === 'timber') for (const o of this.sim.world.enterOb) if (o.pill) for (const front of [false, true]) drawTower(g, o, front, LOOK.olive.col, '#f1edf8') } }
     return this.plain
   }
   /** Paint the ground (sand, roads, rocks, scrub) for the current mission from scratch.
@@ -330,6 +333,15 @@ export class Renderer {
         if (ev.charge) { this.parts.push({ k: 'dust', x: ev.x, y: ev.y, life: 0.6, max: 0.6, r: 6 }); this.shake = Math.max(this.shake, reducedMotion ? 0 : 1.5) }
         play(ev.charge ? 'charge' : ev.hit ? 'clash' : 'parry', ev.x, ev.y); break
       }
+      case 'wallHit':
+        for (let i = 0; i < (ev.big ? 12 : 3); i++) { const a = Math.random() * 6.28, v = R(30, ev.big ? 150 : 70); this.parts.push({ k: 'chip', x: ev.x, y: ev.y - 10, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, rot: R(0, 6), vr: R(-20, 20), life: 0.6, max: 0.6, col: ['#8a5f36', '#c9995c', '#5a3a1e'][i % 3], sz: R(1.5, 3.4) }) }
+        if (ev.big) this.shake = Math.max(this.shake, reducedMotion ? 0 : 1.6)
+        play(ev.big ? 'ram' : 'hack', ev.x, ev.y); break
+      case 'wallDown':
+        for (let i = 0; i < 34; i++) { const a = Math.random() * 6.28, v = R(40, 200); this.parts.push({ k: 'chip', x: ev.x + R(-0.5, 0.5) * ev.w, y: ev.y + R(-0.5, 0.5) * ev.h - 8, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, rot: R(0, 6), vr: R(-20, 20), life: 0.9, max: 0.9, col: ['#8a5f36', '#c9995c', '#5a3a1e'][i % 3], sz: R(2, 5) }) }
+        for (let i = 0; i < 14; i++) this.parts.push({ k: 'smoke', x: ev.x + R(-0.5, 0.5) * ev.w, y: ev.y + R(-0.5, 0.5) * ev.h, vx: R(-26, 26), vy: R(-26, 6), life: R(0.9, 1.8), max: 1.8, r: R(6, 13), delay: 0, gray: 170 })
+        this.plain = null; this.shake = Math.max(this.shake, reducedMotion ? 0 : 6); play('crash', ev.x, ev.y); break
+      case 'throw': play('throw', ev.x, ev.y); break
       case 'loose': play(voiced('bow', ev.side), ev.x, ev.y); break
       case 'arrowDown':
         if (!ev.hit) { this.decals.push({ k: 'arrow', x: ev.x, y: ev.y, rot: Math.PI / 2 + Math.cos(ev.a) * -0.7 }); this.parts.push({ k: 'dust', x: ev.x, y: ev.y, life: 0.35, max: 0.35, r: 1.4 }) }
@@ -524,6 +536,8 @@ export class Renderer {
   private poseOf(s: Unit, v: { moving: boolean; aim: number }, hand: Hand): Pose {
     const since = this.sim!.t - s.lastFired, foe = s.target?.alive ? s.target : null, near = !!foe && Math.hypot(foe.x - s.x, foe.y - s.y) < 75
     if (hand === 'bow') return since < 0.25 ? 'hit' : v.aim > 0.5 ? 'ready' : 'rest'
+    if (hand === 'ram') return since < 0.35 ? 'hit' : since < 4 && !v.moving ? 'ready' : 'rest'
+    if (hand === 'catapult') return since < 1.6 ? 'hit' : 'rest'
     if (hand === 'lance') return v.moving ? 'ready' : near || since < 1 ? 'hit' : 'rest'
     return since < 0.24 ? 'hit' : near ? 'ready' : 'rest'
   }
@@ -778,6 +792,7 @@ export class Renderer {
     this.drawBeam(sim)
     const selSet = new Set(sel.squads)
     if (this.hud) this.drawSectors(selSet)
+    if (this.hud && sim.walls.length) this.drawWallAims(sel)
     this.drawSpotAim()
     this.drawSweep()
     if (this.hud) for (const sq of sim.squads) if (sq.side === 'khaki' && sq.role !== 'ally') this.drawOrder(sq, selSet.has(sq), selSet.size === 1)
@@ -791,11 +806,12 @@ export class Renderer {
     // zoomed in, most men are off screen
     const pad = Math.max(70 * Math.max(this.FS, this.TS), 3 * LOOK.iconSize / sc), vx0 = -ox / sc - pad, vy0 = -oy / sc - pad, vx1 = (this.view.cw - ox) / sc + pad, vy1 = (this.view.ch - oy) / sc + pad
     const near = (p: { x: number; y: number }) => p.x > vx0 && p.x < vx1 && p.y > vy0 && p.y < vy1
-    const shown = sim.units.filter(s => s.alive && near(s) && (s.side === 'khaki' || showAll || sim.visK.has(s)) && !sim.world.buildingAt(s)?.pill)
+    const timber = this.look.ramparts === 'timber', violet = LOOK.olive.col, chevron = '#f1edf8' // a fort's banners
+    const shown = sim.units.filter(s => s.alive && near(s) && (s.side === 'khaki' || showAll || sim.visK.has(s)) && (!sim.world.buildingAt(s)?.pill || (timber && !this.figMode)))
     const corpses = this.corpses.filter(near), bits = this.bits.filter(near)
     // a pillbox hides whoever is inside under its roof; only their guns poke out of the slit, turning to their target
     // (one that fires out of its front only keeps them in that slit)
-    for (const o of sim.world.enterOb) if (o.pill) {
+    if (!timber) for (const o of sim.world.enterOb) if (o.pill) {
       const crew = sim.units.filter(u => u.alive && sim.world.buildingAt(u) === o && (u.side === 'khaki' || showAll || sim.visK.has(u)))
       crew.slice(0, 3).forEach((u, i, crew) => {
         const t = u.target?.alive ? u.target : null, two = crew.length > 1, cx = o.x + o.w / 2, cy = o.y + o.h / 2
@@ -839,14 +855,25 @@ export class Renderer {
       for (const s of shown) list.push({ y: s.y, f: () => this.drawUnit(s) })
       for (const c of corpses) list.push({ y: c.y - 0.5, f: () => this.drawCorpse(c) })
       for (const g of sim.turrets) list.push({ y: g.y, f: () => FX.drawTurret(ctx, g, sim.t) })
+      for (const w of sim.walls) if (near({ x: w.ob.x + w.ob.w / 2, y: w.ob.y + w.ob.h / 2 })) list.push({ y: w.down ? w.ob.y - 40 : w.ob.w >= w.ob.h ? w.ob.y + w.ob.h : w.ob.y + w.ob.h * 0.8, f: () => drawPalisade(ctx, w, sim.t, violet, chevron) })
+      if (timber) for (const o of sim.world.enterOb) if (o.pill && near(o)) list.push({ y: o.y + o.h, f: () => {
+        drawTower(ctx, o, false, violet, chevron)
+        const crew = sim.units.filter(u => u.alive && (u.side === 'khaki' || showAll || sim.visK.has(u)) && sim.world.buildingAt(u) === o)
+        ctx.save(); ctx.translate(0, -TOWER_FLOOR); for (const u of crew) this.drawUnit(u); ctx.restore()
+        drawTower(ctx, o, true, violet, chevron)
+      } })
       list.sort((a, b) => a.y - b.y); for (const it of list) it.f()
       for (const b of bits) this.drawBit(b)
     } else {
+      for (const w of sim.walls) if (near({ x: w.ob.x + w.ob.w / 2, y: w.ob.y + w.ob.h / 2 })) drawPalisade(ctx, w, sim.t, violet, chevron)
+      if (timber) for (const o of sim.world.enterOb) if (o.pill && near(o)) { drawTower(ctx, o, false, violet, chevron); drawTower(ctx, o, true, violet, chevron) }
       for (const c of corpses) this.drawCorpse(c)
       if (LOOK.iconHelmets) for (const b of bits) this.drawBit(b)
       for (const s of shown) this.drawGlyph(s)
       for (const g of sim.turrets) FX.drawTurret(ctx, g, sim.t)
     }
+    for (const w of sim.walls) if (!w.down && sim.t - w.hitAt < 8) this.drawWallBar(w)
+    if (fig) for (const s of shown) if (s.hp < s.maxHp && rowOf(s.kind).engine) { const w = 34, y = s.y - 44 * fk; ctx.fillStyle = 'rgba(20,14,8,.8)'; ctx.fillRect(s.x - w / 2 - 1, y - 1, w + 2, 6); ctx.fillStyle = s.side === 'khaki' ? PAL.khaki : PAL.olive; ctx.fillRect(s.x - w / 2, y, (w * s.hp) / s.maxHp, 4) }
     if (POWER_STYLES.napalm) for (const s of shown) if ((s.frozenUntil ?? 0) > sim.t) FX.drawFrozen(ctx, s.x, s.y - (fig ? (s.armored ? 6 : 13) : 0), s.armored, s.frozenUntil! - sim.t, sim.t)
     if (POWER_STYLES.uav && sim.uavs.length) for (const s of shown) if (s.side === 'olive' && sim.uavs.some(u => Math.hypot(u.x - s.x, u.y - s.y) < sim.scanned(u))) FX.drawBracket(ctx, s.x, s.y - (fig ? (s.armored ? 6 : 13) : 0), s.armored ? 24 : 11, fig && !s.armored ? 18 : s.armored ? 20 : 11, sc)
     for (const pg of this.pings) { const f = (sim.t - pg.t0) / 1.2; if (f > 1 || f < 0) continue; ctx.strokeStyle = `rgba(${rgbOf(THEME.colors.alert)},${1 - f})`; ctx.lineWidth = 2 / sc; ctx.beginPath(); ctx.arc(pg.x, pg.y, (8 + f * 22) / Math.min(1, sc * 1.6), 0, 7); ctx.stroke() }
@@ -954,7 +981,7 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
     const chute = (x: number, y: number, f: number, col: string, canopy: string, C: NonNullable<typeof POWERS.supply.visuals.chute>) => { const z = (1 - f) * C.height, k = 1 + (1 - f) * C.grow; ctx.fillStyle = `rgba(60,44,18,${C.shadow * (0.43 + 0.57 * f)})`; ctx.beginPath(); ctx.ellipse(x, y, 6, 4, 0, 0, 7); ctx.fill()
       ctx.save(); ctx.translate(x + Math.sin(sim.t * 3 + x) * C.sway * (1 - f), y - z); ctx.scale(k, k); ctx.strokeStyle = 'rgba(80,70,50,.8)'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(-0.9 * C.canopy, -C.cord); ctx.lineTo(0, 0); ctx.lineTo(0.9 * C.canopy, -C.cord); ctx.stroke()
       ctx.fillStyle = canopy; ctx.strokeStyle = '#8f8670'; ctx.beginPath(); ctx.arc(0, -C.cord, C.canopy, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, C.load, 0, 7); ctx.fill(); ctx.restore() }
-    for (const sh of sim.shells) if (sh.thrown && sh.land - sim.t < sh.thrown.flight) FX.drawThrown(ctx, sh.thrown.from, sh, clamp(1 - (sh.land - sim.t) / sh.thrown.flight, 0, 1), !!sh.thrown.fire, sh.thrown.fire ? 6 : 9)
+    for (const sh of sim.shells) if (sh.thrown && sh.land - sim.t < sh.thrown.flight) FX.drawThrown(ctx, sh.thrown.from, sh, clamp(1 - (sh.land - sim.t) / sh.thrown.flight, 0, 1), !!sh.thrown.fire, sh.thrown.fire ? 6 : sh.thrown.arc ? 5 : 9, sh.thrown.arc)
     if (POWER_STYLES.supply?.as === 'wagon') for (const c of sim.crates) this.drawWagon(c.x + (1 - clamp((sim.t - c.t0) / (c.land - c.t0), 0, 1)) * 260 * this.wagonSide(c), c.y, this.wagonSide(c) > 0, sim.t)
     else if (POWER_STYLES.supply) for (const c of sim.crates) FX.drawPodFall(ctx, c.x, c.y, clamp((sim.t - c.t0) / (c.land - c.t0), 0, 1), 1.2, '#7dffc8')
     else for (const c of sim.crates) chute(c.x, c.y, clamp((sim.t - c.t0) / (c.land - c.t0), 0, 1), POWERS.supply.crate!, POWERS.supply.canopy!, POWERS.supply.visuals.chute!)
@@ -1028,6 +1055,24 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
       if (j.k.startsWith('blow')) { ctx.fillStyle = '#c0453a'; for (const dx of [-0.45, 0, 0.45]) ctx.fillRect(bx + dx * r - r * 0.18, by - r * 0.5, r * 0.36, r); ctx.strokeStyle = '#e6d39e'; ctx.lineWidth = r * 0.12; ctx.beginPath(); ctx.moveTo(bx, by - r * 0.5); ctx.quadraticCurveTo(bx + r * 0.3, by - r * 0.9, bx + r * 0.6, by - r * 0.75); ctx.stroke() }
       else { ctx.save(); ctx.translate(bx, by); ctx.rotate(0.6); ctx.fillStyle = '#e6d39e'; ctx.fillRect(-r * 0.08, -r * 0.7, r * 0.16, r * 0.8); ctx.beginPath(); ctx.moveTo(-r * 0.3, 0.05 * r); ctx.lineTo(r * 0.3, 0.05 * r); ctx.lineTo(0, r * 0.7); ctx.closePath(); ctx.fill(); ctx.restore() }
     }
+  }
+  /** With a siege engine picked, the walls it can be sent at are ringed: the gate boldly, the rest in fine dashes. */
+  private drawWallAims(sel: SelState) {
+    const sim = this.sim!, ctx = this.ctx, sc = this.view.sc
+    if (!sel.squads.some(q => q.members.some(m => m.alive && rowOf(m.kind).engine))) return
+    ctx.lineJoin = 'round'
+    for (const w of sim.walls) {
+      if (w.down) continue
+      const o = w.ob, p = w.gate ? 9 : 5, high = 24, aimed = sel.squads.some(q => q.order.wall === w.id)
+      ctx.strokeStyle = `rgba(${rgbOf(THEME.colors.alert)},${aimed ? 1 : w.gate ? 0.65 + 0.3 * Math.sin(sim.t * 4) : 0.5})`; ctx.lineWidth = (aimed ? 4 : w.gate ? 3 : 1.4) / sc; ctx.setLineDash(aimed || w.gate ? [] : [6 / sc, 5 / sc])
+      ctx.strokeRect(o.x - p, o.y - p - high, o.w + 2 * p, o.h + 2 * p + high)
+    }
+    ctx.setLineDash([])
+  }
+  /** How much is left of a wall somebody is breaking. */
+  private drawWallBar(w: Wall) {
+    const ctx = this.ctx, sc = Math.min(1, this.view.sc), W = 40 / sc, H = 5 / sc, x = w.ob.x + w.ob.w / 2 - W / 2, y = w.ob.y + (w.ob.w >= w.ob.h ? 0 : w.ob.h / 2) - 44 - H
+    ctx.fillStyle = 'rgba(20,14,8,.8)'; ctx.fillRect(x - 1 / sc, y - 1 / sc, W + 2 / sc, H + 2 / sc); ctx.fillStyle = THEME.colors.alert; ctx.fillRect(x, y, (W * Math.max(0, w.hp)) / w.max, H)
   }
   /** A gate across a road: a striped steel bar between two posts; swung open once engineers clear it. */
   private drawGate(j: Job) {

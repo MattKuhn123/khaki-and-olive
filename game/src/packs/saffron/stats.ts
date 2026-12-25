@@ -19,13 +19,13 @@
 /** bullet: aimed single shots. burst: machine-gun bursts that pin. rocket: a flying rocket that blasts.
  *  flame: a short cone that never misses. shell: a tank shell that blasts where it lands.
  *  Only packs arm anyone with these: blade: a hand weapon, its men run at what they see. arrow: a slow shot that arcs over. */
-export type Family = 'bullet' | 'burst' | 'rocket' | 'flame' | 'shell' | 'blade' | 'arrow'
+export type Family = 'bullet' | 'burst' | 'rocket' | 'flame' | 'shell' | 'blade' | 'arrow' | 'siege'
 /** infantry: one soldier sculpt for every man on foot; the weapon in his hands (`carry`) and his stance say the rest. tank: a tank. */
 export type Body = 'infantry' | 'tank'
 /** The weapon in a soldier's hands and how he holds it. rifle: kneels to fire. mg: lies prone to fire. bazooka: kneels with a tube.
  *  flame: tanks on the back, fires standing. engineer: shovel over the shoulder, kneels to dig and hammer on a job.
  *  sword, pike, bow, lance (a rider on his horse): only a pack that sculpts them has these (data/sculpts.ts). */
-export type Hand = 'rifle' | 'mg' | 'bazooka' | 'flame' | 'engineer' | 'sword' | 'pike' | 'bow' | 'lance'
+export type Hand = 'rifle' | 'mg' | 'bazooka' | 'flame' | 'engineer' | 'sword' | 'pike' | 'bow' | 'lance' | 'ram' | 'catapult'
 export type Posture = 'stand' | 'kneel' | 'prone'
 export interface UnitRow {
   name: string; hp: number; speed: number; sight: number; weapon: string; armor: 'soft' | 'armor'; size: number; profile: number
@@ -35,6 +35,8 @@ export interface UnitRow {
   /** Infantry: how he stands moving and firing, set in the unit lab's Look tab (Posing); leave out for what his weapon usually does (rifle kneels to fire, MG lies prone ...). */
   stance?: { walk: Posture; fire: Posture }
   grenades?: boolean // lobs grenades at tanks that come close (STATS.grenade)
+  /** a siege engine (src/sim/siege.ts): a ram that pounds walls, or a thrower of stones. Only comes on maps with walls. */
+  engine?: 'ram' | 'thrower'
   engineer?: boolean // does engineer jobs on the map: blow bridges and buildings, open gates, rebuild bridges, clear mines (STATS.engineers)
   // Its own words (the radio lab and the unit lab edit them):
   /** what the radio calls several of them ("machine guns"); default the name with an s */
@@ -69,6 +71,10 @@ export interface Weapon {
   braced?: boolean
   /** arrow: how fast it flies, px a second */
   flight?: number
+  /** what a blow or a stone takes off a wall. Men with blades only hurt gates; siege engines break any stretch. */
+  wall?: number
+  /** a thrower: nothing nearer than this, px, and how far off its stones land, px */
+  near?: number; scatter?: number
   /** Settings of this one weapon that differ from its family's (STATS.families): a new kind of gun without code. */
   behave?: Partial<Behaviour>
 }
@@ -76,7 +82,7 @@ export interface Weapon {
 export interface Behaviour {
   /** instant: the shot lands at once. rocket: a rocket flies (STATS.rocketSpeed) and blasts. cone: a flame spray that never misses and ignores cover.
    *  melee: a blow at arm's length, no cover from it. arrow: flies over, harms where it comes down. */
-  travel: 'instant' | 'rocket' | 'cone' | 'melee' | 'arrow'
+  travel: 'instant' | 'rocket' | 'cone' | 'melee' | 'arrow' | 'none'
   /** tracer and sound: a rifle crack, a low machine-gun rattle, or a cannon boom */
   sound: 'rifle' | 'mg' | 'cannon'
   /** an instant shot blasts where it lands (uses the weapon's splash and splashDamage). A rocket always blasts. */
@@ -112,6 +118,9 @@ export const STATS = {
     mg:      { name: 'Archer',      hp: 90,  speed: 28, sight: 235, weapon: 'bow',   armor: 'soft', size: 5, profile: 1.05, body: 'infantry', carry: 'bow', plural: 'archers', spotted: 'Archers in {s}, my lord. Ride them down!', callout: 'ARCHERS' },
     bazooka: { name: 'Pikeman',     hp: 120, speed: 25, sight: 195, weapon: 'pike',  armor: 'soft', size: 5, profile: 1.1, body: 'infantry', carry: 'pike', plural: 'pikemen', spotted: 'Pikes in {s}, my lord. Leave them to the archers!', callout: 'PIKES' },
     tank:    { name: 'Knight',      hp: 245, speed: 56, sight: 215, weapon: 'lance', armor: 'soft', size: 9, profile: 1, body: 'infantry', carry: 'lance', plural: 'knights', spotted: 'Riders in {s}, my lord! Bring up the pikes!', callout: 'KNIGHTS' },
+    // Siege engines (src/sim/siege.ts). Each is one piece with its crew. The ram's roof keeps arrows off; blades wreck it.
+    ram:      { name: 'Battering ram', hp: 560, speed: 19, sight: 170, weapon: 'ram', armor: 'soft', size: 13, profile: 1.2, body: 'infantry', carry: 'ram', engine: 'ram', plural: 'battering rams', lost: 'Our ram is firewood, my lord!' },
+    catapult: { name: 'Catapult',      hp: 260, speed: 15, sight: 230, weapon: 'catapult', armor: 'soft', size: 13, profile: 1, body: 'infantry', carry: 'catapult', engine: 'thrower', plural: 'catapults', lost: 'They wrecked our catapult, my lord!' },
   } as Record<string, UnitRow>,
 
   // ---------------- Weapons ----------------
@@ -128,16 +137,20 @@ export const STATS = {
   weapons: {
     // Hand weapons: `range` is his reach. notice: how close an enemy must come to pull him off his way. leash: how far he
     // goes from his post after one. vs: damage against single kinds of soldier. charge: a blow after a run-up.
-    sword:   { fires: 'blade', range: 18, cooldown: 1.25, damage: 26, vsArmor: 0.5, accuracy: 0.75, notice: 85, leash: 150 } as Weapon,
-    pike:    { fires: 'blade', range: 31, cooldown: 1.6, damage: 36, vsArmor: 0.5, accuracy: 0.72, notice: 70, leash: 130, vs: { tank: 1.9 }, braced: true } as Weapon,
-    lance:   { fires: 'blade', range: 25, cooldown: 1.4, damage: 37, vsArmor: 0.5, accuracy: 0.78, notice: 150, leash: 260, vs: { mg: 1.4 }, charge: { after: 0.9, mult: 2.4 } } as Weapon,
+    sword:   { fires: 'blade', range: 18, cooldown: 1.25, damage: 26, vsArmor: 0.5, accuracy: 0.75, notice: 85, leash: 150, wall: 2, vs: { ram: 1.5, catapult: 1.5 } } as Weapon,
+    pike:    { fires: 'blade', range: 31, cooldown: 1.6, damage: 36, vsArmor: 0.5, accuracy: 0.72, notice: 70, leash: 130, vs: { tank: 1.9, ram: 1.5 }, braced: true } as Weapon,
+    lance:   { fires: 'blade', range: 25, cooldown: 1.4, damage: 37, vsArmor: 0.5, accuracy: 0.78, notice: 150, leash: 260, vs: { mg: 1.4, catapult: 2 }, charge: { after: 0.9, mult: 2.4 } } as Weapon,
     // Arrows fly at `flight` px a second and harm where they come down. An archer stands still to shoot.
-    bow:     { fires: 'arrow', range: 215, cooldown: 2.2, damage: 36, vsArmor: 0.2, accuracy: 0.66, falloff: 0.45, suppress: 0.08, setup: true, flight: 330, vs: { bazooka: 1.6, tank: 0.6 } } as Weapon,
+    bow:     { fires: 'arrow', range: 215, cooldown: 2.2, damage: 36, vsArmor: 0.2, accuracy: 0.66, falloff: 0.45, suppress: 0.08, setup: true, flight: 330, vs: { bazooka: 1.6, tank: 0.6, ram: 0.12, catapult: 0.5 } } as Weapon,
+    // Siege engines: `wall` is what one blow or stone takes off a wall.
+    ram:      { fires: 'siege', range: 26, cooldown: 2.6, damage: 0, vsArmor: 0, wall: 90 } as Weapon,
+    catapult: { fires: 'siege', range: 330, cooldown: 7, damage: 0, vsArmor: 0, wall: 175, near: 90, scatter: 16, flight: 260, splash: 30, splashDamage: 75 } as Weapon,
   } as Record<string, Weapon>,
   // Families: how a weapon behaves. A weapon's `fires` picks one; its `behave` overrides single fields.
   families: {
     blade: { travel: 'melee', sound: 'rifle', blast: false, strays: false, pins: false, charges: true, hitsHeli: false, huntsCargo: false, callsAs: 'none', sightReach: 9, bandMin: 10, bandMax: 18, bandArmorMin: 10, bandArmorMax: 18, likeSoft: 0, likeArmor: 0, likeVsMG: 0, likeVsBazooka: 0 },
     arrow: { travel: 'arrow', sound: 'rifle', blast: false, strays: false, pins: false, charges: false, hitsHeli: false, huntsCargo: false, callsAs: 'none', sightReach: 1, bandMin: 110, bandMax: 185, bandArmorMin: 110, bandArmorMax: 185, likeSoft: 0, likeArmor: 0, likeVsMG: 0, likeVsBazooka: 0 },
+    siege: { travel: 'none', sound: 'cannon', blast: false, strays: false, pins: false, charges: true, hitsHeli: false, huntsCargo: false, callsAs: 'none', sightReach: 1, bandMin: 0, bandMax: 0, bandArmorMin: 0, bandArmorMax: 0, likeSoft: 0, likeArmor: 0, likeVsMG: 0, likeVsBazooka: 0 },
   } as Record<Family, Behaviour>,
   flameCone: 0.42,           // half-angle of the flame cone, in radians
   rocketSpeed: 230,          // bazooka rocket flight speed
@@ -210,6 +223,8 @@ export const STATS = {
     mg:      { label: 'Archers', short: 'Archers', beats: 'beat pikemen', men: ['mg', 'mg', 'mg', 'mg', 'mg'], cost: 3, cooldown: 15, firstReady: 15, counters: ['bazooka'], arrive: 'Bows strung, my lord.' },
     bazooka: { label: 'Pikemen', short: 'Pikes',   beats: 'beat knights', men: ['bazooka', 'bazooka', 'bazooka', 'bazooka', 'bazooka'], cost: 3, cooldown: 15, firstReady: 15, counters: ['tank'], arrive: 'Pikes to the front!' },
     tank:    { label: 'Knights', short: 'Knights', beats: 'beat archers', men: ['tank', 'tank', 'tank'], cost: 5, cooldown: 25, firstReady: 25, counters: ['mg'], arrive: 'Mounted and ready, my lord.' },
+    ram:      { label: 'Battering ram', short: 'Ram', beats: 'breaks the gate', men: ['ram'], cost: 4, cooldown: 30, firstReady: 20, arrive: 'The ram is here, my lord. Show it the gate.' },
+    catapult: { label: 'Catapult', short: 'Catapult', beats: 'breaks walls from afar', men: ['catapult'], cost: 4, cooldown: 35, firstReady: 20, arrive: 'Catapult ready, my lord. Show us the wall.' },
   } as Record<string, SpecialRow>,
   // Field cap: the most squads you can have out at once, riflemen and specials together
   // (paratroopers and convoys don't count). Full means: a new squad waits until one is lost.
@@ -362,6 +377,10 @@ export const STATS = {
   // finish it (a second engineer adds `helper` more speed). Blowing a building blasts `blast` px past its walls for
   // `blastDamage`; blowing a bridge wrecks everyone and everything on it.
   engineers: { reach: 34, work: 8, helper: 0.5, blast: 30, blastDamage: 220 },
+  // Forts (packs with siege engines only): a wall falls a stretch (`stretch` px) at a time. hp: a stretch's strength, gate: a
+  // gate's. stones: what a stone of the airstrike's slot (a trebuchet) takes off a wall it lands on. press: how near a wall
+  // the player has to press to mean it. setUp: seconds a thrower stands still before its first stone.
+  walls: { stretch: 60, hp: 850, gate: 1400, stones: 260, press: 20, setUp: 2 },
   // Minefields: `per` mines for every 10,000 square px (at least `min`). Anyone (either side, tanks too) who
   // comes within `trigger` px of a mine sets it off: a blast `radius` px wide doing `damage`. Men pick
   // routes round a minefield where they can (a step inside counts x`pathCost`), but go through if they must.

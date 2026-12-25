@@ -1,13 +1,14 @@
 import type { OrderType, PowerId, SpecialId, UnitKind, WeaponId } from '../data/stats'
 import type { Pt } from './geom'
 import type { Sector } from './sectors'
+import type { Obstacle } from './world'
 
 export type Side = 'khaki' | 'olive'
 export type Stance = 'aggressive' | 'cautious'
 export type DeathKind = 'melt' | 'burst' | 'burn'
 
 /** sector + goal: the player's order ("Attack C3", "Defend A2") that this order is part of. */
-export interface Order { type: OrderType; x: number; y: number; stance: Stance; at: number; quiet: boolean; initial?: boolean; target?: Unit | null; sector?: Sector | null; goal?: SectorGoal; loud?: boolean; job?: number }
+export interface Order { type: OrderType; x: number; y: number; stance: Stance; at: number; quiet: boolean; initial?: boolean; target?: Unit | null; sector?: Sector | null; goal?: SectorGoal; loud?: boolean; job?: number; /** the wall they were sent to break (src/sim/siege.ts) */ wall?: number }
 export type SectorGoal = 'attack' | 'defend'
 
 export interface Unit {
@@ -40,6 +41,8 @@ export interface Unit {
   rush?: { path: Pt[] | null; pi: number; at: number; x: number; y: number; wait: number }
   /** toe to toe with his enemy: his feet stay where they are, and nobody shoves him off the spot */
   planted?: boolean
+  /** a siege engine (packs only, src/sim/siege.ts): when it last rolled */
+  lastWalk?: number
 }
 
 /** What a squad is doing right now, shown on its map tag and card. */
@@ -91,7 +94,7 @@ export interface ControlPoint {
 }
 
 export interface Rocket { x: number; y: number; sx: number; sy: number; tx: number; ty: number; t0: number; land: number; side: Side; targetId: number; direct: boolean; owner: number; weapon: string; heli?: boolean }
-export interface Shell { x: number; y: number; land: number; r?: number; dmg?: number; bomb?: boolean; napalm?: boolean; /** a pack's beam from orbit, not a shell */ beam?: boolean; /** a pack's stone or fire pot, thrown from there */ thrown?: { from: Pt; flight: number; fire?: boolean }; run?: BlastRun; whistled?: boolean; done?: boolean }
+export interface Shell { x: number; y: number; land: number; r?: number; dmg?: number; bomb?: boolean; napalm?: boolean; /** a pack's beam from orbit, not a shell */ beam?: boolean; /** a pack's stone or fire pot, thrown from there */ thrown?: { from: Pt; flight: number; fire?: boolean; /** how high it flies (left out: from far away, so very) */ arc?: number }; /** what it does to a wall it lands on */ wall?: number; /** whose it is, when it isn't clear from `run` */ side?: Side; run?: BlastRun; whistled?: boolean; done?: boolean }
 /** An arrow in the air (packs only, src/sim/melee.ts): it comes down on its man, or beside him. */
 export interface Arrow { x: number; y: number; tx: number; ty: number; t0: number; land: number; side: Side; target: Unit | null; hit: boolean; owner: Unit | null; weapon: string; /** one of an arrow storm (a support power): it hits whoever it comes down on */ storm?: BlastRun }
 export interface BlastRun { k: 'arty' | 'air' | 'tank' | 'rocket' | 'grenade' | 'mortar'; kills: number; left: number }
@@ -137,6 +140,9 @@ export type SimEvent =
   | { e: 'strike'; x: number; y: number }
   | { e: 'flame'; x: number; y: number; a: number; side: Side }
   /** a blow with a hand weapon; an arrow loosed; an arrow come down (packs only, see melee.ts) */
+  | { e: 'wallHit'; x: number; y: number; big: boolean }
+  | { e: 'wallDown'; x: number; y: number; w: number; h: number }
+  | { e: 'throw'; x: number; y: number; side: Side }
   | { e: 'blow'; x: number; y: number; side: Side; weapon: WeaponId; hit: boolean; charge?: boolean }
   | { e: 'loose'; x: number; y: number; side: Side; weapon: WeaponId }
   | { e: 'arrowDown'; x: number; y: number; a: number; hit: boolean; side: Side }
@@ -168,6 +174,8 @@ export interface RifleState { readyAt: number; called: number }
  *  rebuild: put a broken bridge back. mines: clear a minefield. cut / traps: open a gap in barbed wire / tank traps. (x, y) is the middle; r is about how
  *  big it is (for pressing on it); a crossing runs along a river at angle a. */
 export type JobKind = 'blowBridge' | 'blowBld' | 'gate' | 'rebuild' | 'mines' | 'cut' | 'traps'
+/** A stretch of a fort's wall, or its gate (src/sim/siege.ts). */
+export interface Wall { id: number; ob: Obstacle; gate: boolean; hp: number; max: number; down: boolean; downAt?: number; hitAt: number }
 export interface Job {
   id: number; k: JobKind; name: string
   x: number; y: number; r: number; a: number

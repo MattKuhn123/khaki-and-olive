@@ -199,6 +199,18 @@ export const LINE_INFO: Record<string, GroupInfo> = {
       outpost: { when: 'Waiting for the outpost.' }, arrived: { when: 'Delivered.' }, go: { when: 'Rolling.' },
     },
   },
+  siege: {
+    title: 'Breaking into a fort', note: 'Only in games with siege engines: the answer when you send one at a wall, the word on the map when a wall falls, and HQ when there is a way in.', how: 'chat', from: 'Ram 1',
+    lines: {
+      aim: { when: 'A catapult is sent at a wall.', how: 'order', kind: 'order' },
+      gate: { when: 'A ram (or men with swords) is sent at a gate.', how: 'order', kind: 'order' },
+      wall: { when: 'A ram is sent at a wall.', how: 'order', kind: 'order' },
+      breach: { when: 'A stretch of wall falls.', how: 'word' },
+      gateDown: { when: 'A gate falls.', how: 'word' },
+      gateOpen: { when: 'HQ: the gate is down.', from: 'HQ', how: 'news', kind: 'good' },
+      wayIn: { when: 'HQ: the first stretch of wall is down.', from: 'HQ', how: 'news', kind: 'good' },
+    },
+  },
   jobs: {
     title: 'Engineer jobs', note: 'Engineers answer the order, say when they start, and call it done (with a word on the map).', how: 'chat', from: 'Engineers 1',
     lines: Object.fromEntries((['blowBridge', 'blowBld', 'gate', 'rebuild', 'mines', 'cut', 'traps'] as const).flatMap(k => {

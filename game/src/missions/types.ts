@@ -31,6 +31,8 @@ export type ObstacleSpec =
   // a piece of a tank trap line: tanks and trucks can't get through, men walk through. ch: which stretch (src/sim/wire.ts)
   | { k: 'traps'; x: number; y: number; r: number; ch: number }
   // a gate or roadblock across a road: nobody gets past until engineers open it (low: see and shoot over it)
+  // a fort's wall of logs (or its gate): nobody gets through until siege engines break it; men see and shoot over it
+  | { k: 'palisade'; x: number; y: number; w: number; h: number; gate?: boolean }
   | { k: 'gate'; x: number; y: number; w: number; h: number }
   // a minefield: hidden mines that blow up whoever walks in, until engineers clear it.
   // secret: khaki laid it and olive doesn't know: olive men walk straight in. n: how many mines (left out: from its size)

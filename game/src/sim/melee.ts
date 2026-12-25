@@ -6,6 +6,7 @@
 import { behaviourOf, STATS } from '../data/stats'
 import type { Pt } from './geom'
 import type { Sim } from './sim'
+import { wallBetween } from './siege'
 import type { Arrow, Unit } from './types'
 
 /** How far an enemy man leaves his post for someone he sees, px. */
@@ -68,7 +69,7 @@ export function meleeMove(sim: Sim, s: Unit, dt: number, was = false): boolean {
   s.rush ??= { path: null, pi: 0, at: -9, x: s.x, y: s.y, wait: -9 }
   const R = s.rush
   // toe to toe: his feet stay put until one of them falls or his man gets out of reach
-  if (d <= reach * (was ? 1 : 0.92)) { s.prog = undefined; s.planted = true; return true }
+  if (d <= reach * (was ? 1 : 0.92) && !(sim.walls.length && wallBetween(sim, s, t))) { s.prog = undefined; s.planted = true; return true }
   if (sim.t < R.wait) return true
   elbows(sim, s, dt)
   if (sim.t >= R.at) {
