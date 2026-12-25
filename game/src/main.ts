@@ -35,7 +35,7 @@ import { RadioFeed, radioKind, type Heard, type RadioIn } from './ui/radio-feed'
 import { Tips } from './ui/tips'
 import { RADIO } from './data/sounds'
 import { clamp, dist } from './sim/geom'
-import { dealtLine, fmtT, reportData } from './sim/report'
+import { fmtT, reportData } from './sim/report'
 import { centroid, DT, Sim } from './sim/sim'
 import { keepRecent, makeReplay, orders, Player, type Replay } from './sim/replay'
 import { battleCode, importBattle, keepTheater, readBattleCode, theaterList, theaterRows } from './sim/theater'
@@ -472,7 +472,7 @@ function endGame(result: 'win' | 'lose') {
   $('endEyebrow').textContent = isSk(mission) ? skLabel(mission) : c == null ? ut('report.eyebrowFieldTest', { biome: mission.biome }) : ut('report.eyebrow', { tab: CAMPAIGNS[c].tab, num: roman(c + 1) })
   $('endOp').textContent = mission.name
   $('endStamp').textContent = ut(win ? 'report.secured' : 'report.failed'); $('endStamp').classList.toggle('lost', !win)
-  const et = mission.endText(sim, result); $('endText').textContent = [`${et.title}.`, win ? '' : dealtLine(sim), et.text].filter(Boolean).join(' ')
+  const et = mission.endText(sim, result); $('endText').textContent = `${et.title}. ${et.text}`
   const d = reportData(sim)
   // a skirmish keeps nothing: medals for fun, measured against nothing saved
   const before = progress(), best = isSk(mission) ? {} as any : bestOf(mission.id), news: string[] = []

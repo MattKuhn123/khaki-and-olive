@@ -25,7 +25,7 @@ describe('Mission words: chips, endings and radio names', () => {
       expect(sim.mission.endText(sim, 'lose')).toEqual({ title: UI.report.reservesLost, text: UI.report.reservesLostText })
     }
   })
-  it('"Ambushed" is only for a convoy with too few trucks left, and a taken start area says Outnumbered', () => {
+  it('"Convoy lost" is only for a convoy with too few trucks left, and a taken start area says Overrun', () => {
     const c = convoy(); c.tick()
     for (const t of c.squads.find(q => q.role === 'convoy')!.members.slice()) c.kill(t, 'melt')
     expect(c.mission.endText(c, 'lose').title).toBe(UI.report.convoyLost)
