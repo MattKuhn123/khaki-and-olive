@@ -191,6 +191,15 @@ Regenerate with `npm run rulebook`.
 - ✓ A bridge marked "blow" stands until engineers blow it: everyone on it goes down, and the river closes
 - ✓ A bridge marked "broken" starts down; engineers rebuild it and the river can be crossed there
 
+## Everyone in: the last gamble
+
+- ✓ Can be pressed once the reserves are down to 25% of what the mission started with, and not before
+- ✓ Spends every reserve at once, a squad every 0.2 s: a rifle squad for each one they pay for, past the field cap
+- ✓ Never brings more than 10 squads
+- ✓ Works once, and nobody comes after them
+- ✓ Losing the last man on the field while they are still coming is not the end
+- ✓ HQ says so on the radio, and a saved game plays it back the same
+
 ## Weapon families
 
 - ✓ Every weapon belongs to a family, and each family spells out every setting
@@ -216,7 +225,8 @@ Regenerate with `npm run rulebook`.
 ## Films in the Theater
 
 - ✓ Lists each chapter's opening that still exists, open once its chapter is
-- ✓ Lists every ground's losing film in the order the campaign reaches it, open with the first chapter on that ground
+- ✓ Lists every ground's losing film in the order the campaign reaches it, open only once you have lost on it
+- ✓ Remembers each ground lost on once, and survives a broken save
 
 ## Mission triggers: the building blocks every mission script is made of
 
@@ -884,6 +894,7 @@ Regenerate with `npm run rulebook`.
 ## Packs
 
 - ✓ Every page builds into the pack's own folder
+- ✓ Every version of the game lists them all, by the name on their title screens
 - ✓ Every page loads ui/pack first, so a pack's saves never mix with another's
 - ✓ A pack keeps its saves under its own name; the army men game keeps today's keys
 - ✓ A pack's copy of a data file still finds the game's code from the pack folder
@@ -963,6 +974,7 @@ Regenerate with `npm run rulebook`.
 
 - ✓ A code carries every mission result and the tips seen, and nothing else on the device
 - ✓ Restoring a code on a blank device gives back the same results
+- ✓ A code from before defeat films were kept leaves the ones on this device alone, and odd film names are dropped
 - ✓ Restoring replaces this device's results: old ones go, and settings are left alone
 - ✓ Pasting with stray spaces or line breaks still works
 - ✓ Bad input is turned away without crashing: empty, not a code, damaged, too big

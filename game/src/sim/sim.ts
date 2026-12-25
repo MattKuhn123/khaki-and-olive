@@ -132,6 +132,10 @@ export class Sim {
   /** the roster (up to 6 squads) and what is left to pay for arrivals with */
   slots: Slot[] = []
   reserves = 0
+  /** what the mission started with */
+  private reservesAtStart = 0
+  /** Everyone in: pressed yet, how many of its squads are still to come, and when the next one does */
+  allIn = { used: false, left: 0, next: 0 }
   noAuto = false
   /** where arrivals come in: the id of a command post you hold (null: the one nearest the fighting) */
   arrivePost: string | null = null
@@ -169,7 +173,7 @@ export class Sim {
     if (opts.noRifles) slots = slots.filter(s => s.id !== 'rifles')
     this.slots = slots.slice(0, STATS.fieldCap)
     this.noAuto = !!opts.noAuto || !!mission.noAuto
-    this.reserves = mission.reserves ?? STATS.reserves.start
+    this.reserves = this.reservesAtStart = mission.reserves ?? STATS.reserves.start
     this.roster = [...new Set(this.slots.filter(s => s.id !== 'rifles').map(s => s.id))]
     this.specials = Object.fromEntries(this.roster.map(k => { const s = STATS.specials[k]; return [k, { readyAt: s.firstReady, called: 0 }] })) as Record<SpecialId, SpecialState>
     this.flaks = manEmplacements(this)
@@ -518,6 +522,27 @@ export class Sim {
       if (got) { this.lastArrive = this.t; return }
     }
   }
+  /** Can you send everyone in now? Once per battle, with the reserves nearly gone (STATS.everyoneIn). */
+  canEveryoneIn() { return !this.noAuto && !this.over && !this.allIn.used && this.reserves >= STATS.riflemen.cost && this.reserves <= STATS.everyoneIn.share * this.reservesAtStart }
+  /** How many rifle squads that would bring. */
+  everyoneInSquads() { return Math.min(STATS.everyoneIn.squads, Math.floor(this.reserves / STATS.riflemen.cost)) }
+  /** Everyone in: every reserve you have left comes now, as riflemen, and nobody comes after them. */
+  everyoneIn(): boolean {
+    if (!this.canEveryoneIn()) return false
+    const cp = this.arrivalPost(); this.callout(cp.x, cp.y, LINES.callouts.riflemenArrived, '#e6d39e')
+    this.allIn = { used: true, left: this.everyoneInSquads(), next: this.t }
+    this.reserves = 0
+    this.radio('HQ', LINES.command.everyoneIn, { kind: 'arrive' })
+    this.banner(LINES.banners.everyoneIn.title, LINES.banners.everyoneIn.text)
+    return true
+  }
+  private allInTick() {
+    if (!this.allIn.left || this.over || this.t < this.allIn.next) return
+    const cp = this.arrivalPost(), sq = this.makeRifleSquad({ x: cp.x, y: cp.y + 10 }, this.mission.anchors.rally)
+    sq.calledAt = this.t; this.lastArrive = this.t
+    this.allIn.left--; this.allIn.next = this.t + STATS.everyoneIn.gap
+    this.renumber()
+  }
   /** What is on its way: one entry per empty place on the roster, in roster order. `secs` is the wait until it can come
    *  (0 when it is ready now); `blocked` says why it can't come at all right now. */
   incoming(): { id: 'rifles' | SpecialId; label: string; secs: number; blocked: 'reserves' | 'full' | null }[] {
@@ -540,7 +565,7 @@ export class Sim {
   }
   /** Lost for good: nobody of yours left on the field and the reserves can't pay for another squad. */
   private outOfReserves() {
-    if (!this.everFielded || this.squadsOnField() > 0) return false
+    if (!this.everFielded || this.squadsOnField() > 0 || this.allIn.left) return false
     if (this.t - this.lastArrive < 0.5) return false
     return !this.slots.some(sl => this.reserves >= this.costOf(sl.id))
   }
@@ -707,7 +732,7 @@ export class Sim {
     this.physics(); this.captureTick(dt)
     this.script.tick(this)
     if (this.fx.DEEPPOCKETS) this.reserves = Math.max(this.reserves, 999)
-    this.autoArrive()
+    this.autoArrive(); this.allInTick()
     if (!this.over && this.outOfReserves()) { this.radio('HQ', LINES.command.outOfReserves, { kind: 'loss' }); this.end('lose') }
     this.mission.tick(this, dt)
     // cheat codes: dice, deep pockets, and M80s going off a few at a time so a chain reaction plays out

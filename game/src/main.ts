@@ -235,6 +235,7 @@ const TIPS: Record<string, () => [string, string]> = {
   crate: () => [ut('tips.crateTitle'), ut('tips.crate')],
   request: () => [ut('tips.requestTitle'), ut('tips.request')],
   allies: () => [ut('tips.alliesTitle'), ut('tips.allies')],
+  everyone: () => [ut('tips.everyoneTitle'), ut('tips.everyone', { Tap: capFirst(tapWord()) })],
   many: () => [ut('tips.manyTitle'), ut(touchUI ? 'tips.manyTouch' : 'tips.manyMouse')],
 }
 let tipsSeen: Record<string, number> = {}; try { tipsSeen = JSON.parse(localStorage.getItem('kao2-tips') || '{}') || {} } catch (_) { /* */ }
@@ -247,6 +248,7 @@ function watchTips(s: Sim) {
   if (!running || s.over || !tipsSeen.order) return
   const spot = (id: string, there: () => boolean) => { if (!tipsSeen[id] || tips.now?.id === id) tips.when(id, there()) }
   spot('request', () => !!s.request)
+  spot('everyone', () => s.canEveryoneIn())
   spot('crate', () => s.pickups.length > 0)
   spot('power', () => s.powers.some(k => s.powerReady(k)))
   spot('allies', () => { const mine = s.units.filter(u => u.alive && u.side === 'khaki' && u.squad.role !== 'ally'); return s.units.some(u => u.alive && u.squad.role === 'ally' && mine.some(m => dist(m, u) < 350)) })
@@ -309,6 +311,7 @@ function buildCards() {
     const role = sq.role === 'rifle' ? STATS.riflemen.label : sq.role === 'para' ? ut('panels.paratroopers') : STATS.specials[sq.special!].label
     b.id = 'sq-' + sq.num
     b.innerHTML = `<span class="sq-key">${sq.num}</span><span class="sq-name"><span class="sq-words">${sq.name.replace(/ (?=\d+$)/, '\u00a0')}</span></span><span class="sq-role">${role}</span><span class="pips"></span><span class="sq-order"></span>`
+    b.querySelector<HTMLElement>('.sq-name')!.dataset.n = /\d+$/.exec(sq.name)?.[0] ?? ''
     b.querySelector('.sq-name')!.prepend(unitIconCanvas(sq.members[0].kind, 18))
     b.addEventListener('click', () => { if (typeTap(sq)) return; if (sq === selected && !allSel && !group) return deselect(); select(sq); const al = sq.members.filter(m => m.alive); if (al.length && rend.view.zoom > 1.05) { const c = centroid(al); rend.centerOn(c.x, c.y - 60) } })
     box.appendChild(b); cardEls.set(sq, b)
@@ -327,6 +330,8 @@ function buildCards() {
 function fitCards() {
   const box = $('squads'), n = box.querySelectorAll('.squad:not(.allcard)').length
   box.classList.remove('compact')
+  // Everyone in: far more squads than the panel has room to name, so each card is its icon and number
+  box.classList.toggle('crowd', n > STATS.fieldCap + 1)
   if (!matchMedia('(max-width:820px)').matches || !n) return
   box.style.setProperty('--sq-cc', String(Math.max(Math.ceil(STATS.fieldCap / 2), Math.ceil(n / 2)))); box.style.setProperty('--sq-rows', '2')
   box.classList.add('compact')
@@ -362,9 +367,8 @@ function callButton(id: string, cls: string, title: string, onClick: () => void,
 let cpShown = -1
 function buildCallIn() {
   const box = $('callin'); box.innerHTML = ''; if (!sim) return
-  // a mission with no support has no support box either
+  // a mission with no support has no support box either (until Everyone in turns up in it, see everyoneUi)
   box.closest<HTMLElement>('.box')!.hidden = !sim.powers.length
-  if (!sim.powers.length) return
   // what you have to spend, beside what it buys (a mission whose powers only recharge needs no count)
   if (hud.top.cpChip && sim.powers.some(k => STATS.powers[k].kind === 'cp')) {
     const c = document.createElement('div'); c.className = 'cpbox'; c.id = 'cpBox'; cpShown = -1
@@ -374,6 +378,29 @@ function buildCallIn() {
     const b = callButton(k, 'pw', `${powerText(k).name}: ${powerText(k).what} (${powerText(k).key.toUpperCase()})`, () => pressPower(k), powerText(k).short, powerText(k).name)
     b.id = 'sup-' + k; b.querySelector('.sub')!.id = 'cd-' + k; box.appendChild(b)
   }
+  const e = document.createElement('button'); e.type = 'button'; e.className = 'cb pw everyone'; e.id = 'everyoneBtn'; e.hidden = true; e.title = ut('panels.everyoneHelp')
+  e.innerHTML = '<b></b><span class="sub"></span>'; e.addEventListener('click', pressEveryone); box.appendChild(e); everyoneArm = 0
+}
+/** Everyone in: there is no taking it back, so the first press asks and a second one within 3 s does it. */
+let everyoneArm = 0
+function pressEveryone() {
+  if (!sim || !running || paused || !sim.canEveryoneIn()) return
+  if (performance.now() > everyoneArm) { everyoneArm = performance.now() + 3000; return ui() }
+  everyoneArm = 0; doneTip('everyone')
+  const at = sim.arrivalPost()
+  if (orders.everyone(sim)) { drainEvents(); selectAll(); rend.centerOn(at.x, at.y) } // everyone picked, the ones still arriving too: the next order sends them all
+  ui()
+}
+/** The button is there only while it can be pressed. */
+function everyoneUi(s: Sim) {
+  const b = $('everyoneBtn') as HTMLButtonElement | null; if (!b) return
+  const up = running && !theater && s.canEveryoneIn(), sure = performance.now() < everyoneArm, n = s.everyoneInSquads()
+  if (b.hidden === up) { b.hidden = !up; if (!s.powers.length) b.closest<HTMLElement>('.box')!.hidden = !up }
+  if (!up) return
+  const t = ut(sure ? 'panels.everyoneSure' : 'panels.everyone'), u = n === 1 ? ut('panels.everyoneSub1') : ut('panels.everyoneSub', { n })
+  if (b.firstChild!.textContent !== t) b.firstChild!.textContent = t
+  if (b.lastChild!.textContent !== u) b.lastChild!.textContent = u
+  b.classList.toggle('on', sure)
 }
 // A power button (or its key): arms the power, or puts it away again. What a squad is asking for (sim.request)
 // never changes what the button does: a request is only a marker on the map.
@@ -427,6 +454,7 @@ function ui() {
     b.disabled = !ready; b.classList.toggle('on', armedPower === k)
     if (left > 0) sub(b, ut('panels.powerSecs', { secs: left }), true); else sub(b, P.kind === 'cp' ? ut('panels.powerCost', { n: P.cost }) : ut('panels.powerReady'))
   }
+  everyoneUi(sim)
   const cpEl = document.querySelector<HTMLElement>('#cpBox b'), cpNow = Math.floor(sim.cp)
   if (cpEl && cpNow !== cpShown) {
     const up = cpShown >= 0 && cpNow > cpShown; cpShown = cpNow; cpEl.textContent = `★ ${cpNow}`
