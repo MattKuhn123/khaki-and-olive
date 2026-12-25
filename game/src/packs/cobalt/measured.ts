@@ -3,7 +3,7 @@
 // each mission is meant to be. Don't edit by hand: run the balance report again.
 import type { Measured } from '../../data/measured'
 
-export const MEASURED_ON = '2026-12-24'
+export const MEASURED_ON = '2026-12-25'
 export const MEASURED: Record<string, Measured> = {
   "c-landfall": {
     "tier": "easy",
