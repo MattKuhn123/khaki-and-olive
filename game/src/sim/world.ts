@@ -5,8 +5,9 @@ import { clamp, mulberry32, roundOff, segPointDist, segRect, type Pt } from './g
 import type { ObstacleSpec } from '../missions/types'
 import type { Side } from './types'
 import { STATS } from '../data/stats'
+import { stretches } from './siege'
 
-export type ObstacleKind = 'rock' | 'bld' | 'bags' | 'scrub' | 'post' | 'gorge' | 'water' | 'cliff' | 'wood' | 'gate' | 'mines' | 'wire' | 'traps'
+export type ObstacleKind = 'rock' | 'bld' | 'bags' | 'scrub' | 'post' | 'gorge' | 'water' | 'cliff' | 'wood' | 'gate' | 'palisade' | 'mines' | 'wire' | 'traps'
 export interface Obstacle {
   k: ObstacleKind
   post?: string        // for k === 'post': which landmark (mast, well)
@@ -23,6 +24,8 @@ export interface Obstacle {
   pill?: string // a pillbox: the unit kind of its crew
   /** a pillbox whose crew only fire out of the slit in its front (south) wall */
   slit?: boolean
+  /** a fort's gate, not its wall (palisade) */
+  gate?: boolean
   /** a flak gun (k 'post', post 'aa'): how far it reaches */
   reach?: number
   /** barbed wire or tank traps: which stretch (src/sim/wire.ts) */
@@ -67,6 +70,8 @@ export class World {
   trapG: Uint8Array
   trapOb: Obstacle[] = []
   enterOb: Obstacle[] = []
+  /** Are there walls on the map (src/sim/siege.ts)? With no way in, men sent inside walk up to the wall. */
+  fort = false
   /** Thick woods, by outline: they stop every look and shot across them. */
   woods: { pts: Pt[]; x0: number; y0: number; x1: number; y1: number }[] = []
   /** Each cell's short list of nearby obstacles, made when first needed: for men, and for tanks (heavy). */
@@ -84,7 +89,7 @@ export class World {
     this.hIdx = new Int32Array(N * 8); this.hF = new Float32Array(N * 8)
     this.gS = new Float32Array(N); this.came = new Int32Array(N); this.seen = new Int32Array(N); this.done = new Int32Array(N)
     const rng = mulberry32(seed)
-    for (const s of specs) this.ob.push(makeObstacle(s, rng))
+    for (const s of specs) if (s.k === 'palisade') { this.fort = true; for (const p of stretches(s)) this.ob.push(makeObstacle(p, rng)) } else this.ob.push(makeObstacle(s, rng))
     this.index()
     this.rebuildRegion(0, 0, w, h)
   }
@@ -351,9 +356,16 @@ export class World {
       }
     }
     this.pathFound = found
-    if (!found) return [end]
+    let stop = g
+    if (!found) {
+      if (!this.fort) return [end]
+      stop = s // as near as he can get
+      for (let i = 0, b = Infinity; i < this.N; i++) if (done[i] === gen) { const h = Math.hypot((i % GW) - gx, ((i / GW) | 0) - gy); if (h < b) { b = h; stop = i } }
+      if (stop === s) return [{ x: this.ccx(s), y: this.ccy(s) }]
+      end.x = this.ccx(stop); end.y = this.ccy(stop)
+    }
     const cells: number[] = []
-    for (let c = g; c !== -1; c = came[c]) cells.push(c)
+    for (let c = stop; c !== -1; c = came[c]) cells.push(c)
     cells.reverse()
     const pts = this.smooth(cells, st, heavy)
     pts[pts.length - 1] = end
@@ -533,6 +545,8 @@ function makeObstacle(s: ObstacleSpec, rng: () => number): Obstacle {
     case 'bld': { const b: Obstacle = s.enter ? { ...base, k: 'bld', c: false, w: s.w, h: s.h, block: false, los: true, cover: 'hard', enter: true } : { ...base, k: 'bld', c: false, w: s.w, h: s.h, block: true, los: true, cover: 'hard' }; if (s.blow) b.blow = true; return b }
     case 'pill': { const b: Obstacle = { ...base, k: 'bld', c: false, w: s.w, h: s.h, block: false, los: true, cover: 'hard', enter: true, pill: s.crew }; if (s.blow) b.blow = true; if (s.slit) b.slit = true; return b }
     case 'flak': return { ...base, k: 'post', post: 'aa', c: true, r: STATS.flak.size, block: true, los: false, cover: 'hard', reach: s.r }
+    // a fort's wall or gate: low like the gate below, and siege engines break it (src/sim/siege.ts cuts a long one into stretches)
+    case 'palisade': return { ...base, k: 'palisade', c: false, w: s.w, h: s.h, block: true, los: false, cover: 'hard', ...(s.gate ? { gate: true } : {}) }
     case 'gate': return { ...base, k: 'gate', c: false, w: s.w, h: s.h, block: true, los: false, cover: 'hard' }
     // barbed wire: men can't get through, tanks and trucks drive over it; you see and shoot across it
     case 'wire': return { ...base, k: 'wire', c: true, r: s.r, block: false, los: false, cover: null, ch: s.ch }

@@ -11,8 +11,9 @@ import { ACT_LABEL, LINES, speaker } from './data/lines'
 import { applyUiText, ut, utHtml } from './data/ui-text'
 import { mountScreenPic } from './ui/screen-pic'
 import { hasEngineers, jobAt } from './sim/jobs'
+import { canBreak, wallAt, wallMid } from './sim/siege'
 import { powerText } from './data/powers'
-import { STATS, type PowerId, type SpecialId } from './data/stats'
+import { rowOf, STATS, type PowerId, type SpecialId } from './data/stats'
 import { allMissions } from './missions'
 import { customMission } from './missions/custom'
 import { checkedTime, codeOfId, codeTraits, codeText, dealCode, isSkirmishId, parseCode, skirmishBriefing, skirmishId, skirmishMap, SK_BIOMES, SK_SHOWN, SK_GOALS, SK_TIERS, type SkCode, type SkFilter } from './missions/skirmish'
@@ -310,7 +311,7 @@ function buildCards() {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'squad' + (sq.role !== 'rifle' ? ' special' : '')
     const role = sq.role === 'rifle' ? STATS.riflemen.label : sq.role === 'para' ? ut('panels.paratroopers') : STATS.specials[sq.special!].label
     b.id = 'sq-' + sq.num
-    b.innerHTML = `<span class="sq-key">${sq.num}</span><span class="sq-name"><span class="sq-words">${sq.name.replace(/ (?=\d+$)/, '\u00a0')}</span></span><span class="sq-role">${role}</span><span class="pips"></span><span class="sq-order"></span>`
+    b.innerHTML = `<span class="sq-key">${sq.num}</span><span class="sq-name"><span class="sq-words${sq.kinds.some(k => rowOf(k).engine) ? ' snug' : ''}">${sq.name.replace(/ (?=\d+$)/, '\u00a0')}</span></span><span class="sq-role">${role}</span><span class="pips"></span><span class="sq-order"></span>`
     b.querySelector<HTMLElement>('.sq-name')!.dataset.n = /\d+$/.exec(sq.name)?.[0] ?? ''
     b.querySelector('.sq-name')!.prepend(unitIconCanvas(sq.members[0].kind, 18))
     b.addEventListener('click', () => { if (typeTap(sq)) return; if (sq === selected && !allSel && !group) return deselect(); select(sq); const al = sq.members.filter(m => m.alive); if (al.length && rend.view.zoom > 1.05) { const c = centroid(al); rend.centerOn(c.x, c.y - 60) } })
@@ -898,6 +899,9 @@ function finishSpot() {
   const d = spotDrag; cancelSpot()
   if (!d || !sim || sim.over) return
   const { r, face } = spotShape(d)
+  // a press by a fort's wall means that wall when someone picked can break it (fingers are wider than logs)
+  const wall = sim.walls.length ? wallAt(sim, d.from, Math.max(STATS.walls.press, 20 / rend.view.sc)) : null
+  if (wall && d.squads.some(q => canBreak(sim!, q, wall))) d.from = wallMid(wall)
   for (const q of d.squads) orders.spot(sim, q, d.from.x, d.from.y, r, face ?? undefined)
   wheelHint = ''; drainEvents(); doneTip('order'); queueTip('callin'); ui()
 }

@@ -31,14 +31,16 @@ const isNew = (id: string) => !(id in DEFAULT.units)
 // ---------------- the building blocks ----------------
 const BODIES: [Body, string][] = [['infantry', 'Infantry'], ['tank', 'Tank']]
 const HANDS: [Hand, string][] = [['rifle', 'Rifle'], ['mg', 'Machine gun'], ['bazooka', 'Bazooka'], ['flame', 'Flamethrower'], ['engineer', 'Shovel']]
-const FAMILIES: [Family, string][] = [['bullet', 'Aimed shots'], ['burst', 'Machine-gun bursts'], ['rocket', 'Rockets'], ['flame', 'Flame cone'], ['shell', 'Tank shells'], ...(STATS.families.blade ? [['blade', 'Hand weapons']] as [Family, string][] : []), ...(STATS.families.arrow ? [['arrow', 'Arrows']] as [Family, string][] : [])]
+const FAMILIES: [Family, string][] = [['bullet', 'Aimed shots'], ['burst', 'Machine-gun bursts'], ['rocket', 'Rockets'], ['flame', 'Flame cone'], ['shell', 'Tank shells'], ...(STATS.families.blade ? [['blade', 'Hand weapons']] as [Family, string][] : []), ...(STATS.families.arrow ? [['arrow', 'Arrows']] as [Family, string][] : []), ...(STATS.families.siege ? [['siege', 'Siege engine']] as [Family, string][] : [])]
 const GAME_WEAPON: Record<string, string> = { rifle: 'Rifle', mg: 'Machine gun', bazooka: 'Bazooka rocket', cannon: 'Tank cannon', lcannon: 'Light tank gun', pistol: 'Pistol', flame: 'Flamethrower' }
 // a starting weapon for each family: the game's own weapon of that family
-const FAMILY_BASE: Record<Family, string> = { bullet: 'rifle', burst: 'mg', rocket: 'bazooka', flame: 'flame', shell: 'cannon', blade: 'sword', arrow: 'bow' }
+const FAMILY_BASE: Record<Family, string> = { bullet: 'rifle', burst: 'mg', rocket: 'bazooka', flame: 'flame', shell: 'cannon', blade: 'sword', arrow: 'bow', siege: 'catapult' }
 // which numbers each family uses, with slider ranges
 const WFIELDS: [keyof Weapon, string, number, number, number, Family[]][] = [
-  ['range', 'Range', 20, 420, 5, ['bullet', 'burst', 'rocket', 'flame', 'shell', 'blade', 'arrow']],
-  ['cooldown', 'Seconds between shots', 0.1, 10, 0.05, ['bullet', 'burst', 'rocket', 'flame', 'shell', 'blade', 'arrow']],
+  ['range', 'Range', 20, 420, 5, ['bullet', 'burst', 'rocket', 'flame', 'shell', 'blade', 'arrow', 'siege']],
+  ['cooldown', 'Seconds between shots', 0.1, 10, 0.05, ['bullet', 'burst', 'rocket', 'flame', 'shell', 'blade', 'arrow', 'siege']],
+  ['wall', 'Damage to walls', 0, 600, 5, ['siege']],
+  ['near', 'Nearest it can throw', 0, 200, 5, ['siege']],
   ['damage', 'Damage per hit', 1, 400, 1, ['bullet', 'burst', 'rocket', 'flame', 'shell', 'blade', 'arrow']],
   ['vsArmor', 'Damage x vs tanks', 0, 2, 0.01, ['bullet', 'burst', 'rocket', 'flame', 'shell', 'blade', 'arrow']],
   ['accuracy', 'Accuracy up close', 0, 1, 0.01, ['bullet', 'burst', 'rocket', 'shell']],

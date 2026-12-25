@@ -17,13 +17,13 @@
 /** bullet: aimed single shots. burst: machine-gun bursts that pin. rocket: a flying rocket that blasts.
  *  flame: a short cone that never misses. shell: a tank shell that blasts where it lands.
  *  Only packs arm anyone with these: blade: a hand weapon, its men run at what they see. arrow: a slow shot that arcs over. */
-export type Family = 'bullet' | 'burst' | 'rocket' | 'flame' | 'shell' | 'blade' | 'arrow'
+export type Family = 'bullet' | 'burst' | 'rocket' | 'flame' | 'shell' | 'blade' | 'arrow' | 'siege'
 /** infantry: one soldier sculpt for every man on foot; the weapon in his hands (`carry`) and his stance say the rest. tank: a tank. */
 export type Body = 'infantry' | 'tank'
 /** The weapon in a soldier's hands and how he holds it. rifle: kneels to fire. mg: lies prone to fire. bazooka: kneels with a tube.
  *  flame: tanks on the back, fires standing. engineer: shovel over the shoulder, kneels to dig and hammer on a job.
  *  sword, pike, bow, lance (a rider on his horse): only a pack that sculpts them has these (data/sculpts.ts). */
-export type Hand = 'rifle' | 'mg' | 'bazooka' | 'flame' | 'engineer' | 'sword' | 'pike' | 'bow' | 'lance'
+export type Hand = 'rifle' | 'mg' | 'bazooka' | 'flame' | 'engineer' | 'sword' | 'pike' | 'bow' | 'lance' | 'ram' | 'catapult'
 export type Posture = 'stand' | 'kneel' | 'prone'
 export interface UnitRow {
   name: string; hp: number; speed: number; sight: number; weapon: string; armor: 'soft' | 'armor'; size: number; profile: number
@@ -33,6 +33,8 @@ export interface UnitRow {
   /** Infantry: how he stands moving and firing, set in the unit lab's Look tab (Posing); leave out for what his weapon usually does (rifle kneels to fire, MG lies prone ...). */
   stance?: { walk: Posture; fire: Posture }
   grenades?: boolean // lobs grenades at tanks that come close (STATS.grenade)
+  /** a siege engine (src/sim/siege.ts): a ram that pounds walls, or a thrower of stones. Only comes on maps with walls. */
+  engine?: 'ram' | 'thrower'
   engineer?: boolean // does engineer jobs on the map: blow bridges and buildings, open gates, rebuild bridges, clear mines (STATS.engineers)
   // Its own words (the radio lab and the unit lab edit them):
   /** what the radio calls several of them ("machine guns"); default the name with an s */
@@ -67,6 +69,10 @@ export interface Weapon {
   braced?: boolean
   /** arrow: how fast it flies, px a second */
   flight?: number
+  /** what a blow or a stone takes off a wall. Men with blades only hurt gates; siege engines break any stretch. */
+  wall?: number
+  /** a thrower: nothing nearer than this, px, and how far off its stones land, px */
+  near?: number; scatter?: number
   /** Settings of this one weapon that differ from its family's (STATS.families): a new kind of gun without code. */
   behave?: Partial<Behaviour>
 }
@@ -74,7 +80,7 @@ export interface Weapon {
 export interface Behaviour {
   /** instant: the shot lands at once. rocket: a rocket flies (STATS.rocketSpeed) and blasts. cone: a flame spray that never misses and ignores cover.
    *  melee: a blow at arm's length, no cover from it. arrow: flies over, harms where it comes down. */
-  travel: 'instant' | 'rocket' | 'cone' | 'melee' | 'arrow'
+  travel: 'instant' | 'rocket' | 'cone' | 'melee' | 'arrow' | 'none'
   /** tracer and sound: a rifle crack, a low machine-gun rattle, or a cannon boom */
   sound: 'rifle' | 'mg' | 'cannon'
   /** an instant shot blasts where it lands (uses the weapon's splash and splashDamage). A rocket always blasts. */
@@ -384,6 +390,10 @@ export const STATS = {
   // finish it (a second engineer adds `helper` more speed). Blowing a building blasts `blast` px past its walls for
   // `blastDamage`; blowing a bridge wrecks everyone and everything on it.
   engineers: { reach: 34, work: 8, helper: 0.5, blast: 30, blastDamage: 220 },
+  // Forts (packs with siege engines only): a wall falls a stretch (`stretch` px) at a time. hp: a stretch's strength, gate: a
+  // gate's. stones: what a stone of the airstrike's slot (a trebuchet) takes off a wall it lands on. press: how near a wall
+  // the player has to press to mean it. setUp: seconds a thrower stands still before its first stone.
+  walls: { stretch: 60, hp: 700, gate: 900, stones: 260, press: 20, setUp: 2 },
   // Minefields: `per` mines for every 10,000 square px (at least `min`). Anyone (either side, tanks too) who
   // comes within `trigger` px of a mine sets it off: a blast `radius` px wide doing `damage`. Men pick
   // routes round a minefield where they can (a step inside counts x`pathCost`), but go through if they must.

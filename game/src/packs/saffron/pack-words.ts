@@ -44,6 +44,7 @@ export const LINES_CHANGES = {
     everyoneIn: { title: 'Every last man', text: 'That is all we have, my lord. Make it count.' },
   },
   allies: { hunting: 'Pikes forward! We will see to their knights!', huntDone: 'Their knights are down. {squad} march home.' },
+  siege: { aim: 'We have the range, my lord.', gate: 'To the gate!', wall: 'To the wall!', breach: 'THE WALL IS DOWN', gateDown: 'THE GATE IS DOWN', gateOpen: 'The gate is down, my lord! In, all of you!', wayIn: 'The wall is open, my lord! In, all of you!' },
   // no word for each man down: in a sword fight they fall close together, and the words hid the fight
   callouts: {
     oliveDown: '', manDown: '',

@@ -12,10 +12,11 @@ import { clampToSector, gridFor, inSector, sectorAt, sectorCenter, sectorName, s
 import { nearestIn, partAt, partRects, sectorParts, type Parts } from './sector-parts'
 import { Script } from '../missions/triggers'
 import type { Logged } from './replay'
+import { buildWalls, breached, canBreak, orderWall, siegeTick, stoneOnWalls, wallAt, wallBetween } from './siege'
 import { buildJobs, jobsTick, orderJob } from './jobs'
 import { pickupsTick, squadDown, vehicleDown } from './pickups'
 import { dropShotDown, flakBlast, flakPlane, flakTick, manEmplacements, type Flak } from './emplacements'
-import type {
+import type { Wall,
   RadioTags,
   BlastRun, ControlPoint, Crate, DeathKind, Fire, GameStats, Order, ParaDrop, Pickup, PickupKind, Plane, PowerState, Rocket, SeenRecord,
   Activity, Arrow, Heli, Job, RifleState, SectorGoal, Shell, Side, SimEvent, Slot, Smoke, SpecialState, Squad, Stance, SupportRequest, Transport, Trouble, Uav, Unit,
@@ -113,6 +114,8 @@ export class Sim {
   turrets: Turret[] = []
   /** engineer jobs on the map (src/sim/jobs.ts) */
   jobs: Job[] = []
+  /** a fort's walls and gates (src/sim/siege.ts) */
+  walls: Wall[] = []
   /** olive flak guns (src/sim/emplacements.ts) */
   flaks: Flak[] = []
 
@@ -169,8 +172,9 @@ export class Sim {
     this.powerReadyAt = Object.fromEntries(Object.keys(STATS.powers).map(k => [k, (STATS.powers as any)[k].firstReady ?? 0])) as PowerState
     this.cp = STATS.commandPoints.start
     this.jobs = buildJobs(this)
-    // engineers only come on maps with engineer jobs
-    const okSpecial = (k: string) => !!STATS.specials[k] && (this.jobs.length > 0 || !STATS.specials[k].men.every(m => STATS.units[m]?.engineer))
+    this.walls = buildWalls(this)
+    // engineers only come on maps with engineer jobs, siege engines on maps with walls
+    const okSpecial = (k: string) => !!STATS.specials[k] && (this.walls.length > 0 || !STATS.specials[k].men.some(m => STATS.units[m]?.engine)) && (this.jobs.length > 0 || !STATS.specials[k].men.every(m => STATS.units[m]?.engineer))
     const rifleSlots: Slot[] = Array.from({ length: opts.noRifles ? 0 : STATS.riflemen.squads }, () => ({ id: 'rifles', start: true }))
     let slots: Slot[] = mission.roster ? mission.roster.filter(r => r.id === 'rifles' || okSpecial(r.id)).map(r => ({ id: r.id, start: !!r.start })) : [...rifleSlots, ...(mission.specials ?? Object.keys(STATS.specials)).filter(okSpecial).map(id => ({ id, start: false }))]
     if (opts.noRifles) slots = slots.filter(s => s.id !== 'rifles')
@@ -279,6 +283,7 @@ export class Sim {
    *  on the radio. With no `face`, they look toward the nearest known enemy, else the way they were walking. */
   spotOrder(sq: Squad, x: number, y: number, r: number, face?: number, quiet = false) {
     const alive = this.aliveOf(sq); if (!alive.length) return
+    if (this.walls.length) { const w = wallAt(this, { x, y }, STATS.walls.press); if (w && canBreak(this, sq, w) && orderWall(this, sq, w, quiet)) return }
     const S = STATS.spot, p = this.world.openPoint(clamp(x, 12, this.W - 12), clamp(y, 12, this.H - 12))
     const rad = clamp(r, S.minRadius, S.maxRadius), c = centroid(alive)
     let f = face
@@ -863,6 +868,8 @@ export class Sim {
   }
   private pickTarget(s: Unit) {
     const vis = s.side === 'khaki' ? this.visK : this.visO
+    if (rowOf(s.kind).engine) return null // siege engines pick their own aim (siege.ts)
+    const shutOut = this.walls.length > 0 && handToHand(s) && !breached(this)
     let best: Unit | null = null, bs = 1e9
     const r = this.rangeOf(s) * bh(s).sightReach // flamers chase what they see
     // a pillbox crew that fires only out of its front slit sees nothing to shoot behind or beside it
@@ -871,6 +878,7 @@ export class Sim {
       if (!e.alive) continue
       const d = dist(s, e); if (d > r) continue
       if (slit && !inSlit(s, e)) continue
+      if (shutOut && wallBetween(this, s, e)) continue // no blade reaches through a wall
       let sc = this.targetScore(s, e, d)
       if (e === s.target) sc -= 40
       const o = s.squad.order
@@ -891,7 +899,7 @@ export class Sim {
     v *= STATS.orders[o.type].speed
     if (u.squad.ai === 'patrol' && o.type === 'move') v *= 0.75
     if (this.world.inScrub(u)) v *= 0.85
-    if (u.supp > 0.5) v *= 0.65
+    if (u.supp > 0.5 && !rowOf(u.kind).engine) v *= 0.65
     return v
   }
   private unitTick(s: Unit, dt: number) {
@@ -911,6 +919,7 @@ export class Sim {
     const comp = this.t < sq.compromisedUntil, d = s.target ? dist(s, s.target) : 0
     const W = STATS.weapons[s.weapon], range = this.rangeOf(s)
     let fire = !!s.target && d <= range
+    if (fire && this.walls.length && bh(s).travel === 'melee' && wallBetween(this, s, s.target!)) fire = false
     // pinned heavy weapons (machine guns, bazookas) keep their heads down instead of firing
     if (fire && W.setup && STATS.pinnedHeavyHoldFire && !s.armored && s.supp > STATS.pinnedAt) fire = false
     // olive machine guns and bazookas turn on any gunship in reach
@@ -925,7 +934,7 @@ export class Sim {
     if (s.path) {
       if (fire && o.stance === 'cautious' && o.type !== 'flank' && !o.job) halt = true // flankers and engineers on their way to a job shoot on the move
       if ((fire || heli) && W.setup) halt = true
-      if (s.supp > STATS.pinnedAt && o.stance !== 'aggressive' && !s.armored) halt = true
+      if (s.supp > STATS.pinnedAt && o.stance !== 'aggressive' && !s.armored && !rowOf(s.kind).engine) halt = true
     }
     s.moving = false
     if (!s.path || halt) s.prog = undefined // jam clock only runs while he's trying to walk
@@ -943,6 +952,7 @@ export class Sim {
         else if (this.t - pg.t > (last && dd < STATS.jam.near ? STATS.jam.skip : STATS.jam.giveUp)) { s.path = null; s.spot = { x: s.x, y: s.y }; s.prog = undefined }
       }
     }
+    if (this.walls.length) { if (s.moving) s.lastWalk = this.t; if (siegeTick(this, s, dt)) return }
     if (W.charge) s.run = s.moving ? (s.run ?? 0) + dt : 0
     if (heli) {
       this.turn(s, Math.atan2(heli.y - s.y, heli.x - s.x), dt * 2)
@@ -1492,7 +1502,8 @@ export class Sim {
       if (sh.beam) this.emit({ e: 'strike', x: sh.x, y: sh.y })
       if (sh.napalm) this.napalmLand(sh.x, sh.y)
       else if (!sh.run && this.domes.length && domeRoof(this, sh)) { this.emit({ e: 'block', x: sh.x, y: sh.y }); this.emit({ e: 'explosion', x: sh.x, y: sh.y, r: 20, small: true, air: true }) }
-      else this.explode(sh.x, sh.y, sh.r ?? STATS.explosion.radius, sh.dmg ?? STATS.explosion.damage, sh.run ?? null, 0.5, sh.run ? 'khaki' : 'olive')
+      else this.explode(sh.x, sh.y, sh.r ?? STATS.explosion.radius, sh.dmg ?? STATS.explosion.damage, sh.run ?? null, 0.5, sh.side ?? (sh.run ? 'khaki' : 'olive'))
+      if (sh.wall && this.walls.length && sh.side !== 'olive') stoneOnWalls(this, sh, sh.r ?? STATS.explosion.radius, sh.wall)
     }
     this.shells = this.shells.filter(s => !s.done)
   }

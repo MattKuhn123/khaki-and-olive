@@ -33,6 +33,18 @@ export const BRIEFINGS: Record<string, Briefing> = {
       { k: 'arrow', side: 'olive', pts: [{ x: 1690, y: 1200 }, { x: 1560, y: 1090 }, { x: 1390, y: 1085 }] },
     ],
   },
+  'c-thornwick': {
+    marks: [
+      { k: 'box', side: 'khaki', x: 60, y: 550, w: 300, h: 230 },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 390, y: 655 }, { x: 800, y: 650 }, { x: 1360, y: 652 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 300, y: 520 }, { x: 390, y: 260 }, { x: 1080, y: 195 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 300, y: 810 }, { x: 400, y: 1050 }, { x: 1080, y: 1095 }] },
+      { k: 'ring', side: 'olive', x: 1240, y: 205, rx: 120, ry: 95 },
+      { k: 'ring', side: 'olive', x: 1240, y: 1090, rx: 120, ry: 95 },
+      { k: 'ring', side: 'olive', x: 1690, y: 650, rx: 140, ry: 115 },
+      { k: 'arrow', side: 'olive', pts: [{ x: 1720, y: 1250 }, { x: 1620, y: 1080 }, { x: 1400, y: 1000 }] },
+    ],
+  },
 }
 
 /** The campaign, in play order: chapters (any number), each a list of operations (any number, any biome).
@@ -45,5 +57,5 @@ export type CampaignSlot = { mission: string; where: string; finale?: true } | {
 export interface Campaign { tab: string; title: string; line: string; slots: CampaignSlot[]; unlocks?: string[]; opening?: string }
 export const CAMPAIGNS: Campaign[] = [
   { tab: 'Farmland', title: 'The bread war', line: 'The violet host is in our fields.',
-    slots: [{ mission: 'c-millbrook', where: 'Farms and a mill' }] },
+    slots: [{ mission: 'c-millbrook', where: 'Farms and a mill' }, { mission: 'c-thornwick', where: 'A fort of logs' }] },
 ]

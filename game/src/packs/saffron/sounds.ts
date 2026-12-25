@@ -34,6 +34,27 @@ export const SOUNDS: Record<string, Sound> = {
     { k: 'noise', dur: 0.04, freq: 700, jitter: 300, q: 0.9, vol: 0.2, filter: 'bandpass' },
     { k: 'tone', dur: 0.05, f0: 210, f1: 110, vol: 0.09, wave: 'sine' },
   ] },
+  ram: { name: 'Ram on the gate', when: 'A battering ram or a stone hits a wall', volume: 1, gap: 0.1, layers: [
+    { k: 'tone', dur: 0.34, f0: 120, f1: 42, vol: 0.7, wave: 'sine' },
+    { k: 'tone', dur: 0.12, f0: 310, jitter: 40, f1: 170, vol: 0.18, wave: 'triangle' },
+    { k: 'noise', dur: 0.11, freq: 900, jitter: 200, q: 0.9, vol: 0.5, filter: 'bandpass', sweep: 300 },
+  ] },
+  hack: { name: 'Blade on wood', when: 'A sword hacks at a gate', volume: 0.7, gap: 0.09, layers: [
+    { k: 'tone', dur: 0.07, f0: 420, jitter: 120, f1: 230, vol: 0.14, wave: 'triangle' },
+    { k: 'noise', dur: 0.05, freq: 1500, jitter: 400, q: 1, vol: 0.22, filter: 'bandpass' },
+  ] },
+  crash: { name: 'Wall comes down', when: 'A stretch of wall or a gate falls', volume: 1, layers: [
+    { k: 'tone', dur: 0.7, f0: 95, f1: 28, vol: 0.8, wave: 'sine' },
+    { k: 'noise', dur: 0.5, freq: 900, q: 0.6, vol: 0.6, filter: 'lowpass', sweep: 120 },
+    { k: 'noise', at: 0.08, dur: 0.09, freq: 1700, q: 1.2, vol: 0.4, filter: 'bandpass' },
+    { k: 'noise', at: 0.21, dur: 0.08, freq: 1300, q: 1.2, vol: 0.35, filter: 'bandpass' },
+    { k: 'noise', at: 0.36, dur: 0.1, freq: 1000, q: 1.2, vol: 0.28, filter: 'bandpass' },
+  ] },
+  throw: { name: 'Catapult lets go', when: 'A catapult throws a stone', volume: 1, layers: [
+    { k: 'tone', dur: 0.12, f0: 210, f1: 80, vol: 0.4, wave: 'triangle' },
+    { k: 'noise', dur: 0.08, freq: 1100, q: 1, vol: 0.35, filter: 'bandpass' },
+    { k: 'noise', at: 0.05, dur: 0.45, freq: 500, q: 1.1, vol: 0.14, filter: 'bandpass', sweep: 1500 },
+  ] },
   volley: { name: 'Arrow storm', when: 'An arrow storm is called', volume: 1, repeat: 9, every: 0.09, layers: [
     { k: 'tone', dur: 0.08, f0: 300, jitter: 90, f1: 140, vol: 0.12, wave: 'triangle' },
     { k: 'noise', at: 0.03, dur: 0.6, freq: 1700, jitter: 900, q: 1.2, vol: 0.09, filter: 'bandpass', sweep: 3600 },

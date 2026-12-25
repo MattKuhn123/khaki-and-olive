@@ -160,6 +160,8 @@ export const LINES = {
     arrived: 'DELIVERED',
     go: 'ROLLING',
   },
+  /** Breaking into a fort (packs with siege engines): the answer to the order, the map words, and HQ when there is a way in. */
+  siege: { aim: 'Aiming at that wall!', gate: 'On our way to the gate!', wall: 'On our way to that wall!', breach: 'WALL DOWN', gateDown: 'GATE DOWN', gateOpen: 'The gate is down. Go in!', wayIn: 'The wall is open. Go in!' },
   /** Engineers on a job: the answer to your order, starting work, and done (radio + map word). */
   jobs: {
     blowBridge: { order: 'Moving to wire the bridge!', start: 'Charges going on the bridge. Keep them off us!', done: 'Fire in the hole! The bridge is gone.', callout: 'BRIDGE BLOWN' },

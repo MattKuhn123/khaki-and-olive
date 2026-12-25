@@ -85,7 +85,7 @@ export function callStyled(sim: Sim, k: PowerId, p: Pt, to?: Pt): boolean {
     }
   } else if (k === 'air' && S.air?.as === 'stones') {
     const P = STATS.powers.air, T = S.air, run: BlastRun = { k: 'air', kills: 0, left: P.bombs }
-    runSpots('air', p, to).forEach((q, i) => { const x = q.x + sim.R(-P.scatter, P.scatter), y = q.y + sim.R(-P.scatter, P.scatter); sim.shells.push({ x, y, land: sim.t + T.delay + i * T.gap, r: P.radius, dmg: P.damage, run, thrown: { from: fromHome(sim, { x, y }, 700), flight: T.flight } }) })
+    runSpots('air', p, to).forEach((q, i) => { const x = q.x + sim.R(-P.scatter, P.scatter), y = q.y + sim.R(-P.scatter, P.scatter); sim.shells.push({ x, y, land: sim.t + T.delay + i * T.gap, r: P.radius, dmg: P.damage, run, wall: STATS.walls.stones, thrown: { from: fromHome(sim, { x, y }, 700), flight: T.flight } }) })
   } else if (k === 'napalm' && S.napalm?.as === 'pitch') {
     const T = S.napalm
     runSpots('napalm', p, to).forEach((q, i) => sim.shells.push({ x: q.x + sim.R(-8, 8), y: q.y + sim.R(-8, 8), land: sim.t + T.delay + i * T.gap, napalm: true, thrown: { from: fromHome(sim, q, 700), flight: T.flight, fire: true } }))
