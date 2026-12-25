@@ -191,7 +191,7 @@ Regenerate with `npm run rulebook`.
 - ✓ A bridge marked "blow" stands until engineers blow it: everyone on it goes down, and the river closes
 - ✓ A bridge marked "broken" starts down; engineers rebuild it and the river can be crossed there
 
-## Everyone in: the last gamble
+## All in: the last gamble
 
 - ✓ Can be pressed once the reserves are down to 25% of what the mission started with, and not before
 - ✓ Spends every reserve at once, a squad every 0.2 s: a rifle squad for each one they pay for, past the field cap

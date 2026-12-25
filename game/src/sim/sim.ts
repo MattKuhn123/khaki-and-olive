@@ -134,7 +134,7 @@ export class Sim {
   reserves = 0
   /** what the mission started with */
   private reservesAtStart = 0
-  /** Everyone in: pressed yet, how many of its squads are still to come, and when the next one does */
+  /** All in: pressed yet, how many of its squads are still to come, and when the next one does */
   allIn = { used: false, left: 0, next: 0 }
   noAuto = false
   /** where arrivals come in: the id of a command post you hold (null: the one nearest the fighting) */
@@ -526,7 +526,7 @@ export class Sim {
   canEveryoneIn() { return !this.noAuto && !this.over && !this.allIn.used && this.reserves >= STATS.riflemen.cost && this.reserves <= STATS.everyoneIn.share * this.reservesAtStart }
   /** How many rifle squads that would bring. */
   everyoneInSquads() { return Math.min(STATS.everyoneIn.squads, Math.floor(this.reserves / STATS.riflemen.cost)) }
-  /** Everyone in: every reserve you have left comes now, as riflemen, and nobody comes after them. */
+  /** All in: every reserve you have left comes now, as riflemen, and nobody comes after them. */
   everyoneIn(): boolean {
     if (!this.canEveryoneIn()) return false
     const cp = this.arrivalPost(); this.callout(cp.x, cp.y, LINES.callouts.riflemenArrived, '#e6d39e')

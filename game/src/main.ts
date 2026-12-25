@@ -330,7 +330,7 @@ function buildCards() {
 function fitCards() {
   const box = $('squads'), n = box.querySelectorAll('.squad:not(.allcard)').length
   box.classList.remove('compact')
-  // Everyone in: far more squads than the panel has room to name, so each card is its icon and number
+  // All in: far more squads than the panel has room to name, so each card is its icon and number
   box.classList.toggle('crowd', n > STATS.fieldCap + 1)
   if (!matchMedia('(max-width:820px)').matches || !n) return
   box.style.setProperty('--sq-cc', String(Math.max(Math.ceil(STATS.fieldCap / 2), Math.ceil(n / 2)))); box.style.setProperty('--sq-rows', '2')
@@ -367,7 +367,7 @@ function callButton(id: string, cls: string, title: string, onClick: () => void,
 let cpShown = -1
 function buildCallIn() {
   const box = $('callin'); box.innerHTML = ''; if (!sim) return
-  // a mission with no support has no support box either (until Everyone in turns up in it, see everyoneUi)
+  // a mission with no support has no support box either (until All in turns up in it, see everyoneUi)
   box.closest<HTMLElement>('.box')!.hidden = !sim.powers.length
   // what you have to spend, beside what it buys (a mission whose powers only recharge needs no count)
   if (hud.top.cpChip && sim.powers.some(k => STATS.powers[k].kind === 'cp')) {
@@ -381,7 +381,7 @@ function buildCallIn() {
   const e = document.createElement('button'); e.type = 'button'; e.className = 'cb pw everyone'; e.id = 'everyoneBtn'; e.hidden = true; e.title = ut('panels.everyoneHelp')
   e.innerHTML = '<b></b><span class="sub"></span>'; e.addEventListener('click', pressEveryone); box.appendChild(e); everyoneArm = 0
 }
-/** Everyone in: there is no taking it back, so the first press asks and a second one within 3 s does it. */
+/** All in: there is no taking it back, so the first press asks and a second one within 3 s does it. */
 let everyoneArm = 0
 function pressEveryone() {
   if (!sim || !running || paused || !sim.canEveryoneIn()) return

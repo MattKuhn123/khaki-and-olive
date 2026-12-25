@@ -90,7 +90,7 @@ export function describe(sim: Sim, cmd: Cmd): string {
     case 'power': return `${POWERS[cmd.k]?.name ?? cmd.k} on ${sec(cmd.x, cmd.y)}`
     case 'job': return `${who}: engineer job`
     case 'post': return 'Reinforcements go to another post'
-    case 'everyone': return 'Everyone in'
+    case 'everyone': return 'All in'
     case 'answer': return 'OK a squad\'s request'
     case 'cheat': return cmd.on.length ? `Codes: ${cmd.on.join(', ')}` : 'Codes off'
   }

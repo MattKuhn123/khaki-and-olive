@@ -7,7 +7,7 @@ import { arena, place, run } from './helpers'
 const E = STATS.everyoneIn, START = 80 // STATS.everyoneIn.share, STATS.everyoneIn.squads and STATS.everyoneIn.gap
 const low = () => { const sim = arena({ rifles: true, auto: true, reserves: START }); run(sim, 1); sim.reserves = E.share * START; return sim }
 
-describe('Everyone in: the last gamble', () => {
+describe('All in: the last gamble', () => {
   it(`can be pressed once the reserves are down to ${E.share * 100}% of what the mission started with, and not before`, () => {
     const sim = low()
     expect(sim.canEveryoneIn()).toBe(true)

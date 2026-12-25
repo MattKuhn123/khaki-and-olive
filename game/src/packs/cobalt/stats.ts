@@ -237,7 +237,7 @@ export const STATS = {
   // cost out of the reserves. When the field is empty and the reserves can't pay for another squad, the mission is lost.
   // `start`: reserves when the mission sets none. `gap`: seconds between one arrival and the next.
   reserves: { start: 100, gap: 3 },
-  // Everyone in: a losing player's last gamble (Sim.everyoneIn). Once per battle, when the reserves are down to `share` of
+  // All in: a losing player's last gamble (Sim.everyoneIn). Once per battle, when the reserves are down to `share` of
   // what the mission started with, a button spends all of them at once: a rifle squad for every `riflemen.cost` reserves, at
   // most `squads` of them, one every `gap` s, past the field cap. Nobody comes after them.
   // It must never be the obvious best move (Matt 2026-12-24). Bots that press it at once win fewer battles than bots that
