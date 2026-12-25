@@ -328,8 +328,8 @@ const BODY_ROWS: Record<Hand | 'tank', { kind: RowKind; label: string }[]> = {
   mg: [{ kind: 'mg', label: 'Walking' }, { kind: 'mgProne', label: 'Firing' }],
   bazooka: [{ kind: 'bazooka', label: 'Walking' }, { kind: 'bazookaFire', label: 'Firing' }], flame: [{ kind: 'flame', label: 'Walking' }, { kind: 'flameFire', label: 'Firing' }], tank: [{ kind: 'tank', label: 'Driving' }],
   engineer: [{ kind: 'engineer', label: 'Walking' }, { kind: 'engineerWork', label: 'Working' }],
-  // sculpted by packs (data/sculpts.ts), which have no separate rows here
-  sword: [], pike: [], bow: [], lance: [],
+  // sculpted by packs (data/sculpts.ts), shown as they stand
+  sword: [{ kind: 'sword', label: 'Standing' }], pike: [{ kind: 'pike', label: 'Standing' }], bow: [{ kind: 'bow', label: 'Standing' }], lance: [{ kind: 'lance', label: 'Standing' }],
 }
 const FACES = [0, Math.PI, Math.PI / 2, -Math.PI / 2] // right, left, toward you, away
 
