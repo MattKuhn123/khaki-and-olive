@@ -12,6 +12,6 @@ export const MEASURED: Record<string, Measured> = {
       "steady": 1,
       "commander": 1
     },
-    "winTime": 556
+    "winTime": 581
   }
 }
