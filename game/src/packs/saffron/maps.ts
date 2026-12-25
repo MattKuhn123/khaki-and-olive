@@ -206,7 +206,7 @@ export const MAPS: { custom: CustomMap[] } = {
       sub: 'Farms and a mill',
       biome: 'desert',
       time: 'sunset',
-      music: 'christlag',
+      music: 'fortress',
       intel: 'grater',
       size: { w: 2000, h: 1300 },
       sectors: { xs: [480, 900, 1300, 1580], ys: [370, 790] },
