@@ -52,7 +52,7 @@ import { filmStill, playCinematic, skipCinematic, cinematicPlaying, holdCinemati
 import { CINEMATICS, type Cinematic } from './data/cinematics'
 import { LOSS } from './data/loss'
 import { LOSS_ACTS } from './data/loss-acts'
-import { filmList } from './sim/films'
+import { FILMS_KEY, filmList, keepLoss, lostGrounds } from './sim/films'
 import './ui/dossier.css'
 import './ui/panels.css'
 import './ui/buttons.css'
@@ -504,7 +504,7 @@ function endGame(result: 'win' | 'lose') {
   $('endMissions').textContent = ut(isSk(mission) ? 'report.skirmish' : 'report.operations'); $('skNew').hidden = !isSk(mission)
   // winning the flagged finale plays the ending; the report follows it
   if (win && !isSk(mission) && finaleId(CAMPAIGNS) === mission.id) { const frame = grabFrame(); setTimeout(() => startEnding(true, frame), ENDING.delay * 1000) }
-  else if (!win && lossFilm()) { const lost = sim; setTimeout(() => { if (sim === lost) playLoss(lost.mission.terrain.biome, () => { $('end').hidden = false }) }, LOSS.delay * 1000) }
+  else if (!win && lossFilm()) { const lost = sim; keepLoss(lost.mission.terrain.biome, localStorage); setTimeout(() => { if (sim === lost) playLoss(lost.mission.terrain.biome, () => { $('end').hidden = false }) }, LOSS.delay * 1000) }
   else setTimeout(() => { $('end').hidden = false }, 1500)
   ui()
 }
@@ -1114,6 +1114,8 @@ let mrOpen = false
 let thOpen = false
 /** ...showing its films instead of its battles; the films' little pictures, each painted once */
 let thFilms = false
+// defeats from before they were remembered: the lost battles the Theater still has open their films
+try { if (localStorage.getItem(FILMS_KEY) === null) for (const r of theaterList()) if (r.result === 'lose') keepLoss(r.mapData.biome, localStorage) } catch (_) { /* */ }
 const stills = new Map<string, HTMLCanvasElement>()
 /** the Soundtrack sheet is open in place of the campaign index, and the song playing on it */
 let muOpen = false, muPlaying = ''
@@ -1227,9 +1229,10 @@ const thHead = () => `<div class="thhead"><h2 class="stencil camp-h">${ut('theat
 function wireThSwitch() { $('msSheet').querySelectorAll<HTMLElement>('.thtabs .skchip').forEach(b => b.addEventListener('click', () => { thFilms = !!b.dataset.v; renderTheaterSheet() })) }
 /** The Theater's films: every chapter's opening, and every ground's film after a lost battle. A film opens with its chapter (sim/films.ts). */
 function renderFilms() {
-  const L = filmList(CAMPAIGNS, progress().chapters, Object.keys(CINEMATICS), LOSS.on ? Object.keys(LOSS_ACTS) : [], id => missionById(id)?.terrain.biome)
+  const lost = lostGrounds(localStorage)
+  const L = filmList(CAMPAIGNS, progress().chapters, Object.keys(CINEMATICS), LOSS.on ? Object.keys(LOSS_ACTS) : [], g => playtest || brass() || lost.includes(g), id => missionById(id)?.terrain.biome)
   const chapter = (c: number) => ut('cine.chapter', { num: roman(c + 1) })
-  const tile = (kind: 'open' | 'loss', f: (typeof L.openings)[number], name: string) => `<button type="button" class="thfilm${f.open ? '' : ' locked'}" data-kind="${kind}" data-id="${f.id}"${f.open ? '' : ' disabled'}><span class="thpic">${f.open ? '' : `🔒<small>${ut('theater.sealedNote', { chapter: chapter(f.chapter) })}</small>`}</span><b class="mrname">${f.open ? name : ut('theater.sealed')}</b></button>`
+  const tile = (kind: 'open' | 'loss', f: (typeof L.openings)[number], name: string) => `<button type="button" class="thfilm${f.open ? '' : ' locked'}" data-kind="${kind}" data-id="${f.id}"${f.open ? '' : ' disabled'}><span class="thpic">${f.open ? '' : `🔒<small>${kind === 'loss' ? ut('theater.sealedLoss', { place: BIOMES[f.id as keyof typeof BIOMES].name }) : ut('theater.sealedNote', { chapter: chapter(f.chapter) })}</small>`}</span><b class="mrname">${f.open ? name : ut('theater.sealed')}</b></button>`
   const group = (title: string, tiles: string[]) => (tiles.length ? `<section class="thgroup"><h3 class="tsmall">${title}</h3><div class="thgrid">${tiles.join('')}</div></section>` : '')
   $('msSheet').innerHTML = `${thHead()}<div class="thfilms">`
     + group(ut('theater.openings'), L.openings.map(f => tile('open', f, CINEMATICS[f.id].title || CAMPAIGNS[f.chapter].title))) + group(ut('theater.losses'), L.losses.map(f => tile('loss', f, LOSS.names[f.id] ?? ''))) + '</div>'

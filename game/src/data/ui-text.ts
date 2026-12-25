@@ -203,6 +203,7 @@ export const UI = {
     losses: 'After a defeat',
     sealed: '???',
     sealedNote: 'Opens with {chapter}',
+    sealedLoss: '{place}: lose a battle here',
     tapFilm: 'Tap a film to watch it',
   },
   /** Cheat codes (called code words, so they don't read as save codes): the box in Settings, and the marks that show they are on. */
