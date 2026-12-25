@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { UI, applyUiText, richHtml, ut, utHtml } from '../src/data/ui-text'
 import { UI_BLANK_HELP, UI_INFO, UI_SAMPLE, noteBlanks } from '../src/data/ui-info'
-import { reportData } from '../src/sim/report'
+import { dealtLine, fmtT, reportData } from '../src/sim/report'
 import { arena, run } from './helpers'
 
 const every = (): [string, string, string][] => Object.entries(UI).flatMap(([g, o]) => Object.entries(o as Record<string, string>).map(([k, t]) => [g, k, t] as [string, string, string]))
@@ -67,7 +67,14 @@ describe('Menu and screen wording: one file the menus lab can reword', () => {
   it('medal goals read as they always did', () => {
     const sim = arena(); run(sim, 1)
     const d = reportData(sim)
-    expect(d.medals.map(m => m.val)).toEqual(['no win', '0 pts', 'no win'])
-    expect(d.medals.map(m => m.goal)).toEqual(['Win to earn it', `Bronze: ${sim.mission.medals.carnage[2]} pts`, 'Win to earn it'])
+    expect(d.medals.map(m => m.val)).toEqual(['Up for grabs', '0 pts', 'Up for grabs'])
+    expect(d.medals.map(m => m.goal)).toEqual([`Silver: under ${fmtT(sim.mission.medals.speed[1])}`, `Bronze: ${sim.mission.medals.carnage[2]} pts`, `Bronze: ${sim.mission.medals.thrift[2]} reserves left`])
+  })
+  it('a lost battle opens with what the player did: nothing for a handful, tanks only when there were two or more', () => {
+    const sim = arena(); run(sim, 1)
+    const say = (oLost: number, tanksKilled: number) => { sim.stats.oLost = oLost; sim.stats.tanksKilled = tanksKilled; return dealtLine(sim) }
+    expect(say(4, 2)).toBe('')
+    expect(say(41, 1)).toBe(ut('report.dealt', { n: 41 }))
+    expect(say(41, 3)).toBe(ut('report.dealtTanks', { n: 41, tanks: 3 }))
   })
 })

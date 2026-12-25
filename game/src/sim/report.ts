@@ -14,6 +14,13 @@ export function carnageScore(sim: Sim) {
 export interface Medal { id: 'speed' | 'carnage' | 'thrift'; name: string; rank: number; val: string; goal: string }
 export interface Ribbon { id: string; name: string; on: boolean; how: string }
 
+/** After a loss the report opens with what the player did, not what went wrong (Matt 2026-12-24: "not rub it in").
+ *  Empty when there is too little to brag about. */
+export function dealtLine(sim: Sim): string {
+  const { oLost: n, tanksKilled: tanks } = sim.stats
+  return n < 5 ? '' : tanks > 1 ? ut('report.dealtTanks', { n, tanks }) : ut('report.dealt', { n })
+}
+
 export function reportData(sim: Sim) {
   const win = sim.over?.result === 'win', st = sim.stats, t = sim.over ? sim.over.t : sim.t, sc = carnageScore(sim)
   const M = sim.mission.medals
@@ -25,8 +32,8 @@ export function reportData(sim: Sim) {
   // Thrift: reserves still unspent when the mission is won (more is better).
   const thriftRank = win ? high(sim.reserves, th) : 0
   const goals = (k: string, [g, sv, b]: number[], mode: 'under' | 'atLeast') => mode === 'under'
-    ? [ut('report.winToEarn'), ut('report.speedSilver', { t: fmtT(sv) }), ut('report.speedGold', { t: fmtT(g) }), ut('report.topMarks')]
-    : [win ? ut(`report.${k}Bronze`, { n: b }) : ut('report.winToEarn'), ut(`report.${k}Silver`, { n: sv }), ut(`report.${k}Gold`, { n: g }), ut('report.topMarks')]
+    ? [ut('report.speedSilver', { t: fmtT(sv) }), ut('report.speedSilver', { t: fmtT(sv) }), ut('report.speedGold', { t: fmtT(g) }), ut('report.topMarks')]
+    : [ut(`report.${k}Bronze`, { n: b }), ut(`report.${k}Silver`, { n: sv }), ut(`report.${k}Gold`, { n: g }), ut('report.topMarks')]
   const medals: Medal[] = [
     { id: 'speed', name: ut('report.medalSpeed'), rank: speedRank, val: win ? fmtT(t) : ut('report.noWin'), goal: goals('speed', [sp[0], sp[1], 0], 'under')[speedRank] },
     { id: 'carnage', name: ut('report.medalCarnage'), rank: carnRank, val: ut('report.carnagePts', { n: sc }), goal: [ut('report.carnageBronze', { n: ca[2] }), ut('report.carnageSilver', { n: ca[1] }), ut('report.carnageGold', { n: ca[0] }), ut('report.topMarks')][carnRank] },

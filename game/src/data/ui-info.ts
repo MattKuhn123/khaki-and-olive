@@ -8,14 +8,14 @@ export interface UiGroupInfo { title: string; note: string; lines: Record<string
 
 /** Made-up values the lab puts in the blanks to show a word as it would read. */
 export const UI_SAMPLE: Record<string, string> = {
-  x: '2', n: '3', label: 'Rifles 2', secs: '12', num: 'II', total: 'IV', tab: 'Desert', name: 'Well', biome: 'Desert', done: '4', code: 'DUNE-0042',
+  x: '2', n: '3', tanks: '2', label: 'Rifles 2', secs: '12', num: 'II', total: 'IV', tab: 'Desert', name: 'Well', biome: 'Desert', done: '4', code: 'DUNE-0042',
   tip: 'Keep the tank behind the MGs.', clock: '03:25', level: 'loud', list: 'speed, carnage', on: '3', t: '2:30', power: 'Airstrike',
   squad: 'Rifles 1', text: 'Tap a squad.', Tap: 'Tap', tap: 'tap', 'drag on': 'drag on', 'Drag on': 'Drag on', word: 'KABOOM', state: 'ours',
   job: 'Take the Well. Hold it, then take the Old Fort.', places: 'Well', last: 'Old Fort', chapter: 'Chapter II', place: 'Swamp',
 }
 /** What each blank stands for, for the lab's help line. */
 export const UI_BLANK_HELP: Record<string, string> = {
-  x: 'the speed, like 2 or ½', n: 'a number', label: "a squad's name", secs: 'seconds', num: 'a chapter number in Roman numerals, like II',
+  x: 'the speed, like 2 or ½', n: 'a number', tanks: 'how many tanks', label: "a squad's name", secs: 'seconds', num: 'a chapter number in Roman numerals, like II',
   total: 'how many there are (chapters in Roman numerals)', tab: "a chapter's tab name, like Desert", name: 'a name', biome: "the ground's name",
   done: 'how many are done', code: 'a battle code', tip: "the mission's tip", clock: 'the battle clock', level: 'a setting, like loud',
   list: 'the medals, comma-separated', on: 'how many are earned', t: 'a time like 2:30', power: "a support power's name", squad: "a squad's name",
@@ -267,10 +267,11 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
       intelNew: ['Line on the report when a win opens intel', 'name'], secured: 'Stamp after a win', failed: 'Stamp after a loss',
       holdWon: 'Win on a hold map', holdWonText: 'Line after it', holdWonQuiet: 'The same, on a map with no enemy waves', escortWon: 'Win on an escort map', escortWonText: ['Line after it', 'n', 'total'], destroyWon: 'Win on a destroy map', destroyWonText: 'Line after it', surviveWon: 'Win on a survive map', surviveWonText: ['Line after it', 't'],
       baseLost: 'Loss: the start area was taken', baseLostText: 'Line after it', convoyLost: 'Loss: too few trucks left', convoyLostText: 'Line after it', reservesLost: 'Loss: no squads and no reserves left', reservesLostText: 'Line after it',
+      dealt: ['After a loss: what the player did, before the line above', 'n'], dealtTanks: ['The same, with two or more tanks destroyed', 'n', 'tanks'],
       time: 'Stats line', reservesLeft: 'Stats line', oliveLost: 'Stats line',
       commendations: ['Heading over the ribbons', 'on', 'n'], newBest: ['Pencilled note after a better medal', 'list'], chapterOpen: ['Pencilled note: a chapter opened', 'num', 'tab'], opOpen: ['Pencilled note: an operation opened', 'name'],
       operations: 'Button back to the operations', skirmish: 'The same button after a skirmish', watch: 'Replay button', newMap: 'Skirmish button', again: 'Replay button',
-      medalSpeed: 'Medal name', medalCarnage: 'Medal name', medalThrift: 'Medal name', bronze: 'Medal colour (Medal room, and with the mouse over a medal)', silver: 'Medal colour', gold: 'Medal colour', noWin: 'Under a medal after a loss', winToEarn: 'Under a medal you cannot earn yet', topMarks: 'Under a gold medal',
+      medalSpeed: 'Medal name', medalCarnage: 'Medal name', medalThrift: 'Medal name', bronze: 'Medal colour (Medal room, and with the mouse over a medal)', silver: 'Medal colour', gold: 'Medal colour', noWin: 'Under a medal after a loss', winToEarn: 'In the Medal room, under Speed before the first win', topMarks: 'Under a gold medal',
       speedSilver: ['Under the Speed medal', 't'], speedGold: ['Under the Speed medal', 't'],
       carnagePts: ['Under the Carnage medal', 'n'], carnageBronze: ['Carnage goal', 'n'], carnageSilver: ['Carnage goal', 'n'], carnageGold: ['Carnage goal', 'n'],
       thriftVal: ['Under the Thrift medal', 'n'], thriftBronze: ['Thrift goal', 'n'], thriftSilver: ['Thrift goal', 'n'], thriftGold: ['Thrift goal', 'n'],

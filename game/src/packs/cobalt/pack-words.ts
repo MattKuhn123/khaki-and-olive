@@ -55,6 +55,7 @@ export const UI_CHANGES = {
   report: {
     top: 'Colony HQ',
     holdWonText: 'Every objective is ours and the machines are scrap.',
+    dealtTanks: 'You took down {n} of them, {tanks} Juggernauts included.',
     busterName: 'Juggernaut buster', busterHow: 'Launchers killed 2+ Juggernauts',
     bombsName: 'Clean sweep', bombsHow: 'Beam sweep wrecked 5+', rainName: 'Star fall', rainHow: 'Orbital strike wrecked 5+', bigGunHow: 'Hover tank took a point alone',
   },
