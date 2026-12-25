@@ -297,7 +297,8 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       for (let k = 0; k < kinds.length; k += per) groups.push(kinds.slice(k, k + per))
       groups.forEach((g, gi) => {
         const pts = g.map((_, k) => sim.world.openPoint(at.x + inX * (gi * 40 + (k % 3) * 16) + (inX ? 0 : ((k % 3) - 1) * 18 + (gi % 2 ? 50 : 0)), at.y + inY * (gi * 40 + Math.floor(k / 3) * 16) + (inY ? 0 : ((k % 3) - 1) * 18)))
-        add(sim.makeSquad('olive', 'olive', `Olive wave ${n}`, 'X', pts, g, { ai: 'assault' }))
+        const full = sim.muster(pts, g)
+        add(sim.makeSquad('olive', 'olive', `Olive wave ${n}`, 'X', full.spots, full.kinds, { ai: 'assault' }))
       })
     }
     armor.forEach((kind, k) => add(sim.makeSquad('olive', 'olive', `Olive armor ${n}`, 'X', [sim.world.openPoint(at.x + inX * (30 + k * 50), at.y + inY * (30 + k * 50) + (inY ? 0 : k * 40))], [kind], { ai: 'assault' })))

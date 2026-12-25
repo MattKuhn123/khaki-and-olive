@@ -85,11 +85,11 @@ export const POWERS: Record<PowerId, PowerLook> = {
   },
   supply: {
     name: 'Supply wagon', short: 'Wagon', key: 'c',
-    what: 'Heals men nearby, fresh squads come sooner',
-    hint: '<b>Supply wagon:</b> tap where your men are. It heals them, and fresh squads are ready {specialCooldownCut} s sooner.',
+    what: 'Heals men nearby, fresh regiments come sooner',
+    hint: '<b>Supply wagon:</b> tap where your men are. It heals them, and fresh regiments are ready {specialCooldownCut} s sooner.',
     radio: 'The wagon is on its way, my lord. Bread, bandages and ale.', callout: 'SUPPLY WAGON', color: '#ffd264', sound: 'cart',
     icon: 'M3 14V8a4 4 0 014-4h7a4 4 0 014 4v6zM3 14h18M4.5 18a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M13.5 18a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M18 11l5 1',
-    canopy: '#efe4c8', crate: '#8a6a3a', landed: 'SQUADS SOONER', landedRadio: 'The wagon is here. Patch up and eat.',
+    canopy: '#efe4c8', crate: '#8a6a3a', landed: 'REGIMENTS SOONER', landedRadio: 'The wagon is here. Patch up and eat.',
     visuals: {
       chute: { height: 90, sway: 3, grow: 0.8, canopy: 10, cord: 12, load: 3.4, shadow: 0.35 },
     },

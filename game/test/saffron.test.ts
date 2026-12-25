@@ -33,6 +33,14 @@ function wins(a: UnitKind, b: UnitKind, seeds = 12) {
   return won / seeds
 }
 
+describe('Regiments', () => {
+  it('a squad drawn on the map fields STATS.regiment men for each one listed, and engines stay single', () => {
+    const s = arena(), at = many('rifle', 6).map((_, i) => ({ x: 400 + i * 20, y: 300 })), m = s.muster(at, many('rifle', 6))
+    expect(m.kinds).toHaveLength(Math.round(6 * STATS.regiment)); expect(m.spots).toHaveLength(m.kinds.length); expect(new Set(m.kinds)).toEqual(new Set(['rifle']))
+    expect(s.muster([at[0]], ['ram']).kinds).toEqual(['ram'])
+  })
+})
+
 describe('Hand weapons', () => {
   it('men trading blows stand their ground: nobody slides or gets shoved about', () => {
     const s = arena({ seed: 3 }), k = place(s, 'khaki', many('rifle', 6), 430, 330), o = place(s, 'olive', many('rifle', 6), 430, 260), was = new Map<Unit, { x: number; y: number }>()

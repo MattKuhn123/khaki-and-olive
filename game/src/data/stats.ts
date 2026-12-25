@@ -238,6 +238,9 @@ export const STATS = {
     // Engineers: only on maps with engineer jobs (a special whose men are all engineers is left out everywhere else).
     engineer: { label: 'Engineers', short: 'Engineer',   beats: 'map jobs',       men: ['engineer', 'engineer'], cost: 3, cooldown: 10, firstReady: 0, arrive: 'Ready to work.' },
   } as Record<string, SpecialRow>,
+  // Regiments: the maps' own squads (guards, waves, allies) field this many men for each one listed on the map. 1: just those.
+  // Above 1, big squads also stand in wide ranks. The player's squads are sized by squadSize and the specials' men.
+  regiment: 1,
   // Field cap: the most squads you can have out at once, riflemen and specials together
   // (paratroopers and convoys don't count). Full means: a new squad waits until one is lost.
   fieldCap: 6,

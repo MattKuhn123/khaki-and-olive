@@ -54,7 +54,7 @@ export const LINES_CHANGES = {
   siege: { aim: 'We have the range, my lord.', gate: 'To the gate!', wall: 'To the wall!', breach: 'THE WALL IS DOWN', gateDown: 'THE GATE IS DOWN', gateOpen: 'The gate is down, my lord! In, all of you!', wayIn: 'The wall is open, my lord! In, all of you!', gateLost: 'They have broken our gate, my lord! Stand in the gap!', wallLost: 'They have broken our wall, my lord! Stand in the gap!' },
   // no word for each man down: in a sword fight they fall close together, and the words hid the fight
   callouts: {
-    oliveDown: '', manDown: '',
+    oliveDown: '', manDown: '', specialLost: '',
     contact: 'TO ARMS', pinned: 'HELD FAST', riflemenArrived: 'MEN-AT-ARMS ARRIVED', multiKill: '{n} AT A STROKE', megaKill: '{n} AT A STROKE',
     truckLost: 'WAGON LOST', convoyHalted: 'WAGONS HALTED',
     tankLost: 'KNIGHT LOST', oliveTank: 'KNIGHT UNHORSED', captured: 'TAKEN', patchedUp: 'BANDAGED', manBack: '+{n} BACK ON THEIR FEET', cp: '+{n} FAVOR',
@@ -64,12 +64,26 @@ export const LINES_CHANGES = {
 }
 /** Menu and screen words (ui-text.ts UI), in the same shape, only the ones changed. */
 export const UI_CHANGES = {
-  panels: { squads: 'Companies', radio: 'Heralds', paratroopers: 'Men', everyoneHelp: 'All in: all your reserves come now, as men-at-arms. Nobody comes after them.', cpLabel: 'favor' },
+  panels: {
+    // a squad is a regiment here (Matt 2026-12-25)
+    allSub: 'every regiment',
+    everyoneSub: '{n} regiments',
+    everyoneSub1: '1 regiment',
+    squads: 'Regiments', radio: 'Heralds', paratroopers: 'Men', everyoneHelp: 'All in: all your reserves come now, as men-at-arms. Nobody comes after them.', cpLabel: 'favor' },
   map: { startPost: 'Saffron camp · Command tent', startConvoy: 'Saffron camp · Wagons', post: '{name} · Muster', convoyPost: 'Wagons' },
   chips: { trucks: 'Wagons: {n}/{total}', trucksIn: 'Wagons: {n}/{total} · {done} in', convoy: 'Wagons: {state} · {n}%' },
   tips: {
+    selectTouch: 'Tap a regiment card, then tap the ground on the map.',
+    selectMouse: 'Click a regiment card, then right-click the ground on the map.',
+    reinforce: 'Each new regiment uses up some of your reserves.',
+    requestTitle: 'A regiment wants support',
+    allies: "The pulsing regiments are on your side, but don't take your orders.",
+    manyTitle: 'Pick several regiments',
+    manyTouch: 'Hold open ground and sweep. Double-tap a regiment for all its type.',
+    manyMouse: 'Hold the left button on open ground and sweep over them. Double-click a regiment for all its type.',
+    pickFirst: 'Pick a regiment to give orders, or hold to sweep up several. Two fingers move the map.',
     postsTouch: "Tap a place's name tag to send fresh men there.", postsMouse: "Click a place's name tag to send fresh men there.",
-    crate: 'Send a squad over it. A plus heals them, a star gives favor.',
+    crate: 'Send a regiment over it. A plus heals them, a star gives favor.',
   },
   // no name, no tab: Skirmish waits until this game has more grounds and units
   ops: { tabSkirmish: '', tabIntel: "Clerk's book", header: 'Your war tent', tapToOpen: 'Tap a battle to hear your marshal.' },
@@ -80,6 +94,19 @@ export const UI_CHANGES = {
   },
   brief: { stamp: 'Sealed', back: '‹ Battles', quartermaster: 'Stores' },
   manual: {
+    screenReserves: '**Reserves.** New regiments use these up.',
+    screenSquads: '**Your regiments.** One dot per man.',
+    screenNext: '**On the way.** The next regiments, and how long they take.',
+    selOneWhat: 'Select one regiment',
+    selOneHow: '{Tap} it on the map or {tap} its regiment card{laptop:, or press its number key}.',
+    selAreaWhat: 'Select several regiments at once',
+    selTypeWhat: 'Select every regiment of one type',
+    selTypeHow: 'Double-{tap} a regiment or its card.',
+    selAllWhat: 'Select every regiment',
+    orderWhat: 'Send the picked regiments to a spot',
+    escortHow: '{phone:Press and hold on it}{laptop:Right-click it}. The regiment sticks close and defends it.',
+    unpickHow: "{phone:Tap the picked regiment's card again.}{laptop:Click open ground, press Esc, or click the picked regiment's card again.}",
+    flares: '**Regiments asking for help:** a regiment in trouble marks the spot on the map with the icon of the support it wants. Send that support there if you like. The marker goes away on its own.',
     screenPoints: '**Favor.** Earned by fighting.', screenPowers: '**Support.** ★ is the cost in favor.',
     rifleName: 'Men-at-arms', rifleCounters: 'Generalist',
     mgName: 'Archers', mgCounters: 'Pikemen',
@@ -88,19 +115,23 @@ export const UI_CHANGES = {
     // no name, no row: fire-pots and sappers aren't in this game yet
     flameName: '', jobWhat: '', escortWhat: 'Guard the wagons',
     reinforcements: "When fresh men arrive, they use some of your reserves. Lose everyone with no reserves left and the battle is lost. If you hold more than one place, {Tap} its name tag to choose where fresh men arrive.",
-    crates: 'Beaten enemies sometimes leave crates behind, knights most of all. Walk a squad over one to take it. Green plus: heals the squad and brings back lost men. Blue star: more favor.',
+    crates: 'Beaten enemies sometimes leave crates behind, knights most of all. Walk a regiment over one to take it. Green plus: heals the regiment and brings back lost men. Blue star: more favor.',
     supportBody: '{Tap} one, then {tap} the map. Some recharge over time. The others cost favor, which you earn by fighting, taking places and picking up blue star crates. The star by the buttons shows how much you have.',
     everyone: '**All in:** this button turns up when your reserves are nearly gone. It brings all of them at once, as men-at-arms, but nobody comes after them. You can do it once per battle.',
     aiming: '**Aiming:** for burning pitch and trebuchets, press and drag the way the shots should fall. For an arrow storm, press and drag outward to spread the arrows wider.',
   },
-  qm: { top: 'Stores', form: 'Under seal', from: 'The royal stores', title: 'What the crown sends', operation: 'Battle:' },
+  qm: {
+    squadsHead: 'REGIMENTS',
+    top: 'Stores', form: 'Under seal', from: 'The royal stores', title: 'What the crown sends', operation: 'Battle:' },
   report: {
+    reservesLostText: 'Every regiment is gone and there is nobody left to send. Keep your regiments in cover and alive.',
+    rescueHow: 'Freed every cut-off regiment',
     top: 'Your war tent', form: 'Under seal', title: 'After the battle', operations: 'Battles',
     holdWonText: 'Every place is ours, my lord, and the violet host is broken.', holdWonQuiet: 'Every place is ours, my lord.',
     escortWon: 'The bread is through', escortWonText: '{n} of {total} wagons made it, my lord.', convoyLost: 'The wagons are lost', convoyLostText: 'Too many wagons were lost. Clear the lanes ahead of them, then keep men on the road.',
     surviveWon: 'The Hall stands', surviveWonText: 'You held it for {t}, my lord. They will not try again.',
     intelNew: "In the clerk's book: {name}", convoyName: 'Every last loaf', convoyHow: 'Every wagon arrived',
-    baseLostText: 'The enemy took your camp. Keep a squad at home when they march.',
+    baseLostText: 'The enemy took your camp. Keep a regiment at home when they march.',
     busterName: 'Unhorsed', busterHow: 'Pikemen brought down 2+ knights',
     bombsName: 'Falling stones', bombsHow: 'Trebuchets crushed 5+', rainName: 'Black sky', rainHow: 'An arrow storm felled 5+', bigGunName: 'The charge', bigGunHow: 'Knights took a place alone',
   },

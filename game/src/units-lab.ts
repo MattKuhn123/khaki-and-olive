@@ -342,7 +342,7 @@ function buildRecipe(box: HTMLElement) {
     text(box, 'Button name', () => R.short, v => { R.short = v })
     text(box, 'Squad name', () => R.label, v => { R.label = v })
     text(box, 'Hint on the button', () => R.beats, v => { R.beats = v })
-    slider(box, 'Men per call', () => R.squadSize, v => { R.squadSize = v }, 1, 12, 1, D('squadSize'))
+    slider(box, 'Men per call', () => R.squadSize, v => { R.squadSize = v }, 1, 24, 1, D('squadSize'))
     slider(box, 'Cost from the reserves', () => R.cost, v => { R.cost = v }, 1, 12, 1, D('cost'))
     slider(box, 'Wait after a call (s)', () => R.cooldown, v => { R.cooldown = v }, 5, 180, 1, D('cooldown'))
     slider(box, 'First ready after (s)', () => R.firstReady, v => { R.firstReady = v }, 0, 180, 1, D('firstReady'))
@@ -354,7 +354,7 @@ function buildRecipe(box: HTMLElement) {
       text(box, 'Squad name', () => sp.label, v => { sp.label = v })
       text(box, 'Hint on the button', () => sp.beats, v => { sp.beats = v })
       const ds = DEFAULT.specials[id] as SpecialRow | undefined
-      slider(box, 'Men per call', () => sp.men.length, v => { sp.men = Array(v).fill(id) }, 1, 6, 1, ds?.men.length)
+      slider(box, 'Men per call', () => sp.men.length, v => { sp.men = Array(v).fill(id) }, 1, 16, 1, ds?.men.length)
       slider(box, 'Cost from the reserves', () => sp.cost, v => { sp.cost = v }, 1, 12, 1, ds?.cost)
       slider(box, 'Wait after a call (s)', () => sp.cooldown, v => { sp.cooldown = v }, 5, 180, 1, ds?.cooldown)
       slider(box, 'First ready after (s)', () => sp.firstReady, v => { sp.firstReady = v }, 0, 180, 1, ds?.firstReady)

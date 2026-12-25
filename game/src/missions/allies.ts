@@ -47,7 +47,8 @@ function keepComing(sim: Sim, g: GarrisonSpec) {
 
 /** One ally squad, on its spots, starting its script. */
 export function placeAlly(sim: Sim, g: GarrisonSpec): Squad {
-  const sq = sim.makeSquad('khaki', 'ally', g.name, g.key, g.men.map(m => sim.world.openPoint(m.x, m.y)), g.men.map(m => m.k))
+  const full = sim.muster(g.men.map(m => sim.world.openPoint(m.x, m.y)), g.men.map(m => m.k))
+  const sq = sim.makeSquad('khaki', 'ally', g.name, g.key, full.spots, full.kinds)
   if ((g.route?.length ?? 0) >= 2) sq.route = g.route!.map(p => ({ x: p.x, y: p.y }))
   sq.wp = 0
   if (g.cut) {
