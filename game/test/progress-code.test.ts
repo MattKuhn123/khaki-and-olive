@@ -20,11 +20,19 @@ describe('Progress backup code', () => {
     expect(JSON.stringify(p)).not.toContain('maplab')
   })
   it('restoring a code on a blank device gives back the same results', () => {
-    const a = store({ 'kao2-best-sandbox': win, 'kao2-tips': '{"flare":1}' }), b = store()
+    const a = store({ 'kao2-best-sandbox': win, 'kao2-tips': '{"flare":1}', 'kao2-films': '["mud"]' }), b = store()
     const r = parseCode(exportCode(a))
     expect(r.ok && r.missions).toBe(1)
     if (r.ok) applyProgress(b, r.progress)
     expect(readProgress(b)).toEqual(readProgress(a))
+    expect(readProgress(b).films).toEqual(['mud'])
+  })
+  it('a code from before defeat films were kept leaves the ones on this device alone, and odd film names are dropped', () => {
+    const s = store({ 'kao2-films': '["mud"]' }), old = parseCode(enc({ v: 1, best: {} }))
+    if (old.ok) applyProgress(s, old.progress)
+    expect(readProgress(s).films).toEqual(['mud'])
+    const odd = parseCode(enc({ v: 1, best: {}, films: ['snow', '<img>', 7, 'snow'] }))
+    expect(odd.ok && odd.progress.films).toEqual(['snow'])
   })
   it('restoring replaces this device\'s results: old ones go, and settings are left alone', () => {
     const s = store({ 'kao2-best-old': win, 'kao-sharp': 'fast' })
@@ -61,10 +69,10 @@ describe('Progress backup code', () => {
   })
 
   it('clearing wipes results, tips, kept battles and skirmish picks, and leaves settings and lab drafts alone', () => {
-    const s = store({ 'kao2-best-a': win, 'kao2-best-b': win, 'kao2-tips': '{"flare":1}', 'kao2-theater': '[]', 'kao2-skirmish': '{}', 'kao-sharp': 'fast', 'kao2-maplab': '{"big":1}', 'kao2-campaignlab': '{}', 'kao2-plans': '{}', 'kao2-replays': '{}' })
+    const s = store({ 'kao2-best-a': win, 'kao2-best-b': win, 'kao2-tips': '{"flare":1}', 'kao2-films': '["mud"]', 'kao2-theater': '[]', 'kao2-skirmish': '{}', 'kao-sharp': 'fast', 'kao2-maplab': '{"big":1}', 'kao2-campaignlab': '{}', 'kao2-plans': '{}', 'kao2-replays': '{}' })
     expect(clearProgress(s)).toBe(2)
     expect([...s.m.keys()].sort()).toEqual(['kao-sharp', 'kao2-campaignlab', 'kao2-maplab', 'kao2-plans', 'kao2-replays'])
-    expect(readProgress(s)).toEqual({ best: {}, tips: {} })
+    expect(readProgress(s)).toEqual({ best: {}, tips: {}, films: [] })
     expect(clearProgress(s)).toBe(0)
   })
 

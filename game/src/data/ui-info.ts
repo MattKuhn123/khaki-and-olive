@@ -11,7 +11,7 @@ export const UI_SAMPLE: Record<string, string> = {
   x: '2', n: '3', label: 'Rifles 2', secs: '12', num: 'II', total: 'IV', tab: 'Desert', name: 'Well', biome: 'Desert', done: '4', code: 'DUNE-0042',
   tip: 'Keep the tank behind the MGs.', clock: '03:25', level: 'loud', list: 'speed, carnage', on: '3', t: '2:30', power: 'Airstrike',
   squad: 'Rifles 1', text: 'Tap a squad.', Tap: 'Tap', tap: 'tap', 'drag on': 'drag on', 'Drag on': 'Drag on', word: 'KABOOM', state: 'ours',
-  job: 'Take the Well. Hold it, then take the Old Fort.', places: 'Well', last: 'Old Fort', chapter: 'Chapter II',
+  job: 'Take the Well. Hold it, then take the Old Fort.', places: 'Well', last: 'Old Fort', chapter: 'Chapter II', place: 'Swamp',
 }
 /** What each blank stands for, for the lab's help line. */
 export const UI_BLANK_HELP: Record<string, string> = {
@@ -21,7 +21,7 @@ export const UI_BLANK_HELP: Record<string, string> = {
   list: 'the medals, comma-separated', on: 'how many are earned', t: 'a time like 2:30', power: "a support power's name", squad: "a squad's name",
   text: "the drill's line", Tap: 'Tap or Click, by device', tap: 'tap or click, by device', 'drag on': 'drag on or right-drag on, by device',
   'Drag on': 'Drag on or Right-drag on, by device', word: 'a cheat code word, like KABOOM', state: 'one of the state words below it',
-  job: 'the goal line for this kind of map', places: 'the names so far, strung together', last: 'the objective that shows up later', chapter: 'the chapter, like Chapter II',
+  job: 'the goal line for this kind of map', places: 'the names so far, strung together', last: 'the objective that shows up later', chapter: 'the chapter, like Chapter II', place: "the ground's name",
 }
 /** Words the game swaps for the device, in any text, as well as the blanks each word lists. */
 export const DEVICE_WORDS = ['tap', 'Tap', 'drag on', 'Drag on']
@@ -128,7 +128,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
       copy: 'Button on a battle', copied: 'The copy button after copying', codeHint: 'Hint in the paste box', add: 'Button next to the paste box',
       added: 'After adding a battle', notCode: 'Add with a wrong code', damaged: 'Add with a damaged code', full: 'When the device has no room',
       battles: 'Switch at the top: the battles', films: 'Switch at the top: the films', openings: 'Heading over the chapter films', losses: 'Heading over the films after a lost battle',
-      sealed: 'Name shown on a film not yet opened', sealedNote: ['On a film not yet opened', 'chapter'], tapFilm: 'Small hint at the bottom of the films',
+      sealed: 'Name shown on a film not yet opened', sealedNote: ['On a chapter film not yet opened', 'chapter'], sealedLoss: ['On a defeat film not yet earned', 'place'], tapFilm: 'Small hint at the bottom of the films',
     },
   },
   games: {

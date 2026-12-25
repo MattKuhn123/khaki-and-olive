@@ -1,6 +1,7 @@
-// Backing up campaign progress: turn what this device remembers (medals, wins, ribbons, tips already seen)
+// Backing up campaign progress: turn what this device remembers (medals, wins, ribbons, tips already seen, defeat films earned)
 // into one short code to copy, and read such a code back safely on another device. Pure rules (no browser);
 // main.ts hands it the storage. Anything pasted is untrusted: only known keys and plain values survive.
+import { cleanGrounds, FILMS_KEY, lostGrounds } from './films'
 
 export const CODE_PREFIX = 'KAO1:'
 /** A code bigger than this is not ours (a real one with every mission is a few KB). */
@@ -9,7 +10,7 @@ const BEST = 'kao2-best-', TIPS = 'kao2-tips'
 const ID = /^[A-Za-z0-9_-]{1,64}$/
 const RIBBON = /^[A-Za-z0-9_-]{1,40}$/
 
-export interface Progress { best: Record<string, Record<string, unknown>>; tips: Record<string, 1> }
+export interface Progress { best: Record<string, Record<string, unknown>>; tips: Record<string, 1>; /** grounds lost on, which open their films; missing in codes from before that was kept */ films?: string[] }
 export interface Store { length: number; key(i: number): string | null; getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void }
 
 const enc = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(s)))
@@ -26,7 +27,7 @@ export function cleanBest(raw: any): Record<string, unknown> | null {
 }
 
 export function readProgress(s: Store): Progress {
-  const p: Progress = { best: {}, tips: {} }
+  const p: Progress = { best: {}, tips: {}, films: lostGrounds(s) }
   for (let i = 0; i < s.length; i++) {
     const k = s.key(i)
     if (!k?.startsWith(BEST)) continue
@@ -55,6 +56,7 @@ export function parseCode(text: string): Parsed {
   const progress: Progress = { best: {}, tips: {} }
   for (const id of Object.keys(d.best)) { const b = ID.test(id) ? cleanBest(d.best[id]) : null; if (b) progress.best[id] = b }
   if (d.tips && typeof d.tips === 'object') for (const k of Object.keys(d.tips)) if (ID.test(k) && d.tips[k]) progress.tips[k] = 1
+  if (d.films) progress.films = cleanGrounds(d.films)
   return { ok: true, progress, missions: Object.keys(progress.best).length }
 }
 
@@ -65,10 +67,11 @@ export function applyProgress(s: Store, p: Progress): void {
   for (const k of old) s.removeItem(k)
   for (const id of Object.keys(p.best)) s.setItem(BEST + id, JSON.stringify(p.best[id]))
   s.setItem(TIPS, JSON.stringify(p.tips))
+  if (p.films) s.setItem(FILMS_KEY, JSON.stringify(p.films))
 }
 
-/** Everything the player earned on this device: results, tips seen, kept battles, skirmish picks. Settings, sound and every lab's drafts are not touched. */
-const WIPE_KEYS = [TIPS, 'kao2-theater', 'kao2-skirmish']
+/** Everything the player earned on this device: results, tips seen, defeat films, kept battles, skirmish picks. Settings, sound and every lab's drafts are not touched. */
+const WIPE_KEYS = [TIPS, FILMS_KEY, 'kao2-theater', 'kao2-skirmish']
 /** Wipes this device's progress; returns how many missions' results went. */
 export function clearProgress(s: Store): number {
   const gone: string[] = []
