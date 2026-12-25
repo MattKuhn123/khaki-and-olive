@@ -15,13 +15,15 @@
 // and how it poses), a weapon, and a few traits. A weapon belongs to a family that says
 // how it fires. New units and weapons can mix these freely (the unit lab at /units/).
 /** bullet: aimed single shots. burst: machine-gun bursts that pin. rocket: a flying rocket that blasts.
- *  flame: a short cone that never misses. shell: a tank shell that blasts where it lands. */
-export type Family = 'bullet' | 'burst' | 'rocket' | 'flame' | 'shell'
+ *  flame: a short cone that never misses. shell: a tank shell that blasts where it lands.
+ *  Only packs arm anyone with these: blade: a hand weapon, its men run at what they see. arrow: a slow shot that arcs over. */
+export type Family = 'bullet' | 'burst' | 'rocket' | 'flame' | 'shell' | 'blade' | 'arrow'
 /** infantry: one soldier sculpt for every man on foot; the weapon in his hands (`carry`) and his stance say the rest. tank: a tank. */
 export type Body = 'infantry' | 'tank'
 /** The weapon in a soldier's hands and how he holds it. rifle: kneels to fire. mg: lies prone to fire. bazooka: kneels with a tube.
- *  flame: tanks on the back, fires standing. engineer: shovel over the shoulder, kneels to dig and hammer on a job. */
-export type Hand = 'rifle' | 'mg' | 'bazooka' | 'flame' | 'engineer'
+ *  flame: tanks on the back, fires standing. engineer: shovel over the shoulder, kneels to dig and hammer on a job.
+ *  sword, pike, bow, lance (a rider on his horse): only a pack that sculpts them has these (data/sculpts.ts). */
+export type Hand = 'rifle' | 'mg' | 'bazooka' | 'flame' | 'engineer' | 'sword' | 'pike' | 'bow' | 'lance'
 export type Posture = 'stand' | 'kneel' | 'prone'
 export interface UnitRow {
   name: string; hp: number; speed: number; sight: number; weapon: string; armor: 'soft' | 'armor'; size: number; profile: number
@@ -55,13 +57,24 @@ export interface Weapon {
   range: number; cooldown: number; damage: number; vsArmor: number
   accuracy?: number; falloff?: number; vsSoftAccuracy?: number; suppress?: number
   burst?: number; burstGap?: number; splash?: number; splashDamage?: number; setup?: boolean
+  /** Damage multiplier against single kinds of unit (left out: 1). Its men also go for the ones they beat. */
+  vs?: Record<string, number>
+  /** blade: how far off an enemy pulls him away from where he is walking, and how far from his post he goes after one (src/sim/melee.ts) */
+  notice?: number; leash?: number
+  /** blade: a blow struck after `after` seconds on the move does `mult` times the damage and shoves the man `push` px */
+  charge?: { after: number; mult: number; push: number }
+  /** blade: a charge gains nothing against a man holding this */
+  braced?: boolean
+  /** arrow: how fast it flies, px a second */
+  flight?: number
   /** Settings of this one weapon that differ from its family's (STATS.families): a new kind of gun without code. */
   behave?: Partial<Behaviour>
 }
 /** How a weapon behaves, apart from its numbers. Every family has a full set (STATS.families); a weapon can override single fields. */
 export interface Behaviour {
-  /** instant: the shot lands at once. rocket: a rocket flies (STATS.rocketSpeed) and blasts. cone: a flame spray that never misses and ignores cover. */
-  travel: 'instant' | 'rocket' | 'cone'
+  /** instant: the shot lands at once. rocket: a rocket flies (STATS.rocketSpeed) and blasts. cone: a flame spray that never misses and ignores cover.
+   *  melee: a blow at arm's length, no cover from it. arrow: flies over, harms where it comes down. */
+  travel: 'instant' | 'rocket' | 'cone' | 'melee' | 'arrow'
   /** tracer and sound: a rifle crack, a low machine-gun rattle, or a cannon boom */
   sound: 'rifle' | 'mg' | 'cannon'
   /** an instant shot blasts where it lands (uses the weapon's splash and splashDamage). A rocket always blasts. */

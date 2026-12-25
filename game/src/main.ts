@@ -1366,7 +1366,8 @@ function renderSlips() {
     ['🎖', ut('ops.tabMedals'), 'mr', mrOpen], ['▶', ut('ops.tabTheater'), 'th', thOpen], ['♪', ut('ops.tabMusic'), 'mu', muOpen], ['◫', ut('ops.tabIntel'), 'io', ioOpen],
     ...(charity.show ? [[esc(charity.icon) + '\uFE0E', esc(charity.tab), 'ch', chOpen] as [string, string, string, boolean]] : []),
     ['⚙\uFE0E', ut('ops.tabSettings'), 'st', stOpen]]
-  $('msBoot').innerHTML = T.map(([ic, name, k, on]) => `<button type="button" class="optab${on ? ' on' : ''}" role="tab" data-k="${k}" aria-selected="${on}"><i>${ic}</i><span>${name}</span></button>`).join('')
+  // a tab a pack gives no name (pack-words.ts) isn't there: a new game may have no Skirmish or Intel yet
+  $('msBoot').innerHTML = T.filter(t => t[1]).map(([ic, name, k, on]) => `<button type="button" class="optab${on ? ' on' : ''}" role="tab" data-k="${k}" aria-selected="${on}"><i>${ic}</i><span>${name}</span></button>`).join('')
   $('msBoot').querySelectorAll<HTMLElement>('.optab').forEach(b => b.addEventListener('click', () => {
     const k = b.dataset.k!
     skOpen = k === 'sk'; mrOpen = k === 'mr'; thOpen = k === 'th'; muOpen = k === 'mu'; ioOpen = k === 'io'; stOpen = k === 'st'; chOpen = k === 'ch'

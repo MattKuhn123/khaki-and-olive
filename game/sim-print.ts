@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
-const SKIP = new Set(['maps.ts', 'briefings.ts', 'hud.ts', 'maplab-save.ts', 'pages.ts', 'measured.ts', 'look.ts', 'sounds.ts', 'theme.ts', 'theme-presets.ts', 'gear.ts', 'props.ts'])
+const SKIP = new Set(['maps.ts', 'briefings.ts', 'hud.ts', 'maplab-save.ts', 'pages.ts', 'measured.ts', 'look.ts', 'sounds.ts', 'theme.ts', 'theme-presets.ts', 'gear.ts', 'props.ts', 'sculpts.ts', 'title-scene.ts'])
 function files(dir: string): string[] {
   return readdirSync(dir).sort().flatMap(f => { const p = join(dir, f); return statSync(p).isDirectory() ? files(p) : f.endsWith('.ts') && !SKIP.has(f) ? [p] : [] })
 }

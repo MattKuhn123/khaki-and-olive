@@ -9,7 +9,8 @@
 import { THEME } from '../data/theme'
 import * as F from '../render/figures'
 import { TITLE, type TitleSettings } from '../data/title'
-import { khaki as kh, foe, foeTank, paintLayers, rng, put, ridge, dune, smoke, plane, tracer, burst, flash, sandbags, blownApart, type Base, type PaintLayer } from './scene-paint'
+import { TITLE_LAYERS, type TitleLayer } from '../data/title-scene'
+import { khaki as kh, foe, foeTank, paintLayers, rng, put, ridge, dune, smoke, plane, tracer, burst, flash, sandbags, blownApart } from './scene-paint'
 /** Shots in the painted scene: tracer yellow, or the sides' own beam colours when a game's shots glow. */
 const SHOT = THEME.shots.glow ? { khaki: THEME.battle.tracerKhaki, olive: THEME.battle.tracerOlive } : { khaki: '#ffe3a0', olive: '#ff9b6a' }
 
@@ -34,8 +35,6 @@ export function applyTitleLook(el: HTMLElement) {
   if (start) start.textContent = T.words.start
 }
 
-interface Layer { depth: keyof TitleSettings['depth']; top: PaintLayer<Base>['top']; bottom: PaintLayer<Base>['bottom']; paint: PaintLayer<Base>['paint'] }
-
 let anims: Animation[] = []
 
 /** Builds the layered scene inside host (replacing any earlier one) and starts the slow pan. */
@@ -47,7 +46,7 @@ export function paintTitleScene(host: HTMLElement) {
   // u = one figure-scale unit; the scene is laid out in fractions of the screen
   const u = Math.min(W / 1000, H / 620) * (portrait ? 1.55 : 1)
   const hz = H * (portrait ? T.ground.horizonPhone : T.ground.horizon) // horizon
-  anims = paintLayers(host, { W, H, u, hz, portrait }, LAYERS.map(L => ({ ...L, depth: T.depth[L.depth] })), {
+  anims = paintLayers(host, { W, H, u, hz, portrait }, (TITLE_LAYERS?.(T) ?? LAYERS).map(L => ({ ...L, depth: T.depth[L.depth] })), {
     sweep: T.pan.sweep, pan: { duration: T.pan.seconds * 1000, iterations: Infinity, direction: 'alternate', easing: T.pan.ease },
     grain: T.scene.grain, vignette: T.scene.vignette, edge: '10,9,6', sun: T.sky.sunAcross,
   })
@@ -58,7 +57,7 @@ export function stopTitleScene() { for (const a of anims) a.cancel(); anims = []
 
 // ---------------------------------------------------------------- the layers, far to near
 
-const LAYERS: Layer[] = [
+const LAYERS: TitleLayer[] = [
   // ---- sky: a hot dusk, dust in the air; barely moves ----
   {
     depth: 'sky', top: () => 0, bottom: c => c.hz + 2,

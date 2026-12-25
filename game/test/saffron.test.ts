@@ -1,0 +1,129 @@
+// Saffron & Violet: swords, pikes, charges, arrows and its own powers, played by its own stats; and its parts fit together.
+// The numbers themselves are free to change in the labs: these say how the fighting works, not how hard anyone hits.
+import { describe, expect, it, vi } from 'vitest'
+import type { UnitKind } from '../src/data/stats'
+import type { Unit } from '../src/sim/types'
+import { arena, place, run } from './helpers'
+
+vi.hoisted(() => { Object.assign(globalThis, { window: globalThis }) })
+vi.mock('../src/data/stats', () => import('../src/packs/saffron/stats'))
+vi.mock('../src/data/power-styles', () => import('../src/packs/saffron/power-styles'))
+
+import { STATS } from '../src/data/stats'
+import { BRIEFINGS, CAMPAIGNS } from '../src/packs/saffron/briefings'
+import { ENDING } from '../src/packs/saffron/ending'
+import { MAPS } from '../src/packs/saffron/maps'
+import { LINES_CHANGES, UI_CHANGES } from '../src/packs/saffron/pack-words'
+import { POWERS } from '../src/packs/saffron/powers'
+import { PROPS } from '../src/packs/saffron/props'
+import { STINGS, THEMES } from '../src/packs/saffron/songs'
+import { SOUNDS } from '../src/packs/saffron/sounds'
+import { TITLE } from '../src/packs/saffron/title'
+
+const many = (k: UnitKind, n: number) => Array<UnitKind>(n).fill(k)
+const alive = (l: Unit[]) => l.filter(u => u.alive).length
+/** Even-cost squads fight in the open (a squad of three knights costs what eight archers or pikemen do): the share a wins. */
+const MEN: Partial<Record<UnitKind, number>> = { mg: 8, bazooka: 8, tank: 3 }
+function wins(a: UnitKind, b: UnitKind, seeds = 12) {
+  let won = 0
+  for (let seed = 1; seed <= seeds; seed++) {
+    const s = arena({ seed }), k = place(s, 'khaki', many(a, MEN[a]!), 380, 430), o = place(s, 'olive', many(b, MEN[b]!), 380, 180)
+    s.issue(k, 'attack', 430, 190); run(s, 60); if (alive(k.members) > 0 && alive(o.members) === 0) won++
+  }
+  return won / seeds
+}
+
+describe('Hand weapons', () => {
+  it('a swordsman has to come within arm\'s length before he can strike', () => {
+    const s = arena(), k = place(s, 'khaki', ['rifle'], 450, 400).members[0], o = place(s, 'olive', ['rifle'], 450, 330).members[0]
+    let first = 0
+    while (!first && s.t < 20) { const hp = k.hp + o.hp; s.tick(); if (k.hp + o.hp < hp) first = Math.hypot(k.x - o.x, k.y - o.y) }
+    expect(first).toBeGreaterThan(0); expect(first).toBeLessThan(STATS.weapons.sword.range + 12)
+  })
+  it('the enemy never stands and stares at a man he can see', () => {
+    const s = arena(), k = place(s, 'khaki', ['rifle'], 450, 400).members[0], o = place(s, 'olive', ['bazooka'], 450, 280).members[0]
+    run(s, 30); expect(k.alive && o.alive).toBe(false)
+  })
+  it('men fighting spread out instead of standing on one spot', () => {
+    const s = arena(), k = place(s, 'khaki', many('rifle', 6), 420, 420, 4), o = place(s, 'olive', many('rifle', 6), 420, 360, 4)
+    run(s, 3); const up = [...k.members, ...o.members].filter(u => u.alive)
+    for (const a of up) for (const b of up) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(6)
+  })
+  it('a knight hits far harder at the end of a gallop, but not a man with a pike', () => {
+    // how much one knight's first blow takes off a man who doesn't fight back
+    const first = (from: number, foe: UnitKind) => {
+      let sum = 0
+      for (let seed = 1; seed <= 8; seed++) {
+        const s = arena({ seed }), k = place(s, 'khaki', ['tank'], 450, 200 + from).members[0], o = place(s, 'olive', [foe], 450, 200).members[0]
+        o.hp = o.maxHp = 9999; o.stay = true; s.issue(k.squad, 'attack', 450, 200)
+        while (o.hp === o.maxHp && s.t < 30) s.tick()
+        sum += o.maxHp - o.hp
+      }
+      return sum / 8
+    }
+    expect(first(250, 'rifle')).toBeGreaterThan(first(24, 'rifle') * 1.5)
+    expect(first(250, 'bazooka')).toBeLessThan(first(24, 'bazooka') * 1.4)
+  })
+})
+
+describe('Arrows', () => {
+  it('an arrow flies: it is loosed first and lands a moment later', () => {
+    const s = arena(), k = place(s, 'khaki', ['mg'], 450, 420).members[0]; const o = place(s, 'olive', ['rifle'], 450, 260).members[0]; o.stay = true
+    while (!s.arrows.length && s.t < 10) s.tick()
+    expect(s.arrows.length).toBe(1); expect(s.arrows[0].land).toBeGreaterThan(s.t + 0.2); expect(o.hp).toBe(o.maxHp); expect(k.alive).toBe(true)
+    run(s, 12); expect(o.hp).toBeLessThan(o.maxHp)
+  })
+})
+
+describe('The triangle', () => {
+  it('archers beat pikemen, pikemen beat knights, knights beat archers', () => {
+    expect(wins('mg', 'bazooka')).toBeGreaterThan(0.6)
+    expect(wins('bazooka', 'tank')).toBeGreaterThan(0.75)
+    expect(wins('tank', 'mg')).toBeGreaterThan(0.75)
+  })
+})
+
+describe('Its powers', () => {
+  const hit = (k: 'arty' | 'air' | 'napalm', secs: number) => {
+    const s = arena(); s.cp = 99; const o = place(s, 'olive', many('rifle', 6), 400, 300, 12); for (const m of o.members) m.stay = true
+    const hp = () => o.members.reduce((a, m) => a + Math.max(0, m.hp), 0), was = hp()
+    s.callPower(k, { x: 430, y: 300 }, { x: 520, y: 300 }); const early = hp(); run(s, secs); return { was, early, now: hp(), planes: s.planes.length }
+  }
+  it('arrows, stones and pitch come down on the enemy a moment after the call, with no plane', () => {
+    for (const k of ['arty', 'air', 'napalm'] as const) { const r = hit(k, 14); expect(r.early, k).toBe(r.was); expect(r.now, k).toBeLessThan(r.was); expect(r.planes, k).toBe(0) }
+  })
+  it('the supply wagon heals the men it reaches', () => {
+    const s = arena(); s.cp = 99; const m = place(s, 'khaki', ['rifle'], 450, 300).members[0]; m.hp = 10; run(s, 60)
+    s.callPower('supply', { x: 450, y: 300 }); run(s, 20); expect(m.hp).toBe(m.maxHp)
+  })
+})
+
+describe('Its parts fit together', () => {
+  const played = CAMPAIGNS.flatMap(c => c.slots.flatMap(s => ('mission' in s ? [s.mission] : [])))
+  it('every battle has a map, a briefing, a song and props that exist', () => {
+    for (const id of played) {
+      const m = MAPS.custom.find(m => m.id === id)!
+      expect(m, id).toBeTruthy(); expect(BRIEFINGS[id], id).toBeTruthy(); expect(THEMES[m.music ?? ''], id).toBeTruthy()
+      for (const p of m.props ?? []) expect(PROPS[p.k], `${id} ${p.k}`).toBeTruthy()
+      const { speed, carnage, thrift } = m.medals
+      expect(speed[0]).toBeLessThan(speed[1]); expect(carnage[0] > carnage[1] && carnage[1] > carnage[2]).toBe(true); expect(thrift[0] > thrift[1] && thrift[1] > thrift[2]).toBe(true)
+    }
+    for (const id of [TITLE.music.theme, ENDING.music.theme]) expect(THEMES[id], id).toBeTruthy()
+    expect(STINGS.victory.hash && STINGS.defeat.hash).toBeTruthy()
+  })
+  it('its supplies leave a wagon standing, not a drop pod from another game', () => {
+    const s = arena(), left: string[] = []
+    s.powers = ['supply']; s.powerReadyAt.supply = 0; s.callPower('supply', { x: 450, y: 400 })
+    while (s.t < 20) { s.tick(); for (const e of s.events) if (e.e === 'decal') left.push(e.k) }
+    expect(left).toContain('crate'); expect(left).not.toContain('supplyPod')
+  })
+  it('every sound its powers and weapons ask for exists', () => {
+    for (const p of Object.values(POWERS)) if (p.sound) expect(SOUNDS[p.sound], p.name).toBeTruthy()
+    for (const k of ['clash', 'parry', 'charge', 'bow', 'thud']) expect(SOUNDS[k], k).toBeTruthy()
+  })
+  it('its own words never speak of guns, tanks, planes or radios', () => {
+    const said = (o: unknown): string[] => typeof o === 'string' ? [o] : o && typeof o === 'object' ? Object.values(o).flatMap(said) : []
+    const words = said([LINES_CHANGES, UI_CHANGES, MAPS.custom.map(m => m.briefing)]).join('\n').replace(/\{\w+\}/g, '')
+    expect(words).not.toMatch(/\b(tanks?|bazookas?|rifle(?:men|s)?|machine guns?|MG|radio|HQ|lieutenant|khaki|olive|plane|flak)\b/i)
+  })
+})

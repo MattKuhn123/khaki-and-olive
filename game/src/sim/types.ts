@@ -35,6 +35,9 @@ export interface Unit {
   stay?: boolean
   /** an EMP pulse (packs only) holds him still until then */
   frozenUntil?: number
+  /** hand weapons (packs only, src/sim/melee.ts): seconds on the move, and the way round to the enemy he is running at */
+  run?: number
+  rush?: { path: Pt[] | null; pi: number; at: number }
 }
 
 /** What a squad is doing right now, shown on its map tag and card. */
@@ -86,7 +89,9 @@ export interface ControlPoint {
 }
 
 export interface Rocket { x: number; y: number; sx: number; sy: number; tx: number; ty: number; t0: number; land: number; side: Side; targetId: number; direct: boolean; owner: number; weapon: string; heli?: boolean }
-export interface Shell { x: number; y: number; land: number; r?: number; dmg?: number; bomb?: boolean; napalm?: boolean; /** a pack's beam from orbit, not a shell */ beam?: boolean; run?: BlastRun; whistled?: boolean; done?: boolean }
+export interface Shell { x: number; y: number; land: number; r?: number; dmg?: number; bomb?: boolean; napalm?: boolean; /** a pack's beam from orbit, not a shell */ beam?: boolean; /** a pack's stone or fire pot, thrown from there */ thrown?: { from: Pt; flight: number; fire?: boolean }; run?: BlastRun; whistled?: boolean; done?: boolean }
+/** An arrow in the air (packs only, src/sim/melee.ts): it comes down on its man, or beside him. */
+export interface Arrow { x: number; y: number; tx: number; ty: number; t0: number; land: number; side: Side; target: Unit | null; hit: boolean; owner: Unit | null; weapon: string; /** one of an arrow storm (a support power): it hits whoever it comes down on */ storm?: BlastRun }
 export interface BlastRun { k: 'arty' | 'air' | 'tank' | 'rocket' | 'grenade' | 'mortar'; kills: number; left: number }
 /** A plane on a bombing (or drop) run. (vx, vy) is its heading, length 1: it flies along it at `speed` px/s. */
 export interface Plane { kind: 'air' | 'napalm' | 'para'; x: number; y: number; vx: number; vy: number; speed: number; bombs: { x: number; y: number; dropped: boolean }[]; target?: Pt; run?: BlastRun; /** flak guns that have had their shot at it */ flak?: number[]; /** shot down: when */ downAt?: number; gone?: boolean }
@@ -129,6 +134,10 @@ export type SimEvent =
   | { e: 'block'; x: number; y: number }
   | { e: 'strike'; x: number; y: number }
   | { e: 'flame'; x: number; y: number; a: number; side: Side }
+  /** a blow with a hand weapon; an arrow loosed; an arrow come down (packs only, see melee.ts) */
+  | { e: 'blow'; x: number; y: number; side: Side; weapon: WeaponId; hit: boolean; charge?: boolean }
+  | { e: 'loose'; x: number; y: number; side: Side; weapon: WeaponId }
+  | { e: 'arrowDown'; x: number; y: number; a: number; hit: boolean; side: Side }
   | { e: 'explosion'; x: number; y: number; r: number; small?: boolean; air?: boolean }
   | { e: 'death'; x: number; y: number; face: number; side: Side; kind: UnitKind; how: DeathKind; bx: number; by: number }
   | { e: 'hurt'; x: number; y: number; side: Side }
