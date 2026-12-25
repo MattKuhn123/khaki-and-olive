@@ -7,7 +7,7 @@ export const CINEMATICS: Record<string, Cinematic> = {
   desert: {
     name: 'Farmland (the far hedge)',
     scene: 'desert',
-    music: 'ellacombe',
+    music: 'passion',
     lines: [
       { at: 1.4, from: 'Marshal', text: 'A fine harvest, my lord. The wheat is gold, and the bells are ringing.' },
       { at: 5.4, from: 'Marshal', text: 'Those are not our banners behind the hedge.' },
