@@ -12,6 +12,8 @@ import type { Arrow, Unit } from './types'
 const FOE_LEASH = 200
 /** Room between two fighting men besides their own size, px, and how fast they make it, px a second. */
 const ELBOW = 7, ELBOW_SPEED = 60
+/** A man who can't get through to his enemy stands and waits this long before he tries again, s. */
+const WAIT = 0.9
 const away = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y)
 
 /** Does he fight with a hand weapon? */
@@ -37,7 +39,7 @@ function goesFor(sim: Sim, s: Unit, t: Unit) {
   return away(post, t) < Math.max(W.leash ?? 0, o.sector?.spot?.r ?? 0) * k || away(s, t) < (W.notice ?? W.range)
 }
 const sizeOf = (u: Unit) => STATS.units[u.kind as keyof typeof STATS.units]?.size ?? 5
-/** Men in a fight keep room to swing: he edges away from whoever crowds him, so a fight spreads out instead of piling up on one spot. */
+/** On his way in a man keeps clear of whoever he passes, so a fight spreads out instead of piling up on one spot. */
 function elbows(sim: Sim, s: Unit, dt: number) {
   let px = 0, py = 0
   for (const u of sim.units) {
@@ -49,8 +51,9 @@ function elbows(sim: Sim, s: Unit, dt: number) {
   const l = Math.hypot(px, py); if (l < 0.05) return
   const k = (Math.min(1, l) * ELBOW_SPEED * dt) / l; s.x += px * k; s.y += py * k; sim.world.pushOut(s, sizeOf(s), s.armored)
 }
-/** A man with a hand weapon this tick. True: he is running at an enemy or fighting him, so he doesn't walk his path. */
-export function meleeMove(sim: Sim, s: Unit, dt: number): boolean {
+/** A man with a hand weapon this tick. True: he is running at an enemy or fighting him, so he doesn't walk his path.
+ *  was: he stood toe to toe with him a moment ago. */
+export function meleeMove(sim: Sim, s: Unit, dt: number, was = false): boolean {
   const t = s.target
   if (!t || s.stay || s.squad.order.job || !goesFor(sim, s, t)) {
     // done with him: pick up the way he was going from where the fight took him, or go back to his post
@@ -61,13 +64,16 @@ export function meleeMove(sim: Sim, s: Unit, dt: number): boolean {
     }
     return false
   }
-  elbows(sim, s, dt)
   const d = away(s, t), reach = sim.rangeOf(s)
-  s.rush ??= { path: null, pi: 0, at: -9 }
-  if (d <= reach * 0.92) { s.prog = undefined; return true } // toe to toe
+  s.rush ??= { path: null, pi: 0, at: -9, x: s.x, y: s.y, wait: -9 }
   const R = s.rush
+  // toe to toe: his feet stay put until one of them falls or his man gets out of reach
+  if (d <= reach * (was ? 1 : 0.92)) { s.prog = undefined; s.planted = true; return true }
+  if (sim.t < R.wait) return true
+  elbows(sim, s, dt)
   if (sim.t >= R.at) {
-    R.at = sim.t + 0.4
+    if (R.at > 0 && away(s, R) < 4 && d < reach * 3) { R.wait = sim.t + WAIT; R.at = R.wait; return true } // no way through the press: he bides his time
+    R.at = sim.t + 0.4; R.x = s.x; R.y = s.y
     R.path = openWay(sim, s, t, s.armored) ? null : sim.world.findPath(s.x, s.y, t.x, t.y, 'aggressive', s.armored, s.side); R.pi = 0
   }
   let to: Pt = t
@@ -88,7 +94,6 @@ export function blow(sim: Sim, s: Unit, t: Unit) {
   s.cool = W.cooldown * sim.R(0.85, 1.2); s.run = 0
   sim.emit({ e: 'blow', x: (s.x + t.x) / 2, y: (s.y + t.y) / 2, side: s.side, weapon: s.weapon, hit, ...(charge ? { charge } : {}) })
   if (!hit) return
-  if (charge && !t.armored) { const d = away(s, t) || 1; t.x += ((t.x - s.x) / d) * C.push; t.y += ((t.y - s.y) / d) * C.push; sim.world.pushOut(t, 5, false) }
   sim.damage(t, W.damage * vsOf(s.weapon, t) * (t.armored ? W.vsArmor : 1) * (charge ? C.mult : 1) * sim.R(0.8, 1.2), 'melt', s)
 }
 /** He looses an arrow at t; p: the chance it finds him. */

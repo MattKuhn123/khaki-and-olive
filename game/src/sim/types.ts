@@ -37,7 +37,9 @@ export interface Unit {
   frozenUntil?: number
   /** hand weapons (packs only, src/sim/melee.ts): seconds on the move, and the way round to the enemy he is running at */
   run?: number
-  rush?: { path: Pt[] | null; pi: number; at: number }
+  rush?: { path: Pt[] | null; pi: number; at: number; x: number; y: number; wait: number }
+  /** toe to toe with his enemy: his feet stay where they are, and nobody shoves him off the spot */
+  planted?: boolean
 }
 
 /** What a squad is doing right now, shown on its map tag and card. */

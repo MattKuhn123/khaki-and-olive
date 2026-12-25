@@ -906,6 +906,7 @@ export class Sim {
       if (s.target && !prev && s.side === 'khaki' && this.say(sq, 'contact', fillLine(SECTOR_LINES.contact, { s: sectorName(this.sectorOf(s.target)) }), 20, sectorName(this.sectorOf(s.target)))) this.callout(s.x, s.y, LINES.callouts.contact, '#f3e3a6')
     }
     if (s.target && !s.target.alive) s.target = null
+    const planted = s.planted; if (planted) s.planted = false // melee.ts plants him again below while he's in reach
     if (s.target) s.lastTargetAt = this.t
     const comp = this.t < sq.compromisedUntil, d = s.target ? dist(s, s.target) : 0
     const W = STATS.weapons[s.weapon], range = this.rangeOf(s)
@@ -928,7 +929,7 @@ export class Sim {
     }
     s.moving = false
     if (!s.path || halt) s.prog = undefined // jam clock only runs while he's trying to walk
-    if (melee && meleeMove(this, s, dt)) { /* running at an enemy, or toe to toe with him */ }
+    if (melee && meleeMove(this, s, dt, planted)) { /* running at an enemy, or toe to toe with him */ }
     else if (chase && !s.path && !s.stay) { const tg = s.target!; const k = (d - range * 0.6) / d; this.moveToward(s, s.x + (tg.x - s.x) * k, s.y + (tg.y - s.y) * k, dt) }
     else if (s.path && !halt) {
       const tg = s.path[s.pi], dx = tg.x - s.x, dy = tg.y - s.y, dd = Math.hypot(dx, dy), last = s.pi >= s.path.length - 1
@@ -1601,6 +1602,14 @@ export class Sim {
       const a = al[i], b = al[j], dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy
       const md = size[i] + size[j]
       if (d2 < md * md) {
+        // men trading blows stand their ground: whoever runs into them goes round (two of them only part if one stands on the other)
+        if (a.planted || b.planted) {
+          if (a.planted && b.planted && d2 > md * md * 0.36) continue
+          const d = Math.max(Math.sqrt(d2), 0.01), push = (md - d) * 0.5, ux = d2 > 0.0001 ? dx / d : Math.cos(a.id), uy = d2 > 0.0001 ? dy / d : Math.sin(a.id), k = a.planted && b.planted ? 0.5 : 1
+          if (!a.planted || k < 1) { a.x -= ux * push * k; a.y -= uy * push * k }
+          if (!b.planted || k < 1) { b.x += ux * push * k; b.y += uy * push * k }
+          continue
+        }
         // trucks on the road don't get shoved: men step round them, like round a tank
         const ha = a.armored || isCargo(a), hb = b.armored || isCargo(b)
         // exactly on top of each other: split along a fixed direction so they can't stay stacked

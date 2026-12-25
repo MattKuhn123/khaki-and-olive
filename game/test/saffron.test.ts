@@ -34,6 +34,17 @@ function wins(a: UnitKind, b: UnitKind, seeds = 12) {
 }
 
 describe('Hand weapons', () => {
+  it('men trading blows stand their ground: nobody slides or gets shoved about', () => {
+    const s = arena({ seed: 3 }), k = place(s, 'khaki', many('rifle', 6), 430, 330), o = place(s, 'olive', many('rifle', 6), 430, 260), was = new Map<Unit, { x: number; y: number }>()
+    s.issue(k, 'attack', 430, 260); let steady = 0, slid = 0
+    for (let i = 0; i < 60 * 12; i++) {
+      s.tick()
+      for (const u of [...k.members, ...o.members]) {
+        const p = was.get(u); if (u.alive && u.planted) { if (p) { if (Math.hypot(u.x - p.x, u.y - p.y) > 0.15) slid++; else steady++ } was.set(u, { x: u.x, y: u.y }) } else was.delete(u)
+      }
+    }
+    expect(steady).toBeGreaterThan(300); expect(slid / (slid + steady)).toBeLessThan(0.05)
+  })
   it('a swordsman has to come within arm\'s length before he can strike', () => {
     const s = arena(), k = place(s, 'khaki', ['rifle'], 450, 400).members[0], o = place(s, 'olive', ['rifle'], 450, 330).members[0]
     let first = 0

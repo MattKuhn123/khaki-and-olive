@@ -62,7 +62,7 @@ export interface Weapon {
   /** blade: how far off an enemy pulls him away from where he is walking, and how far from his post he goes after one (src/sim/melee.ts) */
   notice?: number; leash?: number
   /** blade: a blow struck after `after` seconds on the move does `mult` times the damage and shoves the man `push` px */
-  charge?: { after: number; mult: number; push: number }
+  charge?: { after: number; mult: number }
   /** blade: a charge gains nothing against a man holding this */
   braced?: boolean
   /** arrow: how fast it flies, px a second */

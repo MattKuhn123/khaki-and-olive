@@ -64,7 +64,7 @@ export interface Weapon {
   /** blade: how far off an enemy pulls him away from where he is walking, and how far from his post he goes after one (src/sim/melee.ts) */
   notice?: number; leash?: number
   /** blade: a blow struck after `after` seconds on the move does `mult` times the damage and shoves the man `push` px */
-  charge?: { after: number; mult: number; push: number }
+  charge?: { after: number; mult: number }
   /** blade: a charge gains nothing against a man holding this */
   braced?: boolean
   /** arrow: how fast it flies, px a second */
@@ -130,7 +130,7 @@ export const STATS = {
     // goes from his post after one. vs: damage against single kinds of soldier. charge: a blow after a run-up.
     sword:   { fires: 'blade', range: 18, cooldown: 1.25, damage: 26, vsArmor: 0.5, accuracy: 0.75, notice: 85, leash: 150 } as Weapon,
     pike:    { fires: 'blade', range: 31, cooldown: 1.6, damage: 36, vsArmor: 0.5, accuracy: 0.72, notice: 70, leash: 130, vs: { tank: 1.9 }, braced: true } as Weapon,
-    lance:   { fires: 'blade', range: 25, cooldown: 1.4, damage: 37, vsArmor: 0.5, accuracy: 0.78, notice: 150, leash: 260, vs: { mg: 1.4 }, charge: { after: 0.9, mult: 2.4, push: 14 } } as Weapon,
+    lance:   { fires: 'blade', range: 25, cooldown: 1.4, damage: 37, vsArmor: 0.5, accuracy: 0.78, notice: 150, leash: 260, vs: { mg: 1.4 }, charge: { after: 0.9, mult: 2.4 } } as Weapon,
     // Arrows fly at `flight` px a second and harm where they come down. An archer stands still to shoot.
     bow:     { fires: 'arrow', range: 215, cooldown: 2.2, damage: 36, vsArmor: 0.2, accuracy: 0.66, falloff: 0.45, suppress: 0.08, setup: true, flight: 330, vs: { bazooka: 1.6, tank: 0.6 } } as Weapon,
   } as Record<string, Weapon>,
