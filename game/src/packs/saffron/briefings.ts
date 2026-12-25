@@ -45,6 +45,30 @@ export const BRIEFINGS: Record<string, Briefing> = {
       { k: 'arrow', side: 'olive', pts: [{ x: 1720, y: 1250 }, { x: 1620, y: 1080 }, { x: 1400, y: 1000 }] },
     ],
   },
+  'c-barleyrun': {
+    marks: [
+      { k: 'box', side: 'khaki', x: 40, y: 545, w: 310, h: 220 },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 370, y: 650 }, { x: 640, y: 650 }, { x: 860, y: 655 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 480, y: 610 }, { x: 640, y: 380 }, { x: 1060, y: 215 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 480, y: 700 }, { x: 640, y: 940 }, { x: 1040, y: 1080 }] },
+      { k: 'ring', side: 'olive', x: 985, y: 650, rx: 130, ry: 95 },
+      { k: 'ring', side: 'olive', x: 1235, y: 205, rx: 130, ry: 85, dash: 'dot' },
+      { k: 'ring', side: 'olive', x: 1240, y: 1085, rx: 130, ry: 85, dash: 'dot' },
+      { k: 'ring', side: 'olive', x: 2190, y: 645, rx: 150, ry: 115 },
+      { k: 'arrow', side: 'olive', pts: [{ x: 1560, y: 60 }, { x: 1560, y: 250 }, { x: 1560, y: 520 }] },
+      { k: 'arrow', side: 'olive', pts: [{ x: 1560, y: 1240 }, { x: 1560, y: 1040 }, { x: 1560, y: 780 }] },
+    ],
+  },
+  'c-harrow': {
+    marks: [
+      { k: 'box', side: 'khaki', x: 550, y: 366, w: 700, h: 578 },
+      { k: 'arrow', side: 'olive', pts: [{ x: 2040, y: 650 }, { x: 1700, y: 650 }, { x: 1300, y: 650 }] },
+      { k: 'arrow', side: 'olive', pts: [{ x: 1755, y: 60 }, { x: 1300, y: 190 }, { x: 910, y: 320 }] },
+      { k: 'arrow', side: 'olive', pts: [{ x: 1755, y: 1240 }, { x: 1300, y: 1120 }, { x: 910, y: 985 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 1270, y: 560 }, { x: 1420, y: 480 }, { x: 1560, y: 470 }] },
+      { k: 'ring', side: 'olive', x: 1830, y: 640, rx: 120, ry: 95, dash: 'dash' },
+    ],
+  },
 }
 
 /** The campaign, in play order: chapters (any number), each a list of operations (any number, any biome).
@@ -56,6 +80,9 @@ export type CampaignSlot = { mission: string; where: string; finale?: true } | {
 /** `opening`: a film from data/cinematics.ts that plays before the briefing of the chapter's first operation (set in the campaign lab). */
 export interface Campaign { tab: string; title: string; line: string; slots: CampaignSlot[]; unlocks?: string[]; opening?: string }
 export const CAMPAIGNS: Campaign[] = [
-  { tab: 'Farmland', title: 'The bread war', line: 'The violet host is in our fields.',
-    slots: [{ mission: 'c-millbrook', where: 'Farms and a mill' }, { mission: 'c-thornwick', where: 'A fort of logs' }] },
+  { tab: 'Farmland', title: 'The bread war', line: 'The violet host is in our fields.', opening: 'desert',
+    slots: [
+      { mission: 'c-millbrook', where: 'Farms and a mill' }, { mission: 'c-thornwick', where: 'A fort of logs' },
+      { mission: 'c-barleyrun', where: 'The wagon road' }, { mission: 'c-harrow', where: 'Our own walls' },
+    ] },
 ]

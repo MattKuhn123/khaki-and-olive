@@ -62,15 +62,19 @@ export function project(v: V3, view: View, fit: number): [number, number, number
   return [x1 * persp * view.zoom, -y2 * persp * view.zoom, Math.max(-1, Math.min(1, z2 / fit))]
 }
 
-const INK = '#1d3d73'
+/** The pen it is drawn with ("r,g,b") and whether it is on squared paper: blue ink on a grid, unless the screen's style says otherwise (--io-ink, --io-grid). */
+export interface Pen { ink: string; grid: boolean }
+const BLUE: Pen = { ink: '29,61,115', grid: true }
 /** Draw the object centred in the canvas (css px size w x h): a faint grid, then the lines, far ones paler. */
-export function drawBlueprint(ctx: CanvasRenderingContext2D, w: number, h: number, segs: Seg[], view: View) {
+export function drawBlueprint(ctx: CanvasRenderingContext2D, w: number, h: number, segs: Seg[], view: View, pen = BLUE) {
   ctx.clearRect(0, 0, w, h)
-  ctx.fillStyle = 'rgba(40,86,150,.10)'; ctx.fillRect(0, 0, w, h)
-  ctx.strokeStyle = 'rgba(40,86,150,.22)'; ctx.lineWidth = 1; ctx.beginPath()
-  for (let x = w % 24 / 2; x < w; x += 24) { ctx.moveTo(x, 0); ctx.lineTo(x, h) }
-  for (let y = h % 24 / 2; y < h; y += 24) { ctx.moveTo(0, y); ctx.lineTo(w, y) }
-  ctx.stroke()
+  if (pen.grid) {
+    ctx.fillStyle = 'rgba(40,86,150,.10)'; ctx.fillRect(0, 0, w, h)
+    ctx.strokeStyle = 'rgba(40,86,150,.22)'; ctx.lineWidth = 1; ctx.beginPath()
+    for (let x = w % 24 / 2; x < w; x += 24) { ctx.moveTo(x, 0); ctx.lineTo(x, h) }
+    for (let y = h % 24 / 2; y < h; y += 24) { ctx.moveTo(0, y); ctx.lineTo(w, y) }
+    ctx.stroke()
+  }
   const fit = reach(segs), k = Math.min(w, h) / 2 / (fit * 1.35)
   ctx.save(); ctx.translate(w / 2, h / 2); ctx.scale(k, k); ctx.lineCap = 'round'
   const lw = 1.6 / k
@@ -80,7 +84,7 @@ export function drawBlueprint(ctx: CanvasRenderingContext2D, w: number, h: numbe
       const p = project(a, view, fit), q = project(b, view, fit), far = (p[2] + q[2]) / 2 > 0
       if (far === (pass === 0)) { ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]) }
     }
-    ctx.strokeStyle = pass === 0 ? 'rgba(29,61,115,.38)' : INK; ctx.lineWidth = pass === 0 ? lw * 0.8 : lw * 1.15; ctx.stroke()
+    ctx.strokeStyle = `rgba(${pen.ink},${pass === 0 ? 0.38 : 1})`; ctx.lineWidth = pass === 0 ? lw * 0.8 : lw * 1.15; ctx.stroke()
   }
   ctx.restore()
 }
@@ -91,8 +95,9 @@ export function mountBlueprint(canvas: HTMLCanvasElement, first: Seg[]) {
   const pts = new Map<number, { x: number; y: number }>()
   let pinch = 0
   const size = () => { const r = canvas.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1); const w = Math.max(40, r.width), h = Math.max(40, r.height); if (canvas.width !== Math.round(w * d)) { canvas.width = Math.round(w * d); canvas.height = Math.round(h * d) } return { w, h, d } }
-  const paint = () => { const { w, h, d } = size(), ctx = canvas.getContext('2d')!; ctx.setTransform(d, 0, 0, d, 0, 0); drawBlueprint(ctx, w, h, segs, view) }
+  const paint = () => { const { w, h, d } = size(), ctx = canvas.getContext('2d')!; ctx.setTransform(d, 0, 0, d, 0, 0); drawBlueprint(ctx, w, h, segs, view, pen) }
   const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y) }
+  const css = getComputedStyle(canvas), pen: Pen = { ink: css.getPropertyValue('--io-ink').trim() || BLUE.ink, grid: css.getPropertyValue('--io-grid').trim() !== 'none' }
   canvas.style.touchAction = 'none'
   canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); drift = false; if (pts.size === 2) pinch = dist() })
   canvas.addEventListener('pointermove', e => {

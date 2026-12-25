@@ -61,3 +61,33 @@ describe('A fort', () => {
     expect(have(fort())).toBeGreaterThan(0); expect(have(arena())).toBe(0)
   })
 })
+
+/** The same wall, but the player's own: he is to the south of it, the enemy comes from the north. */
+const ours = (seed = 1) => arena({ seed, obstacles: across({ W: W0 }).map(o => ({ ...o, own: true })) })
+describe("The player's own fort", () => {
+  it('his men walk out through the gate, and the enemy cannot walk in', () => {
+    const s = ours(), k = place(s, 'khaki', ['rifle', 'rifle'], 430, 460); s.spotOrder(k, 440, 150, 60); run(s, 25)
+    for (const u of k.members) expect(u.y).toBeLessThan(290)
+    const e = ours(), o = place(e, 'olive', ['bazooka', 'bazooka'], 430, 150); e.issue(o, 'attack', 440, 500); run(e, 25)
+    for (const u of o.members) expect(u.y).toBeLessThan(306)
+  })
+  it('nobody breaks his own wall', () => {
+    const s = ours(), r = place(s, 'khaki', ['ram'], 430, 460), g = gateOf(s), c = wallMid(g); s.spotOrder(r, c.x, c.y, 60); run(s, 40)
+    expect(g.hp).toBe(g.max)
+  })
+  it('an enemy ram goes for the gate and an enemy catapult for the wall, with nobody telling them', () => {
+    for (const [kind, gate] of [['ram', true], ['catapult', false]] as const) {
+      const s = ours(), o = place(s, 'olive', [kind], 430, 120); o.ai = 'assault'; run(s, 100)
+      expect(s.walls.some(w => w.down), kind).toBe(true); if (gate) expect(gateOf(s).down).toBe(true)
+    }
+  })
+  it('once there is a way in, the whole attack goes through it', () => {
+    const s = ours(), o = place(s, 'olive', ['bazooka', 'bazooka'], 430, 120), g = gateOf(s); o.ai = 'assault'; run(s, 5); expect(o.members[0].y).toBeLessThan(306)
+    g.hp = 1; const r = place(s, 'olive', ['ram'], 440, 270); r.ai = 'assault'; run(s, 60); expect(g.down).toBe(true)
+    expect(o.members.filter(u => u.alive).every(u => u.y > 312)).toBe(true)
+  })
+  it('sentries on the walls see far over the fields', () => {
+    const sees = (off: number) => { const s = ours(), k = place(s, 'khaki', ['rifle'], 200, 330), o = place(s, 'olive', ['ram'], 200, 300 - off); o.members[0].stay = true; k.members[0].stay = true; run(s, 2); return s.visK.has(o.members[0]) }
+    expect(sees(Math.min(280, STATS.walls.watch - 20))).toBe(true)
+  })
+})

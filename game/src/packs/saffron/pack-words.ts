@@ -36,34 +36,48 @@ export const LINES_CHANGES = {
     nextObjective: 'Well held, my lord. Now the {place}, at {s}.',
     wave: 'My lord, they come from {s}!', waveWith: 'My lord, they come from {s}, with {with}!',
     cutOff: 'They cannot cross at {s}, my lord.', cutOffArmor: 'Their knights cannot cross at {s}.', cutOffMen: 'Their footmen cannot cross at {s}.',
+    convoyTruckDown: 'A wagon is lost! {n} left. We need {need}!', convoyFinished: 'Another wagon gone. The bread will not come through.',
   },
   banners: {
     firstWave: { title: 'The violet host', text: 'They come from {s}.' },
+    convoyArmor: { title: 'Riders', text: 'Knights are coming for the wagons.' },
     armor: { title: 'Riders', text: 'Knights are coming. Pikes forward!' },
     nextObjective: { title: 'Take the {place}', text: 'Now take the {place} in {s}.' },
     everyoneIn: { title: 'Every last man', text: 'That is all we have, my lord. Make it count.' },
   },
+  convoy: {
+    contact: 'Violet banners near the wagons! We wait until the road is clear.', escort: 'We need men beside us before we roll.', outpost: 'They still hold the place ahead. Take it and we roll in.',
+    arrived: 'The wagons are in. There will be bread tonight!', go: 'The road is clear. We roll.',
+  },
+  convoyStatus: { contact: 'HALTED: ENEMY NEAR', escort: 'WAITING FOR MEN', outpost: 'WAITING: TAKE THE PLACE', arrived: 'BREAD DELIVERED' },
   allies: { hunting: 'Pikes forward! We will see to their knights!', huntDone: 'Their knights are down. {squad} march home.' },
-  siege: { aim: 'We have the range, my lord.', gate: 'To the gate!', wall: 'To the wall!', breach: 'THE WALL IS DOWN', gateDown: 'THE GATE IS DOWN', gateOpen: 'The gate is down, my lord! In, all of you!', wayIn: 'The wall is open, my lord! In, all of you!' },
+  siege: { aim: 'We have the range, my lord.', gate: 'To the gate!', wall: 'To the wall!', breach: 'THE WALL IS DOWN', gateDown: 'THE GATE IS DOWN', gateOpen: 'The gate is down, my lord! In, all of you!', wayIn: 'The wall is open, my lord! In, all of you!', gateLost: 'They have broken our gate, my lord! Stand in the gap!', wallLost: 'They have broken our wall, my lord! Stand in the gap!' },
   // no word for each man down: in a sword fight they fall close together, and the words hid the fight
   callouts: {
     oliveDown: '', manDown: '',
     contact: 'TO ARMS', pinned: 'HELD FAST', riflemenArrived: 'MEN-AT-ARMS ARRIVED', multiKill: '{n} AT A STROKE', megaKill: '{n} AT A STROKE',
+    truckLost: 'WAGON LOST', convoyHalted: 'WAGONS HALTED',
     tankLost: 'KNIGHT LOST', oliveTank: 'KNIGHT UNHORSED', captured: 'TAKEN', patchedUp: 'BANDAGED', manBack: '+{n} BACK ON THEIR FEET', cp: '+{n} FAVOR',
   },
-  speakers: { hq: 'Marshal' },
+  speakers: { hq: 'Marshal', convoy: 'Wagons', convoyBadge: 'W' },
   status: { pinned: 'Held fast', cover: 'Behind cover' },
 }
 /** Menu and screen words (ui-text.ts UI), in the same shape, only the ones changed. */
 export const UI_CHANGES = {
   panels: { squads: 'Companies', radio: 'Heralds', paratroopers: 'Men', everyoneHelp: 'All in: all your reserves come now, as men-at-arms. Nobody comes after them.', cpLabel: 'favor' },
-  map: { startPost: 'Saffron camp · Command tent', startConvoy: 'Saffron camp · Wagons', post: '{name} · Muster' },
+  map: { startPost: 'Saffron camp · Command tent', startConvoy: 'Saffron camp · Wagons', post: '{name} · Muster', convoyPost: 'Wagons' },
+  chips: { trucks: 'Wagons: {n}/{total}', trucksIn: 'Wagons: {n}/{total} · {done} in', convoy: 'Wagons: {state} · {n}%' },
   tips: {
     postsTouch: "Tap a place's name tag to send fresh men there.", postsMouse: "Click a place's name tag to send fresh men there.",
     crate: 'Send a squad over it. A plus heals them, a star gives favor.',
   },
-  // no name, no tab: Skirmish and Intel wait until this game has more grounds, units and finds
-  ops: { tabSkirmish: '', tabIntel: '', header: 'Your war tent', tapToOpen: 'Tap a battle to hear your marshal.' },
+  // no name, no tab: Skirmish waits until this game has more grounds and units
+  ops: { tabSkirmish: '', tabIntel: "Clerk's book", header: 'Your war tent', tapToOpen: 'Tap a battle to hear your marshal.' },
+  /** The royal clerk's inventory: odd things found on the field, written up with care. He is always wrong about them. */
+  intel: {
+    title: "The clerk's book", count: 'Entries {on} of {n}', empty: 'The clerk has written nothing yet.', hint: 'Drag to turn it, pinch to look closer',
+    guess: 'The royal clerk writes:',
+  },
   brief: { stamp: 'Sealed', back: '‹ Battles', quartermaster: 'Stores' },
   manual: {
     screenPoints: '**Favor.** Earned by fighting.', screenPowers: '**Support.** ★ is the cost in favor.',
@@ -71,8 +85,8 @@ export const UI_CHANGES = {
     mgName: 'Archers', mgCounters: 'Pikemen',
     bazookaName: 'Pikemen', bazookaCounters: 'Knights',
     tankName: 'Knights', tankCounters: 'Archers',
-    // no name, no row: fire-pots, sappers and wagons to guard aren't in this game yet
-    flameName: '', jobWhat: '', escortWhat: '',
+    // no name, no row: fire-pots and sappers aren't in this game yet
+    flameName: '', jobWhat: '', escortWhat: 'Guard the wagons',
     reinforcements: "When fresh men arrive, they use some of your reserves. Lose everyone with no reserves left and the battle is lost. If you hold more than one place, {Tap} its name tag to choose where fresh men arrive.",
     crates: 'Beaten enemies sometimes leave crates behind, knights most of all. Walk a squad over one to take it. Green plus: heals the squad and brings back lost men. Blue star: more favor.',
     supportBody: '{Tap} one, then {tap} the map. Some recharge over time. The others cost favor, which you earn by fighting, taking places and picking up blue star crates. The star by the buttons shows how much you have.',
@@ -83,6 +97,9 @@ export const UI_CHANGES = {
   report: {
     top: 'Your war tent', form: 'Under seal', title: 'After the battle', operations: 'Battles',
     holdWonText: 'Every place is ours, my lord, and the violet host is broken.', holdWonQuiet: 'Every place is ours, my lord.',
+    escortWon: 'The bread is through', escortWonText: '{n} of {total} wagons made it, my lord.', convoyLost: 'The wagons are lost', convoyLostText: 'Too many wagons were lost. Clear the lanes ahead of them, then keep men on the road.',
+    surviveWon: 'The Hall stands', surviveWonText: 'You held it for {t}, my lord. They will not try again.',
+    intelNew: "In the clerk's book: {name}", convoyName: 'Every last loaf', convoyHow: 'Every wagon arrived',
     baseLostText: 'The enemy took your camp. Keep a squad at home when they march.',
     busterName: 'Unhorsed', busterHow: 'Pikemen brought down 2+ knights',
     bombsName: 'Falling stones', bombsHow: 'Trebuchets crushed 5+', rainName: 'Black sky', rainHow: 'An arrow storm felled 5+', bigGunName: 'The charge', bigGunHow: 'Knights took a place alone',

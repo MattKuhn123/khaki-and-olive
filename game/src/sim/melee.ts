@@ -90,7 +90,7 @@ export function meleeMove(sim: Sim, s: Unit, dt: number, was = false): boolean {
 /** He strikes at t, within reach. */
 export function blow(sim: Sim, s: Unit, t: Unit) {
   const W = STATS.weapons[s.weapon], C = W.charge
-  const charge = !!C && (s.run ?? 0) >= C.after && !STATS.weapons[t.weapon].braced
+  const charge = !!C && (s.run ?? 0) >= C.after && !STATS.weapons[t.weapon]?.braced
   const hit = charge || sim.rand() < (W.accuracy ?? 1) * (1 - STATS.suppressedAccuracy * s.supp)
   s.cool = W.cooldown * sim.R(0.85, 1.2); s.run = 0
   sim.emit({ e: 'blow', x: (s.x + t.x) / 2, y: (s.y + t.y) / 2, side: s.side, weapon: s.weapon, hit, ...(charge ? { charge } : {}) })

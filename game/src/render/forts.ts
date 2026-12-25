@@ -39,11 +39,19 @@ function posts(g: G, o: Box, flat: boolean, cloth: string, mark: string) {
   }
 }
 /** A stretch of wall or a gate as it stands now. cloth, mark: the colours its banners fly. */
-export function drawPalisade(g: G, w: Wall, t: number, cloth: string, mark: string) {
+export function drawPalisade(g: G, w: Wall, t: number, cloth: string, mark: string, open = false) {
   const o = w.ob, flat = o.w >= o.h
   if (w.down) { ruin(g, o, w.gate); if (w.gate) posts(g, o, flat, cloth, mark); return }
   const hurt = 1 - w.hp / w.max, shake = t - w.hitAt < 0.25 ? Math.sin(t * 90) * 1.6 : 0
   g.save(); g.lineJoin = 'round'
+  if (w.gate && open) {
+    // both leaves swung in
+    const l = (flat ? o.w : o.h) / 2
+    for (const e of [0, 1]) { const x = flat ? o.x + o.w * e : o.x + o.w / 2, y = flat ? o.y + o.h : o.y + o.h * e, dx = flat ? (e ? 5 : -5) : l * 0.5, dy = flat ? -l * 0.5 : e ? 4 : -4
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + dx, y + dy); g.lineTo(x + dx, y + dy - HIGH); g.lineTo(x, y - HIGH); g.closePath(); g.fillStyle = WOOD[e]; g.fill(); g.strokeStyle = INK; g.lineWidth = 1.2; g.stroke()
+      g.strokeStyle = IRON; g.lineWidth = 2.6; for (const d of [7, 18]) { g.beginPath(); g.moveTo(x, y - d); g.lineTo(x + dx, y + dy - d); g.stroke() } }
+    g.restore(); posts(g, o, flat, cloth, mark); return
+  }
   if (w.gate) {
     g.translate(flat ? 0 : shake, flat ? shake * 0.6 : 0)
     if (flat) {

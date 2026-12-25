@@ -15,7 +15,7 @@ export type ObstacleSpec =
   | { k: 'bld'; x: number; y: number; w: number; h: number; enter?: boolean; blow?: boolean }
   // a pillbox: a concrete bunker, its olive crew (`crew`: what they carry) never leaves; engineers can blow it when `blow`.
   // slit: the crew only fire out of the gun slit in its front (south) wall, so men coming from behind or the side are safe from it
-  | { k: 'pill'; x: number; y: number; w: number; h: number; crew: UnitKind; blow?: boolean; slit?: boolean }
+  | { k: 'pill'; x: number; y: number; w: number; h: number; crew: UnitKind; blow?: boolean; slit?: boolean; own?: boolean }
   // a flak gun: shoots down planes and drops within `r` px (its reach) while its crew lives
   | { k: 'flak'; x: number; y: number; r: number }
   | { k: 'bags'; x: number; y: number; w: number; h: number }
@@ -32,7 +32,7 @@ export type ObstacleSpec =
   | { k: 'traps'; x: number; y: number; r: number; ch: number }
   // a gate or roadblock across a road: nobody gets past until engineers open it (low: see and shoot over it)
   // a fort's wall of logs (or its gate): nobody gets through until siege engines break it; men see and shoot over it
-  | { k: 'palisade'; x: number; y: number; w: number; h: number; gate?: boolean }
+  | { k: 'palisade'; x: number; y: number; w: number; h: number; gate?: boolean; own?: boolean }
   | { k: 'gate'; x: number; y: number; w: number; h: number }
   // a minefield: hidden mines that blow up whoever walks in, until engineers clear it.
   // secret: khaki laid it and olive doesn't know: olive men walk straight in. n: how many mines (left out: from its size)

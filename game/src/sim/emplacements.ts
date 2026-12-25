@@ -19,6 +19,7 @@ const near = (a: Pt, b: Pt, r: number) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 < 
 export function manEmplacements(sim: Sim): Flak[] {
   const flaks: Flak[] = []
   for (const o of sim.world.ob) {
+    if (o.k === 'bld' && o.pill && o.own) continue // your own tower: empty until you send archers up
     if (o.k === 'bld' && o.pill) {
       const n = STATS.pillbox.crew, spots = Array.from({ length: n }, (_, i) => ({ x: o.x + (o.w * (i + 1)) / (n + 1), y: o.y + o.h * 0.6 }))
       const sq = sim.makeSquad('olive', 'olive', o.pill === 'mg' ? 'Pillbox MG' : o.pill === 'bazooka' ? 'Pillbox rockets' : `Pillbox ${STATS.units[o.pill]?.name ?? o.pill}`, 'P', spots, spots.map(() => o.pill!), { ai: 'garrison' })

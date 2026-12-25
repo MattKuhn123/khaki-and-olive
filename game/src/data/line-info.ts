@@ -209,6 +209,8 @@ export const LINE_INFO: Record<string, GroupInfo> = {
       gateDown: { when: 'A gate falls.', how: 'word' },
       gateOpen: { when: 'HQ: the gate is down.', from: 'HQ', how: 'news', kind: 'good' },
       wayIn: { when: 'HQ: the first stretch of wall is down.', from: 'HQ', how: 'news', kind: 'good' },
+      gateLost: { when: 'HQ: the enemy broke a gate of your own fort.', from: 'HQ', how: 'news', kind: 'loss' },
+      wallLost: { when: 'HQ: the enemy broke through the wall of your own fort.', from: 'HQ', how: 'news', kind: 'loss' },
     },
   },
   jobs: {

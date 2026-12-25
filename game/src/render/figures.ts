@@ -378,7 +378,7 @@ const BODY_POSTURE: Record<Soldier, { walk: Posture; fire: Posture }> = {
   bazooka: { walk: 'kneel', fire: 'kneel' },
   flame: { walk: 'stand', fire: 'stand' },
   engineer: { walk: 'stand', fire: 'kneel' },
-  sword: { walk: 'stand', fire: 'stand' }, pike: { walk: 'stand', fire: 'stand' }, bow: { walk: 'stand', fire: 'stand' }, lance: { walk: 'stand', fire: 'stand' }, ram: { walk: 'stand', fire: 'stand' }, catapult: { walk: 'stand', fire: 'stand' },
+  sword: { walk: 'stand', fire: 'stand' }, pike: { walk: 'stand', fire: 'stand' }, bow: { walk: 'stand', fire: 'stand' }, lance: { walk: 'stand', fire: 'stand' }, sabre: { walk: 'stand', fire: 'stand' }, ram: { walk: 'stand', fire: 'stand' }, catapult: { walk: 'stand', fire: 'stand' },
 }
 // how a man stands moving and firing: his own setting (STATS.units[id].stance, from the Look tab), else what his weapon usually does
 export const handStance = (hand: Hand): { walk: Posture; fire: Posture } => BODY_POSTURE[hand]
@@ -816,7 +816,7 @@ export function tankArrow(hull: number, P: Pal) {
 // ---------- zoomed-out map icons: the shape says the role, the notch says the heading ----------
 // every unit is a circle with its weapon inside (Matt 2026-12-07: one shape keeps the map and call-in row calm,
 // and the weapon gets the most room); the unit lab can still give a unit another shape
-const BODY_ICON: Record<string, [IconShape, IconMark]> = { rifle: ['circle', 'rifle'], mg: ['circle', 'mgun'], bazooka: ['circle', 'bazooka'], flame: ['circle', 'flamer'], tank: ['circle', 'tank'], engineer: ['circle', 'shovel'], sword: ['circle', 'sword'], pike: ['circle', 'pike'], bow: ['circle', 'bow'], lance: ['circle', 'horse'], ram: ['circle', 'ram'], catapult: ['circle', 'catapult'] }
+const BODY_ICON: Record<string, [IconShape, IconMark]> = { rifle: ['circle', 'rifle'], mg: ['circle', 'mgun'], bazooka: ['circle', 'bazooka'], flame: ['circle', 'flamer'], tank: ['circle', 'tank'], engineer: ['circle', 'shovel'], sword: ['circle', 'sword'], pike: ['circle', 'pike'], bow: ['circle', 'bow'], lance: ['circle', 'horse'], sabre: ['circle', 'rider'], ram: ['circle', 'ram'], catapult: ['circle', 'catapult'] }
 // the icon a unit gets from its body alone
 export function bodyIcon(kind: string): UnitIcon {
   const [shape, mark] = BODY_ICON[handOf(kind) ?? bodyOf(kind)] ?? ['circle', 'rifle']
@@ -828,7 +828,7 @@ export function iconOf(kind: string): UnitIcon {
 }
 // Weapon and vehicle silhouettes: flat stencil shapes in ink, side view, muzzle or nose to the right,
 // hard-edged like the figures. Points are in s (half the icon size); holes are cut in the icon's fill.
-type Silhouette = 'rifle' | 'rifles' | 'mgun' | 'bazooka' | 'rocket' | 'flamer' | 'tank' | 'truck' | 'mortar' | 'grenade' | 'helmet' | 'shovel' | 'sword' | 'pike' | 'bow' | 'horse' | 'ram' | 'catapult'
+type Silhouette = 'rifle' | 'rifles' | 'mgun' | 'bazooka' | 'rocket' | 'flamer' | 'tank' | 'truck' | 'mortar' | 'grenade' | 'helmet' | 'shovel' | 'sword' | 'pike' | 'bow' | 'horse' | 'rider' | 'ram' | 'catapult'
 type Pen = (c: CanvasRenderingContext2D, s: number, lw: number, fill: string) => void
 const sShape = (c: CanvasRenderingContext2D, s: number, pts: number[][]) => { c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x * s, y * s) : c.moveTo(x * s, y * s))); c.closePath(); c.fill() }
 const sBox = (c: CanvasRenderingContext2D, s: number, x: number, y: number, w: number, h: number) => c.fillRect(x * s, y * s, w * s, h * s)
@@ -854,6 +854,8 @@ const SILHOUETTE: Record<Silhouette, Pen> = {
   catapult: (c, s) => { sBox(c, s, -1.3, 0.3, 2.5, 0.28); sLine(c, s, s * 0.24, [[0.55, 0.35], [-0.85, -0.65]]); sLine(c, s, s * 0.2, [[0.1, 0.35], [0.5, -0.65], [0.95, 0.35]]); sDot(c, s, -0.95, -0.85, 0.42); sDot(c, s, -0.8, 0.82, 0.33); sDot(c, s, 0.7, 0.82, 0.33) },
   // a chess knight's head
   horse: (c, s) => sShape(c, s, [[-0.75, 1.05], [-0.72, 0.25], [-0.42, -0.5], [-0.1, -0.85], [-0.05, -1.25], [0.25, -0.95], [0.6, -0.65], [1.1, 0.05], [0.95, 0.38], [0.6, 0.4], [0.25, 0.15], [0.32, 0.55], [0.7, 1.05]]),
+  // a horseshoe: light horse
+  rider: (c, s) => { c.lineCap = 'butt'; c.lineWidth = s * 0.46; c.beginPath(); c.arc(0, -0.12 * s, 0.86 * s, Math.PI * 0.72, Math.PI * 2.28); c.stroke(); for (const d of [-1, 1]) sBox(c, s, d * 0.62 - 0.38, 0.62, 0.76, 0.34) },
   rifle: sRifle,
   rifles: (c, s, lw, fill) => { for (const a of [-0.75, 0.75]) { c.save(); c.rotate(a); if (a > 0) c.scale(-1, 1); c.scale(0.85, 0.85); sRifle(c, s, lw, fill); c.restore() } },
   mgun: (c, s, lw) => {

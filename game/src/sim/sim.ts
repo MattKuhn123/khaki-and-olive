@@ -12,7 +12,7 @@ import { clampToSector, gridFor, inSector, sectorAt, sectorCenter, sectorName, s
 import { nearestIn, partAt, partRects, sectorParts, type Parts } from './sector-parts'
 import { Script } from '../missions/triggers'
 import type { Logged } from './replay'
-import { buildWalls, breached, canBreak, orderWall, siegeTick, stoneOnWalls, wallAt, wallBetween } from './siege'
+import { besiege, buildWalls, breached, canBreak, orderWall, siegeTick, stoneOnWalls, wallAt, wallBetween, wallDist } from './siege'
 import { buildJobs, jobsTick, orderJob } from './jobs'
 import { pickupsTick, squadDown, vehicleDown } from './pickups'
 import { dropShotDown, flakBlast, flakPlane, flakTick, manEmplacements, type Flak } from './emplacements'
@@ -283,7 +283,7 @@ export class Sim {
    *  on the radio. With no `face`, they look toward the nearest known enemy, else the way they were walking. */
   spotOrder(sq: Squad, x: number, y: number, r: number, face?: number, quiet = false) {
     const alive = this.aliveOf(sq); if (!alive.length) return
-    if (this.walls.length) { const w = wallAt(this, { x, y }, STATS.walls.press); if (w && canBreak(this, sq, w) && orderWall(this, sq, w, quiet)) return }
+    if (this.walls.length) { const w = wallAt(this, { x, y }, STATS.walls.press, 'khaki'); if (w && canBreak(this, sq, w) && orderWall(this, sq, w, quiet)) return }
     const S = STATS.spot, p = this.world.openPoint(clamp(x, 12, this.W - 12), clamp(y, 12, this.H - 12))
     const rad = clamp(r, S.minRadius, S.maxRadius), c = centroid(alive)
     let f = face
@@ -750,7 +750,7 @@ export class Sim {
     for (const p of this.m80.splice(0, 6)) { this.emit({ e: 'explosion', x: p.x, y: p.y, r: CHEAT.m80Radius, small: true }); this.explode(p.x, p.y, CHEAT.m80Radius, CHEAT.m80Damage, null, 0.5, undefined, true) }
     this.planesTick(dt); this.helisTick(dt); flakTick(this, dt); this.shellsTick(); this.powersTick(dt); this.transportsTick(dt); this.requestsTick(dt); pickupsTick(this); stylesTick(this, dt); if (this.arrows.length) arrowsTick(this)
     // forget dead special squads' units to keep loops short
-    if (Math.floor(this.t) !== Math.floor(this.t - dt)) this.cleanup()
+    if (Math.floor(this.t) !== Math.floor(this.t - dt)) { this.cleanup(); if (this.walls.length) besiege(this) }
     if (!this.over) { const r = this.mission.checkEnd(this); if (r) this.end(r) }
   }
   end(result: 'win' | 'lose') { if (this.over) return; this.over = { result, t: this.t }; this.emit({ e: 'end', result }) }
@@ -805,7 +805,7 @@ export class Sim {
     const prev = new Set(this.visK); this.visK.clear(); this.visO.clear()
     const pass = (viewers: Unit[], targets: Unit[], set: Set<Unit>, map: Map<number, SeenRecord>, reveal: boolean, khakiView: boolean) => {
       for (const e of targets) {
-        let seen = reveal || (khakiView && (this.uavs.some(u => (e.x - u.x) ** 2 + (e.y - u.y) ** 2 < this.scanned(u) ** 2) || this.turrets.some(g => g.down && (e.x - g.x) ** 2 + (e.y - g.y) ** 2 < POWER_STYLES.heli!.range ** 2) || this.helis.some(h => h.state === 'hover' && (e.x - h.c.x) ** 2 + (e.y - h.c.y) ** 2 < STATS.powers.heli.radius ** 2)))
+        let seen = reveal || (khakiView && this.walls.length > 0 && this.walls.some(w => w.own && !w.down && wallDist(w, e) < STATS.walls.watch && !this.inSmoke(e))) || (khakiView && (this.uavs.some(u => (e.x - u.x) ** 2 + (e.y - u.y) ** 2 < this.scanned(u) ** 2) || this.turrets.some(g => g.down && (e.x - g.x) ** 2 + (e.y - g.y) ** 2 < POWER_STYLES.heli!.range ** 2) || this.helis.some(h => h.state === 'hover' && (e.x - h.c.x) ** 2 + (e.y - h.c.y) ** 2 < STATS.powers.heli.radius ** 2)))
         if (!seen) {
           const cf = this.concealOf(e)
           for (const u of viewers) {
@@ -869,7 +869,7 @@ export class Sim {
   private pickTarget(s: Unit) {
     const vis = s.side === 'khaki' ? this.visK : this.visO
     if (rowOf(s.kind).engine) return null // siege engines pick their own aim (siege.ts)
-    const shutOut = this.walls.length > 0 && handToHand(s) && !breached(this)
+    const shutOut = this.walls.length > 0 && handToHand(s) && (!breached(this) || (s.side === 'khaki' && this.walls[0].own)) // your own men don't run out after them unless you say so
     let best: Unit | null = null, bs = 1e9
     const r = this.rangeOf(s) * bh(s).sightReach // flamers chase what they see
     // a pillbox crew that fires only out of its front slit sees nothing to shoot behind or beside it
@@ -1503,7 +1503,7 @@ export class Sim {
       if (sh.napalm) this.napalmLand(sh.x, sh.y)
       else if (!sh.run && this.domes.length && domeRoof(this, sh)) { this.emit({ e: 'block', x: sh.x, y: sh.y }); this.emit({ e: 'explosion', x: sh.x, y: sh.y, r: 20, small: true, air: true }) }
       else this.explode(sh.x, sh.y, sh.r ?? STATS.explosion.radius, sh.dmg ?? STATS.explosion.damage, sh.run ?? null, 0.5, sh.side ?? (sh.run ? 'khaki' : 'olive'))
-      if (sh.wall && this.walls.length && sh.side !== 'olive') stoneOnWalls(this, sh, sh.r ?? STATS.explosion.radius, sh.wall)
+      if (sh.wall && this.walls.length) stoneOnWalls(this, sh, sh.r ?? STATS.explosion.radius, sh.wall, sh.side ?? 'khaki')
     }
     this.shells = this.shells.filter(s => !s.done)
   }

@@ -75,4 +75,48 @@ export const PROPS: Record<string, PropPiece> = {
       { s: 'ball', p: [0, 0], r: 1.8, c: '#3f2c18', name: 'Hub' },
     ],
   },
+  // ---- the strange things in the clerk's book (intel.ts): each lies on the battlefield it was found on
+  grater: {
+    name: 'Tower of windows', size: [40, 220, 100], long: true, note: "Intel object: a steel cheese grater lying on its side.",
+    shapes: [
+      { s: 'poly', pts: [[-9.2, -3], [10.8, -2.2], [10.8, 5.2], [-9.2, 6]], c: 'shade', name: 'Shadow' },
+      { s: 'poly', pts: [[-10, -4.6], [8, -3.6], [8, 3.6], [-10, 4.6]], c: '#a9b3ba', line: 0.2, name: 'Wall' },
+      { s: 'poly', pts: [[-10, -4.6], [8, -3.6], [8, -2.6], [-10, -3.4]], c: '#dfe6ea', name: 'Lit edge' },
+      ...Array.from({ length: 24 }, (_, i): GearShape => ({ s: 'ell', p: [-8.4 + (i % 8) * 2.1, -2.2 + Math.floor(i / 8) * 2.2], rx: 0.6, ry: 0.42, c: '#4d5860', name: `Window ${i + 1}` })),
+      { s: 'box', p: [-10.5, -4.9], w: 0.9, h: 9.8, c: '#6d7880', name: 'Foot' },
+      { s: 'poly', pts: [[8, -2.4], [10, -2], [10, 2], [8, 2.4]], c: '#3c464d', open: true, line: 0.8, name: 'Handle' },
+    ],
+  },
+  peg: {
+    name: 'Great jaw', size: [40, 220, 90], long: true, note: 'Intel object: a wooden clothes peg lying flat, steel spring in its middle.',
+    shapes: [
+      { s: 'poly', pts: [[-9.3, -1.4], [10.7, -0.6], [10.7, 2.8], [-9.3, 3.6]], c: 'shade', name: 'Shadow' },
+      { s: 'poly', pts: [[-10, -2.5], [10, -1.7], [10, -0.25], [-10, -0.35]], c: '#d9b57c', line: 0.12, name: 'Beam' },
+      { s: 'poly', pts: [[-10, 0.35], [10, 0.25], [10, 1.7], [-10, 2.5]], c: '#c29c62', line: 0.12, name: 'Beam' },
+      { s: 'bar', a: [-9, -1.8], b: [9, -1.25], w: 0.18, c: '#f0d6a4', name: 'Grain' },
+      ...[-1.5, -0.8, -0.1, 0.6].map((x, i): GearShape => ({ s: 'ell', p: [x, 0], rx: 0.4, ry: 3, c: '#7d868d', open: true, line: 0.34, name: `Coil ${i + 1}` })),
+    ],
+  },
+  whisk: {
+    name: 'Open cage', size: [40, 220, 90], long: true, note: 'Intel object: a wire whisk lying flat.',
+    shapes: [
+      { s: 'ell', p: [5.2, 1.2], rx: 5.2, ry: 3.4, c: 'shade', name: 'Shadow' },
+      { s: 'bar', a: [-9.6, 1], b: [0, 1], w: 1.5, c: 'shade', name: 'Handle shadow' },
+      { s: 'bar', a: [-10, 0], b: [0, 0], w: 1.4, c: '#8d989f', name: 'Handle' },
+      { s: 'bar', a: [-9.6, -0.35], b: [-0.4, -0.35], w: 0.3, c: '#e4eaee', name: 'Shine' },
+      ...[3.3, 2.1, 0.9].map((r, i): GearShape => ({ s: 'ell', p: [4.9, 0], rx: 5.1, ry: r, c: ['#cfd7dc', '#aeb8bf', '#e6ecef'][i], open: true, line: 0.32, name: `Wires ${i + 1}` })),
+      { s: 'ball', p: [0, 0], r: 1, c: '#6d7880', name: 'Neck' },
+    ],
+  },
+  bottlecap: {
+    name: 'Toothed shield', size: [16, 80, 34], note: 'Intel object: a bottle cap lying teeth down.',
+    shapes: [
+      { s: 'ball', p: [1.4, 1.8], r: 10, c: 'shade', name: 'Shadow' },
+      { s: 'poly', pts: Array.from({ length: 42 }, (_, i): [number, number] => { const a = (i / 42) * Math.PI * 2, r = i % 2 ? 8.9 : 10; return [Math.cos(a) * r, Math.sin(a) * r] }), c: '#8f979c', line: 0.4, name: 'Teeth' },
+      { s: 'ball', p: [0, 0], r: 8, c: '#b3372a', name: 'Paint' },
+      { s: 'ball', p: [-0.8, -0.9], r: 6.4, c: '#cf4a38', name: 'Lit paint' },
+      { s: 'ell', p: [0, 0], rx: 5, ry: 5, c: '#f0dcb0', open: true, line: 0.7, name: 'Ring' },
+      { s: 'ell', p: [2.4, 1.6], rx: 2.2, ry: 1.3, c: '#7d231b', name: 'Dent' },
+    ],
+  },
 }

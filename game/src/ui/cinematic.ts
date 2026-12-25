@@ -17,7 +17,7 @@ const SUN_ACROSS: Record<string, number> = { desert: 0.8, swamp: 0.26, alpine: 0
 /** The layer painters also know the film's settings, C. */
 export interface FilmBase extends Base { C: Cinematic }
 /** depth: which of the film's `depth` settings says how far this layer slides */
-export interface FilmLayer { depth: string; top: PaintLayer<FilmBase>['top']; bottom: PaintLayer<FilmBase>['bottom']; paint: PaintLayer<FilmBase>['paint'] }
+export interface FilmLayer { depth: string; top: PaintLayer<FilmBase>['top']; bottom: PaintLayer<FilmBase>['bottom']; paint: PaintLayer<FilmBase>['paint']; rise?: PaintLayer<FilmBase>['rise'] }
 
 export interface CineDeps {
   /** start the film's song at full strength */

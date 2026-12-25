@@ -6,10 +6,10 @@ import type { TitleSettings } from '../../data/title'
 import { blownApart, dune, khaki, olive, put, ridge, rng, smoke, type G } from '../../ui/scene-paint'
 
 const TAU = Math.PI * 2
-const poly = (g: G, pts: number[][], col: string) => { g.fillStyle = col; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill() }
+export const poly = (g: G, pts: number[][], col: string) => { g.fillStyle = col; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill() }
 
 /** A castle against the sky, its feet at (x, y); s = a storey. */
-function castle(g: G, x: number, y: number, s: number, col: string, lit: string, flag: string) {
+export function castle(g: G, x: number, y: number, s: number, col: string, lit: string, flag: string) {
   const tower = (cx: number, w: number, h: number, roof: boolean) => {
     g.fillStyle = col; g.fillRect(x + (cx - w / 2) * s, y - h * s, w * s, h * s + 4 * s)
     g.fillStyle = lit; g.fillRect(x + (cx + w / 2 - w * 0.22) * s, y - h * s, w * 0.22 * s, h * s + 4 * s)
@@ -24,7 +24,7 @@ function castle(g: G, x: number, y: number, s: number, col: string, lit: string,
   tower(-7, 2.2, 4.6, true); tower(7, 2.2, 4.2, true); tower(-2.6, 1.8, 5.2, false); tower(3, 1.8, 5.8, true); tower(0.2, 3, 7.4, true)
 }
 /** A tall banner planted at (x, y). */
-function banner(g: G, x: number, y: number, h: number, P: F.Pal, emblem: (x: number, y: number, r: number) => void) {
+export function banner(g: G, x: number, y: number, h: number, P: F.Pal, emblem: (x: number, y: number, r: number) => void) {
   g.strokeStyle = '#2a1a10'; g.lineWidth = h * 0.035; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - h); g.stroke()
   const w = h * 0.36, t = y - h * 0.97, b = y - h * 0.42
   poly(g, [[x, t], [x + w, t + h * 0.03], [x + w * 0.86, (t + b) / 2], [x + w, b], [x, b - h * 0.03]], P.col)
@@ -32,14 +32,14 @@ function banner(g: G, x: number, y: number, h: number, P: F.Pal, emblem: (x: num
   emblem(x + w * 0.56, (t + b) / 2, w * 0.24)
 }
 /** An arrow in flight, its point at (x, y), flying along a. */
-function arrow(g: G, x: number, y: number, a: number, l: number, side: 'khaki' | 'olive') {
+export function arrow(g: G, x: number, y: number, a: number, l: number, side: 'khaki' | 'olive') {
   g.save(); g.translate(x, y); g.rotate(a)
   g.strokeStyle = '#3a2616'; g.lineWidth = Math.max(1, l * 0.055); g.beginPath(); g.moveTo(-l, 0); g.lineTo(0, 0); g.stroke()
   poly(g, [[-l, 0], [-l * 1.12, -l * 0.1], [-l * 0.86, -l * 0.1], [-l * 0.74, 0], [-l * 0.86, l * 0.1], [-l * 1.12, l * 0.1]], side === 'khaki' ? '#ffd264' : '#b98ae6')
   poly(g, [[-l * 0.1, -l * 0.07], [l * 0.1, 0], [-l * 0.1, l * 0.07]], '#dfe4e8'); g.restore()
 }
-const sunMark = (g: G) => (x: number, y: number, r: number) => { g.fillStyle = '#b3261c'; g.beginPath(); for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU, q = r * (i % 2 ? 0.72 : 1.25); g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q) } g.closePath(); g.fill() }
-const chevrons = (g: G) => (x: number, y: number, r: number) => { g.strokeStyle = '#f2ecff'; g.lineWidth = r * 0.5; for (const d of [-0.55, 0.45]) { g.beginPath(); g.moveTo(x - r, y + (d + 0.5) * r); g.lineTo(x, y + (d - 0.4) * r); g.lineTo(x + r, y + (d + 0.5) * r); g.stroke() } }
+export const sunMark = (g: G) => (x: number, y: number, r: number) => { g.fillStyle = '#b3261c'; g.beginPath(); for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU, q = r * (i % 2 ? 0.72 : 1.25); g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q) } g.closePath(); g.fill() }
+export const chevrons = (g: G) => (x: number, y: number, r: number) => { g.strokeStyle = '#f2ecff'; g.lineWidth = r * 0.5; for (const d of [-0.55, 0.45]) { g.beginPath(); g.moveTo(x - r, y + (d + 0.5) * r); g.lineTo(x, y + (d - 0.4) * r); g.lineTo(x + r, y + (d + 0.5) * r); g.stroke() } }
 
 export const TITLE_LAYERS = (T: TitleSettings): TitleLayer[] => [
   // ---- sky: gold low down, long flat clouds lit from beneath ----

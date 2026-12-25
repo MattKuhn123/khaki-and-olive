@@ -25,7 +25,7 @@ export type Body = 'infantry' | 'tank'
 /** The weapon in a soldier's hands and how he holds it. rifle: kneels to fire. mg: lies prone to fire. bazooka: kneels with a tube.
  *  flame: tanks on the back, fires standing. engineer: shovel over the shoulder, kneels to dig and hammer on a job.
  *  sword, pike, bow, lance (a rider on his horse): only a pack that sculpts them has these (data/sculpts.ts). */
-export type Hand = 'rifle' | 'mg' | 'bazooka' | 'flame' | 'engineer' | 'sword' | 'pike' | 'bow' | 'lance' | 'ram' | 'catapult'
+export type Hand = 'rifle' | 'mg' | 'bazooka' | 'flame' | 'engineer' | 'sword' | 'pike' | 'bow' | 'lance' | 'sabre' | 'ram' | 'catapult'
 export type Posture = 'stand' | 'kneel' | 'prone'
 export interface UnitRow {
   name: string; hp: number; speed: number; sight: number; weapon: string; armor: 'soft' | 'armor'; size: number; profile: number
@@ -118,9 +118,11 @@ export const STATS = {
     mg:      { name: 'Archer',      hp: 90,  speed: 28, sight: 235, weapon: 'bow',   armor: 'soft', size: 5, profile: 1.05, body: 'infantry', carry: 'bow', plural: 'archers', spotted: 'Archers in {s}, my lord. Ride them down!', callout: 'ARCHERS' },
     bazooka: { name: 'Pikeman',     hp: 120, speed: 25, sight: 195, weapon: 'pike',  armor: 'soft', size: 5, profile: 1.1, body: 'infantry', carry: 'pike', plural: 'pikemen', spotted: 'Pikes in {s}, my lord. Leave them to the archers!', callout: 'PIKES' },
     tank:    { name: 'Knight',      hp: 245, speed: 56, sight: 215, weapon: 'lance', armor: 'soft', size: 9, profile: 1, body: 'infantry', carry: 'lance', plural: 'knights', spotted: 'Riders in {s}, my lord! Bring up the pikes!', callout: 'KNIGHTS' },
+    // Light horse: fast and thinly clad. They ride down archers and wreck siege engines, and lose to anyone who stands his ground.
+    horse:   { name: 'Light rider', hp: 130, speed: 76, sight: 250, weapon: 'sabre', armor: 'soft', size: 8, profile: 0.95, body: 'infantry', carry: 'sabre', plural: 'light horse', spotted: 'Light horse in {s}, my lord. Pikes and swords will stop them!', callout: 'LIGHT HORSE' },
     // Siege engines (src/sim/siege.ts). Each is one piece with its crew. The ram's roof keeps arrows off; blades wreck it.
-    ram:      { name: 'Battering ram', hp: 560, speed: 19, sight: 170, weapon: 'ram', armor: 'soft', size: 13, profile: 1.2, body: 'infantry', carry: 'ram', engine: 'ram', plural: 'battering rams', lost: 'Our ram is firewood, my lord!' },
-    catapult: { name: 'Catapult',      hp: 260, speed: 15, sight: 230, weapon: 'catapult', armor: 'soft', size: 13, profile: 1, body: 'infantry', carry: 'catapult', engine: 'thrower', plural: 'catapults', lost: 'They wrecked our catapult, my lord!' },
+    ram:      { name: 'Battering ram', hp: 560, speed: 19, sight: 170, weapon: 'ram', armor: 'soft', size: 13, profile: 1.2, body: 'infantry', carry: 'ram', engine: 'ram', plural: 'battering rams', spotted: 'A ram in {s}, my lord! Riders or swords can wreck it.', callout: 'RAM', lost: 'Our ram is firewood, my lord!' },
+    catapult: { name: 'Catapult',      hp: 260, speed: 15, sight: 230, weapon: 'catapult', armor: 'soft', size: 13, profile: 1, body: 'infantry', carry: 'catapult', engine: 'thrower', plural: 'catapults', spotted: 'A catapult in {s}, my lord! Riders can reach it first.', callout: 'CATAPULT', lost: 'They wrecked our catapult, my lord!' },
   } as Record<string, UnitRow>,
 
   // ---------------- Weapons ----------------
@@ -138,8 +140,9 @@ export const STATS = {
     // Hand weapons: `range` is his reach. notice: how close an enemy must come to pull him off his way. leash: how far he
     // goes from his post after one. vs: damage against single kinds of soldier. charge: a blow after a run-up.
     sword:   { fires: 'blade', range: 18, cooldown: 1.25, damage: 26, vsArmor: 0.5, accuracy: 0.75, notice: 85, leash: 150, wall: 2, vs: { ram: 1.5, catapult: 1.5 } } as Weapon,
-    pike:    { fires: 'blade', range: 31, cooldown: 1.6, damage: 36, vsArmor: 0.5, accuracy: 0.72, notice: 70, leash: 130, vs: { tank: 1.9, ram: 1.5 }, braced: true } as Weapon,
+    pike:    { fires: 'blade', range: 31, cooldown: 1.6, damage: 36, vsArmor: 0.5, accuracy: 0.72, notice: 70, leash: 130, vs: { tank: 1.9, horse: 1.6, ram: 1.5 }, braced: true } as Weapon,
     lance:   { fires: 'blade', range: 25, cooldown: 1.4, damage: 37, vsArmor: 0.5, accuracy: 0.78, notice: 150, leash: 260, vs: { mg: 1.4, catapult: 2 }, charge: { after: 0.9, mult: 2.4 } } as Weapon,
+    sabre:   { fires: 'blade', range: 22, cooldown: 1.05, damage: 24, vsArmor: 0.5, accuracy: 0.78, notice: 130, leash: 240, vs: { mg: 1.5, ram: 3.2, catapult: 3.2 } } as Weapon,
     // Arrows fly at `flight` px a second and harm where they come down. An archer stands still to shoot.
     bow:     { fires: 'arrow', range: 215, cooldown: 2.2, damage: 36, vsArmor: 0.2, accuracy: 0.66, falloff: 0.45, suppress: 0.08, setup: true, flight: 330, vs: { bazooka: 1.6, tank: 0.6, ram: 0.12, catapult: 0.5 } } as Weapon,
     // Siege engines: `wall` is what one blow or stone takes off a wall.
@@ -223,6 +226,7 @@ export const STATS = {
     mg:      { label: 'Archers', short: 'Archers', beats: 'beat pikemen', men: ['mg', 'mg', 'mg', 'mg', 'mg'], cost: 3, cooldown: 15, firstReady: 15, counters: ['bazooka'], arrive: 'Bows strung, my lord.' },
     bazooka: { label: 'Pikemen', short: 'Pikes',   beats: 'beat knights', men: ['bazooka', 'bazooka', 'bazooka', 'bazooka', 'bazooka'], cost: 3, cooldown: 15, firstReady: 15, counters: ['tank'], arrive: 'Pikes to the front!' },
     tank:    { label: 'Knights', short: 'Knights', beats: 'beat archers', men: ['tank', 'tank', 'tank'], cost: 5, cooldown: 25, firstReady: 25, counters: ['mg'], arrive: 'Mounted and ready, my lord.' },
+    horse:   { label: 'Light horse', short: 'Riders', beats: 'wreck siege engines', men: ['horse', 'horse', 'horse', 'horse'], cost: 4, cooldown: 20, firstReady: 20, counters: ['ram', 'catapult'], arrive: 'Fast horses, my lord. Point us at something slow.' },
     ram:      { label: 'Battering ram', short: 'Ram', beats: 'breaks the gate', men: ['ram'], cost: 4, cooldown: 30, firstReady: 20, arrive: 'The ram is here, my lord. Show it the gate.' },
     catapult: { label: 'Catapult', short: 'Catapult', beats: 'breaks walls from afar', men: ['catapult'], cost: 4, cooldown: 35, firstReady: 20, arrive: 'Catapult ready, my lord. Show us the wall.' },
   } as Record<string, SpecialRow>,
@@ -380,7 +384,8 @@ export const STATS = {
   // Forts (packs with siege engines only): a wall falls a stretch (`stretch` px) at a time. hp: a stretch's strength, gate: a
   // gate's. stones: what a stone of the airstrike's slot (a trebuchet) takes off a wall it lands on. press: how near a wall
   // the player has to press to mean it. setUp: seconds a thrower stands still before its first stone.
-  walls: { stretch: 60, hp: 850, gate: 1400, stones: 260, press: 20, setUp: 2 },
+  // watch: how far the sentries on your own standing walls see, px.
+  walls: { stretch: 60, hp: 850, gate: 1400, stones: 260, press: 20, setUp: 2, watch: 340 },
   // Minefields: `per` mines for every 10,000 square px (at least `min`). Anyone (either side, tanks too) who
   // comes within `trigger` px of a mine sets it off: a blast `radius` px wide doing `damage`. Men pick
   // routes round a minefield where they can (a step inside counts x`pathCost`), but go through if they must.

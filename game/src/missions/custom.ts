@@ -272,7 +272,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     const at = E[w.from] ?? E[0] ?? { x: sim.W / 2, y: 15 }
     const goal = st.do.k === 'goal'
     // only what can get from the entry to the fight comes: blow the bridges and the far bank's armor stays there
-    const tp0 = aim(sim, at), cut = (heavy: boolean) => { sim.world.findPath(at.x, at.y, tp0.x, tp0.y, 'aggressive', heavy, 'olive'); return !sim.world.pathFound }
+    const tp0 = aim(sim, at), shut = sim.walls.some(w => w.own && !w.down), cut = (heavy: boolean) => { if (shut) return false; sim.world.findPath(at.x, at.y, tp0.x, tp0.y, 'aggressive', heavy, 'olive'); return !sim.world.pathFound }
     let men = forceMen(w)
     const noTanks = waveArmor(men).length > 0 && cut(true), noMen = waveKinds(men).length > 0 && cut(false)
     if (noTanks || noMen) {
