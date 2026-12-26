@@ -16,8 +16,9 @@ export interface Flick { x: number; y: number; r: number; hot?: boolean }
 /** depth: how far it slides, as a share of the sweep. The painter also gets its own width Lw (screen width + how far it travels). */
 export interface PaintLayer<B extends Base> { depth: number; top: (c: B) => number; bottom: (c: B) => number
   paint: (c: B & { g: G; Lw: number; flicks: Flick[] }) => void
-  /** it comes up from below into its place, hidden behind a nearer layer until then: when, for how long (seconds), from how far below (px) */
-  rise?: { at: number; secs: number; from: (c: B) => number }
+  /** it comes into its place, hidden behind a nearer layer until then: when, for how long (seconds), from how far below (px);
+   *  or `across`, from how far to the right, rolling at one steady pace */
+  rise?: { at: number; secs: number; from: (c: B) => number; across?: boolean }
 }
 export interface SceneLook {
   /** how far the camera travels, in screen widths */
@@ -63,7 +64,7 @@ export function paintLayers<B extends Base>(host: HTMLElement, base: B, layers: 
       wrap.appendChild(d)
     }
     host.appendChild(wrap)
-    if (L.rise && !still && cv.animate) anims.push(cv.animate([{ transform: `translateY(${Math.round(L.rise.from(base))}px)` }, { transform: 'none' }], { delay: L.rise.at * 1000, duration: L.rise.secs * 1000, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'both' }))
+    if (L.rise && !still && cv.animate) anims.push(cv.animate([{ transform: `translate${L.rise.across ? 'X' : 'Y'}(${Math.round(L.rise.from(base))}px)` }, { transform: 'none' }], { delay: L.rise.at * 1000, duration: L.rise.secs * 1000, easing: L.rise.across ? 'linear' : 'cubic-bezier(.2,.9,.3,1)', fill: 'both' }))
     if (travel && !still && wrap.animate) {
       const a = wrap.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${-travel}px)` }], o.pan)
       if (t0 !== null) a.startTime = t0 // every layer on the same clock

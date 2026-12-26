@@ -2,13 +2,14 @@
 // One for each chapter as it is built. A scene's first two layers (the sky and the far country) also stand behind the
 // film after a lost battle on that ground (loss-acts.ts).
 import * as F from '../../render/figures'
+import { wagon } from '../../render/knights'
 import type { FilmLayer } from '../../ui/cinematic'
 import { dune, khaki, olive, put, ridge, rng, type G } from '../../ui/scene-paint'
 import { banner, chevrons, poly, sunMark } from './title-scene'
 
 const TAU = Math.PI * 2
 /** Where each scene's light comes from, across the screen (0 left, 1 right). */
-export const FILM_SUN: Record<string, number> = { desert: 0.72 }
+export const FILM_SUN: Record<string, number> = { desert: 0.72, swamp: 0.3 }
 
 /** A village church, its door at (x, y); s = a storey. The bell hangs in the open top of the tower. */
 function church(g: G, x: number, y: number, s: number) {
@@ -57,6 +58,40 @@ const host = (depth: string, at: number, f0: number, f1: number, seed: number): 
     put(g, Lw * (f0 + f1) / 2, base + 6 * u, k * 1.1, true, () => F.figure('lance', 'side', false, P))
   },
 })
+
+/** A tree trunk, its foot at (x, y), w wide there, going up out of the picture (to y = top); lit on the sun's side. */
+function trunk(g: G, x: number, y: number, top: number, w: number, col: string, lit: string, seed: number, right = false) {
+  const R = rng(seed), h = y - top, lean = (R() - 0.5) * w * 1.6, k = right ? 1 : -1, up = (f: number) => x + lean * f, half = (f: number) => w * (0.5 - 0.16 * f)
+  poly(g, [[x - w * 1.05, y + w * 0.12], [up(0.06) - w * 0.56, y - h * 0.06], [up(0.3) - half(0.3), y - h * 0.3], [up(1) - half(1), top], [up(1) + half(1), top], [up(0.3) + half(0.3), y - h * 0.3], [up(0.06) + w * 0.56, y - h * 0.06], [x + w * 1.05, y + w * 0.12], [x + w * 0.3, y + w * 0.02], [x - w * 0.2, y + w * 0.16]], col)
+  poly(g, [[x + k * w * 0.95, y + w * 0.1], [up(0.06) + k * w * 0.54, y - h * 0.06], [up(0.3) + k * half(0.3), y - h * 0.3], [up(1) + k * half(1), top], [up(1) + k * half(1) * 0.45, top], [up(0.3) + k * half(0.3) * 0.5, y - h * 0.3], [up(0.05) + k * w * 0.2, y - h * 0.04]], lit)
+  // a bough or two, angular, going up and out
+  for (let i = 0; i < 2; i++) { const f = 0.42 + R() * 0.4, d = R() < 0.5 ? -1 : 1, bx = up(f) + d * half(f) * 0.6, by = y - h * f, l = w * (1.6 + R() * 1.8); poly(g, [[bx, by + w * 0.24], [bx + d * l * 0.55, by - l * 0.34], [bx + d * l, by - l], [bx + d * l * 0.5, by - l * 0.52], [bx, by - w * 0.2]], col) }
+}
+/** Ferns and brambles along y, from the left edge to the right. */
+function brush(g: G, Lw: number, y: number, s: number, step: number, col: string, lit: string, seed: number) {
+  const R = rng(seed)
+  for (let x = -s; x < Lw + s; x += step * (0.7 + R() * 0.6)) { const r = s * (0.7 + R() * 0.6), cy = y - R() * s * 0.25; for (const [c, k, o] of [[col, 1, 0], [lit, 0.7, -0.12]] as const) for (let i = 0; i < 5; i++) { const a = -Math.PI * (0.12 + 0.19 * i), px = x + Math.cos(a) * r * k, py = cy + Math.sin(a) * r * k; poly(g, [[x + o * r - r * 0.1, cy], [(x + px) / 2 - r * 0.1, (cy + py) / 2 - r * 0.12], [px, py], [(x + px) / 2 + r * 0.1, (cy + py) / 2 + r * 0.08], [x + o * r + r * 0.1, cy]], c) } }
+}
+/** Violet men standing up out of the ferns between f0 and f1 across the picture; the light finds a helmet here and there. */
+const watchers = (at: number, f0: number, f1: number, seed: number): FilmLayer => ({
+  depth: 'watchers', top: c => c.hz - 60 * c.u, bottom: c => c.hz + 140 * c.u, rise: { at, secs: 1.3, from: c => 130 * c.u },
+  paint: ({ g, Lw, u, hz, portrait, flicks }) => {
+    const P = olive(), R = rng(seed), k = 3 * u, base = hz + 104 * u, n = portrait ? 3 : 4
+    for (let i = 0; i < n; i++) { const x = Lw * (f0 + ((i + 0.3 + R() * 0.4) / n) * (f1 - f0)); put(g, x, base + R() * 9 * u, k, x > Lw * 0.5, () => F.figure((['bow', 'sword', 'firepot', 'pike'] as const)[(i + seed) % 4], 'side', false, P)); if (i % 2 === 0) flicks.push({ x, y: base - 62 * u, r: 9 * u }) }
+  },
+})
+/** What the violet kingdom is hauling through the wood: something very long under a cloth, with a round wooden end that sticks out. */
+function longLoad(g: G, x: number, y: number, k: number) {
+  const P = olive(); for (const d of [0, 74]) put(g, x + d * k, y, k, true, () => wagon(P, 0))
+  g.save(); g.translate(x, y); g.scale(k, k); g.lineCap = 'round'
+  // the round end, hollowed, then the shaft going in under the cloth
+  g.strokeStyle = '#3a2412'; g.lineWidth = 7; g.beginPath(); g.moveTo(-34, -31); g.lineTo(4, -31); g.stroke(); g.strokeStyle = '#c08a4e'; g.lineWidth = 4.6; g.beginPath(); g.moveTo(-34, -31); g.lineTo(4, -31); g.stroke()
+  g.fillStyle = '#3a2412'; g.beginPath(); g.ellipse(-47, -31, 17, 11.5, 0, 0, TAU); g.fill(); g.fillStyle = '#d29c5c'; g.beginPath(); g.ellipse(-47, -31, 15.2, 9.8, 0, 0, TAU); g.fill(); g.fillStyle = '#85582c'; g.beginPath(); g.ellipse(-46, -30, 11, 6.4, 0, 0, TAU); g.fill()
+  poly(g, [[-9, -22], [-6, -39], [18, -45], [46, -40], [78, -46], [98, -37], [103, -20], [84, -24], [66, -18], [44, -24], [20, -17], [4, -23]], '#2b1a44'); poly(g, [[-7, -23], [-4, -38], [18, -43], [46, -38], [78, -44], [96, -36], [101, -22], [84, -26], [66, -20], [44, -26], [20, -19], [4, -25]], P.col)
+  poly(g, [[-4, -38], [18, -43], [46, -38], [78, -44], [96, -36], [78, -37], [46, -32], [18, -36]], 'rgba(230,214,255,.35)')
+  g.strokeStyle = '#d8c49a'; g.lineWidth = 1.6; for (const d of [16, 44, 74]) { g.beginPath(); g.moveTo(d, -42); g.lineTo(d + 3, -21); g.stroke() }
+  g.restore()
+}
 
 export const FILM_SCENES: Record<string, FilmLayer[]> = {
   // The farmland at harvest: gold wheat at sunrise, the church bell ringing. Then violet banners come up behind the far hedge.
@@ -112,5 +147,46 @@ export const FILM_SCENES: Record<string, FilmLayer[]> = {
     // standing wheat right against the lens
     { depth: 'lens', top: c => c.H * 0.74, bottom: c => c.H,
       paint: ({ g, C, Lw, H, u }) => { wheat(g, -20 * u, Lw, H + 6 * u, 92 * u, 9 * u, 41, [C.colours.earShade, '#8a5a1c']); wheat(g, -20 * u, Lw, H + 10 * u, 72 * u, 8 * u, 43, [C.colours.ear, '#d99a2c', '#f0c65a']) } },
+  ],
+  // The deep forest: green dark and mist, and our own men on the only path. The ferns grow helmets, and something long goes by behind the trees.
+  swamp: [
+    { depth: 'sky', top: () => 0, bottom: c => c.hz + 60 * c.u,
+      paint: ({ g, C, Lw, u, hz }) => {
+        const c = C.colours, s = g.createLinearGradient(0, 0, 0, hz + 40 * u); s.addColorStop(0, c.skyTop); s.addColorStop(0.55, c.skyMid); s.addColorStop(1, c.horizon); g.fillStyle = s; g.fillRect(0, 0, Lw, hz + 60 * u)
+        const x = Lw * 0.3, y = hz * 0.42, r = g.createRadialGradient(x, y, 0, x, y, 460 * u); r.addColorStop(0, 'rgba(244,250,196,.9)'); r.addColorStop(0.35, 'rgba(206,226,150,.4)'); r.addColorStop(1, 'rgba(160,190,120,0)'); g.fillStyle = r; g.fillRect(0, 0, Lw, hz + 60 * u)
+        const R = rng(3); for (let x0 = -20 * u; x0 < Lw + 40 * u; x0 += (26 + R() * 30) * u) trunk(g, x0, hz + 30 * u, 0, (9 + R() * 9) * u, c.farTree, c.farLit, Math.floor(R() * 999), x0 < x)
+      } },
+    { depth: 'wood', top: () => 0, bottom: c => c.hz + 90 * c.u,
+      paint: ({ g, C, Lw, u, hz }) => {
+        const c = C.colours, R = rng(9)
+        for (let x = 10 * u; x < Lw + 40 * u; x += (64 + R() * 60) * u) trunk(g, x, hz + (30 + R() * 14) * u, 0, (19 + R() * 13) * u, c.tree, c.treeLit, Math.floor(R() * 999), x < Lw * 0.3)
+        dune(g, Lw, hz + 26 * u, hz + 90 * u, c.floorFar, c.floor, 4, u, 9)
+        // shafts of light coming down between them
+        for (let i = 0; i < 6; i++) { const x = Lw * (0.12 + i * 0.13) + R() * 40 * u, w = (16 + R() * 34) * u, a = g.createLinearGradient(0, 0, 0, hz + 60 * u); a.addColorStop(0, 'rgba(240,248,190,.34)'); a.addColorStop(1, 'rgba(240,248,190,0)'); g.fillStyle = a; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + w, 0); g.lineTo(x + w * 2 + 90 * u, hz + 60 * u); g.lineTo(x + 70 * u, hz + 60 * u); g.fill() }
+      } },
+    { depth: 'carts', top: c => c.hz - 120 * c.u, bottom: c => c.hz + 90 * c.u, rise: { at: 6, secs: 7.6, from: c => c.W * 0.62 + 160 * c.u, across: true },
+      paint: ({ g, Lw, u, hz, portrait }) => longLoad(g, Lw * (portrait ? 0.3 : 0.4), hz + 66 * u, 2.1 * u) },
+    { depth: 'trees', top: () => 0, bottom: c => c.hz + 130 * c.u,
+      paint: ({ g, C, Lw, u, hz, portrait }) => {
+        const c = C.colours, R = rng(21); for (let x = -10 * u; x < Lw + 60 * u; x += (portrait ? 190 : 230) * u * (0.8 + R() * 0.5)) trunk(g, x, hz + (96 + R() * 18) * u, 0, (40 + R() * 18) * u, c.near, c.nearLit, Math.floor(R() * 999), x < Lw * 0.3)
+      } },
+    watchers(4.2, 0.06, 0.32, 1), watchers(5.3, 0.62, 0.9, 6),
+    { depth: 'ferns', top: c => c.hz + 40 * c.u, bottom: c => c.H,
+      paint: ({ g, C, Lw, H, u, hz }) => {
+        const c = C.colours, y = hz + 112 * u; brush(g, Lw, y, 52 * u, 24 * u, c.fern, c.fernLit, 15)
+        const s = g.createLinearGradient(0, y - 6 * u, 0, H); s.addColorStop(0, c.floor); s.addColorStop(1, c.floorNear); g.fillStyle = s; g.fillRect(0, y - 6 * u, Lw, H); brush(g, Lw, y + 14 * u, 30 * u, 20 * u, c.fern, c.fernLit, 18)
+      } },
+    // our own column, one behind the other on the path
+    { depth: 'men', top: c => c.H * (c.portrait ? 0.56 : 0.46), bottom: c => c.H,
+      paint: ({ g, C, Lw, H, u, portrait }) => {
+        const P = khaki(), y = H * (portrait ? 0.86 : 0.88), k = 4.5 * u * C.look.midSize, c = C.colours
+        dune(g, Lw, y - 26 * u, H, c.floor, c.floorNear, 7, u, 9); poly(g, [[0, y - 8 * u], [Lw, y - 14 * u], [Lw, y + 26 * u], [0, y + 32 * u]], c.path)
+        const men: F.FigKind[] = portrait ? ['bow', 'sword', 'lance', 'pike', 'sword'] : ['bow', 'pike', 'sword', 'sword', 'lance', 'pike', 'bow', 'pick', 'sword']
+        banner(g, Lw * (portrait ? 0.4 : 0.44), y + 2 * u, 160 * u, P, sunMark(g))
+        men.forEach((kind, i) => { const x = Lw * ((i + 0.5) / men.length), d = i % 2 ? 6 * u : 0; g.fillStyle = 'rgba(10,16,8,.42)'; g.beginPath(); g.ellipse(x - 6 * u, y + d, (kind === 'lance' ? 62 : 26) * u, 7 * u, 0, 0, TAU); g.fill(); put(g, x, y + d, k, false, () => F.figure(kind, 'side', false, P)) })
+      } },
+    // a great trunk and dark ferns right against the lens
+    { depth: 'lens', top: () => 0, bottom: c => c.H,
+      paint: ({ g, C, Lw, H, u, portrait }) => { const c = C.colours; trunk(g, Lw * (portrait ? 0.5 : 0.46), H + 30 * u, 0, 120 * u, c.lens, c.lensLit, 5); brush(g, Lw, H + 14 * u, 74 * u, 44 * u, c.lens, c.lensLit, 31) } },
   ],
 }

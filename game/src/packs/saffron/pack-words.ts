@@ -113,8 +113,8 @@ export const UI_CHANGES = {
     mgName: 'Archers', mgCounters: 'Pikemen',
     bazookaName: 'Pikemen', bazookaCounters: 'Knights',
     tankName: 'Knights', tankCounters: 'Archers',
-    // no name, no row: fire-pots and sappers aren't in this game yet
-    flameName: '', jobWhat: '', escortWhat: 'Guard the wagons',
+    flameName: 'Fire-pots', flameCounters: 'Men in a crowd',
+    jobWhat: 'Break down a wall or a gate', jobHow: 'Pick the ram, the catapult or the sappers, then {phone:tap}{laptop:right-click} the wall you want down.', escortWhat: 'Guard the wagons',
     reinforcements: "When fresh men arrive, they use some of your reserves. Lose everyone with no reserves left and the battle is lost. If you hold more than one place, {Tap} its name tag to choose where fresh men arrive.",
     crates: 'Beaten enemies sometimes leave crates behind, knights most of all. Walk a regiment over one to take it. Green plus: heals the regiment and brings back lost men. Blue star: more favor.',
     supportBody: '{Tap} one, then {tap} the map. Some recharge over time. The others cost favor, which you earn by fighting, taking places and picking up blue star crates. The star by the buttons shows how much you have.',

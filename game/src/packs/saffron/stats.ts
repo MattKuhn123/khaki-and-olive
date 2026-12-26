@@ -240,10 +240,10 @@ export const STATS = {
     bazooka: { label: 'Pikemen', short: 'Pikes',   beats: 'beat knights', men: Array(12).fill('bazooka'), cost: 3, cooldown: 15, firstReady: 15, counters: ['tank'], arrive: 'Pikes to the front!' },
     tank:    { label: 'Knights', short: 'Knights', beats: 'beat archers', men: Array(7).fill('tank'), cost: 5, cooldown: 25, firstReady: 25, counters: ['mg'], arrive: 'Mounted and ready, my lord.' },
     horse:   { label: 'Light horse', short: 'Riders', beats: 'wreck siege engines', men: Array(9).fill('horse'), cost: 4, cooldown: 20, firstReady: 20, counters: ['ram', 'catapult'], arrive: 'Fast horses, my lord. Point us at something slow.' },
-    firepot: { label: 'Fire-pots', short: 'Pots', beats: 'burn a crowd', men: Array(8).fill('firepot'), cost: 4, cooldown: 22, firstReady: 20, arrive: 'The pots are lit, my lord. Stand well back.' },
-    sapper:  { label: 'Sappers', short: 'Sappers', beats: 'cut through any wall', men: Array(10).fill('sapper'), cost: 3, cooldown: 20, firstReady: 20, arrive: 'Sappers here, my lord. Show us a wall, and give us a minute.' },
     ram:      { label: 'Battering ram', short: 'Ram', beats: 'breaks the gate', men: ['ram'], cost: 4, cooldown: 30, firstReady: 20, arrive: 'The ram is here, my lord. Show it the gate.' },
     catapult: { label: 'Catapult', short: 'Catapult', beats: 'breaks walls from afar', men: ['catapult'], cost: 4, cooldown: 35, firstReady: 20, arrive: 'Catapult ready, my lord. Show us the wall.' },
+    firepot: { label: 'Fire-pots', short: 'Pots', beats: 'burn a crowd', men: Array(8).fill('firepot'), cost: 4, cooldown: 22, firstReady: 20, arrive: 'The pots are lit, my lord. Stand well back.' },
+    sapper:  { label: 'Sappers', short: 'Sappers', beats: 'cut through any wall', men: Array(10).fill('sapper'), cost: 3, cooldown: 20, firstReady: 20, arrive: 'Sappers here, my lord. Show us a wall, and give us a minute.' },
   } as Record<string, SpecialRow>,
   // Regiments: the maps' own squads (guards, waves, allies) field this many men for each one listed on the map. 1: just those.
   // Above 1, big squads also stand in wide ranks. The player's squads are sized by squadSize and the specials' men.
