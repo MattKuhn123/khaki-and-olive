@@ -4,6 +4,9 @@ import { describe, expect, it, vi } from 'vitest'
 import type { UnitKind } from '../src/data/stats'
 import type { Unit } from '../src/sim/types'
 import { arena, place, run } from './helpers'
+import { MAPS as OPEN } from '../src/data/maps'
+import { customMission } from '../src/missions/custom'
+import { Sim } from '../src/sim/sim'
 
 vi.hoisted(() => { Object.assign(globalThis, { window: globalThis }) })
 vi.mock('../src/data/stats', () => import('../src/packs/saffron/stats'))
@@ -53,6 +56,26 @@ describe('Regiments', () => {
       run(s, 60); if (alive(swords.members) > 0) saved++
     }
     expect(late).toBeLessThanOrEqual(1); expect(saved).toBeGreaterThanOrEqual(4)
+  })
+})
+
+describe('Siege', () => {
+  it('sappers cut a timber bridge: it falls with everyone on it, and without a blast', () => {
+    const was = OPEN.custom, P = (a: number[][]) => a.map(([x, y]) => ({ x, y }))
+    OPEN.custom = [{ id: 'c-cut', name: 'Cut', sub: '', biome: 'desert', size: { w: 900, h: 600 }, sectors: { xs: [450], ys: [300] }, lines: [{ k: 'river', w: 40, pts: P([[-20, 300], [450, 300], [920, 300]]) }], areas: [], obstacles: [], garrisons: [],
+      crossings: [{ k: 'bridge', x: 450, y: 300, r: 36, blow: true }], points: [{ id: 'start', name: 'Start', x: 450, y: 540, r: 50, owner: 'khaki', base: true }], entries: [{ x: 450, y: 15 }],
+      anchors: { rally: { x: 450, y: 560 }, rifles1: { x: 400, y: 550 }, rifles2: { x: 500, y: 550 } }, tape: { x: 350, y: 500, w: 200, h: 90 }, goal: { type: 'survive', survive: 9999, road: 0, trucks: 3, need: 2, targets: [] },
+      briefing: { intro: '', tip: '' }, medals: { speed: [6, 8], carnage: [3, 2, 1], thrift: [1, 3, 5] }, powers: ['arty'], standardPowers: ['arty'] }]
+    try {
+      const s = new Sim(customMission('c-cut'), { seed: 3, noRifles: true, powers: ['arty'] }), job = s.jobs[0], blast = vi.spyOn(s, 'explode')
+      const foes = place(s, 'olive', ['rifle', 'rifle'], 440, 300), sq = place(s, 'khaki', ['sapper', 'sapper'], 440, 400); foes.ai = null; sq.members.forEach(m => (m.hp = m.maxHp = 1e9))
+      s.orderJob(sq, job); for (let i = 0; i < 60 * 60 && !job.done; i++) s.tick()
+      expect(job.done).toBe(true); expect(alive(foes.members)).toBe(0); expect(s.world.pointBlocked(450, 300)).toBe(true); expect(blast).not.toHaveBeenCalled()
+    } finally { OPEN.custom = was }
+  })
+  it('a catapult left all alone, with nobody more to call, has lost the battle', () => {
+    const lost = (k: UnitKind) => { const s = arena({ reserves: 0, roster: [{ id: 'catapult' }], auto: true }); s.reserves = 0; s.allIn.left = 0; place(s, 'khaki', [k], 450, 400); run(s, 5); return s.over?.result }
+    expect(lost('rifle')).toBeUndefined(); expect(lost('catapult')).toBe('lose')
   })
 })
 

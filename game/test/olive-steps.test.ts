@@ -163,4 +163,14 @@ describe('Winning a hold map with olive steps (Matt, 2026-12-10)', () => {
     const s = sim({ olive: [{ when: { k: 'captured', id: 'hill' }, who: force(), do: { k: 'goal' } }] }); holdAll(s); run(s, 1)
     expect(s.over).toBeFalsy(); expect(s.ms.wave).toBe(1)
   })
+  it("orders for another step's men wait for them: given before they came, they go as soon as they do", () => {
+    const s = sim({ olive: [{ when: { k: 'captured', id: 'hill' }, who: { k: 'step', step: 1 }, do: { k: 'goal' } }, at(20, { do: { k: 'defend', ...A2 } })] })
+    run(s, 1); takeHill(s); run(s, 15); expect(s.ms.went[0]).toBeUndefined()
+    run(s, 6); expect(s.ms.went[0]).toBeDefined(); expect(fresh(s)[0].order.type).toBe('attack')
+  })
+  it('a step tied to a target (while) does not come once that target is down', () => {
+    const goal = { ...testMap().goal, type: 'destroy' as const, targets: [{ name: 'North', x: 200, y: 100 }, { name: 'East', x: 700, y: 100 }] }
+    const s = sim({ goal, olive: [at(10, { while: 0 }), at(12, { while: 1 })] }); s.ms.targets[0].dead = true
+    run(s, 15); expect(fresh(s)).toHaveLength(1)
+  })
 })

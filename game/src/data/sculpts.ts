@@ -22,5 +22,5 @@ export const ARC: Record<'khaki' | 'olive', string> | null = null
 export const STRAW: ((burnt: number, t: number) => void) | null = null
 /** The supply wagon of a pack whose supplies come on one (power-styles.ts, supply: wagon): drawn facing right, its wheels turned by t. */
 export const WAGON: ((P: Pal, t: number) => void) | null = null
-/** How a pack draws the things you have to destroy (left out: a stack of fuel drums), about 80 px wide round (0, 0), and that its men burn them. gone: it has burnt down. */
-export const DEPOT: ((g: CanvasRenderingContext2D, gone: boolean) => void) | null = null
+/** How a pack draws the things you have to destroy (left out: a stack of fuel drums), about 80 px wide round (0, 0), and that its men burn them. gone: it has burnt down (a beacon: it is out). look: the map's own kind (Goal.look). t: seconds, for its flames. */
+export const DEPOT: ((g: CanvasRenderingContext2D, gone: boolean, look?: 'beacon', t?: number) => void) | null = null

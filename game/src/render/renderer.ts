@@ -163,7 +163,7 @@ export class Renderer {
     if (!this.light || !this.sim) return [this.terrain, this.scrubLayer]
     if (!this.plain) { const t = paintTerrain(this.sim.mission, this.sim.world, false, 0.5); this.plain = [t.terrain, t.scrubLayer]
       // a fort's walls and towers stand on the paper too (in the battle they are drawn live)
-      const g = t.terrain.getContext('2d'); if (g && this.sim.walls.length) { for (const w of this.sim.walls) drawPalisade(g, w, this.sim.t, w.own ? LOOK.khaki.col : LOOK.olive.col, '#f1edf8'); if (this.look.ramparts === 'timber') for (const o of this.sim.world.enterOb) if (o.pill) for (const front of [false, true]) drawTower(g, o, front, o.own ? LOOK.khaki.col : LOOK.olive.col, '#f1edf8') } }
+      const g = t.terrain.getContext('2d'); if (g && this.sim.walls.length) { for (const w of this.sim.walls) drawPalisade(g, w, this.sim.t, w.own ? LOOK.khaki.col : LOOK.olive.col, '#f1edf8', false, this.look.walls === 'stone'); if (this.look.ramparts === 'timber') for (const o of this.sim.world.enterOb) if (o.pill) for (const front of [false, true]) drawTower(g, o, front, o.own ? LOOK.khaki.col : LOOK.olive.col, '#f1edf8', this.look.walls === 'stone') } }
     return this.plain
   }
   /** Paint the ground (sand, roads, rocks, scrub) for the current mission from scratch.
@@ -853,7 +853,7 @@ export class Renderer {
     // zoomed in, most men are off screen
     const pad = Math.max(70 * Math.max(this.FS, this.TS), 3 * LOOK.iconSize / sc), vx0 = -ox / sc - pad, vy0 = -oy / sc - pad, vx1 = (this.view.cw - ox) / sc + pad, vy1 = (this.view.ch - oy) / sc + pad
     const near = (p: { x: number; y: number }) => p.x > vx0 && p.x < vx1 && p.y > vy0 && p.y < vy1
-    const timber = this.look.ramparts === 'timber', violet = LOOK.olive.col, chevron = '#f1edf8' // a fort's banners
+    const timber = this.look.ramparts === 'timber', stone = this.look.walls === 'stone', violet = LOOK.olive.col, chevron = '#f1edf8' // a fort's banners
     const shown = sim.units.filter(s => s.alive && near(s) && (s.side === 'khaki' || showAll || sim.visK.has(s)) && (!sim.world.buildingAt(s)?.pill || (timber && !this.figMode)))
     const corpses = this.corpses.filter(near), bits = this.bits.filter(near)
     // a pillbox hides whoever is inside under its roof; only their guns poke out of the slit, turning to their target
@@ -902,18 +902,18 @@ export class Renderer {
       for (const s of shown) list.push({ y: s.y, f: () => this.drawUnit(s) })
       for (const c of corpses) list.push({ y: c.y - 0.5, f: () => this.drawCorpse(c) })
       for (const g of sim.turrets) list.push({ y: g.y, f: () => FX.drawTurret(ctx, g, sim.t) })
-      for (const w of sim.walls) if (near({ x: w.ob.x + w.ob.w / 2, y: w.ob.y + w.ob.h / 2 })) list.push({ y: w.down ? w.ob.y - 40 : w.ob.w >= w.ob.h ? w.ob.y + w.ob.h : w.ob.y + w.ob.h * 0.8, f: () => drawPalisade(ctx, w, sim.t, w.own ? LOOK.khaki.col : violet, chevron, w.own && w.gate && this.gateUsed(w)) })
+      for (const w of sim.walls) if (near({ x: w.ob.x + w.ob.w / 2, y: w.ob.y + w.ob.h / 2 })) list.push({ y: w.down ? w.ob.y - 40 : w.ob.w >= w.ob.h ? w.ob.y + w.ob.h : w.ob.y + w.ob.h * 0.8, f: () => drawPalisade(ctx, w, sim.t, w.own ? LOOK.khaki.col : violet, chevron, w.own && w.gate && this.gateUsed(w), stone) })
       if (timber) for (const o of sim.world.enterOb) if (o.pill && near(o)) list.push({ y: o.y + o.h, f: () => {
-        drawTower(ctx, o, false, o.own ? LOOK.khaki.col : violet, chevron)
+        drawTower(ctx, o, false, o.own ? LOOK.khaki.col : violet, chevron, stone)
         const crew = sim.units.filter(u => u.alive && (u.side === 'khaki' || showAll || sim.visK.has(u)) && sim.world.buildingAt(u) === o)
         ctx.save(); ctx.translate(0, -TOWER_FLOOR); for (const u of crew) this.drawUnit(u); ctx.restore()
-        drawTower(ctx, o, true, o.own ? LOOK.khaki.col : violet, chevron)
+        drawTower(ctx, o, true, o.own ? LOOK.khaki.col : violet, chevron, stone)
       } })
       list.sort((a, b) => a.y - b.y); for (const it of list) it.f()
       for (const b of bits) this.drawBit(b)
     } else {
-      for (const w of sim.walls) if (near({ x: w.ob.x + w.ob.w / 2, y: w.ob.y + w.ob.h / 2 })) drawPalisade(ctx, w, sim.t, w.own ? LOOK.khaki.col : violet, chevron, w.own && w.gate && this.gateUsed(w))
-      if (timber) for (const o of sim.world.enterOb) if (o.pill && near(o)) { drawTower(ctx, o, false, o.own ? LOOK.khaki.col : violet, chevron); drawTower(ctx, o, true, o.own ? LOOK.khaki.col : violet, chevron) }
+      for (const w of sim.walls) if (near({ x: w.ob.x + w.ob.w / 2, y: w.ob.y + w.ob.h / 2 })) drawPalisade(ctx, w, sim.t, w.own ? LOOK.khaki.col : violet, chevron, w.own && w.gate && this.gateUsed(w), stone)
+      if (timber) for (const o of sim.world.enterOb) if (o.pill && near(o)) { drawTower(ctx, o, false, o.own ? LOOK.khaki.col : violet, chevron, stone); drawTower(ctx, o, true, o.own ? LOOK.khaki.col : violet, chevron, stone) }
       for (const c of corpses) this.drawCorpse(c)
       if (LOOK.iconHelmets) for (const b of bits) this.drawBit(b)
       for (const s of shown) this.drawGlyph(s)
@@ -1222,7 +1222,7 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
   private drawTarget(T: NonNullable<ReturnType<NonNullable<Sim['mission']['targets']>>>[number]) {
     const ctx = this.ctx
     if (T.rig) { this.drawRig(T); this.drawCharge(T, 1.7); return }
-    if (DEPOT) { ctx.save(); ctx.translate(T.x, T.y); DEPOT(ctx, T.dead); ctx.restore(); if (T.dead) return }
+    if (DEPOT) { ctx.save(); ctx.translate(T.x, T.y); DEPOT(ctx, T.dead, T.look, this.sim!.t); ctx.restore(); if (T.dead) return }
     ctx.save(); ctx.translate(T.x, T.y)
     if (T.dead) {
       ctx.fillStyle = 'rgba(30,26,20,.75)'; ctx.beginPath(); ctx.ellipse(0, 2, 22, 15, 0.3, 0, 7); ctx.fill()
@@ -1267,7 +1267,11 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
     if (T.charge > 0) { ctx.beginPath(); ctx.arc(0, 0, R, a0, a1); ctx.stroke() }
     // the satchel: a red pack with a stripe, a fuse leading to the burning end that rides the ring
     ctx.save(); ctx.translate(-17 * u * k, 0); const sz = 6 * u * k
-    if (DEPOT) { // men who burn it: a torch
+    if (T.look === 'beacon') { // men who put it out: a bucket
+      ctx.fillStyle = '#8b5a30'; ctx.strokeStyle = 'rgba(30,16,8,.9)'; ctx.lineWidth = 1.2 * u; ctx.beginPath(); ctx.moveTo(-sz * 0.95, -sz * 0.7); ctx.lineTo(sz * 0.95, -sz * 0.7); ctx.lineTo(sz * 0.65, sz); ctx.lineTo(-sz * 0.65, sz); ctx.closePath(); ctx.fill(); ctx.stroke()
+      ctx.fillStyle = '#eef5fb'; ctx.beginPath(); ctx.ellipse(0, -sz * 0.75, sz * 0.95, sz * 0.5, 0, 0, 7); ctx.fill(); ctx.stroke()
+      ctx.beginPath(); ctx.arc(0, -sz * 0.7, sz, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke()
+    } else if (DEPOT) { // men who burn it: a torch
       ctx.strokeStyle = '#5a3a1e'; ctx.lineWidth = 3.4 * u; ctx.beginPath(); ctx.moveTo(-sz * 0.5, sz * 1.5); ctx.lineTo(sz * 0.2, -sz * 0.3); ctx.stroke()
       ctx.fillStyle = '#f0702a'; ctx.beginPath(); ctx.arc(sz * 0.35, -sz * 0.8, sz * 0.8, 0, 7); ctx.fill(); ctx.fillStyle = '#ffe08a'; ctx.beginPath(); ctx.arc(sz * 0.3, -sz * 0.6, sz * 0.42, 0, 7); ctx.fill()
     } else {

@@ -420,7 +420,7 @@ function drawCliff(g: CanvasRenderingContext2D, r: () => number, pts: { x: numbe
   g.restore()
 }
 /** A ford or a bridge across a river (x along the river at angle c.a). */
-export function drawCrossing(g: CanvasRenderingContext2D, c: { k: 'ford' | 'bridge'; x: number; y: number; r: number; a: number }, B: BiomeLook) {
+export function drawCrossing(g: CanvasRenderingContext2D, c: { k: 'ford' | 'bridge'; x: number; y: number; r: number; a: number; stone?: boolean }, B: BiomeLook) {
   const X = B.crossing
   g.save(); g.translate(c.x, c.y); g.rotate(c.a)
   // along the river is x; the way across is y
@@ -429,6 +429,14 @@ export function drawCrossing(g: CanvasRenderingContext2D, c: { k: 'ford' | 'brid
     g.fillStyle = X.ford; g.beginPath(); g.ellipse(0, 0, c.r + 4, across * 0.7, 0, 0, 7); g.fill()
     g.fillStyle = X.fordStones
     for (let k = -2; k <= 2; k++) for (const sx of [-c.r * 0.4, c.r * 0.4]) { g.beginPath(); g.ellipse(sx + (k % 2) * 4, k * 9, 3.5, 2.5, 0, 0, 7); g.fill() }
+  } else if (c.stone) {
+    // an old stone bridge: flags underfoot, a thick wall down each side
+    const len = across + 40
+    g.fillStyle = 'rgba(30,34,40,.35)'; g.fillRect(-c.r + 4, -len / 2 + 4, c.r * 2 + 4, len)
+    g.fillStyle = '#a8a69e'; g.fillRect(-c.r, -len / 2, c.r * 2, len)
+    g.strokeStyle = 'rgba(70,70,72,.55)'; g.lineWidth = 1
+    for (let y = -len / 2, k = 0; y < len / 2; y += 11, k++) { g.beginPath(); g.moveTo(-c.r, y); g.lineTo(c.r, y); for (let x = -c.r + (k % 2 ? 8 : 15); x < c.r; x += 15) { g.moveTo(x, y); g.lineTo(x, Math.min(len / 2, y + 11)) } g.stroke() }
+    for (const x of [-c.r - 4, c.r - 3]) { g.fillStyle = '#c6c3b8'; g.fillRect(x, -len / 2 - 3, 7, len + 6); g.strokeStyle = 'rgba(50,50,54,.8)'; g.strokeRect(x, -len / 2 - 3, 7, len + 6); for (let y = -len / 2 + 9; y < len / 2; y += 12) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + 7, y); g.stroke() } }
   } else {
     const len = across + 34
     g.fillStyle = 'rgba(30,34,40,.35)'; g.fillRect(-c.r + 4, -len / 2 + 4, c.r * 2, len)

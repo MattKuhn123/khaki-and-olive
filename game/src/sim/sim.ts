@@ -174,8 +174,8 @@ export class Sim {
     this.cp = STATS.commandPoints.start
     this.jobs = buildJobs(this)
     this.walls = buildWalls(this)
-    // engineers only come on maps with engineer jobs, siege engines and sappers on maps with walls
-    const okSpecial = (k: string) => !!STATS.specials[k] && (this.walls.length > 0 || !STATS.specials[k].men.some(m => STATS.units[m]?.engine || STATS.units[m]?.sapper)) && (this.jobs.length > 0 || !STATS.specials[k].men.every(m => STATS.units[m]?.engineer))
+    // engineers only come on maps with engineer jobs, siege engines on maps with walls, sappers (who do both) on either
+    const okSpecial = (k: string) => !!STATS.specials[k] && (this.walls.length > 0 || !STATS.specials[k].men.some(m => STATS.units[m]?.engine || (STATS.units[m]?.sapper && !this.jobs.length))) && (this.walls.length > 0 || this.jobs.length > 0 || !STATS.specials[k].men.every(m => STATS.units[m]?.engineer))
     const rifleSlots: Slot[] = Array.from({ length: opts.noRifles ? 0 : STATS.riflemen.squads }, () => ({ id: 'rifles', start: true }))
     let slots: Slot[] = mission.roster ? mission.roster.filter(r => r.id === 'rifles' || okSpecial(r.id)).map(r => ({ id: r.id, start: !!r.start })) : [...rifleSlots, ...(mission.specials ?? Object.keys(STATS.specials)).filter(okSpecial).map(id => ({ id, start: false }))]
     if (opts.noRifles) slots = slots.filter(s => s.id !== 'rifles')
@@ -587,7 +587,9 @@ export class Sim {
   }
   /** Lost for good: nobody of yours left on the field and the reserves can't pay for another squad. */
   private outOfReserves() {
-    if (!this.everFielded || this.squadsOnField() > 0 || this.allIn.left) return false
+    // (a siege engine on its own takes nothing: with no men left beside it, the battle is lost)
+    const men = this.squads.some(q => q.side === 'khaki' && (q.role === 'rifle' || q.role === 'special') && q.members.some(m => m.alive && !rowOf(m.kind).engine))
+    if (!this.everFielded || men || this.allIn.left) return false
     if (this.t - this.lastArrive < 0.5) return false
     return !this.slots.some(sl => this.reserves >= this.costOf(sl.id))
   }

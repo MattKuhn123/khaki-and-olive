@@ -52,6 +52,7 @@ export const LINES_CHANGES = {
   },
   convoyStatus: { contact: 'HALTED: ENEMY NEAR', escort: 'WAITING FOR MEN', outpost: 'WAITING: TAKE THE PLACE', arrived: 'BREAD DELIVERED' },
   allies: { hunting: 'Pikes forward! We will see to their knights!', huntDone: 'Their knights are down. {squad} march home.' },
+  jobs: { blowBridge: { order: 'To the bridge, my lord!', start: 'We are cutting the timbers. Keep them off us!', done: 'The bridge is down, my lord!', callout: 'THE BRIDGE IS DOWN' } },
   siege: { aim: 'We have the range, my lord.', gate: 'To the gate!', wall: 'To the wall!', breach: 'THE WALL IS DOWN', gateDown: 'THE GATE IS DOWN', gateOpen: 'The gate is down, my lord! In, all of you!', wayIn: 'The wall is open, my lord! In, all of you!', gateLost: 'They have broken our gate, my lord! Stand in the gap!', wallLost: 'They have broken our wall, my lord! Stand in the gap!' },
   // no word for each man down: in a sword fight they fall close together, and the words hid the fight
   callouts: {
@@ -114,7 +115,7 @@ export const UI_CHANGES = {
     bazookaName: 'Pikemen', bazookaCounters: 'Knights',
     tankName: 'Knights', tankCounters: 'Archers',
     flameName: 'Fire-pots', flameCounters: 'Men in a crowd',
-    jobWhat: 'Break down a wall or a gate', jobHow: 'Pick the ram, the catapult or the sappers, then {phone:tap}{laptop:right-click} the wall you want down.', escortWhat: 'Guard the wagons',
+    jobWhat: 'Break down a wall, a gate or a bridge', jobHow: 'Pick the ram, the catapult or the sappers, then {phone:tap}{laptop:right-click} what you want down. Only sappers can cut a timber bridge.', escortWhat: 'Guard the wagons',
     reinforcements: "When fresh men arrive, they use some of your reserves. Lose everyone with no reserves left and the battle is lost. If you hold more than one place, {Tap} its name tag to choose where fresh men arrive.",
     crates: 'Beaten enemies sometimes leave crates behind, knights most of all. Walk a regiment over one to take it. Green plus: heals the regiment and brings back lost men. Blue star: more favor.',
     supportBody: '{Tap} one, then {tap} the map. Some recharge over time. The others cost favor, which you earn by fighting, taking places and picking up blue star crates. The star by the buttons shows how much you have.',
@@ -130,7 +131,7 @@ export const UI_CHANGES = {
     top: 'Your war tent', form: 'Under seal', title: 'After the battle', operations: 'Battles',
     holdWonText: 'Every place is ours, my lord, and the violet host is broken.', holdWonQuiet: 'Every place is ours, my lord.',
     escortWon: 'The bread is through', escortWonText: '{n} of {total} wagons made it, my lord.', convoyLost: 'The wagons are lost', convoyLostText: 'Too many wagons were lost. Clear the lanes ahead of them, then keep men on the road.',
-    surviveWon: 'The Hall stands', surviveWonText: 'You held it for {t}, my lord. They will not try again.',
+    surviveWon: 'We held', surviveWonText: 'You held out for {t}, my lord. They will not try again.',
     intelNew: "In the clerk's book: {name}", convoyName: 'Every last loaf', convoyHow: 'Every wagon arrived',
     baseLostText: 'The enemy took your camp. Keep a regiment at home when they march.',
     busterName: 'Unhorsed', busterHow: 'Pikemen brought down 2+ knights',

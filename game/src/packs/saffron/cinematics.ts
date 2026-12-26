@@ -42,6 +42,25 @@ export const CINEMATICS: Record<string, Cinematic> = {
     colours: { skyTop: '#3f5a44', skyMid: '#8fae7c', horizon: '#c9d8a0', farTree: '#7f9c78', farLit: '#a3bb8c', tree: '#4d6a52', treeLit: '#7e9a68', near: '#2c3a2a', nearLit: '#5d7040', floorFar: '#7d9560', floor: '#4a5f34', floorNear: '#1f2a18', path: '#6b5a38', fern: '#24381f', fernLit: '#57783a', lens: '#0f1710', lensLit: '#22321c' },
     look: { nearSize: 1, midSize: 1, flashes: 1, grain: 0.5, vignette: 0.62 },
   },
+  alpine: {
+    name: 'Mountains (the high road)',
+    scene: 'alpine',
+    music: 'cross',
+    lines: [
+      { at: 1.4, from: 'Marshal', text: 'Up we go, my lord. They can see us from there. And from there. And there.' },
+      { at: 6.2, from: 'Marshal', text: 'Hold the horses. Something is coming down the road.' },
+      { at: 9.4, from: 'Marshal', text: 'I shall ask the clerk what that was. He will be wrong.' },
+    ],
+    chapterAt: 12.8,
+    seconds: 17.2,
+    typing: 32,
+    fade: 1.2,
+    slam: { seconds: 0.42, from: 2.4, shake: 1, size: 1, colour: '#ffe2b8' },
+    camera: { sweep: 0.6, push: 1.07, horizon: 0.47, horizonPhone: 0.43 },
+    depth: { sky: 0.04, far: 0.08, peaks: 0.15, road: 0.3, men: 0.6, lens: 1.3 },
+    colours: { skyTop: '#2f3160', skyMid: '#8a6c9c', horizon: '#f3b69a', farRock: '#8277a4', farLit: '#a48bb0', farSnow: '#e6c8cf', rock: '#4c4a72', rockLit: '#75658c', snow: '#f0dfe4', pine: '#2c3350', roadSnow: '#e9dfee', roadShade: '#a9a6cc', road: '#a18f9e', near: '#e3ddf0', nearShade: '#8a8cba' },
+    look: { nearSize: 1, midSize: 1, flashes: 1, grain: 0.5, vignette: 0.58 },
+  },
 }
 
 export const cineIds = () => Object.keys(CINEMATICS)

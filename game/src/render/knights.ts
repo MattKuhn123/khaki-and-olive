@@ -507,3 +507,26 @@ export function workshop(c: CanvasRenderingContext2D, gone: boolean) {
   c.strokeStyle = 'rgba(80,56,20,.5)'; c.lineWidth = 1.2; for (let i = -4; i < 5; i++) { c.beginPath(); c.moveTo(i * 7.6, -37); c.lineTo(i * 10, -11); c.stroke() }
   for (const [x, y] of [[-20, 15], [0, 18], [19, 14]]) { p([[x - 7, y - 13], [x + 7, y - 13], [x + 4, y], [x + 6, y + 8], [x - 6, y + 8], [x - 4, y]], '#e6d3a4'); bar([x - 5, y], [x + 5, y], 2, '#7c3aa8'); c.fillStyle = '#f6f0ff'; for (const d of [-4.5, 0, 4.5]) c.fillRect(x + d - 1.4, y - 15, 2.8, 5) }
 }
+/** A beacon on a height: a cairn, logs stacked round an iron basket, and the fire that calls riders. gone: it has been put out. */
+export function beacon(c: CanvasRenderingContext2D, gone: boolean, t: number) {
+  const p = (l: P2[], col: string, w = 1.3) => { c.beginPath(); l.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fillStyle = col; c.fill(); if (w) { c.strokeStyle = '#24140a'; c.lineWidth = w; c.stroke() } }
+  const bar = (a: P2, b: P2, w: number, col: string) => { c.lineCap = 'butt'; for (const [k, s] of [[w + 1.6, '#24140a'], [w, col]] as const) { c.strokeStyle = s; c.lineWidth = k; c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke() } }
+  c.lineJoin = 'round'
+  if (!gone) { const r = 150 + Math.sin(t * 7) * 6 + Math.sin(t * 17) * 4, g = c.createRadialGradient(0, -48, 4, 0, -30, r); g.addColorStop(0, 'rgba(255,190,90,.5)'); g.addColorStop(0.35, 'rgba(255,150,60,.2)'); g.addColorStop(1, 'rgba(255,140,50,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, -30, r, 0, TAU); c.fill() }
+  c.fillStyle = 'rgba(20,24,40,.35)'; c.beginPath(); c.ellipse(5, 12, 46, 16, 0, 0, TAU); c.fill()
+  // the cairn
+  p([[-36, 12], [-27, -12], [27, -12], [37, 12], [14, 19], [-15, 19]], '#8f8d88'); p([[-27, -12], [27, -12], [20, -4], [-21, -4]], '#c9c8c4', 0.8)
+  c.strokeStyle = 'rgba(36,28,30,.55)'; c.lineWidth = 1.1; for (const [a, b] of [[[-31, 2], [33, 3]], [[-14, -4], [-16, 3]], [[8, -4], [10, 3]], [[-4, 3], [-5, 18]], [[22, 3], [20, 15]], [[-22, 3], [-24, 14]]] as [P2, P2][]) { c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke() }
+  const wood = gone ? ['#2a2420', '#3a322c'] : ['#7a5230', '#96693e']
+  for (const x of [-20, -10, 10, 20]) bar([x, -8], [x * 0.42, gone ? -34 : -44], 4.6, wood[(x / 10) & 1])
+  bar([0, -7], [0, -46], 4.6, wood[1])
+  p([[-19, -46], [19, -46], [13, -32], [-13, -32]], '#3a3a40'); for (const x of [-9, 0, 9]) bar([x, -45], [x * 0.75, -33], 1.2, '#6a6a72')
+  if (gone) {
+    p([[-17, -47], [-8, -52], [3, -50], [12, -53], [17, -46]], '#e8f0f6')
+    for (let i = 0; i < 3; i++) { const k = (t * 0.25 + i / 3) % 1; c.fillStyle = `rgba(120,120,128,${0.32 * (1 - k)})`; c.beginPath(); c.arc(Math.sin(i * 2 + k * 4) * 7, -54 - k * 60, 5 + k * 12, 0, TAU); c.fill() }
+    return
+  }
+  const tongue = (x: number, w: number, h: number, col: string, k: number) => { const s = Math.sin(t * 9 + k) * w * 0.35, H = h * (0.88 + 0.12 * Math.sin(t * 13 + k * 3)); c.fillStyle = col; c.beginPath(); c.moveTo(x - w, -44); c.quadraticCurveTo(x - w * 1.1, -44 - H * 0.5, x + s, -44 - H); c.quadraticCurveTo(x + w * 1.2, -44 - H * 0.45, x + w, -44); c.closePath(); c.fill() }
+  tongue(-8, 9, 34, '#d8481c', 0); tongue(8, 9, 38, '#d8481c', 2); tongue(0, 13, 56, '#f0702a', 4); tongue(-3, 8, 38, '#ffb347', 1); tongue(3, 6, 26, '#ffe9a8', 5)
+  for (let i = 0; i < 5; i++) { const k = (t * 0.7 + i * 0.21) % 1; c.fillStyle = `rgba(255,200,110,${1 - k})`; c.fillRect(Math.sin(i * 5 + t * 2) * 14, -70 - k * 60, 2, 2) }
+}
