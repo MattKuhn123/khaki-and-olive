@@ -40,5 +40,41 @@ export const MEASURED: Record<string, Measured> = {
       "commander": 1
     },
     "winTime": 420
+  },
+  "c-hollowoak": {
+    "tier": "easy",
+    "win": {
+      "relaxed": 0.9166666666666666,
+      "steady": 1,
+      "commander": 0.9166666666666666
+    },
+    "winTime": 676
+  },
+  "c-lantern": {
+    "tier": "easy",
+    "win": {
+      "relaxed": 1,
+      "steady": 1,
+      "commander": 1
+    },
+    "winTime": 562
+  },
+  "c-bowyer": {
+    "tier": "easy",
+    "win": {
+      "relaxed": 1,
+      "steady": 1,
+      "commander": 1
+    },
+    "winTime": 464
+  },
+  "c-wolfpit": {
+    "tier": "easy",
+    "win": {
+      "relaxed": 1,
+      "steady": 1,
+      "commander": 1
+    },
+    "winTime": 659
   }
 }
