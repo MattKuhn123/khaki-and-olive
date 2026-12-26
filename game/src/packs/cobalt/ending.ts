@@ -5,6 +5,8 @@ import { ENDING as ARMY } from '../../data/ending'
 export const ENDING = {
   ...ARMY,
   reel: ['finaleCore', 'finaleSilence', 'finaleDawn', 'finaleHall', 'finaleWait', 'finaleToast'] as string[],
+  name: 'After Daybreak',
+  still: 'finaleDawn' as string,
   /** never heard while the reel has its own song, but it must name a song this pack has */
   music: { ...ARMY.music, theme: 'haulAwayJoe' as string },
   /** seconds from the win before the ending starts (the victory sting plays first) */

@@ -122,6 +122,20 @@ function paintNight(cv: HTMLCanvasElement, lit: boolean) {
   g.fillStyle = gl; g.beginPath(); g.arc(L.lens.x, L.lens.y, L.thick * 1.3, 0, TAU); g.fill()
 }
 
+/** The sandbox with the light on, as a small picture for the Theater. */
+export function endingStill(w: number, h: number): HTMLCanvasElement {
+  const layer = (paint: (cv: HTMLCanvasElement) => void) => {
+    const cv = document.createElement('canvas'); cv.style.cssText = `position:fixed;left:0;top:0;width:${w}px;height:${h}px;visibility:hidden;pointer-events:none`
+    document.body.appendChild(cv); paint(cv); cv.remove(); return cv
+  }
+  const out = layer(paintFloor), g = out.getContext('2d')!, L = layout(w, h)
+  out.style.cssText = ''
+  g.fillStyle = '#7a5630'; g.fillRect(L.cx - L.hw, L.cy - L.hh, L.hw * 2, L.hh * 2)
+  g.fillStyle = '#c8a468'; g.fillRect(L.cx - L.hw + L.rim, L.cy - L.hh + L.rim, (L.hw - L.rim) * 2, (L.hh - L.rim) * 2)
+  g.drawImage(layer(cv => paintNight(cv, true)), 0, 0, w, h)
+  return out
+}
+
 // ---------------------------------------------------------------- the run
 let live: { cleanup: () => void } | null = null
 /** Whether the ending is on screen. */

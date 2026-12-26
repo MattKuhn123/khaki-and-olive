@@ -7,6 +7,9 @@ export const ENDING = {
   /** a pack's own ending: films (ids from data/cinematics.ts) played one after another instead of the pull-back; empty = the pull-back.
    *  The first one's song plays through all of them, and a tap skips the lot. */
   reel: [] as string[],
+  /** its name in the Theater, and the shot its little picture there is taken from (a reel only) */
+  name: 'After the last battle',
+  still: '' as string,
   /** the song the short outro belongs to (an id from data/songs.ts); it starts `lead` seconds before the light comes on, and the
    *  outro follows on the next bar line, so keep lead just under one of the song's bars */
   music: { theme: 'titleJohnny' as string, outroFrom: 29, outroTo: 31, lead: 4 },

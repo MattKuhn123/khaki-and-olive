@@ -129,7 +129,7 @@ export const UI_INFO: Record<string, UiGroupInfo> = {
       won: 'Stamp on a won battle', lost: 'Stamp on a lost battle', left: 'Stamp on a battle left early', old: 'Note under a battle played on older game rules', broken: 'When a battle cannot be played back',
       copy: 'Button on a battle', copied: 'The copy button after copying', codeHint: 'Hint in the paste box', add: 'Button next to the paste box',
       added: 'After adding a battle', notCode: 'Add with a wrong code', damaged: 'Add with a damaged code', full: 'When the device has no room',
-      battles: 'Switch at the top: the battles', films: 'Switch at the top: the films', openings: 'Heading over the chapter films', losses: 'Heading over the films after a lost battle',
+      battles: 'Switch at the top: the battles', films: 'Switch at the top: the films', openings: 'Heading over the chapter films', losses: 'Heading over the films after a lost battle', victory: 'Heading over the film that ends the campaign', sealedVictory: 'On the victory film before the campaign is won',
       sealed: 'Name shown on a film not yet opened', sealedNote: ['On a chapter film not yet opened', 'chapter'], sealedLoss: ['On a defeat film not yet earned', 'place'], tapFilm: 'Small hint at the bottom of the films',
     },
   },
