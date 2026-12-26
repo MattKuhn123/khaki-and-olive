@@ -112,5 +112,41 @@ export const MEASURED: Record<string, Measured> = {
       "commander": 0.9166666666666666
     },
     "winTime": 533
+  },
+  "c-threegates": {
+    "tier": "easy",
+    "win": {
+      "relaxed": 1,
+      "steady": 1,
+      "commander": 1
+    },
+    "winTime": 414
+  },
+  "c-marketcross": {
+    "tier": "easy",
+    "win": {
+      "relaxed": 1,
+      "steady": 1,
+      "commander": 1
+    },
+    "winTime": 396
+  },
+  "c-longnight": {
+    "tier": "easy",
+    "win": {
+      "relaxed": 1,
+      "steady": 1,
+      "commander": 1
+    },
+    "winTime": 300
+  },
+  "c-crownkeep": {
+    "tier": "easy",
+    "win": {
+      "relaxed": 1,
+      "steady": 1,
+      "commander": 1
+    },
+    "winTime": 508
   }
 }
