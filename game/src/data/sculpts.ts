@@ -24,3 +24,9 @@ export const STRAW: ((burnt: number, t: number) => void) | null = null
 export const WAGON: ((P: Pal, t: number) => void) | null = null
 /** How a pack draws the things you have to destroy (left out: a stack of fuel drums), about 80 px wide round (0, 0), and that its men burn them. gone: it has burnt down (a beacon: it is out). look: the map's own kind (Goal.look). t: seconds, for its flames. */
 export const DEPOT: ((g: CanvasRenderingContext2D, gone: boolean, look?: 'beacon', t?: number) => void) | null = null
+/** How a pack draws a map's great engine and what it throws (missions/great.ts): the engine, its mark on the ground, the ball. None: such a map has nothing to show. */
+export const GREAT: null | {
+  engine(g: CanvasRenderingContext2D, v: { arm: number; loaded: boolean; hue: number }, cloth: string, mark: string): void
+  mark(g: CanvasRenderingContext2D, m: { x: number; y: number; r: number; k: number }, t: number, px: number): void
+  ball(g: CanvasRenderingContext2D, b: { x: number; y: number; h: number; r: number; a: number; turn: number; hue: number }): void
+} = null

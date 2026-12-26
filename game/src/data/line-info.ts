@@ -144,6 +144,9 @@ export const LINE_INFO: Record<string, GroupInfo> = {
       beamCharging: { when: 'The light rig starts to charge another sweep.' },
       beamFirst: { when: 'The light rig charges its first sweep.' },
       beamDown: { when: 'The light rig is destroyed.' },
+      greatFirst: { when: "A map's great engine marks the ground for the first time." },
+      greatAim: { when: 'The great engine marks the ground again.' },
+      greatDown: { when: 'You hold the place the great engine stands at: it stops.', how: 'news', kind: 'good' },
       mortarsAt: { when: 'An olive step drops mortars on a spot.', blanks: ['s'] },
       mortarsOn: { when: 'You take an objective olive has zeroed in on.', blanks: ['place'] },
       mortarsConvoy: { when: 'Olive mortars walk onto the convoy.' },
@@ -167,6 +170,8 @@ export const LINE_INFO: Record<string, GroupInfo> = {
     lines: {
       'beam.title': { when: 'The light rig charges its first sweep (title).' },
       'beam.text': { when: 'The light rig charges its first sweep (line under it).' },
+      'great.title': { when: "A map's great engine marks the ground for the first time (title)." },
+      'great.text': { when: "A map's great engine marks the ground for the first time (line under it)." },
       'firstWave.title': { when: 'The first olive wave (title).' },
       'firstWave.text': { when: 'The first olive wave (line under it).', blanks: ['s'] },
       'armor.title': { when: 'The first wave with tanks (title).' },

@@ -1,5 +1,6 @@
 // A mission is data plus a few hooks. The simulation only ever calls into
 // this interface, so new missions never need edits inside the sim.
+import type { GreatView } from './great'
 import type { Tier } from '../sim/difficulty'
 import type { TimeOfDay } from '../data/biomes'
 import type { PowerId, UnitKind } from '../data/stats'
@@ -80,6 +81,7 @@ export interface BeamView { x: number; y: number; phase: 'idle' | 'wind' | 'fire
   reach: number
   /** how far it reaches along the wedge, from a0 to a1 in even steps (cliffs cast a safe shadow) */
   prof: number[] }
+export type { GreatView } from './great'
 export interface MissionDef {
   id: string
   number: number
@@ -119,6 +121,8 @@ export interface MissionDef {
   targets?(sim: Sim): { name: string; x: number; y: number; hp: number; maxHp: number; charge: number; dead: boolean; /** charging: khaki men set it, ticking; blocked: khaki men there but olive within guard; idle: nobody */ state: 'idle' | 'charging' | 'blocked'; rig?: boolean; /** how it is drawn, if not as usual (Goal.look) */ look?: 'beacon' }[]
   /** The light rig's beam, drawn on the map (maps with a beam only). */
   beam?(sim: Sim): BeamView | null
+  /** The great engine and what it throws (maps with one only). */
+  great?(sim: Sim): GreatView | null
   /** Where the phone camera starts. */
   phoneCamera: Pt
   powers: PowerId[]

@@ -79,7 +79,7 @@ const CTLS: Ctl[] = [
   { kind: 'color', path: 'wash.outer', label: 'Dry wash edge' },
   { kind: 'color', path: 'wash.inner', label: 'Dry wash bed' },
   { kind: 'head', label: 'Roads and ravines' },
-  { kind: 'enum', path: 'road.style', label: 'Roads', options: [['dirt', 'Dirt'], ['street', 'Street'], ['packed', 'Packed snow'], ['causeway', 'Causeway']] },
+  { kind: 'enum', path: 'road.style', label: 'Roads', options: [['dirt', 'Dirt'], ['street', 'Street'], ['packed', 'Packed snow'], ['causeway', 'Causeway'], ['cobbles', 'Cobbles']] },
   { kind: 'color', path: 'road.surface', label: 'Road' },
   { kind: 'color', path: 'road.edge', label: 'Road edge' },
   { kind: 'color', path: 'road.mark', label: 'Road line / rut' },

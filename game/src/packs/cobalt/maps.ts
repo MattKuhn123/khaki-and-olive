@@ -153,6 +153,10 @@ export interface OliveStep {
  *  degrees over `sweep` seconds. The line reaches `len` px (a cliff face stops it short, so cliffs cast a safe shadow), is `width` px wide and burns khaki only (`dps` damage a second).
  *  It stops for good when the rig is destroyed. */
 export interface BeamSpec { target: number; firstAt: number; gap: number; windup: number; sweep: number; arc: number; len: number; width: number; dps: number }
+/** A great siege engine at one spot (src/missions/great.ts): from `firstAt` seconds on, every `gap` seconds, it marks the player's
+ *  thickest crowd `warn` seconds ahead, then throws. The landing is `r` px wide and does up to `dmg`; what lands rolls on for up
+ *  to `roll` px. `wall`: what it does to a fort's wall. until: it stops for good once the player holds this objective. near: it cannot reach closer than this. */
+export interface GreatSpec { x: number; y: number; firstAt: number; gap: number; warn: number; r: number; dmg: number; roll: number; wall: number; until?: string; near?: number }
 export interface CustomMap extends MapBase {
   /** a short name ('c-' and a name for maps made in the lab); it is how the lab, "Play this", the
    *  campaign and saved progress find the map */
@@ -177,6 +181,8 @@ export interface CustomMap extends MapBase {
   olive?: OliveStep[]
   /** a sweeping light beam from one of the targets (see BeamSpec); left out: none */
   beam?: BeamSpec
+  /** a great siege engine that throws at the player's crowds (see GreatSpec); left out: none */
+  great?: GreatSpec
   /** the old wave list (only maps saved before olive steps): read through oliveSteps() */
   waves?: CustomWave[]
   /** map-edge spots where fresh olive forces walk in */

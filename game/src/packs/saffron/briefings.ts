@@ -166,6 +166,39 @@ export const BRIEFINGS: Record<string, Briefing> = {
       { k: 'ring', side: 'olive', x: 1830, y: 640, rx: 120, ry: 95, dash: 'dash' },
     ],
   },
+  'c-threegates': {
+    marks: [
+      { k: 'arrow', side: 'khaki', pts: [{ x: 420, y: 640 }, { x: 760, y: 340 }, { x: 1280, y: 300 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 420, y: 880 }, { x: 760, y: 1170 }, { x: 1280, y: 1200 }, { x: 1700, y: 1050 }, { x: 1840, y: 860 }] },
+      { k: 'arrow', side: 'olive', pts: [{ x: 1660, y: 690 }, { x: 1610, y: 500 }, { x: 1480, y: 330 }] },
+      { k: 'ring', side: 'khaki', x: 1900, y: 750, rx: 130, ry: 110 },
+      { k: 'note', side: 'olive', x: 1650, y: 620, text: 'one guard', size: 46, rot: -4 },
+    ],
+  },
+  'c-marketcross': {
+    marks: [
+      { k: 'ring', side: 'khaki', x: 1150, y: 720, rx: 130, ry: 110 }, { k: 'ring', side: 'khaki', x: 1680, y: 300, rx: 110, ry: 95 }, { k: 'ring', side: 'khaki', x: 1680, y: 1140, rx: 110, ry: 95 },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 420, y: 720 }, { x: 700, y: 700 }, { x: 990, y: 720 }] },
+      { k: 'arrow', side: 'olive', pts: [{ x: 2250, y: 730 }, { x: 1800, y: 730 }, { x: 1420, y: 720 }] },
+      { k: 'note', side: 'khaki', x: 1010, y: 385, text: 'open doors', size: 46, rot: -3 },
+    ],
+  },
+  'c-longnight': {
+    marks: [
+      { k: 'ring', side: 'khaki', x: 1280, y: 740, rx: 150, ry: 120 },
+      { k: 'arrow', side: 'olive', pts: [{ x: 60, y: 520 }, { x: 450, y: 520 }, { x: 880, y: 520 }] }, { k: 'arrow', side: 'olive', pts: [{ x: 60, y: 1070 }, { x: 450, y: 1080 }, { x: 880, y: 1060 }] },
+      { k: 'arrow', side: 'olive', pts: [{ x: 2280, y: 730 }, { x: 1950, y: 730 }, { x: 1560, y: 740 }] },
+      { k: 'note', side: 'olive', x: 700, y: 990, text: 'the breach', size: 46, rot: -4 },
+    ],
+  },
+  'c-crownkeep': {
+    marks: [
+      { k: 'ring', side: 'khaki', x: 1120, y: 800, rx: 120, ry: 110 }, { k: 'ring', side: 'khaki', x: 1650, y: 800, rx: 120, ry: 110 }, { k: 'ring', side: 'khaki', x: 2140, y: 800, rx: 120, ry: 110 },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 420, y: 720 }, { x: 620, y: 470 }, { x: 960, y: 430 }] }, { k: 'arrow', side: 'khaki', pts: [{ x: 420, y: 880 }, { x: 620, y: 1130 }, { x: 960, y: 1170 }] },
+      { k: 'ring', side: 'olive', x: 2490, y: 800, rx: 180, ry: 110, dash: 'dash' },
+      { k: 'note', side: 'olive', x: 2430, y: 660, text: 'it is up here', size: 48, rot: -4 },
+    ],
+  },
 }
 
 /** The campaign, in play order: chapters (any number), each a list of operations (any number, any biome).
@@ -191,5 +224,10 @@ export const CAMPAIGNS: Campaign[] = [
     slots: [
       { mission: 'c-goatstair', where: 'The narrow pass' }, { mission: 'c-twobridges', where: 'Two ways across' },
       { mission: 'c-beacons', where: 'Three fires' }, { mission: 'c-eaglesgate', where: 'The stone fort' },
+    ] },
+  { tab: 'Castle town', title: 'The violet crown', line: 'Their town, their walls, their king.', opening: 'urban',
+    slots: [
+      { mission: 'c-threegates', where: 'The outer wall' }, { mission: 'c-marketcross', where: 'House by house' },
+      { mission: 'c-longnight', where: 'Both sides of the wall' }, { mission: 'c-crownkeep', where: 'Three walls', finale: true },
     ] },
 ]

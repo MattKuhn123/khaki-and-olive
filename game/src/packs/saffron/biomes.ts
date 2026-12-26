@@ -7,7 +7,7 @@
 export type MarkStyle = 'curve' | 'reed' | 'none'   // little strokes across the ground: wind ripples, grass stalks, or none
 export type ScrubStyle = 'bush' | 'pine'            // round bushes, or star-shaped pine clumps
 export type RoofStyle = 'roof' | 'yard'             // solid houses: tiled roofs, or walls round a flat yard (adobe, cabins)
-export type RoadStyle = 'dirt' | 'street' | 'packed' | 'causeway' // plain dirt, tarmac with a centre line, packed snow with a dashed middle, raised causeway with a rut
+export type RoadStyle = 'dirt' | 'street' | 'packed' | 'causeway' | 'cobbles' // plain dirt, tarmac with a centre line, packed snow with a dashed middle, raised causeway with a rut, rows of set stones
 export type CliffTouch = 'sand' | 'snow' | 'moss' | 'brick' | 'none' // the extra on a cliff: drifted sand at the foot, snow on the lip, hanging moss, broken brick
 
 /** When a mission is fought: looks only. Picked per map in the map lab. */
@@ -254,9 +254,9 @@ export const BIOMES: Record<'desert' | 'alpine' | 'swamp' | 'urban', BiomeLook> 
     ramparts: 'timber',
     walls: 'stone',
     buildings: {
-      openWall: '#8e8679', openFloor: '#9d978a',
+      openWall: '#5b4330', openFloor: '#b08a5c',
       solid: 'roof', yardWall: '#b8976a', yardFloor: '#c9a97a',
-      roofs: ['#8c5a44', '#6f6a66', '#9a6a4c', '#5f6670'],
+      roofs: ['#a4553a', '#b8683f', '#8d4a38', '#c08a4e'],
     },
     camp: { tape: '#7860328c', label: '#6e582eb3', trucks: false },
     wash: { outer: '#a0825647', inner: '#c4aa7859' },
@@ -265,7 +265,7 @@ export const BIOMES: Record<'desert' | 'alpine' | 'swamp' | 'urban', BiomeLook> 
     paved: { fill: '#a7a297' },
     ravine: { rim: '#5a564e73', wall: '#6a665c', floor: '#47443d', stream: '#96aaaf99' },
     road: {
-      style: 'street', edge: '#8a857a', surface: '#5e5d59', mark: '#e6dcb499',
+      style: 'cobbles', edge: '#6b5f50', surface: '#a89a84', mark: '#5c5144',
       trackEdge: '#aa8c5e40', trackSurface: '#aa8c5e66',
     },
     cliff: { lip: '#cfc9bb', ledge: '#9b958a', face: '#6e695f', crack: '#3a3732', shadow: '#1e1e1e52', boulder: '#8b857a', touch: 'brick' },
@@ -274,24 +274,24 @@ export const BIOMES: Record<'desert' | 'alpine' | 'swamp' | 'urban', BiomeLook> 
     traps: { steel: '#45464a', shine: '#aaacaabf' },
     light: {
       noon: {
-        ramp: ['#af9585', '#c1a897', '#d2bdaa', '#e2d0bd'], edge: '#947667', lit: '#f5e6d3',
+        ramp: ['#a89c70', '#bbae80', '#ccbf92', '#dccfa6'], edge: '#867a55', lit: '#f5e6d3',
         shadow: '#244a589a', shadowLength: 0.6, warm: '#ffdfb828', cool: '#7244553b',
-        unseen: '#21364977', tint: '#ffeddd', road: '#746d71', water: '#4b8798', men: 1,
+        unseen: '#21364977', tint: '#ffeddd', road: '#b3a48c', water: '#4b8798', men: 1,
       },
       sunset: {
-        ramp: ['#8a756c', '#9d877b', '#b39d8c', '#c7b29c'], edge: '#6e5a52', lit: '#e2cbb0',
+        ramp: ['#927b54', '#a78e62', '#bca273', '#cfb688'], edge: '#705d40', lit: '#e2cbb0',
         shadow: '#1f263498', shadowLength: 1.05, warm: '#ffbc8838', cool: '#30204254',
-        unseen: '#1d1a2d87', tint: '#ffe1c7', road: '#5e555a', water: '#4d7482', men: 1.05,
+        unseen: '#1d1a2d87', tint: '#ffe1c7', road: '#a08d78', water: '#4d7482', men: 1.05,
       },
       dusk: {
-        ramp: ['#7d696f', '#927a80', '#ab8f8f', '#c4a49e'], edge: '#625056', lit: '#eac5b2',
+        ramp: ['#83695a', '#9a7c67', '#b19077', '#c9a789'], edge: '#665046', lit: '#eac5b2',
         shadow: '#1b2336a0', shadowLength: 1.15, warm: '#ffb18b35', cool: '#271e4759',
-        unseen: '#1918308a', tint: '#f0d0cd', road: '#564e5c', water: '#496584', men: 1.14,
+        unseen: '#1918308a', tint: '#f0d0cd', road: '#93806f', water: '#496584', men: 1.14,
       },
       night: {
         ramp: ['#424f6a', '#52607c', '#657590', '#7b8aa4'], edge: '#2f3951', lit: '#afc3d8',
         shadow: '#0e1323a8', shadowLength: 1, warm: '#b5cdf02b', cool: '#0c122858',
-        unseen: '#090e209c', tint: '#a1b1d3', road: '#2d354a', water: '#2e4e72', men: 1.27,
+        unseen: '#090e209c', tint: '#a1b1d3', road: '#66708a', water: '#2e4e72', men: 1.27,
       },
     },
   },

@@ -136,6 +136,42 @@ export const INTELS: Record<string, Intel> = {
       ...[[-30, 0], [30, 0], [-30, -44], [30, -44]].map(([x, y]): Part => ({ k: 'sphere', x, y, z: 12, r: 2 })),
     ],
   },
+  doorkey: {
+    name: 'The Standard of the Three Teeth',
+    tag: 'Found: outside the walls, before the Three Gates · 110 paces long',
+    guess: 'A battle standard, cast whole in brass, with a ring at the top for ribbons and a flag of metal at the foot. The flag is cut into teeth, no two alike, which must be the arms of a very old family. It was too heavy to raise, so forty men carried it before the army and it got stuck in the ground. We turned it to pull it out. Something went click, a long way down.',
+    parts: [
+      { k: 'ring', x: 0, y: 38, z: 0, r: 20, t: 4, axis: 'z' }, { k: 'cyl', x: 0, y: 14, z: 0, r: 6, h: 4 }, { k: 'cyl', x: 0, y: -22, z: 0, r: 4, h: 72 }, { k: 'cyl', x: 0, y: 8, z: 0, r: 5.4, h: 3 },
+      { k: 'box', x: 10, y: -47, z: 0, w: 14, h: 6, d: 4 }, { k: 'box', x: 8, y: -40, z: 0, w: 9, h: 5, d: 4 }, { k: 'box', x: 11, y: -33, z: 0, w: 16, h: 5, d: 4 },
+    ],
+  },
+  saltshaker: {
+    name: 'The Tower Where It Snows',
+    tag: 'Found: behind the Guild Yard, at Market Cross · 50 paces tall',
+    guess: 'A watchtower of thick glass under a dome of steel. The dome has nine holes, for nine lookouts, and it has been snowing inside for some time. The snow does not melt. I tasted it, as is my duty. It improves an egg. Turned on its head, the tower snows on everything beneath it, and I can find no other use for it in war.',
+    parts: [
+      { k: 'cyl', x: 0, y: -14, z: 0, r: 20, h: 60, r2: 15 }, { k: 'cyl', x: 0, y: -26, z: 0, r: 17, h: 34, r2: 15 }, { k: 'cyl', x: 0, y: 19, z: 0, r: 17, h: 8 }, { k: 'cyl', x: 0, y: 27, z: 0, r: 16, h: 8, r2: 12 }, { k: 'cyl', x: 0, y: 33, z: 0, r: 12, h: 5, r2: 5 },
+      ...Array.from({ length: 8 }, (_, i): Part => { const a = (i / 8) * Math.PI * 2; return { k: 'cyl', x: Math.cos(a) * 9, y: 35, z: Math.sin(a) * 9, r: 1.3, h: 1.6 } }), { k: 'cyl', x: 0, y: 36.6, z: 0, r: 1.3, h: 1.6 },
+    ],
+  },
+  eggtimer: {
+    name: 'The Prison for Sand',
+    tag: 'Found: in the field below the breach · 60 paces tall',
+    guess: 'Two cells of glass, one above the other, with a passage between them so narrow that only one prisoner may pass at a time. All the prisoners are sand. I watched them escape into the lower cell. It took three minutes. I turned the prison over and they escaped again. I have now been here since supper, and I begin to think that they are guarding me.',
+    parts: [
+      { k: 'cyl', x: 0, y: 42, z: 0, r: 26, h: 5 }, { k: 'cyl', x: 0, y: -42, z: 0, r: 26, h: 5 }, ...[0, 1, 2].map((i): Part => { const a = (i / 3) * Math.PI * 2 + 0.5; return { k: 'cyl', x: Math.cos(a) * 22, y: 0, z: Math.sin(a) * 22, r: 2, h: 80 } }),
+      { k: 'sphere', x: 0, y: 20, z: 0, r: 17 }, { k: 'sphere', x: 0, y: -20, z: 0, r: 17 }, { k: 'cyl', x: 0, y: 0, z: 0, r: 2.4, h: 10 }, { k: 'cyl', x: 0, y: -30, z: 0, r: 13, h: 7, r2: 6 }, { k: 'cyl', x: 0, y: 13, z: 0, r: 13, h: 7, r2: 14 },
+    ],
+  },
+  rook: {
+    name: 'The Keep, Before It Was Built',
+    tag: 'Found: under the second wall of Crown Keep · 40 paces tall',
+    guess: 'It is this keep. It has the same round wall, the same six battlements and the same foot. I have compared them stone by stone. But the masons say that it is far older than the keep, and that it was carved from a single piece. So somebody made the keep first, small, and then somebody made it large. I asked the masons who. They looked up at the sky, and went back to work.',
+    parts: [
+      { k: 'cyl', x: 0, y: -44, z: 0, r: 27, h: 8 }, { k: 'cyl', x: 0, y: -36, z: 0, r: 24, h: 7, r2: 18 }, { k: 'cyl', x: 0, y: -6, z: 0, r: 16, h: 54, r2: 13 }, { k: 'ring', x: 0, y: 21, z: 0, r: 15, t: 2 }, { k: 'cyl', x: 0, y: 28, z: 0, r: 16, h: 12, r2: 20 },
+      ...Array.from({ length: 6 }, (_, i): Part => { const a = (i / 6) * Math.PI * 2; return { k: 'box', x: Math.cos(a) * 16, y: 39, z: Math.sin(a) * 16, w: 9, h: 10, d: 9 } }),
+    ],
+  },
   bottlecap: {
     name: 'The Toothed Shield',
     tag: 'Found: under the east wall of Harrow Hall · 30 paces across',

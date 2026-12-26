@@ -2,7 +2,7 @@
 // like puddles, flying plastic men, smoke and sparks, lives here and uses Math.random freely.
 import { SOUNDS } from '../data/sounds'
 import { POWER_STYLES } from '../data/power-styles'
-import { ARC, DEPOT, SCULPTS, STRAW, WAGON, type Pose } from '../data/sculpts'
+import { ARC, DEPOT, GREAT, SCULPTS, STRAW, WAGON, type Pose } from '../data/sculpts'
 import * as FX from './power-fx'
 import { ACT_LABEL } from '../data/lines'
 import { badgeAlarm, clearOf, edgeMarks, heatOf, placeTag, tagShowsWords, type Box, type EdgeMark, type Heat, type TagStyle } from '../ui/map-tags'
@@ -837,6 +837,8 @@ export class Renderer {
     for (const g of sim.turrets) if (g.down) FX.drawTurretReach(ctx, g, sc)
     for (const sh of sim.shells) { if (sh.beam) continue; const kind = sh.run?.k === 'air' ? 'air' : 'arty', W = POWERS[kind].visuals.warn!, left = sh.land - sim.t; if (left < W.lead) { const f = 1 - left / W.lead; ctx.strokeStyle = rgba(sh.run?.k === 'arty' ? POWERS.arty.ring! : THEME.colors.alert, 0.3 + 0.6 * f); ctx.lineWidth = W.width; ctx.beginPath(); ctx.arc(sh.x, sh.y, W.radius * (1 - f * W.shrink), 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(sh.x, sh.y, 3, 0, 7); ctx.stroke() } }
     this.drawBeam(sim)
+    const great = GREAT && sim.mission.great?.(sim)
+    if (great) { if (great.mark) GREAT!.mark(ctx, great.mark, sim.t, 1 / Math.min(1, sc)); for (const b of great.rest) GREAT!.ball(ctx, b); ctx.save(); ctx.translate(great.x, great.y); GREAT!.engine(ctx, great, LOOK.olive.col, '#f1edf8'); ctx.restore() }
     const selSet = new Set(sel.squads)
     if (this.hud) this.drawSectors(selSet)
     if (this.hud && sim.walls.length) this.drawWallAims(sel)
@@ -1029,6 +1031,7 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
     const chute = (x: number, y: number, f: number, col: string, canopy: string, C: NonNullable<typeof POWERS.supply.visuals.chute>) => { const z = (1 - f) * C.height, k = 1 + (1 - f) * C.grow; ctx.fillStyle = `rgba(60,44,18,${C.shadow * (0.43 + 0.57 * f)})`; ctx.beginPath(); ctx.ellipse(x, y, 6, 4, 0, 0, 7); ctx.fill()
       ctx.save(); ctx.translate(x + Math.sin(sim.t * 3 + x) * C.sway * (1 - f), y - z); ctx.scale(k, k); ctx.strokeStyle = 'rgba(80,70,50,.8)'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(-0.9 * C.canopy, -C.cord); ctx.lineTo(0, 0); ctx.lineTo(0.9 * C.canopy, -C.cord); ctx.stroke()
       ctx.fillStyle = canopy; ctx.strokeStyle = '#8f8670'; ctx.beginPath(); ctx.arc(0, -C.cord, C.canopy, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, C.load, 0, 7); ctx.fill(); ctx.restore() }
+    if (GREAT) { const b = sim.mission.great?.(sim)?.ball; if (b) GREAT.ball(ctx, b) }
     for (const sh of sim.shells) if (sh.thrown && sh.land - sim.t < sh.thrown.flight) FX.drawThrown(ctx, sh.thrown.from, sh, clamp(1 - (sh.land - sim.t) / sh.thrown.flight, 0, 1), !!sh.thrown.fire, sh.thrown.fire ? 6 : sh.thrown.arc ? 5 : 9, sh.thrown.arc)
     if (POWER_STYLES.supply?.as === 'wagon') for (const c of sim.crates) this.drawWagon(c.x + (1 - clamp((sim.t - c.t0) / (c.land - c.t0), 0, 1)) * 260 * this.wagonSide(c), c.y, this.wagonSide(c) > 0, sim.t)
     else if (POWER_STYLES.supply) for (const c of sim.crates) FX.drawPodFall(ctx, c.x, c.y, clamp((sim.t - c.t0) / (c.land - c.t0), 0, 1), 1.2, '#7dffc8')
