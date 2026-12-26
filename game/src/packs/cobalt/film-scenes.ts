@@ -174,18 +174,30 @@ const lens = (depth: string, one: (g: G, x: number, y: number, s: number, i: num
 const backdrop = (paint: (c: FilmBase & { g: G; Lw: number; flicks: Flick[]; h: number }) => void): FilmLayer => ({ depth: 'sky', top: () => 0, bottom: c => c.hz + 60 * c.u, paint: c => paint({ ...c, h: c.hz + 60 * c.u }) })
 
 // ---------------------------------------------------------------- the museum
-/** A stone plinth with a brass plate and something on it. */
+// Our people are toys and the things from Old Earth are not: everything here is sized in troopers, by the measurements in
+// the intel files (intel.ts), and has to tower over whoever is looking at it.
+/** How tall a man is, in units of his own scale k (put's k). */
+const MAN = 28
+/** How tall each relic stands, in troopers. (The files have the duck smaller and the hydrant taller: they would be lost, or not fit.) */
+const TALL: Record<string, number> = { duck: 4.5, cone: 10, gnome: 6.5, plunger: 10, whisk: 6.5, pin: 8, lava: 8, hydrant: 12 }
+/** How wide each is, as a share of its height. */
+const WIDE: Record<string, number> = { duck: 1, cone: 0.72, gnome: 0.48, plunger: 0.52, whisk: 0.4, pin: 0.4, lava: 0.4, hydrant: 0.64 }
+/** A low stone stand, w wide and h high, with a brass plate and something (s tall) on it. */
 function plinth(g: G, x: number, y: number, w: number, h: number, thing: (x: number, y: number, s: number) => void, s: number) {
-  glow(g, x, y - h - s * 0.5, s * 1.5, '255,232,180', 0.5)
-  g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(x, y + 2, w * 0.8, w * 0.12, 0, 0, TAU); g.fill()
+  const lip = h * 0.24, pw = h * 1.5
+  glow(g, x, y - h - s * 0.45, s * 0.8, '255,232,180', 0.34)
+  g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(x, y + 2, w * 0.62, h * 0.3, 0, 0, TAU); g.fill()
   const q = g.createLinearGradient(x - w / 2, 0, x + w / 2, 0); q.addColorStop(0, '#c9c3d6'); q.addColorStop(0.5, '#eeeaf4'); q.addColorStop(1, '#7f7896')
-  g.fillStyle = q; g.fillRect(x - w * 0.42, y - h, w * 0.84, h); g.fillRect(x - w * 0.52, y - h - w * 0.07, w * 1.04, w * 0.1); g.fillRect(x - w * 0.52, y - w * 0.1, w * 1.04, w * 0.1)
-  g.fillStyle = '#c99a3e'; g.fillRect(x - w * 0.22, y - h * 0.68, w * 0.44, w * 0.16); g.fillStyle = 'rgba(60,36,8,.6)'; g.fillRect(x - w * 0.16, y - h * 0.68 + w * 0.05, w * 0.32, w * 0.02); g.fillRect(x - w * 0.12, y - h * 0.68 + w * 0.095, w * 0.24, w * 0.02)
-  thing(x, y - h - w * 0.07, s)
+  g.fillStyle = q; g.fillRect(x - w * 0.47, y - h, w * 0.94, h); g.fillRect(x - w / 2, y - h, w, lip); g.fillRect(x - w / 2, y - lip, w, lip)
+  g.fillStyle = 'rgba(40,30,70,.28)'; g.fillRect(x - w * 0.47, y - h + lip, w * 0.94, h * 0.06)
+  g.fillStyle = '#c99a3e'; g.fillRect(x - pw / 2, y - h * 0.68, pw, h * 0.36); g.fillStyle = 'rgba(60,36,8,.6)'; g.fillRect(x - pw * 0.36, y - h * 0.58, pw * 0.72, h * 0.05); g.fillRect(x - pw * 0.27, y - h * 0.46, pw * 0.54, h * 0.05)
+  thing(x, y - h, s)
 }
 const INK = '#1b1d28'
-const shape = (g: G, col: string, s: number, pts: [number, number][], x: number, y: number) => { g.fillStyle = col; g.strokeStyle = INK; g.lineWidth = s * 0.03; g.lineJoin = 'round'; g.beginPath(); pts.forEach(([a, b]) => g.lineTo(x + a * s, y + b * s)); g.closePath(); g.fill(); g.stroke() }
-const disc = (g: G, col: string, s: number, x: number, y: number, rx: number, ry = rx) => { g.fillStyle = col; g.strokeStyle = INK; g.lineWidth = s * 0.03; g.beginPath(); g.ellipse(x, y, rx * s, ry * s, 0, 0, TAU); g.fill(); g.stroke() }
+/** The outline of a thing s big: thinner for its size the bigger it is, so that a giant one doesn't look like a sticker. */
+const line = (s: number) => 0.28 * Math.sqrt(s)
+const shape = (g: G, col: string, s: number, pts: [number, number][], x: number, y: number) => { g.fillStyle = col; g.strokeStyle = INK; g.lineWidth = line(s); g.lineJoin = 'round'; g.beginPath(); pts.forEach(([a, b]) => g.lineTo(x + a * s, y + b * s)); g.closePath(); g.fill(); g.stroke() }
+const disc = (g: G, col: string, s: number, x: number, y: number, rx: number, ry = rx) => { g.fillStyle = col; g.strokeStyle = INK; g.lineWidth = line(s); g.beginPath(); g.ellipse(x, y, rx * s, ry * s, 0, 0, TAU); g.fill(); g.stroke() }
 /** The relics as they stand on their plinths: y is the plinth's top, s the height of one. */
 const RELICS: Record<string, (g: G, x: number, y: number, s: number) => void> = {
   duck: (g, x, y, s) => { disc(g, '#ffd02e', s, x - s * 0.06, y - s * 0.27, 0.36, 0.27); shape(g, '#f27a1d', s, [[0.34, -0.66], [0.58, -0.58], [0.34, -0.5]], x, y); disc(g, '#ffdc50', s, x + s * 0.2, y - s * 0.64, 0.2); disc(g, '#1b1e23', s, x + s * 0.27, y - s * 0.68, 0.03) },
@@ -200,10 +212,10 @@ const RELICS: Record<string, (g: G, x: number, y: number, s: number) => void> = 
 /** The toaster on the last plinth, close up: its two slots seen from a little above. popped: the toast is out, and hanging in the air. */
 function toaster(g: G, x: number, y: number, s: number, popped: boolean) {
   const slab = (dx: number, dy: number, a: number) => { g.save(); g.translate(x + dx * s, y + dy * s); g.rotate(a); g.fillStyle = '#d99a4e'; g.strokeStyle = '#5c3312'; g.lineWidth = s * 0.02; g.beginPath(); g.moveTo(-0.24 * s, 0.22 * s); g.lineTo(-0.24 * s, -0.12 * s); g.quadraticCurveTo(-0.3 * s, -0.27 * s, -0.14 * s, -0.27 * s); g.lineTo(0.14 * s, -0.27 * s); g.quadraticCurveTo(0.3 * s, -0.27 * s, 0.24 * s, -0.12 * s); g.lineTo(0.24 * s, 0.22 * s); g.closePath(); g.fill(); g.stroke(); g.fillStyle = 'rgba(120,64,20,.45)'; g.beginPath(); g.roundRect(-0.17 * s, -0.19 * s, 0.34 * s, 0.35 * s, 0.07 * s); g.fill(); g.restore() }
-  if (popped) { slab(-0.3, -1.5, -0.3); slab(0.32, -1.28, 0.36); g.strokeStyle = 'rgba(255,244,214,.75)'; g.lineWidth = s * 0.025; g.lineCap = 'round'; for (const [a, b, c, d] of [[-0.4, -1.12, -0.36, -0.94], [-0.2, -1.12, -0.18, -0.94], [0.22, -0.94, 0.2, -0.82], [0.42, -0.94, 0.38, -0.82]]) { g.beginPath(); g.moveTo(x + a * s, y + b * s); g.lineTo(x + c * s, y + d * s); g.stroke() } }
+  if (popped) { slab(-0.28, -1.2, -0.3); slab(0.32, -1.07, 0.36); g.strokeStyle = 'rgba(255,244,214,.75)'; g.lineWidth = s * 0.025; g.lineCap = 'round'; for (const [a, b, c, d] of [[-0.38, -0.88, -0.35, -0.77], [-0.2, -0.88, -0.18, -0.77], [0.22, -0.79, 0.2, -0.74], [0.4, -0.79, 0.36, -0.74]]) { g.beginPath(); g.moveTo(x + a * s, y + b * s); g.lineTo(x + c * s, y + d * s); g.stroke() } }
   shape(g, '#23272d', s, [[-0.5, 0], [-0.5, -0.06], [0.5, -0.06], [0.5, 0]], x, y)
   const q = g.createLinearGradient(0, y - s * 0.72, 0, y - s * 0.06); q.addColorStop(0, '#f6fbfd'); q.addColorStop(0.35, '#b9c8d2'); q.addColorStop(0.55, '#6d7f8d'); q.addColorStop(0.7, '#c6d2da'); q.addColorStop(1, '#5b6a76')
-  g.fillStyle = q; g.strokeStyle = INK; g.lineWidth = s * 0.03; g.beginPath(); g.moveTo(x - 0.56 * s, y - 0.06 * s); g.lineTo(x - 0.56 * s, y - 0.52 * s); g.quadraticCurveTo(x - 0.56 * s, y - 0.7 * s, x - 0.38 * s, y - 0.7 * s); g.lineTo(x + 0.38 * s, y - 0.7 * s); g.quadraticCurveTo(x + 0.56 * s, y - 0.7 * s, x + 0.56 * s, y - 0.52 * s); g.lineTo(x + 0.56 * s, y - 0.06 * s); g.closePath(); g.fill(); g.stroke()
+  g.fillStyle = q; g.strokeStyle = INK; g.lineWidth = line(s); g.beginPath(); g.moveTo(x - 0.56 * s, y - 0.06 * s); g.lineTo(x - 0.56 * s, y - 0.52 * s); g.quadraticCurveTo(x - 0.56 * s, y - 0.7 * s, x - 0.38 * s, y - 0.7 * s); g.lineTo(x + 0.38 * s, y - 0.7 * s); g.quadraticCurveTo(x + 0.56 * s, y - 0.7 * s, x + 0.56 * s, y - 0.52 * s); g.lineTo(x + 0.56 * s, y - 0.06 * s); g.closePath(); g.fill(); g.stroke()
   g.fillStyle = '#14171c'; g.beginPath(); g.ellipse(x, y - 0.68 * s, 0.36 * s, 0.045 * s, 0, 0, TAU); g.fill()
   if (!popped) { glow(g, x, y - 0.7 * s, 0.4 * s, '255,120,40', 0.6) }
   shape(g, '#23272d', s, [[0.56, popped ? -0.56 : -0.26], [0.7, popped ? -0.56 : -0.26], [0.7, popped ? -0.48 : -0.18], [0.56, popped ? -0.48 : -0.18]], x, y); disc(g, '#23272d', s, x + 0.36 * s, y - 0.2 * s, 0.07)
@@ -222,7 +234,7 @@ const hallBack = (ball: boolean): FilmLayer => ({ depth: 'hall', top: () => 0, b
     const cols = ['255,255,255', '160,235,255', '255,180,225', '255,236,170']
     for (let i = 0; i < 130; i++) { const x = R() * Lw, y = R() * H, r = (2 + R() * 4) * u; g.fillStyle = `rgba(${cols[Math.floor(R() * 4)]},${0.18 + R() * 0.4})`; g.beginPath(); g.ellipse(x, y, r * 1.5, r * 0.8, (x / Lw - 0.5) * 1.6, 0, TAU); g.fill() }
     if (!ball) return
-    const bx = Lw * 0.5, by = Math.max(46 * u, hz - 196 * u), r = 38 * u
+    const r = 78 * u, bx = Lw * 0.5, by = Math.max(r + 14 * u, hz - 176 * u) // six troopers across, like its file says
     glow(g, bx, by, 240 * u, '220,240,255', 0.5)
     for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU + 0.2; g.strokeStyle = 'rgba(230,245,255,.13)'; g.lineWidth = 9 * u; g.beginPath(); g.moveTo(bx + Math.cos(a) * r, by + Math.sin(a) * r); g.lineTo(bx + Math.cos(a) * W, by + Math.sin(a) * W); g.stroke() }
     g.strokeStyle = '#2b2e36'; g.lineWidth = 2 * u; g.beginPath(); g.moveTo(bx, 0); g.lineTo(bx, by); g.stroke()
@@ -236,7 +248,7 @@ const hallBack = (ball: boolean): FilmLayer => ({ depth: 'hall', top: () => 0, b
 function salute(g: G, x: number, y: number, k: number, flip: boolean) {
   put(g, x, y, k, flip, () => {
     const P = F.dressed({ ...F.BASE_PAL.khaki, side: 'khaki' })
-    F.figure('engineer', 'back', false, P)
+    F.figure('rifle', 'back', false, P)
   })
   const d = flip ? -1 : 1
   g.lineCap = 'round'; g.lineJoin = 'round'
@@ -452,20 +464,37 @@ export const FILM_SCENES: Record<string, FilmLayer[]> = {
   hall: [
     hallBack(true),
     { depth: 'plinths', top: () => 0, bottom: c => c.H,
-      paint: ({ g, Lw, u, hz, portrait }) => { const list = ['duck', 'cone', 'gnome', 'plunger', 'whisk', 'pin', 'lava', 'hydrant'], y = hz + (portrait ? 170 : 136) * u; list.forEach((k, i) => plinth(g, Lw * ((i + 0.5) / list.length), y, 62 * u, 74 * u, (x, yy, s) => RELICS[k](g, x, yy, s), 66 * u)) } },
-    { depth: 'guests', top: c => c.H * 0.4, bottom: c => c.H, paint: ({ g, Lw, H, u, portrait }) => { const y = H * (portrait ? 0.98 : 1.0), k = 5.6 * u, at = portrait ? [0.14, 0.38, 0.62, 0.86] : [0.07, 0.2, 0.33, 0.46, 0.59, 0.72, 0.85, 0.97]; for (const fx of at) salute(g, Lw * fx, y, k, false) } },
+      paint: ({ g, Lw, u, hz, portrait }) => {
+        const list = portrait ? ['duck', 'cone', 'gnome', 'hydrant'] : ['duck', 'cone', 'gnome', 'plunger', 'whisk', 'pin', 'lava', 'hydrant']
+        const man = (portrait ? 21 : 25) * u, y = hz + (portrait ? 176 : 140) * u, w = list.map(k => TALL[k] * WIDE[k] * man + (portrait ? 14 : 26) * u)
+        const gap = (Lw - w.reduce((a, b) => a + b, 0)) / list.length; let x = gap / 2
+        list.forEach((k, i) => {
+          plinth(g, x + w[i] / 2, y, w[i], 22 * u, (xx, yy, s) => RELICS[k](g, xx, yy, s), TALL[k] * man)
+          // somebody at the foot of each, looking up at it
+          put(g, x + w[i] * (i % 2 ? 0.98 : 0.04), y + 7 * u, man / MAN, i % 2 === 1, () => F.figure(i % 3 ? 'rifle' : 'engineer', 'back', false, khaki()))
+          x += w[i] + gap
+        })
+      } },
+    { depth: 'guests', top: c => c.H * 0.4, bottom: c => c.H,
+      paint: ({ g, Lw, H, u, hz, portrait }) => {
+        const R = rng(17), y0 = hz + (portrait ? 206 : 168) * u, y1 = H * (portrait ? 0.97 : 0.98), n = Math.round(Lw / (portrait ? 34 * u : 44 * u))
+        const men = Array.from({ length: n }, (_, i) => ({ x: Lw * ((i + 0.2 + R() * 0.6) / n), d: ((i * 0.618) % 1) })).sort((a, b) => a.d - b.d)
+        men.forEach((m, i) => { const y = y0 + (y1 - y0) * m.d, k = (portrait ? 26 + 16 * m.d : 30 + 24 * m.d) * u / MAN; if (i % 3 === 0) put(g, m.x, y, k, R() < 0.5, () => F.figure('rifle', 'back', false, khaki())); else salute(g, m.x, y, k, false) })
+      } },
   ],
   // The last plinth, close up. Nothing happens for a while.
   wait: [hallBack(false), last(false)],
   toast: [hallBack(false), last(true)],
 }
-/** The toaster on its plinth between two of our people. */
+/** The toaster on its stand, four troopers high like its file says, and our people round the foot of it. */
 function last(popped: boolean): FilmLayer {
   return { depth: 'plinths', top: () => 0, bottom: c => c.H,
-    paint: ({ g, Lw, H, u, portrait }) => {
-      const y = H * 1.04, s = 150 * u * (portrait ? 0.9 : 1), h = H * (portrait ? 0.3 : 0.36)
-      plinth(g, Lw * 0.5, y, 190 * u, h, (x, yy) => toaster(g, x, yy, s, popped), s)
-      const k = 11 * u * (portrait ? 0.85 : 1), dx = portrait ? 0.36 : 0.27
-      for (const d of [-1, 1]) put(g, Lw * (0.5 + d * dx), H * 1.06, k, d > 0, () => F.figure(popped ? 'rifleAim' : 'rifle', 'side', false, khaki()))
+    paint: ({ g, W, Lw, H, u, portrait }) => {
+      const s = Math.min(250 * u, W * 0.62), man = s * 0.7 / 4, x = Lw * 0.5, y = H * (portrait ? 0.76 : 0.85), k = man / MAN
+      plinth(g, x, y, s * 1.5, man * 0.8, (xx, yy) => toaster(g, xx, yy, s, popped), s)
+      // [across, in toasters from the middle; nearer the lens, in men; which man]
+      const men: [number, number, F.FigKind][] = [[-0.98, 0.1, 'rifle'], [0.94, 0.05, 'rifle'], [-0.62, 0.45, 'bazooka'], [0.6, 0.5, 'rifle'], [-1.3, 0.5, 'rifle'], [1.32, 0.45, 'rifle'], [-0.3, 0.85, 'rifle'], [0.22, 0.9, 'rifle'], [0.98, 0.95, 'rifle'], [-0.95, 1, 'rifle'],
+        ...(portrait ? [[-0.55, 1.75, 'rifle'], [0.5, 1.85, 'bazooka'], [-0.08, 2.1, 'rifle']] as [number, number, F.FigKind][] : [])]
+      for (const [dx, dy, kind] of men) put(g, x + dx * s, y + dy * man, k * (1 + dy * 0.15), dx > 0, () => F.figure(popped && kind === 'rifle' ? 'rifleAim' : kind, 'side', false, khaki()))
     } }
 }
