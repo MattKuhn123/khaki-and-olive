@@ -26,6 +26,8 @@ export interface Obstacle {
   slit?: boolean
   /** a fort's gate, not its wall (palisade) */
   gate?: boolean
+  /** a wall or gate of the player's own fort: his men walk through its gates, the enemy has to break in */
+  own?: boolean
   /** a flak gun (k 'post', post 'aa'): how far it reaches */
   reach?: number
   /** barbed wire or tank traps: which stretch (src/sim/wire.ts) */
@@ -63,6 +65,8 @@ export class World {
   /** Minefield cells: men pick routes round them where they can (STATS.mines.pathCost). 1: everyone
    *  knows the field; 2: a secret field, only khaki knows it (olive paths walk straight in). */
   mineG: Uint8Array
+  /** Gates of the player's own fort: shut to the enemy only. */
+  ownG: Uint8Array
   /** Barbed wire cells: men can't go there, tanks and trucks can. */
   wireG: Uint8Array
   wireOb: Obstacle[] = []
@@ -84,7 +88,7 @@ export class World {
   constructor(w: number, h: number, specs: ObstacleSpec[], seed: number) {
     this.W = w; this.H = h; this.GW = Math.ceil(w / CELL); this.GH = Math.ceil(h / CELL); this.N = this.GW * this.GH
     const N = this.N
-    this.roadG = new Uint8Array(N); this.marshG = new Uint8Array(N); this.highG = new Uint8Array(N); this.heavyG = new Uint8Array(N); this.mineG = new Uint8Array(N); this.wireG = new Uint8Array(N); this.trapG = new Uint8Array(N)
+    this.roadG = new Uint8Array(N); this.marshG = new Uint8Array(N); this.highG = new Uint8Array(N); this.heavyG = new Uint8Array(N); this.mineG = new Uint8Array(N); this.wireG = new Uint8Array(N); this.trapG = new Uint8Array(N); this.ownG = new Uint8Array(N)
     this.blocked = new Uint8Array(N); this.scrubG = new Uint8Array(N); this.coverG = new Uint8Array(N); this.danger = new Float32Array(N)
     this.hIdx = new Int32Array(N * 8); this.hF = new Float32Array(N * 8)
     this.gS = new Float32Array(N); this.came = new Int32Array(N); this.seen = new Int32Array(N); this.done = new Int32Array(N)
@@ -121,7 +125,7 @@ export class World {
     for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++) {
       const i = gy * GW + gx
       this.blocked[i] = gx * CELL + CELL / 2 > W - 4 || gy * CELL + CELL / 2 > H - 4 ? 1 : 0
-      this.scrubG[i] = this.coverG[i] = this.heavyG[i] = this.mineG[i] = this.wireG[i] = this.trapG[i] = 0
+      this.scrubG[i] = this.coverG[i] = this.heavyG[i] = this.mineG[i] = this.wireG[i] = this.trapG[i] = this.ownG[i] = 0
     }
     // Each obstacle only marks the cells near it: asking every cell about every obstacle took seconds
     // on a phone for a big map (the wait before the briefing).
@@ -134,7 +138,7 @@ export class World {
         if (o.k === 'mines') { if (d < 6) this.mineG[i] = o.secret && this.mineG[i] !== 1 ? 2 : 1; continue }
         if (o.k === 'wire') { if (d < 7) this.wireG[i] = 1; continue }
         if (o.k === 'traps') { if (d < 9) this.trapG[i] = 1; continue }
-        if (o.block && d < 7) this.blocked[i] = 1
+        if (o.block && d < 7) { if (o.own && o.gate) this.ownG[i] = 1; else this.blocked[i] = 1 }
         if (o.enter && d < 9) this.heavyG[i] = 1
         if (o.k === 'scrub' && d < -2) this.scrubG[i] = 1
         if (o.cover === 'hard' && d < 20) this.coverG[i] = 1
@@ -234,7 +238,7 @@ export class World {
   pointBlocked(x: number, y: number, heavy = false) {
     const p = { x, y }, i = this.cellOf(x, y)
     for (const o of this.nearCovers(i, x, y, 8) ? this.nearOb(i, heavy) : this.stops(heavy)) {
-      if (o.enter) continue // a building tanks can't enter isn't "something in the way" of a spot
+      if (o.enter || (o.own && o.gate)) continue // a building tanks can't enter isn't "something in the way" of a spot, nor is your own gate
       if (edgeDist(p, o) < (o.k === 'traps' ? 8 : 6)) return true
     }
     return false
@@ -326,7 +330,7 @@ export class World {
   pathFound = true
   findPath(sx: number, sy: number, tx: number, ty: number, st: StanceCost, heavy = false, side: Side | null = null): Pt[] {
     this.pathSide = side
-    const { GW, GH, blocked, gS, came, seen, done } = this
+    const { GW, GH, blocked, gS, came, seen, done } = this, gate = this.fort && side === 'olive' ? this.ownG : null
     const gen = ++this.gen; this.hN = 0
     const end = this.openPoint(tx, ty, heavy)
     const s = this.nearestOpen(this.cellOf(sx, sy), heavy), g = this.nearestOpen(this.cellOf(end.x, end.y), heavy)
@@ -349,7 +353,7 @@ export class World {
         const nx = x + dx, ny = y + dy
         if (nx < 0 || ny < 0 || nx >= GW || ny >= GH) continue
         const ni = ny * GW + nx
-        if (blocked[ni] || done[ni] === gen || (heavy && this.heavyG[ni] && ni !== g) || (wire && wire[ni])) continue
+        if (blocked[ni] || (gate && gate[ni]) || done[ni] === gen || (heavy && this.heavyG[ni] && ni !== g) || (wire && wire[ni])) continue
         if (dx && dy && (blocked[y * GW + nx] || blocked[ny * GW + x] || (wire && (wire[y * GW + nx] || wire[ny * GW + x])))) continue
         const ng = gS[cur] + m * this.cellCost(ni, st, heavy)
         if (seen[ni] !== gen || ng < gS[ni]) { seen[ni] = gen; gS[ni] = ng; came[ni] = cur; this.hPush(ni, ng + hh(ni)) }
@@ -375,7 +379,7 @@ export class World {
     const ax = this.ccx(a), ay = this.ccy(a), bx = this.ccx(b), by = this.ccy(b), d = Math.hypot(bx - ax, by - ay), n = Math.ceil(d / 5)
     for (let k = 1; k < n; k++) {
       const t = k / n, c = this.cellOf(ax + (bx - ax) * t, ay + (by - ay) * t)
-      if (this.blocked[c] || (heavy ? this.heavyG[c] || this.trapG[c] : this.wireG[c])) return false
+      if (this.blocked[c] || (this.ownG[c] && this.pathSide === 'olive') || (heavy ? this.heavyG[c] || this.trapG[c] : this.wireG[c])) return false
       if (this.cellCost(c, st, heavy) > lim + 0.001) return false
     }
     return true
@@ -435,15 +439,16 @@ export class World {
   }
 
   /** Keep a point out of obstacles (used by the soft physics step). */
-  pushOut(s: Pt, rad: number, heavy = false) {
+  pushOut(s: Pt & { side?: Side }, rad: number, heavy = false) {
     const i = this.cellOf(s.x, s.y), x0 = s.x, y0 = s.y
     // shoved past what the short list covers (or off the map): start over with every obstacle
     if (!this.nearCovers(i, x0, y0, rad) || !this.pushFrom(s, rad, this.nearOb(i, heavy), i)) { s.x = x0; s.y = y0; this.pushFrom(s, rad, this.stops(heavy)) }
     s.x = clamp(s.x, 6, this.W - 6); s.y = clamp(s.y, 6, this.H - 6)
   }
   /** Push s out of each obstacle in turn. With `cell`, gives up (false) once s is too far from it for the short list. */
-  private pushFrom(s: Pt, rad: number, list: Obstacle[], cell?: number) {
+  private pushFrom(s: Pt & { side?: Side }, rad: number, list: Obstacle[], cell?: number) {
     for (const o of list) {
+      if (o.own && o.gate && s.side === 'khaki') continue
       const x = s.x, y = s.y
       if (o.c) {
         const dx = s.x - o.x, dy = s.y - o.y, d = Math.hypot(dx, dy), m = o.r + rad
@@ -543,10 +548,10 @@ function makeObstacle(s: ObstacleSpec, rng: () => number): Obstacle {
       return { ...base, k: 'rock', c: true, r: s.r, block: true, los: true, cover: 'hard', poly }
     }
     case 'bld': { const b: Obstacle = s.enter ? { ...base, k: 'bld', c: false, w: s.w, h: s.h, block: false, los: true, cover: 'hard', enter: true } : { ...base, k: 'bld', c: false, w: s.w, h: s.h, block: true, los: true, cover: 'hard' }; if (s.blow) b.blow = true; return b }
-    case 'pill': { const b: Obstacle = { ...base, k: 'bld', c: false, w: s.w, h: s.h, block: false, los: true, cover: 'hard', enter: true, pill: s.crew }; if (s.blow) b.blow = true; if (s.slit) b.slit = true; return b }
+    case 'pill': { const b: Obstacle = { ...base, k: 'bld', c: false, w: s.w, h: s.h, block: false, los: true, cover: 'hard', enter: true, pill: s.crew }; if (s.blow) b.blow = true; if (s.slit) b.slit = true; if (s.own) b.own = true; return b }
     case 'flak': return { ...base, k: 'post', post: 'aa', c: true, r: STATS.flak.size, block: true, los: false, cover: 'hard', reach: s.r }
     // a fort's wall or gate: low like the gate below, and siege engines break it (src/sim/siege.ts cuts a long one into stretches)
-    case 'palisade': return { ...base, k: 'palisade', c: false, w: s.w, h: s.h, block: true, los: false, cover: 'hard', ...(s.gate ? { gate: true } : {}) }
+    case 'palisade': return { ...base, k: 'palisade', c: false, w: s.w, h: s.h, block: true, los: false, cover: 'hard', ...(s.gate ? { gate: true } : {}), ...(s.own ? { own: true } : {}) }
     case 'gate': return { ...base, k: 'gate', c: false, w: s.w, h: s.h, block: true, los: false, cover: 'hard' }
     // barbed wire: men can't get through, tanks and trucks drive over it; you see and shoot across it
     case 'wire': return { ...base, k: 'wire', c: true, r: s.r, block: false, los: false, cover: null, ch: s.ch }

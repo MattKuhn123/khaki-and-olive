@@ -23,7 +23,7 @@ export type Body = 'infantry' | 'tank'
 /** The weapon in a soldier's hands and how he holds it. rifle: kneels to fire. mg: lies prone to fire. bazooka: kneels with a tube.
  *  flame: tanks on the back, fires standing. engineer: shovel over the shoulder, kneels to dig and hammer on a job.
  *  sword, pike, bow, lance (a rider on his horse): only a pack that sculpts them has these (data/sculpts.ts). */
-export type Hand = 'rifle' | 'mg' | 'bazooka' | 'flame' | 'engineer' | 'sword' | 'pike' | 'bow' | 'lance' | 'ram' | 'catapult'
+export type Hand = 'rifle' | 'mg' | 'bazooka' | 'flame' | 'engineer' | 'sword' | 'pike' | 'bow' | 'lance' | 'sabre' | 'ram' | 'catapult'
 export type Posture = 'stand' | 'kneel' | 'prone'
 export interface UnitRow {
   name: string; hp: number; speed: number; sight: number; weapon: string; armor: 'soft' | 'armor'; size: number; profile: number
@@ -67,6 +67,8 @@ export interface Weapon {
   charge?: { after: number; mult: number }
   /** blade: a charge gains nothing against a man holding this */
   braced?: boolean
+  /** a rider's: an archer with him this close (px) has eyes for nobody else, so a charge breaks up a volley */
+  scatters?: number
   /** arrow: how fast it flies, px a second */
   flight?: number
   /** what a blow or a stone takes off a wall. Men with blades only hurt gates; siege engines break any stretch. */
@@ -238,6 +240,9 @@ export const STATS = {
     // Engineers: only on maps with engineer jobs (a special whose men are all engineers is left out everywhere else).
     engineer: { label: 'Engineers', short: 'Engineer',   beats: 'map jobs',       men: ['engineer', 'engineer'], cost: 3, cooldown: 10, firstReady: 0, arrive: 'Ready to work.' },
   } as Record<string, SpecialRow>,
+  // Regiments: the maps' own squads (guards, waves, allies) field this many men for each one listed on the map. 1: just those.
+  // Above 1, big squads also stand in wide ranks. The player's squads are sized by squadSize and the specials' men.
+  regiment: 1,
   // Field cap: the most squads you can have out at once, riflemen and specials together
   // (paratroopers and convoys don't count). Full means: a new squad waits until one is lost.
   fieldCap: 6,
@@ -393,7 +398,8 @@ export const STATS = {
   // Forts (packs with siege engines only): a wall falls a stretch (`stretch` px) at a time. hp: a stretch's strength, gate: a
   // gate's. stones: what a stone of the airstrike's slot (a trebuchet) takes off a wall it lands on. press: how near a wall
   // the player has to press to mean it. setUp: seconds a thrower stands still before its first stone.
-  walls: { stretch: 60, hp: 700, gate: 900, stones: 260, press: 20, setUp: 2 },
+  // watch: how far the sentries on your own standing walls see, px.
+  walls: { stretch: 60, hp: 700, gate: 900, stones: 260, press: 20, setUp: 2, watch: 340 },
   // Minefields: `per` mines for every 10,000 square px (at least `min`). Anyone (either side, tanks too) who
   // comes within `trigger` px of a mine sets it off: a blast `radius` px wide doing `damage`. Men pick
   // routes round a minefield where they can (a step inside counts x`pathCost`), but go through if they must.

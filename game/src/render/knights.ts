@@ -288,6 +288,42 @@ function knightEnd(P: F.Pal, front: boolean, pose: Pose, stump: boolean) {
   limb([m * 3.6, -25.6], [m * 6.8, -23], 2.5, S); limb([m * 6.8, -23], [m * (down ? 5.8 : 7.2), -20.6], 2.3, S); F.ball(m * 3.6, -25.9, 2, S.col, S.ink, 0.6); F.ball(-m * 3.6, -25.9, 2, S.col, S.ink, 0.6)
 }
 
+/** A light rider: a bare horse, a padded coat, no shield, and a curved blade held out over its neck. */
+function outrider(P: F.Pal, view: F.View, pose: Pose, stump: boolean) {
+  const A = army(P), H = A.horse, C = A.cloth, run = pose === 'ready', out = run || pose === 'hit', c = g(), hat = A.charge === 'sun' ? hood : cap
+  const sabre = (a: P2, b: P2) => { const { p } = along(a, b); plate([a, p(-7, 1.6), p(-2.5, 1.2), b, p(-3, -0.6), p(-8, 0.2)], { col: A.steel.light, ink: A.steel.ink }, { shade: 0, width: 0.5 }); F.ball(a[0], a[1], 1.2, GOLD, '#24120a', 0.5) }
+  if (view !== 'side') {
+    const front = view === 'front', m = front ? -1 : 1
+    footing(A, 8, 4.4, 0); c.translate(0, -1.6)
+    for (const k of [-1, 1]) { horseLeg(A, [[k * 2.2, -10], [k * 2.6, -6], [k * 2.6, -2.6]], true); horseLeg(A, [[k * 3.4, -10], [k * 4, -5], [k * 4, run && k > 0 ? 1 : 0]], false) }
+    const arm = () => { limb([m * 3.4, -24.6], [m * 6.4, -22], 2.2, C); if (out) sabre([m * 7.4, -24], [m * (front ? 9 : 6), front ? -9 : -39]); else sabre([m * 6.8, -18.6], [m * 8.6, -4]); hand(A, m * 7, out ? -23.6 : -18.8) }
+    const rider = () => { plate([[-3.2, -26], [3.2, -26], [3.6, -23], [3, -16.4], [-3, -16.4], [-3.6, -23]], C); stroke([[-3.2, -19.6], [3.2, -19.6]], BELT, 1.2); for (const k of [-1, 1]) { limb([k * 2.8, -17.4], [k * 5.8, -13.6], 2.8, A.hose); limb([k * 5.8, -13.6], [k * 5.6, -8], 2.5, BOOT) } }
+    if (!front && out) arm()
+    plate([[-5.2, -14], [-3.6, -18], [3.6, -18], [5.2, -14], [4.6, -8.4], [-4.6, -8.4]], H); rider()
+    if (front) { plate([[-3, -12], [-2.6, -19.6], [2.6, -19.6], [3, -12]], H); for (const k of [-1, 1]) plate([[k * 2.2, -20], [k * 2.7, -23.4], [k * 1, -21.2]], H); plate([[-2.4, -20.6], [2.4, -20.6], [2.2, -15], [1.3, -10.4], [-1.3, -10.4], [-2.2, -15]], H); fill([[-0.7, -20], [0.7, -20], [0.4, -13], [-0.4, -13]], '#efe6d6') }
+    else plate([[-1.4, -16], [1.4, -16], [1.8, -9.4], [0.6, -5], [-1, -4.4], [-1.6, -9.6]], { col: H.deep, ink: H.ink })
+    head(hat, A, view, stump, 0, -28.4); if (front || !out) arm(); return
+  }
+  footing(A, 15, 4, 1); c.translate(0, -1.6)
+  plate(run ? [[-12, -15.6], [-17, -17], [-23, -14.6], [-18, -13.8], [-20, -11.2], [-14, -12.4]] : [[-12, -15.6], [-15.4, -14], [-16.4, -5], [-14.4, -6.4], [-13.6, -4.4], [-12.2, -10.4]], { col: H.deep, ink: H.ink })
+  const L: [P2[], boolean][] = run
+    ? [[[[-8, -9.6], [-14, -7], [-19, -4]], true], [[[7.6, -9.6], [14, -9.6], [19, -6.4]], true], [[[-9.4, -9.6], [-11, -4.6], [-16.6, -0.4]], false], [[[8.4, -9.6], [15, -6.6], [21.4, -3.4]], false]]
+    : [[[[-7.4, -9.6], [-9, -5], [-7.6, 0]], true], [[[6.6, -9.6], [7.6, -5], [7.6, 0]], true], [[[-10, -9.6], [-12, -5], [-10.8, 0]], false], [[[8.8, -9.6], [10.6, -5], [10, 0]], false]]
+  for (const [p, far] of L) horseLeg(A, p, far)
+  plate([[-12.6, -13], [-11, -16], [-5, -16.8], [3, -16], [8, -17.4], [10.6, -13], [9.6, -9.4], [3, -8], [-5, -8.4], [-11, -9]], H)
+  c.save(); c.translate(8, -15); c.rotate(run ? 0.24 : 0); c.translate(-8, 15)
+  plate([[4, -15.6], [7.4, -22], [10, -26.4], [13.2, -26.6], [16.6, -23.4], [19.8, -19.4], [19.2, -17.4], [16.6, -17.4], [13.4, -20], [12.4, -14], [10, -9.6]], H); plate([[9.4, -25.8], [9.8, -29.4], [11.8, -26.6]], H)
+  stroke([[9.6, -25.8], [6.8, -21.4], [4.2, -16.4]], H.deep, 2.2); stroke([[18.6, -18.4], [13.2, -21.6], [11, -24.8]], C.col, 1); c.restore()
+  plate([[-6.6, -16], [-5.6, -18.8], [3.4, -18.4], [4.2, -15.6], [3.4, -10.6], [-6, -11]], C, { shade: 0.2 }); trim([[-5.6, -11.8], [3, -11.4]], A.trim, 0.8)
+  c.save(); if (out) { c.translate(-1, -18); c.rotate(0.3); c.translate(1, 18) }
+  plate([[-3.2, -26], [1.8, -26.1], [2.6, -21.6], [3, -16.8], [0.8, -15.6], [-4.2, -16], [-3.8, -19.4]], C); stroke([[-3.4, -19.8], [2.6, -19.8]], BELT, 1.2); c.restore()
+  const lean = out ? 2.6 : 0
+  limb([-0.6, -17.6], [3.6, -13.6], 2.9, A.hose); limb([3.6, -13.6], [2.6, -8], 2.6, BOOT); limb([2.6, -7.8], [5, -7.5], 2, BOOT)
+  head(hat, A, view, stump, 0.4 + lean, -28.6)
+  if (out) { const hitting = pose === 'hit'; limb([1.6, -24], [6.2, -25.4], 2.3, C); limb([6.2, -25.4], [10.4, hitting ? -21 : -27], 2.1, C); sabre([10.8, hitting ? -20.6 : -27.2], hitting ? [25, -13] : [22, -39]); hand(A, 10.6, hitting ? -20.8 : -27) }
+  else { limb([-1.6, -24.4], [-3.4, -20.4], 2.3, C); limb([-3.4, -20.4], [-1, -18], 2.1, C); sabre([-0.4, -17.8], [-13, -9.6]); hand(A, -0.8, -18) }
+}
+
 // ---------- what flies off ----------
 const pieces = (h: Head, weapon: (A: Army) => void): Sculpt['chunk'] => (P, shape) => {
   const A = army(P)
@@ -302,6 +338,7 @@ export const KNIGHTS: Partial<Record<Hand, Sculpt>> = {
   pike: { body: pikeman, chunk: pieces(kettle, A => longPike(A, [-12, 0], [10, 0])), box: ON_FOOT, shadow: 1 },
   bow: { body: archer, chunk: pieces((A, v) => (A.charge === 'sun' ? hood : cap)(A, v), A => bowAt(A, 0, -9, 9, 2.6, null)), box: ON_FOOT, shadow: 1 },
   lance: { body: knight, chunk: pieces(helm, A => shield(A, 0, 0)), box: { side: 50, up: 60, down: 14 }, shadow: 2.1 },
+  sabre: { body: outrider, chunk: pieces((A, v) => (A.charge === 'sun' ? hood : cap)(A, v), A => blade(A, [-5, 0], [6, 0])), box: { side: 46, up: 46, down: 14 }, shadow: 1.8 },
 }
 
 /** A covered supply wagon behind a horse, wheels on the ground at y = 0. t: how far along it is (0 = standing). */

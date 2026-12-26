@@ -956,6 +956,7 @@ function pickedPane() {
     if ('w' in o) h += num('fw', 'Width', o.w, { min: 6 }) + num('fh', 'Height', o.h, { min: 6 })
     else h += num('fr', o.k === 'flak' ? 'Reach (red circle)' : 'Radius', o.r, { min: 4 })
     if (o.k === 'pill') h += `<div class="row"><label for="fcrew">Crew<small>${STATS.pillbox.crew} men who never leave it. MG: send a tank. Bazookas: pin them with MGs, then rush. Flamers burn out either.</small></label><select id="fcrew">${Object.entries(STATS.units).filter(([, u]) => u.armor !== 'armor').map(([k, u]) => `<option value="${k}" ${o.crew === k ? 'selected' : ''}>${u.name}</option>`).join('')}</select></div>`
+    if (o.k === 'palisade' || (o.k === 'pill' && Object.values(STATS.units).some(u => (u as { engine?: string }).engine))) h += `<div class="row"><label for="fown">The player's own<small>${o.k === 'pill' ? 'An empty tower for the player to man, instead of one with an enemy crew.' : o.gate ? 'It opens for the player and stays shut to the enemy, who comes with rams and catapults.' : "Part of the player's fort: the enemy has to break it."}</small></label><input type="checkbox" id="fown" ${o.own ? 'checked' : ''}></div>`
     if (o.k === 'pill') h += `<div class="row"><label for="fblow">Engineers can blow it up<small>Pick engineers and hold on it: it goes up with its crew.</small></label><input type="checkbox" id="fblow" ${o.blow ? 'checked' : ''}></div>`
     if (o.k === 'pill') h += `<div class="row"><label for="fslit">Fires out of its slit only<small>The crew only shoot south, out of the gun slit, ${Math.round(STATS.pillbox.arc * 180 / Math.PI)}° either side. Men coming from behind or the side are safe from it. Off: it fires all round.</small></label><input type="checkbox" id="fslit" ${o.slit ? 'checked' : ''}></div>`
     if (o.k === 'flak') h += `<p class="note">${STATS.flak.crew} olive riflemen work it. While one lives, each plane, supply drop or UAV called inside the circle is shot down ${Math.round(STATS.flak.shootDown * 100)}% of the time, and gunships take fire. Artillery still works. Shells, rockets or an engineer's charge wreck it; killing the crew silences it.</p>`
@@ -978,6 +979,7 @@ function pickedPane() {
     const fs = document.getElementById('fsecret') as HTMLInputElement | null
     fs?.addEventListener('change', () => { if (fs.checked) (o as any).secret = true; else delete (o as any).secret; changed(true); buildPane() })
     onNum('fmines', v => { if (v > 0) (o as any).n = Math.round(v); else delete (o as any).n }, true)
+    document.getElementById('fown')?.addEventListener('change', e => { const w = o as { own?: boolean }; if ((e.target as HTMLInputElement).checked) w.own = true; else delete w.own; changed(true); buildPane() })
     const fc = document.getElementById('fcrew') as HTMLSelectElement | null
     fc?.addEventListener('change', () => { (o as any).crew = fc.value; changed(true); buildPane() })
     onNum('fx', v => { o.x = v }, true); onNum('fy', v => { o.y = v }, true)

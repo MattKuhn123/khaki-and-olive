@@ -1350,7 +1350,7 @@ function renderSoundtrack() {
 /** The Intel file: a blueprint you can spin and zoom, its code name and the survey team's notes. Files open when their operation is won with all three medals. */
 function renderIntel() {
   if (ioView) { ioView.stop(); ioView = null }
-  const F = intelFile(MISSIONS, brass() ? () => ({ won: true, speed: 1, carnage: 1, thrift: 1 }) : bestOf), on = F.filter(r => r.unlocked).length
+  const F = intelFile(MISSIONS, playtest || brass() ? () => ({ won: true, speed: 1, carnage: 1, thrift: 1 }) : bestOf), on = F.filter(r => r.unlocked).length
   const cur = F.find(r => r.id === ioSel) ?? F.find(r => r.unlocked) ?? F[0]; ioSel = cur?.id ?? ''
   const medalName = (k: string) => ut('medals.' + k)
   const lockNote = (r: (typeof F)[number]) => { const n = r.from.replace(/^Operation\s+/i, ''); return r.won && r.missing.length ? ut('intel.lockedLeft', { name: n, list: r.missing.map(medalName).join(', ') }) : ut('intel.locked', { name: n }) }
@@ -1359,6 +1359,7 @@ function renderIntel() {
     : `<div class="iobody"><div class="iowrap iosealed"><span>${ut('intel.sealed')}</span></div><div class="iotext"><h3 class="stencil ioname">${ut('intel.sealed')}</h3><p class="ioguess">${lockNote(cur)}</p></div></div>`
   $('msSheet').innerHTML = `<div class="iohead"><h2 class="stencil camp-h">${ut('intel.title')}</h2><span class="camp-line">${ut('intel.count', { on, n: F.length })}</span></div>`
     + `<div class="iochips">${F.map(r => `<button type="button" class="iochip${r.id === ioSel ? ' on' : ''}${r.unlocked ? '' : ' locked'}" data-id="${r.id}">${r.unlocked ? r.intel.name.replace(/^Object\s+/i, '') : '🔒'}</button>`).join('')}</div>` + body
+  { const row = $('msSheet').querySelector<HTMLElement>('.iochips'), on = row?.querySelector<HTMLElement>('.on'); if (row && on) row.scrollLeft = on.offsetLeft - row.offsetLeft - (row.clientWidth - on.offsetWidth) / 2 }
   $('msSheet').querySelectorAll<HTMLElement>('.iochip').forEach(b => b.addEventListener('click', () => { ioSel = b.dataset.id!; renderIntel() }))
   if (cur?.unlocked) { ioView = mountBlueprint($('ioView') as HTMLCanvasElement, partsToSegments(cur.intel.parts)); $('ioReset').addEventListener('click', () => ioView?.reset()) }
 }

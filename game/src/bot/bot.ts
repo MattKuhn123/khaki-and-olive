@@ -155,9 +155,13 @@ export class Bot {
       } else {
         // hold what we have: share the squads out over the objectives (or the base), specials to the hottest
         const hold = objs.length ? objs : [base]
-        rifles.forEach((q, i) => { const p = hold[i % hold.length]; this.order(q, 'defend', p.x, p.y) })
         const hot = hold.slice().sort((a, b) => threatAt(b) - threatAt(a))[0]
-        specials.forEach(q => this.order(q, threatAt(hot, 200) ? 'attack' : 'defend', hot.x, hot.y))
+        // before our own walls: whoever is fast rides out at their engines, with a rifle squad behind
+        const engine = s.walls.some(w => w.own) ? near(base, known.filter(e => rowOf(e.e.kind).engine)) : undefined
+        const out: Squad[] = engine ? [...specials.filter(q => s.aliveOf(q).some(u => rowOf(u.kind).speed > 50)), ...rifles.slice(0, 1)] : []
+        for (const q of out) this.order(q, 'attack', engine!.x, engine!.y)
+        rifles.forEach((q, i) => { if (out.includes(q)) return; const p = hold[i % hold.length]; this.order(q, 'defend', p.x, p.y) })
+        specials.filter(q => !out.includes(q)).forEach(q => this.order(q, threatAt(hot, 200) ? 'attack' : 'defend', hot.x, hot.y))
         goal = hot
       }
     }
@@ -172,7 +176,7 @@ export class Bot {
   private siege(engines: Squad[], men: Squad[], base: { x: number; y: number }, goal: { x: number; y: number } | null): boolean {
     const s = this.sim
     if (goal) s.world.findPath(base.x, base.y, goal.x, goal.y, 'aggressive')
-    const shut = !!goal && !s.world.pathFound, gate = s.walls.find(w => w.gate && !w.down)
+    const shut = !!goal && !s.world.pathFound, gate = s.walls.find(w => w.gate && !w.own && !w.down)
     if (!shut || !gate) return false
     const g = wallMid(gate), d = Math.hypot(base.x - g.x, base.y - g.y) || 1, at = { x: g.x + ((base.x - g.x) / d) * 120, y: g.y + ((base.y - g.y) / d) * 120 }
     for (const q of engines) if (q.order.wall !== gate.id) orders.spot(s, q, g.x, g.y, 60, undefined, true)

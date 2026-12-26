@@ -22,25 +22,27 @@ export function stretches(o: Palisade): Palisade[] {
 }
 /** Every stretch of wall and every gate on the map. */
 export function buildWalls(sim: Sim): Wall[] {
-  return sim.world.ob.filter(o => o.k === 'palisade').map((ob, i) => { const hp = ob.gate ? STATS.walls.gate : STATS.walls.hp; return { id: i + 1, ob, gate: !!ob.gate, hp, max: hp, down: false, hitAt: -99 } })
+  return sim.world.ob.filter(o => o.k === 'palisade').map((ob, i) => { const hp = ob.gate ? STATS.walls.gate : STATS.walls.hp; return { id: i + 1, ob, gate: !!ob.gate, own: !!ob.own, hp, max: hp, down: false, hitAt: -99 } })
 }
 const mid = (l: Pt[]) => ({ x: l.reduce((a, p) => a + p.x, 0) / l.length, y: l.reduce((a, p) => a + p.y, 0) / l.length })
 export const wallMid = (w: Wall): Pt => ({ x: w.ob.x + w.ob.w / 2, y: w.ob.y + w.ob.h / 2 })
 /** How far p is from the face of a wall. */
 export const wallDist = (w: Wall, p: Pt) => Math.hypot(Math.max(w.ob.x - p.x, 0, p.x - w.ob.x - w.ob.w), Math.max(w.ob.y - p.y, 0, p.y - w.ob.y - w.ob.h))
 /** The standing wall nearest to p, within `pad` px of it. */
-export function wallAt(sim: Sim, p: Pt, pad: number): Wall | null {
+export function wallAt(sim: Sim, p: Pt, pad: number, by?: Unit['side']): Wall | null {
   let best: Wall | null = null, bd = pad
-  for (const w of sim.walls) { if (w.down) continue; const d = wallDist(w, p); if (d <= bd) { bd = d; best = w } }
+  for (const w of sim.walls) { if (w.down || (by && !foeWall(w, by))) continue; const d = wallDist(w, p); if (d <= bd) { bd = d; best = w } }
   return best
 }
+/** Is it a wall this side wants down? Nobody breaks his own. */
+export const foeWall = (w: Wall, side: Unit['side']) => w.own === (side === 'olive')
 /** Is there a way in: has any of the wall round it come down? */
 export const breached = (sim: Sim) => sim.walls.some(w => w.down)
 /** Does a standing wall run between a and b? */
 export const wallBetween = (sim: Sim, a: Pt, b: Pt) => sim.walls.some(w => !w.down && segRect(a.x, a.y, b.x, b.y, w.ob.x, w.ob.y, w.ob.x + w.ob.w, w.ob.y + w.ob.h))
 
 /** What he does to a wall: the damage of one blow or stone, 0 if he can do nothing to this one. */
-const harm = (u: Unit, w: Wall) => (w.gate || rowOf(u.kind).engine ? STATS.weapons[u.weapon]?.wall ?? 0 : 0)
+const harm = (u: Unit, w: Wall) => (foeWall(w, u.side) && (w.gate || rowOf(u.kind).engine) ? STATS.weapons[u.weapon]?.wall ?? 0 : 0)
 const engineOf = (u: Unit) => rowOf(u.kind).engine
 /** Can anyone in the squad break this wall? */
 export const canBreak = (sim: Sim, sq: Squad, w: Wall) => sim.aliveOf(sq).some(m => harm(m, w) > 0)
@@ -92,8 +94,8 @@ export function orderWall(sim: Sim, sq: Squad, w: Wall, quiet = false): boolean 
 /** What an engine left to itself goes for. */
 function ownAim(sim: Sim, s: Unit): Wall | Unit | null {
   const W = STATS.weapons[s.weapon]
-  if (engineOf(s) === 'ram') return wallAt(sim, s, 40)
-  if (s.side === 'khaki' && !breached(sim)) { const w = wallAt(sim, s, W.range); if (w) return w }
+  if (engineOf(s) === 'ram') return wallAt(sim, s, 40, s.side)
+  if (!breached(sim)) { const w = wallAt(sim, s, W.range, s.side); if (w) return w }
   const near = W.near ?? 0; let best: Unit | null = null, bs = Infinity
   for (const e of s.side === 'khaki' ? sim.visK : sim.visO) {
     if (!e.alive) continue
@@ -122,8 +124,8 @@ export function siegeTick(sim: Sim, s: Unit, dt: number): boolean {
   return true
 }
 /** A stone comes down at p: the wall it lands on takes all of it, one close by half. */
-export function stoneOnWalls(sim: Sim, p: Pt, r: number, dmg: number) {
-  for (const w of sim.walls) { if (w.down) continue; const d = wallDist(w, p); if (d < 12) hitWall(sim, w, dmg, 'khaki', true); else if (d < r) hitWall(sim, w, dmg * 0.4, 'khaki', false) }
+export function stoneOnWalls(sim: Sim, p: Pt, r: number, dmg: number, side: Unit['side']) {
+  for (const w of sim.walls) { if (w.down || !foeWall(w, side)) continue; const d = wallDist(w, p); if (d < 12) hitWall(sim, w, dmg, side, true); else if (d < r) hitWall(sim, w, dmg * 0.4, side, false) }
 }
 export function hitWall(sim: Sim, w: Wall, dmg: number, side: Unit['side'], big: boolean, by?: Unit) {
   if (w.down) return
@@ -136,7 +138,26 @@ export function hitWall(sim: Sim, w: Wall, dmg: number, side: Unit['side'], big:
   if (side === 'khaki') {
     sim.callout(m.x, m.y - 20, w.gate ? LINES.siege.gateDown : LINES.siege.breach, '#f3e3a6')
     if (first || w.gate) sim.radio('HQ', w.gate ? LINES.siege.gateOpen : LINES.siege.wayIn, { kind: 'good' })
+  } else {
+    sim.callout(m.x, m.y - 20, w.gate ? LINES.siege.gateDown : LINES.siege.breach, '#e27a3b')
+    if (first || w.gate) sim.radio('HQ', w.gate ? LINES.siege.gateLost : LINES.siege.wallLost, { kind: 'loss' })
   }
   // whoever was sent to break it stands by for the next order where he is
   for (const q of sim.squads) if (q.order.wall === w.id) { q.order.wall = undefined; const al = sim.aliveOf(q); if (al.length) { const k = mid(al); q.order.x = k.x; q.order.y = k.y } }
+}
+
+/** The enemy before the player's own walls, about once a second. Rams go for the gates and throwers for the wall, one after
+ *  another; until something gives, swordsmen hack at the nearest gate. The moment there is a way in, everybody goes for it. */
+export function besiege(sim: Sim) {
+  if (!sim.walls.some(w => w.own)) return
+  const up = sim.walls.filter(w => w.own && !w.down), open = up.length < sim.walls.length
+  for (const sq of sim.squads) {
+    if (sq.side !== 'olive' || sq.ai !== 'assault') continue
+    const al = sim.aliveOf(sq); if (!al.length || sq.order.wall) continue
+    const c = mid(al), eng = engineOf(al[0]), near = (l: Wall[]) => l.reduce<Wall | null>((a, w) => (!a || wallDist(w, c) < wallDist(a, c) ? w : a), null)
+    if (eng) { const w = eng === 'ram' ? near(up.filter(o => o.gate)) ?? near(up) : near(up); if (w && (!open || wallDist(w, c) < 420)) orderWall(sim, sq, w, true); continue }
+    if (open) { if (!sq.stormed) { sq.stormed = true; const p = sim.waveTarget(); sim.issue(sq, 'attack', p.x, p.y, true, null, { sector: null }) } continue }
+    if (al.some(m => m.target)) continue
+    const g = near(up.filter(o => o.gate)); if (g && wallDist(g, c) < 260 && canBreak(sim, sq, g)) orderWall(sim, sq, g, true)
+  }
 }

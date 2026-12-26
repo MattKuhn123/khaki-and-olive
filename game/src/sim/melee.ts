@@ -5,6 +5,7 @@
 //   arrow  loosed on the spot, comes down a moment later: it harms its man, or stands in the ground beside him.
 import { behaviourOf, STATS } from '../data/stats'
 import type { Pt } from './geom'
+import { pullsBack } from './pull-back'
 import type { Sim } from './sim'
 import { wallBetween } from './siege'
 import type { Arrow, Unit } from './types'
@@ -33,6 +34,7 @@ function openWay(sim: Sim, a: Pt, b: Pt, heavy: boolean) {
 function goesFor(sim: Sim, s: Unit, t: Unit) {
   const W = STATS.weapons[s.weapon], o = s.squad.order, k = s.attacker === t && sim.t - s.lastShotAt < 3 ? 2 : 1
   if (o.target === t && o.type !== 'escort') return true
+  if (pullsBack(s, t)) return false
   if (s.path) return away(s, t) < (W.notice ?? W.range) * k
   // the enemy never stands and stares: with nobody giving it orders, two waiting squads would face each other for ever
   if (s.side === 'olive' && away(s, t) < FOE_LEASH) return true
@@ -90,7 +92,7 @@ export function meleeMove(sim: Sim, s: Unit, dt: number, was = false): boolean {
 /** He strikes at t, within reach. */
 export function blow(sim: Sim, s: Unit, t: Unit) {
   const W = STATS.weapons[s.weapon], C = W.charge
-  const charge = !!C && (s.run ?? 0) >= C.after && !STATS.weapons[t.weapon].braced
+  const charge = !!C && (s.run ?? 0) >= C.after && !STATS.weapons[t.weapon]?.braced
   const hit = charge || sim.rand() < (W.accuracy ?? 1) * (1 - STATS.suppressedAccuracy * s.supp)
   s.cool = W.cooldown * sim.R(0.85, 1.2); s.run = 0
   sim.emit({ e: 'blow', x: (s.x + t.x) / 2, y: (s.y + t.y) / 2, side: s.side, weapon: s.weapon, hit, ...(charge ? { charge } : {}) })

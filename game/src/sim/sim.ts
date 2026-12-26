@@ -6,13 +6,13 @@ import { behaviourOf, rowOf, STATS, type Behaviour, type OrderType, type PowerId
 import { line as fillLine, LINES, ORDER_ACK, REQUEST_LINES, SECTOR_LINES } from '../data/lines'
 import { fill, POWERS } from '../data/powers'
 import type { MissionDef } from '../missions/types'
-import { angleDiff, clamp, dist, mulberry32, type Pt } from './geom'
+import { angleDiff, clamp, dist, mulberry32, segRect, type Pt } from './geom'
 import { World } from './world'
 import { clampToSector, gridFor, inSector, sectorAt, sectorCenter, sectorName, sectorRect, type Grid, type Sector } from './sectors'
 import { nearestIn, partAt, partRects, sectorParts, type Parts } from './sector-parts'
 import { Script } from '../missions/triggers'
 import type { Logged } from './replay'
-import { buildWalls, breached, canBreak, orderWall, siegeTick, stoneOnWalls, wallAt, wallBetween } from './siege'
+import { besiege, buildWalls, breached, canBreak, orderWall, siegeTick, stoneOnWalls, wallAt, wallBetween, wallDist } from './siege'
 import { buildJobs, jobsTick, orderJob } from './jobs'
 import { pickupsTick, squadDown, vehicleDown } from './pickups'
 import { dropShotDown, flakBlast, flakPlane, flakTick, manEmplacements, type Flak } from './emplacements'
@@ -22,6 +22,7 @@ import type { Wall,
   Activity, Arrow, Heli, Job, RifleState, SectorGoal, Shell, Side, SimEvent, Slot, Smoke, SpecialState, Squad, Stance, SupportRequest, Transport, Trouble, Uav, Unit,
 } from './types'
 import { POWER_STYLES } from '../data/power-styles'
+import { pullsBack } from './pull-back'
 import { arrowsTick, blow, handToHand, loose, meleeMove, vsOf } from './melee'
 import { callStyled, domeCovers, domeRoof, domeStop, frozen, podLand, stylesTick, type Dome, type Emp, type Sweep, type Turret } from './power-styles'
 
@@ -283,7 +284,7 @@ export class Sim {
    *  on the radio. With no `face`, they look toward the nearest known enemy, else the way they were walking. */
   spotOrder(sq: Squad, x: number, y: number, r: number, face?: number, quiet = false) {
     const alive = this.aliveOf(sq); if (!alive.length) return
-    if (this.walls.length) { const w = wallAt(this, { x, y }, STATS.walls.press); if (w && canBreak(this, sq, w) && orderWall(this, sq, w, quiet)) return }
+    if (this.walls.length) { const w = wallAt(this, { x, y }, STATS.walls.press, 'khaki'); if (w && canBreak(this, sq, w) && orderWall(this, sq, w, quiet)) return }
     const S = STATS.spot, p = this.world.openPoint(clamp(x, 12, this.W - 12), clamp(y, 12, this.H - 12))
     const rad = clamp(r, S.minRadius, S.maxRadius), c = centroid(alive)
     let f = face
@@ -458,11 +459,22 @@ export class Sim {
     if (sq.side === 'khaki' && !quiet) { this.emit({ e: 'radio', from: sq.name, text: ORDER_ACK.flank, cmd: true }); this.emit({ e: 'orderFlash', x: best.x, y: best.y }) }
     return true
   }
+  /** The men a squad drawn on the map really fields: STATS.regiment for each one listed, the extra ones standing round them. */
+  muster(spots: Pt[], kinds: UnitKind[]): { spots: Pt[]; kinds: UnitKind[] } {
+    const k = STATS.regiment, foot = kinds.filter(x => x !== 'truck' && !rowOf(x).engine)
+    if (k <= 1 || !foot.length) return { spots, kinds }
+    const out = { spots: [...spots], kinds: [...kinds] }, c = centroid(spots), extra = Math.round(foot.length * k) - foot.length
+    for (let i = 0, ring = 1; i < extra; ring++) {
+      const n = Math.min(extra - i, 8 * ring), r = 26 + 20 * ring
+      for (let j = 0; j < n; j++, i++) { const a = (j / n) * Math.PI * 2, p = this.world.openPoint(c.x + Math.cos(a) * r, c.y + Math.sin(a) * r), shut = this.walls.some(w => segRect(c.x, c.y, p.x, p.y, w.ob.x, w.ob.y, w.ob.x + w.ob.w, w.ob.y + w.ob.h)); out.spots.push(shut ? spots[i % spots.length] : p); out.kinds.push(foot[i % foot.length]) }
+    }
+    return out
+  }
   /** Send one man to a spot of his own. post: it is his place now; without it he goes back to his place when it's quiet. */
   sendMan(m: Unit, p: Pt, post = true) { if (post) m.post = p; this.setPath(m, p, m.squad.order.stance) }
   private setPath(m: Unit, p: Pt, st: Stance) { this.world.buildDanger(this.knownEnemies(m.side), st); m.path = this.world.findPath(m.x, m.y, p.x, p.y, st, m.armored, m.side); m.pi = 0; m.spot = p }
   formation(x: number, y: number, n: number, dx: number, dy: number, sp = 20) {
-    const px = -dy, py = dx, per = Math.min(n, 4), out: Pt[] = []
+    const px = -dy, py = dx, per = STATS.regiment > 1 && n > 8 ? Math.ceil(Math.sqrt(n * 2)) : Math.min(n, 4), out: Pt[] = []
     for (let i = 0; i < n; i++) {
       const row = Math.floor(i / per), col = i % per, rowN = Math.min(per, n - row * per), off = (col - (rowN - 1) / 2) * sp
       out.push(this.world.openPoint(x + px * off - dx * row * sp, y + py * off - dy * row * sp))
@@ -612,7 +624,7 @@ export class Sim {
     const S = STATS.specials[id], st = this.specials[id]
     st.readyAt = this.t + S.cooldown; st.called++; this.stats.specialsCalled++
     const men = S.men as UnitKind[]
-    const spots = men.map((_, i) => this.world.openPoint(cp.x - 10 + i * 20 + this.R(-4, 4), cp.y + this.R(-6, 6)))
+    const spots = men.map((_, i) => this.world.openPoint(cp.x - 10 + (i % 6) * 20 + this.R(-4, 4), cp.y + Math.floor(i / 6) * 20 + this.R(-6, 6)))
     const sq = this.makeSquad('khaki', 'special', `${S.short} ${st.called}`, S.short[0].toUpperCase() + st.called, spots, men, { special: id, home: this.mission.anchors.rally })
     sq.calledAt = this.t
     this.renumber()
@@ -750,7 +762,7 @@ export class Sim {
     for (const p of this.m80.splice(0, 6)) { this.emit({ e: 'explosion', x: p.x, y: p.y, r: CHEAT.m80Radius, small: true }); this.explode(p.x, p.y, CHEAT.m80Radius, CHEAT.m80Damage, null, 0.5, undefined, true) }
     this.planesTick(dt); this.helisTick(dt); flakTick(this, dt); this.shellsTick(); this.powersTick(dt); this.transportsTick(dt); this.requestsTick(dt); pickupsTick(this); stylesTick(this, dt); if (this.arrows.length) arrowsTick(this)
     // forget dead special squads' units to keep loops short
-    if (Math.floor(this.t) !== Math.floor(this.t - dt)) this.cleanup()
+    if (Math.floor(this.t) !== Math.floor(this.t - dt)) { this.cleanup(); if (this.walls.length) besiege(this) }
     if (!this.over) { const r = this.mission.checkEnd(this); if (r) this.end(r) }
   }
   end(result: 'win' | 'lose') { if (this.over) return; this.over = { result, t: this.t }; this.emit({ e: 'end', result }) }
@@ -805,7 +817,7 @@ export class Sim {
     const prev = new Set(this.visK); this.visK.clear(); this.visO.clear()
     const pass = (viewers: Unit[], targets: Unit[], set: Set<Unit>, map: Map<number, SeenRecord>, reveal: boolean, khakiView: boolean) => {
       for (const e of targets) {
-        let seen = reveal || (khakiView && (this.uavs.some(u => (e.x - u.x) ** 2 + (e.y - u.y) ** 2 < this.scanned(u) ** 2) || this.turrets.some(g => g.down && (e.x - g.x) ** 2 + (e.y - g.y) ** 2 < POWER_STYLES.heli!.range ** 2) || this.helis.some(h => h.state === 'hover' && (e.x - h.c.x) ** 2 + (e.y - h.c.y) ** 2 < STATS.powers.heli.radius ** 2)))
+        let seen = reveal || (khakiView && this.walls.length > 0 && this.walls.some(w => w.own && !w.down && wallDist(w, e) < STATS.walls.watch && !this.inSmoke(e))) || (khakiView && (this.uavs.some(u => (e.x - u.x) ** 2 + (e.y - u.y) ** 2 < this.scanned(u) ** 2) || this.turrets.some(g => g.down && (e.x - g.x) ** 2 + (e.y - g.y) ** 2 < POWER_STYLES.heli!.range ** 2) || this.helis.some(h => h.state === 'hover' && (e.x - h.c.x) ** 2 + (e.y - h.c.y) ** 2 < STATS.powers.heli.radius ** 2)))
         if (!seen) {
           const cf = this.concealOf(e)
           for (const u of viewers) {
@@ -869,7 +881,7 @@ export class Sim {
   private pickTarget(s: Unit) {
     const vis = s.side === 'khaki' ? this.visK : this.visO
     if (rowOf(s.kind).engine) return null // siege engines pick their own aim (siege.ts)
-    const shutOut = this.walls.length > 0 && handToHand(s) && !breached(this)
+    const shutOut = this.walls.length > 0 && handToHand(s) && (!breached(this) || (s.side === 'khaki' && this.walls[0].own)) // your own men don't run out after them unless you say so
     let best: Unit | null = null, bs = 1e9
     const r = this.rangeOf(s) * bh(s).sightReach // flamers chase what they see
     // a pillbox crew that fires only out of its front slit sees nothing to shoot behind or beside it
@@ -885,6 +897,7 @@ export class Sim {
       if (o.target === e && o.type !== 'escort') sc -= 300
       if (o.type === 'escort' && o.target) sc += dist(e, o.target) * 0.4
       if (s.attacker === e && this.t - s.lastShotAt < 3) sc -= 60
+      if (d < (STATS.weapons[e.weapon]?.scatters ?? 0) && bh(s).travel === 'arrow') sc -= 400 // a rider in among the archers
       if (sc < bs && this.los(s, e)) { bs = sc; best = e }
     }
     return best
@@ -930,6 +943,8 @@ export class Sim {
     // flankers keep quiet and keep moving until they reach their spot
     if (fire && o.type === 'flank' && s.path && !comp && d > 60) { fire = false; s.holding = true }
     if (s.stay) s.path = null
+    // sent away from the fight: a man who'd have to stop to shoot doesn't, and goes
+    if (fire && W.setup && pullsBack(s, s.target!)) fire = false
     let halt = false
     if (s.path) {
       if (fire && o.stance === 'cautious' && o.type !== 'flank' && !o.job) halt = true // flankers and engineers on their way to a job shoot on the move
@@ -1180,9 +1195,9 @@ export class Sim {
     if (khaki) {
       const left = this.aliveOf(sq).length
       if (sq.role === 'ally') { if (left === 0) this.radio('HQ', fillLine(LINES.command.lostAlly, { squad: sq.name }), { kind: 'loss' }) }
-      else if (sq.role === 'special') { if (left === 0) this.radio('HQ', fillLine(LINES.command.lostSpecial, { squad: sq.name }), { kind: 'loss' }); else this.say(sq, 'down', fillLine(LINES.squad.lostOne, { n: left }), 3) }
+      else if (sq.role === 'special') { if (left === 0) this.radio('HQ', fillLine(LINES.command.lostSpecial, { squad: sq.name }), { kind: 'loss' }); else this.say(sq, 'down', fillLine(LINES.squad.lostOne, { n: left }), 3 * STATS.regiment) }
       else if (left === 0) { this.stats.squadsWiped++; this.radio('HQ', fillLine(LINES.command.lostRifles, { squad: sq.name }), { kind: 'loss' }) }
-      else this.say(sq, 'down', fillLine(how === 'burst' ? LINES.squad.shellHit : how === 'burn' ? LINES.squad.burning : LINES.squad.manDown, { n: left }), 3)
+      else this.say(sq, 'down', fillLine(how === 'burst' ? LINES.squad.shellHit : how === 'burn' ? LINES.squad.burning : LINES.squad.manDown, { n: left }), 3 * STATS.regiment)
     }
   }
   explode(x: number, y: number, r: number, dmg: number, run: BlastRun | null, armorMult = 0.5, side?: Side, small = false) {
@@ -1503,7 +1518,7 @@ export class Sim {
       if (sh.napalm) this.napalmLand(sh.x, sh.y)
       else if (!sh.run && this.domes.length && domeRoof(this, sh)) { this.emit({ e: 'block', x: sh.x, y: sh.y }); this.emit({ e: 'explosion', x: sh.x, y: sh.y, r: 20, small: true, air: true }) }
       else this.explode(sh.x, sh.y, sh.r ?? STATS.explosion.radius, sh.dmg ?? STATS.explosion.damage, sh.run ?? null, 0.5, sh.side ?? (sh.run ? 'khaki' : 'olive'))
-      if (sh.wall && this.walls.length && sh.side !== 'olive') stoneOnWalls(this, sh, sh.r ?? STATS.explosion.radius, sh.wall)
+      if (sh.wall && this.walls.length) stoneOnWalls(this, sh, sh.r ?? STATS.explosion.radius, sh.wall, sh.side ?? 'khaki')
     }
     this.shells = this.shells.filter(s => !s.done)
   }
@@ -1608,9 +1623,10 @@ export class Sim {
 
   // ---------------- physics ----------------
   private physics() {
-    const al = this.units.filter(s => s.alive), size = al.map(s => rowOf(s.kind).size * this.scaleOf(s))
+    const al = this.units.filter(s => s.alive), size = al.map(s => rowOf(s.kind).size * this.scaleOf(s)), far = 2 * Math.max(0, ...size)
     for (let i = 0; i < al.length; i++) for (let j = i + 1; j < al.length; j++) {
-      const a = al[i], b = al[j], dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy
+      const a = al[i], b = al[j], dx = b.x - a.x; if (dx > far || dx < -far) continue
+      const dy = b.y - a.y, d2 = dx * dx + dy * dy
       const md = size[i] + size[j]
       if (d2 < md * md) {
         // men trading blows stand their ground: whoever runs into them goes round (two of them only part if one stands on the other)

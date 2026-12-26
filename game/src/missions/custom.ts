@@ -272,7 +272,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     const at = E[w.from] ?? E[0] ?? { x: sim.W / 2, y: 15 }
     const goal = st.do.k === 'goal'
     // only what can get from the entry to the fight comes: blow the bridges and the far bank's armor stays there
-    const tp0 = aim(sim, at), cut = (heavy: boolean) => { sim.world.findPath(at.x, at.y, tp0.x, tp0.y, 'aggressive', heavy, 'olive'); return !sim.world.pathFound }
+    const tp0 = aim(sim, at), shut = sim.walls.some(w => w.own && !w.down), cut = (heavy: boolean) => { if (shut) return false; sim.world.findPath(at.x, at.y, tp0.x, tp0.y, 'aggressive', heavy, 'olive'); return !sim.world.pathFound }
     let men = forceMen(w)
     const noTanks = waveArmor(men).length > 0 && cut(true), noMen = waveKinds(men).length > 0 && cut(false)
     if (noTanks || noMen) {
@@ -297,7 +297,8 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       for (let k = 0; k < kinds.length; k += per) groups.push(kinds.slice(k, k + per))
       groups.forEach((g, gi) => {
         const pts = g.map((_, k) => sim.world.openPoint(at.x + inX * (gi * 40 + (k % 3) * 16) + (inX ? 0 : ((k % 3) - 1) * 18 + (gi % 2 ? 50 : 0)), at.y + inY * (gi * 40 + Math.floor(k / 3) * 16) + (inY ? 0 : ((k % 3) - 1) * 18)))
-        add(sim.makeSquad('olive', 'olive', `Olive wave ${n}`, 'X', pts, g, { ai: 'assault' }))
+        const full = sim.muster(pts, g)
+        add(sim.makeSquad('olive', 'olive', `Olive wave ${n}`, 'X', full.spots, full.kinds, { ai: 'assault' }))
       })
     }
     armor.forEach((kind, k) => add(sim.makeSquad('olive', 'olive', `Olive armor ${n}`, 'X', [sim.world.openPoint(at.x + inX * (30 + k * 50), at.y + inY * (30 + k * 50) + (inY ? 0 : k * 40))], [kind], { ai: 'assault' })))

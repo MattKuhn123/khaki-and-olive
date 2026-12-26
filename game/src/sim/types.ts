@@ -80,6 +80,8 @@ export interface Squad {
   act?: Activity
   /** a cut-off ally: holds where it is until your men reach it */
   cutOff?: boolean
+  /** the enemy before your walls: sent in through the first gap (src/sim/siege.ts) */
+  stormed?: boolean
   /** an ally carrying bazookas that has gone after olive armor (src/missions/allies.ts) */
   hunting?: boolean
   /** an ally whose tank hunt is over, walking off the map to leave (src/missions/allies.ts) */
@@ -175,7 +177,7 @@ export interface RifleState { readyAt: number; called: number }
  *  big it is (for pressing on it); a crossing runs along a river at angle a. */
 export type JobKind = 'blowBridge' | 'blowBld' | 'gate' | 'rebuild' | 'mines' | 'cut' | 'traps'
 /** A stretch of a fort's wall, or its gate (src/sim/siege.ts). */
-export interface Wall { id: number; ob: Obstacle; gate: boolean; hp: number; max: number; down: boolean; downAt?: number; hitAt: number }
+export interface Wall { id: number; ob: Obstacle; gate: boolean; own: boolean; hp: number; max: number; down: boolean; downAt?: number; hitAt: number }
 export interface Job {
   id: number; k: JobKind; name: string
   x: number; y: number; r: number; a: number

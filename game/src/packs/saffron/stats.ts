@@ -25,7 +25,7 @@ export type Body = 'infantry' | 'tank'
 /** The weapon in a soldier's hands and how he holds it. rifle: kneels to fire. mg: lies prone to fire. bazooka: kneels with a tube.
  *  flame: tanks on the back, fires standing. engineer: shovel over the shoulder, kneels to dig and hammer on a job.
  *  sword, pike, bow, lance (a rider on his horse): only a pack that sculpts them has these (data/sculpts.ts). */
-export type Hand = 'rifle' | 'mg' | 'bazooka' | 'flame' | 'engineer' | 'sword' | 'pike' | 'bow' | 'lance' | 'ram' | 'catapult'
+export type Hand = 'rifle' | 'mg' | 'bazooka' | 'flame' | 'engineer' | 'sword' | 'pike' | 'bow' | 'lance' | 'sabre' | 'ram' | 'catapult'
 export type Posture = 'stand' | 'kneel' | 'prone'
 export interface UnitRow {
   name: string; hp: number; speed: number; sight: number; weapon: string; armor: 'soft' | 'armor'; size: number; profile: number
@@ -69,6 +69,8 @@ export interface Weapon {
   charge?: { after: number; mult: number }
   /** blade: a charge gains nothing against a man holding this */
   braced?: boolean
+  /** a rider's: an archer with him this close (px) has eyes for nobody else, so a charge breaks up a volley */
+  scatters?: number
   /** arrow: how fast it flies, px a second */
   flight?: number
   /** what a blow or a stone takes off a wall. Men with blades only hurt gates; siege engines break any stretch. */
@@ -114,16 +116,19 @@ export const STATS = {
   // gunners lie prone, so they are smaller targets). size: body radius; units
   // can't stand closer together than their two sizes added up.
   units: {
-    rifle:   { name: 'Man-at-arms', hp: 100, speed: 30, sight: 195, weapon: 'sword', armor: 'soft', size: 5, profile: 0.85, body: 'infantry', carry: 'sword', plural: 'men-at-arms' },
-    mg:      { name: 'Archer',      hp: 90,  speed: 28, sight: 235, weapon: 'bow',   armor: 'soft', size: 5, profile: 1.05, body: 'infantry', carry: 'bow', plural: 'archers', spotted: 'Archers in {s}, my lord. Ride them down!', callout: 'ARCHERS' },
-    bazooka: { name: 'Pikeman',     hp: 120, speed: 25, sight: 195, weapon: 'pike',  armor: 'soft', size: 5, profile: 1.1, body: 'infantry', carry: 'pike', plural: 'pikemen', spotted: 'Pikes in {s}, my lord. Leave them to the archers!', callout: 'PIKES' },
-    tank:    { name: 'Knight',      hp: 245, speed: 56, sight: 215, weapon: 'lance', armor: 'soft', size: 9, profile: 1, body: 'infantry', carry: 'lance', plural: 'knights', spotted: 'Riders in {s}, my lord! Bring up the pikes!', callout: 'KNIGHTS' },
+    rifle:   { name: 'Man-at-arms', hp: 100, speed: 24, sight: 195, weapon: 'sword', armor: 'soft', size: 5, profile: 0.85, body: 'infantry', carry: 'sword', plural: 'men-at-arms' },
+    mg:      { name: 'Archer',      hp: 90,  speed: 22, sight: 235, weapon: 'bow',   armor: 'soft', size: 5, profile: 1.05, body: 'infantry', carry: 'bow', plural: 'archers', spotted: 'Archers in {s}, my lord. Ride them down!', callout: 'ARCHERS' },
+    bazooka: { name: 'Pikeman',     hp: 120, speed: 20, sight: 195, weapon: 'pike',  armor: 'soft', size: 5, profile: 1.1, body: 'infantry', carry: 'pike', plural: 'pikemen', spotted: 'Pikes in {s}, my lord. Leave them to the archers!', callout: 'PIKES' },
+    tank:    { name: 'Knight',      hp: 245, speed: 45, sight: 215, weapon: 'lance', armor: 'soft', size: 9, profile: 1, body: 'infantry', carry: 'lance', plural: 'knights', spotted: 'Riders in {s}, my lord! Bring up the pikes!', callout: 'KNIGHTS' },
+    // Light horse: fast and thinly clad. They ride down archers and wreck siege engines, and lose to anyone who stands his ground.
+    horse:   { name: 'Light rider', hp: 130, speed: 60, sight: 250, weapon: 'sabre', armor: 'soft', size: 8, profile: 0.95, body: 'infantry', carry: 'sabre', plural: 'light horse', spotted: 'Light horse in {s}, my lord. Pikes and swords will stop them!', callout: 'LIGHT HORSE' },
     // Siege engines (src/sim/siege.ts). Each is one piece with its crew. The ram's roof keeps arrows off; blades wreck it.
-    ram:      { name: 'Battering ram', hp: 560, speed: 19, sight: 170, weapon: 'ram', armor: 'soft', size: 13, profile: 1.2, body: 'infantry', carry: 'ram', engine: 'ram', plural: 'battering rams', lost: 'Our ram is firewood, my lord!' },
-    catapult: { name: 'Catapult',      hp: 260, speed: 15, sight: 230, weapon: 'catapult', armor: 'soft', size: 13, profile: 1, body: 'infantry', carry: 'catapult', engine: 'thrower', plural: 'catapults', lost: 'They wrecked our catapult, my lord!' },
+    ram:      { name: 'Battering ram', hp: 560, speed: 19, sight: 170, weapon: 'ram', armor: 'soft', size: 13, profile: 1.2, body: 'infantry', carry: 'ram', engine: 'ram', plural: 'battering rams', spotted: 'A ram in {s}, my lord! Riders or swords can wreck it.', callout: 'RAM', lost: 'Our ram is firewood, my lord!' },
+    catapult: { name: 'Catapult',      hp: 260, speed: 15, sight: 230, weapon: 'catapult', armor: 'soft', size: 13, profile: 1, body: 'infantry', carry: 'catapult', engine: 'thrower', plural: 'catapults', spotted: 'A catapult in {s}, my lord! Riders can reach it first.', callout: 'CATAPULT', lost: 'They wrecked our catapult, my lord!' },
   } as Record<string, UnitRow>,
 
   // ---------------- Weapons ----------------
+  // Killing is slow on purpose (Matt 2026-12-25): swordsmen sent into archers by mistake must live until cavalry from half a map away arrives.
   // Every weapon has: range (how far it shoots), cooldown (seconds between
   // shots or bursts), damage (per hit) and vsArmor (damage multiplier against
   // tanks). The rest only appear on the weapons they apply to:
@@ -137,11 +142,12 @@ export const STATS = {
   weapons: {
     // Hand weapons: `range` is his reach. notice: how close an enemy must come to pull him off his way. leash: how far he
     // goes from his post after one. vs: damage against single kinds of soldier. charge: a blow after a run-up.
-    sword:   { fires: 'blade', range: 18, cooldown: 1.25, damage: 26, vsArmor: 0.5, accuracy: 0.75, notice: 85, leash: 150, wall: 2, vs: { ram: 1.5, catapult: 1.5 } } as Weapon,
-    pike:    { fires: 'blade', range: 31, cooldown: 1.6, damage: 36, vsArmor: 0.5, accuracy: 0.72, notice: 70, leash: 130, vs: { tank: 1.9, ram: 1.5 }, braced: true } as Weapon,
-    lance:   { fires: 'blade', range: 25, cooldown: 1.4, damage: 37, vsArmor: 0.5, accuracy: 0.78, notice: 150, leash: 260, vs: { mg: 1.4, catapult: 2 }, charge: { after: 0.9, mult: 2.4 } } as Weapon,
+    sword:   { fires: 'blade', range: 18, cooldown: 1.25, damage: 5, vsArmor: 0.5, accuracy: 0.75, notice: 85, leash: 150, wall: 2, vs: { ram: 4, catapult: 4 } } as Weapon,
+    pike:    { fires: 'blade', range: 31, cooldown: 1.6, damage: 7, vsArmor: 0.5, accuracy: 0.72, notice: 70, leash: 130, vs: { tank: 1.9, horse: 1.25, ram: 4 }, braced: true } as Weapon,
+    lance:   { fires: 'blade', range: 25, cooldown: 1.4, damage: 7.5, vsArmor: 0.5, accuracy: 0.78, notice: 150, leash: 260, vs: { mg: 1.4, catapult: 5 }, scatters: 70, charge: { after: 0.9, mult: 6 } } as Weapon,
+    sabre:   { fires: 'blade', range: 22, cooldown: 1.05, damage: 5, vsArmor: 0.5, accuracy: 0.78, notice: 130, leash: 240, vs: { mg: 1.5, ram: 8, catapult: 8 }, scatters: 70 } as Weapon,
     // Arrows fly at `flight` px a second and harm where they come down. An archer stands still to shoot.
-    bow:     { fires: 'arrow', range: 215, cooldown: 2.2, damage: 36, vsArmor: 0.2, accuracy: 0.66, falloff: 0.45, suppress: 0.08, setup: true, flight: 330, vs: { bazooka: 1.6, tank: 0.6, ram: 0.12, catapult: 0.5 } } as Weapon,
+    bow:     { fires: 'arrow', range: 215, cooldown: 2.2, damage: 7.3, vsArmor: 0.2, accuracy: 0.66, falloff: 0.45, suppress: 0.08, setup: true, flight: 330, vs: { bazooka: 1.1, tank: 0.6, ram: 0.3, catapult: 1.2 } } as Weapon,
     // Siege engines: `wall` is what one blow or stone takes off a wall.
     ram:      { fires: 'siege', range: 26, cooldown: 2.6, damage: 0, vsArmor: 0, wall: 90 } as Weapon,
     catapult: { fires: 'siege', range: 330, cooldown: 7, damage: 0, vsArmor: 0, wall: 175, near: 90, scatter: 16, flight: 260, splash: 30, splashDamage: 75 } as Weapon,
@@ -209,7 +215,7 @@ export const STATS = {
   riflemen: {
     label: 'Men-at-arms', short: 'Swords', beats: 'all-rounders',
     squads: 2,
-    squadSize: 6,
+    squadSize: 14,
     // Nobody respawns. Fresh rifle squads arrive on their own at a command post while reserves last:
     cooldown: 10,            // wait before a lost squad's replacement can arrive
     firstReady: 10,          // a rifle squad that starts later arrives this far in
@@ -220,12 +226,16 @@ export const STATS = {
   // Archers beat pikemen, pikemen beat knights, knights beat archers.
   // label, short, beats, men, cost, cooldown, firstReady, counters, arrive: see the army men game's stats.ts.
   specials: {
-    mg:      { label: 'Archers', short: 'Archers', beats: 'beat pikemen', men: ['mg', 'mg', 'mg', 'mg', 'mg'], cost: 3, cooldown: 15, firstReady: 15, counters: ['bazooka'], arrive: 'Bows strung, my lord.' },
-    bazooka: { label: 'Pikemen', short: 'Pikes',   beats: 'beat knights', men: ['bazooka', 'bazooka', 'bazooka', 'bazooka', 'bazooka'], cost: 3, cooldown: 15, firstReady: 15, counters: ['tank'], arrive: 'Pikes to the front!' },
-    tank:    { label: 'Knights', short: 'Knights', beats: 'beat archers', men: ['tank', 'tank', 'tank'], cost: 5, cooldown: 25, firstReady: 25, counters: ['mg'], arrive: 'Mounted and ready, my lord.' },
+    mg:      { label: 'Archers', short: 'Archers', beats: 'beat pikemen', men: Array(12).fill('mg'), cost: 3, cooldown: 15, firstReady: 15, counters: ['bazooka'], arrive: 'Bows strung, my lord.' },
+    bazooka: { label: 'Pikemen', short: 'Pikes',   beats: 'beat knights', men: Array(12).fill('bazooka'), cost: 3, cooldown: 15, firstReady: 15, counters: ['tank'], arrive: 'Pikes to the front!' },
+    tank:    { label: 'Knights', short: 'Knights', beats: 'beat archers', men: Array(7).fill('tank'), cost: 5, cooldown: 25, firstReady: 25, counters: ['mg'], arrive: 'Mounted and ready, my lord.' },
+    horse:   { label: 'Light horse', short: 'Riders', beats: 'wreck siege engines', men: Array(9).fill('horse'), cost: 4, cooldown: 20, firstReady: 20, counters: ['ram', 'catapult'], arrive: 'Fast horses, my lord. Point us at something slow.' },
     ram:      { label: 'Battering ram', short: 'Ram', beats: 'breaks the gate', men: ['ram'], cost: 4, cooldown: 30, firstReady: 20, arrive: 'The ram is here, my lord. Show it the gate.' },
     catapult: { label: 'Catapult', short: 'Catapult', beats: 'breaks walls from afar', men: ['catapult'], cost: 4, cooldown: 35, firstReady: 20, arrive: 'Catapult ready, my lord. Show us the wall.' },
   } as Record<string, SpecialRow>,
+  // Regiments: the maps' own squads (guards, waves, allies) field this many men for each one listed on the map. 1: just those.
+  // Above 1, big squads also stand in wide ranks. The player's squads are sized by squadSize and the specials' men.
+  regiment: 1.9,
   // Field cap: the most squads you can have out at once, riflemen and specials together
   // (paratroopers and convoys don't count). Full means: a new squad waits until one is lost.
   fieldCap: 6,
@@ -260,7 +270,7 @@ export const STATS = {
     // duration, or one spot can stay smoked for good. fadeIn: how long the canister takes to bloom before it blocks sight.
     smoke:  { kind: 'timer', cooldown: 35, firstReady: 0,  radius: 82, duration: 22, fadeIn: 1.6 },
     // fall: seconds the crate hangs under its chute.
-    supply: { kind: 'timer', cooldown: 15, firstReady: 20, radius: 100, specialCooldownCut: 15, fall: 3.2 },
+    supply: { kind: 'timer', cooldown: 30, firstReady: 20, radius: 100, specialCooldownCut: 15, fall: 3.2 },
     // The arrow storm: `shells` arrows over a spot, `gap` s apart, the first after `delay` s. Each hits the enemy within `radius` px of where it lands.
     // spread: scatter round the mark for a plain tap; drag out from the mark for anything from `minSpread` to `maxSpread`.
     arty:   { kind: 'cp', cost: 3, shells: 70, spread: 70, minSpread: 35, maxSpread: 150, radius: 13, damage: 75, delay: 1.5, gap: 0.035 },
@@ -314,7 +324,7 @@ export const STATS = {
   // An ally that keeps coming (the map lab's "Keeps coming every") sends no more fresh squads while `waveMax` of them are still out.
   // A route whose last stop is within `storm` px of an objective's circle that isn't ours ends by storming it.
   allies: { reach: 90, clear: 140, reward: 3, retask: 5, exit: 60, waveMax: 3, storm: 60 },
-  commandPoints: { start: 3, perKill: 0.25, perCapture: 2, perWave: 1, max: 15, lockout: 8 },
+  commandPoints: { start: 3, perKill: 0.1, perCapture: 2, perWave: 1, max: 15, lockout: 8 },
 
   // ---------------- Convoy trucks (Operation Frostbite) ----------------
   // Supply trucks drive themselves along the road, unarmed. They are not soldiers you can
@@ -380,7 +390,8 @@ export const STATS = {
   // Forts (packs with siege engines only): a wall falls a stretch (`stretch` px) at a time. hp: a stretch's strength, gate: a
   // gate's. stones: what a stone of the airstrike's slot (a trebuchet) takes off a wall it lands on. press: how near a wall
   // the player has to press to mean it. setUp: seconds a thrower stands still before its first stone.
-  walls: { stretch: 60, hp: 850, gate: 1400, stones: 260, press: 20, setUp: 2 },
+  // watch: how far the sentries on your own standing walls see, px.
+  walls: { stretch: 60, hp: 850, gate: 1400, stones: 260, press: 20, setUp: 2, watch: 340 },
   // Minefields: `per` mines for every 10,000 square px (at least `min`). Anyone (either side, tanks too) who
   // comes within `trigger` px of a mine sets it off: a blast `radius` px wide doing `damage`. Men pick
   // routes round a minefield where they can (a step inside counts x`pathCost`), but go through if they must.
@@ -397,7 +408,7 @@ export const STATS = {
   traps: { gap: 48, stop: 26 },
 
   // ---------------- Objectives ----------------
-  capture: { ratePerMan: 3.5, maxMen: 3, baseMult: 0.5 },  // progress points per second (100 to capture); the khaki trucks fall at half speed
+  capture: { ratePerMan: 3.5, maxMen: 3, baseMult: 0.2 },  // progress points per second (100 to capture); the khaki trucks fall at half speed
   explosion: { radius: 44, damage: 130 },   // olive mortar shells
 }
 
