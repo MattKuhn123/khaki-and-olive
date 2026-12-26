@@ -3,7 +3,7 @@
 // each mission is meant to be. Don't edit by hand: run the balance report again.
 import type { Measured } from '../../data/measured'
 
-export const MEASURED_ON = '2026-12-25'
+export const MEASURED_ON = '2026-12-26'
 export const MEASURED: Record<string, Measured> = {
   "c-millbrook": {
     "tier": "easy",
@@ -12,7 +12,7 @@ export const MEASURED: Record<string, Measured> = {
       "steady": 1,
       "commander": 1
     },
-    "winTime": 581
+    "winTime": 806
   },
   "c-thornwick": {
     "tier": "easy",
@@ -21,6 +21,24 @@ export const MEASURED: Record<string, Measured> = {
       "steady": 1,
       "commander": 1
     },
-    "winTime": 436
+    "winTime": 719
+  },
+  "c-barleyrun": {
+    "tier": "easy",
+    "win": {
+      "relaxed": 1,
+      "steady": 1,
+      "commander": 1
+    },
+    "winTime": 621
+  },
+  "c-harrow": {
+    "tier": "easy",
+    "win": {
+      "relaxed": 1,
+      "steady": 1,
+      "commander": 1
+    },
+    "winTime": 420
   }
 }
