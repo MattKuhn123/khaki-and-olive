@@ -29,3 +29,6 @@ export const sameType = <S extends Typed>(squads: S[], q: S): S[] => squads.filt
 /** Is this tap the second of a double-tap on the same squad? (second tap within HUD.pick.doubleTapMs) */
 export const isDoubleTap = (prev: { key: unknown; t: number } | null, key: unknown, t: number, ms = HUD.pick.doubleTapMs) =>
   !!prev && prev.key === key && t - prev.t <= ms
+/** The same on the map, by place: a quick second tap close to the one that picked a squad, whatever is under it now. */
+export const isSecondTap = (prev: { t: number; at?: Pt } | null, at: Pt, t: number, ms = HUD.pick.doubleTapMs) =>
+  !!prev?.at && t - prev.t <= ms && Math.hypot(at.x - prev.at.x, at.y - prev.at.y) <= 24
