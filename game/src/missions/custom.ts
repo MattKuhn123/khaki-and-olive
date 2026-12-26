@@ -28,6 +28,7 @@ import { BRIDGE_END } from '../sim/jobs'
 import { trapPieces, wirePieces } from '../sim/wire'
 import type { Side, Squad } from '../sim/types'
 import { domeUp } from '../sim/power-styles'
+import { greatTick, greatView } from './great'
 import type { BeamView } from './types'
 import { Convoy, polyLen, route, type Route } from './convoy'
 import { garrisons } from './garrisons'
@@ -345,7 +346,9 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
   }
   /** Orders for another step's men wait until that step has brought them (or they would go to nobody, and never be given again). */
   const early = (sim: Sim, { who }: OliveStep) => who?.k === 'step' && sim.ms.went[who.step] == null
-  /** Olive is done coming: no step still due on the clock, none whose moment has come, nothing on the way, every fresh force dead.
+  /** Men of the fresh forces left to beat, those on the way included. The last few give up (CustomMap.yields). */
+  const stillComing = (sim: Sim) => Math.max(0, sim.ms.waveSquads.reduce((n: number, q: Squad) => n + sim.aliveOf(q).length, 0) + sim.transports.reduce((n, t) => n + t.men.length, 0) - (M().yields ?? 0))
+  /** Olive is done coming: no step still due on the clock, none whose moment has come, nothing on the way, every fresh force beaten.
    *  A step waiting on something khaki never did doesn't count. */
   function oliveDone(sim: Sim) {
     const ms = sim.ms, S = steps()
@@ -356,7 +359,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       if (wn.k === 'after' && ms.went[wn.step] != null) return false
       if (met(sim, wn)) return false
     }
-    return !sim.transports.length && ms.waveSquads.every((sq: Squad) => sim.aliveOf(sq).length === 0)
+    return stillComing(sim) === 0
   }
   /** a convoy that's in: olive stops coming */
   const stopped = (sim: Sim) => goalOf(M()) === 'escort' && convoyOf(sim)?.why === 'arrived'
@@ -661,6 +664,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       const cv = convoyOf(sim); if (cv) { cv.tick(dt); cv.settle() }
       if (sim.ms.targets) targetsTick(sim, dt)
       if (M().beam && sim.ms.targets) beamTick(sim, dt)
+      if (M().great) greatTick(sim, M().great!, dt)
       if (sim.ms.spans?.length) spansTick(sim, dt)
       if (sim.ms.later?.length) laterTick(sim, dt)
     },
@@ -723,6 +727,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     sectorSpots(sim) { return targetsOf(sim).filter(t => !t.dead) },
     targets(sim) { const rig = M().beam?.target; return targetsOf(sim).map((t, i) => ({ name: t.name, x: t.x, y: t.y, hp: t.hp, maxHp: STATS.targets.hp, charge: t.charge / STATS.targets.charge, dead: t.dead, state: t.state ?? 'idle', ...(M().goal.look ? { look: M().goal.look } : {}), ...(i === rig ? { rig: true } : {}) })) },
     beam(sim) { return sim.ms.targets ? beamView(sim) : null },
+    great(sim) { const G = M().great; return G ? greatView(sim, G) : null },
     hud(sim): Chip[] {
       const m = M(), g = goalOf(m), chips: Chip[] = []
       for (const p of sim.points) {
@@ -749,7 +754,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       if (forceCount(m) && g !== 'survive') {
         const next = nextClock(sim)
         if (!Number.isFinite(next)) {
-          const left = sim.ms.waveSquads.reduce((n: number, q: Squad) => n + sim.aliveOf(q).length, 0) + sim.transports.reduce((n, t) => n + t.men.length, 0)
+          const left = stillComing(sim)
           chips.push(g === 'hold' && left ? { text: plainWaves(m) ? ut('chips.finalWave', { n: left }) : ut('chips.enemyLeft', { n: left }), own: 'alert' } : { text: plainWaves(m) ? ut('chips.wavesIn') : ut('chips.quiet'), own: '' })
         } else {
           const nx = Math.max(0, Math.ceil(next - sim.t))

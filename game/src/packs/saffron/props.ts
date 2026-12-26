@@ -236,4 +236,82 @@ export const PROPS: Record<string, PropPiece> = {
       { s: 'ball', p: [0, 3], r: 1.7, c: '#2c2114', name: 'Keyhole' }, { s: 'poly', pts: [[-0.7, 3.4], [0.7, 3.4], [1.2, 7], [-1.2, 7]], c: '#2c2114', name: 'Keyhole 2' },
     ],
   },
+  // ---- the castle town
+  doorkey: {
+    name: 'Battle standard', size: [40, 220, 90], long: true, note: 'Intel object: a brass door key lying flat.',
+    shapes: [
+      { s: 'ell', p: [-6.4, 1], rx: 3.4, ry: 3, c: 'shade', open: true, line: 1.2, name: 'Bow shadow' }, { s: 'bar', a: [-3, 1.1], b: [9.8, 1.1], w: 1.2, c: 'shade', name: 'Shadow' }, { s: 'box', p: [6, 1.4], w: 3.6, h: 3.4, c: 'shade', name: 'Teeth shadow' },
+      { s: 'ell', p: [-6.6, 0], rx: 3.2, ry: 2.8, c: '#a87c2c', open: true, line: 1.3, name: 'Bow' }, { s: 'ell', p: [-6.8, -0.3], rx: 3.2, ry: 2.8, c: '#f0cf78', open: true, line: 0.3, name: 'Shine on the bow' },
+      { s: 'bar', a: [-3.2, 0], b: [9.6, 0], w: 1.2, c: '#c89a3a', name: 'Pole' }, { s: 'bar', a: [-3, -0.32], b: [9.4, -0.32], w: 0.3, c: '#f6dc92', name: 'Shine' }, { s: 'ball', p: [-2.6, 0], r: 1, c: '#96702a', name: 'Collar' },
+      { s: 'poly', pts: [[5.4, 0.4], [9.4, 0.4], [9.4, 3.2], [8.5, 3.2], [8.5, 2.1], [7.7, 2.1], [7.7, 3.4], [6.7, 3.4], [6.7, 1.8], [6.1, 1.8], [6.1, 3], [5.4, 3]], c: '#c89a3a', line: 0.16, name: 'Teeth' },
+    ],
+  },
+  saltshaker: {
+    name: 'Snowing watchtower', size: [30, 160, 60], long: true, note: 'Intel object: a glass salt shaker lying on its side, with some spilled.',
+    shapes: [
+      { s: 'ell', p: [8.6, 1.4], rx: 3.4, ry: 2.6, c: '#fbfbf6', o: 0.9, name: 'Snow' }, { s: 'ell', p: [11.4, 2.4], rx: 1.7, ry: 1, c: '#fbfbf6', o: 0.7, name: 'More snow' },
+      { s: 'poly', pts: [[-8.6, -2.6], [4, -1.6], [4, 4.2], [-8.6, 5.4]], c: 'shade', name: 'Shadow' },
+      { s: 'poly', pts: [[-9.4, -3.8], [3, -2.8], [3, 2.8], [-9.4, 3.8]], c: '#bcd8dc', o: 0.85, line: 0.25, name: 'Glass' }, { s: 'poly', pts: [[-8.8, 0.4], [2.6, 0], [2.6, 2.4], [-8.8, 3.3]], c: '#fbfbf6', name: 'Snow inside' },
+      ...[-2.4, -0.6, 1.2].map((y, i): GearShape => ({ s: 'bar', a: [-9.2, y * 1.25], b: [2.8, y], w: 0.16, c: '#ffffff', o: 0.7, name: `Facet ${i + 1}` })),
+      { s: 'box', p: [2.8, -3.3], w: 2.6, h: 6.6, c: '#98a3aa', line: 0.25, name: 'Collar' }, { s: 'ell', p: [5.4, 0], rx: 2, ry: 3.2, c: '#dfe6ea', line: 0.25, name: 'Dome' },
+      ...[[6, -1.4], [6.4, 0], [6, 1.4], [5, -0.7], [5, 0.8]].map(([x, y], i): GearShape => ({ s: 'ball', p: [x, y], r: 0.3, c: '#38424a', name: `Hole ${i + 1}` })),
+    ],
+  },
+  eggtimer: {
+    name: 'Prison for sand', size: [30, 160, 60], long: true, note: 'Intel object: a sand egg timer lying on its side.',
+    shapes: [
+      { s: 'box', p: [-9, -3], w: 19.4, h: 8.4, c: 'shade', name: 'Shadow' },
+      { s: 'ell', p: [-4.4, 0], rx: 4.2, ry: 3.5, c: '#c4e0dc', o: 0.85, line: 0.25, name: 'First cell' }, { s: 'ell', p: [4.4, 0], rx: 4.2, ry: 3.5, c: '#c4e0dc', o: 0.85, line: 0.25, name: 'Second cell' }, { s: 'box', p: [-0.9, -0.6], w: 1.8, h: 1.2, c: '#c4e0dc', name: 'Passage' },
+      { s: 'ell', p: [-4.4, 1.6], rx: 3.5, ry: 1.7, c: '#e8b45c', name: 'Sand' }, { s: 'ell', p: [4.6, 2.3], rx: 2.5, ry: 1, c: '#e8b45c', name: 'Escaped sand' },
+      { s: 'bar', a: [-9, -3.9], b: [9, -3.9], w: 0.9, c: '#a8713c', name: 'Far post' }, { s: 'bar', a: [-9, 4], b: [9, 4], w: 1, c: '#c08a56', name: 'Near post' },
+      { s: 'box', p: [-10, -5], w: 1.8, h: 10, c: '#8a5a34', line: 0.25, name: 'Floor' }, { s: 'box', p: [8.2, -5], w: 1.8, h: 10, c: '#8a5a34', line: 0.25, name: 'Roof' }, { s: 'ell', p: [-5.4, -1.7], rx: 1.7, ry: 0.6, c: '#ffffff', o: 0.8, name: 'Shine' },
+    ],
+  },
+  rook: {
+    name: 'The keep, too early', size: [16, 90, 34], note: 'Intel object: a chess rook, seen from above.',
+    shapes: [
+      { s: 'ball', p: [2, 2.6], r: 10, c: 'shade', name: 'Shadow' }, { s: 'ball', p: [0, 0], r: 9.6, c: '#c9b48c', line: 0.4, name: 'Foot' }, { s: 'ball', p: [0, 0], r: 8, c: '#a8926a', name: 'Step' },
+      { s: 'ball', p: [0, 0], r: 7.2, c: '#f0e2c0', line: 0.4, name: 'Crown' }, { s: 'ball', p: [0, 0], r: 4.6, c: '#8a7450', name: 'Inside' }, { s: 'ball', p: [0.5, 0.7], r: 4, c: '#a8926a', name: 'Floor' },
+      ...[0, 1, 2, 3, 4, 5].map((i): GearShape => { const a = i / 6 * Math.PI * 2 + 0.3; return { s: 'bar', a: [Math.cos(a) * 4.4, Math.sin(a) * 4.4], b: [Math.cos(a) * 7.5, Math.sin(a) * 7.5], w: 1.7, c: '#8a7450', name: `Notch ${i + 1}` } }),
+    ],
+  },
+  well: {
+    name: 'Town well', size: [10, 40, 18], note: 'A round stone well with a bucket.',
+    shapes: [
+      { s: 'ball', p: [2, 2.6], r: 8.6, c: 'shade', name: 'Shadow' }, { s: 'ball', p: [0, 0], r: 8, c: '#a39b8e', line: 0.6, name: 'Stones' }, { s: 'ball', p: [0, 0], r: 5.4, c: '#2b4650', name: 'Water' }, { s: 'ell', p: [-1.6, -1.8], rx: 1.8, ry: 0.8, c: '#9fc4cc', o: 0.7, name: 'Glint' },
+      ...Array.from({ length: 9 }, (_, i): GearShape => { const a = i / 9 * Math.PI * 2; return { s: 'bar', a: [Math.cos(a) * 5.4, Math.sin(a) * 5.4], b: [Math.cos(a) * 8, Math.sin(a) * 8], w: 0.5, c: '#6d665c', name: `Joint ${i + 1}` } }),
+      { s: 'bar', a: [-9, 0], b: [9, 0], w: 1.4, c: '#7a5836', name: 'Beam' }, { s: 'ball', p: [1, 0], r: 1.9, c: '#96703f', line: 0.3, name: 'Bucket' },
+    ],
+  },
+  stall: {
+    name: 'Market stall', size: [12, 60, 24], note: 'A striped awning with goods in front.',
+    shapes: [
+      { s: 'box', p: [-8, -4], w: 19, h: 14, c: 'shade', name: 'Shadow' }, { s: 'box', p: [-9, 1], w: 18, h: 7, c: '#8a6238', line: 0.3, name: 'Table' },
+      ...[-7, -4.4, -1.8, 0.8, 3.4, 6].map((x, i): GearShape => ({ s: 'ball', p: [x + 0.5, 6], r: 1.1, c: ['#c8452c', '#e0a03a', '#7f9a3c'][i % 3], name: `Goods ${i + 1}` })),
+      ...Array.from({ length: 6 }, (_, i): GearShape => ({ s: 'box', p: [-10 + i * 3.34, -7], w: 3.4, h: 11, c: i % 2 ? '#f0e4c8' : '#7d4f9a', name: `Stripe ${i + 1}` })), { s: 'bar', a: [-10, -1.6], b: [10, -1.6], w: 0.4, c: '#ffffff', o: 0.5, name: 'Ridge' },
+    ],
+  },
+  barrels: {
+    name: 'Barrels', size: [8, 40, 14], note: 'Three barrels, one on its side.',
+    shapes: [
+      { s: 'ball', p: [-3, -2], r: 5, c: 'shade', name: 'Shadow' }, { s: 'ball', p: [-4.4, -3.6], r: 4.6, c: '#7a5030', line: 0.5, name: 'Barrel' }, { s: 'ball', p: [-4.4, -3.6], r: 3.3, c: '#a87444', name: 'Lid' },
+      { s: 'ball', p: [5.4, -3], r: 4.6, c: '#7a5030', line: 0.5, name: 'Barrel 2' }, { s: 'ball', p: [5.4, -3], r: 3.3, c: '#a87444', name: 'Lid 2' },
+      { s: 'bar', a: [-4.6, 6.4], b: [5, 6.4], w: 6.4, c: 'shade', name: 'Shadow 2' }, { s: 'bar', a: [-5, 5], b: [4.4, 5], w: 6.4, c: '#8f6038', name: 'Lying barrel' }, { s: 'bar', a: [-2.6, 1.9], b: [-2.6, 8.1], w: 0.8, c: '#4a4640', name: 'Hoop' }, { s: 'bar', a: [2.2, 1.9], b: [2.2, 8.1], w: 0.8, c: '#4a4640', name: 'Hoop 2' },
+    ],
+  },
+  cross: {
+    name: 'Market cross', size: [14, 70, 30], note: 'A tall stone cross on round steps, seen from above and a little to one side.',
+    shapes: [
+      { s: 'ball', p: [1.6, 2.2], r: 10, c: 'shade', name: 'Shadow' }, { s: 'ball', p: [0, 0], r: 10, c: '#a09889', line: 0.35, name: 'First step' }, { s: 'ball', p: [0, -0.4], r: 7.4, c: '#b5ad9d', line: 0.35, name: 'Second step' }, { s: 'ball', p: [0, -0.8], r: 4.8, c: '#c9c1b0', line: 0.35, name: 'Third step' },
+      { s: 'bar', a: [0, -1], b: [0, -17], w: 2, c: '#8d8576', name: 'Shaft' }, { s: 'bar', a: [-0.4, -1], b: [-0.4, -17], w: 0.7, c: '#dcd5c5', name: 'Lit shaft' }, { s: 'bar', a: [-4.4, -13], b: [4.4, -13], w: 2, c: '#a89f8f', name: 'Arms' },
+    ],
+  },
+  throne: {
+    name: 'Throne', size: [16, 80, 34], note: 'The violet throne on its carpet, facing the gate.',
+    shapes: [
+      { s: 'box', p: [-17, -4.4], w: 20, h: 8.8, c: '#6b3f8c', line: 0.4, name: 'Carpet' }, { s: 'box', p: [-17, -4.4], w: 20, h: 1, c: '#d8b04a', name: 'Trim' }, { s: 'box', p: [-17, 3.4], w: 20, h: 1, c: '#d8b04a', name: 'Trim 2' },
+      { s: 'box', p: [-3, -8], w: 13, h: 17, c: 'shade', name: 'Shadow' }, { s: 'box', p: [-4, -8], w: 12, h: 16, c: '#a89f8f', line: 0.5, name: 'Dais' }, { s: 'box', p: [-1, -5.4], w: 7, h: 10.8, c: '#7a5836', line: 0.4, name: 'Seat' },
+      { s: 'box', p: [-0.4, -3.6], w: 4.4, h: 7.2, c: '#7d4f9a', name: 'Cushion' }, { s: 'box', p: [4.4, -6.4], w: 2.6, h: 12.8, c: '#d8b04a', line: 0.4, name: 'Back' }, { s: 'ball', p: [5.7, -6.6], r: 1.4, c: '#f0cf78', name: 'Knob' }, { s: 'ball', p: [5.7, 6.6], r: 1.4, c: '#f0cf78', name: 'Knob 2' },
+    ],
+  },
 }

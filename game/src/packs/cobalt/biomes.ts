@@ -7,7 +7,7 @@
 export type MarkStyle = 'curve' | 'reed' | 'none'   // little strokes across the ground: wind ripples, grass stalks, or none
 export type ScrubStyle = 'bush' | 'pine'            // round bushes, or star-shaped pine clumps
 export type RoofStyle = 'roof' | 'yard'             // solid houses: tiled roofs, or walls round a flat yard (adobe, cabins)
-export type RoadStyle = 'dirt' | 'street' | 'packed' | 'causeway' // plain dirt, tarmac with a centre line, packed snow with a dashed middle, raised causeway with a rut
+export type RoadStyle = 'dirt' | 'street' | 'packed' | 'causeway' | 'cobbles' // plain dirt, tarmac with a centre line, packed snow with a dashed middle, raised causeway with a rut, rows of set stones
 export type CliffTouch = 'sand' | 'snow' | 'moss' | 'brick' | 'none' // the extra on a cliff: drifted sand at the foot, snow on the lip, hanging moss, broken brick
 
 /** When a mission is fought: looks only. Picked per map in the map lab. */

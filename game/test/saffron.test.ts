@@ -19,6 +19,11 @@ import { MAPS } from '../src/packs/saffron/maps'
 import { LINES_CHANGES, UI_CHANGES } from '../src/packs/saffron/pack-words'
 import { POWERS } from '../src/packs/saffron/powers'
 import { PROPS } from '../src/packs/saffron/props'
+import { CINEMATICS } from '../src/packs/saffron/cinematics'
+import { FILM_SCENES } from '../src/packs/saffron/film-scenes'
+import { LOSS_ACTS } from '../src/packs/saffron/loss-acts'
+import { LOSS } from '../src/packs/saffron/loss'
+import { greatTick, greatView } from '../src/missions/great'
 import { STINGS, THEMES } from '../src/packs/saffron/songs'
 import { SOUNDS } from '../src/packs/saffron/sounds'
 import { TITLE } from '../src/packs/saffron/title'
@@ -176,7 +181,31 @@ describe('Its powers', () => {
   })
 })
 
+describe('The great engine', () => {
+  const G = { x: 820, y: 80, firstAt: 1, gap: 30, warn: 6, r: 90, dmg: 70, roll: 260, wall: 420, until: 'throne', near: 100 }
+  const field = (o: Parameters<typeof arena>[0] = {}) => { const s = arena(o), go = (secs: number) => { for (let i = 0; i < secs * 60; i++) { s.tick(); greatTick(s, G, 1 / 60) } }; return { s, go } }
+  it('marks the thickest crowd first, and whoever leaves the mark in time is not touched', () => {
+    const { s, go } = field(), men = place(s, 'khaki', many('rifle', 8), 380, 300, 12), lone = place(s, 'khaki', ['rifle'], 120, 520); go(2)
+    const mark = greatView(s, G).mark!; expect(Math.hypot(mark.x - 420, mark.y - 300)).toBeLessThan(80)
+    const far = men.members.slice(0, 4), stay = men.members.slice(4); far.forEach((u, i) => { u.x = 700 + i * 14; u.y = 520 }); go(6)
+    expect(far.every(u => u.hp === u.maxHp)).toBe(true); expect(lone.members[0].hp).toBe(lone.members[0].maxHp); expect(stay.every(u => u.hp < u.maxHp)).toBe(true)
+  })
+  it("does not care whose wall it hits: led in front of the enemy's wall, it damages it", () => {
+    const { s, go } = field({ obstacles: [{ k: 'palisade', x: 400, y: 100, w: 14, h: 400 }] }); place(s, 'khaki', many('rifle', 8), 340, 300, 6); go(9)
+    expect(s.walls.some(w => w.hp < w.max)).toBe(true)
+  })
+  it('falls quiet for good once we hold the place it stands at', () => {
+    const { s, go } = field({ points: [{ id: 'throne', name: 'Throne', x: 700, y: 500, r: 60, owner: 'khaki' }] }), men = place(s, 'khaki', many('rifle', 8), 380, 300, 12); go(12)
+    expect(greatView(s, G).quiet).toBe(true); expect(greatView(s, G).mark).toBeNull(); expect(men.members.every(u => u.hp === u.maxHp)).toBe(true)
+  })
+})
+
 describe('Its parts fit together', () => {
+  it('every film has a scene and a song: the chapters, the lost battles, and the victory reel after the last battle', () => {
+    expect(CAMPAIGNS.at(-1)!.slots.at(-1)).toHaveProperty('finale', true); expect(ENDING.reel.length).toBeGreaterThan(0)
+    for (const id of [...ENDING.reel, ...CAMPAIGNS.flatMap(c => (c.opening ? [c.opening] : []))]) { const f = CINEMATICS[id]; expect(f, id).toBeTruthy(); expect(FILM_SCENES[f.scene], id).toBeTruthy(); expect(THEMES[f.music], id).toBeTruthy(); for (const l of FILM_SCENES[f.scene]) expect(f.depth[l.depth], `${id} ${l.depth}`).toBeTypeOf('number') }
+    for (const [id, act] of Object.entries(LOSS_ACTS)) { expect(LOSS.names[id], id).toBeTruthy(); for (const c of act.cues) expect(SOUNDS[c[1]], `${id} ${c[1]}`).toBeTruthy() }
+  })
   const played = CAMPAIGNS.flatMap(c => c.slots.flatMap(s => ('mission' in s ? [s.mission] : [])))
   it('every battle has a map, a briefing, a song and props that exist', () => {
     for (const id of played) {

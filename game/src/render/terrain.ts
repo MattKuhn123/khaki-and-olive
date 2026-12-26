@@ -279,7 +279,11 @@ function paintMap(g: CanvasRenderingContext2D, r: () => number, P: Paint, B: Bio
     else if (R.style === 'street') { line(L.pts, L.w + 6, R.edge); line(L.pts, L.w, R.surface); g.setLineDash([8, 9]); line(L.pts, 1.4, R.mark); g.setLineDash([]) }
     else if (R.style === 'packed') { line(L.pts, L.w * 2, R.edge); line(L.pts, L.w * 1.3, R.surface); g.setLineDash([5, 6]); line(L.pts, 1.4, R.mark); g.setLineDash([]) }
     else if (R.style === 'causeway') { line(L.pts, L.w + 8, R.edge); line(L.pts, L.w, R.surface); g.setLineDash([4, 5]); line(L.pts.map(p => ({ x: p.x - 4, y: p.y })), 1.5, R.mark); g.setLineDash([]) }
-    else { line(L.pts, L.w + 6, R.edge); line(L.pts, L.w, R.surface) }
+    else if (R.style === 'cobbles') { // kerb, then rows of set stones: each narrower stroke covers all but the outer row of the one before
+      line(L.pts, L.w + 7, R.edge); g.lineCap = 'butt'
+      for (let w = L.w, k = 0; w > 0; w -= 8, k++) { line(L.pts, w, R.mark); g.setLineDash([5.4, 1.4]); g.lineDashOffset = k * 3.1; line(L.pts, Math.max(0.5, w - 1.4), R.surface); g.setLineDash([]); g.lineDashOffset = 0 }
+      g.lineCap = 'round'
+    } else { line(L.pts, L.w + 6, R.edge); line(L.pts, L.w, R.surface) }
   }
   // hills over roads: a road climbs over the hill and is lit and shaded with it
   for (const A of P.areas.filter(a => a.k === 'hill')) if (A.pts.length > 2) drawHill(g, r, A.pts, hillCuts(P), B)

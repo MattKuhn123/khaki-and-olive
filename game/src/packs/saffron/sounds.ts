@@ -71,6 +71,11 @@ export const SOUNDS: Record<string, Sound> = {
     { k: 'tone', dur: 0.06, f0: 140, f1: 70, vol: 0.14, wave: 'sine' },
   ] },
   whoosh: { name: 'Straw and pitch catch', when: 'Smoke is lit, or burning pitch lands', volume: 0.8, layers: ARMY.whoosh.layers },
+  splash: { name: 'Into the moat', when: 'Something heavy lands in deep water (films)', volume: 1, layers: [
+    { k: 'tone', dur: 0.28, f0: 150, f1: 44, vol: 0.5, wave: 'sine' },
+    { k: 'noise', at: 0.02, dur: 0.75, freq: 1500, jitter: 300, q: 0.6, vol: 0.34, filter: 'bandpass', sweep: 420 },
+    { k: 'noise', at: 0.35, dur: 0.6, freq: 3200, jitter: 600, q: 0.8, vol: 0.09, filter: 'bandpass', sweep: 1400 },
+  ] },
   potfire: { name: 'Fire-pot breaks', when: 'A fire-pot comes down', volume: 0.8, gap: 0.12, layers: [
     { k: 'noise', dur: 0.05, freq: 3400, jitter: 700, q: 2.2, vol: 0.22, filter: 'bandpass' },
     { k: 'noise', at: 0.03, dur: 0.55, freq: 900, jitter: 200, q: 0.7, vol: 0.2, filter: 'lowpass', sweep: 260 },
