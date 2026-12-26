@@ -80,10 +80,10 @@ export const MEASURED: Record<string, Measured> = {
     "tier": "easy",
     "win": {
       "relaxed": 1,
-      "steady": 0.9166666666666666,
+      "steady": 1,
       "commander": 1
     },
-    "winTime": 533
+    "winTime": 569
   },
   "c-undertow": {
     "tier": "medium",
@@ -113,13 +113,13 @@ export const MEASURED: Record<string, Measured> = {
     "winTime": 420
   },
   "c-boardwalk": {
-    "tier": "hard",
+    "tier": "medium",
     "win": {
-      "relaxed": 0.3333333333333333,
-      "steady": 0.75,
-      "commander": 1
+      "relaxed": 0.16666666666666666,
+      "steady": 0.8333333333333334,
+      "commander": 0.9166666666666666
     },
-    "winTime": 356
+    "winTime": 520
   },
   "c-stopwatch": {
     "tier": "too hard",
@@ -141,11 +141,11 @@ export const MEASURED: Record<string, Measured> = {
   "c-alleycat": {
     "tier": "easy",
     "win": {
-      "relaxed": 0.9166666666666666,
-      "steady": 0.9166666666666666,
+      "relaxed": 1,
+      "steady": 1,
       "commander": 1
     },
-    "winTime": 521
+    "winTime": 506
   },
   "c-kingfisher": {
     "tier": "easy",
@@ -190,6 +190,6 @@ export const MEASURED: Record<string, Measured> = {
       "steady": 1,
       "commander": 1
     },
-    "winTime": 409
+    "winTime": 411
   }
 }

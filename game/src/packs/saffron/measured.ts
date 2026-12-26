@@ -21,7 +21,7 @@ export const MEASURED: Record<string, Measured> = {
       "steady": 1,
       "commander": 1
     },
-    "winTime": 719
+    "winTime": 730
   },
   "c-barleyrun": {
     "tier": "easy",
@@ -75,6 +75,42 @@ export const MEASURED: Record<string, Measured> = {
       "steady": 1,
       "commander": 1
     },
-    "winTime": 659
+    "winTime": 665
+  },
+  "c-goatstair": {
+    "tier": "easy",
+    "win": {
+      "relaxed": 1,
+      "steady": 1,
+      "commander": 1
+    },
+    "winTime": 536
+  },
+  "c-twobridges": {
+    "tier": "easy",
+    "win": {
+      "relaxed": 1,
+      "steady": 1,
+      "commander": 1
+    },
+    "winTime": 480
+  },
+  "c-beacons": {
+    "tier": "easy",
+    "win": {
+      "relaxed": 1,
+      "steady": 1,
+      "commander": 1
+    },
+    "winTime": 496
+  },
+  "c-eaglesgate": {
+    "tier": "easy",
+    "win": {
+      "relaxed": 1,
+      "steady": 1,
+      "commander": 0.9166666666666666
+    },
+    "winTime": 533
   }
 }
