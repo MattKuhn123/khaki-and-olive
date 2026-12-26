@@ -143,11 +143,11 @@ export const STATS = {
     // Hand weapons: `range` is his reach. notice: how close an enemy must come to pull him off his way. leash: how far he
     // goes from his post after one. vs: damage against single kinds of soldier. charge: a blow after a run-up.
     sword:   { fires: 'blade', range: 18, cooldown: 1.25, damage: 5, vsArmor: 0.5, accuracy: 0.75, notice: 85, leash: 150, wall: 2, vs: { ram: 4, catapult: 4 } } as Weapon,
-    pike:    { fires: 'blade', range: 31, cooldown: 1.6, damage: 7, vsArmor: 0.5, accuracy: 0.72, notice: 70, leash: 130, vs: { tank: 1.9, horse: 1.6, ram: 4 }, braced: true } as Weapon,
+    pike:    { fires: 'blade', range: 31, cooldown: 1.6, damage: 7, vsArmor: 0.5, accuracy: 0.72, notice: 70, leash: 130, vs: { tank: 1.9, horse: 1.25, ram: 4 }, braced: true } as Weapon,
     lance:   { fires: 'blade', range: 25, cooldown: 1.4, damage: 7.5, vsArmor: 0.5, accuracy: 0.78, notice: 150, leash: 260, vs: { mg: 1.4, catapult: 5 }, scatters: 70, charge: { after: 0.9, mult: 6 } } as Weapon,
     sabre:   { fires: 'blade', range: 22, cooldown: 1.05, damage: 5, vsArmor: 0.5, accuracy: 0.78, notice: 130, leash: 240, vs: { mg: 1.5, ram: 8, catapult: 8 }, scatters: 70 } as Weapon,
     // Arrows fly at `flight` px a second and harm where they come down. An archer stands still to shoot.
-    bow:     { fires: 'arrow', range: 215, cooldown: 2.2, damage: 7.3, vsArmor: 0.2, accuracy: 0.66, falloff: 0.45, suppress: 0.08, setup: true, flight: 330, vs: { bazooka: 1.35, tank: 0.6, ram: 0.3, catapult: 1.2 } } as Weapon,
+    bow:     { fires: 'arrow', range: 215, cooldown: 2.2, damage: 7.3, vsArmor: 0.2, accuracy: 0.66, falloff: 0.45, suppress: 0.08, setup: true, flight: 330, vs: { bazooka: 1.1, tank: 0.6, ram: 0.3, catapult: 1.2 } } as Weapon,
     // Siege engines: `wall` is what one blow or stone takes off a wall.
     ram:      { fires: 'siege', range: 26, cooldown: 2.6, damage: 0, vsArmor: 0, wall: 90 } as Weapon,
     catapult: { fires: 'siege', range: 330, cooldown: 7, damage: 0, vsArmor: 0, wall: 175, near: 90, scatter: 16, flight: 260, splash: 30, splashDamage: 75 } as Weapon,

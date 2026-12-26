@@ -68,6 +68,13 @@ describe('Hand weapons', () => {
     }
     expect(steady).toBeGreaterThan(300); expect(slid / (slid + steady)).toBeLessThan(0.05)
   })
+  it('a mistake can be called off: men ordered well away from a fight turn round and go', () => {
+    const s = arena({ seed: 2 }), k = place(s, 'khaki', many('tank', 7), 560, 300), o = place(s, 'olive', many('bazooka', 12), 640, 300, 16)
+    s.spotOrder(k, 740, 300, 60, 0); while (!k.members.some(u => u.hp < u.maxHp) && s.t < 30) s.tick()
+    run(s, 4); s.spotOrder(k, 80, 300, 60, 0); run(s, 25)
+    const up = k.members.filter(u => u.alive); expect(o.members.length).toBe(12); expect(up.length).toBeGreaterThanOrEqual(5)
+    expect(Math.max(...up.map(u => u.x))).toBeLessThan(300)
+  })
   it('a swordsman has to come within arm\'s length before he can strike', () => {
     const s = arena(), k = place(s, 'khaki', ['rifle'], 450, 400).members[0], o = place(s, 'olive', ['rifle'], 450, 330).members[0]
     let first = 0
