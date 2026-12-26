@@ -993,6 +993,13 @@ Regenerate with `npm run rulebook`.
 - ✓ They reach the painter, and resizing the map moves them with it
 - ✓ They change nothing in a fight: no cover, no objective, no radio
 
+## Pulling back
+
+- ✓ Mg: sent to a spot behind them, they go
+- ✓ Bazooka: sent to a spot behind them, they go
+- ✓ Rifle: sent to a spot behind them, they go
+- ✓ A machine gun crew holds its fire while it leaves, and still stops to shoot when sent forward
+
 ## Radio: what matters stays on screen
 
 - ✓ A red line (a threat, a squad request, an objective slipping) sticks on top for 10 s, however much chatter follows
@@ -1115,6 +1122,42 @@ Regenerate with `npm run rulebook`.
 - ✓ Each empty place on the roster shows as incoming, with how long until it can come and why it is held back
 - ✓ Nothing is incoming once the roster is full
 
+## Regiments
+
+- ✓ A squad drawn on the map fields STATS.regiment men for each one listed, and engines stay single
+- ✓ Swordsmen sent into archers by mistake live long enough for knights from across the field to save them (Matt 2026-12-25)
+
+## Hand weapons
+
+- ✓ Men trading blows stand their ground: nobody slides or gets shoved about
+- ✓ A mistake can be called off: men ordered well away from a fight turn round and go
+- ✓ Archers called back stop shooting and go
+- ✓ A swordsman has to come within arm's length before he can strike
+- ✓ The enemy never stands and stares at a man he can see
+- ✓ Men fighting spread out instead of standing on one spot
+- ✓ A knight hits far harder at the end of a gallop, but not a man with a pike
+
+## Arrows
+
+- ✓ A fire-pot sets the ground alight under a crowd, and never burns the side that threw it
+- ✓ An arrow flies: it is loosed first and lands a moment later
+
+## The triangle
+
+- ✓ Archers beat pikemen, pikemen beat knights, knights beat archers
+
+## Its powers
+
+- ✓ Arrows, stones and pitch come down on the enemy a moment after the call, with no plane
+- ✓ The supply wagon heals the men it reaches
+
+## Its parts fit together
+
+- ✓ Every battle has a map, a briefing, a song and props that exist
+- ✓ Its supplies leave a wagon standing, not a drop pod from another game
+- ✓ Every sound its powers and weapons ask for exists
+- ✓ Its own words never speak of guns, tanks, planes or radios
+
 ## Saved games
 
 - ✓ A saved bot game plays back exactly the same, order for order, to the same end
@@ -1124,6 +1167,30 @@ Regenerate with `npm run rulebook`.
 - ✓ A replay keeps its own copy of the map: editing the map later does not change what you watch
 - ✓ A replay notes the battle code it was played with: a change to the rules shows, a change to a map doesn't
 - ✓ A replay notes the game numbers it was played with, so the lab can warn when they have changed since
+
+## A fort
+
+- ✓ Walls and gates start at full strength
+- ✓ A press near enough to a wall means that wall
+- ✓ A catapult has to stand still a moment before its first stone
+- ✓ A long wall is cut into stretches and a gate stays whole
+- ✓ Men sent inside while it is shut walk up to the wall and stay outside
+- ✓ No blade reaches through a wall
+- ✓ A ram sent at the gate breaks it, and then men can walk in
+- ✓ A catapult breaks a stretch from afar, on its own if nobody tells it which
+- ✓ Swordsmen can hack through a gate, far slower than a ram, but not through the wall
+- ✓ Sappers dig through any stretch of wall they are sent to
+- ✓ A man inside a shut fort is out of reach on foot until something gives way
+- ✓ A trebuchet stone cracks a wall
+- ✓ Siege engines only come where there are walls
+
+## The player's own fort
+
+- ✓ His men walk out through the gate, and the enemy cannot walk in
+- ✓ Nobody breaks his own wall
+- ✓ An enemy ram goes for the gate and an enemy catapult for the wall, with nobody telling them
+- ✓ Once there is a way in, the whole attack goes through it
+- ✓ Sentries on the walls see far over the fields
 
 ## Finding your way: start page and lab bar
 
@@ -1221,6 +1288,7 @@ Regenerate with `npm run rulebook`.
 - ✓ Double-tapping a rifle squad picks every rifle squad
 - ✓ Each special is its own type: MG teams pick MG teams, not tanks
 - ✓ The second tap counts only on the same squad, within 350 ms; slower, it is an ordinary tap (a picked card unpicks)
+- ✓ On the map the second tap goes by place, so a tag that shifts under the finger cannot steal it
 
 ## The look of each kind of ground
 
@@ -1324,6 +1392,12 @@ Regenerate with `npm run rulebook`.
 - ✓ A tank driving over it flattens every stretch it touches (within STATS.wire.crush px), and men then follow through the gap
 - ✓ Engineers cut a gap where they're sent: hold on the wire, 8 s of work, and that stretch is gone
 - ✓ The briefing says so
+
+## Thick woods
+
+- ✓ Nobody can stand anywhere in them
+- ✓ Hide what is behind them, also from a man right at the edge, but not what is beside them
+- ✓ A map without woods sees as it always did
 
 ## Zoom: two fixed levels
 

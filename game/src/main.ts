@@ -29,7 +29,7 @@ import { HUD, type HudSettings } from './data/hud'
 import { CHEAT_IDS, CHEAT_KIND, discoverCheat, parseCheat, type CheatId } from './data/cheats'
 import { applyHud } from './ui/hud-apply'
 import { fingersOf, otherLevel, stepLevel, twoFingers } from './ui/zoom-levels'
-import { isDoubleTap, sameType, sweepRadius, sweptSquads } from './ui/sweep'
+import { isDoubleTap, isSecondTap, sameType, sweepRadius, sweptSquads } from './ui/sweep'
 import { radioHome } from './ui/map-tags'
 import { radioIcon } from './ui/radio-icons'
 import { RadioFeed, radioKind, type Heard, type RadioIn } from './ui/radio-feed'
@@ -291,10 +291,10 @@ function pickGroup(list: Squad[], quiet = false) {
 }
 /** A tap on a squad (card or men): the second quick tap on the same squad picks every squad of its type.
  *  Returns true when it was that second tap. */
-let lastPick: { key: Squad; t: number } | null = null
-function typeTap(sq: Squad) {
+let lastPick: { key: Squad; t: number; at?: { x: number; y: number } } | null = null
+function typeTap(sq: Squad, at?: { x: number; y: number }) {
   const now = performance.now(), dbl = isDoubleTap(lastPick, sq, now)
-  lastPick = dbl ? null : { key: sq, t: now }
+  lastPick = dbl ? null : { key: sq, t: now, at }
   if (dbl) { const l = sameType(liveSquads(), sq); pickGroup(l); doneTip('many') }
   return dbl
 }
@@ -314,7 +314,7 @@ function buildCards() {
     b.innerHTML = `<span class="sq-key">${sq.num}</span><span class="sq-name"><span class="sq-words${sq.kinds.some(k => rowOf(k).engine) ? ' snug' : ''}">${sq.name.replace(/ (?=\d+$)/, '\u00a0')}</span></span><span class="sq-role">${role}</span><span class="pips"></span><span class="sq-order"></span>`
     b.querySelector<HTMLElement>('.sq-name')!.dataset.n = /\d+$/.exec(sq.name)?.[0] ?? ''
     b.querySelector('.sq-name')!.prepend(unitIconCanvas(sq.members[0].kind, 18))
-    b.addEventListener('click', () => { if (typeTap(sq)) return; if (sq === selected && !allSel && !group) return deselect(); select(sq); const al = sq.members.filter(m => m.alive); if (al.length && rend.view.zoom > 1.05) { const c = centroid(al); rend.centerOn(c.x, c.y - 60) } })
+    b.addEventListener('click', () => { if (typeTap(sq)) return; if (sq === selected && !allSel && !group) return deselect(); select(sq) }) // (the map stays where it is: you may be about to send them to what you're looking at)
     box.appendChild(b); cardEls.set(sq, b)
   }
   // the field cap as empty slots: the grid keeps its shape and you watch it fill up
@@ -764,23 +764,31 @@ function tapAt(e: PointerEvent) {
   const p = toWorld(e.clientX, e.clientY), l = localXY(e.clientX, e.clientY)
   if (armedPower) { orders.power(sim, armedPower, p); armedPower = null; drainEvents(); ui(); return }
   if (tapPost(l)) return
+  // the second tap of a double-tap goes by place: picking a squad widens its tag, which can shuffle another one under the finger
+  if (lastPick && isSecondTap(lastPick, l, performance.now())) { typeTap(lastPick.key); return }
   // (chips on the map edge catch a wider tap, so a near miss doesn't send anyone to the edge)
   const near = (t: { x: number; y: number; w: number; h: number }, edge?: boolean) => { const px = edge ? 12 : 4, py = edge ? 10 : 6; return l.x >= t.x - px && l.x <= t.x + t.w + px && l.y >= t.y - py && l.y <= t.y + t.h + py }
-  const tag = rend.tagRects.find(t => near(t, t.edge))
-  // a chip on the map edge stands for a squad off screen: tapping it also brings the map round to that squad
-  // (an ally takes no orders: tapping its chip only brings the map round)
-  if (tag) { const ally = tag.sq.role === 'ally'; if (!ally) { if (typeTap(tag.sq)) return; select(tag.sq) } if (tag.edge) { const c = centroid(tag.sq.members.filter(m => m.alive)); rend.centerOn(c.x, c.y) } return }
-  // a red chip on the edge points at a goal off screen: tapping it brings the map round to it, picks untouched
-  const goal = rend.goalRects.find(t => near(t, true))
-  if (goal) { rend.centerOn(goal.gx, goal.gy); return }
+  const tag = rend.tagRects.find(t => near(t, t.edge)), goal = rend.goalRects.find(t => near(t, true))
   let best: Squad | null = null, bd = Math.max(16, 26 / rend.view.sc)
   for (const u of sim.units) if (u.alive && u.side === 'khaki' && u.squad.role !== 'convoy' && u.squad.role !== 'ally') { const d = dist(u, p) - (u.armored ? 12 : 0); if (d < bd) { bd = d; best = u.squad } }
-  if (best) { if (!typeTap(best)) select(best); return }
+  // a finger with squads picked is giving an order, whatever tag or men it lands on
+  const hit = tag?.sq ?? (goal ? null : best)
+  if (hit && e.pointerType !== 'mouse' && !nobodyPicked()) {
+    // (except the one picked squad's own chip on the map edge, which brings the map round to it)
+    if (tag?.edge && hit === selected && !allSel && !group) { const c = centroid(hit.members.filter(m => m.alive)); rend.centerOn(c.x, c.y); return }
+    pressOrder(e.clientX, e.clientY, e.pointerId, true); finishSpot(); return
+  }
+  // a chip on the map edge stands for a squad off screen: tapping it also brings the map round to that squad
+  // (an ally takes no orders: tapping its chip only brings the map round)
+  if (tag) { const ally = tag.sq.role === 'ally'; if (!ally) { if (typeTap(tag.sq, l)) return; select(tag.sq) } if (tag.edge) { const c = centroid(tag.sq.members.filter(m => m.alive)); rend.centerOn(c.x, c.y) } return }
+  // a red chip on the edge points at a goal off screen: tapping it brings the map round to it, picks untouched
+  if (goal) { rend.centerOn(goal.gx, goal.gy); return }
+  if (best) { if (!typeTap(best, l)) select(best); return }
   if (!selected) return
   // open ground (or an enemy, a job, a truck): a finger's tap sends the picked squads there, the same as a press let go
   // without dragging (two fingers pan, and the card lets go of a squad). A left-click unpicks; the right button orders.
   if (e.pointerType === 'mouse') return deselect()
-  pressOrder(e.clientX, e.clientY, e.pointerId); finishSpot()
+  pressOrder(e.clientX, e.clientY, e.pointerId, true); finishSpot()
 }
 // the zoom button switches between Out and In; zooming in goes to the picked squad if there is one
 $('zoomBtn').addEventListener('click', () => {
@@ -827,8 +835,9 @@ function pressContext(p: { x: number; y: number }, mine: Set<Squad>): PressCtx {
   return { kind: 'ground' }
 }
 /** A long press (or right-click): on one of your tanks or trucks, escort it. Anywhere else: pick a spot, then
- *  drag for its circle and facing. With nobody picked (only a right-click gets here then), the order goes to everyone. */
-function pressOrder(cx: number, cy: number, pid: number) {
+ *  drag for its circle and facing. A quick tap means the spot itself, even beside one of your tanks: only a
+ *  hold escorts those (trucks and allies take a tap too). With nobody picked (only a right-click gets here then), the order goes to everyone. */
+function pressOrder(cx: number, cy: number, pid: number, tap = false) {
   if (!sim || !running || sim.over) return
   const p = toWorld(cx, cy)
   armedPower = null
@@ -841,7 +850,7 @@ function pressOrder(cx: number, cy: number, pid: number) {
     cancelSpot(); wheelHint = ''; drainEvents(); ui(); return
   }
   const ctx = pressContext(p, new Set(squads))
-  if (ctx.kind === 'friend') {
+  if (ctx.kind === 'friend' && !(tap && liveSquads().includes(ctx.u.squad))) {
     for (const q of squads) if (q !== ctx.u.squad) orders.escort(sim, q, ctx.u.x, ctx.u.y, ctx.u)
     cancelSpot(); wheelHint = ''; drainEvents(); ui(); return
   }

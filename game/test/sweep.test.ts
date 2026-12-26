@@ -3,7 +3,7 @@
 // With a squad picked, the same hold still gives an order. Sizes live in src/data/hud.ts (HUD.sweep).
 import { describe, expect, it } from 'vitest'
 import { HUD } from '../src/data/hud'
-import { isDoubleTap, sameType, sweepRadius, sweptSquads } from '../src/ui/sweep'
+import { isDoubleTap, isSecondTap, sameType, sweepRadius, sweptSquads } from '../src/ui/sweep'
 
 const man = (x: number, y: number, alive = true) => ({ x, y, alive })
 const sq = (...members: ReturnType<typeof man>[]) => ({ members })
@@ -43,5 +43,12 @@ describe('Double-tap a squad: pick every squad of its type', () => {
     expect(isDoubleTap({ key: r1, t: 1000 }, r1, 1001 + HUD.pick.doubleTapMs)).toBe(false)
     expect(isDoubleTap({ key: r1, t: 1000 }, r2, 1100)).toBe(false)
     expect(isDoubleTap(null, r1, 1100)).toBe(false)
+  })
+  it('on the map the second tap goes by place, so a tag that shifts under the finger cannot steal it', () => {
+    const first = { t: 1000, at: { x: 100, y: 100 } }
+    expect(isSecondTap(first, { x: 110, y: 95 }, 1100)).toBe(true)
+    expect(isSecondTap(first, { x: 200, y: 100 }, 1100)).toBe(false)
+    expect(isSecondTap(first, { x: 100, y: 100 }, 1001 + HUD.pick.doubleTapMs)).toBe(false)
+    expect(isSecondTap({ t: 1000 }, { x: 100, y: 100 }, 1100)).toBe(false) // the first tap was on a card
   })
 })
