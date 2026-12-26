@@ -75,6 +75,13 @@ describe('Hand weapons', () => {
     const up = k.members.filter(u => u.alive); expect(o.members.length).toBe(12); expect(up.length).toBeGreaterThanOrEqual(5)
     expect(Math.max(...up.map(u => u.x))).toBeLessThan(300)
   })
+  it('archers called back stop shooting and go', () => {
+    const s = arena({ seed: 4 }), k = place(s, 'khaki', many('mg', 6), 640, 300), o = place(s, 'olive', many('bazooka', 6), 800, 300, 16)
+    for (const u of [...k.members, ...o.members]) u.hp = u.maxHp = 1e6
+    s.spotOrder(k, 640, 300, 60, 0); while (!k.members.some(u => u.lastFired > 0) && s.t < 20) s.tick()
+    s.spotOrder(k, 100, 300, 60, 0); const x = k.members.map(u => u.x); run(s, 5)
+    k.members.forEach((u, i) => expect(x[i] - u.x).toBeGreaterThan(60))
+  })
   it('a swordsman has to come within arm\'s length before he can strike', () => {
     const s = arena(), k = place(s, 'khaki', ['rifle'], 450, 400).members[0], o = place(s, 'olive', ['rifle'], 450, 330).members[0]
     let first = 0

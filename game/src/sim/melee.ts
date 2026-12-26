@@ -5,6 +5,7 @@
 //   arrow  loosed on the spot, comes down a moment later: it harms its man, or stands in the ground beside him.
 import { behaviourOf, STATS } from '../data/stats'
 import type { Pt } from './geom'
+import { pullsBack } from './pull-back'
 import type { Sim } from './sim'
 import { wallBetween } from './siege'
 import type { Arrow, Unit } from './types'
@@ -28,18 +29,12 @@ function openWay(sim: Sim, a: Pt, b: Pt, heavy: boolean) {
   for (let i = 1; i < n; i++) { const x = a.x + ((b.x - a.x) * i) / n, y = a.y + ((b.y - a.y) * i) / n; if (W.shut(W.cellOf(x, y), heavy) || W.pointBlocked(x, y, heavy)) return false }
   return true
 }
-/** Is he ordered away from this enemy, to a spot well behind him? Then he turns his back and goes: a mistake can be called off. */
-const PULL_BACK = 130
-function pullsBack(s: Unit, t: Unit) {
-  const to = s.path![s.path!.length - 1], d = away(s, to)
-  return d > PULL_BACK && ((to.x - s.x) * (t.x - s.x) + (to.y - s.y) * (t.y - s.y)) / (d * (away(s, t) || 1)) < -0.25
-}
 /** Would he leave what he's doing for this enemy? On the way somewhere, only for one close by; at his post, for any
  *  within the spot he was told to hold (or his weapon's leash, if that's further). Someone shooting at him doubles it. */
 function goesFor(sim: Sim, s: Unit, t: Unit) {
   const W = STATS.weapons[s.weapon], o = s.squad.order, k = s.attacker === t && sim.t - s.lastShotAt < 3 ? 2 : 1
   if (o.target === t && o.type !== 'escort') return true
-  if (s.path && s.side === 'khaki' && pullsBack(s, t)) return false
+  if (pullsBack(s, t)) return false
   if (s.path) return away(s, t) < (W.notice ?? W.range) * k
   // the enemy never stands and stares: with nobody giving it orders, two waiting squads would face each other for ever
   if (s.side === 'olive' && away(s, t) < FOE_LEASH) return true

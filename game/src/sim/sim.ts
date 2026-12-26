@@ -22,6 +22,7 @@ import type { Wall,
   Activity, Arrow, Heli, Job, RifleState, SectorGoal, Shell, Side, SimEvent, Slot, Smoke, SpecialState, Squad, Stance, SupportRequest, Transport, Trouble, Uav, Unit,
 } from './types'
 import { POWER_STYLES } from '../data/power-styles'
+import { pullsBack } from './pull-back'
 import { arrowsTick, blow, handToHand, loose, meleeMove, vsOf } from './melee'
 import { callStyled, domeCovers, domeRoof, domeStop, frozen, podLand, stylesTick, type Dome, type Emp, type Sweep, type Turret } from './power-styles'
 
@@ -942,6 +943,8 @@ export class Sim {
     // flankers keep quiet and keep moving until they reach their spot
     if (fire && o.type === 'flank' && s.path && !comp && d > 60) { fire = false; s.holding = true }
     if (s.stay) s.path = null
+    // sent away from the fight: a man who'd have to stop to shoot doesn't, and goes
+    if (fire && W.setup && pullsBack(s, s.target!)) fire = false
     let halt = false
     if (s.path) {
       if (fire && o.stance === 'cautious' && o.type !== 'flank' && !o.job) halt = true // flankers and engineers on their way to a job shoot on the move
