@@ -3,7 +3,7 @@
 // With a squad picked, the same hold still gives an order. Sizes live in src/data/hud.ts (HUD.sweep).
 import { describe, expect, it } from 'vitest'
 import { HUD } from '../src/data/hud'
-import { isDoubleTap, isSecondTap, sameType, sweepRadius, sweptSquads } from '../src/ui/sweep'
+import { isDoubleTap, isSecondTap, sameType, stillPicked, sweepRadius, sweptSquads } from '../src/ui/sweep'
 
 const man = (x: number, y: number, alive = true) => ({ x, y, alive })
 const sq = (...members: ReturnType<typeof man>[]) => ({ members })
@@ -50,5 +50,24 @@ describe('Double-tap a squad: pick every squad of its type', () => {
     expect(isSecondTap(first, { x: 200, y: 100 }, 1100)).toBe(false)
     expect(isSecondTap(first, { x: 100, y: 100 }, 1001 + HUD.pick.doubleTapMs)).toBe(false)
     expect(isSecondTap({ t: 1000 }, { x: 100, y: 100 }, 1100)).toBe(false) // the first tap was on a card
+  })
+})
+
+describe('When picked squads die', () => {
+  const live = () => sq(man(0, 0), man(5, 0, false)), dead = () => sq(man(0, 0, false))
+  it('a lone picked squad that dies leaves nobody picked', () => {
+    expect(stillPicked(dead(), null)).toEqual({ picked: null, group: null })
+  })
+  it('a group keeps its survivors, even when the first of them is the one that died', () => {
+    const a = dead(), b = live(), c = live(), left = stillPicked(a, [a, b, c])
+    expect(left.picked).toBe(b); expect(left.group).toEqual([b, c])
+  })
+  it('a group with one survivor becomes a plain pick of that squad', () => {
+    const a = dead(), b = live(), left = stillPicked(a, [a, b])
+    expect(left.picked).toBe(b); expect(left.group).toBeNull()
+  })
+  it('nothing changes while they all live', () => {
+    const a = live(), g = [a, live()]
+    expect(stillPicked(a, g)).toEqual({ picked: a, group: g }); expect(stillPicked(a, g).group).toBe(g)
   })
 })

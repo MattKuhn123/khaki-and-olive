@@ -29,7 +29,7 @@ import { HUD, type HudSettings } from './data/hud'
 import { CHEAT_IDS, CHEAT_KIND, discoverCheat, parseCheat, type CheatId } from './data/cheats'
 import { applyHud } from './ui/hud-apply'
 import { fingersOf, otherLevel, stepLevel, twoFingers } from './ui/zoom-levels'
-import { isDoubleTap, isSecondTap, sameType, sweepRadius, sweptSquads } from './ui/sweep'
+import { stillPicked, isDoubleTap, isSecondTap, sameType, sweepRadius, sweptSquads } from './ui/sweep'
 import { radioHome } from './ui/map-tags'
 import { radioIcon } from './ui/radio-icons'
 import { RadioFeed, radioKind, type Heard, type RadioIn } from './ui/radio-feed'
@@ -168,7 +168,7 @@ function newGame(powers = loadout, preview = false) {
   if (rec) sim.log = []
   if (codes.length) orders.cheat(sim, codes)
   rend.setSim(sim, true)
-  selected = null; allSel = false; group = null; armedPower = null; radio.clear(); tips.clear(); cancelSpot(); resetChips()
+  selected = null; allSel = false; group = null; pickDied = false; armedPower = null; radio.clear(); tips.clear(); cancelSpot(); resetChips()
   buildCards(); buildCallIn(); drainEvents(preview); uiRadio(); ui()
 }
 function startGame(powers: PowerId[]) {
@@ -274,9 +274,20 @@ function uiTip(dt: number) {
 const liveSquads = () => sim ? sim.squads.filter(q => q.side === 'khaki' && q.role !== 'convoy' && q.role !== 'ally' && q.members.some(m => m.alive)) : []
 // a swept group (area select) is a handful of squads picked together: orders go to each, like All
 const selSquads = () => !selected ? [] : group ? group.filter(q => q.members.some(m => m.alive)) : allSel ? liveSquads() : [selected]
-function select(sq: Squad | null) { if (theater || !sq || !sq.members.some(m => m.alive)) return; const first = !selected; selected = sq; allSel = false; group = null; armedPower = null; doneTip('select'); if (first) queueTip('order'); if (hasEngineers(sq) && sim!.jobs.some(j => !j.done)) queueTip('jobs'); ui() }
+/** The picked squads all died and nobody has been picked since: orders wait for a new pick, rather than going to everyone. */
+let pickDied = false
+/** Squads that died drop out of the pick (every frame). All stays All: it covers whoever comes next. */
+function dropDead() {
+  if (!selected || theater) return
+  if (allSel) { selected = liveSquads()[0] ?? selected; return }
+  const left = stillPicked(selected, group)
+  if (left.picked === selected && left.group === group) return
+  selected = left.picked; group = left.group; if (!selected && !sweep) pickDied = true
+  ui()
+}
+function select(sq: Squad | null) { if (theater || !sq || !sq.members.some(m => m.alive)) return; const first = !selected; pickDied = false; selected = sq; allSel = false; group = null; armedPower = null; doneTip('select'); if (first) queueTip('order'); if (hasEngineers(sq) && sim!.jobs.some(j => !j.done)) queueTip('jobs'); ui() }
 /** Unpick: nobody selected, so map taps no longer open the Attack/Defend pop-up. */
-function deselect() { selected = null; allSel = false; group = null; cancelSpot(); ui() }
+function deselect() { pickDied = false; selected = null; allSel = false; group = null; cancelSpot(); ui() }
 /** Pick several squads at once (what a sweep caught). One squad is a plain pick, every squad is All. */
 function pickGroup(list: Squad[], quiet = false) {
   if (theater) return
@@ -287,7 +298,7 @@ function pickGroup(list: Squad[], quiet = false) {
     // a swept group that happens to be everyone stays a group: squads that arrive later are not in it
     doneTip('select'); if (!selected) queueTip('order')
   }
-  selected = l[0]; allSel = false; group = l.length > 1 ? l : null; armedPower = null; ui()
+  pickDied = false; selected = l[0]; allSel = false; group = l.length > 1 ? l : null; armedPower = null; ui()
 }
 /** A tap on a squad (card or men): the second quick tap on the same squad picks every squad of its type.
  *  Returns true when it was that second tap. */
@@ -298,7 +309,7 @@ function typeTap(sq: Squad, at?: { x: number; y: number }) {
   if (dbl) { const l = sameType(liveSquads(), sq); pickGroup(l); doneTip('many') }
   return dbl
 }
-function selectAll() { if (!sim || theater || sim.over) return; const l = liveSquads(); if (!l.length) return; const first = !selected; selected = l[0]; allSel = true; group = null; armedPower = null; doneTip('select'); if (first) queueTip('order'); ui() }
+function selectAll() { if (!sim || theater || sim.over) return; const l = liveSquads(); if (!l.length) return; const first = !selected; pickDied = false; selected = l[0]; allSel = true; group = null; armedPower = null; doneTip('select'); if (first) queueTip('order'); ui() }
 
 // ---------------- squad cards ----------------
 const cardEls = new Map<Squad, HTMLButtonElement>()
@@ -723,8 +734,7 @@ cv.addEventListener('pointermove', e => {
       drag.moved = true; lpCancel()
       if (!sim || !running || sim.over) { drag.lock = true; return }
       if (!(selected && selected.members.some(m => m.alive))) {
-        drag.lock = true; const hint = wheelHint = ut('tips.pickFirst')
-        setTimeout(() => { if (wheelHint === hint) { wheelHint = ''; ui() } }, 4000); ui(); return
+        drag.lock = true; askForPick(ut('tips.pickFirst')); return
       }
       drag.lpFired = true; pressOrder(drag.sx, drag.sy, e.pointerId)
       if (spotDrag) { spotDrag.to = toWorld(e.clientX, e.clientY); spotDrag.moved = true; updateSpotAim() } else drag.lock = true
@@ -736,6 +746,8 @@ cv.addEventListener('pointermove', e => {
     if (drag.moved) { rend.view.camX = drag.camX - dx / rend.view.sc; rend.view.camY = drag.camY - dy / rend.view.sc; rend.updateView() }
   }
 })
+/** An order with nobody to take it: say how to pick a squad, for a few seconds. */
+function askForPick(hint: string) { wheelHint = hint; setTimeout(() => { if (wheelHint === hint) { wheelHint = ''; ui() } }, 4000); ui() }
 function endPtr(e: PointerEvent) {
   if (sweep && e.pointerId === sweep.id) { if (e.type === 'pointerup') finishSweep(); else cancelSweep(); lpCancel(); ptrs.delete(e.pointerId); if (ptrs.size === 0) drag = null; return }
   if (spotDrag && e.pointerId === spotDrag.id) { if (e.type === 'pointerup') finishSpot(); else cancelSpot(); lpCancel(); ptrs.delete(e.pointerId); if (ptrs.size === 0) drag = null; return }
@@ -784,7 +796,7 @@ function tapAt(e: PointerEvent) {
   // a red chip on the edge points at a goal off screen: tapping it brings the map round to it, picks untouched
   if (goal) { rend.centerOn(goal.gx, goal.gy); return }
   if (best) { if (!typeTap(best, l)) select(best); return }
-  if (!selected) return
+  if (!selected) { if (pickDied) askForPick(ut(touchUI ? 'tips.pickFirst' : 'tips.selectMouse')); return }
   // open ground (or an enemy, a job, a truck): a finger's tap sends the picked squads there, the same as a press let go
   // without dragging (two fingers pan, and the card lets go of a squad). A left-click unpicks; the right button orders.
   if (e.pointerType === 'mouse') return deselect()
@@ -836,11 +848,13 @@ function pressContext(p: { x: number; y: number }, mine: Set<Squad>): PressCtx {
 }
 /** A long press (or right-click): on one of your tanks or trucks, escort it. Anywhere else: pick a spot, then
  *  drag for its circle and facing. A quick tap means the spot itself, even beside one of your tanks: only a
- *  hold escorts those (trucks and allies take a tap too). With nobody picked (only a right-click gets here then), the order goes to everyone. */
+ *  hold escorts those (trucks and allies take a tap too). With nobody picked (only a right-click gets here then), the order goes to everyone,
+ *  unless the squads you had picked have just died. */
 function pressOrder(cx: number, cy: number, pid: number, tap = false) {
   if (!sim || !running || sim.over) return
   const p = toWorld(cx, cy)
   armedPower = null
+  if (pickDied) return askForPick(ut(touchUI ? 'tips.pickFirst' : 'tips.selectMouse')) // (the squad you meant is gone: don't send everyone instead)
   if (!(selected && selected.members.some(m => m.alive))) { selectAll(); if (!selected) return }
   const squads = selSquads()
   // engineers picked and the press is on a bridge, gate, building or minefield marked for them: do the job
@@ -911,7 +925,7 @@ function finishSpot() {
   // a press by a fort's wall means that wall when someone picked can break it (fingers are wider than logs)
   const wall = sim.walls.length ? wallAt(sim, d.from, Math.max(STATS.walls.press, 20 / rend.view.sc)) : null
   if (wall && d.squads.some(q => canBreak(sim!, q, wall))) d.from = wallMid(wall)
-  for (const q of d.squads) orders.spot(sim, q, d.from.x, d.from.y, r, face ?? undefined)
+  for (const q of d.squads.filter(q => q.members.some(m => m.alive))) orders.spot(sim, q, d.from.x, d.from.y, r, face ?? undefined)
   wheelHint = ''; drainEvents(); doneTip('order'); queueTip('callin'); ui()
 }
 
@@ -1546,6 +1560,7 @@ function frame(now: number) {
     part('effects', () => rend.step(dt * speedMul))
   } else if (sim?.over) part('effects', () => { drainEvents(); rend.step(dt) })
   if (spotDrag && (!sim || sim.over || !running)) cancelSpot()
+  if (sim && running) dropDead()
   // The title, the operations desk (all screens) and, on a laptop, the other desk menus cover the map completely: skip drawing it,
   // so phones spend their time on the music synth instead (it crackled while the map kept redrawing).
   const covered = !$('title').hidden || cinematicPlaying() || (!running && !$('ms').hidden) || (!phoneQ() && !running && ['brief', 'qm'].some(id => !$(id).hidden))
