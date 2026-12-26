@@ -208,6 +208,8 @@ export const UI = {
     films: 'Films',
     openings: 'Chapter openings',
     losses: 'After a defeat',
+    victory: 'The victory film',
+    sealedVictory: 'Win the last battle',
     sealed: '???',
     sealedNote: 'Opens with {chapter}',
     sealedLoss: '{place}: lose a battle here',

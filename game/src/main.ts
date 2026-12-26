@@ -45,7 +45,7 @@ import { sectorName } from './sim/sectors'
 import { BRIEFINGS, CAMPAIGNS } from './data/briefings'
 import { campaignState, finaleId, isWon, chapterUnlocks, newlyOpened, skirmishUnlocks } from './sim/campaign'
 import { ENDING } from './data/ending'
-import { runEnding } from './ui/ending'
+import { endingStill, runEnding } from './ui/ending'
 import { applyProgress, clearProgress, exportCode, parseCode as parseBackup } from './sim/progress-code'
 import { briefingFor, drawBriefMap } from './ui/dossier'
 import { applyTitleLook, paintTitleScene, setTitleSettings, stopTitleScene, titleSettings } from './ui/title'
@@ -557,10 +557,10 @@ function grabFrame(): HTMLCanvasElement | null {
   try { rend.hud = false; rend.tagStyle = 'off'; rend.render({ squads: [], all: false }, null, false); const src = $('cv') as HTMLCanvasElement, c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d')!.drawImage(src, 0, 0); return c } catch (_) { return null } finally { rend.hud = hud; rend.tagStyle = tags }
 }
 /** toReport: the mission report follows (a real win); otherwise it was replayed and the operations list follows. */
-function startEnding(toReport = false, frame: HTMLCanvasElement | null = null) {
+function startEnding(toReport = false, frame: HTMLCanvasElement | null = null, then = openMissions) {
   ;['ms', 'brief', 'qm', 'pf', 'end', 'title'].forEach(id => ($(id).hidden = true))
   running = false
-  const done = () => { if (toReport) $('end').hidden = false; else openMissions() }
+  const done = () => { if (toReport) $('end').hidden = false; else then() }
   const reel = ENDING.reel.filter(id => CINEMATICS[id])
   if (reel.length) { playReel(reel, done); return }
   runEnding($('ending'), {
@@ -1268,29 +1268,35 @@ function renderMedalRoom() {
 /** The Theater's heading, and its switch between battles and films. */
 const thHead = () => `<div class="thhead"><h2 class="stencil camp-h">${ut('theater.title')}</h2><div class="skchips thtabs" role="group">${([['', ut('theater.battles')], ['1', ut('theater.films')]] as const).map(([v, k]) => `<button type="button" class="skchip" data-v="${v}" aria-pressed="${thFilms === !!v}">${k}</button>`).join('')}</div></div>`
 function wireThSwitch() { $('msSheet').querySelectorAll<HTMLElement>('.thtabs .skchip').forEach(b => b.addEventListener('click', () => { thFilms = !!b.dataset.v; renderTheaterSheet() })) }
-/** The Theater's films: every chapter's opening, and every ground's film after a lost battle. A film opens with its chapter (sim/films.ts). */
+/** The Theater's films: every chapter's opening, the film that ends the campaign, and every ground's film after a lost battle. A film opens with its chapter (sim/films.ts). */
 function renderFilms() {
   const lost = lostGrounds(localStorage)
-  const L = filmList(CAMPAIGNS, progress().chapters, Object.keys(CINEMATICS), LOSS.on ? Object.keys(LOSS_ACTS) : [], g => playtest || brass() || lost.includes(g), id => missionById(id)?.terrain.biome)
+  const L = filmList(CAMPAIGNS, progress().chapters, Object.keys(CINEMATICS), LOSS.on ? Object.keys(LOSS_ACTS) : [], g => playtest || brass() || lost.includes(g), id => missionById(id)?.terrain.biome, id => playtest || brass() || isWon(bestOf(id)))
   const chapter = (c: number) => ut('cine.chapter', { num: roman(c + 1) })
   const tile = (kind: 'open' | 'loss', f: (typeof L.openings)[number], name: string) => `<button type="button" class="thfilm${f.open ? '' : ' locked'}" data-kind="${kind}" data-id="${f.id}"${f.open ? '' : ' disabled'}><span class="thpic">${f.open ? '' : `🔒<small>${kind === 'loss' ? ut('theater.sealedLoss', { place: BIOMES[f.id as keyof typeof BIOMES].name }) : ut('theater.sealedNote', { chapter: chapter(f.chapter) })}</small>`}</span><b class="mrname">${f.open ? name : ut('theater.sealed')}</b></button>`
+  const won = L.victory?.open
+  const victory = L.victory ? [`<button type="button" class="thfilm${won ? '' : ' locked'}" data-kind="end" data-id="end"${won ? '' : ' disabled'}><span class="thpic">${won ? '' : `🔒<small>${ut('theater.sealedVictory')}</small>`}</span><b class="mrname">${won ? ENDING.name : ut('theater.sealed')}</b></button>`] : []
   const group = (title: string, tiles: string[]) => (tiles.length ? `<section class="thgroup"><h3 class="tsmall">${title}</h3><div class="thgrid">${tiles.join('')}</div></section>` : '')
   $('msSheet').innerHTML = `${thHead()}<div class="thfilms">`
-    + group(ut('theater.openings'), L.openings.map(f => tile('open', f, CINEMATICS[f.id].title || CAMPAIGNS[f.chapter].title))) + group(ut('theater.losses'), L.losses.map(f => tile('loss', f, LOSS.names[f.id] ?? ''))) + '</div>'
+    + group(ut('theater.openings'), L.openings.map(f => tile('open', f, CINEMATICS[f.id].title || CAMPAIGNS[f.chapter].title))) + group(ut('theater.losses'), L.losses.map(f => tile('loss', f, LOSS.names[f.id] ?? ''))) + group(ut('theater.victory'), victory) + '</div>'
     + `<div class="sheet-foot thfoot"><span>${ut('theater.tapFilm')}</span></div>`
   wireThSwitch()
   const tiles = [...$('msSheet').querySelectorAll<HTMLElement>('.thfilm:not(.locked)')]
-  for (const b of tiles) b.addEventListener('click', () => (b.dataset.kind === 'loss' ? playLoss(b.dataset.id!, () => {}, true) : playOpening(filmChapter(b.dataset.id!), CINEMATICS[b.dataset.id!])))
+  for (const b of tiles) b.addEventListener('click', () => (b.dataset.kind === 'end' ? startEnding(false, null, backToFilms) : b.dataset.kind === 'loss' ? playLoss(b.dataset.id!, () => {}, true) : playOpening(filmChapter(b.dataset.id!), CINEMATICS[b.dataset.id!])))
   // the pictures are painted one at a time after the sheet is up, so it opens at once
   const next = () => {
     const b = tiles.shift(); if (!b?.isConnected) return
     const id = b.dataset.id!, loss = b.dataset.kind === 'loss', key = b.dataset.kind + id, had = stills.get(key)
-    if (!had) stills.set(key, loss ? filmStill(lossOf(id), LOSS_ACTS[id].still, 320, 180) : filmStill(CINEMATICS[id], CINEMATICS[id].seconds * 0.55, 320, 180))
+    if (!had) stills.set(key, b.dataset.kind === 'end' ? endingPicture() : loss ? filmStill(lossOf(id), LOSS_ACTS[id].still, 320, 180) : filmStill(CINEMATICS[id], CINEMATICS[id].seconds * 0.55, 320, 180))
     b.querySelector('.thpic')!.appendChild(stills.get(key)!)
     if (had) next(); else setTimeout(next, 0)
   }
   next()
 }
+/** The Theater's films again, after a film that took over the whole screen. */
+function backToFilms() { openMissions(); thOpen = thFilms = true; renderMissions() }
+/** The victory film's little picture: a shot of its reel, or the sandbox. */
+function endingPicture() { const C = CINEMATICS[ENDING.still || ENDING.reel[0]]; return C ? filmStill(C, C.seconds * 0.55, 320, 180) : endingStill(320, 180) }
 /** The Theater: the last few battles, newest first. Tap one to watch it back (view only, fog lifted). A code copies one out or adds one in. */
 function renderTheaterSheet(note = '') {
   if (thFilms) { renderFilms(); return }

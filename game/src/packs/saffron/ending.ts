@@ -5,6 +5,8 @@ import { ENDING as ARMY } from '../../data/ending'
 export const ENDING = {
   ...ARMY,
   reel: ['gatefall', 'yield', 'raising', 'bells', 'homeward', 'harvest'] as string[],
+  name: 'After Crown Keep',
+  still: 'homeward' as string,
   /** never heard while the reel has its own song, but it must name a song this pack has */
   music: { ...ARMY.music, theme: 'emmanuel' as string },
 }
