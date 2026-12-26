@@ -896,6 +896,7 @@ export class Sim {
       if (o.target === e && o.type !== 'escort') sc -= 300
       if (o.type === 'escort' && o.target) sc += dist(e, o.target) * 0.4
       if (s.attacker === e && this.t - s.lastShotAt < 3) sc -= 60
+      if (d < (STATS.weapons[e.weapon]?.scatters ?? 0) && bh(s).travel === 'arrow') sc -= 400 // a rider in among the archers
       if (sc < bs && this.los(s, e)) { bs = sc; best = e }
     }
     return best

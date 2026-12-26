@@ -67,6 +67,8 @@ export interface Weapon {
   charge?: { after: number; mult: number }
   /** blade: a charge gains nothing against a man holding this */
   braced?: boolean
+  /** a rider's: an archer with him this close (px) has eyes for nobody else, so a charge breaks up a volley */
+  scatters?: number
   /** arrow: how fast it flies, px a second */
   flight?: number
   /** what a blow or a stone takes off a wall. Men with blades only hurt gates; siege engines break any stretch. */

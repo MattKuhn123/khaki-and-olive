@@ -69,6 +69,8 @@ export interface Weapon {
   charge?: { after: number; mult: number }
   /** blade: a charge gains nothing against a man holding this */
   braced?: boolean
+  /** a rider's: an archer with him this close (px) has eyes for nobody else, so a charge breaks up a volley */
+  scatters?: number
   /** arrow: how fast it flies, px a second */
   flight?: number
   /** what a blow or a stone takes off a wall. Men with blades only hurt gates; siege engines break any stretch. */
@@ -126,6 +128,7 @@ export const STATS = {
   } as Record<string, UnitRow>,
 
   // ---------------- Weapons ----------------
+  // Killing is slow on purpose (Matt 2026-12-25): swordsmen sent into archers by mistake must live until cavalry from half a map away arrives.
   // Every weapon has: range (how far it shoots), cooldown (seconds between
   // shots or bursts), damage (per hit) and vsArmor (damage multiplier against
   // tanks). The rest only appear on the weapons they apply to:
@@ -139,12 +142,12 @@ export const STATS = {
   weapons: {
     // Hand weapons: `range` is his reach. notice: how close an enemy must come to pull him off his way. leash: how far he
     // goes from his post after one. vs: damage against single kinds of soldier. charge: a blow after a run-up.
-    sword:   { fires: 'blade', range: 18, cooldown: 1.25, damage: 17, vsArmor: 0.5, accuracy: 0.75, notice: 85, leash: 150, wall: 2, vs: { ram: 1.5, catapult: 1.5 } } as Weapon,
-    pike:    { fires: 'blade', range: 31, cooldown: 1.6, damage: 24, vsArmor: 0.5, accuracy: 0.72, notice: 70, leash: 130, vs: { tank: 1.9, horse: 1.6, ram: 1.5 }, braced: true } as Weapon,
-    lance:   { fires: 'blade', range: 25, cooldown: 1.4, damage: 25, vsArmor: 0.5, accuracy: 0.78, notice: 150, leash: 260, vs: { mg: 1.4, catapult: 2 }, charge: { after: 0.9, mult: 2.4 } } as Weapon,
-    sabre:   { fires: 'blade', range: 22, cooldown: 1.05, damage: 16, vsArmor: 0.5, accuracy: 0.78, notice: 130, leash: 240, vs: { mg: 1.5, ram: 3.2, catapult: 3.2 } } as Weapon,
+    sword:   { fires: 'blade', range: 18, cooldown: 1.25, damage: 5, vsArmor: 0.5, accuracy: 0.75, notice: 85, leash: 150, wall: 2, vs: { ram: 4, catapult: 4 } } as Weapon,
+    pike:    { fires: 'blade', range: 31, cooldown: 1.6, damage: 7, vsArmor: 0.5, accuracy: 0.72, notice: 70, leash: 130, vs: { tank: 1.9, horse: 1.6, ram: 4 }, braced: true } as Weapon,
+    lance:   { fires: 'blade', range: 25, cooldown: 1.4, damage: 7.5, vsArmor: 0.5, accuracy: 0.78, notice: 150, leash: 260, vs: { mg: 1.4, catapult: 5 }, scatters: 70, charge: { after: 0.9, mult: 6 } } as Weapon,
+    sabre:   { fires: 'blade', range: 22, cooldown: 1.05, damage: 5, vsArmor: 0.5, accuracy: 0.78, notice: 130, leash: 240, vs: { mg: 1.5, ram: 8, catapult: 8 }, scatters: 70 } as Weapon,
     // Arrows fly at `flight` px a second and harm where they come down. An archer stands still to shoot.
-    bow:     { fires: 'arrow', range: 215, cooldown: 2.2, damage: 22, vsArmor: 0.2, accuracy: 0.66, falloff: 0.45, suppress: 0.08, setup: true, flight: 330, vs: { bazooka: 1.6, tank: 0.6, ram: 0.12, catapult: 0.5 } } as Weapon,
+    bow:     { fires: 'arrow', range: 215, cooldown: 2.2, damage: 7.3, vsArmor: 0.2, accuracy: 0.66, falloff: 0.45, suppress: 0.08, setup: true, flight: 330, vs: { bazooka: 1.35, tank: 0.6, ram: 0.3, catapult: 1.2 } } as Weapon,
     // Siege engines: `wall` is what one blow or stone takes off a wall.
     ram:      { fires: 'siege', range: 26, cooldown: 2.6, damage: 0, vsArmor: 0, wall: 90 } as Weapon,
     catapult: { fires: 'siege', range: 330, cooldown: 7, damage: 0, vsArmor: 0, wall: 175, near: 90, scatter: 16, flight: 260, splash: 30, splashDamage: 75 } as Weapon,
@@ -232,7 +235,7 @@ export const STATS = {
   } as Record<string, SpecialRow>,
   // Regiments: the maps' own squads (guards, waves, allies) field this many men for each one listed on the map. 1: just those.
   // Above 1, big squads also stand in wide ranks. The player's squads are sized by squadSize and the specials' men.
-  regiment: 2.5,
+  regiment: 1.9,
   // Field cap: the most squads you can have out at once, riflemen and specials together
   // (paratroopers and convoys don't count). Full means: a new squad waits until one is lost.
   fieldCap: 6,
@@ -267,7 +270,7 @@ export const STATS = {
     // duration, or one spot can stay smoked for good. fadeIn: how long the canister takes to bloom before it blocks sight.
     smoke:  { kind: 'timer', cooldown: 35, firstReady: 0,  radius: 82, duration: 22, fadeIn: 1.6 },
     // fall: seconds the crate hangs under its chute.
-    supply: { kind: 'timer', cooldown: 15, firstReady: 20, radius: 100, specialCooldownCut: 15, fall: 3.2 },
+    supply: { kind: 'timer', cooldown: 30, firstReady: 20, radius: 100, specialCooldownCut: 15, fall: 3.2 },
     // The arrow storm: `shells` arrows over a spot, `gap` s apart, the first after `delay` s. Each hits the enemy within `radius` px of where it lands.
     // spread: scatter round the mark for a plain tap; drag out from the mark for anything from `minSpread` to `maxSpread`.
     arty:   { kind: 'cp', cost: 3, shells: 70, spread: 70, minSpread: 35, maxSpread: 150, radius: 13, damage: 75, delay: 1.5, gap: 0.035 },
@@ -405,7 +408,7 @@ export const STATS = {
   traps: { gap: 48, stop: 26 },
 
   // ---------------- Objectives ----------------
-  capture: { ratePerMan: 3.5, maxMen: 3, baseMult: 0.5 },  // progress points per second (100 to capture); the khaki trucks fall at half speed
+  capture: { ratePerMan: 3.5, maxMen: 3, baseMult: 0.2 },  // progress points per second (100 to capture); the khaki trucks fall at half speed
   explosion: { radius: 44, damage: 130 },   // olive mortar shells
 }
 

@@ -28,7 +28,7 @@ function wins(a: UnitKind, b: UnitKind, seeds = 12) {
   let won = 0
   for (let seed = 1; seed <= seeds; seed++) {
     const s = arena({ seed }), k = place(s, 'khaki', many(a, MEN[a]!), 380, 430), o = place(s, 'olive', many(b, MEN[b]!), 380, 180)
-    s.issue(k, 'attack', 430, 190); run(s, 60); if (alive(k.members) > 0 && alive(o.members) === 0) won++
+    s.issue(k, 'attack', 430, 190); run(s, 200); if (alive(k.members) > 0 && alive(o.members) === 0) won++
   }
   return won / seeds
 }
@@ -38,6 +38,21 @@ describe('Regiments', () => {
     const s = arena(), at = many('rifle', 6).map((_, i) => ({ x: 400 + i * 20, y: 300 })), m = s.muster(at, many('rifle', 6))
     expect(m.kinds).toHaveLength(Math.round(6 * STATS.regiment)); expect(m.spots).toHaveLength(m.kinds.length); expect(new Set(m.kinds)).toEqual(new Set(['rifle']))
     expect(s.muster([at[0]], ['ram']).kinds).toEqual(['ram'])
+  })
+  it('swordsmen sent into archers by mistake live long enough for knights from across the field to save them (Matt 2026-12-25)', () => {
+    let saved = 0, late = 0
+    for (let seed = 1; seed <= 5; seed++) {
+      const s = arena({ seed }), block = (x: number, y: number, n: number) => s.formation(x, y, n, 1, 0, 22), R = STATS.riflemen.squadSize, men = (k: string) => STATS.specials[k].men as UnitKind[]
+      const swords = s.makeSquad('khaki', 'special', 'S', 'S', block(560, 300, R), many('rifle', R)), knights = s.makeSquad('khaki', 'special', 'K', 'K', block(80, 520, men('tank').length), men('tank'))
+      for (const y of [220, 380]) s.makeSquad('olive', 'olive', 'A', 'A', block(820, y, men('mg').length), men('mg'), { ai: 'garrison' })
+      s.issue(swords, 'attack', 820, 300); let hit = 0
+      while (!hit && s.t < 30) { s.tick(); if (swords.members.some(u => u.hp < u.maxHp)) hit = s.t }
+      run(s, 8); s.issue(knights, 'attack', 820, 300) // the player sees it, and sends them
+      while (s.t < 60 && !s.units.some(e => e.side === 'olive' && e.alive && knights.members.some(k => Math.hypot(e.x - k.x, e.y - k.y) < 32))) s.tick()
+      if (alive(swords.members) < R / 3) late++
+      run(s, 60); if (alive(swords.members) > 0) saved++
+    }
+    expect(late).toBeLessThanOrEqual(1); expect(saved).toBeGreaterThanOrEqual(4)
   })
 })
 
@@ -61,7 +76,7 @@ describe('Hand weapons', () => {
   })
   it('the enemy never stands and stares at a man he can see', () => {
     const s = arena(), k = place(s, 'khaki', ['rifle'], 450, 400).members[0], o = place(s, 'olive', ['bazooka'], 450, 280).members[0]
-    run(s, 30); expect(k.alive && o.alive).toBe(false)
+    run(s, 120); expect(k.alive && o.alive).toBe(false)
   })
   it('men fighting spread out instead of standing on one spot', () => {
     const s = arena(), k = place(s, 'khaki', many('rifle', 6), 420, 420, 4), o = place(s, 'olive', many('rifle', 6), 420, 360, 4)
