@@ -123,6 +123,7 @@ export function arrowsTick(sim: Sim) {
     if (a.hit && t?.alive) { a.tx = t.x; a.ty = t.y } // aimed with a lead
     if (sim.t < a.land) continue
     const W = STATS.weapons[a.weapon], landed = a.hit && !!t?.alive
+    if (W.fire) { sim.fires.push({ x: a.tx, y: a.ty, r: W.fire.radius, until: sim.t + W.fire.burn, seed: sim.rand() * 10, acc: 0, pot: { by: a.owner!, damage: W.fire.damage } }); sim.emit({ e: 'potDown', x: a.tx, y: a.ty, side: a.side }) } else
     sim.emit({ e: 'arrowDown', x: a.tx, y: a.ty, a: Math.atan2(a.ty - a.y, a.tx - a.x), hit: landed, side: a.side })
     if (t?.alive) { t.supp = Math.min(1, t.supp + (W.suppress ?? 0) * (landed ? 1 : 0.5)); t.lastShotAt = sim.t }
     if (landed) sim.damage(t!, W.damage * vsOf(a.weapon, t!) * (t!.armored ? W.vsArmor : 1) * sim.R(0.8, 1.2), 'melt', a.owner)

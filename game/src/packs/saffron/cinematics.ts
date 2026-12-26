@@ -23,6 +23,25 @@ export const CINEMATICS: Record<string, Cinematic> = {
     colours: { skyTop: '#6f9fc4', skyMid: '#f0cfa0', horizon: '#ffe0a0', sun: '#fff6d8', hillFar: '#b79a78', hill: '#b9b357', hillShade: '#8b9440', hedge: '#33461c', hedgeLit: '#75893a', stubble: '#e6bd58', stubbleShade: '#a87628', near: '#a9812f', nearShade: '#4f3a16', ear: '#e6ad3c', earShade: '#6b4416' },
     look: { nearSize: 1, midSize: 1, flashes: 1, grain: 0.5, vignette: 0.55 },
   },
+  swamp: {
+    name: 'Deep forest (under the leaves)',
+    scene: 'swamp',
+    music: 'nunkomm',
+    lines: [
+      { at: 1.4, from: 'Marshal', text: 'Stay close, my lord. The sun does not come down this far.' },
+      { at: 5.2, from: 'Marshal', text: 'I do not wish to alarm you, but the ferns are wearing helmets.' },
+      { at: 8.6, from: 'Marshal', text: 'And what are they hauling, under a cloth as long as a barn?' },
+    ],
+    chapterAt: 12.2,
+    seconds: 16.6,
+    typing: 32,
+    fade: 1.2,
+    slam: { seconds: 0.42, from: 2.4, shake: 1, size: 1, colour: '#e9f2b4' },
+    camera: { sweep: 0.6, push: 1.07, horizon: 0.44, horizonPhone: 0.42 },
+    depth: { sky: 0.04, wood: 0.1, carts: 0.14, trees: 0.24, watchers: 0.28, ferns: 0.32, men: 0.6, lens: 1.3 },
+    colours: { skyTop: '#3f5a44', skyMid: '#8fae7c', horizon: '#c9d8a0', farTree: '#7f9c78', farLit: '#a3bb8c', tree: '#4d6a52', treeLit: '#7e9a68', near: '#2c3a2a', nearLit: '#5d7040', floorFar: '#7d9560', floor: '#4a5f34', floorNear: '#1f2a18', path: '#6b5a38', fern: '#24381f', fernLit: '#57783a', lens: '#0f1710', lensLit: '#22321c' },
+    look: { nearSize: 1, midSize: 1, flashes: 1, grain: 0.5, vignette: 0.62 },
+  },
 }
 
 export const cineIds = () => Object.keys(CINEMATICS)

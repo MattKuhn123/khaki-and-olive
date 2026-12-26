@@ -115,6 +115,13 @@ describe('Hand weapons', () => {
 })
 
 describe('Arrows', () => {
+  it('a fire-pot sets the ground alight under a crowd, and never burns the side that threw it', () => {
+    const s = arena({ seed: 3 }), pots = place(s, 'khaki', Array(4).fill('firepot'), 300, 420), foe = place(s, 'olive', Array(8).fill('rifle'), 300, 310); let lit = 0, burnt = 0
+    while (!lit && s.t < 20) { s.tick(); lit = s.fires.filter(f => f.pot?.by.side === 'khaki').length }
+    expect(lit).toBeGreaterThan(0); const f = s.fires.find(v => v.pot)!, own = place(s, 'khaki', ['rifle'], f.x, f.y).members[0], hp = foe.members.map(m => m.hp)
+    for (const m of foe.members) { m.x = f.x; m.y = f.y; m.cool = 99 } for (let i = 0; i < 40; i++) { own.x = f.x; own.y = f.y; for (const m of foe.members) m.cool = 99; s.tick() }
+    burnt = foe.members.filter((m, i) => m.hp < hp[i]).length; expect(burnt).toBeGreaterThan(3); expect(own.hp).toBe(own.maxHp); expect(pots.members.length).toBe(4)
+  })
   it('an arrow flies: it is loosed first and lands a moment later', () => {
     const s = arena(), k = place(s, 'khaki', ['mg'], 450, 420).members[0]; const o = place(s, 'olive', ['rifle'], 450, 260).members[0]; o.stay = true
     while (!s.arrows.length && s.t < 10) s.tick()

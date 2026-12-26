@@ -52,6 +52,15 @@ describe('A fort', () => {
     const ram = time('ram'), men = time('rifle'); expect(men).toBeLessThan(400); expect(men).toBeGreaterThan(ram * 1.8)
     const s = fort(), q = place(s, 'khaki', ['rifle'], 200, 360); s.spotOrder(q, 200, 305, 60); expect(q.order.wall).toBeUndefined()
   })
+  it('sappers dig through any stretch of wall they are sent to', () => {
+    const s = fort(), q = place(s, 'khaki', Array(6).fill('sapper'), 200, 400), w = s.walls.find(v => !v.gate)!, c = wallMid(w)
+    s.spotOrder(q, c.x, c.y, 60); expect(q.order.wall).toBe(w.id); while (!w.down && s.t < 200) s.tick(); expect(w.down).toBe(true)
+  })
+  it('a man inside a shut fort is out of reach on foot until something gives way', () => {
+    const s = fort(), out = { x: 200, y: 500 }, inside = { x: 200, y: 120 }, g = gateOf(s), c = wallMid(g), r = place(s, 'khaki', ['ram'], 430, 460)
+    expect(s.world.cutOff(out, inside, 'khaki')).toBe(true); expect(s.world.cutOff(out, { x: 600, y: 500 }, 'khaki')).toBe(false)
+    s.spotOrder(r, c.x, c.y, 60); while (!g.down && s.t < 200) s.tick(); expect(s.world.cutOff(out, inside, 'khaki')).toBe(false)
+  })
   it('a trebuchet stone cracks a wall', () => {
     const s = fort(), w = s.walls[1], c = wallMid(w); s.shells.push({ x: c.x, y: c.y, land: s.t + 0.1, r: 40, dmg: 50, wall: STATS.walls.stones, run: { k: 'air', kills: 0, left: 1 } }); run(s, 1)
     expect(w.hp).toBeLessThan(w.max)

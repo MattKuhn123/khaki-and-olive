@@ -326,6 +326,24 @@ export class World {
   /** heavy: a tank, which can't go into buildings and hates marsh. */
   /** whose path is being found: olive doesn't know secret minefields */
   private pathSide: Side | null = null
+  private parts: Record<Side, { at: number; id: Int32Array } | null> = { khaki: null, olive: null }
+  /** Is there no way at all on foot from a to b for this side? Cheap: the ground is cut into connected parts once, and
+   *  again only when a wall falls or a bridge goes. Without it, men with blades outside a fort looked for a way in over and over. */
+  cutOff(a: Pt, b: Pt, side: Side): boolean {
+    let P = this.parts[side]
+    if (!P || P.at !== this.blockRev) {
+      const { GW, GH, N, blocked } = this, gate = this.fort && side === 'olive' ? this.ownG : null, id = new Int32Array(N), todo: number[] = []
+      const shut = (i: number) => blocked[i] || (gate && gate[i]) || this.wireG[i]
+      for (let i = 0, n = 0; i < N; i++) {
+        if (id[i] || shut(i)) continue
+        id[i] = ++n; todo.push(i)
+        while (todo.length) { const c = todo.pop()!, x = c % GW; for (const j of [x > 0 ? c - 1 : -1, x < GW - 1 ? c + 1 : -1, c - GW, c + GW]) if (j >= 0 && j < GW * GH && !id[j] && !shut(j)) { id[j] = n; todo.push(j) } }
+      }
+      P = this.parts[side] = { at: this.blockRev, id }
+    }
+    const i = P.id[this.nearestOpen(this.cellOf(a.x, a.y))], j = P.id[this.nearestOpen(this.cellOf(b.x, b.y))]
+    return !!i && !!j && i !== j
+  }
   /** did the last findPath get there? (it returns [the end] both when the way is straight and when there is none) */
   pathFound = true
   findPath(sx: number, sy: number, tx: number, ty: number, st: StanceCost, heavy = false, side: Side | null = null): Pt[] {

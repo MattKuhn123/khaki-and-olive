@@ -1,6 +1,6 @@
 // SAFFRON & VIOLET's grounds. Every ground keeps the slot name the engine knows (desert, alpine, swamp, urban); in this
-// game they are farmland, mountains, deep forest and castle town. Only the farmland is made so far: the other three are
-// still the army men game's own, waiting for their chapters. Tune them in the terrain lab (/terrain/). Looks only.
+// game they are farmland, mountains, deep forest and castle town. The farmland and the deep forest are made: the other
+// two are still the army men game's own, waiting for their chapters. Tune them in the terrain lab (/terrain/). Looks only.
 // Colours are #rrggbb, or #rrggbbaa when see-through (the last two digits: 00 = clear, ff = solid).
 
 /** Ways a few pieces can be drawn. */
@@ -183,15 +183,15 @@ export const BIOMES: Record<'desert' | 'alpine' | 'swamp' | 'urban', BiomeLook> 
     name: 'Deep forest',
     snowfall: false,
     ground: {
-      base: '#8d8c62',
+      base: '#6c7a48',
       patches: 70, patchSize: 200, patchLightShare: 0.5,
-      patchLight: '#aaa66e59', patchDark: '#4654324d',
+      patchLight: '#94a45a4d', patchDark: '#2f42265c',
       marks: 'reed', markCount: 520, markLength: 4, markSpread: 6, markCurl: 1.5, markWidth: 1.2,
       markColor: '#505a324d',
       specks: 9000, speckDark: '#3c462840', speckLight: '#c8c89638',
     },
     rocks: { color: '#7d7a62', cap: false, capColor: '#546834d9' },
-    scrub: { style: 'bush', shadow: '#46401e2e', dark: '#3a4e28d9', light: '#6e824699', reeds: true, reedColor: '#465428cc' },
+    scrub: { style: 'bush', shadow: '#46401e2e', dark: '#26401fe6', light: '#5d7f3ab3', reeds: true, reedColor: '#465428cc' },
     ramparts: 'timber',
     buildings: {
       openWall: '#7c6a4c', openFloor: '#8a7d5e',
@@ -205,7 +205,7 @@ export const BIOMES: Record<'desert' | 'alpine' | 'swamp' | 'urban', BiomeLook> 
     paved: { fill: '#a7a297' },
     ravine: { rim: '#3c382473', wall: '#5a5640', floor: '#3e3b2a', stream: '#78968c99' },
     road: {
-      style: 'causeway', edge: '#5a503473', surface: '#9b8c62', mark: '#64543880',
+      style: 'dirt', edge: '#4a3a2273', surface: '#8c7048', mark: '#5a442c80',
       trackEdge: '#aa8c5e40', trackSurface: '#aa8c5e66',
     },
     cliff: { lip: '#a8a07a', ledge: '#857f62', face: '#5c5842', crack: '#2f2c1c', shadow: '#1e221459', boulder: '#76715a', touch: 'moss' },

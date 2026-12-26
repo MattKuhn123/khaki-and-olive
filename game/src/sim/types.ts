@@ -105,7 +105,7 @@ export interface Plane { kind: 'air' | 'napalm' | 'para'; x: number; y: number; 
 /** A helicopter gunship. (x, y) is the ground spot under it; (hx, hy) where it hovers; `home` the command post it flew from.
  *  in: flying out, hover: raking the circle round `c`, out: flying home, down: shot down, spinning to the ground. */
 export interface Heli { id: number; x: number; y: number; hx: number; hy: number; c: Pt; home: Pt; face: number; state: 'in' | 'hover' | 'out' | 'down'; hp: number; until: number; cool: number; downAt: number; hurt: boolean; lead: boolean; gone?: boolean }
-export interface Fire { x: number; y: number; r: number; until: number; seed: number; acc: number }
+export interface Fire { x: number; y: number; r: number; until: number; seed: number; acc: number; /** a thrown pot's fire: who threw it, and what it does each quarter second (left out: burning pitch, the player's) */ pot?: { by: Unit; damage: number } }
 export interface Smoke { x: number; y: number; R: number; t0: number; until: number; seed: number }
 export interface Uav { x: number; y: number; r: number; t0: number; until: number; /** seconds a scan's ring takes to open */ open?: number }
 export interface Crate { x: number; y: number; t0: number; land: number; done?: boolean }
@@ -147,6 +147,8 @@ export type SimEvent =
   | { e: 'throw'; x: number; y: number; side: Side }
   | { e: 'blow'; x: number; y: number; side: Side; weapon: WeaponId; hit: boolean; charge?: boolean }
   | { e: 'loose'; x: number; y: number; side: Side; weapon: WeaponId }
+  /** a pot of fire breaks */
+  | { e: 'potDown'; x: number; y: number; side: Side }
   | { e: 'arrowDown'; x: number; y: number; a: number; hit: boolean; side: Side }
   | { e: 'explosion'; x: number; y: number; r: number; small?: boolean; air?: boolean }
   | { e: 'death'; x: number; y: number; face: number; side: Side; kind: UnitKind; how: DeathKind; bx: number; by: number }

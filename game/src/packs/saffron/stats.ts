@@ -25,7 +25,7 @@ export type Body = 'infantry' | 'tank'
 /** The weapon in a soldier's hands and how he holds it. rifle: kneels to fire. mg: lies prone to fire. bazooka: kneels with a tube.
  *  flame: tanks on the back, fires standing. engineer: shovel over the shoulder, kneels to dig and hammer on a job.
  *  sword, pike, bow, lance (a rider on his horse): only a pack that sculpts them has these (data/sculpts.ts). */
-export type Hand = 'rifle' | 'mg' | 'bazooka' | 'flame' | 'engineer' | 'sword' | 'pike' | 'bow' | 'lance' | 'sabre' | 'ram' | 'catapult'
+export type Hand = 'rifle' | 'mg' | 'bazooka' | 'flame' | 'engineer' | 'sword' | 'pike' | 'bow' | 'lance' | 'sabre' | 'ram' | 'catapult' | 'firepot' | 'pick'
 export type Posture = 'stand' | 'kneel' | 'prone'
 export interface UnitRow {
   name: string; hp: number; speed: number; sight: number; weapon: string; armor: 'soft' | 'armor'; size: number; profile: number
@@ -37,6 +37,8 @@ export interface UnitRow {
   grenades?: boolean // lobs grenades at tanks that come close (STATS.grenade)
   /** a siege engine (src/sim/siege.ts): a ram that pounds walls, or a thrower of stones. Only comes on maps with walls. */
   engine?: 'ram' | 'thrower'
+  /** breaks any wall with the tools in his hands, given time (siege.ts). Only comes on maps with walls. */
+  sapper?: boolean
   engineer?: boolean // does engineer jobs on the map: blow bridges and buildings, open gates, rebuild bridges, clear mines (STATS.engineers)
   // Its own words (the radio lab and the unit lab edit them):
   /** what the radio calls several of them ("machine guns"); default the name with an s */
@@ -73,6 +75,8 @@ export interface Weapon {
   scatters?: number
   /** arrow: how fast it flies, px a second */
   flight?: number
+  /** arrow: it is a pot of fire. Where it comes down the ground burns: `radius` px wide, `burn` seconds, `damage` a quarter second */
+  fire?: { radius: number; burn: number; damage: number }
   /** what a blow or a stone takes off a wall. Men with blades only hurt gates; siege engines break any stretch. */
   wall?: number
   /** a thrower: nothing nearer than this, px, and how far off its stones land, px */
@@ -125,6 +129,9 @@ export const STATS = {
     // Siege engines (src/sim/siege.ts). Each is one piece with its crew. The ram's roof keeps arrows off; blades wreck it.
     ram:      { name: 'Battering ram', hp: 560, speed: 19, sight: 170, weapon: 'ram', armor: 'soft', size: 13, profile: 1.2, body: 'infantry', carry: 'ram', engine: 'ram', plural: 'battering rams', spotted: 'A ram in {s}, my lord! Riders or swords can wreck it.', callout: 'RAM', lost: 'Our ram is firewood, my lord!' },
     catapult: { name: 'Catapult',      hp: 260, speed: 15, sight: 230, weapon: 'catapult', armor: 'soft', size: 13, profile: 1, body: 'infantry', carry: 'catapult', engine: 'thrower', plural: 'catapults', spotted: 'A catapult in {s}, my lord! Riders can reach it first.', callout: 'CATAPULT', lost: 'They wrecked our catapult, my lord!' },
+    // The forest's men. Fire-pots burn whoever stands close together; sappers cut through any wall, given time.
+    firepot: { name: 'Fire-pot thrower', hp: 105, speed: 23, sight: 200, weapon: 'firepot', armor: 'soft', size: 5, profile: 1, body: 'infantry', carry: 'firepot', plural: 'fire-pot throwers', spotted: 'Fire-pots in {s}, my lord! Ride them down, and do not stand close together.', callout: 'FIRE-POTS' },
+    sapper:  { name: 'Sapper',           hp: 115, speed: 24, sight: 190, weapon: 'pick',    armor: 'soft', size: 5, profile: 0.95, body: 'infantry', carry: 'pick', sapper: true, plural: 'sappers' },
   } as Record<string, UnitRow>,
 
   // ---------------- Weapons ----------------
@@ -148,6 +155,9 @@ export const STATS = {
     sabre:   { fires: 'blade', range: 22, cooldown: 1.05, damage: 5, vsArmor: 0.5, accuracy: 0.78, notice: 130, leash: 240, vs: { mg: 1.5, ram: 8, catapult: 8 }, scatters: 70 } as Weapon,
     // Arrows fly at `flight` px a second and harm where they come down. An archer stands still to shoot.
     bow:     { fires: 'arrow', range: 215, cooldown: 2.2, damage: 7.3, vsArmor: 0.2, accuracy: 0.66, falloff: 0.45, suppress: 0.08, setup: true, flight: 330, vs: { bazooka: 1.1, tank: 0.6, ram: 0.3, catapult: 1.2 } } as Weapon,
+    // A pot is lobbed a short way and sets the ground alight, so it hurts a crowd most.
+    firepot: { fires: 'arrow', range: 125, cooldown: 4.4, damage: 5, vsArmor: 0.5, accuracy: 0.8, falloff: 0.3, suppress: 0.12, setup: true, flight: 150, fire: { radius: 21, burn: 4, damage: 0.8 }, behave: { bandMin: 70, bandMax: 110, bandArmorMin: 70, bandArmorMax: 110 } } as Weapon,
+    pick:    { fires: 'blade', range: 18, cooldown: 1.35, damage: 3.6, vsArmor: 0.5, accuracy: 0.72, notice: 60, leash: 90, wall: 10, vs: { ram: 5, catapult: 5 } } as Weapon,
     // Siege engines: `wall` is what one blow or stone takes off a wall.
     ram:      { fires: 'siege', range: 26, cooldown: 2.6, damage: 0, vsArmor: 0, wall: 90 } as Weapon,
     catapult: { fires: 'siege', range: 330, cooldown: 7, damage: 0, vsArmor: 0, wall: 175, near: 90, scatter: 16, flight: 260, splash: 30, splashDamage: 75 } as Weapon,
@@ -232,6 +242,8 @@ export const STATS = {
     horse:   { label: 'Light horse', short: 'Riders', beats: 'wreck siege engines', men: Array(9).fill('horse'), cost: 4, cooldown: 20, firstReady: 20, counters: ['ram', 'catapult'], arrive: 'Fast horses, my lord. Point us at something slow.' },
     ram:      { label: 'Battering ram', short: 'Ram', beats: 'breaks the gate', men: ['ram'], cost: 4, cooldown: 30, firstReady: 20, arrive: 'The ram is here, my lord. Show it the gate.' },
     catapult: { label: 'Catapult', short: 'Catapult', beats: 'breaks walls from afar', men: ['catapult'], cost: 4, cooldown: 35, firstReady: 20, arrive: 'Catapult ready, my lord. Show us the wall.' },
+    firepot: { label: 'Fire-pots', short: 'Pots', beats: 'burn a crowd', men: Array(8).fill('firepot'), cost: 4, cooldown: 22, firstReady: 20, arrive: 'The pots are lit, my lord. Stand well back.' },
+    sapper:  { label: 'Sappers', short: 'Sappers', beats: 'cut through any wall', men: Array(10).fill('sapper'), cost: 3, cooldown: 20, firstReady: 20, arrive: 'Sappers here, my lord. Show us a wall, and give us a minute.' },
   } as Record<string, SpecialRow>,
   // Regiments: the maps' own squads (guards, waves, allies) field this many men for each one listed on the map. 1: just those.
   // Above 1, big squads also stand in wide ranks. The player's squads are sized by squadSize and the specials' men.

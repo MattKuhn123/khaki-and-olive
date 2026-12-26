@@ -59,6 +59,55 @@ export const BRIEFINGS: Record<string, Briefing> = {
       { k: 'arrow', side: 'olive', pts: [{ x: 1560, y: 1240 }, { x: 1560, y: 1040 }, { x: 1560, y: 780 }] },
     ],
   },
+  'c-hollowoak': {
+    marks: [
+      { k: 'box', side: 'khaki', x: 60, y: 620, w: 300, h: 230 },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 380, y: 740 }, { x: 700, y: 750 }, { x: 1010, y: 740 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 600, y: 660 }, { x: 740, y: 500 }, { x: 1110, y: 300 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 600, y: 850 }, { x: 800, y: 1030 }, { x: 1290, y: 1165 }] },
+      { k: 'ring', side: 'olive', x: 1130, y: 740, rx: 130, ry: 105 },
+      { k: 'ring', side: 'olive', x: 1245, y: 275, rx: 130, ry: 95 },
+      { k: 'ring', side: 'olive', x: 1425, y: 1165, rx: 130, ry: 95 },
+      { k: 'arrow', side: 'olive', pts: [{ x: 2220, y: 710 }, { x: 1900, y: 700 }, { x: 1560, y: 760 }] },
+      { k: 'note', side: 'khaki', x: 900, y: 470, text: 'hide here', rot: -6 },
+    ],
+  },
+  'c-lantern': {
+    marks: [
+      { k: 'box', side: 'khaki', x: 60, y: 590, w: 310, h: 220 },
+      { k: 'ring', side: 'khaki', x: 1035, y: 285, rx: 120, ry: 90, dash: 'dash' },
+      { k: 'ring', side: 'khaki', x: 1065, y: 1110, rx: 120, ry: 90, dash: 'dash' },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 340, y: 560 }, { x: 460, y: 410 }, { x: 760, y: 305 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 340, y: 840 }, { x: 470, y: 980 }, { x: 760, y: 1105 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 1200, y: 310 }, { x: 1430, y: 390 }, { x: 1590, y: 540 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 1220, y: 1110 }, { x: 1430, y: 1020 }, { x: 1590, y: 870 }] },
+      { k: 'ring', side: 'olive', x: 1700, y: 695, rx: 160, ry: 125 },
+    ],
+  },
+  'c-bowyer': {
+    marks: [
+      { k: 'box', side: 'khaki', x: 60, y: 620, w: 300, h: 230 },
+      { k: 'ring', side: 'olive', x: 1240, y: 290, rx: 140, ry: 100 },
+      { k: 'ring', side: 'olive', x: 2090, y: 745, rx: 130, ry: 110 },
+      { k: 'ring', side: 'olive', x: 1255, y: 1150, rx: 140, ry: 100 },
+      { k: 'arrow', side: 'olive', pts: [{ x: 1690, y: 640 }, { x: 1650, y: 430 }, { x: 1420, y: 300 }] },
+      { k: 'arrow', side: 'olive', pts: [{ x: 1690, y: 810 }, { x: 1640, y: 1010 }, { x: 1430, y: 1130 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 640, y: 650 }, { x: 760, y: 440 }, { x: 1080, y: 285 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 640, y: 780 }, { x: 780, y: 990 }, { x: 1090, y: 1150 }] },
+    ],
+  },
+  'c-wolfpit': {
+    marks: [
+      { k: 'box', side: 'khaki', x: 60, y: 640, w: 300, h: 230 },
+      { k: 'ring', side: 'olive', x: 1410, y: 750, rx: 150, ry: 175 },
+      { k: 'note', side: 'olive', x: 1080, y: 690, text: 'a trap', rot: -8 },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 640, y: 560 }, { x: 860, y: 280 }, { x: 1560, y: 240 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 1700, y: 250 }, { x: 2070, y: 330 }, { x: 1960, y: 650 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 640, y: 960 }, { x: 860, y: 1230 }, { x: 1560, y: 1265 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 1700, y: 1255 }, { x: 2070, y: 1160 }, { x: 1960, y: 860 }] },
+      { k: 'ring', side: 'olive', x: 1710, y: 750, rx: 120, ry: 100, dash: 'dash' },
+    ],
+  },
   'c-harrow': {
     marks: [
       { k: 'box', side: 'khaki', x: 550, y: 366, w: 700, h: 578 },
@@ -84,5 +133,10 @@ export const CAMPAIGNS: Campaign[] = [
     slots: [
       { mission: 'c-millbrook', where: 'Farms and a mill' }, { mission: 'c-thornwick', where: 'A fort of logs' },
       { mission: 'c-barleyrun', where: 'The wagon road' }, { mission: 'c-harrow', where: 'Our own walls' },
+    ] },
+  { tab: 'Deep forest', title: 'Under the leaves', line: 'They have gone into the trees.', opening: 'swamp',
+    slots: [
+      { mission: 'c-hollowoak', where: 'Three clearings' }, { mission: 'c-lantern', where: 'Lights in the wood' },
+      { mission: 'c-bowyer', where: 'Where arrows are made' }, { mission: 'c-wolfpit', where: 'The forest fort' },
     ] },
 ]

@@ -174,8 +174,8 @@ export class Sim {
     this.cp = STATS.commandPoints.start
     this.jobs = buildJobs(this)
     this.walls = buildWalls(this)
-    // engineers only come on maps with engineer jobs, siege engines on maps with walls
-    const okSpecial = (k: string) => !!STATS.specials[k] && (this.walls.length > 0 || !STATS.specials[k].men.some(m => STATS.units[m]?.engine)) && (this.jobs.length > 0 || !STATS.specials[k].men.every(m => STATS.units[m]?.engineer))
+    // engineers only come on maps with engineer jobs, siege engines and sappers on maps with walls
+    const okSpecial = (k: string) => !!STATS.specials[k] && (this.walls.length > 0 || !STATS.specials[k].men.some(m => STATS.units[m]?.engine || STATS.units[m]?.sapper)) && (this.jobs.length > 0 || !STATS.specials[k].men.every(m => STATS.units[m]?.engineer))
     const rifleSlots: Slot[] = Array.from({ length: opts.noRifles ? 0 : STATS.riflemen.squads }, () => ({ id: 'rifles', start: true }))
     let slots: Slot[] = mission.roster ? mission.roster.filter(r => r.id === 'rifles' || okSpecial(r.id)).map(r => ({ id: r.id, start: !!r.start })) : [...rifleSlots, ...(mission.specials ?? Object.keys(STATS.specials)).filter(okSpecial).map(id => ({ id, start: false }))]
     if (opts.noRifles) slots = slots.filter(s => s.id !== 'rifles')
@@ -882,6 +882,7 @@ export class Sim {
     const vis = s.side === 'khaki' ? this.visK : this.visO
     if (rowOf(s.kind).engine) return null // siege engines pick their own aim (siege.ts)
     const shutOut = this.walls.length > 0 && handToHand(s) && (!breached(this) || (s.side === 'khaki' && this.walls[0].own)) // your own men don't run out after them unless you say so
+    const blade = this.walls.length > 0 && handToHand(s)
     let best: Unit | null = null, bs = 1e9
     const r = this.rangeOf(s) * bh(s).sightReach // flamers chase what they see
     // a pillbox crew that fires only out of its front slit sees nothing to shoot behind or beside it
@@ -891,6 +892,7 @@ export class Sim {
       const d = dist(s, e); if (d > r) continue
       if (slit && !inSlit(s, e)) continue
       if (shutOut && wallBetween(this, s, e)) continue // no blade reaches through a wall
+      if (blade && this.world.cutOff(s, e, s.side)) continue // nor goes for a man there is no way to
       let sc = this.targetScore(s, e, d)
       if (e === s.target) sc -= 40
       const o = s.squad.order
@@ -1538,7 +1540,7 @@ export class Sim {
       f.acc += _dt
       if (f.acc < 0.25) continue
       f.acc -= 0.25
-      for (const u of this.units) { if (!u.alive || (!this.friendlyFire() && u.side === 'khaki')) continue; const d = Math.hypot(u.x - f.x, u.y - f.y); if (d < f.r) { this.damage(u, P.damage * (u.armored ? P.vsArmor : 1), 'burn', null); u.supp = Math.min(1, u.supp + P.pin) } }
+      for (const u of this.units) { if (!u.alive || (!this.friendlyFire() && u.side === (f.pot?.by.side ?? 'khaki'))) continue; const d = Math.hypot(u.x - f.x, u.y - f.y); if (d < f.r) { this.damage(u, (f.pot?.damage ?? P.damage) * (u.armored ? P.vsArmor : 1), 'burn', f.pot?.by ?? null); u.supp = Math.min(1, u.supp + P.pin * (f.pot ? 0.2 : 1)) } }
     }
     this.burning = false
     for (const f of this.fires) if (this.t >= f.until) this.emit({ e: 'decal', k: 'scorch', x: f.x, y: f.y, r: f.r * 1.3 })

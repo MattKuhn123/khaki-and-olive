@@ -38,7 +38,7 @@ export interface Kit {
 // mark is 'letter'). Units not listed in LOOK.icons use their body's icon: a circle with the body's
 // weapon inside (rifle, machine gun, bazooka, flamethrower, tank, shovel), drawn as bold solid shapes.
 export type IconShape = 'circle' | 'square' | 'triangle' | 'diamond' | 'pill' | 'hexagon' | 'star' | 'cross'
-export type IconMark = 'none' | 'rifle' | 'rifles' | 'mgun' | 'bazooka' | 'rocket' | 'flamer' | 'tank' | 'truck' | 'mortar' | 'grenade' | 'helmet' | 'shovel' | 'sword' | 'pike' | 'bow' | 'horse' | 'rider' | 'ram' | 'catapult' | 'dot' | 'dots' | 'ring' | 'bar' | 'flame' | 'gun' | 'star' | 'knife' | 'plus' | 'chevron' | 'bolt' | 'crosshair' | 'skull' | 'letter'
+export type IconMark = 'none' | 'rifle' | 'rifles' | 'mgun' | 'bazooka' | 'rocket' | 'flamer' | 'tank' | 'truck' | 'mortar' | 'grenade' | 'helmet' | 'shovel' | 'sword' | 'pike' | 'bow' | 'horse' | 'rider' | 'ram' | 'catapult' | 'firepot' | 'pick' | 'dot' | 'dots' | 'ring' | 'bar' | 'flame' | 'gun' | 'star' | 'knife' | 'plus' | 'chevron' | 'bolt' | 'crosshair' | 'skull' | 'letter'
 export interface UnitIcon { shape: IconShape; mark: IconMark; letter: string }
 export interface TankLook {
   hull?: string // hull shape, a key of HULLS in data/gear.ts; left out = tracked

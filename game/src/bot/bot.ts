@@ -8,7 +8,7 @@ import { centroid, Sim } from '../sim/sim'
 import type { Job, Squad } from '../sim/types'
 import { segPointDist } from '../sim/geom'
 import { hasEngineers, jobDist } from '../sim/jobs'
-import { wallMid } from '../sim/siege'
+import { breaker, wallMid } from '../sim/siege'
 import { sectorName } from '../sim/sectors'
 import type { MissionDef } from '../missions/types'
 import { polyAt, polyLen, type Convoy } from '../missions/convoy'
@@ -54,7 +54,7 @@ const TRAP_AT = 360, TRAP_WAIT = 140
  *  the last cloud is gone, and a bot that kept its own fight smoked in stood there until the clock ran out. */
 const SMOKE_REST = 25
 
-const isEngine = (q: Squad) => q.members.some(m => m.alive && rowOf(m.kind).engine)
+const isEngine = (q: Squad) => q.members.some(m => m.alive && breaker(m))
 export class Bot {
   private lastOrder = new Map<Squad, string>()
   private bridgesDown = 0
