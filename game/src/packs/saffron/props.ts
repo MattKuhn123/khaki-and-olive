@@ -199,4 +199,41 @@ export const PROPS: Record<string, PropPiece> = {
       { s: 'ell', p: [-4, -5], rx: 2.8, ry: 1.7, c: '#ffffff', o: 0.9, name: 'Shine' },
     ],
   },
+  // ---- the mountains
+  corkscrew: {
+    name: 'Stair with no steps', size: [30, 160, 60], long: true, note: 'Intel object: a corkscrew lying on its side.',
+    shapes: [
+      { s: 'bar', a: [-9, 1.6], b: [6, 1.6], w: 2, c: 'shade', name: 'Shadow' }, { s: 'box', p: [6, -5.4], w: 3.4, h: 13, c: 'shade', name: 'Handle shadow' },
+      { s: 'bar', a: [0, 0], b: [6, 0], w: 0.9, c: '#8d989f', name: 'Shaft' },
+      ...Array.from({ length: 8 }, (_, i): GearShape => ({ s: 'bar', a: [-8.4 + i * 1.1, i % 2 ? -1.7 : 1.7], b: [-7.3 + i * 1.1, i % 2 ? 1.7 : -1.7], w: 0.75, c: i % 2 ? '#dfe6ea' : '#8a959c', name: `Turn ${i + 1}` })),
+      { s: 'poly', pts: [[-8.2, 1.9], [-10, 0.2], [-7.9, 1.1]], c: '#dfe6ea', name: 'Point' },
+      { s: 'box', p: [5.4, -6.4], w: 3, h: 12.8, c: '#8a5a34', line: 0.3, name: 'Beam' }, { s: 'box', p: [5.9, -5.8], w: 0.7, h: 11.6, c: '#c08a56', name: 'Lit wood' },
+    ],
+  },
+  ruler: {
+    name: 'Counted bridge', size: [40, 220, 90], long: true, note: 'Intel object: a wooden ruler lying flat.',
+    shapes: [
+      { s: 'box', p: [-9.7, -1], w: 20, h: 3.2, c: 'shade', name: 'Shadow' }, { s: 'box', p: [-10, -1.5], w: 20, h: 3, c: '#e0b768', line: 0.12, name: 'Plank' }, { s: 'box', p: [-10, -1.5], w: 20, h: 0.4, c: '#f4d796', name: 'Lit edge' },
+      ...Array.from({ length: 37 }, (_, i): GearShape => ({ s: 'bar', a: [-9.4 + i * 0.5, -1.45], b: [-9.4 + i * 0.5, i % 4 ? -0.95 : -0.45], w: 0.1, c: '#3a2a18', name: `Mark ${i + 1}` })),
+      ...Array.from({ length: 25 }, (_, i): GearShape => ({ s: 'bar', a: [-9.4 + i * 0.72, 1.45], b: [-9.4 + i * 0.72, i % 5 ? 1.05 : 0.7], w: 0.1, c: '#3a2a18', name: `Small mark ${i + 1}` })),
+      { s: 'ball', p: [9.2, 0], r: 0.45, c: '#4a3a28', name: 'Hole' },
+    ],
+  },
+  candle: {
+    name: 'Striped tower', size: [30, 160, 60], long: true, note: 'Intel object: a birthday candle lying on its side.',
+    shapes: [
+      { s: 'bar', a: [-9, 1.3], b: [8, 1.3], w: 2.3, c: 'shade', name: 'Shadow' }, { s: 'bar', a: [-9.4, 0], b: [7.4, 0], w: 2.4, c: '#f6efe6', name: 'Wax' },
+      ...Array.from({ length: 8 }, (_, i): GearShape => ({ s: 'poly', pts: [[-9 + i * 2.1, 1.2], [-8.1 + i * 2.1, 1.2], [-6.9 + i * 2.1, -1.2], [-7.8 + i * 2.1, -1.2]], c: '#e0688c', name: `Stripe ${i + 1}` })),
+      { s: 'bar', a: [-9.4, -0.8], b: [7.4, -0.8], w: 0.4, c: '#ffffff', o: 0.7, name: 'Shine' }, { s: 'bar', a: [7.4, 0], b: [10, -0.6], w: 0.36, c: '#2c2622', name: 'Rope' }, { s: 'ell', p: [6, 1.4], rx: 1.3, ry: 0.5, c: '#fbf6ee', name: 'Run wax' },
+    ],
+  },
+  padlock: {
+    name: 'Lost gate', size: [16, 90, 34], note: 'Intel object: a brass padlock lying on its back.',
+    shapes: [
+      { s: 'box', p: [-7, -0.4], w: 16, h: 11.4, c: 'shade', name: 'Shadow' },
+      { s: 'ell', p: [0, -2], rx: 5, ry: 7, c: '#7d868d', open: true, line: 2.4, name: 'Arch' }, { s: 'ell', p: [-0.4, -2.4], rx: 5, ry: 7, c: '#dfe6ea', open: true, line: 0.6, name: 'Shine' },
+      { s: 'box', p: [-8, -2], w: 16, h: 12, c: '#c89a3a', line: 0.4, name: 'Body' }, { s: 'box', p: [-7.4, -1.4], w: 14.8, h: 2, c: '#f0cf78', name: 'Lit edge' }, { s: 'box', p: [-7.4, 7.4], w: 14.8, h: 2, c: '#96702a', name: 'Low edge' },
+      { s: 'ball', p: [0, 3], r: 1.7, c: '#2c2114', name: 'Keyhole' }, { s: 'poly', pts: [[-0.7, 3.4], [0.7, 3.4], [1.2, 7], [-1.2, 7]], c: '#2c2114', name: 'Keyhole 2' },
+    ],
+  },
 }

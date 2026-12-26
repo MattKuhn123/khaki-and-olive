@@ -50,6 +50,8 @@ export interface BiomeLook {
   scrub: { style: ScrubStyle; shadow: string; dark: string; light: string; reeds: boolean; reedColor: string }
   /** what low cover is built of (left out: sandbags) */
   ramparts?: 'timber'
+  /** what a fort's walls and towers are built of (left out: logs) */
+  walls?: 'stone'
   buildings: { openWall: string; openFloor: string; solid: RoofStyle; yardWall: string; yardFloor: string; roofs: string[] }
   camp: { tape: string; label: string; trucks: boolean }
   wash: { outer: string; inner: string }

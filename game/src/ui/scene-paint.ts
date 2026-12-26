@@ -18,7 +18,11 @@ export interface PaintLayer<B extends Base> { depth: number; top: (c: B) => numb
   paint: (c: B & { g: G; Lw: number; flicks: Flick[] }) => void
   /** it comes into its place, hidden behind a nearer layer until then: when, for how long (seconds), from how far below (px);
    *  or `across`, from how far to the right, rolling at one steady pace */
-  rise?: { at: number; secs: number; from: (c: B) => number; across?: boolean }
+  rise?: { at: number; secs: number; from: (c: B) => number; across?: boolean
+    /** where it ends up instead of its place, px to the right (less than 0: to the left, out of the picture) */
+    to?: (c: B) => number
+    /** rolling (with `across`): it turns as it goes, about this point, r px wide from its middle to its rim */
+    turn?: (c: B & { Lw: number }) => { x: number; y: number; r: number } }
 }
 export interface SceneLook {
   /** how far the camera travels, in screen widths */
@@ -64,7 +68,12 @@ export function paintLayers<B extends Base>(host: HTMLElement, base: B, layers: 
       wrap.appendChild(d)
     }
     host.appendChild(wrap)
-    if (L.rise && !still && cv.animate) anims.push(cv.animate([{ transform: `translate${L.rise.across ? 'X' : 'Y'}(${Math.round(L.rise.from(base))}px)` }, { transform: 'none' }], { delay: L.rise.at * 1000, duration: L.rise.secs * 1000, easing: L.rise.across ? 'linear' : 'cubic-bezier(.2,.9,.3,1)', fill: 'both' }))
+    const T = L.rise?.turn?.({ ...base, Lw }), far = Math.round(L.rise?.from(base) ?? 0), end = Math.round(L.rise?.to?.(base) ?? 0), axis = L.rise?.across ? 'X' : 'Y', spun = (d: number) => (T ? ` rotate(${(d / T.r).toFixed(3)}rad)` : '')
+    if (T) cv.style.transformOrigin = `${T.x}px ${T.y - y0}px`
+    if (L.rise && !still && cv.animate) anims.push(cv.animate([{ transform: `translate${axis}(${far}px)${spun(far)}` }, { transform: `translate${axis}(${end}px)${spun(end)}` }], { delay: L.rise.at * 1000, duration: L.rise.secs * 1000, easing: L.rise.across ? 'linear' : 'cubic-bezier(.2,.9,.3,1)', fill: 'both' }))
+    else if (end) cv.style.transform = `translate${axis}(${end}px)`
+    // its lights only flicker once it has come up
+    if (L.rise && !still) for (const d of wrap.querySelectorAll('i')) anims.push(d.animate([{ visibility: 'hidden' }, { visibility: 'hidden' }], (L.rise.at + L.rise.secs * 0.6) * 1000))
     if (travel && !still && wrap.animate) {
       const a = wrap.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${-travel}px)` }], o.pan)
       if (t0 !== null) a.startTime = t0 // every layer on the same clock

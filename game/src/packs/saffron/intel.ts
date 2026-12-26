@@ -93,6 +93,49 @@ export const INTELS: Record<string, Intel> = {
       ...[0, 1, 2].flatMap(j => Array.from({ length: 22 }, (_, i): Part => { const p = i / 21, a = p * 4.4 + (j * Math.PI * 2) / 3, r = Math.sin(p * Math.PI) * 24; return { k: 'box', x: Math.cos(a) * r, y: -40 + p * 80, z: Math.sin(a) * r, w: 6, h: 4, d: 6 } })),
     ],
   },
+  corkscrew: {
+    name: 'The Stair With No Steps',
+    tag: 'Found: on the ledge above Goat Stair · 60 paces tall',
+    guess: 'A winding stair of good steel, without a single step. It goes five times round nothing at all and ends in a point. I sent a page up it. He came down faster than he went, and has asked for other work. The builder laid a stout beam across the top, to lean on after the climb, I suppose. The whole stair smells of wine, and that explains the builder.',
+    parts: [
+      ...Array.from({ length: 84 }, (_, i): Part => { const p = i / 83, a = p * Math.PI * 10, r = 10 * Math.min(1, (1 - p) * 7); return { k: 'box', x: Math.cos(a) * r, y: 14 - p * 74, z: Math.sin(a) * r, w: 4.4, h: 3.4, d: 4.4 } }),
+      { k: 'cyl', x: 0, y: 28, z: 0, r: 3.4, h: 30 }, { k: 'ring', x: 0, y: 34, z: 0, r: 5, t: 1.6 },
+      { k: 'box', x: 0, y: 50, z: 0, w: 66, h: 13, d: 13 }, { k: 'box', x: -35, y: 50, z: 0, w: 5, h: 10, d: 10 }, { k: 'box', x: 35, y: 50, z: 0, w: 5, h: 10, d: 10 },
+    ],
+  },
+  ruler: {
+    name: 'The Counted Bridge',
+    tag: 'Found: by the ravine at Two Bridges · 130 paces long',
+    guess: 'A bridge of one plank, and very straight. Every pace is marked and numbered, so that an army may know at any moment how much of it has crossed. Along one side the count goes to twelve. Along the other it goes to thirty, in smaller and more quarrelsome paces. Two kings built it, I think, and did not speak. There is a hole at one end. I walked round it.',
+    parts: [
+      { k: 'box', x: 0, y: 0, z: 0, w: 26, h: 124, d: 5 }, { k: 'ring', x: 0, y: 55, z: 3, r: 4, t: 1.2, axis: 'z' },
+      ...Array.from({ length: 45 }, (_, i): Part => { const l = i % 4 ? 4 : 9; return { k: 'box', x: -13 + l / 2, y: -58 + i * 2.55, z: 3, w: l, h: 0.7, d: 0.7 } }),
+      ...Array.from({ length: 29 }, (_, i): Part => { const l = i % 5 ? 3.4 : 7; return { k: 'box', x: 13 - l / 2, y: -58 + i * 3.95, z: 3, w: l, h: 0.7, d: 0.7 } }),
+    ],
+  },
+  candle: {
+    name: 'The Striped Tower',
+    tag: 'Found: under the Crow Beacon · 45 paces tall',
+    guess: 'A slender tower of wax, white, with a pink stripe that goes round it from the ground to the roof. One black rope stands out of the top. It has been a beacon, for one side has run, but it burned only a moment. Then somebody put it out all at once, as if with a great wind, and I believe there was cheering. The foundations are sugar. I have tasted them twice, for the record.',
+    parts: [
+      { k: 'cyl', x: 0, y: -4, z: 0, r: 10, h: 92 }, { k: 'cyl', x: 0, y: 44, z: 0, r: 9, h: 5, r2: 5 }, { k: 'cyl', x: 0, y: 51, z: 0, r: 1.3, h: 12 }, { k: 'box', x: 1.6, y: 57, z: 0, w: 3.4, h: 2.4, d: 2.4 },
+      ...Array.from({ length: 76 }, (_, i): Part => { const p = i / 75, a = p * Math.PI * 9; return { k: 'box', x: Math.cos(a) * 9.8, y: -48 + p * 88, z: Math.sin(a) * 9.8, w: 4, h: 5.4, d: 4 } }),
+      { k: 'sphere', x: 9, y: 34, z: 5, r: 2.8 }, { k: 'cyl', x: 9, y: 39, z: 5, r: 1.8, h: 10 }, { k: 'sphere', x: 10, y: 24, z: -3, r: 2.2 }, { k: 'cyl', x: 10, y: 33, z: -3, r: 1.4, h: 18 },
+      { k: 'cyl', x: 0, y: -53, z: 0, r: 24, h: 7, r2: 20 },
+    ],
+  },
+  padlock: {
+    name: 'The Gate That Lost Its Castle',
+    tag: "Found: in the snow below Eagle's Gate · 35 paces tall",
+    guess: 'A gatehouse of solid brass under a high steel arch. The arch goes into the gatehouse on both sides and will not come out of either, so nobody may pass, and there is nothing behind it to pass into. The keyhole is as tall as a child. I looked through it and saw no castle. I called out, and somebody very small called back. The fault is not ours. We have taken the wrong gate, my lord, or the right one, very late.',
+    parts: [
+      { k: 'box', x: 0, y: -22, z: 0, w: 72, h: 56, d: 24 }, { k: 'box', x: 0, y: 7, z: 0, w: 66, h: 4, d: 20 }, { k: 'box', x: 0, y: -51, z: 0, w: 66, h: 4, d: 20 },
+      { k: 'cyl', x: -22, y: 18, z: 0, r: 5, h: 24 }, { k: 'cyl', x: 22, y: 18, z: 0, r: 5, h: 24 },
+      ...Array.from({ length: 17 }, (_, i): Part => { const a = (i / 16) * Math.PI; return { k: 'sphere', x: Math.cos(a) * 22, y: 30 + Math.sin(a) * 22, z: 0, r: 5 } }),
+      { k: 'ring', x: 0, y: -18, z: 12, r: 6, t: 1.6, axis: 'z' }, { k: 'box', x: 0, y: -31, z: 12, w: 6, h: 17, d: 2 },
+      ...[[-30, 0], [30, 0], [-30, -44], [30, -44]].map(([x, y]): Part => ({ k: 'sphere', x, y, z: 12, r: 2 })),
+    ],
+  },
   bottlecap: {
     name: 'The Toothed Shield',
     tag: 'Found: under the east wall of Harrow Hall · 30 paces across',

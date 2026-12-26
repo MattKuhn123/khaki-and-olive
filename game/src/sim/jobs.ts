@@ -162,6 +162,8 @@ export function finishJob(sim: Sim, job: Job, quiet = false) {
     sim.emit({ e: 'decal', k: 'scorch', x: job.x, y: job.y, r: Math.max(b.w, b.h) * 0.7 })
   }
   if (job.k === 'blowBridge') {
+    // sappers cut the timbers: it falls without a blast
+    const cut = sim.squads.some(q => q.order.job === job.id && q.members.some(m => m.alive && rowOf(m.kind).sapper))
     // everything on the deck goes down with it
     const ux = Math.cos(job.a), uy = Math.sin(job.a)
     for (const u of sim.units) {
@@ -169,7 +171,8 @@ export function finishJob(sim: Sim, job: Job, quiet = false) {
       const dx = u.x - job.x, dy = u.y - job.y, along = dx * ux + dy * uy, across = -dx * uy + dy * ux
       if (Math.abs(along) < job.r + 4 && Math.abs(across) < BRIDGE_END - 6) sim.kill(u, 'burst')
     }
-    sim.explode(job.x, job.y, 46, 140, null, 0.5, 'khaki')
+    if (cut) sim.emit({ e: 'wallDown', x: job.x, y: job.y, w: job.r * 2, h: BRIDGE_END })
+    else sim.explode(job.x, job.y, 46, 140, null, 0.5, 'khaki')
     W.addObstacles(sim.mission.crossingWater?.(job.cross!) ?? [])
     sim.mission.onCrossingDown?.(sim, job.cross!)
   }

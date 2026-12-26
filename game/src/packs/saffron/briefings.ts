@@ -108,6 +108,54 @@ export const BRIEFINGS: Record<string, Briefing> = {
       { k: 'ring', side: 'olive', x: 1710, y: 750, rx: 120, ry: 100, dash: 'dash' },
     ],
   },
+  'c-goatstair': {
+    marks: [
+      { k: 'box', side: 'khaki', x: 60, y: 740, w: 300, h: 230 },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 560, y: 820 }, { x: 630, y: 560 }, { x: 830, y: 480 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 900, y: 480 }, { x: 1100, y: 470 }, { x: 1330, y: 500 }] },
+      { k: 'note', side: 'khaki', x: 1000, y: 400, text: 'archers up here', rot: -4 },
+      { k: 'ring', side: 'olive', x: 1390, y: 800, rx: 190, ry: 110 },
+      { k: 'ring', side: 'olive', x: 2010, y: 800, rx: 150, ry: 120 },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 620, y: 890 }, { x: 860, y: 870 }, { x: 1130, y: 825 }] },
+      { k: 'arrow', side: 'olive', pts: [{ x: 2230, y: 780 }, { x: 2200, y: 790 }, { x: 2140, y: 795 }] },
+    ],
+  },
+  'c-twobridges': {
+    marks: [
+      { k: 'box', side: 'khaki', x: 400, y: 550, w: 320, h: 300 },
+      { k: 'arrow', side: 'olive', pts: [{ x: 2220, y: 380 }, { x: 1900, y: 385 }, { x: 1290, y: 400 }] },
+      { k: 'arrow', side: 'olive', pts: [{ x: 2220, y: 1020 }, { x: 1900, y: 1025 }, { x: 1290, y: 1000 }] },
+      { k: 'note', side: 'khaki', x: 1000, y: 300, text: 'cut this one', rot: -6 },
+      { k: 'ring', side: 'khaki', x: 1180, y: 400, rx: 75, ry: 65 },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 720, y: 820 }, { x: 860, y: 930 }, { x: 1050, y: 990 }] },
+      { k: 'ring', side: 'khaki', x: 1000, y: 1000, rx: 120, ry: 100, dash: 'dash' },
+    ],
+  },
+  'c-beacons': {
+    marks: [
+      { k: 'box', side: 'khaki', x: 60, y: 670, w: 300, h: 230 },
+      { k: 'ring', side: 'olive', x: 1090, y: 340, rx: 130, ry: 100 },
+      { k: 'ring', side: 'olive', x: 1130, y: 1250, rx: 130, ry: 100 },
+      { k: 'ring', side: 'olive', x: 1730, y: 700, rx: 170, ry: 125 },
+      { k: 'arrow', side: 'olive', pts: [{ x: 1375, y: 60 }, { x: 1385, y: 170 }, { x: 1330, y: 270 }] },
+      { k: 'arrow', side: 'olive', pts: [{ x: 1485, y: 1440 }, { x: 1490, y: 1310 }, { x: 1400, y: 1190 }] },
+      { k: 'arrow', side: 'olive', pts: [{ x: 2320, y: 735 }, { x: 2120, y: 740 }, { x: 1930, y: 735 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 580, y: 680 }, { x: 690, y: 430 }, { x: 900, y: 320 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 600, y: 900 }, { x: 780, y: 1110 }, { x: 970, y: 1190 }] },
+    ],
+  },
+  'c-eaglesgate': {
+    marks: [
+      { k: 'box', side: 'khaki', x: 60, y: 660, w: 300, h: 230 },
+      { k: 'ring', side: 'olive', x: 1640, y: 755, rx: 140, ry: 120 },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 570, y: 660 }, { x: 650, y: 420 }, { x: 800, y: 270 }] },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 900, y: 250 }, { x: 1100, y: 250 }, { x: 1330, y: 270 }] },
+      { k: 'note', side: 'khaki', x: 1080, y: 190, text: 'catapult', rot: -4 },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 620, y: 775 }, { x: 900, y: 760 }, { x: 1230, y: 750 }] },
+      { k: 'arrow', side: 'olive', pts: [{ x: 838, y: 1420 }, { x: 870, y: 1150 }, { x: 1000, y: 880 }] },
+      { k: 'ring', side: 'olive', x: 1350, y: 750, rx: 60, ry: 330, dash: 'dash' },
+    ],
+  },
   'c-harrow': {
     marks: [
       { k: 'box', side: 'khaki', x: 550, y: 366, w: 700, h: 578 },
@@ -138,5 +186,10 @@ export const CAMPAIGNS: Campaign[] = [
     slots: [
       { mission: 'c-hollowoak', where: 'Three clearings' }, { mission: 'c-lantern', where: 'Lights in the wood' },
       { mission: 'c-bowyer', where: 'Where arrows are made' }, { mission: 'c-wolfpit', where: 'The forest fort' },
+    ] },
+  { tab: 'Mountains', title: 'The high road', line: 'The only way to their king is up.', opening: 'alpine',
+    slots: [
+      { mission: 'c-goatstair', where: 'The narrow pass' }, { mission: 'c-twobridges', where: 'Two ways across' },
+      { mission: 'c-beacons', where: 'Three fires' }, { mission: 'c-eaglesgate', where: 'The stone fort' },
     ] },
 ]

@@ -272,7 +272,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     const at = E[w.from] ?? E[0] ?? { x: sim.W / 2, y: 15 }
     const goal = st.do.k === 'goal'
     // only what can get from the entry to the fight comes: blow the bridges and the far bank's armor stays there
-    const tp0 = aim(sim, at), shut = sim.walls.some(w => w.own && !w.down), cut = (heavy: boolean) => { if (shut) return false; sim.world.findPath(at.x, at.y, tp0.x, tp0.y, 'aggressive', heavy, 'olive'); return !sim.world.pathFound }
+    const d = st.do, tp0 = d.k === 'attack' || d.k === 'defend' ? sectorCenter(sim.grid, { i: d.i, j: d.j }) : aim(sim, at), shut = sim.walls.some(w => w.own && !w.down), cut = (heavy: boolean) => { if (shut) return false; sim.world.findPath(at.x, at.y, tp0.x, tp0.y, 'aggressive', heavy, 'olive'); return !sim.world.pathFound }
     let men = forceMen(w)
     const noTanks = waveArmor(men).length > 0 && cut(true), noMen = waveKinds(men).length > 0 && cut(false)
     if (noTanks || noMen) {
@@ -317,6 +317,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
   function go(sim: Sim, i: number) {
     const ms = sim.ms, st = steps()[i], w = st.who, d = st.do
     ms.went[i] = sim.t
+    if (st.while != null && targetsOf(sim)[st.while]?.dead) return // nobody left there to call them
     if (d.k === 'mortar') {
       const p = d.i != null && d.j != null ? sectorCenter(sim.grid, { i: d.i, j: d.j }) : aim(sim, sim.waveTarget())
       shell(sim, p, 5, 5, 1.6); sim.alert('HQ', line(LINES.mission.mortarsAt, { s: sectorName(sim.sectorOf(p)) }), 'mortars')
@@ -342,13 +343,15 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       case 'wiped': return ms.went[wn.step] != null && stepMen(sim, wn.step) === 0
     }
   }
+  /** Orders for another step's men wait until that step has brought them (or they would go to nobody, and never be given again). */
+  const early = (sim: Sim, { who }: OliveStep) => who?.k === 'step' && sim.ms.went[who.step] == null
   /** Olive is done coming: no step still due on the clock, none whose moment has come, nothing on the way, every fresh force dead.
    *  A step waiting on something khaki never did doesn't count. */
   function oliveDone(sim: Sim) {
     const ms = sim.ms, S = steps()
     if (ms.timedN < timed().length) return false
     for (let i = 0; i < S.length; i++) {
-      if (ms.went[i] != null) continue
+      if (ms.went[i] != null || early(sim, S[i])) continue
       const wn = S[i].when
       if (wn.k === 'after' && ms.went[wn.step] != null) return false
       if (met(sim, wn)) return false
@@ -369,9 +372,10 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     if (t.dead) return
     t.dead = true; t.hp = 0
     sim.emit({ e: 'explosion', x: t.x, y: t.y, r: 60 })
-    sim.callout(t.x, t.y, line(LINES.callouts.targetDestroyed, { target: t.name.toUpperCase() }), '#e6d39e')
+    sim.callout(t.x, t.y, line(M().goal.words?.gone ?? LINES.callouts.targetDestroyed, { target: t.name.toUpperCase() }), '#e6d39e')
     const left = targetsOf(sim).filter(q => !q.dead).length
-    sim.radio('HQ', line(left ? LINES.mission.targetBurning : LINES.mission.lastTarget, { target: t.name, left: cap(line(left === 1 ? LINES.words.targetOne : LINES.words.targetMany, { n: numberWord(left) })) }), { kind: 'good' })
+    const tw = M().goal.words
+    sim.radio('HQ', line(left ? tw?.burning ?? LINES.mission.targetBurning : tw?.last ?? LINES.mission.lastTarget, { target: t.name, left: cap(line(left === 1 ? tw?.one ?? LINES.words.targetOne : tw?.many ?? LINES.words.targetMany, { n: numberWord(left) })) }), { kind: 'good' })
   }
   function targetsTick(sim: Sim, dt: number) {
     const C = STATS.targets
@@ -382,7 +386,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       t.state = men && !guard ? 'charging' : men ? 'blocked' : 'idle'
       if (men && !guard) {
         t.charge += dt
-        if (!t.warned) { t.warned = true; sim.alert('HQ', line(LINES.mission.charges, { target: t.name, secs: C.charge }), 'charges') }
+        if (!t.warned) { t.warned = true; sim.alert('HQ', line(M().goal.words?.charges ?? LINES.mission.charges, { target: t.name, secs: C.charge }), 'charges') }
         if (t.charge >= C.charge) blowTarget(sim, t)
       } else t.charge = Math.max(0, t.charge - dt * 0.5)
       if (!men) t.warned = false
@@ -525,7 +529,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
         biome: m.biome, time: m.time, seed: m.seeds?.ground ?? 3000 + list().indexOf(m), wadis: [], tracks: [],
         tape: { ...m.tape, label: (goalOf(m) === 'escort' ? ut('map.startConvoy') : ut('map.startPost')).toUpperCase() },
         // the convoy's detour road is a rough track: drawn paler and thinner
-        paint: { lines: m.lines.map(l => (l.pts === detourRoad(m) ? { ...l, track: true } : l)), areas: m.areas, crossings: m.crossings.map(c => ({ k: c.k, x: c.x, y: c.y, r: c.r, a: crossingAngle(m, c), ...(c.blow ? { blow: true } : {}), ...(c.broken ? { broken: true } : {}), ...(sapped(c) ? { live: true } : {}) })), ...(m.props?.length ? { props: m.props } : {}) },
+        paint: { lines: m.lines.map(l => (l.pts === detourRoad(m) ? { ...l, track: true } : l)), areas: m.areas, crossings: m.crossings.map(c => ({ k: c.k, x: c.x, y: c.y, r: c.r, a: crossingAngle(m, c), ...(c.blow ? { blow: true } : {}), ...(c.stone ? { stone: true } : {}), ...(c.broken ? { broken: true } : {}), ...(sapped(c) ? { live: true } : {}) })), ...(m.props?.length ? { props: m.props } : {}) },
       }
     },
     get music() { return themeId(M().music) },
@@ -651,7 +655,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       }
     },
     tick(sim, dt) {
-      if (!stopped(sim)) steps().forEach((st, i) => { if (sim.ms.went[i] == null && st.when.k !== 'time' && met(sim, st.when)) go(sim, i) })
+      if (!stopped(sim)) steps().forEach((st, i) => { if (sim.ms.went[i] == null && st.when.k !== 'time' && !early(sim, st) && met(sim, st.when)) go(sim, i) })
       // olive tanks still to come: a fresh force with tanks that hasn't gone yet
       if ((sim.ms.allyT = (sim.ms.allyT ?? 0) - dt) <= 0) { sim.ms.allyT = 0.5; alliesTick(sim, () => steps().some((st, i) => sim.ms.went[i] == null && st.who?.k === 'new' && waveArmor(forceMen(st.who)).length > 0)) }
       const cv = convoyOf(sim); if (cv) { cv.tick(dt); cv.settle() }
@@ -717,7 +721,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       return out
     },
     sectorSpots(sim) { return targetsOf(sim).filter(t => !t.dead) },
-    targets(sim) { const rig = M().beam?.target; return targetsOf(sim).map((t, i) => ({ name: t.name, x: t.x, y: t.y, hp: t.hp, maxHp: STATS.targets.hp, charge: t.charge / STATS.targets.charge, dead: t.dead, state: t.state ?? 'idle', ...(i === rig ? { rig: true } : {}) })) },
+    targets(sim) { const rig = M().beam?.target; return targetsOf(sim).map((t, i) => ({ name: t.name, x: t.x, y: t.y, hp: t.hp, maxHp: STATS.targets.hp, charge: t.charge / STATS.targets.charge, dead: t.dead, state: t.state ?? 'idle', ...(M().goal.look ? { look: M().goal.look } : {}), ...(i === rig ? { rig: true } : {}) })) },
     beam(sim) { return sim.ms.targets ? beamView(sim) : null },
     hud(sim): Chip[] {
       const m = M(), g = goalOf(m), chips: Chip[] = []
@@ -740,7 +744,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
         chips.push({ text: ut('chips.convoy', { state, n: pc }), own: cv.why === 'contact' ? 'alert' : '' })
       }
       if (spansOf(sim).some(s => s.blown)) chips.push({ text: ut('chips.bridgeBlown'), own: 'alert' })
-      if (g === 'destroy') { const T = targetsOf(sim), left = T.filter(t => !t.dead).length; chips.push({ text: ut('chips.targets', { n: left, total: T.length }), own: left ? 'olive' : 'khaki' }) }
+      if (g === 'destroy') { const T = targetsOf(sim), left = T.filter(t => !t.dead).length; chips.push({ text: m.goal.words ? line(m.goal.words.chip, { n: left, total: T.length }) : ut('chips.targets', { n: left, total: T.length }), own: left ? 'olive' : 'khaki' }) }
       if (g === 'survive') { const left = Math.max(0, m.goal.survive - sim.t); chips.push({ text: ut('chips.holdOut', { t: mmss(left) }), own: left < 30 ? 'khaki' : '' }) }
       if (forceCount(m) && g !== 'survive') {
         const next = nextClock(sim)
@@ -757,7 +761,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
     endText(sim, result) {
       const m = M(), g = goalOf(m)
       if (result === 'win') return g === 'escort' ? { title: ut('report.escortWon'), text: ut('report.escortWonText', { n: convoyOf(sim)!.arrived(), total: m.goal.trucks }) }
-        : g === 'destroy' ? { title: ut('report.destroyWon'), text: ut('report.destroyWonText') }
+        : g === 'destroy' ? { title: m.goal.words?.won ?? ut('report.destroyWon'), text: m.goal.words?.wonText ?? ut('report.destroyWonText') }
         : g === 'survive' ? { title: ut('report.surviveWon'), text: ut('report.surviveWonText', { t: mmss(m.goal.survive) }) }
         : { title: ut('report.holdWon'), text: forceCount(m) ? ut('report.holdWonText') : ut('report.holdWonQuiet') }
       if (base(sim)?.owner === 'olive') return { title: ut('report.baseLost'), text: ut('report.baseLostText') }

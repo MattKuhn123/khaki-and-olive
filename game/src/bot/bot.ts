@@ -213,7 +213,8 @@ export class Bot {
   private bridgeTrap(q: Squad, base: { x: number; y: number }): boolean {
     // the bridge olive armor is nearing; else wait by the first one still standing
     const s = this.sim, jobs = s.jobs.filter(j => j.k === 'blowBridge' && !j.done), armor = s.knownEnemies('khaki').filter(e => e.e.armored)
-    const hot = jobs.find(j => armor.some(e => Math.hypot(e.x - j.x, e.y - j.y) < TRAP_AT)), job = hot ?? jobs[0]
+    // (sappers don't wait: cutting the timbers takes time, so they start at once)
+    const hot = jobs.find(j => armor.some(e => Math.hypot(e.x - j.x, e.y - j.y) < TRAP_AT) || s.aliveOf(q).some(m => rowOf(m.kind).sapper)), job = hot ?? jobs[0]
     if (!job) return false
     if (hot) { orders.job(s, q, hot, true); this.lastOrder.delete(q); return true }
     const d = Math.hypot(base.x - job.x, base.y - job.y) || 1, k = Math.min(1, TRAP_WAIT / d)

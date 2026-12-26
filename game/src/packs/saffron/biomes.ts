@@ -50,6 +50,8 @@ export interface BiomeLook {
   scrub: { style: ScrubStyle; shadow: string; dark: string; light: string; reeds: boolean; reedColor: string }
   /** what low cover is built of (left out: sandbags) */
   ramparts?: 'timber'
+  /** what a fort's walls and towers are built of (left out: logs) */
+  walls?: 'stone'
   buildings: { openWall: string; openFloor: string; solid: RoofStyle; yardWall: string; yardFloor: string; roofs: string[] }
   camp: { tape: string; label: string; trucks: boolean }
   wash: { outer: string; inner: string }
@@ -137,6 +139,7 @@ export const BIOMES: Record<'desert' | 'alpine' | 'swamp' | 'urban', BiomeLook> 
     rocks: { color: '#8d9196', cap: true, capColor: '#fafcffd9' },
     scrub: { style: 'pine', shadow: '#283c4633', dark: '#224030e6', light: '#f0f6fabf', reeds: false, reedColor: '#465428cc' },
     ramparts: 'timber',
+    walls: 'stone',
     buildings: {
       openWall: '#7a6550', openFloor: '#c9c2b6',
       solid: 'yard', yardWall: '#7a6550', yardFloor: '#f1f4f7',
@@ -249,6 +252,7 @@ export const BIOMES: Record<'desert' | 'alpine' | 'swamp' | 'urban', BiomeLook> 
     rocks: { color: '#8f8b84', cap: false, capColor: '#fafcffd9' },
     scrub: { style: 'bush', shadow: '#46401e2e', dark: '#546238d1', light: '#808c5499', reeds: false, reedColor: '#465428cc' },
     ramparts: 'timber',
+    walls: 'stone',
     buildings: {
       openWall: '#8e8679', openFloor: '#9d978a',
       solid: 'roof', yardWall: '#b8976a', yardFloor: '#c9a97a',

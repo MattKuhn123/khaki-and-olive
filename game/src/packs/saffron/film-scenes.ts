@@ -9,7 +9,7 @@ import { banner, chevrons, poly, sunMark } from './title-scene'
 
 const TAU = Math.PI * 2
 /** Where each scene's light comes from, across the screen (0 left, 1 right). */
-export const FILM_SUN: Record<string, number> = { desert: 0.72, swamp: 0.3 }
+export const FILM_SUN: Record<string, number> = { desert: 0.72, swamp: 0.3, alpine: 0.24 }
 
 /** A village church, its door at (x, y); s = a storey. The bell hangs in the open top of the tower. */
 function church(g: G, x: number, y: number, s: number) {
@@ -92,6 +92,35 @@ function longLoad(g: G, x: number, y: number, k: number) {
   g.strokeStyle = '#d8c49a'; g.lineWidth = 1.6; for (const d of [16, 44, 74]) { g.beginPath(); g.moveTo(d, -42); g.lineTo(d + 3, -21); g.stroke() }
   g.restore()
 }
+
+/** Mountains with sharp tops at the places given (across the picture, how high in u above the horizon), lit from the left, snow down to a ragged line. */
+function crags(g: G, Lw: number, u: number, base: number, hz: number, tops: [number, number][], rock: string, lit: string, snow: string, seed: number) {
+  const R = rng(seed)
+  for (const [f, h] of [...tops].sort((a, b) => b[1] - a[1])) {
+    const x = Lw * f, y = hz - h * u, w = (h * 0.95 + 70) * u, hh = base - y, side = (d: number, k: number): [number, number] => [x + d * w * k + (R() - 0.5) * 16 * u, y + hh * k + (R() - 0.5) * 9 * u]
+    const l = [0.16, 0.34, 0.55, 0.78].map(k => side(-1, k)), r = [0.14, 0.31, 0.52, 0.8].map(k => side(1, k)), rib: [number, number][] = [[x + w * 0.05, y + hh * 0.2], [x - w * 0.05, y + hh * 0.38], [x + w * 0.1, y + hh * 0.62], [x + w * 0.02, base]]
+    poly(g, [[x, y], ...r, [x + w, base], [x - w, base], ...l.slice().reverse()], rock)
+    poly(g, [[x, y], ...rib, [x - w, base], ...l.slice().reverse()], lit)
+    poly(g, [[x, y], r[0], r[1], [x + w * 0.2, y + hh * 0.27], [x + w * 0.13, y + hh * 0.4], [x + w * 0.03, y + hh * 0.29], [x - w * 0.07, y + hh * 0.46], [x - w * 0.16, y + hh * 0.31], [x - w * 0.27, y + hh * 0.43], l[1], l[0]], snow)
+    poly(g, [[x, y], r[0], r[1], [x + w * 0.2, y + hh * 0.27], [x + w * 0.13, y + hh * 0.4], [x + w * 0.05, y + hh * 0.2]], 'rgba(70,84,130,.42)')
+  }
+}
+/** A beacon seen from far off, its foot at (x, y): a black stack, a tall flame, and its light on the smoke above. */
+function farFire(g: G, x: number, y: number, s: number) {
+  const l = g.createRadialGradient(x, y - 9 * s, 0, x, y - 9 * s, 74 * s); l.addColorStop(0, 'rgba(255,196,96,.85)'); l.addColorStop(0.25, 'rgba(255,146,60,.36)'); l.addColorStop(1, 'rgba(255,120,50,0)'); g.fillStyle = l; g.beginPath(); g.arc(x, y - 9 * s, 74 * s, 0, TAU); g.fill()
+  poly(g, [[x - 6 * s, y + 24 * s], [x - 4 * s, y - 3 * s], [x + 4 * s, y - 3 * s], [x + 6 * s, y + 24 * s]], '#2a1c22')
+  poly(g, [[x - 6 * s, y - 2 * s], [x - 7 * s, y - 10 * s], [x - 2 * s, y - 17 * s], [x + 1 * s, y - 30 * s], [x + 4 * s, y - 17 * s], [x + 7 * s, y - 9 * s], [x + 5 * s, y - 2 * s]], '#f0702a'); poly(g, [[x - 3.4 * s, y - 2 * s], [x - 3 * s, y - 9 * s], [x + 0.6 * s, y - 19 * s], [x + 3.4 * s, y - 8 * s], [x + 3 * s, y - 2 * s]], '#ffe08a')
+}
+const PEAKS: [number, number][] = [[0.1, 150], [0.27, 218], [0.47, 176], [0.66, 236], [0.86, 190], [1, 140]]
+/** The fire on peak n of PEAKS: it comes up from behind the top. */
+const beaconAt = (n: number, at: number): FilmLayer => ({
+  depth: 'peaks', top: c => c.hz - 400 * c.u, bottom: c => c.hz + 20 * c.u, rise: { at, secs: 0.9, from: c => 190 * c.u },
+  paint: ({ g, Lw, u, hz, flicks }) => { const [f, h] = PEAKS[n]; farFire(g, Lw * f, hz - (h - 4) * u, 1.5 * u); flicks.push({ x: Lw * f, y: hz - (h + 22) * u, r: 17 * u, hot: true }) },
+})
+const BALL = 58
+/** Where the great glass ball is painted, on the road at the left edge; it is only ever seen going by. */
+const ballAt = (u: number, hz: number) => ({ x: (BALL + 12) * u, y: hz + 124 * u - BALL * u, r: BALL * u })
+const rolls = (turn: boolean): NonNullable<FilmLayer['rise']> => ({ at: 6.3, secs: 4.8, from: c => c.W * 1.3 + 160 * c.u, to: c => -340 * c.u, across: true, ...(turn ? { turn: c => ballAt(c.u, c.hz) } : {}) })
 
 export const FILM_SCENES: Record<string, FilmLayer[]> = {
   // The farmland at harvest: gold wheat at sunrise, the church bell ringing. Then violet banners come up behind the far hedge.
@@ -188,5 +217,62 @@ export const FILM_SCENES: Record<string, FilmLayer[]> = {
     // a great trunk and dark ferns right against the lens
     { depth: 'lens', top: () => 0, bottom: c => c.H,
       paint: ({ g, C, Lw, H, u, portrait }) => { const c = C.colours; trunk(g, Lw * (portrait ? 0.5 : 0.46), H + 30 * u, 0, 120 * u, c.lens, c.lensLit, 5); brush(g, Lw, H + 14 * u, 74 * u, 44 * u, c.lens, c.lensLit, 31) } },
+  ],
+  // The high road at dusk: beacons light one by one along the peaks, a violet cart has lost what it carried, and that comes rolling down past our men.
+  alpine: [
+    { depth: 'sky', top: () => 0, bottom: c => c.hz + 40 * c.u,
+      paint: ({ g, C, Lw, u, hz }) => {
+        const c = C.colours, s = g.createLinearGradient(0, 0, 0, hz); s.addColorStop(0, c.skyTop); s.addColorStop(0.55, c.skyMid); s.addColorStop(1, c.horizon); g.fillStyle = s; g.fillRect(0, 0, Lw, hz + 40 * u)
+        const R = rng(8); for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(255,250,230,${0.2 + R() * 0.6})`; const r = (0.6 + R() * 1.1) * u; g.beginPath(); g.arc(R() * Lw, R() * hz * 0.62, r, 0, TAU); g.fill() }
+        const x = Lw * 0.24, y = hz * 0.86, r = g.createRadialGradient(x, y, 0, x, y, 430 * u); r.addColorStop(0, 'rgba(255,186,140,.75)'); r.addColorStop(0.4, 'rgba(240,140,130,.3)'); r.addColorStop(1, 'rgba(200,110,140,0)'); g.fillStyle = r; g.fillRect(0, 0, Lw, hz + 40 * u)
+        for (let i = 0; i < 7; i++) { const cx = R() * Lw, cy = hz * (0.24 + R() * 0.4), w = (90 + R() * 170) * u, h = (6 + R() * 8) * u; poly(g, [[cx - w, cy], [cx - w * 0.3, cy - h], [cx + w * 0.4, cy - h * 0.6], [cx + w, cy], [cx, cy + h * 0.6]], 'rgba(232,170,176,.34)') }
+      } },
+    { depth: 'far', top: c => c.hz - 200 * c.u, bottom: c => c.hz + 60 * c.u,
+      paint: ({ g, C, Lw, u, hz }) => { const c = C.colours; crags(g, Lw, u, hz + 60 * u, hz, [[0.02, 90], [0.17, 128], [0.37, 104], [0.56, 138], [0.76, 112], [0.95, 134]], c.farRock, c.farLit, c.farSnow, 4) } },
+    beaconAt(3, 2.3), beaconAt(1, 3.4), beaconAt(4, 4.5), beaconAt(2, 5.4),
+    { depth: 'peaks', top: c => c.hz - 250 * c.u, bottom: c => c.hz + 110 * c.u,
+      paint: ({ g, C, Lw, u, hz }) => {
+        const c = C.colours; crags(g, Lw, u, hz + 110 * u, hz, PEAKS, c.rock, c.rockLit, c.snow, 12)
+        const m = g.createLinearGradient(0, hz - 40 * u, 0, hz + 100 * u); m.addColorStop(0, 'rgba(196,186,220,0)'); m.addColorStop(1, 'rgba(206,196,226,.75)'); g.fillStyle = m; g.fillRect(0, hz - 40 * u, Lw, 150 * u)
+      } },
+    // the road along the mountain, and the violet cart standing on it with its cloth hanging and nothing under it
+    { depth: 'road', top: c => c.hz - 70 * c.u, bottom: c => Math.max(c.hz + 230 * c.u, c.H * 0.86),
+      paint: ({ g, C, Lw, H, u, hz, portrait }) => {
+        const c = C.colours, y = hz + 92 * u, R = rng(40)
+        for (let x = 20 * u; x < Lw; x += (90 + R() * 150) * u) { const h = (58 + R() * 48) * u; for (let i = 0; i < 4; i++) { const yy = y + 6 * u - h * (0.1 + i * 0.2), w = h * (0.32 - i * 0.055); poly(g, [[x - w, yy], [x, yy - h * 0.36], [x + w, yy]], c.pine); poly(g, [[x - w * 0.7, yy - h * 0.1], [x, yy - h * 0.36], [x + w * 0.24, yy - h * 0.2], [x - w * 0.1, yy - h * 0.16]], c.snow) } }
+        dune(g, Lw, y, Math.max(hz + 230 * u, H * 0.86), c.roadSnow, c.roadShade, 3, u, 6); poly(g, [[0, y + 14 * u], [Lw, y + 10 * u], [Lw, y + 40 * u], [0, y + 46 * u]], c.road)
+        const P = olive(), x = Lw * (portrait ? 0.8 : 0.72), k = 2.2 * u
+        for (const [d, kind] of [[-86, 'sword'], [78, 'pike'], [104, 'sword']] as const) put(g, x + d * u, y + 26 * u, k * 1.1, d < 0, () => F.figure(kind, 'side', false, P))
+        g.save(); g.translate(x, y + 30 * u); g.rotate(-0.17); put(g, 0, 0, k * 1.15, true, () => wagon(P, 0)); g.restore()
+        poly(g, [[x - 44 * u, y - 24 * u], [x - 10 * u, y - 44 * u], [x + 40 * u, y - 30 * u], [x + 52 * u, y + 20 * u], [x + 30 * u, y + 6 * u], [x + 12 * u, y + 24 * u], [x - 8 * u, y - 8 * u], [x - 30 * u, y + 2 * u]], '#2b1a44'); poly(g, [[x - 40 * u, y - 24 * u], [x - 9 * u, y - 41 * u], [x + 38 * u, y - 28 * u], [x + 48 * u, y + 14 * u], [x + 30 * u, y + 2 * u], [x + 12 * u, y + 19 * u], [x - 6 * u, y - 11 * u], [x - 28 * u, y - 2 * u]], P.col)
+      } },
+    // what fell off it: a ball of glass as high as a house, a storm of colour inside, turning as it rolls
+    { depth: 'road', top: c => c.hz - 40 * c.u, bottom: c => c.hz + 180 * c.u, rise: rolls(true),
+      paint: ({ g, u, hz }) => {
+        const b = ballAt(u, hz); g.save(); g.translate(b.x, b.y)
+        const f = g.createRadialGradient(0, 0, b.r * 0.1, 0, 0, b.r); f.addColorStop(0, '#a6e0da'); f.addColorStop(0.7, '#5fa9b0'); f.addColorStop(1, '#35708a'); g.fillStyle = f; g.beginPath(); g.arc(0, 0, b.r, 0, TAU); g.fill()
+        g.scale(b.r / 10, b.r / 10); poly(g, [[-7, 3], [-2, -2.6], [3, -1], [7.4, -4.4], [6.4, 0.4], [2, 2.6], [-2, 1], [-5.4, 5.4]], '#e0603a'); poly(g, [[-6, 0.4], [-1, -4.6], [4, -3.4], [6.4, -6], [4.6, -1.4], [-1, -1.6], [-6, 3]], '#f4d060'); poly(g, [[-3, 7.4], [1, 4.6], [5.4, 5], [3.4, 7.2]], '#f7efe0'); g.restore()
+      } },
+    { depth: 'road', top: c => c.hz - 40 * c.u, bottom: c => c.hz + 180 * c.u, rise: rolls(false),
+      paint: ({ g, u, hz }) => {
+        const b = ballAt(u, hz); g.strokeStyle = '#1d3a4a'; g.lineWidth = 2.6 * u; g.beginPath(); g.arc(b.x, b.y, b.r, 0, TAU); g.stroke()
+        g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.ellipse(b.x - b.r * 0.42, b.y - b.r * 0.5, b.r * 0.26, b.r * 0.14, -0.7, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = 4 * u; g.beginPath(); g.arc(b.x, b.y, b.r * 0.82, 0.3, 1.3); g.stroke()
+        for (let i = 0; i < 9; i++) { g.fillStyle = `rgba(246,246,255,${0.8 - i * 0.075})`; g.beginPath(); g.arc(b.x + (b.r * 0.3 + i * 15 * u), b.y + b.r - (3 + (i * 7) % 5 * 2.4) * u, (9 + i * 1.6) * u, 0, TAU); g.fill() } // snow thrown up behind it
+      } },
+    // our own men on the near road; every head is turned to look
+    { depth: 'men', top: c => c.H * (c.portrait ? 0.54 : 0.44), bottom: c => c.H,
+      paint: ({ g, C, Lw, H, u, portrait }) => {
+        const P = khaki(), y = H * (portrait ? 0.86 : 0.88), k = 4.5 * u * C.look.midSize, c = C.colours
+        dune(g, Lw, y - 24 * u, H, c.near, c.nearShade, 7, u, 9); poly(g, [[0, y - 6 * u], [Lw, y - 12 * u], [Lw, y + 24 * u], [0, y + 30 * u]], c.road)
+        const men: [number, F.FigKind, boolean][] = portrait ? [[0.1, 'bow', false], [0.3, 'sword', false], [0.55, 'lance', false], [0.78, 'pike', true], [0.94, 'sword', true]] : [[0.05, 'sword', false], [0.15, 'pike', false], [0.26, 'bow', false], [0.42, 'lance', false], [0.56, 'pike', false], [0.66, 'sword', false], [0.77, 'bow', true], [0.9, 'pike', true]]
+        banner(g, Lw * (portrait ? 0.42 : 0.34), y + 2 * u, 168 * u, P, sunMark(g))
+        men.forEach(([fx, kind, flip], i) => { const x = Lw * fx, d = i % 2 ? 6 * u : 0; g.fillStyle = 'rgba(60,60,110,.34)'; g.beginPath(); g.ellipse(x + 8 * u, y + d, (kind === 'lance' ? 62 : 26) * u, 7 * u, 0, 0, TAU); g.fill(); put(g, x, y + d, k, flip, () => F.figure(kind, 'side', false, P)) })
+      } },
+    // a drift and the falling snow right against the lens
+    { depth: 'lens', top: () => 0, bottom: c => c.H,
+      paint: ({ g, C, Lw, H, u }) => {
+        const c = C.colours, R = rng(51); dune(g, Lw, H - 26 * u, H, c.snow, c.near, 5, u, 14)
+        for (let i = 0; i < 130; i++) { g.fillStyle = `rgba(255,255,255,${0.4 + R() * 0.5})`; g.beginPath(); g.arc(R() * Lw, R() * H, (1.2 + R() * 3.4) * u, 0, TAU); g.fill() }
+      } },
   ],
 }

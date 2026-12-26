@@ -68,7 +68,7 @@ export interface PaintArea { k: 'marsh' | 'water' | 'hill' | 'paved' | 'wood'; p
  *  A bridge can be marked for engineers: blow (they can blow it up) or broken (it starts down, and they rebuild it).
  *  sappers: olive sapper teams come for the bridge at these times (seconds in), walking in at wave entry
  *  `from`. Olive standing on it with no khaki near sets a charge; heavy shelling can bring it down too. */
-export interface Crossing { k: 'ford' | 'bridge'; x: number; y: number; r: number; blow?: boolean; broken?: boolean; sappers?: { at: number[]; from: number } }
+export interface Crossing { k: 'ford' | 'bridge'; x: number; y: number; r: number; blow?: boolean; broken?: boolean; sappers?: { at: number[]; from: number }; /** looks only: a stone bridge */ stone?: boolean }
 /** Scenery painted into the ground (looks only); the kinds and how they look are in data/props.ts. */
 /** A prop's kind: a key of PROPS in data/props.ts (each pack has its own list). */
 export type PropKind = string
@@ -76,6 +76,8 @@ export type PropKind = string
 export interface Prop { k: PropKind; x: number; y: number; r: number; a: number }
 /** Something khaki has to blow up (the destroy goal). */
 export interface TargetSpec { name: string; x: number; y: number }
+/** What the radio and the screen say about a map's targets where the usual words don't fit (goal.words; goal.look picks how they are drawn). */
+export interface TargetWords { charges: string; burning: string; last: string; gone: string; one: string; many: string; chip: string; won: string; wonText: string }
 /** How the map is won.
  *  hold: take every objective, then hold them all until the last wave is beaten.
  *  escort: get `need` of `trucks` trucks down road number `road` (a road line, counted from 0) to its end.
@@ -84,7 +86,7 @@ export interface TargetSpec { name: string; x: number; y: number }
  *    the lead truck is `tankAt` of the way (0 to 1). speed: the trucks' px per second (left out: STATS.convoy.speed).
  *  destroy: blow up every target (blasts, or men standing at one with no olive near).
  *  survive: keep the khaki base for `survive` seconds. */
-export interface Goal { type: 'hold' | 'escort' | 'destroy' | 'survive'; survive: number; road: number; trucks: number; need: number; targets: TargetSpec[]; detour?: number; tankAt?: number; tankFrom?: number; speed?: number }
+export interface Goal { type: 'hold' | 'escort' | 'destroy' | 'survive'; survive: number; road: number; trucks: number; need: number; targets: TargetSpec[]; detour?: number; tankAt?: number; tankFrom?: number; speed?: number; look?: 'beacon'; words?: TargetWords }
 /** An olive wave: it walks in at entry number `from`, tanks with it.
  *  truck: the men ride in on trucks, five to a truck (only from an entry on the north edge).
  *  mortars: olive mortars land on what the wave is going for as it comes in.
@@ -140,6 +142,8 @@ export interface OliveStep {
   do: OliveDo
   /** a fresh force: olive mortars land on what it's going for as it comes in */
   mortars?: boolean
+  /** only while this target (by its number in goal.targets) still stands: with it down, the step never comes */
+  while?: number
   /** the big headline when it goes (left out: a fresh force gets one picked by the game, others none) */
   banner?: [string, string]
 }

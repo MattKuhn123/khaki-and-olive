@@ -59,7 +59,7 @@ export interface TerrainSpec {
   paint?: {
     lines: { k: 'road' | 'river' | 'ravine' | 'wadi' | 'cliff' | 'wire' | 'traps'; w: number; pts: Pt[]; track?: boolean }[]
     areas: { k: 'marsh' | 'water' | 'hill' | 'paved' | 'wood'; pts: Pt[] }[]
-    crossings: { k: 'ford' | 'bridge'; x: number; y: number; r: number; a: number; blow?: boolean; broken?: boolean; live?: boolean }[]
+    crossings: { k: 'ford' | 'bridge'; x: number; y: number; r: number; a: number; blow?: boolean; broken?: boolean; stone?: boolean; live?: boolean }[]
     /** everyday objects, scenery only (see Prop in data/maps.ts) */
     props?: { k: string; x: number; y: number; r: number; a: number }[]
   }
@@ -116,7 +116,7 @@ export interface MissionDef {
   /** Spots a khaki squad ordered into their sector goes to (targets to blow up), like an objective. */
   sectorSpots?(sim: Sim): Pt[]
   /** Targets to blow up, drawn on the map. */
-  targets?(sim: Sim): { name: string; x: number; y: number; hp: number; maxHp: number; charge: number; dead: boolean; /** charging: khaki men set it, ticking; blocked: khaki men there but olive within guard; idle: nobody */ state: 'idle' | 'charging' | 'blocked'; rig?: boolean }[]
+  targets?(sim: Sim): { name: string; x: number; y: number; hp: number; maxHp: number; charge: number; dead: boolean; /** charging: khaki men set it, ticking; blocked: khaki men there but olive within guard; idle: nobody */ state: 'idle' | 'charging' | 'blocked'; rig?: boolean; /** how it is drawn, if not as usual (Goal.look) */ look?: 'beacon' }[]
   /** The light rig's beam, drawn on the map (maps with a beam only). */
   beam?(sim: Sim): BeamView | null
   /** Where the phone camera starts. */
