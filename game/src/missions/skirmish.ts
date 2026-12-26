@@ -13,9 +13,10 @@
 //
 // Whether a code is winnable is measured by the bots ahead of time (scripts/skirmish-check.ts):
 // the Random button only deals codes in src/data/skirmish-codes.ts.
-import { forceMen, legacyMen, MAPS, type Biome, type CustomMap, type GarrisonSpec, type ManSpec, type OliveStep, type PaintArea, type PaintLine, type Crossing, type TargetSpec } from '../data/maps'
+import { forceMen, MAPS, type Biome, type CustomMap, type GarrisonSpec, type ManSpec, type OliveStep, type PaintArea, type PaintLine, type Crossing, type TargetSpec } from '../data/maps'
 import { TIMES, type TimeOfDay } from '../data/biomes'
 import { STATS, type PowerId } from '../data/stats'
+import { SKIRMISH_KIT } from '../data/skirmish-kit'
 import { THEMES } from '../data/songs'
 import { ut } from '../data/ui-text'
 import type { ObstacleSpec, PointSpec } from './types'
@@ -24,7 +25,7 @@ import { dist, mulberry32, segPointDist, type Pt } from '../sim/geom'
 import { gridFor, sectorAt } from '../sim/sectors'
 import { Sim } from '../sim/sim'
 import { customMission } from './custom'
-import { skirmishHills } from './skirmish-hills'
+import { skirmishHills, skirmishWoods } from './skirmish-hills'
 
 export type SkirmishGoal = 'hold' | 'destroy' | 'escort' | 'survive'
 export const SK_BIOMES: Biome[] = ['desert', 'alpine', 'swamp', 'urban']
@@ -432,7 +433,7 @@ function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = fals
     const men = kinds.map((k, i) => { const row = Math.floor(i / 3), col = (i % 3) - 1; return { k, ...rd({ x: cpt.x + s.x * col * 26 - u.x * row * 24, y: cpt.y + s.y * col * 26 - u.y * row * 24 }) } })
     garrisons.push({ name, key: nextKey(), men, ...extra })
   }
-  const guardKinds = (n: number, mg = true, baz = false): ManSpec['k'][] => [...(mg ? ['mg' as const] : []), ...Array(Math.max(0, n - (mg ? 1 : 0) - (baz ? 1 : 0))).fill('rifle'), ...(baz ? ['bazooka' as const] : [])]
+  const guardKinds = (n: number, mg = true, baz = false) => SKIRMISH_KIT.guard(n, mg, baz)
   const guardN = easy ? 3 : hard ? 5 : 4
   const bagsFacing = (cpt: Pt, facing: Pt, off = 60, len = 110) => {
     const u = unit(cpt, facing), f = toward(cpt, facing, off)
@@ -465,7 +466,8 @@ function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = fals
   if (!easy && patrolStops.length >= 2) squadAt('Olive patrol', patrolStops[0], ['rifle', 'rifle', 'rifle', ...(hard ? ['mg' as const] : [])], base, { route: patrolStops.slice(0, 3) })
   // ---- what olive does, and when
   const olive: OliveStep[] = []
-  const force = (from: number, n: number, mg = 1, baz = 0, tanks = 0) => ({ k: 'new' as const, from, men: legacyMen({ rifles: Math.max(2, Math.round(n * S)), mg, bazooka: baz, tanks }) })
+  let forceN = 0
+  const force = (from: number, n: number, mg = 1, baz = 0, tanks = 0) => ({ k: 'new' as const, from, men: SKIRMISH_KIT.force(forceN++, { rifles: Math.max(2, Math.round(n * S)), mg, bazooka: baz, tanks }, { goal, tier }) })
   const E = entries.length - (flank >= 0 ? 1 : 0) // the far entries
   const farE = (k: number) => k % E
   const sec = (p: Pt) => { const s = secOf(p); return { i: s.i, j: s.j } }
@@ -503,13 +505,11 @@ function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = fals
 
   // ---- khaki: squads, reserves, support
   const townish = biome === 'urban' || townAt.length > 0
-  const roster: { id: string; start?: boolean }[] = [{ id: 'rifles', start: true }, { id: 'rifles', start: true }, { id: 'mg', ...(goal === 'survive' ? { start: true } : {}) }, { id: 'bazooka' }]
-  roster.push({ id: biome === 'urban' ? 'flame' : 'tank' })
-  roster.push({ id: biome === 'urban' ? 'tank' : townish ? 'flame' : 'rifles' })
-  const extra = shuffle(r, ['uav', 'smoke', 'supply', 'air', 'heli', 'para'] as PowerId[])
+  const roster = SKIRMISH_KIT.roster(biome, townish, goal === 'survive'), support = SKIRMISH_KIT.powers
+  const extra = shuffle(r, support.others.slice())
   // always in the same order, so a button never moves between missions
   const ALL_POWERS: PowerId[] = ['uav', 'smoke', 'supply', 'arty', 'napalm', 'air', 'heli', 'para']
-  const standard: PowerId[] = (['arty', townish ? 'napalm' : extra.pop()!, extra.pop()!] as PowerId[]).sort((a, b) => ALL_POWERS.indexOf(a) - ALL_POWERS.indexOf(b))
+  const standard: PowerId[] = [support.always, townish ? support.town : extra.pop()!, extra.pop()!].sort((a, b) => ALL_POWERS.indexOf(a) - ALL_POWERS.indexOf(b))
 
   // ---- the start area, scatter, briefing
   const tape = { x: Math.round(Math.max(10, Math.min(W - 350, base.x - 170))), y: Math.round(Math.max(10, Math.min(H - 200, base.y - 95))), w: 340, h: 190 }
@@ -529,6 +529,7 @@ function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = fals
   const tips: string[] = []
   if (biome === 'urban') tips.push(ut('skBrief.tipTown'))
   if (areas.some(a => a.k === 'marsh') && roads.some(rd => areas.some(a => a.k === 'marsh' && rd.some(p => inPoly(a.pts, p))))) tips.push(ut('skBrief.tipMarsh'))
+  const reserves = SKIRMISH_KIT.reserves[easy ? 'easy' : hard ? 'hard' : 'medium']
   const seedN = hash(biomeNo(biome), c.n)
   const map: CustomMap = {
     id: skirmishId(c),
@@ -544,15 +545,18 @@ function makeMap(c: SkCode, goal: SkirmishGoal, tier: Tier, r: Rng, plain = fals
     goal: { type: goal, survive: easy ? 300 : hard ? 420 : 360, road: 0, trucks: 3, need: 2, targets },
     briefing: { intro: ut('skBrief.intro', { job: pitch, code: codeText(c) }), tip: tips[0] ?? '' },
     roster,
-    reserves: easy ? 120 : hard ? 90 : 100,
+    reserves,
+    ...(goal === 'hold' && SKIRMISH_KIT.yields ? { yields: SKIRMISH_KIT.yields } : {}),
     powers: standard,
     standardPowers: standard,
     tier,
     seeds: { map: seedN % 100000, ground: (seedN >>> 7) % 100000 },
-    ...withCarnage(garrisons, olive, S, easy ? 120 : hard ? 90 : 100),
+    ...withCarnage(garrisons, olive, S, reserves),
   }
   // hills last, on their own dice: the rest of a code's map stays as it was before there were any
   for (const pts of skirmishHills(map, mulberry32(hash(biomeNo(biome), c.n, 61)))) areas.push({ k: 'hill', pts })
+  // thick woods the same way, with room for a squad to pass on every side
+  for (const pts of skirmishWoods(map, mulberry32(hash(biomeNo(biome), c.n, 67)), SKIRMISH_KIT.woods[biome])) areas.push({ k: 'wood', pts })
   return map
 }
 
