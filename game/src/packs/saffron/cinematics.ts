@@ -47,9 +47,9 @@ export const CINEMATICS: Record<string, Cinematic> = {
     scene: 'alpine',
     music: 'cross',
     lines: [
-      { at: 1.4, from: 'Marshal', text: 'Up we go, my lord. They can see us from there. And from there. And there.' },
-      { at: 6.2, from: 'Marshal', text: 'Hold the horses. Something is coming down the road.' },
-      { at: 9.4, from: 'Marshal', text: 'I shall ask the clerk what that was. He will be wrong.' },
+      { at: 1.4, from: 'Marshal', text: 'The mountains, my lord. The men are cold, but they are ready.' },
+      { at: 6.2, from: 'Marshal', text: 'The enemy holds the high road. We shall have to fight for it.' },
+      { at: 9.4, from: 'Marshal', text: 'Banners up! We march at your word.' },
     ],
     chapterAt: 12.8,
     seconds: 17.2,
