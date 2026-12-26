@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dev log · Khaki and Olive</title>
+<meta name="description" content="How Khaki and Olive was made, day by day.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Barlow+Condensed:wght@600&family=Barlow:wght@400;500;700&display=swap">
+<!-- The dev log: a plain hand-written page, not built from game/. To add a day, copy an <article>,
+     put its number in the list of days, and save its pictures in img/ (webp, 1280 wide).
+     Anything that gives away an ending goes in a <details> spoiler. -->
+<style>
+:root{--table:#1b1d16;--panel:#24271d;--line:#41463a;--text:#ebe4cf;--muted:#aca68f;--khaki:#cdb47b;--olive:#93a35a;--f-head:"Saira Stencil One","Barlow Condensed",sans-serif;--f-cond:"Barlow Condensed","Arial Narrow",Arial,sans-serif;--f-body:"Barlow",Arial,sans-serif}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--table);color:var(--text);font:400 17px/1.6 var(--f-body)}
+main{max-width:900px;margin:0 auto;padding:max(20px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 56px max(16px,env(safe-area-inset-left,0px))}
+a{color:var(--khaki);text-underline-offset:3px}
+a:focus-visible,summary:focus-visible{outline:2px solid var(--khaki);outline-offset:3px}
+.top{display:flex;gap:18px;font:600 16px var(--f-cond)}
+h1{margin:26px 0 10px;font:400 clamp(38px,9vw,64px)/1 var(--f-head);color:var(--khaki)}
+.lead{margin:0 0 8px;max-width:62ch}
+.how{color:var(--muted);font-size:15px;max-width:66ch;margin:0 0 20px}
+.days{list-style:none;margin:20px 0 0;padding:14px 16px;background:var(--panel);border:1px solid var(--line);border-radius:4px;display:grid;gap:4px}
+.days li{display:flex;flex-wrap:wrap;align-items:center;gap:0 2px}
+.days span{font:600 17px var(--f-cond);width:260px;color:var(--text)}
+.days a{min-width:38px;padding:6px 8px;text-align:center;font:600 17px var(--f-cond);text-decoration:none;border-radius:3px}
+.days a:hover{background:var(--khaki);color:var(--table)}
+h2{margin:72px 0 0;padding-top:18px;border-top:3px solid var(--olive);font:400 clamp(27px,6vw,38px)/1.1 var(--f-head);color:var(--text)}
+h2 span{display:block;margin-bottom:6px;font:600 17px var(--f-cond);color:var(--olive)}
+article{display:grid;grid-template-columns:92px minmax(0,1fr);margin-top:44px}
+time{font:400 46px/1 var(--f-head);color:var(--khaki)}
+time span{display:block;font:600 16px/1.2 var(--f-cond);color:var(--muted)}
+h3{margin:0 0 8px;font:600 28px/1.15 var(--f-cond)}
+p{margin:0 0 14px;max-width:64ch}
+figure{margin:20px 0}
+img{display:block;width:100%;height:auto;border-radius:3px;background:var(--panel)}
+.titles{margin:22px 0}
+figcaption{margin-top:7px;color:var(--muted);font-size:15px;line-height:1.4}
+details{margin:18px 0;padding:0 16px;border:1px solid var(--line);border-radius:4px;background:var(--panel)}
+summary{padding:12px 0;cursor:pointer;color:var(--khaki);font-weight:500}
+details[open]{padding-bottom:6px}
+.prs{font-size:15px}
+@media (max-width:640px){article{grid-template-columns:1fr;gap:10px}time{display:flex;align-items:baseline;gap:8px;font-size:32px}time span{order:0}.days span{width:100%;margin-top:6px}h3{font-size:25px}}
+</style>
+</head>
+<body>
+<main>
+  <nav class="top" aria-label="Site"><a href="../">Start page</a><a href="../play/">Play</a></nav>
+  <h1>Dev log</h1>
+  <p class="lead">How a small game about toy army men became three games in just over three weeks.</p>
+  <p class="how">Every part of it was made in conversation with Claude: ideas, verdicts and tuning on one side, code and drawings on the other. This log was written afterwards, on December 26, 2026, from the record of changes and the screenshots kept along the way. Days are New York time.</p>
+  <figure class="titles"><a href="img/titles.webp"><img src="img/titles.webp" width="1500" height="310" alt="Khaki &amp;amp; Olive, Cobalt &amp;amp; Crimson, and Saffron &amp;amp; Violet."></a><figcaption>Khaki &amp; Olive, Cobalt &amp; Crimson, and Saffron &amp; Violet.</figcaption></figure>
+  <ul class="days" aria-label="Days in December">
+    <li><span>A prototype, then the real thing</span><a href="#dec-2">2</a><a href="#dec-3">3</a><a href="#dec-4">4</a><a href="#dec-5">5</a><a href="#dec-6">6</a></li>
+    <li><span>Finding the game</span><a href="#dec-7">7</a><a href="#dec-8">8</a><a href="#dec-9">9</a><a href="#dec-10">10</a><a href="#dec-13">13</a><a href="#dec-14">14</a><a href="#dec-15">15</a></li>
+    <li><span>Cutting and polishing</span><a href="#dec-16">16</a><a href="#dec-17">17</a><a href="#dec-18">18</a><a href="#dec-19">19</a><a href="#dec-20">20</a><a href="#dec-21">21</a></li>
+    <li><span>Other worlds</span><a href="#dec-22">22</a><a href="#dec-23">23</a><a href="#dec-24">24</a><a href="#dec-25">25</a><a href="#dec-26">26</a></li>
+  </ul>
+  <h2><span>Part one</span>A prototype, then the real thing</h2>
+  <article id="dec-2">
+    <time datetime="2026-12-02"><span>Dec</span>2</time>
+    <div>
+      <h3>One evening, one prototype</h3>
+      <p>It began as a design conversation: plastic soldiers in a realistic world, fought in real time, played straight-faced. You would be the commander. You say what to take and where, and the squads work out how.</p>
+      <p>The first playable version came back about fifteen minutes after it was asked for: one desert mission, three squads, a radio mast and a well. By midnight it had a tank, a second mission in the snow, seven support powers, medals and music.</p>
+      <figure><a href="img/02-prototype.webp"><img src="img/02-prototype.webp" width="1280" height="800" loading="lazy" alt="The prototype. It is &lt;a href=&quot;../prototype/&quot;&gt;still playable&lt;/a&gt;, exactly as it was left."></a><figcaption>The prototype. It is <a href="../prototype/">still playable</a>, exactly as it was left.</figcaption></figure>
+    </div>
+  </article>
+  <article id="dec-3">
+    <time datetime="2026-12-03"><span>Dec</span>3</time>
+    <div>
+      <h3>Start again, properly</h3>
+      <p>The prototype had proved the idea, so it was put aside and rebuilt on code that could grow. The rebuild settled the rule everything since has leaned on: machine guns beat bazookas, bazookas beat tanks, tanks beat machine guns, and riflemen fill the gaps.</p>
+      <p>The soldiers became upright figures on a top-down map, like miniatures on a table. They lost their hop when they walked, which looked too much like a cartoon, and their rounded arms, which looked like rubber. Friendly fire lasted less than a day. It was far too brutal.</p>
+      <a class="prs" href="https://github.com/MattKuhn123/khaki-and-olive/pulls?q=is%3Apr+merged%3A2026-12-03T00%3A00%3A00-05%3A00..2026-12-03T23%3A59%3A59-05%3A00">Every change that day</a>
+    </div>
+  </article>
+  <article id="dec-4">
+    <time datetime="2026-12-04"><span>Dec</span>4</time>
+    <div>
+      <h3>The first labs</h3>
+      <p>Describing a change in words is slow, and a slider is fast. So the game grew labs: pages that run the real game code with every number exposed. The first ones covered battles, sound, units, the controls and the support powers.</p>
+      <p>In the unit lab a soldier is a recipe: a body, a weapon, a hat, and arms you can drag into place. The kit mixes the World Wars, Vietnam and Napoleon, chosen purely for looks.</p>
+      <figure><a href="img/04-unit-lab.webp"><img src="img/04-unit-lab.webp" width="1280" height="800" loading="lazy" alt="The unit lab, with the bazooka man being posed."></a><figcaption>The unit lab, with the bazooka man being posed.</figcaption></figure>
+      <a class="prs" href="https://github.com/MattKuhn123/khaki-and-olive/pulls?q=is%3Apr+merged%3A2026-12-04T00%3A00%3A00-05%3A00..2026-12-04T23%3A59%3A59-05%3A00">Every change that day</a>
+    </div>
+  </article>
+  <article id="dec-5">
+    <time datetime="2026-12-05"><span>Dec</span>5</time>
+    <div>
+      <h3>Sectors, and a map maker</h3>
+      <p>Orders were rebuilt around a lettered grid: pick a squad, tap a sector, then attack it or defend it. The map lab arrived the same day, so new missions could be painted instead of coded, along with a button that sends a lab's changes straight into the game.</p>
+      <p>The game also got much faster on computers without a graphics chip. Most of each frame was spent redrawing ground that hadn't changed. Keeping a copy cut a frame from 30 milliseconds to under 3.</p>
+      <figure><a href="img/05-sectors.webp"><img src="img/05-sectors.webp" width="1280" height="800" loading="lazy" alt="Sector orders. They lasted eight days."></a><figcaption>Sector orders. They lasted eight days.</figcaption></figure>
+      <a class="prs" href="https://github.com/MattKuhn123/khaki-and-olive/pulls?q=is%3Apr+merged%3A2026-12-05T00%3A00%3A00-05%3A00..2026-12-05T23%3A59%3A59-05%3A00">Every change that day</a>
+    </div>
+  </article>
+  <article id="dec-6">
+    <time datetime="2026-12-06"><span>Dec</span>6</time>
+    <div>
+      <h3>Paperwork and helicopters</h3>
+      <p>The menus became a folder of army paperwork, with marked-up maps and a requisition form. Operations now opened one at a time as a campaign. Helicopter gunships joined as an eighth support power, and engineers arrived to blow bridges, open gates and clear mines.</p>
+      <p>A guided tutorial, Boot camp, was added too. It would not survive.</p>
+      <figure><a href="img/06-gunships.webp"><img src="img/06-gunships.webp" width="1280" height="896" loading="lazy" alt="Gunships over the radio mast."></a><figcaption>Gunships over the radio mast.</figcaption></figure>
+      <a class="prs" href="https://github.com/MattKuhn123/khaki-and-olive/pulls?q=is%3Apr+merged%3A2026-12-06T00%3A00%3A00-05%3A00..2026-12-06T23%3A59%3A59-05%3A00">Every change that day</a>
+    </div>
+  </article>
+  <h2><span>Part two</span>Finding the game</h2>
+  <article id="dec-7">
+    <time datetime="2026-12-07"><span>Dec</span>7</time>
+    <div>
+      <h3>Making it readable</h3>
+      <p>On a phone, a machine gunner and a bazooka man looked the same. After several rounds of drawings the answer was plain: every unit is a circle with a bold weapon inside. Squads got names that say what they are, and the field was capped at six squads at a time.</p>
+      <p>Counters were made harsher, so sending the wrong unit really costs you. The enemy got pillboxes and flak guns. Three new songs were tried and all three were thrown out.</p>
+      <p>The day's villain was a map that sometimes turned black on a phone. Phones can quietly wipe a page's pictures to save memory, so the game now checks its ground every second and repaints it if it has gone.</p>
+      <figure><a href="img/07-icons.webp"><img src="img/07-icons.webp" width="1280" height="945" loading="lazy" alt="The new icons, next to a rifleman with a shorter rifle."></a><figcaption>The new icons, next to a rifleman with a shorter rifle.</figcaption></figure>
+      <a class="prs" href="https://github.com/MattKuhn123/khaki-and-olive/pulls?q=is%3Apr+merged%3A2026-12-07T00%3A00%3A00-05%3A00..2026-12-07T23%3A59%3A59-05%3A00">Every change that day</a>
+    </div>
+  </article>
+  <article id="dec-8">
+    <time datetime="2026-12-08"><span>Dec</span>8</time>
+    <div>
+      <h3>A title worth pressing</h3>
+      <p>The game got its title screen: a battle frozen at dusk, painted in layers that drift past each other. Cliffs and barbed wire joined the map lab. Wire stops men, but a tank rolls through and leaves a gap for everyone behind it.</p>
+      <p>The game also became an app you can put on a phone's home screen and play offline.</p>
+      <figure><a href="img/08-title.webp"><img src="img/08-title.webp" width="1280" height="764" loading="lazy" alt="The first title screen."></a><figcaption>The first title screen.</figcaption></figure>
+      <a class="prs" href="https://github.com/MattKuhn123/khaki-and-olive/pulls?q=is%3Apr+merged%3A2026-12-08T00%3A00%3A00-05%3A00..2026-12-08T23%3A59%3A59-05%3A00">Every change that day</a>
+    </div>
+  </article>
+  <article id="dec-9">
+    <time datetime="2026-12-09"><span>Dec</span>9</time>
+    <div>
+      <h3>Friends in the field</h3>
+      <p>Allied squads appeared: soldiers on your side who don't take your orders. The first mission built around them, Operation Wellhead, has bazooka teams to rescue before you can deal with the enemy's tanks. Tank traps arrived as the mirror of barbed wire. They stop tanks and let men through.</p>
+      <figure><a href="img/09-allies.webp"><img src="img/09-allies.webp" width="1280" height="800" loading="lazy" alt="Allies, in blue-gray, fighting their own fight."></a><figcaption>Allies, in blue-gray, fighting their own fight.</figcaption></figure>
+      <a class="prs" href="https://github.com/MattKuhn123/khaki-and-olive/pulls?q=is%3Apr+merged%3A2026-12-09T00%3A00%3A00-05%3A00..2026-12-09T23%3A59%3A59-05%3A00">Every change that day</a>
+    </div>
+  </article>
+  <article id="dec-10">
+    <time datetime="2026-12-10"><span>Dec</span>10</time>
+    <div>
+      <h3>Watch it back</h3>
+      <p>Every battle now records its orders, so it can be played again exactly. That gave players a theater for watching their last fight with the fog lifted. It gave the map lab something more useful: made-up players who follow a written plan, to test whether a mission can be won the way it was meant to be.</p>
+      <p>Enemy attacks stopped being a list of waves and became steps: when this happens, these squads do that.</p>
+      <figure><a href="img/10-theater.webp"><img src="img/10-theater.webp" width="1280" height="720" loading="lazy" alt="The theater, two minutes into a battle."></a><figcaption>The theater, two minutes into a battle.</figcaption></figure>
+      <a class="prs" href="https://github.com/MattKuhn123/khaki-and-olive/pulls?q=is%3Apr+merged%3A2026-12-10T00%3A00%3A00-05%3A00..2026-12-10T23%3A59%3A59-05%3A00">Every change that day</a>
+    </div>
+  </article>
+  <article id="dec-13">
+    <time datetime="2026-12-13"><span>Dec</span>13</time>
+    <div>
+      <h3>Spot and drag</h3>
+      <p>Sector orders were retired. Now you pick a squad and press the exact spot. Drag, and you set how far they may roam and which way they face. It is one gesture, and it replaced attack, defend and digging in.</p>
+      <p>Reinforcements stopped being buttons too. They arrive by themselves from your reserves, which leaves you free to watch the battle.</p>
+      <p>The first attempt at shipping this changed nothing at all, because the finished pages had been left out of the update.</p>
+      <figure><a href="img/13-orders.webp"><img src="img/13-orders.webp" width="1280" height="720" loading="lazy" alt="An order being drawn on the map."></a><figcaption>An order being drawn on the map.</figcaption></figure>
+      <a class="prs" href="https://github.com/MattKuhn123/khaki-and-olive/pulls?q=is%3Apr+merged%3A2026-12-13T00%3A00%3A00-05%3A00..2026-12-13T23%3A59%3A59-05%3A00">Every change that day</a>
+    </div>
+  </article>
+  <article id="dec-14">
+    <time datetime="2026-12-14"><span>Dec</span>14</time>
+    <div>
+      <h3>Ten missions and endless more</h3>
+      <p>Ten missions were built from one-line hooks, played, and reworked twice in a day. The lessons became rules: don't always start in the south, never let one river or wall cut the whole map, and leave paths that go nowhere.</p>
+      <p>Skirmish followed, which makes a new map every time and gives you a code to share it. So did Operation Stampede, where endless friendly infantry charge a line of pillboxes until you do something about it.</p>
+      <figure><a href="img/14-skirmish.webp"><img src="img/14-skirmish.webp" width="1280" height="904" loading="lazy" alt="Nine maps made by Skirmish."></a><figcaption>Nine maps made by Skirmish.</figcaption></figure>
+      <figure><a href="img/14-stampede.webp"><img src="img/14-stampede.webp" width="1280" height="852" loading="lazy" alt="Stampede, seen from the pillboxes."></a><figcaption>Stampede, seen from the pillboxes.</figcaption></figure>
+      <a class="prs" href="https://github.com/MattKuhn123/khaki-and-olive/pulls?q=is%3Apr+merged%3A2026-12-14T00%3A00%3A00-05%3A00..2026-12-14T23%3A59%3A59-05%3A00">Every change that day</a>
+    </div>
+  </article>
+  <article id="dec-15">
+    <time datetime="2026-12-15"><span>Dec</span>15</time>
+    <div>
+      <h3>Two zooms and an ending</h3>
+      <p>Three zoom levels became two: out for commanding, in for watching. New labs covered the ground, the radio and every word on the menus. Then the campaign got its finale, Operation Last Light, and an ending.</p>
+      <details><summary>Spoiler: how Khaki &amp; Olive ends</summary>
+      <p>Win the last mission and the camera pulls back from the battlefield, past a wooden rim, to show a child's sandbox on a dark floor with toys scattered around it. The light that swept the last battle was a flashlight. Nobody says a word about it.</p>
+      <p>The hints are on the maps from the start: a bottle cap in the desert, a button the size of a courtyard. In the Intel files, army surveyors study each object and get it solemnly wrong.</p>
+      <figure><a href="img/spoiler-objects.webp"><img src="img/spoiler-objects.webp" width="1280" height="640" loading="lazy" alt="Objects hidden on the maps."></a><figcaption>Objects hidden on the maps.</figcaption></figure>
+      <figure><a href="img/spoiler-sandbox.webp"><img src="img/spoiler-sandbox.webp" width="1280" height="359" loading="lazy" alt="The pull-back, frame by frame."></a><figcaption>The pull-back, frame by frame.</figcaption></figure>
+            </details>
+      <a class="prs" href="https://github.com/MattKuhn123/khaki-and-olive/pulls?q=is%3Apr+merged%3A2026-12-15T00%3A00%3A00-05%3A00..2026-12-15T23%3A59%3A59-05%3A00">Every change that day</a>
+    </div>
+  </article>
+  <h2><span>Part three</span>Cutting and polishing</h2>
+  <article id="dec-16">
+    <time datetime="2026-12-16"><span>Dec</span>16</time>
+    <div>
+      <h3>More to come back for</h3>
+      <p>A medal room, a soundtrack you unlock by winning, a theater for your last five battles, Intel files and cheat codes. Every map got its own song.</p>
+      <p>Fall Back was cut: the button, the order, the radio lines, all of it. If you want a squad to leave, send it somewhere else.</p>
+      <a class="prs" href="https://github.com/MattKuhn123/khaki-and-olive/pulls?q=is%3Apr+merged%3A2026-12-16T00%3A00%3A00-05%3A00..2026-12-16T23%3A59%3A59-05%3A00">Every change that day</a>
+    </div>
+  </article>
+  <article id="dec-17">
+    <time datetime="2026-12-17"><span>Dec</span>17</time>
+    <div>
+      <h3>A day at the workbench</h3>
+      <p>Mostly tuning. Every man on foot became one kind of body whose stance comes from the weapon in his hands, so any soldier can carry anything. The labs, by now crowded, were folded into tidy groups.</p>
+      <a class="prs" href="https://github.com/MattKuhn123/khaki-and-olive/pulls?q=is%3Apr+merged%3A2026-12-17T00%3A00%3A00-05%3A00..2026-12-17T23%3A59%3A59-05%3A00">Every change that day</a>
+    </div>
+  </article>
+  <article id="dec-18">
+    <time datetime="2026-12-18"><span>Dec</span>18</time>
+    <div>
+      <h3>Struck metal</h3>
+      <p>Eleven rounds of changes went from the labs into the game in one day, which is what the labs were for. Medals became proper gold, silver and bronze.</p>
+      <figure><a href="img/18-medals.webp"><img src="img/18-medals.webp" width="1280" height="720" loading="lazy" alt="The medal room."></a><figcaption>The medal room.</figcaption></figure>
+      <a class="prs" href="https://github.com/MattKuhn123/khaki-and-olive/pulls?q=is%3Apr+merged%3A2026-12-18T00%3A00%3A00-05%3A00..2026-12-18T23%3A59%3A59-05%3A00">Every change that day</a>
+    </div>
+  </article>
+  <article id="dec-19">
+    <time datetime="2026-12-19"><span>Dec</span>19</time>
+    <div>
+      <h3>Goodbye, Boot camp</h3>
+      <p>The tutorial was removed completely. In its place is one page that lists each thing you can do and how to do it. Every briefing was rewritten as a short story followed by plain objectives.</p>
+      <p>Each chapter now opens with a short film.</p>
+      <figure><a href="img/19-bayou.webp"><img src="img/19-bayou.webp" width="1280" height="720" loading="lazy" alt="The opening of chapter two."></a><figcaption>The opening of chapter two.</figcaption></figure>
+      <a class="prs" href="https://github.com/MattKuhn123/khaki-and-olive/pulls?q=is%3Apr+merged%3A2026-12-19T00%3A00%3A00-05%3A00..2026-12-19T23%3A59%3A59-05%3A00">Every change that day</a>
+    </div>
+  </article>
+  <article id="dec-20">
+    <time datetime="2026-12-20"><span>Dec</span>20</time>
+    <div>
+      <h3>One engine, many games</h3>
+      <p>What if the same game could be science fiction, or medieval? Everything that made it an army game was pulled out of the code and into data: colors, fonts, buttons, weapons, hats, tanks, props, words. A new game became a folder.</p>
+      <p>An audit also found nine commendations that nobody could ever have earned. They were fixed or removed.</p>
+      <figure><a href="img/20-styles.webp"><img src="img/20-styles.webp" width="1280" height="940" loading="lazy" alt="The same menu as army folder, spaceship console and parchment."></a><figcaption>The same menu as army folder, spaceship console and parchment.</figcaption></figure>
+      <a class="prs" href="https://github.com/MattKuhn123/khaki-and-olive/pulls?q=is%3Apr+merged%3A2026-12-20T00%3A00%3A00-05%3A00..2026-12-20T23%3A59%3A59-05%3A00">Every change that day</a>
+    </div>
+  </article>
+  <article id="dec-21">
+    <time datetime="2026-12-21"><span>Dec</span>21</time>
+    <div>
+      <h3>Phone in hand</h3>
+      <p>A day of small repairs that players feel without noticing. Taps land under the finger instead of above it. Tips step aside for alerts. The back button works. Briefings open sooner, and the battle code runs at least three times faster, because soldiers now only check for the obstacles near them.</p>
+      <a class="prs" href="https://github.com/MattKuhn123/khaki-and-olive/pulls?q=is%3Apr+merged%3A2026-12-21T00%3A00%3A00-05%3A00..2026-12-21T23%3A59%3A59-05%3A00">Every change that day</a>
+    </div>
+  </article>
+  <h2><span>Part four</span>Other worlds</h2>
+  <article id="dec-22">
+    <time datetime="2026-12-22"><span>Dec</span>22</time>
+    <div>
+      <h3>A new sun, and a new planet</h3>
+      <p>The title screen promised more than the battlefield delivered, so the battlefield was relit. Missions now happen at noon, sunset, dusk or night. The first version was too violent a change from one mission to the next, so the colors were brought most of the way back together. The soldiers got light, shadow and gear in its own colors.</p>
+      <p>Newcomers got a small first mission, Operation Reveille.</p>
+      <p>That evening the second game arrived. <b>Cobalt &amp; Crimson</b> is an off-world war between armored troopers and a robot army, with hover tanks, orbital strikes and sea shanties played as synth funk.</p>
+      <figure><a href="img/22-troops.webp"><img src="img/22-troops.webp" width="1280" height="630" loading="lazy" alt="The soldiers before (left) and after (right)."></a><figcaption>The soldiers before (left) and after (right).</figcaption></figure>
+      <figure><a href="img/22-cobalt.webp"><img src="img/22-cobalt.webp" width="1280" height="720" loading="lazy" alt="Cobalt &amp;amp; Crimson on its first evening."></a><figcaption>Cobalt &amp; Crimson on its first evening.</figcaption></figure>
+      <a class="prs" href="https://github.com/MattKuhn123/khaki-and-olive/pulls?q=is%3Apr+merged%3A2026-12-22T00%3A00%3A00-05%3A00..2026-12-22T23%3A59%3A59-05%3A00">Every change that day</a>
+    </div>
+  </article>
+  <article id="dec-23">
+    <time datetime="2026-12-23"><span>Dec</span>23</time>
+    <div>
+      <h3>The ground starts to matter</h3>
+      <p>Cobalt &amp; Crimson got twelve more missions, taking it to sixteen, with films and a finale.</p>
+      <p>Then the land itself joined the fight. High ground sees and shoots farther. Water leaves you exposed. Roads are faster. Three new missions were built around those rules. Beaten enemies started dropping crates that patch up a squad, a reward for keeping a battered one alive.</p>
+      <p>The army game's music was replaced too. Every mission now marches to an old public-domain tune.</p>
+      <figure><a href="img/23-kingpin.webp"><img src="img/23-kingpin.webp" width="1280" height="853" loading="lazy" alt="Operation Kingpin: whoever holds the hill holds the map."></a><figcaption>Operation Kingpin: whoever holds the hill holds the map.</figcaption></figure>
+      <a class="prs" href="https://github.com/MattKuhn123/khaki-and-olive/pulls?q=is%3Apr+merged%3A2026-12-23T00%3A00%3A00-05%3A00..2026-12-23T23%3A59%3A59-05%3A00">Every change that day</a>
+    </div>
+  </article>
+  <article id="dec-24">
+    <time datetime="2026-12-24"><span>Dec</span>24</time>
+    <div>
+      <h3>Losing well</h3>
+      <p>Losing should still be fun. Each kind of ground got its own short film for a lost battle, and it always goes badly for your side.</p>
+      <p>Several ideas for softening defeat were tried and dropped, including a kinder report. The one that stayed is a gamble. When your reserves run low, press <b>All in</b> and everyone you have left arrives at once. After that, nobody else is coming.</p>
+      <p>Difficulty got an honest measure as well: how slowly can you give orders and still win?</p>
+      <figure><a href="img/24-snowball.webp"><img src="img/24-snowball.webp" width="1280" height="723" loading="lazy" alt="What happens when you lose in the mountains."></a><figcaption>What happens when you lose in the mountains.</figcaption></figure>
+      <a class="prs" href="https://github.com/MattKuhn123/khaki-and-olive/pulls?q=is%3Apr+merged%3A2026-12-24T00%3A00%3A00-05%3A00..2026-12-24T23%3A59%3A59-05%3A00">Every change that day</a>
+    </div>
+  </article>
+  <article id="dec-25">
+    <time datetime="2026-12-25"><span>Dec</span>25</time>
+    <div>
+      <h3>Swords</h3>
+      <p>The third game: <b>Saffron &amp; Violet</b>, a medieval war with no magic. It needed things the engine had never done, such as sword fights, cavalry charges, walls that break, a battering ram and a catapult. Archers beat pikemen, pikemen beat knights, knights beat archers. The music is hymns with a church organ out in front.</p>
+      <p>Squads grew into regiments and the fighting slowed down, until a rule emerged: if you send the wrong men, there must be time to see it and put it right. That led to a fix in all three games. Squads now pull back when they are told to.</p>
+      <figure><a href="img/25-lineup.webp"><img src="img/25-lineup.webp" width="1280" height="866" loading="lazy" alt="Both armies, drawn before the first battle was built."></a><figcaption>Both armies, drawn before the first battle was built.</figcaption></figure>
+      <figure><a href="img/25-siege.webp"><img src="img/25-siege.webp" width="1280" height="720" loading="lazy" alt="Thornwick, the first siege."></a><figcaption>Thornwick, the first siege.</figcaption></figure>
+      <a class="prs" href="https://github.com/MattKuhn123/khaki-and-olive/pulls?q=is%3Apr+merged%3A2026-12-25T00%3A00%3A00-05%3A00..2026-12-25T23%3A59%3A59-05%3A00">Every change that day</a>
+    </div>
+  </article>
+  <article id="dec-26">
+    <time datetime="2026-12-26"><span>Dec</span>26</time>
+    <div>
+      <h3>The violet crown</h3>
+      <p>Saffron &amp; Violet's forest, mountain and castle chapters went live, completing its sixteen battles, along with a victory film and its own Skirmish. The castle battles ran as long as nineteen minutes at first and were cut to between five and nine.</p>
+      <p>The three games now hold 52 missions between them.</p>
+      <figure><a href="img/26-castle.webp"><img src="img/26-castle.webp" width="1280" height="716" loading="lazy" alt="The last chapter opens."></a><figcaption>The last chapter opens.</figcaption></figure>
+      <details><summary>Spoiler: the king's great trebuchet</summary>
+      <p>The terrible engine at the top of the castle is a mousetrap with a wooden spoon tied to it, and it throws glass marbles. The royal clerk records a marble earlier in the campaign and has no idea what it is. In the victory film, the shadow of an enormous hand passes over the field. Nobody mentions it.</p>
+            </details>
+      <a class="prs" href="https://github.com/MattKuhn123/khaki-and-olive/pulls?q=is%3Apr+merged%3A2026-12-26T00%3A00%3A00-05%3A00..2026-12-26T23%3A59%3A59-05%3A00">Every change that day</a>
+    </div>
+  </article>
+</main>
+</body>
+</html>

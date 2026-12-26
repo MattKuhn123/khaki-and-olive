@@ -22,4 +22,6 @@ export const LABS: SitePage[] = [
   { id: 'music', path: 'music/', name: 'Music', what: 'The soundtrack library: add a song from a BeepBox link, take one out, hear it, see its length.' },
 ]
 
+export const DEVLOG: SitePage = { id: 'devlog', path: 'devlog/', name: 'Dev log', what: 'How the game was made, day by day, with pictures.' }
+
 export const PROTOTYPE: SitePage = { id: 'prototype', path: 'prototype/', name: 'Prototype', what: 'The first playable version, kept as it was.' }

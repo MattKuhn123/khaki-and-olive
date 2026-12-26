@@ -1,8 +1,8 @@
 // How to find your way around the site: the start page, the bar on every lab, and the way out
 // of the game. The list of pages lives in src/data/pages.ts.
-import { readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { GAME, LABS, PROTOTYPE } from '../src/data/pages'
+import { DEVLOG, GAME, LABS, PROTOTYPE } from '../src/data/pages'
 import { guideHref } from '../src/ui/lab-nav'
 
 const root = new URL('../../', import.meta.url)
@@ -10,13 +10,18 @@ const read = (p: string) => readFileSync(new URL(p, root), 'utf8')
 const labEntry: Record<string, string> = { units: 'units-lab', maps: 'maps-lab', campaign: 'campaign-lab', powers: 'powers-lab', hud: 'hud-lab', title: 'title-lab', theme: 'theme-lab', terrain: 'terrain-lab', sfx: 'sfx-lab', music: 'music-lab', radio: 'radio-lab', intel: 'intel-lab', menus: 'menus-lab', charity: 'charity-lab' }
 
 describe('Finding your way: start page and lab bar', () => {
-  it('the main link opens a start page with a big Play button, every lab, and the old prototype', () => {
+  it('the main link opens a start page with a big Play button, every lab, the dev log, and the old prototype', () => {
     const start = read('index.html')
     expect(start).toContain(`class="play" href="${GAME.path}"`)
-    for (const p of [...LABS, PROTOTYPE]) expect(start, p.name).toContain(`href="${p.path}"`)
+    for (const p of [...LABS, DEVLOG, PROTOTYPE]) expect(start, p.name).toContain(`href="${p.path}"`)
   })
   it('the first prototype lives on, untouched, at /prototype/', () => {
     expect(read('prototype/index.html')).toContain('<title>Khaki and Olive</title>')
+  })
+  it('the dev log has every picture it shows, and every day in its list', () => {
+    const log = read('devlog/index.html')
+    for (const [, src] of log.matchAll(/(?:src|href)="(img\/[^"]+)"/g)) expect(existsSync(new URL('devlog/' + src, root)), src).toBe(true)
+    for (const [, id] of log.matchAll(/href="#([^"]+)"/g)) expect(log, id).toContain(`id="${id}"`)
   })
   it('every lab page in the site has a place on the start page', () => {
     const dirs = readdirSync(new URL('game/', root), { withFileTypes: true })
