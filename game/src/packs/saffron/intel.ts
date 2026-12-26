@@ -55,6 +55,44 @@ export const INTELS: Record<string, Intel> = {
       { k: 'cyl', x: 0, y: -2, z: 0, r: 5, h: 8 }, { k: 'cyl', x: 0, y: -30, z: 0, r: 5.5, h: 50 }, { k: 'sphere', x: 0, y: -56, z: 0, r: 5 }, { k: 'ring', x: 0, y: -64, z: 0, r: 4.5, t: 1, axis: 'z' },
     ],
   },
+  strainer: {
+    name: 'The Lantern of a Saint',
+    tag: 'Found: hanging in the Hollow Oak · 60 paces tall, with its chain',
+    guess: 'A vessel of pierced silver in the shape of an acorn, on a chain. It opens at the waist. Such holes are for letting out light, and I count more than three hundred, so the saint was a bright one. We lit a fire inside it and the wood was full of stars. By morning the fire was out, and the ashes smelled of nothing I know. Leaves, perhaps. Very old leaves.',
+    parts: [
+      { k: 'sphere', x: 0, y: -12, z: 0, r: 30 }, { k: 'ring', x: 0, y: 6, z: 0, r: 31, t: 2.6 }, { k: 'cyl', x: 0, y: 20, z: 0, r: 27, h: 22, r2: 9 }, { k: 'sphere', x: 0, y: -44, z: 0, r: 3 },
+      ...Array.from({ length: 48 }, (_, i): Part => { const y = -36 + Math.floor(i / 12) * 11, r = Math.sqrt(Math.max(0, 900 - (y + 12) ** 2)) + 0.5, a = ((i % 12) + (Math.floor(i / 12) % 2) / 2) * (Math.PI / 6); return { k: 'sphere', x: Math.cos(a) * r, y, z: Math.sin(a) * r, r: 1.7 } }),
+      ...[0, 1, 2, 3, 4].map((i): Part => ({ k: 'ring', x: 0, y: 35 + i * 7.6, z: 0, r: 4.4, t: 1, axis: i % 2 ? 'x' : 'z' })),
+    ],
+  },
+  thimble: {
+    name: 'The Helm of the Round-Headed King',
+    tag: 'Found: in the moss at Lantern Dell · 25 paces tall',
+    guess: 'A helm of brass without eye-holes, so the king who wore it was led into battle, or was very brave. The dents stand in perfect rows. I have read of heavy blows, but never of such tidy ones. Nine men stood inside it out of the rain and were glad of it. One struck it with his spoon, and all nine are deaf until Thursday.',
+    parts: [
+      { k: 'cyl', x: 0, y: -4, z: 0, r: 40, h: 72, r2: 30 }, { k: 'sphere', x: 0, y: 32, z: 0, r: 29 }, { k: 'ring', x: 0, y: -40, z: 0, r: 41, t: 3 }, { k: 'ring', x: 0, y: -30, z: 0, r: 39, t: 1 },
+      ...Array.from({ length: 64 }, (_, i): Part => { const row = Math.floor(i / 16), y = -20 + row * 13, r = 38 - row * 2, a = ((i % 16) + (row % 2) / 2) * (Math.PI / 8); return { k: 'sphere', x: Math.cos(a) * r, y, z: Math.sin(a) * r, r: 2 } }),
+    ],
+  },
+  safetypin: {
+    name: 'The Bow That Draws Itself',
+    tag: "Found: behind the bowyer's yard · 110 paces long",
+    guess: 'The finest work in the yard, and no bowyer will own to it. One long steel stave, bent upon itself in a coil, so that it is always drawn and never tires. The point is excellent. When it is not wanted, the point is put to bed in a small steel house, and harms nobody. I pricked my thumb in the king\'s service. The page is a little marked.',
+    parts: [
+      { k: 'box', x: 14, y: 0, z: 0, w: 4, h: 104, d: 4 }, ...Array.from({ length: 13 }, (_, i): Part => ({ k: 'box', x: 6 - i * 2.6, y: -46 + i * 7.4, z: 0, w: 4.4, h: 8.4, d: 3.4 })), { k: 'cyl', x: -28, y: 52, z: 0, r: 2, h: 14, r2: 0.2 },
+      { k: 'ring', x: 9, y: -56, z: -3, r: 7, t: 1.8, axis: 'z' }, { k: 'ring', x: 9, y: -56, z: 1, r: 7, t: 1.8, axis: 'z' },
+      { k: 'box', x: 5, y: 56, z: 0, w: 26, h: 12, d: 12 }, { k: 'box', x: 6, y: 46, z: 5, w: 24, h: 10, d: 2 }, { k: 'box', x: 6, y: 46, z: -5, w: 24, h: 10, d: 2 },
+    ],
+  },
+  marble: {
+    name: 'The Frozen Storm',
+    tag: 'Found: in a hole behind Wolfpit, twelve feet deep · 30 paces across',
+    guess: 'A ball of ice that does not melt, perfectly round, with a storm of red and gold shut up inside it. It lay at the end of a long furrow through the trees. I take it that it fell from the sky and rolled. There are more furrows, and they all begin in the direction of the violet king. I asked the captain what it would do to a wall. He asked me to stop writing.',
+    parts: [
+      { k: 'sphere', x: 0, y: 0, z: 0, r: 46 },
+      ...[0, 1, 2].flatMap(j => Array.from({ length: 22 }, (_, i): Part => { const p = i / 21, a = p * 4.4 + (j * Math.PI * 2) / 3, r = Math.sin(p * Math.PI) * 24; return { k: 'box', x: Math.cos(a) * r, y: -40 + p * 80, z: Math.sin(a) * r, w: 6, h: 4, d: 6 } })),
+    ],
+  },
   bottlecap: {
     name: 'The Toothed Shield',
     tag: 'Found: under the east wall of Harrow Hall · 30 paces across',

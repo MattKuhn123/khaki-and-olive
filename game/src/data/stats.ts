@@ -23,7 +23,7 @@ export type Body = 'infantry' | 'tank'
 /** The weapon in a soldier's hands and how he holds it. rifle: kneels to fire. mg: lies prone to fire. bazooka: kneels with a tube.
  *  flame: tanks on the back, fires standing. engineer: shovel over the shoulder, kneels to dig and hammer on a job.
  *  sword, pike, bow, lance (a rider on his horse): only a pack that sculpts them has these (data/sculpts.ts). */
-export type Hand = 'rifle' | 'mg' | 'bazooka' | 'flame' | 'engineer' | 'sword' | 'pike' | 'bow' | 'lance' | 'sabre' | 'ram' | 'catapult'
+export type Hand = 'rifle' | 'mg' | 'bazooka' | 'flame' | 'engineer' | 'sword' | 'pike' | 'bow' | 'lance' | 'sabre' | 'ram' | 'catapult' | 'firepot' | 'pick'
 export type Posture = 'stand' | 'kneel' | 'prone'
 export interface UnitRow {
   name: string; hp: number; speed: number; sight: number; weapon: string; armor: 'soft' | 'armor'; size: number; profile: number
@@ -35,6 +35,8 @@ export interface UnitRow {
   grenades?: boolean // lobs grenades at tanks that come close (STATS.grenade)
   /** a siege engine (src/sim/siege.ts): a ram that pounds walls, or a thrower of stones. Only comes on maps with walls. */
   engine?: 'ram' | 'thrower'
+  /** breaks any wall with the tools in his hands, given time (siege.ts). Only comes on maps with walls. */
+  sapper?: boolean
   engineer?: boolean // does engineer jobs on the map: blow bridges and buildings, open gates, rebuild bridges, clear mines (STATS.engineers)
   // Its own words (the radio lab and the unit lab edit them):
   /** what the radio calls several of them ("machine guns"); default the name with an s */
@@ -71,6 +73,8 @@ export interface Weapon {
   scatters?: number
   /** arrow: how fast it flies, px a second */
   flight?: number
+  /** arrow: it is a pot of fire. Where it comes down the ground burns: `radius` px wide, `burn` seconds, `damage` a quarter second */
+  fire?: { radius: number; burn: number; damage: number }
   /** what a blow or a stone takes off a wall. Men with blades only hurt gates; siege engines break any stretch. */
   wall?: number
   /** a thrower: nothing nearer than this, px, and how far off its stones land, px */

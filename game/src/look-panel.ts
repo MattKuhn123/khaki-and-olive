@@ -108,7 +108,7 @@ type Soldier = Hand
 const hatOpts = (): [string, string][] => Object.entries(HATS).map(([k, g]) => [k, g.name])
 const packOpts = (): [string, string][] => Object.entries(PACKS).map(([k, g]) => [k, g.name])
 const gunsFor = (h: Soldier): [string, string][] => Object.entries(GEAR).filter(([, g]) => g.fits === h && g.on === (h === 'flame' ? 'back' : 'hands')).map(([k, g]) => [k, g.name])
-const BODY_NAME: Record<Hand, string> = { rifle: 'Rifleman', mg: 'Machine gunner', bazooka: 'Bazooka', flame: 'Flamer', engineer: 'Engineer', sword: 'Swordsman', pike: 'Pikeman', bow: 'Archer', lance: 'Rider', sabre: 'Light rider', ram: 'Battering ram', catapult: 'Catapult' }
+const BODY_NAME: Record<Hand, string> = { rifle: 'Rifleman', mg: 'Machine gunner', bazooka: 'Bazooka', flame: 'Flamer', engineer: 'Engineer', sword: 'Swordsman', pike: 'Pikeman', bow: 'Archer', lance: 'Rider', sabre: 'Light rider', ram: 'Battering ram', catapult: 'Catapult', firepot: 'Fire-pot thrower', pick: 'Sapper' }
 const COLORS: [keyof TeamColors, string][] = [['col', 'Body'], ['deep', 'Shade'], ['light', 'Light'], ['ink', 'Outline'], ['tread', 'Treads']]
 
 const GEAR_COLORS: [keyof GearColors, string][] = [['helmet', 'Helmet'], ['gun', 'Weapon'], ['straps', 'Straps'], ['pack', 'Pack']]
@@ -329,7 +329,7 @@ const BODY_ROWS: Record<Hand | 'tank', { kind: RowKind; label: string }[]> = {
   bazooka: [{ kind: 'bazooka', label: 'Walking' }, { kind: 'bazookaFire', label: 'Firing' }], flame: [{ kind: 'flame', label: 'Walking' }, { kind: 'flameFire', label: 'Firing' }], tank: [{ kind: 'tank', label: 'Driving' }],
   engineer: [{ kind: 'engineer', label: 'Walking' }, { kind: 'engineerWork', label: 'Working' }],
   // sculpted by packs (data/sculpts.ts), shown as they stand
-  sword: [{ kind: 'sword', label: 'Standing' }], pike: [{ kind: 'pike', label: 'Standing' }], bow: [{ kind: 'bow', label: 'Standing' }], lance: [{ kind: 'lance', label: 'Standing' }], sabre: [{ kind: 'sabre', label: 'Standing' }], ram: [{ kind: 'ram', label: 'Standing' }], catapult: [{ kind: 'catapult', label: 'Standing' }],
+  sword: [{ kind: 'sword', label: 'Standing' }], pike: [{ kind: 'pike', label: 'Standing' }], bow: [{ kind: 'bow', label: 'Standing' }], lance: [{ kind: 'lance', label: 'Standing' }], sabre: [{ kind: 'sabre', label: 'Standing' }], ram: [{ kind: 'ram', label: 'Standing' }], catapult: [{ kind: 'catapult', label: 'Standing' }], firepot: [{ kind: 'firepot', label: 'Standing' }], pick: [{ kind: 'pick', label: 'Standing' }],
 }
 const FACES = [0, Math.PI, Math.PI / 2, -Math.PI / 2] // right, left, toward you, away
 

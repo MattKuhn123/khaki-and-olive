@@ -119,4 +119,84 @@ export const PROPS: Record<string, PropPiece> = {
       { s: 'ell', p: [2.4, 1.6], rx: 2.2, ry: 1.3, c: '#7d231b', name: 'Dent' },
     ],
   },
+  // ---- the deep forest
+  oak: {
+    name: 'Great oak roots', size: [40, 160, 70], ground: 'swamp', note: 'The roots and fallen leaves round a very old tree. Put a small thick wood on top.',
+    shapes: [
+      { s: 'ball', p: [0, 0], r: 10, c: '#5d5a2e', o: 0.5, name: 'Leaf litter' },
+      ...Array.from({ length: 11 }, (_, i): GearShape => { const a = (i / 11) * Math.PI * 2, r = 8 + (i % 3); return { s: 'bar', a: [Math.cos(a) * 3, Math.sin(a) * 3], b: [Math.cos(a + 0.16) * r, Math.sin(a + 0.16) * r], w: 1.1 - (i % 3) * 0.2, c: i % 2 ? '#5a4027' : '#6e5133', name: `Root ${i + 1}` } }),
+      ...Array.from({ length: 26 }, (_, i): GearShape => { const a = i * 2.4, r = 4 + ((i * 7) % 6); return { s: 'ell', p: [Math.cos(a) * r, Math.sin(a) * r], rx: 0.42, ry: 0.26, c: ['#b4742e', '#8f5a26', '#c89a3a'][i % 3], name: `Leaf ${i + 1}` } }),
+    ],
+  },
+  stump: {
+    name: 'Tree stump', size: [8, 34, 13], note: 'Where a tree was felled.',
+    shapes: [
+      { s: 'ball', p: [2.4, 3], r: 9.4, c: 'shade', name: 'Shadow' },
+      { s: 'poly', pts: Array.from({ length: 16 }, (_, i): [number, number] => { const a = (i / 16) * Math.PI * 2, r = i % 3 ? 8.6 : 10.4; return [Math.cos(a) * r, Math.sin(a) * r] }), c: '#4f3822', line: 0.5, name: 'Bark' },
+      { s: 'ball', p: [-0.4, -0.6], r: 7, c: '#c79a62', name: 'Cut' },
+      { s: 'ell', p: [-0.4, -0.6], rx: 4.7, ry: 4.7, c: '#9c7142', open: true, line: 0.6, name: 'Ring 1' },
+      { s: 'ell', p: [-0.4, -0.6], rx: 2.4, ry: 2.4, c: '#9c7142', open: true, line: 0.6, name: 'Ring 2' },
+    ],
+  },
+  logs: {
+    name: 'Log pile', size: [12, 60, 24], note: 'Felled trunks stacked on their sides.',
+    shapes: [
+      { s: 'box', p: [-9, -4], w: 21, h: 12, c: 'shade', name: 'Shadow' },
+      ...[-4.4, -1.4, 1.6, 4.6].flatMap((y, i): GearShape[] => [{ s: 'bar', a: [-9.4 + (i % 2), y], b: [9 + (i % 2), y], w: 2.9, c: i % 2 ? '#6b4b2d' : '#7a5836', name: `Log ${i + 1}` }, { s: 'bar', a: [-9 + (i % 2), y - 0.8], b: [8.6 + (i % 2), y - 0.8], w: 0.6, c: '#a07c50', name: `Light ${i + 1}` }, { s: 'ball', p: [9.4 + (i % 2), y], r: 1.4, c: '#d8b07a', name: `End ${i + 1}` }]),
+    ],
+  },
+  toadstools: {
+    name: 'Toadstools', size: [8, 40, 14], note: 'A ring of red caps.',
+    shapes: Array.from({ length: 8 }, (_, i): GearShape[] => { const a = (i / 8) * Math.PI * 2, x = Math.cos(a) * 7.6, y = Math.sin(a) * 6.4, r = 1.5 + (i % 3) * 0.45; return [{ s: 'ball', p: [x + 0.5, y + 0.7], r, c: 'shade', name: `Shadow ${i + 1}` }, { s: 'ball', p: [x, y], r, c: '#b8402c', name: `Cap ${i + 1}` }, { s: 'ball', p: [x - 0.4, y - 0.4], r: 0.35, c: '#f6ead0', name: `Spot ${i + 1}` }] }).flat(),
+  },
+  lantern: {
+    name: 'Lantern on a post', size: [8, 30, 12], ground: 'swamp', note: 'A light left burning in the wood.',
+    shapes: [
+      { s: 'ball', p: [0, 0], r: 60, c: '#ffc25a', o: 0.07, name: 'Far glow' }, { s: 'ball', p: [0, 0], r: 38, c: '#ffc25a', o: 0.1, name: 'Glow' }, { s: 'ball', p: [0, 0], r: 18, c: '#ffd884', o: 0.22, name: 'Near glow' },
+      { s: 'bar', a: [-3, 10], b: [-3, -8], w: 1.3, c: '#4a3420', name: 'Post' }, { s: 'bar', a: [-3, -8], b: [2, -8], w: 1, c: '#4a3420', name: 'Arm' },
+      { s: 'box', p: [-0.6, -6.6], w: 5.2, h: 6.6, c: '#2c2118', name: 'Frame' }, { s: 'box', p: [0.3, -5.6], w: 3.4, h: 4.6, c: '#ffd45e', name: 'Light' }, { s: 'box', p: [1.3, -4.6], w: 1.4, h: 3, c: '#fff6cf', name: 'Flame' },
+    ],
+  },
+  strainer: {
+    name: 'Lantern of a saint', size: [30, 160, 60], long: true, note: 'Intel object: an acorn-shaped tea strainer on its chain.',
+    shapes: [
+      { s: 'ell', p: [-3, 1.4], rx: 6.4, ry: 4.8, c: 'shade', name: 'Shadow' },
+      { s: 'ell', p: [-4, 0], rx: 6, ry: 4.4, c: '#aab4bb', line: 0.25, name: 'Cup' },
+      { s: 'ell', p: [-5, -1.2], rx: 3.6, ry: 2, c: '#dfe6ea', name: 'Lit side' },
+      ...Array.from({ length: 21 }, (_, i): GearShape => ({ s: 'ball', p: [-7.6 + (i % 7) * 1.1, -1.9 + Math.floor(i / 7) * 1.9], r: 0.27, c: '#434d55', name: `Hole ${i + 1}` })),
+      { s: 'box', p: [0.6, -4.2], w: 1.7, h: 8.4, c: '#79848c', line: 0.2, name: 'Collar' },
+      { s: 'poly', pts: [[2.2, -3.4], [4.6, -1], [4.6, 1], [2.2, 3.4]], c: '#96a1a9', line: 0.2, name: 'Cap' },
+      ...Array.from({ length: 7 }, (_, i): GearShape => ({ s: 'ell', p: [5.4 + i * 0.75, Math.sin(i * 1.1) * 0.7], rx: 0.5, ry: 0.3, c: '#5f6a72', open: true, line: 0.2, name: `Link ${i + 1}` })),
+    ],
+  },
+  thimble: {
+    name: 'Round helm', size: [16, 90, 34], note: 'Intel object: a thimble standing mouth down.',
+    shapes: [
+      { s: 'ell', p: [3, 7], rx: 9, ry: 4, c: 'shade', name: 'Shadow' },
+      { s: 'poly', pts: [[-8, 7.4], [-6.4, -5.4], [-4.2, -9], [0, -10], [4.2, -9], [6.4, -5.4], [8, 7.4], [4, 9.2], [-4, 9.2]], c: '#b9a26a', line: 0.4, name: 'Bowl' },
+      { s: 'poly', pts: [[-7, 6], [-5.6, -5.2], [-3.4, -8.4], [-1.6, -8.8], [-2.6, 7]], c: '#e9d69c', name: 'Lit side' },
+      ...Array.from({ length: 30 }, (_, i): GearShape => ({ s: 'ball', p: [-4.6 + (i % 6) * 1.85 + (Math.floor(i / 6) % 2) * 0.5, -6.8 + Math.floor(i / 6) * 2.3], r: 0.45, c: '#806a3a', name: `Dent ${i + 1}` })),
+      { s: 'bar', a: [-7.8, 6.4], b: [7.8, 6.4], w: 1.3, c: '#d8c384', name: 'Rim' },
+    ],
+  },
+  safetypin: {
+    name: 'Self-firing bow', size: [40, 220, 90], long: true, note: 'Intel object: a safety pin lying open.',
+    shapes: [
+      { s: 'bar', a: [-8, 2.4], b: [8.4, 2.4], w: 0.8, c: 'shade', name: 'Shadow' },
+      { s: 'bar', a: [-8.4, 1.4], b: [8, 1.4], w: 0.62, c: '#aeb8bf', name: 'Stave' }, { s: 'bar', a: [-8.4, 1.25], b: [8, 1.25], w: 0.2, c: '#eef3f5', name: 'Shine' },
+      { s: 'bar', a: [-8.4, 0.2], b: [6.6, -4.4], w: 0.5, c: '#aeb8bf', name: 'Arm' }, { s: 'poly', pts: [[6.4, -4.7], [9.4, -5.3], [6.7, -4]], c: '#dfe6ea', name: 'Point' },
+      { s: 'ell', p: [-9, 0.8], rx: 1.3, ry: 1.3, c: '#7d888f', open: true, line: 0.6, name: 'Coil' },
+      { s: 'poly', pts: [[6.6, 2.6], [6.4, -0.8], [7.8, -1.6], [9.6, -0.8], [10, 1], [9.4, 2.6]], c: '#c7d0d6', line: 0.2, name: 'Head' },
+    ],
+  },
+  marble: {
+    name: 'Frozen storm', size: [16, 80, 30], note: 'Intel object: a glass marble with a twist of colour inside.',
+    shapes: [
+      { s: 'ell', p: [3, 5], rx: 10, ry: 7, c: 'shade', name: 'Shadow' }, { s: 'ell', p: [4, 6], rx: 5, ry: 3, c: '#c4f0e4', o: 0.5, name: 'Light through it' },
+      { s: 'ball', p: [0, 0], r: 10, c: '#4f9c9c', line: 0.4, name: 'Glass' }, { s: 'ball', p: [1, 1.2], r: 8, c: '#7cc4bd', name: 'Inner glass' },
+      { s: 'poly', pts: [[-7, 3], [-2, -2.6], [3, -1], [7.4, -4.4], [6.4, 0.4], [2, 2.6], [-2, 1], [-5.4, 5.4]], c: '#e0603a', name: 'Red twist' },
+      { s: 'poly', pts: [[-6, 0.4], [-1, -4.6], [4, -3.4], [6.4, -6], [4.6, -1.4], [-1, -1.6], [-6, 3]], c: '#f4d060', name: 'Gold twist' },
+      { s: 'ell', p: [-4, -5], rx: 2.8, ry: 1.7, c: '#ffffff', o: 0.9, name: 'Shine' },
+    ],
+  },
 }

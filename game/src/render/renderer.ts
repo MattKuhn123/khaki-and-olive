@@ -2,7 +2,7 @@
 // like puddles, flying plastic men, smoke and sparks, lives here and uses Math.random freely.
 import { SOUNDS } from '../data/sounds'
 import { POWER_STYLES } from '../data/power-styles'
-import { SCULPTS, STRAW, WAGON, type Pose } from '../data/sculpts'
+import { DEPOT, SCULPTS, STRAW, WAGON, type Pose } from '../data/sculpts'
 import * as FX from './power-fx'
 import { ACT_LABEL } from '../data/lines'
 import { badgeAlarm, clearOf, edgeMarks, heatOf, placeTag, tagShowsWords, type Box, type EdgeMark, type Heat, type TagStyle } from '../ui/map-tags'
@@ -13,6 +13,7 @@ import { POWERS } from '../data/powers'
 import { drawParts } from './parts'
 import { artySpread, centroid, heading, heliSpot, runSpots, type Sim } from '../sim/sim'
 import { clamp } from '../sim/geom'
+import { breaker } from '../sim/siege'
 import { HUD } from '../data/hud'
 import { ease, figuresAt, REF_H, REF_W, startLevel, zoomLevels } from '../ui/zoom-levels'
 import { sectorName, sectorRect, type Sector } from '../sim/sectors'
@@ -342,7 +343,10 @@ export class Renderer {
         for (let i = 0; i < 14; i++) this.parts.push({ k: 'smoke', x: ev.x + R(-0.5, 0.5) * ev.w, y: ev.y + R(-0.5, 0.5) * ev.h, vx: R(-26, 26), vy: R(-26, 6), life: R(0.9, 1.8), max: 1.8, r: R(6, 13), delay: 0, gray: 170 })
         this.plain = null; this.shake = Math.max(this.shake, reducedMotion ? 0 : 6); play('crash', ev.x, ev.y); break
       case 'throw': play('throw', ev.x, ev.y); break
-      case 'loose': play(voiced('bow', ev.side), ev.x, ev.y); break
+      case 'loose': if (!STATS.weapons[ev.weapon]?.fire) play(voiced('bow', ev.side), ev.x, ev.y); break
+      case 'potDown':
+        for (let i = 0; i < 9; i++) { const a = R(0, 6.3), v = R(20, 90); this.parts.push({ k: 'fire', x: ev.x, y: ev.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - 20, life: R(0.25, 0.5), max: 0.5, r: R(2, 5) }) }
+        play('potfire', ev.x, ev.y); break
       case 'arrowDown':
         if (!ev.hit) { this.decals.push({ k: 'arrow', x: ev.x, y: ev.y, rot: Math.PI / 2 + Math.cos(ev.a) * -0.7 }); this.parts.push({ k: 'dust', x: ev.x, y: ev.y, life: 0.35, max: 0.35, r: 1.4 }) }
         play('thud', ev.x, ev.y); break
@@ -536,6 +540,8 @@ export class Renderer {
   private poseOf(s: Unit, v: { moving: boolean; aim: number }, hand: Hand): Pose {
     const since = this.sim!.t - s.lastFired, foe = s.target?.alive ? s.target : null, near = !!foe && Math.hypot(foe.x - s.x, foe.y - s.y) < 75
     if (hand === 'bow') return since < 0.25 ? 'hit' : v.aim > 0.5 ? 'ready' : 'rest'
+    if (hand === 'firepot') return since < 0.45 ? 'hit' : v.aim > 0.5 ? 'ready' : 'rest'
+    if (hand === 'pick') return since < 0.3 ? 'hit' : near || (s.squad.order.wall && !v.moving) ? 'ready' : 'rest'
     if (hand === 'ram') return since < 0.35 ? 'hit' : since < 4 && !v.moving ? 'ready' : 'rest'
     if (hand === 'catapult') return since < 1.6 ? 'hit' : 'rest'
     if (hand === 'lance' || hand === 'sabre') return v.moving ? 'ready' : near || since < 1 ? 'hit' : 'rest'
@@ -631,6 +637,12 @@ export class Renderer {
     const ctx = this.ctx; ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.lineCap = 'butt'
     ctx.strokeStyle = '#2a1c0c'; ctx.lineWidth = n * 0.22; ctx.beginPath(); ctx.moveTo(-n, 0); ctx.lineTo(0, 0); ctx.stroke()
     ctx.strokeStyle = '#e2cfa0'; ctx.lineWidth = n * 0.1; ctx.stroke(); ctx.fillStyle = '#fff6e2'; ctx.fillRect(-n * 1.05, -n * 0.17, n * 0.3, n * 0.34); ctx.restore()
+  }
+  /** A clay pot of fire turning over in the air, its rag alight. */
+  private pot(x: number, y: number, t: number, n: number) {
+    const ctx = this.ctx, r = n * 0.4; ctx.save(); ctx.translate(x, y)
+    for (let i = 0; i < 3; i++) { ctx.fillStyle = ['rgba(240,90,30,.55)', 'rgba(255,170,60,.8)', '#fff0b4'][i]; ctx.beginPath(); ctx.arc(0, -r * (0.9 - i * 0.1) + Math.sin(t * 30 + i) * 0.6, r * (1.5 - i * 0.45), 0, 7); ctx.fill() }
+    ctx.rotate(t * 9); ctx.fillStyle = '#8a4a2c'; ctx.strokeStyle = '#2a130a'; ctx.lineWidth = n * 0.08; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#c47a4a'; ctx.fillRect(-r * 0.5, -r * 1.25, r, r * 0.4); ctx.restore()
   }
   private drawGlyph(s: Unit) {
     const ctx = this.ctx, v = this.vis.get(s); if (!v) return
@@ -892,7 +904,7 @@ export class Renderer {
       const p = clamp((sim.t - a.t0) / (a.land - a.t0), 0, 1), L = Math.hypot(a.tx - a.x, a.ty - a.y), at = (q: number) => ({ x: a.x + (a.tx - a.x) * q, y: a.y + (a.ty - a.y) * q - (this.figMode ? 14 * this.FS * (1 - q) + 8 * this.FS * q : 0) - Math.sin(q * Math.PI) * L * 0.2 })
       const h = at(p), b = at(p - 0.03), an = Math.atan2(h.y - b.y, h.x - b.x), n = this.figMode ? 9 : 5 / sc
       ctx.strokeStyle = 'rgba(30,24,12,.28)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(a.x + (a.tx - a.x) * p, a.y + (a.ty - a.y) * p); ctx.lineTo(a.x + (a.tx - a.x) * p - Math.cos(an) * n, a.y + (a.ty - a.y) * p - Math.sin(an) * n * 0.6); ctx.stroke()
-      this.arrow(h.x, h.y, an, n)
+      if (STATS.weapons[a.weapon]?.fire) this.pot(h.x, h.y, sim.t, n); else this.arrow(h.x, h.y, an, n)
     }
     // rockets: a dart with a smoky trail
     for (const r of sim.rockets) {
@@ -1062,10 +1074,10 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
       else { ctx.save(); ctx.translate(bx, by); ctx.rotate(0.6); ctx.fillStyle = '#e6d39e'; ctx.fillRect(-r * 0.08, -r * 0.7, r * 0.16, r * 0.8); ctx.beginPath(); ctx.moveTo(-r * 0.3, 0.05 * r); ctx.lineTo(r * 0.3, 0.05 * r); ctx.lineTo(0, r * 0.7); ctx.closePath(); ctx.fill(); ctx.restore() }
     }
   }
-  /** With a siege engine picked, the walls it can be sent at are ringed: the gate boldly, the rest in fine dashes. */
+  /** With a siege engine or sappers picked, the walls it can be sent at are ringed: the gate boldly, the rest in fine dashes. */
   private drawWallAims(sel: SelState) {
     const sim = this.sim!, ctx = this.ctx, sc = this.view.sc
-    if (!sel.squads.some(q => q.members.some(m => m.alive && rowOf(m.kind).engine))) return
+    if (!sel.squads.some(q => q.members.some(m => m.alive && breaker(m)))) return
     ctx.lineJoin = 'round'
     for (const w of sim.walls) {
       if (w.down || w.own) continue
@@ -1180,20 +1192,23 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
   private drawTarget(T: NonNullable<ReturnType<NonNullable<Sim['mission']['targets']>>>[number]) {
     const ctx = this.ctx
     if (T.rig) { this.drawRig(T); this.drawCharge(T, 1.7); return }
+    if (DEPOT) { ctx.save(); ctx.translate(T.x, T.y); DEPOT(ctx, T.dead); ctx.restore(); if (T.dead) return }
     ctx.save(); ctx.translate(T.x, T.y)
     if (T.dead) {
       ctx.fillStyle = 'rgba(30,26,20,.75)'; ctx.beginPath(); ctx.ellipse(0, 2, 22, 15, 0.3, 0, 7); ctx.fill()
       ctx.fillStyle = '#3a342a'; for (const [x, y] of [[-8, -2], [6, 4], [-2, 8], [10, -6]]) { ctx.save(); ctx.translate(x, y); ctx.rotate(x * 0.3); ctx.fillRect(-5, -3, 10, 6); ctx.restore() }
       ctx.restore(); return
     }
+    if (!DEPOT) {
     ctx.fillStyle = 'rgba(40,34,20,.3)'; ctx.fillRect(-17, -11, 38, 30)
     ctx.fillStyle = '#6f7f3d'; ctx.strokeStyle = 'rgba(30,36,18,.8)'; ctx.lineWidth = 1
     for (const [x, y] of [[-12, -6], [-3, -6], [6, -6], [-8, 3], [1, 3]]) { ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.fill(); ctx.stroke() }
     ctx.fillStyle = '#8a7a4c'; ctx.fillRect(4, 0, 14, 12); ctx.strokeRect(4, 0, 14, 12); ctx.beginPath(); ctx.moveTo(4, 0); ctx.lineTo(18, 12); ctx.stroke()
+    }
     ctx.restore()
     ctx.font = '600 11px "Barlow Condensed", Arial Narrow, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = rgba(PAL.tagBack, .85)
     const label = T.name.toUpperCase(), w = ctx.measureText(label).width + 8
-    ctx.fillRect(T.x - w / 2, T.y + 20, w, 13); ctx.fillStyle = PAL.tagText; ctx.fillText(label, T.x, T.y + 30)
+    const ly = T.y + (DEPOT ? 32 : 20); ctx.fillRect(T.x - w / 2, ly, w, 13); ctx.fillStyle = PAL.tagText; ctx.fillText(label, T.x, ly + 10)
     if (T.hp < T.maxHp || T.charge > 0) {
       const f = Math.max(0, T.hp / T.maxHp); ctx.fillStyle = 'rgba(20,20,20,.6)'; ctx.fillRect(T.x - 20, T.y - 22, 40, 5); ctx.fillStyle = THEME.colors.alert; ctx.fillRect(T.x - 20, T.y - 22, 40 * f, 5)
     }
@@ -1222,8 +1237,13 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
     if (T.charge > 0) { ctx.beginPath(); ctx.arc(0, 0, R, a0, a1); ctx.stroke() }
     // the satchel: a red pack with a stripe, a fuse leading to the burning end that rides the ring
     ctx.save(); ctx.translate(-17 * u * k, 0); const sz = 6 * u * k
+    if (DEPOT) { // men who burn it: a torch
+      ctx.strokeStyle = '#5a3a1e'; ctx.lineWidth = 3.4 * u; ctx.beginPath(); ctx.moveTo(-sz * 0.5, sz * 1.5); ctx.lineTo(sz * 0.2, -sz * 0.3); ctx.stroke()
+      ctx.fillStyle = '#f0702a'; ctx.beginPath(); ctx.arc(sz * 0.35, -sz * 0.8, sz * 0.8, 0, 7); ctx.fill(); ctx.fillStyle = '#ffe08a'; ctx.beginPath(); ctx.arc(sz * 0.3, -sz * 0.6, sz * 0.42, 0, 7); ctx.fill()
+    } else {
     ctx.fillStyle = '#a8432b'; ctx.strokeStyle = 'rgba(40,16,10,.9)'; ctx.lineWidth = 1.2 * u; ctx.fillRect(-sz, -sz * 0.6, sz * 2, sz * 1.2); ctx.strokeRect(-sz, -sz * 0.6, sz * 2, sz * 1.2)
     ctx.fillStyle = '#e6d39e'; ctx.fillRect(-sz, -1.5 * u, sz * 2, 3 * u)
+    }
     ctx.restore()
     if (ticking) {
       const sx = Math.cos(a1) * R, sy = Math.sin(a1) * R

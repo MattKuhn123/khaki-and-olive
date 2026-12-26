@@ -224,6 +224,60 @@ function archer(P: F.Pal, view: F.View, pose: Pose, stump: boolean) {
   head(h, A, view, stump, 0, -19.6); if (front) bow()
   limb([-m * 3.4, -15.6], [-m * 5.6, pose === 'rest' ? -12.4 : -16], 2.2, C); if (pose !== 'rest') limb([-m * 5.6, -16], [-m * 1.8, -16.6], 2, C); hand(A, -m * (pose === 'rest' ? 5.6 : 1.6), pose === 'rest' ? -11.4 : -16.6)
 }
+/** A clay pot with a burning rag in its neck. */
+function pot(x: number, y: number, r = 2.5, lit = true) {
+  if (lit && !F.boldNow()) { fill([[x - r * 0.7, y - r * 0.8], [x - r * 1.1, y - r * 2.1], [x - r * 0.2, y - r * 1.7], [x + r * 0.2, y - r * 3.3], [x + r * 0.7, y - r * 1.9], [x + r * 0.8, y - r * 0.8]], '#f0702a'); fill([[x - r * 0.4, y - r * 0.8], [x - r * 0.4, y - r * 1.6], [x + r * 0.15, y - r * 2.3], [x + r * 0.5, y - r * 0.8]], '#ffe08a') }
+  F.ball(x, y, r, '#a5583a', '#3a1a0e', 0.6); plate([[x - r * 0.65, y - r * 1.25], [x + r * 0.65, y - r * 1.25], [x + r * 0.5, y - r * 0.75], [x - r * 0.5, y - r * 0.75]], { col: '#c47a4a', ink: '#3a1a0e' }, { shade: 0, width: 0.45 })
+}
+/** A leather apron over the surcoat, from the chest to the knee. */
+const apron = (view: F.View) => { if (view !== 'back') plate(view === 'side' ? [[0.2, -15.6], [3.4, -15.4], [3.8, -11.4], [4.8, -4.6], [1, -4]] : [[-2.3, -15.6], [2.3, -15.6], [2.8, -10.6], [3.1, -4.6], [0, -3.8], [-3.1, -4.6], [-2.8, -10.6]], LEATHER) }
+/** A crate of pots slung on his back. */
+const potCrate = (x: number, y: number) => { pot(x - 1.7, y - 3.6, 1.8, false); pot(x + 1.7, y - 3.6, 1.8, false); plate([[x - 3.7, y - 3.4], [x + 3.7, y - 3.4], [x + 3.3, y + 3.4], [x - 3.3, y + 3.4]], { col: '#8b5a30', ink: '#24140a' }); trim([[x - 3.4, y], [x + 3.4, y]], '#5a3a1e', 0.7) }
+function firePot(P: F.Pal, view: F.View, pose: Pose, stump: boolean) {
+  const A = army(P), C = A.cloth, h = A.charge === 'sun' ? hood : cap; footing(A); g().translate(0, -1.4)
+  const near = legs(view, A.hose, BOOT)
+  if (view === 'side') {
+    potCrate(-4.6, -13); surcoat(A, view, -6.6); near(); apron(view); head(h, A, view, stump, 1.7, -19.6)
+    if (pose === 'ready') { limb([1.4, -15.6], [6.4, -18], 2.2, C, true); hand(A, 7.2, -18.6); pot(-7.4, -26.6); limb([-0.4, -16], [-5, -19.4], 2.4, C); limb([-5, -19.4], [-6.8, -23.6], 2.2, LEATHER); hand(A, -7, -24.2) }
+    else if (pose === 'hit') { limb([1.4, -15.6], [-2, -12.4], 2.2, C, true); limb([-0.2, -16], [5.4, -19.2], 2.4, C); limb([5.4, -19.2], [10.6, -20.8], 2.2, LEATHER); hand(A, 11.4, -21) }
+    else { limb([1.4, -15.6], [6, -13], 2.2, C, true); pot(8, -13.6); limb([-0.4, -15.8], [3, -12.4], 2.4, C); limb([3, -12.4], [6.2, -11.6], 2.2, LEATHER); hand(A, 6.8, -11.6) }
+    return
+  }
+  const front = view === 'front', m = front ? -1 : 1
+  const arm = () => {
+    if (pose === 'ready') { pot(m * 7.4, -26); limb([m * 3.4, -15.8], [m * 6.8, -18.4], 2.3, C); limb([m * 6.8, -18.4], [m * 7.2, -22.6], 2.1, LEATHER); hand(A, m * 7.3, -23.2) }
+    else if (pose === 'hit') { limb([m * 3.4, -15.8], [m * 3.6, front ? -11.6 : -20.6], 2.3, C); limb([m * 3.6, front ? -11.6 : -20.6], [m * 2.4, front ? -7.4 : -24], 2.1, LEATHER); hand(A, m * 2.2, front ? -6.8 : -24.6) }
+    else { limb([m * 3.4, -15.8], [m * 5, -12.6], 2.3, C); limb([m * 5, -12.6], [m * 3, -10.8], 2.1, LEATHER); if (front) pot(0, -12); hand(A, m * 2.4, -10.8) }
+  }
+  if (!front) arm()
+  surcoat(A, view, -6.6); apron(view); limb([-m * 3.4, -15.8], [-m * 5, -12.4], 2.3, C); limb([-m * 5, -12.4], [-m * 2.8, -10.8], 2.1, LEATHER)
+  if (!front) potCrate(0, -13); head(h, A, view, stump, 0, -19.6); if (front) arm()
+}
+/** A pickaxe from the grip at a to its head at b. */
+function pickaxe(A: Army, a: P2, b: P2) {
+  rod(a, b, 1.2, A.wood); const q = along(a, b).p
+  plate([q(-1, -5.6), q(0.6, -2.4), q(1.2, 0), q(0.6, 2.4), q(-1, 5.6), q(-0.8, 2), q(-0.7, 0), q(-0.8, -2)], { col: A.steel.light, ink: A.steel.ink }, { shade: 0, width: 0.55 })
+}
+function sapperMan(P: F.Pal, view: F.View, pose: Pose, stump: boolean) {
+  const A = army(P), C = A.cloth; footing(A); g().translate(0, -1.4)
+  const near = legs(view, A.hose, BOOT), coil = (x: number, y: number) => { if (!F.boldNow()) for (const r of [3, 1.9]) { const c = g(); c.strokeStyle = r > 2 ? '#b99a62' : '#8a6e40'; c.lineWidth = 1.1; c.beginPath(); c.ellipse(x, y, r * 0.8, r, 0, 0, TAU); c.stroke() } }
+  if (view === 'side') {
+    surcoat(A, view, -6.6); near(); apron(view); coil(-2.8, -9); head(kettle, A, view, stump, 1.7, -19.6)
+    if (pose === 'ready') { pickaxe(A, [2.4, -21], [-7.4, -34]); limb([1.4, -15.8], [4, -19.4], 2.2, C, true); limb([-0.4, -16], [2.2, -19.8], 2.4, C); limb([2.2, -19.8], [0.6, -22.6], 2.2, LEATHER); hand(A, 0.4, -23) }
+    else if (pose === 'hit') { pickaxe(A, [4, -13], [18, -7.4]); limb([1.4, -15.6], [6.6, -13], 2.2, C, true); limb([-0.2, -15.8], [4, -14.4], 2.4, C); limb([4, -14.4], [7.2, -11.8], 2.2, LEATHER); hand(A, 7.6, -11.6) }
+    else { pickaxe(A, [6.4, -10.4], [-7, -24.6]); limb([-0.4, -15.8], [2.6, -11.8], 2.4, C); limb([2.6, -11.8], [5, -11.4], 2.2, LEATHER); hand(A, 5.4, -11.4) }
+    return
+  }
+  const front = view === 'front', m = front ? -1 : 1
+  const tool = () => {
+    if (pose === 'ready') { pickaxe(A, [m * 3, -20], [m * 5.4, -36]); limb([m * 3.4, -15.8], [m * 5.6, -18.4], 2.3, C); limb([m * 5.6, -18.4], [m * 3.8, -21.8], 2.1, LEATHER); hand(A, m * 3.6, -22.4) }
+    else if (pose === 'hit') { pickaxe(A, [m * 2, -13], front ? [m * 0.4, 1] : [m * 0.4, -28]); limb([m * 3.4, -15.8], [m * 4.6, -12.8], 2.3, C); limb([m * 4.6, -12.8], [m * 2, -10.8], 2.1, LEATHER); hand(A, m * 1.8, -10.6) }
+    else { pickaxe(A, [m * 3.4, -9], [m * 5.6, -26.6]); limb([m * 3.4, -15.8], [m * 5.6, -13], 2.3, C); limb([m * 5.6, -13], [m * 4, -11.4], 2.1, LEATHER); hand(A, m * 3.8, -11.2) }
+  }
+  if (!front) tool()
+  surcoat(A, view, -6.6); apron(view); if (!front) coil(0, -11.6); limb([-m * 3.4, -15.8], [-m * 4.8, -12.4], 2.3, C); limb([-m * 4.8, -12.4], pose === 'rest' ? [-m * 4, -9.6] : [m * 0.8, -12], 2.1, LEATHER)
+  head(kettle, A, view, stump, 0, -19.6); if (front) tool()
+}
 function horseLeg(A: Army, p: P2[], far: boolean) {
   const H = A.horse, hoof = tone('#2a211c', '#1a1411', '#3a302a', H.ink), [a, b, c] = p, q = along(b, c).p
   limb(a, b, 3.2, H, far); limb(b, c, 2.3, H, far); limb(q(-0.6, 0), q(0.5, 0), 2.9, hoof, far)
@@ -339,6 +393,8 @@ export const KNIGHTS: Partial<Record<Hand, Sculpt>> = {
   bow: { body: archer, chunk: pieces((A, v) => (A.charge === 'sun' ? hood : cap)(A, v), A => bowAt(A, 0, -9, 9, 2.6, null)), box: ON_FOOT, shadow: 1 },
   lance: { body: knight, chunk: pieces(helm, A => shield(A, 0, 0)), box: { side: 50, up: 60, down: 14 }, shadow: 2.1 },
   sabre: { body: outrider, chunk: pieces((A, v) => (A.charge === 'sun' ? hood : cap)(A, v), A => blade(A, [-5, 0], [6, 0])), box: { side: 46, up: 46, down: 14 }, shadow: 1.8 },
+  firepot: { body: firePot, chunk: pieces((A, v) => (A.charge === 'sun' ? hood : cap)(A, v), () => pot(0, 0, 2.6, false)), box: ON_FOOT, shadow: 1 },
+  pick: { body: sapperMan, chunk: pieces(kettle, A => pickaxe(A, [-6, 0], [7, 0])), box: ON_FOOT, shadow: 1 },
 }
 
 /** A covered supply wagon behind a horse, wheels on the ground at y = 0. t: how far along it is (0 = standing). */
@@ -435,3 +491,19 @@ function catapult(P: F.Pal, view: F.View, pose: Pose) {
 const timber: Sculpt['chunk'] = (_, shape) => { if (shape === 'head' || shape === 'helmet') wheel(0, 0, 5); else rod([-8, 0], [shape === 'gun' ? 14 : 8, 0], 2.8, '#8b5a30'); return true }
 KNIGHTS.ram = { body: ram, chunk: timber, box: { side: 46, up: 42, down: 14 }, shadow: 3 }
 KNIGHTS.catapult = { body: catapult, chunk: timber, box: { side: 36, up: 52, down: 14 }, shadow: 2.6 }
+/** An arrow maker's open shed: a thatched roof on posts, staves leaning on it, bundles of arrows in front. gone: a black frame. */
+export function workshop(c: CanvasRenderingContext2D, gone: boolean) {
+  const p = (l: P2[], col: string, ink = '#24140a', w = 1.4) => { c.beginPath(); l.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fillStyle = col; c.fill(); if (ink) { c.strokeStyle = ink; c.lineWidth = w; c.stroke() } }
+  const bar = (a: P2, b: P2, w: number, col: string) => { c.lineCap = 'butt'; for (const [k, s] of [[w + 1.6, '#24140a'], [w, col]] as const) { c.strokeStyle = s; c.lineWidth = k; c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke() } }
+  c.lineJoin = 'round'; c.fillStyle = gone ? 'rgba(26,20,14,.7)' : 'rgba(30,24,10,.32)'; c.beginPath(); c.ellipse(4, 12, 48, 17, 0, 0, TAU); c.fill()
+  if (gone) {
+    for (const [a, b] of [[[-34, 14], [-30, -14]], [[32, 14], [27, -8]], [[-26, 18], [14, 2]], [[-8, 16], [30, 12]], [[-30, -2], [4, 12]]] as [P2, P2][]) bar(a, b, 4, '#2c241c')
+    for (const [x, y] of [[-14, 12], [10, 9], [22, 14]]) { c.fillStyle = '#e06a2a'; c.beginPath(); c.arc(x, y, 2, 0, TAU); c.fill() }
+    return
+  }
+  p([[-34, -14], [34, -14], [34, 8], [-34, 8]], '#4a3522'); for (const x of [-30, -20, -10, 0, 10, 20, 30]) bar([x, 7], [x + 3, -13], 1.6, '#c9a066') // staves, stood along the back wall
+  for (const x of [-34, 34]) bar([x, 14], [x, -16], 4.4, '#7a5633')
+  p([[-46, -12], [-33, -38], [33, -38], [46, -12], [38, -8], [30, -12], [20, -8], [10, -12], [0, -8], [-10, -12], [-20, -8], [-30, -12], [-38, -8]], '#a88a4a'); p([[-46, -12], [-33, -38], [-14, -38], [-20, -8], [-30, -12], [-38, -8]], '#d0b266', '')
+  c.strokeStyle = 'rgba(80,56,20,.5)'; c.lineWidth = 1.2; for (let i = -4; i < 5; i++) { c.beginPath(); c.moveTo(i * 7.6, -37); c.lineTo(i * 10, -11); c.stroke() }
+  for (const [x, y] of [[-20, 15], [0, 18], [19, 14]]) { p([[x - 7, y - 13], [x + 7, y - 13], [x + 4, y], [x + 6, y + 8], [x - 6, y + 8], [x - 4, y]], '#e6d3a4'); bar([x - 5, y], [x + 5, y], 2, '#7c3aa8'); c.fillStyle = '#f6f0ff'; for (const d of [-4.5, 0, 4.5]) c.fillRect(x + d - 1.4, y - 15, 2.8, 5) }
+}

@@ -3,6 +3,7 @@
 // can break one, so none of this runs in the army men game.
 //   wall    logs on end: nobody gets through, men see and shoot over it. Every stretch falls on its own and leaves a gap.
 //   gate    the same, but weaker, and ordinary men can hack at it (slowly).
+//   sappers (UnitRow.sapper) cut through any stretch by hand, slowly; swords only manage a gate.
 //   ram     (UnitRow.engine 'ram') walks up to the wall it is sent to and pounds it.
 //   thrower (UnitRow.engine 'thrower') stands off and throws stones: at the wall it is sent to, else at the nearest
 //           manned tower, or stretch of wall while there is no way in, else at men. A stone takes its time: men on the move walk out from under it.
@@ -41,8 +42,10 @@ export const breached = (sim: Sim) => sim.walls.some(w => w.down)
 /** Does a standing wall run between a and b? */
 export const wallBetween = (sim: Sim, a: Pt, b: Pt) => sim.walls.some(w => !w.down && segRect(a.x, a.y, b.x, b.y, w.ob.x, w.ob.y, w.ob.x + w.ob.w, w.ob.y + w.ob.h))
 
+/** Can he bring down any stretch of wall, not just a gate? */
+export const breaker = (u: Unit) => !!(rowOf(u.kind).engine || rowOf(u.kind).sapper)
 /** What he does to a wall: the damage of one blow or stone, 0 if he can do nothing to this one. */
-const harm = (u: Unit, w: Wall) => (foeWall(w, u.side) && (w.gate || rowOf(u.kind).engine) ? STATS.weapons[u.weapon]?.wall ?? 0 : 0)
+const harm = (u: Unit, w: Wall) => (foeWall(w, u.side) && (w.gate || breaker(u)) ? STATS.weapons[u.weapon]?.wall ?? 0 : 0)
 const engineOf = (u: Unit) => rowOf(u.kind).engine
 /** Can anyone in the squad break this wall? */
 export const canBreak = (sim: Sim, sq: Squad, w: Wall) => sim.aliveOf(sq).some(m => harm(m, w) > 0)

@@ -36,6 +36,7 @@ export const LINES_CHANGES = {
     nextObjective: 'Well held, my lord. Now the {place}, at {s}.',
     wave: 'My lord, they come from {s}!', waveWith: 'My lord, they come from {s}, with {with}!',
     cutOff: 'They cannot cross at {s}, my lord.', cutOffArmor: 'Their knights cannot cross at {s}.', cutOffMen: 'Their footmen cannot cross at {s}.',
+    charges: 'Torches to the {target}! Keep the enemy off them for {secs} seconds!', targetBurning: 'The {target} is burning, my lord! {left} left.', lastTarget: 'The {target} is burning, my lord! That was the last of them!',
     convoyTruckDown: 'A wagon is lost! {n} left. We need {need}!', convoyFinished: 'Another wagon gone. The bread will not come through.',
   },
   banners: {
@@ -56,7 +57,7 @@ export const LINES_CHANGES = {
   callouts: {
     oliveDown: '', manDown: '', specialLost: '',
     contact: 'TO ARMS', pinned: 'HELD FAST', riflemenArrived: 'MEN-AT-ARMS ARRIVED', multiKill: '{n} AT A STROKE', megaKill: '{n} AT A STROKE',
-    truckLost: 'WAGON LOST', convoyHalted: 'WAGONS HALTED',
+    targetDestroyed: '{target} BURNS', truckLost: 'WAGON LOST', convoyHalted: 'WAGONS HALTED',
     tankLost: 'KNIGHT LOST', oliveTank: 'KNIGHT UNHORSED', captured: 'TAKEN', patchedUp: 'BANDAGED', manBack: '+{n} BACK ON THEIR FEET', cp: '+{n} FAVOR',
   },
   speakers: { hq: 'Marshal', convoy: 'Wagons', convoyBadge: 'W' },
@@ -71,7 +72,7 @@ export const UI_CHANGES = {
     everyoneSub1: '1 regiment',
     squads: 'Regiments', radio: 'Heralds', paratroopers: 'Men', everyoneHelp: 'All in: all your reserves come now, as men-at-arms. Nobody comes after them.', cpLabel: 'favor' },
   map: { startPost: 'Saffron camp · Command tent', startConvoy: 'Saffron camp · Wagons', post: '{name} · Muster', convoyPost: 'Wagons' },
-  chips: { trucks: 'Wagons: {n}/{total}', trucksIn: 'Wagons: {n}/{total} · {done} in', convoy: 'Wagons: {state} · {n}%' },
+  chips: { trucks: 'Wagons: {n}/{total}', targets: 'Workshops left: {n}/{total}', trucksIn: 'Wagons: {n}/{total} · {done} in', convoy: 'Wagons: {state} · {n}%' },
   tips: {
     selectTouch: 'Tap a regiment card, then tap the ground on the map.',
     selectMouse: 'Click a regiment card, then right-click the ground on the map.',
