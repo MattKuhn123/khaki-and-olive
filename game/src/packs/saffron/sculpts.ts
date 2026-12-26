@@ -6,3 +6,4 @@ export const SCULPTS: Record<string, Sculpt | undefined> = KNIGHTS
 export const WAGON = wagon
 export const STRAW = straw
 export const DEPOT = workshop
+export const ARC: Record<'khaki' | 'olive', string> | null = null

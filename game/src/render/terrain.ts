@@ -1,4 +1,5 @@
 // Paints the ground once per mission: sand, wadi, tracks, tape, obstacles and the scrub layer.
+import { THEME } from '../data/theme'
 import type { MissionDef } from '../missions/types'
 import { clamp, mulberry32, roundOff } from '../sim/geom'
 import { STATS } from '../data/stats'
@@ -38,9 +39,9 @@ export function paintTerrain(m: MissionDef, world: World, lit = false, res = res
   if (tp.w) {
     g.strokeStyle = L.camp.tape; g.lineWidth = 2; g.setLineDash([10, 6]); g.strokeRect(tp.x, tp.y, tp.w, tp.h); g.setLineDash([])
     g.fillStyle = L.camp.label; g.font = '600 13px "Barlow Condensed", Arial Narrow, sans-serif'; g.fillText(tp.label, tp.x + 10, tp.y + 17)
-    // parked khaki trucks at the command post
+    // your side's trucks, parked at the command post, in the game's own vehicle paint (theme.ts)
     if (L.camp.trucks) for (const [x, y] of [[tp.x + tp.w / 2 - 40, tp.y + tp.h - 40], [tp.x + tp.w / 2 + 10, tp.y + tp.h - 36]]) {
-      g.save(); g.translate(x, y); g.fillStyle = 'rgba(80,60,30,.3)'; g.fillRect(-9, -20, 24, 46); g.fillStyle = seen('#8a7444'); g.fillRect(-12, -24, 24, 46); g.fillStyle = seen('#cdb47b'); g.fillRect(-10, -22, 20, 26); g.fillStyle = seen('#e6d39e'); g.fillRect(-9, 8, 18, 11); g.fillStyle = seen('#3d4450'); g.fillRect(-7, 11, 14, 4); g.restore()
+      g.save(); g.translate(x, y); g.fillStyle = 'rgba(80,60,30,.3)'; g.fillRect(-9, -20, 24, 46); g.fillStyle = seen(THEME.battle.khakiDeep); g.fillRect(-12, -24, 24, 46); g.fillStyle = seen(THEME.battle.khaki); g.fillRect(-10, -22, 20, 26); g.fillStyle = seen(THEME.battle.khakiLight); g.fillRect(-9, 8, 18, 11); g.fillStyle = seen(THEME.battle.glass); g.fillRect(-7, 11, 14, 4); g.restore()
     }
   }
   if (light) paintShadows(g, world, light)

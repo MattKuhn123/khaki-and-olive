@@ -74,13 +74,19 @@ export const SOUNDS: Record<string, Sound> = {
     { k: 'tone', dur: 0.14, f0: 2300, jitter: 500, f1: 3300, vol: 0.05, wave: 'sine' },
     { k: 'tone', at: 0.01, dur: 0.09, f0: 4600, f1: 3000, vol: 0.03, wave: 'triangle' },
   ] },
-  flame: { name: 'Burner', when: 'A Burner sprays', volume: 1, gap: 0.2, layers: [
-    { k: 'noise', dur: 0.35, freq: 650, q: 0.6, vol: 0.24, filter: 'lowpass', sweep: 2000 },
-    { k: 'tone', dur: 0.32, f0: 150, f1: 210, vol: 0.06, wave: 'sawtooth' },
+  flame: { name: 'Arc trooper', when: 'An Arc trooper throws a shock', volume: 1, gap: 0.2, layers: [
+    { k: 'noise', dur: 0.05, freq: 3200, jitter: 900, q: 1.1, vol: 0.3, filter: 'bandpass' },
+    { k: 'noise', at: 0.08, dur: 0.04, freq: 4100, jitter: 1200, q: 1.4, vol: 0.24, filter: 'bandpass' },
+    { k: 'noise', at: 0.15, dur: 0.09, freq: 2600, jitter: 900, q: 1, vol: 0.26, filter: 'bandpass' },
+    { k: 'tone', dur: 0.28, f0: 120, f1: 132, vol: 0.07, wave: 'sawtooth' },
+    { k: 'tone', at: 0.02, dur: 0.07, f0: 3200, f1: 640, vol: 0.035, wave: 'sawtooth' },
   ] },
-  flameFoe: { name: 'Scorcher', when: 'A Scorcher sprays', volume: 0.5, gap: 0.2, layers: [
-    { k: 'noise', dur: 0.35, freq: 380, q: 0.6, vol: 0.3, filter: 'lowpass', sweep: 1000 },
-    { k: 'tone', dur: 0.32, f0: 75, f1: 95, vol: 0.09, wave: 'square' },
+  flameFoe: { name: 'Shocker', when: 'A Shocker throws a shock', volume: 0.6, gap: 0.2, layers: [
+    { k: 'noise', dur: 0.05, freq: 2200, jitter: 900, q: 1.1, vol: 0.3, filter: 'bandpass' },
+    { k: 'noise', at: 0.08, dur: 0.04, freq: 3100, jitter: 1200, q: 1.4, vol: 0.24, filter: 'bandpass' },
+    { k: 'noise', at: 0.15, dur: 0.09, freq: 1600, jitter: 900, q: 1, vol: 0.26, filter: 'bandpass' },
+    { k: 'tone', dur: 0.28, f0: 72, f1: 84, vol: 0.07, wave: 'square' },
+    { k: 'tone', at: 0.02, dur: 0.07, f0: 2200, f1: 440, vol: 0.035, wave: 'sawtooth' },
   ] },
   grenade: { name: 'Charge armed', when: 'A Trooper lobs a charge at armor', volume: 1, layers: [
     { k: 'tone', dur: 0.05, f0: 1200, f1: 1200, vol: 0.05, wave: 'square' },
@@ -175,7 +181,7 @@ export const RADIO = {
   pause: 1.45,          // a pause stretches that syllable this many times
   urgentPitch: 1.18,    // urgent voices go up
   // voice pitch for each speaker, in Hz
-  voices: { HQ: 92, Trooper: 124, Para: 138, Gunship: 100, Repeater: 104, Launcher: 118, Hover: 84, Scout: 90, Burner: 96 } as Record<string, number>,
+  voices: { HQ: 92, Trooper: 124, Para: 138, Gunship: 100, Repeater: 104, Launcher: 118, Hover: 84, Scout: 90, Arc: 96 } as Record<string, number>,
   otherVoice: 120,      // anyone not listed
   chatVolume: 0.55,     // squad chatter is quieter than Command and the red lines that need you
   alarm: 1250,          // pitch of the two-tone alarm before a red line (a squad request, armor, an objective slipping)

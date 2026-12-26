@@ -2,7 +2,7 @@
 // like puddles, flying plastic men, smoke and sparks, lives here and uses Math.random freely.
 import { SOUNDS } from '../data/sounds'
 import { POWER_STYLES } from '../data/power-styles'
-import { DEPOT, SCULPTS, STRAW, WAGON, type Pose } from '../data/sculpts'
+import { ARC, DEPOT, SCULPTS, STRAW, WAGON, type Pose } from '../data/sculpts'
 import * as FX from './power-fx'
 import { ACT_LABEL } from '../data/lines'
 import { badgeAlarm, clearOf, edgeMarks, heatOf, placeTag, tagShowsWords, type Box, type EdgeMark, type Heat, type TagStyle } from '../ui/map-tags'
@@ -110,6 +110,8 @@ export class Renderer {
   tagStyle: TagStyle = 'picked' // squad tags over the men: see src/ui/map-tags.ts
   hud = true // the labs turn off order lines, squad tags and callouts
   reveal = false // the labs can lift the fog of war
+  /** electric arcs in the air: from, to, and how they are bent */
+  private arcs: { x1: number; y1: number; x2: number; y2: number; life: number; side: Side; seed: number; thin: boolean }[] = []
   tracers: { x1: number; y1: number; x2: number; y2: number; life: number; side: Side; heavy?: boolean; mg?: boolean }[] = []
   callouts: { x: number; y: number; text: string; col: string; t0: number }[] = []
   pings: { x: number; y: number; t0: number }[] = []
@@ -186,7 +188,7 @@ export class Renderer {
     if (!(keepGround && same)) this.repaintGround()
     const ms = resFor(sim.W, sim.H, this.MS); this.mess.width = Math.round(sim.W * ms); this.mess.height = Math.round(sim.H * ms); this.mctx.setTransform(ms, 0, 0, ms, 0, 0); this.messUsed = false
     this.layerGen++; this.fogAt = -1; this.fogSimT = NaN
-    this.parts = []; this.decals = []; this.flyers = []; this.tracers = []; this.callouts = []; this.pings = []; this.orderFlash = null
+    this.parts = []; this.decals = []; this.flyers = []; this.tracers = []; this.arcs = []; this.callouts = []; this.pings = []; this.orderFlash = null
     this.dropSprites(); this.strikes = []; this.blocks = []; this.vis = new Map(); this.corpses = []; this.bits = []
     if (!keepView) this.view.init = false
     this.resize()
@@ -353,6 +355,7 @@ export class Renderer {
       case 'block': this.blocks.push({ x: ev.x, y: ev.y, t0: t }); if (this.blocks.length > 40) this.blocks.shift(); play('shield', ev.x, ev.y); break
       case 'strike': this.strikes.push({ x: ev.x, y: ev.y, t0: t }); play('strike', ev.x, ev.y); break
       case 'flame': {
+        if (ARC) { this.throwArcs(ev.x, ev.y, ev.a, ev.side); play(voiced('flame', ev.side), ev.x, ev.y); break }
         for (let i = 0; i < 7; i++) { const a = ev.a + R(-0.35, 0.35), v = R(170, 320); this.parts.push({ k: 'fire', x: ev.x + Math.cos(ev.a) * 8, y: ev.y + Math.sin(ev.a) * 8, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: R(0.25, 0.4), max: 0.4, r: R(3, 6) }) }
         play(voiced('flame', ev.side), ev.x, ev.y); break
       }
@@ -453,6 +456,7 @@ export class Renderer {
     this.parts = this.parts.filter(p => p.life > 0)
     for (const t of this.tracers) t.life -= dt
     this.tracers = this.tracers.filter(t => t.life > 0)
+    if (this.arcs.length) { for (const a of this.arcs) a.life -= dt; this.arcs = this.arcs.filter(a => a.life > 0) }
     this.shake *= 0.86; this.flash *= 0.82
     const sim = this.sim!
     for (const u of sim.units) {
@@ -611,7 +615,7 @@ export class Renderer {
     if (ghost) ctx.globalAlpha = 0.62
     F.setCtx(ctx); F.tankArrow(v.hull, v.P); F.drawTank(v.hull, v.turret, v.P, v.tread, v.kick, 0, F.tankLookOf(s.kind))
     ctx.restore()
-    if (s.hp < s.maxHp) { const w = 28 * k, f = Math.max(0, s.hp / s.maxHp), y = s.y - 26 * k; ctx.fillStyle = 'rgba(20,22,16,.7)'; ctx.fillRect(s.x - w / 2, y, w, 3.5 * k); ctx.fillStyle = f > 0.4 ? (kd ? '#cdb47b' : '#93a35a') : THEME.colors.alert; ctx.fillRect(s.x - w / 2, y, w * f, 3.5 * k) }
+    if (s.hp < s.maxHp) { const w = 28 * k, f = Math.max(0, s.hp / s.maxHp), y = s.y - 26 * k; ctx.fillStyle = 'rgba(20,22,16,.7)'; ctx.fillRect(s.x - w / 2, y, w, 3.5 * k); ctx.fillStyle = f > 0.4 ? (kd ? PAL.khaki : '#93a35a') : THEME.colors.alert; ctx.fillRect(s.x - w / 2, y, w * f, 3.5 * k) }
   }
   /** A convoy truck: a khaki cargo truck seen from above, cab first. k: scale. */
   private drawTruck(s: Unit, k: number) {
@@ -619,7 +623,7 @@ export class Renderer {
     if (WAGON) { // a wagon stands upright like the men, its horse to the left or the right
       const z = this.figMode ? this.FS * 1.05 : 0.62 / this.view.sc, left = Math.cos(s.face) < 0
       ctx.save(); ctx.translate(s.x, s.y + 6); ctx.scale(left ? -z : z, z); F.setCtx(ctx); WAGON(F.dressed(F.BASE_PAL.khaki), s.moving ? (s.x + s.y) / 40 : 0); ctx.restore()
-      if (s.hp < s.maxHp) { const w = 30 * z, h = 3.5 * z, y = s.y - 30 * z; ctx.fillStyle = 'rgba(20,22,16,.7)'; ctx.fillRect(s.x - w / 2, y, w, h); ctx.fillStyle = s.hp > s.maxHp * 0.4 ? '#cdb47b' : THEME.colors.alert; ctx.fillRect(s.x - w / 2, y, (w * Math.max(0, s.hp)) / s.maxHp, h) }
+      if (s.hp < s.maxHp) { const w = 30 * z, h = 3.5 * z, y = s.y - 30 * z; ctx.fillStyle = 'rgba(20,22,16,.7)'; ctx.fillRect(s.x - w / 2, y, w, h); ctx.fillStyle = s.hp > s.maxHp * 0.4 ? PAL.khaki : THEME.colors.alert; ctx.fillRect(s.x - w / 2, y, (w * Math.max(0, s.hp)) / s.maxHp, h) }
       return
     }
     ctx.save(); ctx.translate(s.x, s.y); ctx.scale(k, k); ctx.rotate(s.face - Math.PI / 2)
@@ -630,7 +634,32 @@ export class Renderer {
     ctx.fillStyle = PAL.khakiLight; ctx.fillRect(-8, 7, 16, 11); ctx.fillStyle = PAL.glass; ctx.fillRect(-6, 10, 12, 4)
     ctx.fillStyle = 'rgba(250,252,255,.75)'; ctx.fillRect(-8, -21, 9, 3)
     ctx.restore()
-    if (s.hp < s.maxHp) { const w = 28 * k, f = Math.max(0, s.hp / s.maxHp), y = s.y + 22 * k; ctx.fillStyle = 'rgba(20,22,16,.7)'; ctx.fillRect(s.x - w / 2, y, w, 3.5 * k); ctx.fillStyle = f > 0.4 ? '#cdb47b' : THEME.colors.alert; ctx.fillRect(s.x - w / 2, y, w * f, 3.5 * k) }
+    if (s.hp < s.maxHp) { const w = 28 * k, f = Math.max(0, s.hp / s.maxHp), y = s.y + 22 * k; ctx.fillStyle = 'rgba(20,22,16,.7)'; ctx.fillRect(s.x - w / 2, y, w, 3.5 * k); ctx.fillStyle = f > 0.4 ? PAL.khaki : THEME.colors.alert; ctx.fillRect(s.x - w / 2, y, w * f, 3.5 * k) }
+  }
+  /** A burst of electricity from (x, y) along angle a: a bolt to each of the nearest enemies it reaches (three at most),
+   *  jumping on from the first to the next, or into the air when there is nobody. */
+  private throwArcs(x: number, y: number, a: number, side: Side) {
+    const up = this.figMode ? 11 * this.FS : 0, reach = STATS.weapons.flame.range + 12
+    const x1 = x + Math.cos(a) * (this.figMode ? 11 * this.FS : 6), y1 = y + Math.sin(a) * 6 - up
+    const hit = this.sim!.units.filter(u => u.alive && u.side !== side && Math.hypot(u.x - x, u.y - y) < reach && Math.abs(Math.atan2(Math.sin(Math.atan2(u.y - y, u.x - x) - a), Math.cos(Math.atan2(u.y - y, u.x - x) - a))) < STATS.flameCone + 0.08)
+      .sort((p, q) => Math.hypot(p.x - x, p.y - y) - Math.hypot(q.x - x, q.y - y)).slice(0, 3)
+    const bolt = (ax: number, ay: number, bx: number, by: number, thin = false) => this.arcs.push({ x1: ax, y1: ay, x2: bx, y2: by, life: R(0.2, 0.28), side, seed: Math.random() * 1000, thin })
+    const at = (u: Unit) => ({ x: u.x + R(-2, 2), y: u.y - (this.figMode ? R(6, 13) * this.FS : 0) })
+    hit.forEach((u, i) => {
+      const p = at(u); bolt(x1, y1, p.x, p.y); if (i) { const q = at(hit[i - 1]); bolt(q.x, q.y, p.x, p.y, true) }
+      for (let n = 0; n < 3; n++) { const b = R(0, 6.28), v = R(40, 110); this.parts.push({ k: 'spark', x: p.x, y: p.y, vx: Math.cos(b) * v, vy: Math.sin(b) * v, life: 0.18, max: 0.18 }) }
+    })
+    for (let n = hit.length; n < 2; n++) { const b = a + R(-0.4, 0.4), d = R(0.45, 0.85) * STATS.weapons.flame.range; bolt(x1, y1, x + Math.cos(b) * d, y + Math.sin(b) * d - up * 0.4, n > 0) }
+  }
+  /** One arc: a jagged line that takes a new shape many times a second, with a fork or two off it. */
+  private drawArc(a: { x1: number; y1: number; x2: number; y2: number; life: number; side: Side; seed: number; thin: boolean }) {
+    const ctx = this.ctx, col = ARC![a.side], L = Math.hypot(a.x2 - a.x1, a.y2 - a.y1) || 1, nx = -(a.y2 - a.y1) / L, ny = (a.x2 - a.x1) / L, k = this.figMode ? 1 : Math.max(1, 0.7 / this.view.sc)
+    let s = Math.floor(a.seed + a.life * 26) * 7919 + 13; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647 }; rnd()
+    const n = Math.max(3, Math.round(L / 13)), pts: number[][] = [], forks: number[][][] = []
+    for (let i = 0; i <= n; i++) { const f = i / n, o = i && i < n ? (rnd() - 0.5) * Math.min(20, L * 0.3) : 0, p = [a.x1 + (a.x2 - a.x1) * f + nx * o, a.y1 + (a.y2 - a.y1) * f + ny * o]; pts.push(p); if (!a.thin && i > 1 && i < n && rnd() < 0.35) { const d = 8 + rnd() * 12, w = Math.atan2(a.y2 - a.y1, a.x2 - a.x1) + (rnd() - 0.5) * 2.2, m = [p[0] + Math.cos(w + 0.4) * d * 0.5, p[1] + Math.sin(w + 0.4) * d * 0.5]; forks.push([p, m, [p[0] + Math.cos(w) * d, p[1] + Math.sin(w) * d]]) } }
+    const line = (q: number[][]) => { ctx.beginPath(); q.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke() }, fade = Math.min(1, a.life * 9), w = a.thin ? 0.7 : 1
+    ctx.lineJoin = 'miter'
+    for (const [c, wide] of [[rgba(col, 0.28 * fade), 7 * w * k], [rgba(col, 0.95 * fade), 2.4 * w * k], [rgba('#ffffff', 0.95 * fade), 1 * w * k]] as const) { ctx.strokeStyle = c; ctx.lineWidth = wide; line(pts); ctx.lineWidth = wide * 0.6; for (const f of forks) line(f) }
   }
   /** An arrow with its point at (x, y), flying (or stuck) along angle a. */
   private arrow(x: number, y: number, a: number, n: number) {
@@ -926,6 +955,7 @@ export class Renderer {
     for (const b of this.blocks) { const f = 1 - (sim.t - b.t0) / 0.35; if (f > 0 && f <= 1) FX.drawBlock(ctx, b.x, b.y, f) }
     if (this.blocks.length) this.blocks = this.blocks.filter(b => sim.t - b.t0 < 0.35)
     ctx.lineCap = 'round'
+    for (const a of this.arcs) this.drawArc(a)
     for (const t of this.tracers) {
       const a = t.life * 9
 const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ? PAL.mgOlive : PAL.tracerOlive, w = t.heavy ? 3 : t.mg ? 1.9 : 1.3
@@ -1034,7 +1064,7 @@ const col = t.side === 'khaki' ? (t.mg ? PAL.mgKhaki : PAL.tracerKhaki) : t.mg ?
     }
     ctx.restore()
     if (!B.blown && (B.hp < B.maxHp || B.charge > 0)) {
-      const f = Math.max(0, B.hp / B.maxHp); ctx.fillStyle = 'rgba(20,20,20,.6)'; ctx.fillRect(cx - 22, cy - 30, 44, 5); ctx.fillStyle = f > 0.5 ? '#cdb47b' : THEME.colors.alert; ctx.fillRect(cx - 22, cy - 30, 44 * f, 5)
+      const f = Math.max(0, B.hp / B.maxHp); ctx.fillStyle = 'rgba(20,20,20,.6)'; ctx.fillRect(cx - 22, cy - 30, 44, 5); ctx.fillStyle = f > 0.5 ? PAL.khaki : THEME.colors.alert; ctx.fillRect(cx - 22, cy - 30, 44 * f, 5)
       if (B.charge > 0) { ctx.strokeStyle = THEME.colors.alert; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, 26, -Math.PI / 2, -Math.PI / 2 + B.charge * Math.PI * 2); ctx.stroke() }
     }
   }

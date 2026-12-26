@@ -1979,7 +1979,7 @@ export const MAPS: { custom: CustomMap[] } = {
       olive: [
         { when: { k: 'captured', id: 'plaza' }, who: { k: 'new', from: 0, men: [{ k: 'regular', n: 14 }] }, do: { k: 'goal' }, banner: ['They want it back', 'Machines on the east avenue'] },
         { when: { k: 'after', step: 0, wait: 45 }, who: { k: 'new', from: 1, men: [{ k: 'regular', n: 4 }, { k: 'suppressor', n: 1 }, { k: 'lancer', n: 1 }] }, do: { k: 'goal' }, banner: ['North avenue', 'More ranks coming down'] },
-        { when: { k: 'after', step: 1, wait: 45 }, who: { k: 'new', from: 2, men: [{ k: 'regular', n: 4 }, { k: 'scorcher', n: 1 }] }, do: { k: 'goal' }, banner: ['Scorchers', 'They mean to burn us out of the houses'] },
+        { when: { k: 'after', step: 1, wait: 45 }, who: { k: 'new', from: 2, men: [{ k: 'regular', n: 4 }, { k: 'scorcher', n: 1 }] }, do: { k: 'goal' }, banner: ['Shockers', 'They mean to drive us out of the houses'] },
         { when: { k: 'after', step: 2, wait: 50 }, who: { k: 'new', from: 0, men: [{ k: 'regular', n: 5 }, { k: 'lancer', n: 1 }, { k: 'suppressor', n: 1 }] }, do: { k: 'goal' } },
         { when: { k: 'after', step: 3, wait: 45 }, who: { k: 'new', from: 1, men: [{ k: 'regular', n: 4 }, { k: 'scorcher', n: 1 }, { k: 'suppressor', n: 1 }] }, do: { k: 'goal' } },
         { when: { k: 'after', step: 4, wait: 45 }, who: { k: 'new', from: 3, men: [{ k: 'regular', n: 4 }, { k: 'suppressor', n: 1 }, { k: 'jugg', n: 1 }] }, do: { k: 'goal' } },
@@ -1999,7 +1999,7 @@ export const MAPS: { custom: CustomMap[] } = {
       goal: { type: 'hold', survive: 600, road: 0, trucks: 3, need: 2, targets: [] },
       briefing: {
         intro: 'This is the first colony street, lieutenant. People lived here. We want it back in one piece.\n- Take the Tram Depot (B3) and the Colony Plaza (C2), then hold both.\n- The four big houses round the plaza are open.',
-        tip: 'Put squads inside the houses once the plaza is yours. They shoot from the windows, but watch for Scorchers.',
+        tip: 'Put squads inside the houses once the plaza is yours. They shoot from the windows, but watch for Shockers.',
       },
       medals: { speed: [430, 520], carnage: [1390, 1290, 1040], thrift: [14, 8, 3] },
       reserves: 35,

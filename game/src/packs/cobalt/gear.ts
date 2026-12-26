@@ -174,29 +174,32 @@ export const GEAR: Record<string, GearPiece> = {
       { s: 'ball', p: [0, 0], r: 1.6, c: '#0b0a0d' },
     ],
   },
-  torch: {
-    name: 'Plasma torch', fits: 'flame', on: 'hands', len: 11,
+  caster: {
+    name: 'Arc caster', fits: 'flame', on: 'hands', len: 11,
     side: [
-      { s: 'slab', a: [0, 0], b: [7, 0], w: 3, name: 'Body' },
-      { s: 'slab', a: [7, 0], b: [11, 0], w: 1.8 },
-      { s: 'slab', a: [9.4, 0], b: [11.6, 0], w: 3.2, name: 'Nozzle' },
-      { s: 'ball', p: [1.8, 0, 1], r: 1, c: '#ff9b3a' },
-      { s: 'ball', p: [2.4, 0, 1], r: 2, c: '#ff9b3a', lit: true },
+      { s: 'slab', a: [0, 0], b: [6.4, 0], w: 3, name: 'Body' },
+      { s: 'slab', a: [6.4, 0], b: [8.4, 0], w: 1.8 },
+      { s: 'poly', pts: [[8, -2.2], [12, -1.5]], c: 'steel', line: 1.1, open: true, name: 'Prong' },
+      { s: 'poly', pts: [[8, 2.2], [12, 1.5]], c: 'steel', line: 1.1, open: true, name: 'Prong' },
+      { s: 'slab', a: [8, -2.2], b: [8, 2.2], w: 1.3 },
+      { s: 'slab', a: [2.4, -1.4], b: [2.4, 1.4], w: 0.9, c: '#9ff0ff' },
+      { s: 'slab', a: [4.4, -1.4], b: [4.4, 1.4], w: 0.9, c: '#9ff0ff' },
+      { s: 'ball', p: [1, 0, 1], r: 2.2, c: '#c8f7ff', lit: true },
     ],
     top: [
       { s: 'slab', a: [0, 0], b: [11, 0], w: 2.4 },
     ],
     end: [
       { s: 'ball', p: [0, 0], r: 2, c: 'deep', line: 0.7 },
-      { s: 'ball', p: [0, 0], r: 1.1, c: '#ff9b3a' },
-      { s: 'ball', p: [0, 0], r: 1.9, c: '#ff9b3a', lit: true },
+      { s: 'ball', p: [0, 0], r: 1.1, c: '#9ff0ff' },
+      { s: 'ball', p: [0, 0], r: 1.9, c: '#c8f7ff', lit: true },
     ],
   },
-  cells: {
-    name: 'Plasma cells', fits: 'flame', on: 'back', len: 0,
+  coils: {
+    name: 'Arc coils', fits: 'flame', on: 'back', len: 0,
     side: [
       { s: 'box', p: [-3.8, -7.4], w: 4.2, h: 8.6, c: '#5f86ad', r: 1.6, line: 0.7 },
-      { s: 'box', p: [-2.6, -5.8], w: 1.3, h: 5.2, c: '#ff9b3a', r: 0.5 },
+      { s: 'box', p: [-2.6, -5.8], w: 1.3, h: 5.2, c: '#9ff0ff', r: 0.5 },
     ],
     end: [
       { s: 'box', p: [-4.8, -5.8], w: 1.8, h: 5.4, c: '#5f86ad' },
@@ -204,16 +207,16 @@ export const GEAR: Record<string, GearPiece> = {
     ],
     rear: [
       { s: 'box', p: [-3.8, -7.2], w: 7.6, h: 8, c: '#5f86ad', r: 1.6, line: 0.7 },
-      { s: 'box', p: [-2.4, -5.6], w: 1.3, h: 4.8, c: '#ff9b3a', r: 0.5 },
-      { s: 'box', p: [1.1, -5.6], w: 1.3, h: 4.8, c: '#ff9b3a', r: 0.5 },
+      { s: 'box', p: [-2.4, -5.6], w: 1.3, h: 4.8, c: '#9ff0ff', r: 0.5 },
+      { s: 'box', p: [1.1, -5.6], w: 1.3, h: 4.8, c: '#9ff0ff', r: 0.5 },
     ],
   },
-  furnace: {
-    name: 'Furnace', fits: 'flame', on: 'back', len: 0,
+  shockpack: {
+    name: 'Shock pack', fits: 'flame', on: 'back', len: 0,
     side: [
       { s: 'poly', pts: [[-4.4, -6.6], [-0.2, -8.4], [0.4, 0.6], [-3.4, 1.4]], c: '#6b2320', line: 0.7 },
-      { s: 'poly', pts: [[-3, -5.6], [-1.6, -6]], c: '#ff9b3a', line: 1.1, open: true },
-      { s: 'poly', pts: [[-2.8, -3.4], [-1.3, -3.8]], c: '#ff9b3a', line: 1.1, open: true },
+      { s: 'poly', pts: [[-3, -5.6], [-1.6, -6]], c: '#ff8a96', line: 1.1, open: true },
+      { s: 'poly', pts: [[-2.8, -3.4], [-1.3, -3.8]], c: '#ff8a96', line: 1.1, open: true },
     ],
     end: [
       { s: 'slab', a: [-4, -6.4], b: [-3.2, -1], w: 1.6, c: '#6b2320' },
@@ -221,8 +224,8 @@ export const GEAR: Record<string, GearPiece> = {
     ],
     rear: [
       { s: 'poly', pts: [[-4, -7.8], [4, -7.8], [3, 0.8], [-3, 0.8]], c: '#6b2320', line: 0.7 },
-      { s: 'poly', pts: [[-2.2, -5.6], [2.2, -5.6]], c: '#ff9b3a', line: 1.1, open: true },
-      { s: 'poly', pts: [[-1.9, -3.4], [1.9, -3.4]], c: '#ff9b3a', line: 1.1, open: true },
+      { s: 'poly', pts: [[-2.2, -5.6], [2.2, -5.6]], c: '#ff8a96', line: 1.1, open: true },
+      { s: 'poly', pts: [[-1.9, -3.4], [1.9, -3.4]], c: '#ff8a96', line: 1.1, open: true },
     ],
   },
   fuser: {
@@ -241,7 +244,7 @@ export const GEAR: Record<string, GearPiece> = {
 }
 
 // the piece each kind of soldier holds when its kit names none
-export const GEAR_DEFAULT: Record<string, string> = { rifle: 'pulse', mg: 'repeater', bazooka: 'guided', flame: 'torch', engineer: 'fuser', tanks: 'cells' }
+export const GEAR_DEFAULT: Record<string, string> = { rifle: 'pulse', mg: 'repeater', bazooka: 'guided', flame: 'caster', engineer: 'fuser', tanks: 'coils' }
 
 // Hats, drawn round the centre of the head: side (facing +x), front and back views.
 export const HATS: Record<string, GearPiece> = {
