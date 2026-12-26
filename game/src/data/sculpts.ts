@@ -16,6 +16,8 @@ export interface Sculpt {
   shadow: number
 }
 export const SCULPTS: Partial<Record<Hand, Sculpt>> = {}
+/** What a pack's cone weapon throws, if not fire: electric arcs, in each side's colour. */
+export const ARC: Record<'khaki' | 'olive', string> | null = null
 /** What a pack's smoke comes from, if it shows (heaps of wet straw). burnt: how far gone it is, 0 to 1. */
 export const STRAW: ((burnt: number, t: number) => void) | null = null
 /** The supply wagon of a pack whose supplies come on one (power-styles.ts, supply: wagon): drawn facing right, its wheels turned by t. */

@@ -115,7 +115,7 @@ export const LOOK = {
       'walk.side.leg2': { x: 0, y: 0, r: -31, len: 0.6 },
       'walk.side.shin2': { x: 0, y: 0, r: 43 },
     } }),
-    flame: kit({ hat: 'sealed', plates: true, kneepads: true, own: { headSize: 0.92, bodyWidth: 1.02 }, pack: 'none', gun: 'cells', parts: {
+    flame: kit({ hat: 'sealed', plates: true, kneepads: true, own: { headSize: 0.92, bodyWidth: 1.02 }, pack: 'none', gun: 'coils', parts: {
       'walk.side.weapon': { x: 0.8, y: -0.3, r: 6 },
       'walk.side.arm1': { x: -0.4, y: -0.6, r: 18 },
     } }),
@@ -127,7 +127,7 @@ export const LOOK = {
     } }),
     suppressor: kit({ hat: 'slit', crossbelts: true, kneepads: true, own: { headSize: 0.86, bodyWidth: 0.86, bodyHeight: 1.2 }, pack: 'drum', gun: 'autogun', gunThick: 0.95, stride: 1.25 }),
     lancer: kit({ hat: 'slit', crossbelts: true, kneepads: true, own: { headSize: 0.86, bodyWidth: 0.86, bodyHeight: 1.2 }, pack: 'vent', gun: 'lance', gunThick: 0.9, stride: 1.1 }),
-    scorcher: kit({ hat: 'slit', crossbelts: true, kneepads: true, own: { headSize: 0.86, bodyWidth: 0.86, bodyHeight: 1.2 }, pack: 'none', gun: 'furnace', stride: 1.15 }),
+    scorcher: kit({ hat: 'slit', crossbelts: true, kneepads: true, own: { headSize: 0.86, bodyWidth: 0.86, bodyHeight: 1.2 }, pack: 'none', gun: 'shockpack', stride: 1.15 }),
   },
   // each unit's own map icon, by unit id (the unit lab's Look tab, Map icon)
   icons: {
@@ -137,7 +137,8 @@ export const LOOK = {
     regular: { shape: 'diamond', mark: 'chevron', letter: '' },
     suppressor: { shape: 'diamond', mark: 'mgun', letter: '' },
     lancer: { shape: 'diamond', mark: 'rocket', letter: '' },
-    scorcher: { shape: 'diamond', mark: 'flamer', letter: '' },
+    flame: { shape: 'circle', mark: 'bolt', letter: '' },
+    scorcher: { shape: 'diamond', mark: 'bolt', letter: '' },
     jugg: { shape: 'hexagon', mark: 'tank', letter: '' },
   } as Record<string, UnitIcon>,
   // painted scenes (title screen, chapter films): the unit each of the enemy's men and tanks is drawn as, for a

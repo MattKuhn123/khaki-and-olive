@@ -68,8 +68,8 @@ export const CINEMATICS: Record<string, Cinematic> = {
     music: 'boney',
     lines: [
       { at: 1.4, from: 'HQ', text: 'Lieutenant, this is HQ. The desert is ours.' },
-      { at: 4.6, from: 'HQ', text: 'The machines went north, turned off the heat and built a wall.' },
-      { at: 8.6, from: 'HQ', text: 'It is twenty below. Indoors. Knock it down!' },
+      { at: 4.6, from: 'HQ', text: 'The machines went north. It has been getting colder ever since.' },
+      { at: 8.6, from: 'HQ', text: 'Pack a coat, lieutenant. This one will not be quick!' },
     ],
     chapterAt: 11.4,
     seconds: 16,

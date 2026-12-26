@@ -5,6 +5,7 @@
 export const LINES_CHANGES = {
   squad: {
     shellHit: 'Hull hit! {n} left.',
+    burning: "They're shocking us!",
   },
   requests: {
     armor: 'Juggernaut on us in {s}! Need {power}!',
@@ -43,13 +44,13 @@ export const UI_CHANGES = {
   map: { startPost: 'Landing zone · Command post', startConvoy: 'Landing zone · Convoy' },
   ops: { header: 'Colony HQ' },
   panels: { paratroopers: 'Drop troops' },
-  skBrief: { tipTown: 'Burners clear domes fast.' },
+  skBrief: { tipTown: 'Arc troopers clear domes fast.' },
   manual: {
     rifleName: 'Troopers',
     mgName: 'Repeaters', mgCounters: 'Lancers',
     bazookaName: 'Launchers', bazookaCounters: 'Juggernauts',
     tankName: 'Hover tank', tankCounters: 'Suppressors',
-    flameName: 'Burners', flameCounters: 'Machines in cover',
+    flameName: 'Arc troopers', flameCounters: 'Machines in cover',
   },
   qm: { from: 'Colony HQ · Supply' },
   report: {

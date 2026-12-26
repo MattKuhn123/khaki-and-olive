@@ -102,7 +102,7 @@ export const STATS = {
     rifle:   { name: 'Trooper',     hp: 100, speed: 26, sight: 200, weapon: 'rifle',   armor: 'soft',  size: 5, profile: 1, body: 'infantry', carry: 'rifle', grenades: true },
     mg:      { name: 'Repeater', hp: 110, speed: 22, sight: 220, weapon: 'mg',    armor: 'soft',  size: 5, profile: 0.6, body: 'infantry', carry: 'mg', plural: 'repeaters' },
     bazooka: { name: 'Launcher',      hp: 100, speed: 25, sight: 210, weapon: 'bazooka', armor: 'soft',  size: 5, profile: 1, body: 'infantry', carry: 'bazooka', plural: 'launchers' },
-    flame:   { name: 'Burner', hp: 130, speed: 35, sight: 180, weapon: 'flame',   armor: 'soft',  size: 5, profile: 1.1, body: 'infantry', carry: 'flame', plural: 'burners' },
+    flame:   { name: 'Arc trooper', hp: 130, speed: 35, sight: 180, weapon: 'flame',   armor: 'soft',  size: 5, profile: 1.1, body: 'infantry', carry: 'flame', plural: 'arc troopers' },
     tank:    { name: 'Hover tank',         hp: 520, speed: 30, sight: 245, weapon: 'cannon',  armor: 'armor', size: 16, profile: 1, body: 'tank', plural: 'hover tanks', lost: 'Tank down!' },
     // A light tank: quicker and smaller, thinner armor (a rifle squad's grenades can finish one). A call-in like the others; olive can field it too, placed in the map lab.
     ltank:   { name: 'Scout tank',   hp: 300, speed: 38, sight: 245, weapon: 'lcannon',  armor: 'armor', size: 13, profile: 1, body: 'tank', plural: 'scout tanks', lost: 'Tank down!' },
@@ -112,7 +112,7 @@ export const STATS = {
     regular: { name: 'Regular',      hp: 70,  speed: 27, sight: 200, weapon: 'linegun', armor: 'soft',  size: 5, profile: 1, body: 'infantry', carry: 'rifle', stance: { walk: 'stand', fire: 'stand' }, plural: 'regulars' },
     suppressor: { name: 'Suppressor', hp: 125, speed: 20, sight: 220, weapon: 'autogun', armor: 'soft', size: 5, profile: 0.7, body: 'infantry', carry: 'mg', stance: { walk: 'stand', fire: 'stand' }, plural: 'suppressors', spotted: 'Suppressor in {s}!', callout: 'SUPPRESSOR' },
     lancer:  { name: 'Lancer',       hp: 90,  speed: 24, sight: 210, weapon: 'lance',   armor: 'soft',  size: 5, profile: 1, body: 'infantry', carry: 'bazooka', stance: { walk: 'stand', fire: 'stand' }, plural: 'lancers', spotted: 'Lancers in {s}!', callout: 'LANCERS' },
-    scorcher: { name: 'Scorcher',    hp: 150, speed: 32, sight: 180, weapon: 'furnace', armor: 'soft',  size: 5, profile: 1.1, body: 'infantry', carry: 'flame', plural: 'scorchers', spotted: 'Scorcher in {s}!', callout: 'SCORCHER' },
+    scorcher: { name: 'Shocker',    hp: 150, speed: 32, sight: 180, weapon: 'furnace', armor: 'soft',  size: 5, profile: 1.1, body: 'infantry', carry: 'flame', plural: 'shockers', spotted: 'Shocker in {s}!', callout: 'SHOCKER' },
     jugg:    { name: 'Juggernaut',   hp: 720, speed: 21, sight: 245, weapon: 'siege',   armor: 'armor', size: 19, profile: 1, body: 'tank', plural: 'Juggernauts', spotted: 'Juggernaut in {s}!', callout: 'JUGGERNAUT' },
   } as Record<string, UnitRow>,
 
@@ -232,7 +232,7 @@ export const STATS = {
     // The light tank: a quicker, smaller tank with thinner armor.
     ltank:   { label: 'Scout tank', short: 'Scout', beats: 'quick, thin armor', men: ['ltank'],         cost: 4, cooldown: 22, firstReady: 22 },
     // The flamethrower: a panic button that burns out defenders in cover.
-    flame:   { label: 'Burners',   short: 'Burner',   beats: 'burns cover',    men: ['flame', 'flame'],              cost: 3, cooldown: 20, firstReady: 20, arrive: 'Burners here.' },
+    flame:   { label: 'Arc troopers', short: 'Arc',  beats: 'clears cover',   men: ['flame', 'flame'],              cost: 3, cooldown: 20, firstReady: 20, arrive: 'Arc troopers here, all charged up.' },
     // Engineers: only on maps with engineer jobs (a special whose men are all engineers is left out everywhere else).
     engineer: { label: 'Engineers', short: 'Engineer',   beats: 'map jobs',       men: ['engineer', 'engineer'], cost: 3, cooldown: 10, firstReady: 0, arrive: 'Ready to work.' },
   } as Record<string, SpecialRow>,

@@ -224,7 +224,7 @@ export interface Campaign { tab: string; title: string; line: string; slots: Cam
 export const CAMPAIGNS: Campaign[] = [
   { tab: 'Red desert', title: 'Landfall', line: 'The machines took the planet. We are taking it back.', opening: 'desert',
     slots: [{ mission: 'c-landfall', where: 'Relay station' }, { mission: 'c-meteor', where: 'Gun mesa' }, { mission: 'c-breaker', where: 'War foundries' }, { mission: 'c-nightwatch', where: 'Last beacon' }] },
-  { tab: 'Ice fields', title: 'Cold front', line: 'They walled off the north and stopped the heat.', opening: 'alpine',
+  { tab: 'Ice fields', title: 'Cold front', line: 'The machines went north, and the cold came down.', opening: 'alpine',
     slots: [{ mission: 'c-thinice', where: 'Frozen crossing' }, { mission: 'c-overlook', where: 'Pass road' }, { mission: 'c-pipeline', where: 'Pump road' }, { mission: 'c-whiteout', where: 'Ice wall' }] },
   { tab: 'Glowing jungle', title: 'Afterglow', line: 'Everything here shines, and some of it shoots.', opening: 'swamp',
     slots: [{ mission: 'c-longline', where: 'Three causeways' }, { mission: 'c-decoy', where: 'Spore works' }, { mission: 'c-lifeline', where: 'Lost squads' }, { mission: 'c-keystone', where: 'River fortress' }] },
