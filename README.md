@@ -2,7 +2,7 @@
 
 A casual real-time strategy game about toy army men, played in the browser on a phone or a laptop. Khaki squads fight waves of the enemy across desert, alpine, swamp and town maps.
 
-- **Start page:** https://mattkuhn123.github.io/khaki-and-olive/ (Play, every lab, the old prototype)
+- **Start page:** https://mattkuhn123.github.io/khaki-and-olive/ (Play, every lab, the dev log, the old prototype)
 - **Play:** https://mattkuhn123.github.io/khaki-and-olive/play/
 - **Playtest** (every mission open, campaign progress untouched): https://mattkuhn123.github.io/khaki-and-olive/play/?playtest
 
@@ -235,6 +235,7 @@ All under https://mattkuhn123.github.io/khaki-and-olive/:
 | `play/?playtest` | Every operation open; campaign progress untouched. |
 | `play/?maplab=<id>` | Play the maps lab's draft of a mission (the lab's Play this). |
 | `play/?ending` | Press the title, then Start, to watch the ending. |
+| `devlog/` | The dev log: how the game was made, day by day. A plain page, edited by hand; how to add a day is in a comment at its top. |
 | `prototype/` | The first playable prototype, kept as it was. |
 
 Cheat codes for testing are typed into the Codes box in the game's Settings; the list is in [`game/src/data/cheats.ts`](game/src/data/cheats.ts). Any code switches medals and Intel off for that win.
