@@ -20,6 +20,13 @@ export function sweptSquads<S extends SquadLike>(squads: S[], pts: Pt[], r: numb
   return squads.filter(q => q.members.some(m => m.alive && pts.some(p => (m.x - p.x) ** 2 + (m.y - p.y) ** 2 <= r2)))
 }
 
+/** Who is still picked once the dead drop out: the survivors of a group (one left is a plain pick), or nobody. */
+export function stillPicked<S extends { members: { alive: boolean }[] }>(picked: S, group: S[] | null): { picked: S | null; group: S[] | null } {
+  const all = group ?? [picked], live = all.filter(q => q.members.some(m => m.alive))
+  if (live.length === all.length) return { picked, group }
+  return { picked: live[0] ?? null, group: live.length > 1 ? live : null }
+}
+
 // Double-tap a squad (its card or its men) to pick every squad of the same type: all the rifle squads, all the MG teams...
 type Typed = { role: string; special?: string }
 /** A squad's type: riflemen, paratroopers, or which special (MG, bazooka, tank, flame, engineer...). */
