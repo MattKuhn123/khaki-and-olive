@@ -193,10 +193,10 @@ export const BRIEFINGS: Record<string, Briefing> = {
   },
   'c-crownkeep': {
     marks: [
-      { k: 'ring', side: 'khaki', x: 1120, y: 800, rx: 120, ry: 110 }, { k: 'ring', side: 'khaki', x: 1650, y: 800, rx: 120, ry: 110 }, { k: 'ring', side: 'khaki', x: 2140, y: 800, rx: 120, ry: 110 },
-      { k: 'arrow', side: 'khaki', pts: [{ x: 420, y: 720 }, { x: 620, y: 470 }, { x: 960, y: 430 }] }, { k: 'arrow', side: 'khaki', pts: [{ x: 420, y: 880 }, { x: 620, y: 1130 }, { x: 960, y: 1170 }] },
-      { k: 'ring', side: 'olive', x: 2490, y: 800, rx: 180, ry: 110, dash: 'dash' },
-      { k: 'note', side: 'olive', x: 2430, y: 660, text: 'it is up here', size: 48, rot: -4 },
+      { k: 'ring', side: 'khaki', x: 1030, y: 800, rx: 120, ry: 110 }, { k: 'ring', side: 'khaki', x: 1520, y: 800, rx: 120, ry: 110 },
+      { k: 'arrow', side: 'khaki', pts: [{ x: 540, y: 720 }, { x: 680, y: 630 }, { x: 900, y: 680 }] }, { k: 'arrow', side: 'khaki', pts: [{ x: 560, y: 830 }, { x: 740, y: 840 }] },
+      { k: 'ring', side: 'olive', x: 1870, y: 800, rx: 160, ry: 110, dash: 'dash' },
+      { k: 'note', side: 'olive', x: 1830, y: 660, text: 'it is up here', size: 48, rot: -4 },
     ],
   },
 }

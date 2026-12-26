@@ -346,7 +346,9 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
   }
   /** Orders for another step's men wait until that step has brought them (or they would go to nobody, and never be given again). */
   const early = (sim: Sim, { who }: OliveStep) => who?.k === 'step' && sim.ms.went[who.step] == null
-  /** Olive is done coming: no step still due on the clock, none whose moment has come, nothing on the way, every fresh force dead.
+  /** Men of the fresh forces left to beat, those on the way included. The last few give up (CustomMap.yields). */
+  const stillComing = (sim: Sim) => Math.max(0, sim.ms.waveSquads.reduce((n: number, q: Squad) => n + sim.aliveOf(q).length, 0) + sim.transports.reduce((n, t) => n + t.men.length, 0) - (M().yields ?? 0))
+  /** Olive is done coming: no step still due on the clock, none whose moment has come, nothing on the way, every fresh force beaten.
    *  A step waiting on something khaki never did doesn't count. */
   function oliveDone(sim: Sim) {
     const ms = sim.ms, S = steps()
@@ -357,7 +359,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       if (wn.k === 'after' && ms.went[wn.step] != null) return false
       if (met(sim, wn)) return false
     }
-    return !sim.transports.length && ms.waveSquads.every((sq: Squad) => sim.aliveOf(sq).length === 0)
+    return stillComing(sim) === 0
   }
   /** a convoy that's in: olive stops coming */
   const stopped = (sim: Sim) => goalOf(M()) === 'escort' && convoyOf(sim)?.why === 'arrived'
@@ -752,7 +754,7 @@ export function customMission(id: string, list: () => CustomMap[] = () => MAPS.c
       if (forceCount(m) && g !== 'survive') {
         const next = nextClock(sim)
         if (!Number.isFinite(next)) {
-          const left = sim.ms.waveSquads.reduce((n: number, q: Squad) => n + sim.aliveOf(q).length, 0) + sim.transports.reduce((n, t) => n + t.men.length, 0)
+          const left = stillComing(sim)
           chips.push(g === 'hold' && left ? { text: plainWaves(m) ? ut('chips.finalWave', { n: left }) : ut('chips.enemyLeft', { n: left }), own: 'alert' } : { text: plainWaves(m) ? ut('chips.wavesIn') : ut('chips.quiet'), own: '' })
         } else {
           const nx = Math.max(0, Math.ceil(next - sim.t))

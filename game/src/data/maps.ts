@@ -183,6 +183,8 @@ export interface CustomMap extends MapBase {
   beam?: BeamSpec
   /** a great siege engine that throws at the player's crowds (see GreatSpec); left out: none */
   great?: GreatSpec
+  /** take & hold: once every olive force has come, the last of them give up when no more than this many are left (left out: 0) */
+  yields?: number
   /** the old wave list (only maps saved before olive steps): read through oliveSteps() */
   waves?: CustomWave[]
   /** map-edge spots where fresh olive forces walk in */
