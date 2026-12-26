@@ -89,12 +89,40 @@ export const UI_CHANGES = {
     postsTouch: "Tap a place's name tag to send fresh men there.", postsMouse: "Click a place's name tag to send fresh men there.",
     crate: 'Send a regiment over it. A plus heals them, a star gives favor.',
   },
-  // no name, no tab: Skirmish waits until this game has more grounds and units
-  ops: { tabSkirmish: '', tabIntel: "Clerk's book", header: 'Your war tent', tapToOpen: 'Tap a battle to hear your marshal.' },
+  ops: { tabIntel: "Clerk's book", header: 'Your war tent', tapToOpen: 'Tap a battle to hear your marshal.' },
   /** The royal clerk's inventory: odd things found on the field, written up with care. He is always wrong about them. */
   intel: {
     title: "The clerk's book", count: 'Entries {on} of {n}', empty: 'The clerk has written nothing yet.', hint: 'Drag to turn it, pinch to look closer',
     guess: 'The royal clerk writes:',
+  },
+  /** Skirmish: a random battle. Its places, its jobs and its banners. */
+  skirmish: { ground: 'Ground', random: 'To battle', drawing: 'Unrolling the map…', none: 'No fields like that yet', fresh: 'One battle, wherever the wind blows. Nothing is written down.' },
+  skNames: {
+    codeDesert: 'FARM', codeAlpine: 'PEAK', codeSwamp: 'WOOD', codeUrban: 'TOWN',
+    operation: '{name}',
+    operations: 'Ashdown, Bellhurst, Crow Hill, Dunmarrow, Elderfield, Foxley, Greyholt, Hartsease, Inglewick, Kestrel Cross, Longmarsh, Merrowdown, Nettlecombe, Oxbridge, Pellam, Quarrington, Ravensmoor, Stonebury, Thistledown, Underhill, Wyvern Heath, Yarrowby, Aldermoor, Brackenbury, Candleford, Drakelow, Fennimore, Goosefoot, Hollin Bank, Larkrise, Marlstone, Otterburn, Pennywell, Rushmere, Swanwick, Tanglewood',
+    placesDesert: 'Barley fields, Two hedgerows, The mill road, Fallow land, The long meadow',
+    placesAlpine: 'The high road, Snow line, The cold pass, Under the peaks, Goat country',
+    placesSwamp: 'Deep in the trees, The old wood, Fern hollow, The wet woods, Under the oaks',
+    placesUrban: 'The back streets, Market day, The lower town, Roofs and chimneys, The tanners\u2019 quarter',
+    pointsDesert: 'Mill, Great Barn, Granary, Manor, Dovecote, Threshing Floor, Orchard',
+    pointsAlpine: 'Chapel, Watchtower, Shepherd\u2019s Hut, Beacon, Toll House, Hermitage, Quarry',
+    pointsSwamp: 'Woodcutter\u2019s Yard, Charcoal Pits, Old Shrine, Hunting Lodge, Sawpit, Standing Stones, Ferry',
+    pointsUrban: 'Guildhall, Market Cross, Church, Brewhouse, Bakehouse, Counting House, Wool Hall',
+    targets: 'Bowyer\u2019s shop, Smithy, Engine yard, Arrow store, Wheelwright\u2019s shop, Saddlery, Armoury, Tent loft',
+    starts: 'Camp, Muster field, Banner hill, Tents, Assembly field',
+  },
+  skBrief: {
+    intro: 'My lord, {job} Battle code {code}.',
+    hold: 'take the {places}. Hold them, then take the {last}.', destroy: 'burn the {places}.',
+    escort: 'bring two of the three wagons down the road to the {name}.', survive: 'hold the {name} for {n} minutes.',
+    tipTown: 'Archers shoot well from a house. Fire-pots get them out.', tipMarsh: 'Roads cross the marsh. Knights keep to them.',
+    noteArmor: 'KNIGHTS?',
+    hitBackTitle: 'They want it back', hitBack: 'Violet banners on the road, my lord. Stand fast!',
+    counterTitle: 'They come back', counter: 'They want the {name} again, my lord.',
+    lastPushTitle: 'The last of them', lastPush: 'Everyone they have left!',
+    awakeTitle: 'They saw the smoke', awake: 'All of them are coming, my lord.',
+    allInTitle: 'All of them', allIn: 'They leave their camps and come for us.',
   },
   brief: { stamp: 'Sealed', back: '‹ Battles', quartermaster: 'Stores' },
   manual: {
